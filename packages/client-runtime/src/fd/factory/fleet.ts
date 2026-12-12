@@ -7,7 +7,7 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { mFallback, msg } from "gt-i18n";
+import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -410,6 +410,67 @@ export const factoryThreadStatus = (
 export const factoryNeedsYouCount = (rows: ReadonlyArray<Pick<FactoryFleetRow, "presentation">>) =>
   rows.filter((row) => row.presentation.yours).length;
 
+/** One part of the Factory screen's summary line; `needsYou` shows in the warning tone. */
+export interface FactorySummaryPart {
+  readonly kind: "running" | "needsYou" | "queued" | "merged";
+  readonly text: string;
+}
+
+/**
+ * The Factory screen's summary line, "3 running · 2 need you · 40 queued · 27 merged today", from
+ * what the screen shows: its active rows, its Up next lists and its merged count. A zero part is
+ * left out; a list whose source has a further page makes the queued count a floor.
+ */
+export const factorySummaryParts = (
+  shown: {
+    readonly rows: ReadonlyArray<Pick<FactoryFleetRow, "presentation">>;
+    readonly upNext: ReadonlyArray<{
+      readonly rows: ReadonlyArray<unknown>;
+      readonly more: boolean;
+    }>;
+    readonly merged: number;
+  },
+  resolve: M = mFallback,
+): ReadonlyArray<FactorySummaryPart> => {
+  const needsYou = factoryNeedsYouCount(shown.rows);
+  const running = shown.rows.length - needsYou;
+  const queued = shown.upNext.reduce((total, list) => total + list.rows.length, 0);
+  const queuedMore = shown.upNext.some((list) => list.more);
+  const { merged } = shown;
+  const parts: Array<FactorySummaryPart> = [];
+  if (running > 0) {
+    parts.push({
+      kind: "running",
+      text: resolve(msg({ context: "deliveries" })`${{ running }} running`),
+    });
+  }
+  if (needsYou > 0) {
+    parts.push({
+      kind: "needsYou",
+      text: resolve(
+        msg({
+          context: "deliveries waiting on the owner",
+        })`${plural({ count: needsYou }, { one: part`${{ needsYou }} needs you`, other: part`${{ needsYou }} need you` })}`,
+      ),
+    });
+  }
+  if (queued > 0) {
+    parts.push({
+      kind: "queued",
+      text: queuedMore
+        ? resolve(msg({ context: "work items" })`${{ queued }}+ queued`)
+        : resolve(msg({ context: "work items" })`${{ queued }} queued`),
+    });
+  }
+  if (merged > 0) {
+    parts.push({
+      kind: "merged",
+      text: resolve(msg({ context: "deliveries" })`${{ merged }} merged today`),
+    });
+  }
+  return parts;
+};
+
 /**
  * One environment's deliveries that ended in the window; null until they load. `done` and
  * `cancelled` are its server's uncapped counts, absent from a server older than them.
@@ -520,6 +581,8 @@ export interface FactoryFinished {
   readonly merged: ReadonlyArray<FactoryFinishedRow>;
   /** "53 merged · 1 cancelled", a zero part left out; empty when nothing finished. */
   readonly counts: string;
+  /** How many merged in the window, the server's uncapped count when it gives one. */
+  readonly mergedCount: number;
   /** "49 merged · newest PR #9, 8m ago"; null without merged rows. */
   readonly mergedSummary: string | null;
   /** "Showing the newest 50 of 61." when the server's cap cut the list; null otherwise. */
@@ -576,6 +639,7 @@ export function factoryFinished(
     notMerged,
     merged,
     counts,
+    mergedCount: done,
     mergedSummary,
     truncated:
       rows.length < total

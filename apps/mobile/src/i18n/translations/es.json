@@ -5247,6 +5247,20 @@
   "acaf3d2a854437ca": "No se pudo confirmar si se registró. Pídele al asistente que lo compruebe.",
   "1445fc2b094a68da": "O pásaselo a Factory",
   "5e801e280704d1fa": "Factory escribe, verifica y revisa el cambio en su propia rama y luego abre un pull request.",
+  "3b7ba027c166ba54": [["running"], " en curso"],
+  "83395089806753db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["needsYou"], " te necesita"],
+        "other": [["needsYou"], " te necesitan"]
+      }
+    ]
+  ],
+  "1e41b37556e41994": [["queued"], "+ en cola"],
+  "db7be459d73ced40": [["queued"], " en cola"],
+  "568c1503188ff6eb": [["merged"], " fusionadas hoy"],
   "e9c5f6d3e1b3d979": ["cancelada ", ["ago"], " · tras ", ["duration"]],
   "9a985a285cd2e10f": ["cancelada ", ["ago"], " en ", ["stage"], " · tras ", ["duration"]],
   "4e79345ed8b8b2f2": ["terminada ", ["ago"], " · duró ", ["duration"]],
@@ -5421,6 +5435,36 @@
   "31a0403818cf61dd": "en pausa porque falló la última comprobación de main",
   "e7f4608bd3e458f2": "empieza cuando pase la comprobación de main",
   "433293bded5a2f8f": ["empieza cuando pase la comprobación de main en ", ["commit"]],
+  "b30f29ad195d4c87": [
+    ["title"],
+    ": los elementos en cola esperan a que los inicies, porque Inicio está en Tú."
+  ],
+  "303170c3f76c97b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["title"],
+          ": la cola espera porque se alcanzó su límite de ",
+          ["limit"],
+          " entrega a la vez."
+        ],
+        "other": [
+          ["title"],
+          ": la cola espera porque se alcanzó su límite de ",
+          ["limit"],
+          " entregas a la vez."
+        ]
+      }
+    ]
+  ],
+  "aa74107fe45e1f42": [
+    ["title"],
+    ": la cola está en pausa porque hay entregas bloqueadas de la misma forma en ",
+    ["stage"],
+    "."
+  ],
   "01a08e0bf9a44090": "No se crea ningún elemento hijo.",
   "3a2416df1b8d514c": "Escribe qué debe cambiar el planificador.",
   "8f3a63af6e304780": ["Usa como máximo ", ["max"], " caracteres."],

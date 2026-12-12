@@ -8,6 +8,7 @@ import {
   factoryNextStatusText,
   factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
+  factoryQueueHeldText,
   factoryUpNextReason,
 } from "./nextStatus.ts";
 
@@ -327,5 +328,53 @@ describe("factoryUpNextReason", () => {
     expect(factoryUpNextReason(null, [])).toBeNull();
     expect(factoryUpNextReason(after({ type: "started" }), [])).toBeNull();
     expect(factoryUpNextReason(after({ type: "nothing_ready", incomplete: false }), [])).toBeNull();
+  });
+});
+
+describe("factoryQueueHeldText", () => {
+  const running = { status: "running" as const };
+  const held = (fields: Partial<Parameters<typeof factoryQueueHeldText>[0]>) =>
+    factoryQueueHeldText({
+      title: "Shop",
+      start: "automatic",
+      status: null,
+      deliveries: [],
+      ...fields,
+    });
+
+  it("names the project and its limit when the limit holds the queue", () => {
+    expect(
+      held({ status: after({ type: "at_limit", active: 1, limit: 1 }), deliveries: [running] }),
+    ).toBe("Shop: the queue waits because its limit of 1 delivery at once is reached.");
+    expect(
+      held({
+        status: after({ type: "at_limit", active: 2, limit: 2 }),
+        deliveries: [running, { status: "waiting" }, { status: "blocked" }],
+      }),
+    ).toBe("Shop: the queue waits because its limit of 2 deliveries at once is reached.");
+  });
+
+  it("says nothing of the limit once a place is free, or while deliveries load", () => {
+    const atLimit = after({ type: "at_limit", active: 1, limit: 1 });
+    expect(held({ status: atLimit, deliveries: [{ status: "blocked" }] })).toBeNull();
+    expect(held({ status: atLimit, deliveries: null })).toBeNull();
+  });
+
+  it("names a start set to You", () => {
+    expect(held({ start: "owner" })).toBe(
+      "Shop: queued items wait for you to start them, because Start is set to You.",
+    );
+  });
+
+  it("names deliveries blocked the same way", () => {
+    expect(
+      held({ status: after({ type: "paused", reason: "verify_failed", stage: "verify" }) }),
+    ).toBe("Shop: the queue is on hold because deliveries are blocked the same way at Verify.");
+  });
+
+  it("leaves a failed main check to its own notice and says nothing when the queue moves", () => {
+    expect(held({ status: after({ type: "main_failing" }) })).toBeNull();
+    expect(held({ status: after({ type: "started" }) })).toBeNull();
+    expect(held({ status: null })).toBeNull();
   });
 });

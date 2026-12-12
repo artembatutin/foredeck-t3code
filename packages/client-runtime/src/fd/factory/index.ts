@@ -7,6 +7,8 @@ export {
   factoryFleet,
   factoryFleetGroups,
   factoryNeedsYouCount,
+  factorySummaryParts,
+  type FactorySummaryPart,
   factoryThreadStatus,
   factoryWorkListGroupHint,
   factoryWorkRowLine,
@@ -113,6 +115,7 @@ export {
   factoryNextStatusFromMainCheck,
   factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
+  factoryQueueHeldText,
   factoryUpNextReason,
 } from "./nextStatus.ts";
 export {

@@ -5145,6 +5145,20 @@
   "acaf3d2a854437ca": "Whether this was captured could not be confirmed. Ask the assistant to check.",
   "1445fc2b094a68da": "Or hand it to Factory",
   "5e801e280704d1fa": "Factory writes, verifies and reviews the change on its own branch, then opens a pull request.",
+  "3b7ba027c166ba54": [["running"], " running"],
+  "83395089806753db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["needsYou"], " needs you"],
+        "other": [["needsYou"], " need you"]
+      }
+    ]
+  ],
+  "1e41b37556e41994": [["queued"], "+ queued"],
+  "db7be459d73ced40": [["queued"], " queued"],
+  "568c1503188ff6eb": [["merged"], " merged today"],
   "e9c5f6d3e1b3d979": ["cancelled ", ["ago"], " · after ", ["duration"]],
   "9a985a285cd2e10f": ["cancelled ", ["ago"], " in ", ["stage"], " · after ", ["duration"]],
   "4e79345ed8b8b2f2": ["finished ", ["ago"], " · took ", ["duration"]],
@@ -5302,6 +5316,36 @@
   "31a0403818cf61dd": "on hold because the last main check failed",
   "e7f4608bd3e458f2": "starts when the main check passes",
   "433293bded5a2f8f": ["starts when the main check on ", ["commit"], " passes"],
+  "b30f29ad195d4c87": [
+    ["title"],
+    ": queued items wait for you to start them, because Start is set to You."
+  ],
+  "303170c3f76c97b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["title"],
+          ": the queue waits because its limit of ",
+          ["limit"],
+          " delivery at once is reached."
+        ],
+        "other": [
+          ["title"],
+          ": the queue waits because its limit of ",
+          ["limit"],
+          " deliveries at once is reached."
+        ]
+      }
+    ]
+  ],
+  "aa74107fe45e1f42": [
+    ["title"],
+    ": the queue is on hold because deliveries are blocked the same way at ",
+    ["stage"],
+    "."
+  ],
   "01a08e0bf9a44090": "No child items are created.",
   "3a2416df1b8d514c": "Write what the planner should change.",
   "8f3a63af6e304780": ["Use at most ", ["max"], " characters."],

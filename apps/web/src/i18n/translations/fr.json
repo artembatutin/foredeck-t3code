@@ -5273,6 +5273,20 @@
   "acaf3d2a854437ca": "Impossible de confirmer si cela a été capturé. Demandez à l’assistant de vérifier.",
   "1445fc2b094a68da": "Ou confiez-le à Factory",
   "5e801e280704d1fa": "Factory écrit, vérifie et relit la modification sur sa propre branche, puis ouvre une pull request.",
+  "3b7ba027c166ba54": [["running"], " en cours"],
+  "83395089806753db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["needsYou"], " a besoin de vous"],
+        "other": [["needsYou"], " ont besoin de vous"]
+      }
+    ]
+  ],
+  "1e41b37556e41994": [["queued"], "+ en file"],
+  "db7be459d73ced40": [["queued"], " en file"],
+  "568c1503188ff6eb": [["merged"], " fusionnées aujourd’hui"],
   "e9c5f6d3e1b3d979": ["annulée ", ["ago"], " · après ", ["duration"]],
   "9a985a285cd2e10f": ["annulée ", ["ago"], " à l’étape ", ["stage"], " · après ", ["duration"]],
   "4e79345ed8b8b2f2": ["terminée ", ["ago"], " · a pris ", ["duration"]],
@@ -5447,6 +5461,36 @@
   "31a0403818cf61dd": "en pause car la dernière vérification de main a échoué",
   "e7f4608bd3e458f2": "démarre quand la vérification de main réussit",
   "433293bded5a2f8f": ["démarre quand la vérification de main sur ", ["commit"], " réussit"],
+  "b30f29ad195d4c87": [
+    ["title"],
+    " : les éléments en file attendent que vous les démarriez, car Démarrage est réglé sur Vous."
+  ],
+  "303170c3f76c97b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["title"],
+          " : la file attend, car sa limite de ",
+          ["limit"],
+          " livraison à la fois est atteinte."
+        ],
+        "other": [
+          ["title"],
+          " : la file attend, car sa limite de ",
+          ["limit"],
+          " livraisons à la fois est atteinte."
+        ]
+      }
+    ]
+  ],
+  "aa74107fe45e1f42": [
+    ["title"],
+    " : la file est en pause, car des livraisons sont bloquées de la même façon à l’étape ",
+    ["stage"],
+    "."
+  ],
   "01a08e0bf9a44090": "Aucun élément enfant n’est créé.",
   "3a2416df1b8d514c": "Écrivez ce que le planificateur doit modifier.",
   "8f3a63af6e304780": ["Utilisez au maximum ", ["max"], " caractères."],

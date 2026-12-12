@@ -5256,6 +5256,20 @@
   "acaf3d2a854437ca": "Não foi possível confirmar se isto foi registrado. Peça ao assistente para verificar.",
   "1445fc2b094a68da": "Ou entregue ao Factory",
   "5e801e280704d1fa": "O Factory escreve, verifica e revisa a alteração em sua própria branch e depois abre um pull request.",
+  "3b7ba027c166ba54": [["running"], " em andamento"],
+  "83395089806753db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["needsYou"], " precisa de você"],
+        "other": [["needsYou"], " precisam de você"]
+      }
+    ]
+  ],
+  "1e41b37556e41994": [["queued"], "+ na fila"],
+  "db7be459d73ced40": [["queued"], " na fila"],
+  "568c1503188ff6eb": [["merged"], " mescladas hoje"],
   "e9c5f6d3e1b3d979": ["cancelada ", ["ago"], " · após ", ["duration"]],
   "9a985a285cd2e10f": ["cancelada ", ["ago"], " em ", ["stage"], " · após ", ["duration"]],
   "4e79345ed8b8b2f2": ["concluída ", ["ago"], " · levou ", ["duration"]],
@@ -5430,6 +5444,36 @@
   "31a0403818cf61dd": "em espera porque a última verificação da main falhou",
   "e7f4608bd3e458f2": "começa quando a verificação da main passar",
   "433293bded5a2f8f": ["começa quando a verificação da main em ", ["commit"], " passar"],
+  "b30f29ad195d4c87": [
+    ["title"],
+    ": os itens na fila esperam que você os inicie, porque Início está definido como Você."
+  ],
+  "303170c3f76c97b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["title"],
+          ": a fila espera porque o limite de ",
+          ["limit"],
+          " entrega por vez foi atingido."
+        ],
+        "other": [
+          ["title"],
+          ": a fila espera porque o limite de ",
+          ["limit"],
+          " entregas por vez foi atingido."
+        ]
+      }
+    ]
+  ],
+  "aa74107fe45e1f42": [
+    ["title"],
+    ": a fila está em espera porque há entregas bloqueadas da mesma forma em ",
+    ["stage"],
+    "."
+  ],
   "01a08e0bf9a44090": "Nenhum item filho é criado.",
   "3a2416df1b8d514c": "Escreva o que o planejador deve mudar.",
   "8f3a63af6e304780": ["Use no máximo ", ["max"], " caracteres."],

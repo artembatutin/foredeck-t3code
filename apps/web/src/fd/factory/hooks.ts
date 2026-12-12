@@ -211,6 +211,8 @@ export function useWorkSourceTakesDone(
 export interface FactoryUpNextList {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
+  /** Who starts its deliveries: with "owner", its queued items wait to be started by hand. */
+  readonly start: "owner" | "automatic";
   readonly rows: ReadonlyArray<{ readonly item: WorkItemSummary; readonly source: WorkSource }>;
   /** A source has a further page, so more items are queued than listed. */
   readonly more: boolean;
@@ -230,7 +232,7 @@ const upNextFamily = Atom.family((key: string) => {
       const settings = AsyncResult.value(
         get(factoryEnvironment.settings({ environmentId, input: { projectId } })),
       );
-      if (Option.isNone(settings) || settings.value.pipeline.start !== "automatic") return [];
+      if (Option.isNone(settings)) return [];
       const sourceList = AsyncResult.value(
         get(
           workEnvironment.sources({
@@ -268,6 +270,7 @@ const upNextFamily = Atom.family((key: string) => {
         {
           environmentId,
           projectId,
+          start: settings.value.pipeline.start,
           rows,
           more: lists.some(({ pages }) => pages.nextCursor !== null),
         },
@@ -277,8 +280,9 @@ const upNextFamily = Atom.family((key: string) => {
 });
 
 /**
- * The queued items of each project that starts deliveries by itself, in Factory's start order,
- * for the projects whose Work this session may read; a project with none is left out.
+ * The queued items of each project, in Factory's start order, for the projects whose Work this
+ * session may read; a project with none is left out. A project whose start is set to You is kept,
+ * so the screen can say its queue waits for its owner.
  */
 export function useFactoryUpNext(
   projects: ReadonlyArray<UpNextProject>,
