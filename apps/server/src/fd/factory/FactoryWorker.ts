@@ -57,6 +57,7 @@ import {
   isTerminal,
   isTurnEffect,
   receiptFailed,
+  waitsOnLimit,
 } from "./pipeline/state.ts";
 import type {
   FactoryCommandOutcome,
@@ -935,6 +936,19 @@ const make = Effect.gen(function* () {
     if (Option.isNone(current)) return current;
     const before = current.value.state;
     const next = advance(before, yield* withUnsentTurn(current.value, event));
+    // Armed each time the run's limit is taken, a repeat at boot included: core continues the run
+    // at its reset, which is all the waiting delivery waits on. Idempotent per run and reset.
+    if (event.type === "run.limited" && waitsOnLimit(next.delivery)?.runId === event.runId) {
+      yield* threads
+        .armLimitResume(event.threadId, event.runId, event.limit)
+        .pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not arm a usage-limit resume", cause),
+          ),
+        );
+    }
     // The engine hands back the very same state for an event the delivery does not await.
     if (next.delivery === before && next.effects.length === 0) return current;
 
@@ -1027,10 +1041,11 @@ const make = Effect.gen(function* () {
       if (stored.parentId === null) yield* startSignals.signal(stored.projectId);
     }
     // A blocked delivery holds no place against the limit, so the next item may start meanwhile.
+    // A usage-limit wait starting or ending changes what holds the queue (see `holdOf`).
     if (
-      next.delivery.status === "blocked" &&
-      before.status !== "blocked" &&
-      stored.parentId === null
+      stored.parentId === null &&
+      ((next.delivery.status === "blocked" && before.status !== "blocked") ||
+        waitsOnLimit(next.delivery)?.runId !== waitsOnLimit(before)?.runId)
     ) {
       yield* startSignals.signal(stored.projectId);
     }
@@ -1630,7 +1645,9 @@ const make = Effect.gen(function* () {
           : Effect.forEach(owners, (deliveryId) => step(deliveryId, event), { discard: true }),
       ),
       Effect.andThen(
-        event.type === "run.finished" ? removeAfterCancelledRun(event.threadId) : Effect.void,
+        event.type === "run.finished" || event.type === "run.limited"
+          ? removeAfterCancelledRun(event.threadId)
+          : Effect.void,
       ),
     );
 

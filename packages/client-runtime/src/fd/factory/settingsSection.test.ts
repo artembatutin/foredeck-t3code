@@ -24,6 +24,7 @@ import {
   factoryMainCheckOnHold,
   factoryMainCheckText,
   factoryPendingModelView,
+  factoryOtherModelChoices,
   factoryRoleChoice,
   factoryRoleDescriptors,
   factorySettingsMode,
@@ -60,6 +61,18 @@ const provider = (
 });
 
 const DESTINATION = [provider("codex", ["gpt-5.5", "gpt-5.5-mini"])];
+
+describe("factoryOtherModelChoices", () => {
+  it("offers every model the role picker offers but the limited one, and no default", () => {
+    const choices = factoryOtherModelChoices(DESTINATION, {
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-5.5",
+    });
+    expect(choices.map((option) => [option.label, option.selection])).toStrictEqual([
+      ["Codex · GPT-5.5-MINI", { instanceId: "codex", model: "gpt-5.5-mini" }],
+    ]);
+  });
+});
 
 describe("factoryRoleChoice", () => {
   it("offers the default and only the destination's own providers and models", () => {

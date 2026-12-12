@@ -363,6 +363,15 @@ const StoredDeliveryState = Schema.Struct({
   // Added with admission: absent while no awaited effect waits for it, and from rows stored
   // before it.
   admissionWait: Schema.optionalKey(Schema.Struct({ effectId: PositiveInt })),
+  // Added with usage-limit waits: absent while the awaited run did not hit one, and from older rows.
+  limitWait: Schema.optionalKey(
+    Schema.Struct({
+      runId: RunId,
+      resetAt: Schema.String,
+      instanceId: Schema.String,
+      model: Schema.String,
+    }),
+  ),
   block: Schema.NullOr(StoredBlock),
   // Added with stop after step: rows stored before it name no checkpoint, even when stopped. The
   // stop request is the `stopping` status, which every stored row could already hold. A blocked

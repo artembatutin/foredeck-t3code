@@ -46,7 +46,7 @@ describe("Factory RPC methods", () => {
     expect(Object.keys(FACTORY_RPC_INSTRUMENTATION).sort()).toEqual([...methods].sort());
   });
 
-  it("guard exactly the eleven mutations and the two reads that serve one, each with its grant", () => {
+  it("guard exactly the twelve mutations and the two reads that serve one, each with its grant", () => {
     expect(FACTORY_CLIENT_GUARDED_RPC_SCOPES).toEqual({
       "factory.settings.set": AuthSettingsWriteScope,
       // They answer with what the server's checkout and environment hold, and serve only that write.
@@ -60,6 +60,8 @@ describe("Factory RPC methods", () => {
       "factory.deliveries.cancel": AuthOrchestrationOperateScope,
       // It has a merge's close-out set the item done, as Mark done does.
       "factory.deliveries.closeItemOnMerge": AuthOrchestrationOperateScope,
+      // It starts a turn on the delivery's thread on another model.
+      "factory.deliveries.runOnModel": AuthOrchestrationOperateScope,
       // The plan gate's actions run and interrupt planner threads, as delivery controls do.
       "factory.plan.update": AuthOrchestrationOperateScope,
       // Approval starts creating child items and deliveries.

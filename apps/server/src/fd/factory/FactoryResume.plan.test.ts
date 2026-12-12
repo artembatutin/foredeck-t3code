@@ -62,6 +62,9 @@ const scriptedThreads = (world: World) =>
     FactoryThreadEffects.FactoryThreadEffects,
     FactoryThreadEffects.FactoryThreadEffects.of({
       requireRoleModel,
+      armLimitResume: () => Effect.die("not scripted"),
+      runUsageLimit: () => Effect.die("not scripted"),
+      continueOnModel: () => Effect.die("not scripted"),
       launchThread: (_delivery, effect) =>
         Effect.sync(() => world.launches.push(effect.id)).pipe(
           Effect.as({

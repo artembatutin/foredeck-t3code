@@ -1052,9 +1052,8 @@ describe("core's producers consulting Factory's gate on the real stack", () => {
           );
           yield* Effect.gen(function* () {
             const sweep = yield* Deferred.await(registered);
-            // The first sweep arms the recovery; the reset has passed, so the next presents it.
-            yield* sweep;
-            assert.deepStrictEqual(reached, []);
+            // Factory armed the recovery when the limit stopped its stage, and the reset has
+            // passed, so the first sweep presents the resume.
             yield* sweep;
           }).pipe(Effect.provide(worker));
           assert.deepStrictEqual(projected(reached), [

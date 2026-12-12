@@ -5279,7 +5279,9 @@
   "de76305c84bc36e1": "Klar",
   "ba7e1a5aeba6a483": "Avbruten",
   "2d74d407cd2fd25a": "Okänd",
+  "7f0b06c366e6383b": "Väntar på användningsgräns",
   "99391faa81375b01": "Väntar på en plats",
+  "4b15dad4e858851f": ["Väntar på modellens användningsgräns · fortsätter ", ["time"]],
   "a3d961dec91e9e67": "Följer upp pull requesten",
   "f53497a730f44493": "Factory arbetar med återkopplingen och pushar bara det som klarar verifiering och granskning. Du behöver inte göra något.",
   "b589f59031fb46de": "Återuppta när det är åtgärdat (en ny granskning återupptar den åt dig), eller avbryt den.",
@@ -5402,6 +5404,11 @@
   "5996d6f4684f8381": "Automatiska och schemalagda starter är pausade eftersom den senaste main-kontrollen misslyckades.",
   "69042e98bc2e1e8e": "Väntar på att main-kontrollen ska bli klar.",
   "450203f1b6d100bf": ["Väntar på att main-kontrollen på ", ["commit"], " ska bli klar."],
+  "9eac2ea5f5db29b1": [
+    "Väntar på modellens användningsgräns: inget startar på den förrän den återställs ",
+    ["time"],
+    "."
+  ],
   "f6497aa5fabc0b0b": "Startade inte: inget grennamn är ledigt för den. Factory försöker igen senare, eller när objektet ändras.",
   "b464b103418818a1": "Startade inte: dess uppgiftsmapp kunde inte skapas. Factory försöker igen senare, eller när objektet ändras.",
   "7cafecc9aef7e988": "Startade inte: Arbete kunde inte läsa den. Factory försöker igen senare, eller när objektet ändras.",
@@ -5422,6 +5429,7 @@
   "31a0403818cf61dd": "pausad eftersom den senaste main-kontrollen misslyckades",
   "e7f4608bd3e458f2": "startar när main-kontrollen går igenom",
   "433293bded5a2f8f": ["startar när main-kontrollen på ", ["commit"], " går igenom"],
+  "e966f480d583252d": ["startar när modellens användningsgräns återställs ", ["time"]],
   "b30f29ad195d4c87": [
     ["title"],
     ": köade objekt väntar på att du startar dem, eftersom Uppstart är satt till Du."
@@ -5450,6 +5458,12 @@
     ["title"],
     ": kön är pausad eftersom leveranser är blockerade på samma sätt vid ",
     ["stage"],
+    "."
+  ],
+  "25adeda07694af45": [
+    ["title"],
+    ": kön väntar på sin modells användningsgräns, som återställs ",
+    ["time"],
     "."
   ],
   "01a08e0bf9a44090": "Inga underobjekt skapas.",
@@ -7426,6 +7440,7 @@
   "da02f1db02d43d05": "Arbete",
   "c51fff85d7756d5d": ["Avbryta leveransen av ", ["item"], "?"],
   "62fb42b638eaedc1": "Stoppa efter den här fasen",
+  "79f9dbc8ff6cbc53": "Kör på en annan modell",
   "7ce0d05eb7b0de76": "Öppna objekt",
   "108445da994290ce": "Återupptar…",
   "0371bd156c22882c": "Återuppta",

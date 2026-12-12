@@ -11,6 +11,8 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 import {
   currentDelivery,
   factoryCapacityNote,
+  factoryLimitWaitNote,
+  factoryRunsOnAnotherModel,
   factoryControls,
   factoryEnded,
   factoryItemFacts,
@@ -80,6 +82,38 @@ const STATUSES: ReadonlyArray<FactoryStatus> = [
   "cancelled",
   "unknown",
 ];
+
+describe("factoryCapacityNote while a usage limit holds its stage", () => {
+  const limitWait = { resetAt: "2026-12-12T15:30:00.000Z", instanceId: "claude", model: "m1" };
+  const at = (iso: string) => `<${iso}>`;
+
+  it("says it waits for the model's usage limit and when it resumes", () => {
+    expect(factoryCapacityNote({ status: "running", limitWait }, undefined, at)).toBe(
+      "Waiting for the model's usage limit · resumes <2026-12-12T15:30:00.000Z>",
+    );
+    expect(factoryLimitWaitNote(limitWait.resetAt, undefined, at)).toBe(
+      "Waiting for the model's usage limit · resumes <2026-12-12T15:30:00.000Z>",
+    );
+  });
+
+  it("says nothing of a limit once the delivery ended", () => {
+    expect(factoryCapacityNote({ status: "cancelled", limitWait }, undefined, at)).toBeUndefined();
+  });
+
+  it("words its status as waiting, in an idle tone that does not ask for the owner", () => {
+    expect(factoryStatusPresentation({ status: "running", limitWait })).toEqual({
+      word: "Waiting for usage limit",
+      tone: "idle",
+      yours: false,
+    });
+  });
+
+  it("offers Run on another model only while its stage waits on the limit", () => {
+    expect(factoryRunsOnAnotherModel({ status: "running", limitWait })).toBe(true);
+    expect(factoryRunsOnAnotherModel({ status: "running" })).toBe(false);
+    expect(factoryRunsOnAnotherModel({ status: "cancelled", limitWait })).toBe(false);
+  });
+});
 
 describe("factoryCapacityNote", () => {
   it("says a delivery waits for a slot only while the server says so", () => {

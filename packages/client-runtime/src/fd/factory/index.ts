@@ -237,6 +237,7 @@ export {
   factoryPendingModelView,
   factoryProjectProviders,
   factoryRoleChoice,
+  factoryOtherModelChoices,
   factoryReviewerModelChoice,
   factoryRoleDescriptors,
   factorySettingsMode,
