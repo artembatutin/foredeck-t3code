@@ -23060,7 +23060,8 @@
   "270f17cdcab2a354": "Änderungen erforderlich",
   "9b9821869a1432e6": "Akzeptanz",
   "1b351acea405d1d5": "Factory-Navigationspfad",
-  "30d0d8a5d9453748": [["key"], " aus der Warteschlange entfernen"],
+  "4922bb99b6524009": [["key"], " aus der Warteschlange entfernt"],
+  "d30b3f20bc399347": ["Rückgängig gemacht. ", ["key"], " ist wieder eingereiht"],
   "04fa13268b1e6bd1": "Factory ist nicht verfügbar",
   "a8176b7646549478": "Verbinde dich mit einem Server, der Factory anbietet.",
   "7dccce45019811f5": "Liefere ein Element aus „Arbeit“ oder prüfe und starte eine Idee mit dem Assistenten, und ihr Fortschritt erscheint hier.",
@@ -23166,6 +23167,33 @@
   "f256b358d2fca114": [["count"], " unter dieser Lieferung einblenden"],
   "1cdd3218f6473ff6": "Threads unter dieser Lieferung",
   "a069b8e067b76254": "Wartet auf dich",
+  "fb6385f868e7fcc5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " warten auf andere Elemente"
+  ],
+  "69961bb44d534f58": [
+    "nach ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb6f256a0499a54f": [
+    "nach ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " und ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " weiteren"
+  ],
   "a124061a83d46f7b": ["Pull Request von ", ["key"], " mergen"],
   "b77abfc5df4e6a2c": "Du",
   "5b9452d8167d0e4b": "Automatisch",

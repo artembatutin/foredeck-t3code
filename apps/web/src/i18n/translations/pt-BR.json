@@ -22997,7 +22997,8 @@
   "270f17cdcab2a354": "Alterações necessárias",
   "9b9821869a1432e6": "Aceitação",
   "1b351acea405d1d5": "Navegação do Factory",
-  "30d0d8a5d9453748": ["Remover ", ["key"], " da fila"],
+  "4922bb99b6524009": [["key"], " removido da fila"],
+  "d30b3f20bc399347": ["Desfeito. ", ["key"], " está na fila de novo"],
   "04fa13268b1e6bd1": "O Factory não está disponível",
   "a8176b7646549478": "Conecte-se a um servidor que ofereça o Factory.",
   "7dccce45019811f5": "Entregue um item de Trabalho, ou revise e inicie uma ideia com o assistente, e o progresso aparece aqui.",
@@ -23103,6 +23104,32 @@
   "f256b358d2fca114": ["Mostrar ", ["count"], " desta entrega"],
   "1cdd3218f6473ff6": "Threads desta entrega",
   "a069b8e067b76254": "Aguardando você",
+  "fb6385f868e7fcc5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aguardando outros itens"
+  ],
+  "69961bb44d534f58": [
+    "depois de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb6f256a0499a54f": [
+    "depois de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " e mais ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "a124061a83d46f7b": ["Fazer merge do pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Você",
   "5b9452d8167d0e4b": "Automático",

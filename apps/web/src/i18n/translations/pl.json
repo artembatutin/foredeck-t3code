@@ -24618,7 +24618,8 @@
   "270f17cdcab2a354": "Wymagane zmiany",
   "9b9821869a1432e6": "Akceptacja",
   "1b351acea405d1d5": "Ścieżka nawigacji Factory",
-  "30d0d8a5d9453748": ["Usuń ", ["key"], " z kolejki"],
+  "4922bb99b6524009": [["key"], " usunięto z kolejki"],
+  "d30b3f20bc399347": ["Cofnięto. ", ["key"], " znów jest w kolejce"],
   "04fa13268b1e6bd1": "Factory jest niedostępne",
   "a8176b7646549478": "Połącz się z serwerem, który oferuje Factory.",
   "7dccce45019811f5": "Dostarcz element z Pracy albo przejrzyj i uruchom pomysł z asystentem, a jego postęp pojawi się tutaj.",
@@ -24726,6 +24727,33 @@
   "f256b358d2fca114": ["Pokaż ", ["count"], " tego dostarczenia"],
   "1cdd3218f6473ff6": "Wątki tego dostarczenia",
   "a069b8e067b76254": "Czeka na Ciebie",
+  "fb6385f868e7fcc5": [
+    "Czekające na inne elementy: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "69961bb44d534f58": [
+    "po ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb6f256a0499a54f": [
+    "po ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " i ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " innych"
+  ],
   "a124061a83d46f7b": ["Scal pull request ", ["key"]],
   "b77abfc5df4e6a2c": "Ty",
   "5b9452d8167d0e4b": "Automatycznie",

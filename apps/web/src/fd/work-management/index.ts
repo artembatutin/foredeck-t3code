@@ -27,6 +27,10 @@ export { useReadableWorkEnvironments, useWorkReadable, workEnvironment } from ".
 export { WorkSourceGlyph } from "./shared";
 export { PRIORITY_LABELS } from "./WorkItemFields";
 
+/** A label removal that offers Undo in Work's toasts, for features taking a label off an item. */
+export { removeWorkLabel } from "./removeWorkLabel";
+export { useWorkToasts } from "./useWorkToasts";
+
 /** Work's guarded writes and whether this session may send one, for features acting on an item. */
 export { useWorkWritable, workCommands } from "./state";
 

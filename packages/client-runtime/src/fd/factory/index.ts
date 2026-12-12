@@ -256,7 +256,7 @@ export {
 } from "./startSetup.ts";
 export { factoryCommandFromLine, factoryCommandLine } from "./commandLine.ts";
 export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
-export { factoryQueuedPlaces, factoryUpNext } from "./upNext.ts";
+export { factoryQueuedPlaces, factoryUpNext, factoryWaitingOn } from "./upNext.ts";
 export { factoryThreadDeliveries, type FactoryThreadDelivery } from "./threadDeliveries.ts";
 export {
   createFactoryThreadGroupsAtom,

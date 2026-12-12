@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 
 import { workQueuePlaceLabel } from "../work-management/index.ts";
-import { factoryQueuedPlaces, factoryUpNext } from "./upNext.ts";
+import { factoryQueuedPlaces, factoryUpNext, factoryWaitingOn } from "./upNext.ts";
 
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
 
@@ -174,5 +174,32 @@ describe("factoryQueuedPlaces", () => {
     expect(
       places([item("fd-block1", { blocked: true, blockedBy: [WorkItemId.make("x")] })]),
     ).toEqual(["fd-block1 after x"]);
+  });
+});
+
+describe("factoryWaitingOn", () => {
+  const keyOf = (ref: { readonly itemId: string }) =>
+    ref.itemId === "id-b" ? "fd-b" : ref.itemId === "id-c" ? "fd-c" : undefined;
+
+  it("names the first blocker it can name and counts the others", () => {
+    const waiting = factoryWaitingOn(
+      item("fd-x", {
+        blocked: true,
+        blockedBy: ["id-a", "id-b", "id-c"].map((id) => WorkItemId.make(id)),
+      }),
+      keyOf,
+    );
+    expect(waiting).toEqual({
+      ref: { sourceId, itemId: WorkItemId.make("id-b") },
+      key: "fd-b",
+      more: 2,
+    });
+  });
+
+  it("falls back to the first blocker's id, and is null with no blocker", () => {
+    expect(factoryWaitingOn(item("fd-x", { blockedBy: [WorkItemId.make("id-z")] }), keyOf)).toEqual(
+      { ref: { sourceId, itemId: WorkItemId.make("id-z") }, key: "id-z", more: 0 },
+    );
+    expect(factoryWaitingOn(item("fd-x"), keyOf)).toBeNull();
   });
 });
