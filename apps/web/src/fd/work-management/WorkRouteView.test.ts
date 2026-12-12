@@ -400,7 +400,11 @@ beforeEach(() => {
       },
     ],
   }));
-  world.workflows.mockImplementation(() => ({ statuses: new Map(), waiting: false }));
+  world.workflows.mockImplementation(() => ({
+    statuses: new Map(),
+    priorities: new Map(),
+    waiting: false,
+  }));
   world.detail.mockImplementation(
     ({ input }: { input: { ref: { sourceId: string; itemId: string } } }) =>
       world.items.find((entry) => entry.ref.itemId === input.ref.itemId) ?? null,
@@ -1437,6 +1441,7 @@ describe("the Work Filter menu", () => {
     }));
     world.workflows.mockImplementation(() => ({
       statuses: new Map([[sourceId, [{ id: "3", name: "In Review", status: "in_progress" }]]]),
+      priorities: new Map(),
       waiting: false,
     }));
   });

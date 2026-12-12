@@ -1,31 +1,38 @@
-import { WORK_STATUS_LABELS } from "@t3tools/client-runtime/fd/work-management";
+import {
+  WORK_STATUS_LABELS,
+  type WorkPriorityMark as WorkPriorityMarkKind,
+  type WorkShownPriority,
+  workPriorityMark,
+} from "@t3tools/client-runtime/fd/work-management";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type {
-  WorkPriority,
+  WorkPriorityOption,
   WorkSourceKind,
   WorkStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { msg, T, useMessages } from "gt-react";
 import {
   BugIcon,
+  ChevronDownIcon,
+  ChevronsDownIcon,
+  ChevronsUpIcon,
   CircleCheckIcon,
   CircleHelpIcon,
   CircleIcon,
   CircleSlashIcon,
   ContrastIcon,
+  EqualIcon,
   FileTextIcon,
   GithubIcon,
   type LucideIcon,
   MinusIcon,
   ShieldCheckIcon,
-  SignalHighIcon,
-  SignalLowIcon,
-  SignalMediumIcon,
   TicketIcon,
 } from "lucide-react";
 
 import { Badge } from "../../components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
+import type { ComponentType, SVGProps } from "react";
 import { m } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 
@@ -57,11 +64,38 @@ export const STATUS_MARKS: Record<WorkStatus, WorkMark> = {
   unknown: { icon: CircleHelpIcon, className: "text-warning" },
 };
 
-/** The one mark of each priority, bars rising with it. */
-export const PRIORITY_MARKS: Record<WorkPriority | "none", WorkMark> = {
-  high: { icon: SignalHighIcon, className: "text-warning" },
-  medium: { icon: SignalMediumIcon, className: "text-foreground" },
-  low: { icon: SignalLowIcon, className: "text-muted-foreground" },
+type MarkIcon = ComponentType<SVGProps<SVGSVGElement>>;
+
+// Drawn on lucide's 24px grid so they sit beside its marks; each cuts its glyph out of the fill.
+const BlockerIcon: MarkIcon = (props) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+    <path
+      fillRule="evenodd"
+      d="M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86ZM6.5 10.5v3h11v-3Z"
+    />
+  </svg>
+);
+
+const CriticalIcon: MarkIcon = (props) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+    <path
+      fillRule="evenodd"
+      d="M5.5 2h13A3.5 3.5 0 0 1 22 5.5v13a3.5 3.5 0 0 1-3.5 3.5h-13A3.5 3.5 0 0 1 2 18.5v-13A3.5 3.5 0 0 1 5.5 2Zm5 4v8h3V6Zm0 10v3h3v-3Z"
+    />
+  </svg>
+);
+
+/**
+ * The one mark of each priority, at the status marks' size and stroke. Shape changes wherever
+ * colour does, so neither carries it alone.
+ */
+export const PRIORITY_MARKS: Record<WorkPriorityMarkKind, { icon: MarkIcon; className: string }> = {
+  blocker: { icon: BlockerIcon, className: "text-work-mark-red" },
+  critical: { icon: CriticalIcon, className: "text-work-mark-red-orange" },
+  high: { icon: ChevronsUpIcon, className: "text-work-mark-orange" },
+  medium: { icon: EqualIcon, className: "text-work-mark-amber" },
+  low: { icon: ChevronsDownIcon, className: "text-work-mark-blue" },
+  lowest: { icon: ChevronDownIcon, className: "text-work-mark-slate" },
   none: { icon: MinusIcon, className: "text-muted-foreground" },
 };
 
@@ -77,19 +111,25 @@ export function WorkStatusMark({ status, className }: { status: WorkStatus; clas
   );
 }
 
-/** A priority's mark; it sits beside the priority's name, so it is hidden from assistive tech. */
+/**
+ * A priority's mark, by its tracker's own name where it has one and its place in `scheme`; it
+ * sits beside the priority's name, so it is hidden from assistive tech.
+ */
 export function WorkPriorityMark({
   priority,
+  scheme,
   className,
 }: {
-  priority: WorkPriority | "none";
+  priority: WorkPriorityMarkKind | WorkShownPriority;
+  scheme?: ReadonlyArray<WorkPriorityOption> | null | undefined;
   className?: string;
 }) {
-  const { icon: Icon, className: tone } = PRIORITY_MARKS[priority];
+  const mark = typeof priority === "string" ? priority : workPriorityMark(priority, scheme);
+  const { icon: Icon, className: tone } = PRIORITY_MARKS[mark];
   return (
     <Icon
       aria-hidden
-      data-priority-mark={priority}
+      data-priority-mark={mark}
       className={cn("size-3.5 shrink-0", tone, className)}
     />
   );

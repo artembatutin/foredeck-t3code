@@ -121,7 +121,9 @@ function UpNextRow({
   };
   const meta = [
     position === null ? null : String(position),
-    item.priority === null ? null : messages(PRIORITY_LABELS[item.priority]),
+    item.priority === null
+      ? null
+      : (item.nativePriority?.name ?? messages(PRIORITY_LABELS[item.priority])),
   ].filter((part) => part !== null);
   const removeLabel = gt`Remove from queue`;
   const blocker =

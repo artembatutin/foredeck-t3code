@@ -176,6 +176,51 @@ it("marks the priority button and every row of its menu with that priority's own
   await act(async () => view.unmount());
 });
 
+it("lists a Jira source's own priorities in its scheme's order and writes the one chosen", async () => {
+  const scheme = [
+    { id: "1", name: "Critical", level: "high" },
+    { id: "2", name: "Blocker", level: "high" },
+    { id: "3", name: "Major", level: "high" },
+    { id: "4", name: "Normal", level: "medium" },
+    { id: "6", name: "Minor", level: "low" },
+    { id: "7", name: "Trivial", level: "low" },
+  ] as const;
+  const detail = {
+    ref,
+    priority: "medium",
+    nativePriority: { id: "4", name: "Normal" },
+  } as unknown as WorkItemDetail;
+  const update = vi.fn().mockResolvedValue({ _tag: "success", value: null });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemFieldControls
+        environmentId={"env-a" as EnvironmentId}
+        item={detail}
+        can={(field) => field === "priority"}
+        update={update}
+        priorities={scheme}
+      />,
+    );
+  });
+  const textOf = (node: ReactTestInstance): string =>
+    node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+  const button = view.root.find((node) => node.props["data-menu-trigger"] === true);
+  expect(textOf(button)).toBe("Normal");
+  expect(
+    view.root
+      .findAll((node) => node.type === "div" && node.props["data-radio-item"] !== undefined)
+      .map((row) => textOf(row)),
+  ).toEqual(["Critical", "Blocker", "Major", "Normal", "Minor", "Trivial", "No priority"]);
+  const group = view.root.find((node) => typeof node.props.onValueChange === "function");
+  expect(group.props.value).toBe("4");
+  await act(async () => group.props.onValueChange("3"));
+  expect(update).toHaveBeenCalledWith({ nativePriority: "3" });
+  await act(async () => group.props.onValueChange("none"));
+  expect(update).toHaveBeenLastCalledWith({ nativePriority: null });
+  await act(async () => view.unmount());
+});
+
 it("ends a blocked-by edit on Escape without closing the panel, focusing its Edit button", async () => {
   const update = vi.fn();
   const focused: Array<unknown> = [];

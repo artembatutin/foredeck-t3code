@@ -20,6 +20,8 @@ export interface CreateWorkItemFields {
   /** Labels another feature's finish adds, such as Factory's queue label. */
   readonly addedLabels?: ReadonlyArray<string>;
   readonly priority: WorkPriority | "none";
+  /** A priority of the source's own scheme by its id, written in place of `priority`. */
+  readonly nativePriority?: string | undefined;
   /** The source's issue type by name; empty for the source's default. */
   readonly type?: string;
   readonly assignee?: CreateWorkItemAssignee;
@@ -36,7 +38,11 @@ export function createWorkItemInput(fields: CreateWorkItemFields): WorkItemCreat
     sourceId: fields.sourceId,
     title: fields.title.trim(),
     ...(fields.body.trim().length === 0 ? {} : { body: fields.body }),
-    ...(fields.priority === "none" ? {} : { priority: fields.priority }),
+    ...(fields.nativePriority !== undefined
+      ? { nativePriority: fields.nativePriority }
+      : fields.priority === "none"
+        ? {}
+        : { priority: fields.priority }),
     ...(labels.length === 0 ? {} : { labels }),
     ...(fields.type === undefined || fields.type === "" ? {} : { type: fields.type }),
     ...assigneeInput(fields.assignee),

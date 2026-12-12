@@ -46,6 +46,7 @@ import {
   workBoardColumns,
   workBoardTransition,
   workBoardWorkflow,
+  workItemPriority,
   workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -108,7 +109,7 @@ import {
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
 import { withStatusVersionCounts } from "./versionCounts";
 import { consumeEditEscape, useEditOpener } from "./editEscape";
-import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
+import { WorkItemFieldControls, workPriorityLabel, WorkRelationshipEditor } from "./WorkItemFields";
 import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
 import { WorkPanelSection } from "./WorkPanelSection";
@@ -375,6 +376,7 @@ function LoadedWorkItem({
       supported: workflowSupported,
     }),
   );
+  const priorities = workflow.priorities.get(sourceId) ?? null;
   const columns = workBoardColumns(
     [{ sourceId, statuses: workBoardWorkflow(item, workflow.statuses.get(sourceId) ?? null) }],
     { workStatusColumns: !workflowSupported },
@@ -1036,8 +1038,12 @@ function LoadedWorkItem({
           ) : null}
           {item.priority && !can("priority") ? (
             <Badge variant="outline">
-              <WorkPriorityMark priority={item.priority} className="size-3" />
-              {messages(PRIORITY_LABELS[item.priority])}
+              <WorkPriorityMark
+                priority={workItemPriority(item)}
+                scheme={priorities}
+                className="size-3"
+              />
+              {workPriorityLabel(workItemPriority(item), messages)}
             </Badge>
           ) : null}
           {item.assignee && !can("assignee") ? (
@@ -1049,6 +1055,7 @@ function LoadedWorkItem({
             can={can}
             update={update}
             assigneeSuggestions={assigneeSuggestions}
+            priorities={priorities}
           />
           {workShownLabels(item.labels, ownedLabels).map((label) =>
             can("labels") ? (

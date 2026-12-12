@@ -1444,8 +1444,28 @@ const make = Effect.gen(function* () {
     (key: string): Effect.Effect<WorkSourceWorkflow, WorkDomainError> => {
       const [sourceId] = decodeWorkflowKey(key);
       return resolveSource(sourceId, { interactive: false }).pipe(
-        Effect.flatMap(({ adapter, runtime }) => observed(sourceId, adapter.workflow(runtime))),
-        Effect.map((statuses) => ({ statuses })),
+        Effect.flatMap(({ adapter, runtime }) => {
+          const priorities = adapter.priorities;
+          return Effect.all(
+            {
+              statuses: observed(sourceId, adapter.workflow(runtime)),
+              // Without its scheme a source still has a board; its items keep their own names.
+              priorities:
+                priorities === undefined
+                  ? Effect.undefined
+                  : priorities(runtime).pipe(
+                      Effect.tapError((error) =>
+                        Effect.logWarning("work could not read a source's priorities", error),
+                      ),
+                      Effect.orElseSucceed(() => undefined),
+                    ),
+            },
+            { concurrency: "unbounded" },
+          );
+        }),
+        Effect.map(({ statuses, priorities }) =>
+          priorities === undefined ? { statuses } : { statuses, priorities },
+        ),
       );
     },
     { capacity: CACHE_CAPACITY, timeToLive: liveFor(LIST_TTL) },
@@ -1830,10 +1850,27 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /** A tracker's own priority is written only where the source has a scheme, and alone. */
+  const requireNativePriority = (
+    adapter: WorkSourceAdapter,
+    input: { readonly priority?: unknown; readonly nativePriority?: unknown },
+  ) => {
+    if (input.nativePriority === undefined) return Effect.void;
+    if (adapter.priorities === undefined) {
+      return Effect.fail(
+        new WorkUnsupported({ detail: "This source has no priorities of its own." }),
+      );
+    }
+    return input.priority === undefined
+      ? Effect.void
+      : Effect.fail(new WorkInvalid({ detail: "Give a priority or a native priority, not both." }));
+  };
+
   const createItem: WorkService["Service"]["createItem"] = Effect.fn("WorkService.createItem")(
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkWriteScope]);
       const { adapter, runtime } = yield* resolveSource(input.sourceId, { interactive: true });
+      yield* requireNativePriority(adapter, input);
       if (input.type !== undefined && adapter.types !== true) {
         return yield* new WorkUnsupported({ detail: "This source has no issue types to choose." });
       }
@@ -1884,6 +1921,7 @@ const make = Effect.gen(function* () {
         });
       }
       const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+      yield* requireNativePriority(adapter, input);
       if (input.fixVersions !== undefined && !adapter.capabilities.fields.includes("fixVersions")) {
         return yield* new WorkUnsupported({ detail: "This source has no versions." });
       }

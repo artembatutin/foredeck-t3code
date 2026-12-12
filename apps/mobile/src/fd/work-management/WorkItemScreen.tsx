@@ -558,7 +558,8 @@ function LoadedItem({
             state: status === item.status ? ("on" as const) : ("off" as const),
           }));
   const priority = PRIORITIES.find((entry) => entry.value === (item.priority ?? "none"));
-  const priorityLabel = priority ? m(priority.label) : gt`No priority`;
+  const priorityLabel =
+    item.nativePriority?.name ?? (priority ? m(priority.label) : gt`No priority`);
   const url = item.url;
   const fixVersionsText =
     (item.fixVersions ?? []).length === 0

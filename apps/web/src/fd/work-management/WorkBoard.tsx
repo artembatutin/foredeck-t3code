@@ -27,6 +27,7 @@ import {
   type WorkBoardMoveOutcome,
   type WorkBoardPendingMove,
   workItemKeyLabel,
+  workItemPriority,
   workMoveWantsComment,
   workStatusInput,
   workStatusUndo,
@@ -38,6 +39,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   type WorkItemSummary,
+  type WorkPriorityOption,
   type WorkSource,
   type WorkTransition,
   workItemRefString,
@@ -77,7 +79,7 @@ import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkPriorityMark, WorkStatusMark } f
 import { workCommands, workEnvironment } from "./state";
 import { withStatusVersionCounts } from "./versionCounts";
 import { useWorkToasts } from "./useWorkToasts";
-import { PRIORITY_LABELS } from "./WorkItemFields";
+import { workPriorityLabel } from "./WorkItemFields";
 import {
   WorkMoveMenuItems,
   type WorkMoveRows,
@@ -204,6 +206,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   onStale,
   toastAnchor,
   revealCard,
+  prioritySchemeOf,
 }: {
   environmentId: EnvironmentId;
   /** Every status's column, those not `shown` included, which only Move to offers. */
@@ -237,6 +240,10 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   placeOf?: (entry: Entry) => string | undefined;
   /** The waiting mark the item's list row shows. */
   renderSignal: (entry: Entry) => ReactNode;
+  /** The item's source's own priorities, which place a name Work does not know. */
+  prioritySchemeOf?:
+    | ((item: WorkItemSummary) => ReadonlyArray<WorkPriorityOption> | null)
+    | undefined;
   onStale: () => void;
   /** Spans the open item panel's width, so the board keeps what it reveals clear of the panel. */
   toastAnchor: RefObject<HTMLElement | null>;
@@ -969,6 +976,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                           selected={isSelected(entry.item)}
                           place={placeOf?.(entry)}
                           signal={renderSignal(entry)}
+                          priorityScheme={prioritySchemeOf?.(entry.item) ?? null}
                           move={workMoveTargets(
                             columns,
                             entry.item.ref.sourceId,
@@ -1004,6 +1012,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
             item={draggedEntry.item}
             place={placeOf?.(draggedEntry)}
             signal={renderSignal(draggedEntry)}
+            priorityScheme={prioritySchemeOf?.(draggedEntry.item) ?? null}
             controls
           />
         )}
@@ -1168,9 +1177,11 @@ function WorkBoardCardFace({
   place,
   signal,
   controls,
+  priorityScheme,
 }: {
   environmentId: EnvironmentId;
   item: WorkItemSummary;
+  priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
   /** The card's own status, where the column it sits in names another. */
   status?: string | undefined;
   place?: string | undefined;
@@ -1209,8 +1220,12 @@ function WorkBoardCardFace({
         )}
         {item.priority !== null ? (
           <span className="flex shrink-0 items-center gap-1">
-            <WorkPriorityMark priority={item.priority} className="size-3" />
-            {messages(PRIORITY_LABELS[item.priority])}
+            <WorkPriorityMark
+              priority={workItemPriority(item)}
+              scheme={priorityScheme}
+              className="size-3"
+            />
+            {workPriorityLabel(workItemPriority(item), messages)}
           </span>
         ) : null}
         {item.assignee === null ? null : (
@@ -1237,6 +1252,7 @@ function WorkBoardCard({
   dragging,
   selected,
   signal,
+  priorityScheme,
   move,
   reading,
   onMenuOpen,
@@ -1253,6 +1269,7 @@ function WorkBoardCard({
   dragging: boolean;
   selected: boolean;
   signal: ReactNode;
+  priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
   /** Where the card is and the columns it can move to, for Move to. */
   move: WorkMoveTargets;
   /** Its transitions are being read. */
@@ -1298,6 +1315,7 @@ function WorkBoardCard({
           status={status}
           place={place}
           signal={signal}
+          priorityScheme={priorityScheme}
           controls={movable && (compact ? "hover" : true)}
         />
       </button>

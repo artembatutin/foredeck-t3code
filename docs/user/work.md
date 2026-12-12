@@ -102,6 +102,10 @@ and they are as you left them. **Clear filters** clears its filters and search.
 Sort the list by last update, creation or priority. It keeps its order while you edit items,
 until you refresh or change a filter.
 
+A Jira item shows and sets its project's own priorities, such as Blocker, Major or Trivial, in
+the order the project lists them, and sorting by priority follows that order. Markdown and GitHub
+items use High, Medium and Low.
+
 ### Board
 
 **List** and **Board** beside the search field switch how Work lays out the project. The choice is

@@ -2,6 +2,7 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   compareWorkItems,
+  type WorkShownPriority,
   holdWorkOrder,
   itemInView,
   linksByItem,
@@ -71,7 +72,7 @@ import {
   type WorkItemSummary,
   type WorkListFilter,
   type WorkOpenItem,
-  type WorkPriority,
+  type WorkPriorityOption,
   type WorkSource,
   type WorkStatus,
   workItemRefString,
@@ -165,7 +166,7 @@ import {
   workCommands,
   workEnvironment,
 } from "./state";
-import { PRIORITY_LABELS } from "./WorkItemFields";
+import { workPriorityLabel } from "./WorkItemFields";
 import {
   type WorkAssigneeFilter,
   type WorkFilterMenuView,
@@ -716,8 +717,9 @@ function WorkProjectView({
     environmentId !== null &&
     shownSources[0] !== undefined &&
     workWorkflowQuery(support.get(environmentId), shownSources[0].sourceId) !== undefined;
+  // Read for the list too: its rows mark and sort each item by its source's own priorities.
   const workflows = useAtomValue(
-    board && environmentId !== null
+    environmentId !== null
       ? workEnvironment.workflows({
           environmentId,
           sourceIds: shownSources.map((source) => source.sourceId),
@@ -795,7 +797,9 @@ function WorkProjectView({
     closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
   const doneUnread = grouped && view === "all" && !closedLoaded;
   const lastRefreshed = Math.max(0, ...lists.map(({ pages }) => pages.updatedAt));
-  const compare = compareWorkItems(sort);
+  const prioritySchemeOf = (item: WorkItemSummary) =>
+    workflows.priorities.get(item.ref.sourceId) ?? null;
+  const compare = compareWorkItems(sort, prioritySchemeOf);
   const listedKeys = new Set<string>();
   const sortedItems = workSearchFirst(
     lists
@@ -1095,6 +1099,7 @@ function WorkProjectView({
         place={rowPlace(item, place)}
         markDone={markDone}
         mention={workSearchMention(item, term)}
+        priorityScheme={prioritySchemeOf(item)}
         onMarkDone={markItemDone}
         selected={isSelected(item)}
         onSelect={selectItem}
@@ -1267,6 +1272,7 @@ function WorkProjectView({
         isSelected={isSelected}
         onSelect={selectItem}
         placeOf={boardPlaces(hintOf)}
+        prioritySchemeOf={prioritySchemeOf}
         renderSignal={(entry) => (
           <WorkItemSignalMark
             environmentId={selectedProject.environmentId}
@@ -1828,6 +1834,7 @@ const workItemOpen = (item: WorkItemSummary) =>
 const EMPTY_LISTS_ATOM = Atom.make([] as ReadonlyArray<WorkPagedSource>);
 const EMPTY_WORKFLOWS = Atom.make((): WorkBoardWorkflows => ({
   statuses: new Map(),
+  priorities: new Map(),
   waiting: false,
 }));
 const EMPTY_BREAKDOWN_PROPOSALS = Atom.make(
@@ -1904,27 +1911,48 @@ function WorkListGroupSection({
 }
 
 /** The item's own priority, as quiet meta text: a property of the item, not something waiting on you. */
-function WorkRowPriority({ priority, separator }: { priority: WorkPriority; separator: string }) {
+function WorkRowPriority({
+  priority,
+  scheme,
+  separator,
+}: {
+  priority: WorkShownPriority;
+  scheme: ReadonlyArray<WorkPriorityOption> | null;
+  separator: string;
+}) {
   const messages = useMessages();
   return (
     <span className="flex shrink-0 items-center gap-1">
       {separator}
-      <WorkPriorityMark priority={priority} className="size-3" />
-      {messages(PRIORITY_LABELS[priority])}
+      <WorkPriorityMark priority={priority} scheme={scheme} className="size-3" />
+      {workPriorityLabel(priority, messages)}
     </span>
   );
 }
 
 const TRUNCATED_META = new Set(["line", "mention", "labels", "versions", "sentry"]);
 
-function WorkRowMeta({ parts }: { parts: ReadonlyArray<WorkRowMetaPart> }) {
+function WorkRowMeta({
+  parts,
+  priorityScheme,
+}: {
+  parts: ReadonlyArray<WorkRowMetaPart>;
+  priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
+}) {
   if (parts.length === 0) return null;
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       {parts.map((part, index) => {
         const separator = index === 0 ? "" : "·";
         if (part.kind === "priority") {
-          return <WorkRowPriority key={part.kind} priority={part.priority} separator={separator} />;
+          return (
+            <WorkRowPriority
+              key={part.kind}
+              priority={{ level: part.priority, name: part.name }}
+              scheme={priorityScheme}
+              separator={separator}
+            />
+          );
         }
         return (
           <span
@@ -1998,6 +2026,7 @@ const WorkItemRow = memo(function WorkItemRow({
   place,
   markDone,
   mention,
+  priorityScheme,
   onMarkDone,
   selected,
   onSelect,
@@ -2019,6 +2048,8 @@ const WorkItemRow = memo(function WorkItemRow({
   markDone: boolean;
   /** The key-shaped search the row was found by only through its body, shown for its labels. */
   mention: string | null;
+  /** The source's own priorities, which place a name Work does not know. */
+  priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
   onMarkDone: (environmentId: EnvironmentId, item: WorkItemSummary) => Promise<void>;
   selected: boolean;
   onSelect: (item: WorkItemSummary) => void;
@@ -2077,6 +2108,7 @@ const WorkItemRow = memo(function WorkItemRow({
       }
       meta={
         <WorkRowMeta
+          priorityScheme={priorityScheme}
           parts={workRowMeta(
             {
               item,
