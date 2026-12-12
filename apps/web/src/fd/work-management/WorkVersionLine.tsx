@@ -10,7 +10,7 @@ import type {
   WorkVersion,
   WorkVersionUpdateInput,
 } from "@t3tools/contracts/fd/work-management";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useLocale, Var } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -47,12 +47,22 @@ import { Radio, RadioGroup } from "../../components/ui/radio-group";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
+import { useWorkToasts } from "./useWorkToasts";
 
 /**
  * Versions Work dated on release in this app session, so an unrelease offers to clear that date
  * by default. Module state, since the line remounts whenever the filter changes.
  */
 const datedOnRelease = new Set<string>();
+
+/** A release date such as 2026-12-11 as the locale writes a short day, such as "11 Dec". */
+const shortDay = (date: string, locale: string) => {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1).toLocaleDateString(locale, {
+    day: "numeric",
+    month: "short",
+  });
+};
 
 /**
  * The line above a list narrowed to one fix version: its name, release date and how many of its
@@ -70,6 +80,8 @@ export function WorkVersionLine({
   onRenamed: (name: string) => void;
 }) {
   const gt = useGT();
+  const locale = useLocale();
+  const toasts = useWorkToasts();
   const supported = useWorkSupport().get(environmentId)?.features.has("versions.release") === true;
   const writable = useWorkWritable(environmentId, workCommands.updateVersion, "versions.release");
   const updateVersion = useAtomCommand(workCommands.updateVersion);
@@ -93,19 +105,71 @@ export function WorkVersionLine({
   if (version === undefined) return null;
   const sessionKey = `${environmentId}:${sourceId}:${version.id}`;
 
-  const run = async (input: WorkVersionUpdateInput) => {
-    setPending(true);
+  /** Writes `input`, returning the version, or null with its error shown under the line. */
+  const write = async (input: WorkVersionUpdateInput) => {
     const outcome = workWriteOutcome(await updateVersion({ environmentId, input }));
-    setPending(false);
     if (outcome._tag !== "success") {
       setError(outcome._tag === "failed" ? outcome.message : null);
-      return;
+      return null;
     }
+    setError(null);
+    return outcome.value;
+  };
+
+  const run = async (input: WorkVersionUpdateInput) => {
+    setPending(true);
+    const written = await write(input);
+    setPending(false);
+    if (written === null) return;
     if (input.released === true && version.releaseDate === null) datedOnRelease.add(sessionKey);
     else if (input.released !== undefined) datedOnRelease.delete(sessionKey);
-    setError(null);
     setDialog(null);
-    if (outcome.value.name !== version.name) onRenamed(outcome.value.name);
+    if (written.name !== version.name) onRenamed(written.name);
+    if (input.released !== undefined) announce(input, written);
+  };
+
+  /**
+   * Answers a release or unrelease with a toast whose Undo puts back the released state and date
+   * the version had. A release that moved open items offers no Undo, since it would not move them back.
+   */
+  const announce = (input: WorkVersionUpdateInput, written: WorkVersion) => {
+    const name = written.name;
+    const date = written.releaseDate === null ? null : shortDay(written.releaseDate, locale);
+    const moved = input.moveOpenTo === undefined ? 0 : (progress?.open ?? 0);
+    const title = input.released
+      ? date === null
+        ? gt`Released ${{ version: name }}`
+        : gt`Released ${{ version: name }}, ${{ date }}`
+      : gt`Unreleased ${{ version: name }}`;
+    if (input.released && moved > 0) {
+      const target = versions?.find((entry) => entry.id === input.moveOpenTo)?.name ?? "";
+      toasts.add({
+        type: "success",
+        title,
+        description:
+          moved === 1
+            ? gt`1 item moved to ${{ target }}`
+            : gt`${{ count: moved }} items moved to ${{ target }}`,
+      });
+      return;
+    }
+    const previous = { released: version.released, releaseDate: version.releaseDate };
+    toasts.add({
+      type: "success",
+      title,
+      undo: {
+        label: gt`Undo`,
+        undone: previous.released
+          ? gt`Undone. ${{ version: name }} is released again`
+          : gt`Undone. ${{ version: name }} is unreleased again`,
+        run: async () => {
+          const undone = await write({ sourceId, versionId: version.id, ...previous });
+          if (undone === null) return false;
+          if (!previous.released) datedOnRelease.delete(sessionKey);
+          return true;
+        },
+      },
+    });
   };
 
   const done = progress === null || progress === undefined ? null : progress.total - progress.open;
