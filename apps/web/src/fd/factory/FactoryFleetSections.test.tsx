@@ -46,12 +46,12 @@ const sectionRows = (tree: ReactTestRenderer) =>
 const row = (key: string): Row => ({ key, title: key });
 
 describe("FactoryFleetSections", () => {
-  it("heads what needs you before what runs, each with its count, in the order given", () => {
+  it("heads what needs you before what runs, in the order given, leaving counts to the summary line", () => {
     const tree = render({
       needsYou: [row("blocked-oldest"), row("blocked-recent")],
       running: [row("run-newest"), row("run-middle"), row("run-oldest")],
     });
-    expect(headings(tree)).toEqual(["Needs you· 2", "Running· 3"]);
+    expect(headings(tree)).toEqual(["Needs you", "Running"]);
     expect(sectionRows(tree)).toEqual([
       ["blocked-oldest", "blocked-recent"],
       ["run-newest", "run-middle", "run-oldest"],
@@ -60,12 +60,12 @@ describe("FactoryFleetSections", () => {
 
   it("draws only Running when nothing waits on the owner", () => {
     const tree = render({ needsYou: [], running: [row("run")] });
-    expect(headings(tree)).toEqual(["Running· 1"]);
+    expect(headings(tree)).toEqual(["Running"]);
     expect(sectionRows(tree)).toEqual([["run"]]);
   });
 
   it("draws only Needs you when nothing runs", () => {
     const tree = render({ needsYou: [row("blocked")], running: [] });
-    expect(headings(tree)).toEqual(["Needs you· 1"]);
+    expect(headings(tree)).toEqual(["Needs you"]);
   });
 });

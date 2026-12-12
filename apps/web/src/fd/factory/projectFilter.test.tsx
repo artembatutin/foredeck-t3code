@@ -166,7 +166,7 @@ describe("FactoryProjectChips", () => {
     expect(draw(single, null)).toBe("");
   });
 
-  it("says which chip is pressed and marks a project that needs the owner", () => {
+  it("says which chip is pressed, one number a chip, and marks a project that needs the owner", () => {
     const chips = factoryProjectChips({
       rows: [row("app-blocked", app, true), row("site-running", site)],
       upNext,
@@ -181,6 +181,17 @@ describe("FactoryProjectChips", () => {
       false,
       true,
     ]);
-    expect(buttons.map((button) => /data-slot="badge"/.test(button))).toEqual([false, true, false]);
+    // All leaves the totals to the summary line; a project chip shows one number, marked in the
+    // warning tone when an item there needs the owner.
+    expect(buttons.map((button) => [...button.matchAll(/>(\d+)</g)].map(([, n]) => n))).toEqual([
+      [],
+      ["1"],
+      ["1"],
+    ]);
+    expect(buttons.map((button) => /text-warning-foreground/.test(button))).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 });

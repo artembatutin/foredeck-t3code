@@ -601,10 +601,8 @@ export interface FactoryFinished {
   readonly merged: ReadonlyArray<FactoryFinishedRow>;
   /** "53 merged · 1 cancelled", a zero part left out; empty when nothing finished. */
   readonly counts: string;
-  /** How many merged in the window, the server's uncapped count when it gives one. */
-  readonly mergedCount: number;
-  /** "49 merged · newest PR #9, 8m ago"; null without merged rows. */
-  readonly mergedSummary: string | null;
+  /** "newest PR #9, 8m ago"; null without a merged row that has a pull request. */
+  readonly newestMerged: string | null;
   /** "Showing the newest 50 of 61." when the server's cap cut the list; null otherwise. */
   readonly truncated: string | null;
 }
@@ -640,27 +638,22 @@ export function factoryFinished(
     .filter((part) => part !== null)
     .join(" · ");
   const newest = merged.find((row) => row.pullRequestNumber !== undefined);
-  const mergedCount =
-    merged.length === 0
+  const newestMerged =
+    newest?.pullRequestNumber === undefined
       ? null
-      : resolve(msg({ context: "deliveries" })`${{ done: merged.length }} merged`);
-  const mergedSummary =
-    mergedCount === null || newest?.pullRequestNumber === undefined
-      ? mergedCount
-      : `${mergedCount} · ${resolve(
+      : resolve(
           msg({
             context: "the newest merged pull request",
           })`newest PR #${{ number: newest.pullRequestNumber }}, ${{
             ago: factoryAgoLabel(Math.max(0, nowMs - Date.parse(newest.endedAt)), resolve),
           }}`,
-        )}`;
+        );
   const total = done + cancelled;
   return {
     notMerged,
     merged,
     counts,
-    mergedCount: done,
-    mergedSummary,
+    newestMerged,
     truncated:
       rows.length < total
         ? resolve(msg`Showing the newest ${{ shown: rows.length }} of ${{ total }}.`)

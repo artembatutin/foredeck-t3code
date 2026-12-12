@@ -752,7 +752,7 @@ describe("factoryFinished", () => {
     expect(finished.notMerged.map((row) => row.deliveryId)).toEqual(["fd-cancel"]);
     expect(finished.merged.map((row) => row.deliveryId)).toEqual(["fd-new", "fd-old"]);
     expect(finished.counts).toBe("60 merged · 1 cancelled");
-    expect(finished.mergedSummary).toBe("2 merged · newest PR #9, 8m ago");
+    expect(finished.newestMerged).toBe("newest PR #9, 8m ago");
     expect(finished.truncated).toBe("Showing the newest 3 of 61.");
   });
 
@@ -773,7 +773,7 @@ describe("factoryFinished", () => {
     expect(merged.counts).toBe("2 merged");
     expect(merged.notMerged).toEqual([]);
     // The newest merged pull request, past a newer delivery that has none.
-    expect(merged.mergedSummary).toBe("2 merged · newest PR #4, 2h ago");
+    expect(merged.newestMerged).toBe("newest PR #4, 2h ago");
     expect(merged.truncated).toBeNull();
 
     const onlyCancelled = factoryFinished(
@@ -781,7 +781,7 @@ describe("factoryFinished", () => {
       nowMs,
     );
     expect(onlyCancelled.counts).toBe("1 cancelled");
-    expect(onlyCancelled.mergedSummary).toBeNull();
+    expect(onlyCancelled.newestMerged).toBeNull();
     expect(factoryFinished([], nowMs).counts).toBe("");
   });
 });
