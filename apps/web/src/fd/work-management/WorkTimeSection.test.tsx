@@ -28,7 +28,8 @@ vi.mock("../../components/ui/textarea", () => ({
 vi.mock("../../components/ui/alert-dialog", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
-    AlertDialog: () => null,
+    AlertDialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
+      open ? <div role="alertdialog">{children}</div> : null,
     AlertDialogClose: Pass,
     AlertDialogDescription: Pass,
     AlertDialogFooter: Pass,
@@ -366,6 +367,29 @@ const openLogEdit = async () => {
 };
 const editForm = () =>
   view.root.findAll((node) => node.type === "li" && node.props.onKeyDown !== undefined);
+
+it("says inside the delete dialog why a work log delete failed, and lets it be tried again", async () => {
+  mocks.other.mockResolvedValue({ _tag: "Failure", cause: Cause.fail(new Error("Jira is down.")) });
+  await render(withMyLog);
+  const openDelete = () =>
+    act(async () =>
+      view.root
+        .find((node) => node.type === "button" && node.props["aria-label"] === "Delete 1h work log")
+        .props.onClick(),
+    );
+  await openDelete();
+  const dialog = () => view.root.find((node) => node.props.role === "alertdialog");
+  const confirm = () =>
+    dialog().find((node) => node.type === "button" && textOf(node) === "Delete");
+  await act(async () => confirm().props.onClick());
+  expect(mocks.other).toHaveBeenCalledTimes(1);
+  expect(textOf(dialog().find((node) => node.props.role === "alert"))).toBe("Jira is down.");
+  expect(view.root.findAll((node) => node.props.role === "alert")).toHaveLength(1);
+  expect(confirm().props.disabled).toBe(false);
+
+  await openDelete();
+  expect(dialog().findAll((node) => node.props.role === "alert")).toHaveLength(0);
+});
 
 it("keeps an untouched work log edit's Save disabled until the amount changes", async () => {
   await openLogEdit();

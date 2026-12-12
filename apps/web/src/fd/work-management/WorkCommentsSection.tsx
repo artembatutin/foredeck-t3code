@@ -93,6 +93,7 @@ export function WorkCommentsSection({
     }>
   >([]);
   const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
@@ -122,11 +123,11 @@ export function WorkCommentsSection({
     shown.map((entry, index) => [entry.id, workReplyQuoted(entry.body, shown.slice(0, index))]),
   );
 
-  const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>) => {
+  const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>, showError = setError) => {
     setPending(true);
     const outcome = await write();
     setPending(false);
-    setError(outcome._tag === "failed" ? outcome.message : null);
+    showError(outcome._tag === "failed" ? outcome.message : null);
     return outcome;
   };
 
@@ -262,10 +263,12 @@ export function WorkCommentsSection({
   const confirmDelete = async () => {
     if (deleting === null) return;
     const { id } = deleting;
-    const outcome = await run(async () =>
-      workWriteOutcome(
-        await deleteComment({ environmentId, input: { ref: item.ref, commentId: id } }),
-      ),
+    const outcome = await run(
+      async () =>
+        workWriteOutcome(
+          await deleteComment({ environmentId, input: { ref: item.ref, commentId: id } }),
+        ),
+      setDeleteError,
     );
     if (outcome._tag !== "success") return;
     setDeleting(null);
@@ -373,7 +376,10 @@ export function WorkCommentsSection({
               size="icon-xs"
               variant="ghost"
               aria-label={gt`Delete comment`}
-              onClick={() => setDeleting(entry)}
+              onClick={() => {
+                setDeleteError(null);
+                setDeleting(entry);
+              }}
             >
               <Trash2Icon />
             </Button>
@@ -545,6 +551,11 @@ export function WorkCommentsSection({
               </T>
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteError === null ? null : (
+            <p role="alert" className="px-6 pb-4 text-destructive text-xs">
+              {deleteError}
+            </p>
+          )}
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" />}>
               <T>Keep it</T>

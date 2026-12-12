@@ -541,6 +541,62 @@ it("reports an Undo that failed as not applied, under the line", async () => {
   expect(textOf(view.root)).toContain("Jira said no");
 });
 
+/** Every paragraph that shows a write's failure, inside a dialog or under the line. */
+const shownErrors = (view: ReactTestRenderer) =>
+  view.root
+    .findAll((node) => node.type === "p" && textOf(node) === "Jira said no")
+    .map((node) => textOf(node));
+
+it("says inside the release dialog why a release failed, and lets it be tried again", async () => {
+  world.updateVersion.mockResolvedValue({
+    _tag: "Failure",
+    cause: Cause.fail(new Error("Jira said no")),
+  });
+  const view = await render();
+  await press(view, "Release");
+  await confirm(view, "Release");
+  const dialog = () => view.root.findByProps({ role: "alertdialog" });
+  expect(textOf(dialog().findByProps({ role: "alert" }))).toBe("Jira said no");
+  expect(shownErrors(view)).toEqual(["Jira said no"]);
+  expect(
+    dialog().find((node) => node.type === "button" && textOf(node) === "Release").props.disabled,
+  ).toBe(false);
+
+  // The line's own Release, ahead of the dialog's, opens it again.
+  await act(async () =>
+    view.root
+      .findAll((node) => node.type === "button" && textOf(node) === "Release")[0]!
+      .props.onClick(),
+  );
+  expect(dialog().findAllByProps({ role: "alert" })).toEqual([]);
+});
+
+it.each(["Unrelease", "Edit"] as const)(
+  "says inside the %s dialog why its write failed",
+  async (action) => {
+    world.updateVersion.mockResolvedValue({
+      _tag: "Failure",
+      cause: Cause.fail(new Error("Jira said no")),
+    });
+    const view = await render("1.3");
+    await press(view, action);
+    if (action === "Unrelease") await confirm(view, "Unrelease");
+    else {
+      await act(async () =>
+        view.root.findByProps({ "aria-label": "Version name" }).props.onChange({
+          target: { value: "1.3.1" },
+        }),
+      );
+      await act(async () => view.root.findByType("form").props.onSubmit({ preventDefault() {} }));
+    }
+    const dialog = view.root.find(
+      (node) => node.props.role === "alertdialog" || node.props.role === "dialog",
+    );
+    expect(textOf(dialog.findByProps({ role: "alert" }))).toBe("Jira said no");
+    expect(shownErrors(view)).toEqual(["Jira said no"]);
+  },
+);
+
 it("raises no toast for an edit", async () => {
   const view = await render();
   await press(view, "Edit");
