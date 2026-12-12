@@ -2,7 +2,10 @@ import {
   FACTORY_FACT_NOT_READ,
   factoryFleet,
   type FactoryFleetEnvironment,
+  factoryFleetGroups,
   type FactoryFleetRow,
+  factorySummaryParts,
+  type FactorySummaryPart,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
@@ -88,6 +91,52 @@ export function mobileFleetRows(
   labels: MobileFleetLabels,
   resolve: MessageResolver = m,
 ): ReadonlyArray<MobileFleetRow> {
+  return factoryFleet(environments, resolve).map(mobileFleetRowNamer(environments, labels));
+}
+
+/** One entry of the mobile list: a section's heading with its count, or a delivery's row. */
+export type MobileFleetListItem =
+  | {
+      readonly type: "heading";
+      readonly key: string;
+      readonly section: "needsYou" | "running";
+      readonly count: number;
+    }
+  | { readonly type: "row"; readonly key: string; readonly row: MobileFleetRow };
+
+/**
+ * The mobile list as the Factory view heads it: "Needs you", then "Running", each heading before
+ * its rows in the shared order and a section with no rows left out; and the summary line of what
+ * the list shows, with no Up next or merged counts, which this screen does not read.
+ */
+export function mobileFleetList(
+  environments: ReadonlyArray<FactoryFleetEnvironment>,
+  labels: MobileFleetLabels,
+  resolve: MessageResolver = m,
+): {
+  readonly items: ReadonlyArray<MobileFleetListItem>;
+  readonly summary: ReadonlyArray<FactorySummaryPart>;
+} {
+  const fleet = factoryFleet(environments, resolve);
+  const groups = factoryFleetGroups(fleet);
+  const name = mobileFleetRowNamer(environments, labels);
+  const items: Array<MobileFleetListItem> = [];
+  for (const section of ["needsYou", "running"] as const) {
+    const rows = groups[section];
+    if (rows.length === 0) continue;
+    items.push({ type: "heading", key: `heading:${section}`, section, count: rows.length });
+    for (const row of rows) items.push({ type: "row", key: row.key, row: name(row) });
+  }
+  return {
+    items,
+    summary: factorySummaryParts({ rows: fleet, upNext: [], merged: 0 }, resolve),
+  };
+}
+
+const mobileFleetRowNamer = (
+  environments: ReadonlyArray<FactoryFleetEnvironment>,
+  labels: MobileFleetLabels,
+) => {
   const titles = new Map(
     labels.projects.map((project) => [
       JSON.stringify([project.environmentId, project.id]),
@@ -98,7 +147,7 @@ export function mobileFleetRows(
     labels.environments.map((entry) => [entry.environmentId, entry.environmentLabel]),
   );
   const multipleEnvironments = environments.filter((entry) => entry.supported).length > 1;
-  return factoryFleet(environments, resolve).map((row) => {
+  return (row: FactoryFleetRow): MobileFleetRow => {
     const title = titles.get(JSON.stringify([row.environmentId, row.projectId])) ?? row.projectId;
     return {
       key: row.key,
@@ -115,5 +164,5 @@ export function mobileFleetRows(
       facts: mobileFleetFacts(row.facts),
       target: mobileFleetRowTarget(row),
     };
-  });
-}
+  };
+};
