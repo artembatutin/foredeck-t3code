@@ -795,11 +795,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         ref={boardRef}
         className={cn(
           // Columns stretch to the board's height, so a drop anywhere under a column lands in it.
-          "-mx-1 flex min-h-64 flex-1 overflow-x-auto px-1 pb-2",
+          "-mx-1 flex min-h-64 flex-1 overflow-x-auto px-1 pb-2 outline-none",
           compact ? "gap-2" : "gap-3",
         )}
         role="list"
         aria-label={gt`Work board`}
+        data-work-items
+        tabIndex={-1}
       >
         {layout
           .map(({ column, entries: shown }) => {

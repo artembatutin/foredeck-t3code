@@ -994,6 +994,78 @@ describe("Escape in an open item's panel", () => {
     await act(async () => panel(view).props.onKeyDown(escapeKey(true)));
     expect(world.navigate).not.toHaveBeenCalled();
   });
+
+  /** The item area as the DOM would hold it: the shown rows or cards, and the list or board. */
+  const itemArea = (shownRefs: ReadonlyArray<string>) => {
+    const container = { focus: vi.fn() };
+    const buttons = new Map(shownRefs.map((ref) => [ref, { focus: vi.fn() }]));
+    const root = {
+      querySelectorAll: (selector: string) =>
+        selector === "[data-work-item]"
+          ? [...buttons].map(([ref, button]) => ({
+              getAttribute: () => ref,
+              querySelector: () => button,
+            }))
+          : [],
+      querySelector: (selector: string) => (selector === "[data-work-items]" ? container : null),
+    };
+    return { root, container, button: (ref: string) => buttons.get(ref)! };
+  };
+  const openWithArea = async (raw: Record<string, unknown>, area: ReturnType<typeof itemArea>) => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(createElement(WorkRouteView, { search: validateWorkSearch(raw) }), {
+        createNodeMock: (element: ReactElement<{ className?: string; onKeyDown?: unknown }>) =>
+          element.type === "div" &&
+          element.props.className === "contents" &&
+          element.props.onKeyDown === undefined
+            ? area.root
+            : null,
+      });
+    });
+    views.push(view);
+    return view;
+  };
+  const opened = (itemId: string) => linkTo("fd-captured").item.replace("fd-captured", itemId);
+
+  it("puts focus back on the board card it was opened from when Escape closes it", async () => {
+    const area = itemArea([opened("fd-other"), opened("fd-captured")]);
+    await openWithArea({ ...linkTo("fd-captured"), layout: "board" }, area);
+    await act(async () => world.escape!());
+    expect(area.button(opened("fd-captured")).focus).toHaveBeenCalled();
+    expect(area.button(opened("fd-other")).focus).not.toHaveBeenCalled();
+    expect(area.container.focus).not.toHaveBeenCalled();
+  });
+
+  it("puts focus back on the board card when Escape is pressed inside the panel", async () => {
+    const area = itemArea([opened("fd-captured")]);
+    const view = await openWithArea({ ...linkTo("fd-captured"), layout: "board" }, area);
+    await act(async () => panel(view).props.onKeyDown(escapeKey(false)));
+    expect(area.button(opened("fd-captured")).focus).toHaveBeenCalled();
+  });
+
+  it("puts focus back on the list row when the panel's X closes it", async () => {
+    const area = itemArea([opened("fd-captured")]);
+    const view = await openWithArea(linkTo("fd-captured"), area);
+    world.navigate.mockClear();
+    const detail = view.root.find((node) => node.props["data-detail"] === true);
+    await act(async () => detail.props.onClose());
+    expect(world.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ search: expect.not.objectContaining({ item: expect.anything() }) }),
+    );
+    expect(area.button(opened("fd-captured")).focus).toHaveBeenCalled();
+  });
+
+  it("focuses the list or board when the item's row or card is no longer shown", async () => {
+    for (const layout of [undefined, "board"]) {
+      const area = itemArea([opened("fd-other")]);
+      const view = await openWithArea({ ...linkTo("fd-captured"), layout }, area);
+      const detail = view.root.find((node) => node.props["data-detail"] === true);
+      await act(async () => detail.props.onClose());
+      expect(area.container.focus).toHaveBeenCalled();
+      expect(area.button(opened("fd-other")).focus).not.toHaveBeenCalled();
+    }
+  });
 });
 
 describe("Work search navigation", () => {
@@ -2357,6 +2429,8 @@ describe("the page of projects", () => {
   });
 
   it("closes an open item on Escape before it leaves the project", async () => {
+    // The node test run has no frames; closing hands focus back on the next one.
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
     await open({ project: `env-a:${alpha}`, item: `${alphaSource}:fd-new` });
     await act(async () => world.escape?.());
     expect(world.navigate).toHaveBeenLastCalledWith({
