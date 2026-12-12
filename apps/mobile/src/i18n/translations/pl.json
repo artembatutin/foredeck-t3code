@@ -5878,6 +5878,22 @@
   "acaf3d2a854437ca": "Nie udało się potwierdzić, czy to zapisano. Poproś asystenta o sprawdzenie.",
   "1445fc2b094a68da": "Albo przekaż to do Factory",
   "5e801e280704d1fa": "Factory samodzielnie pisze, weryfikuje i recenzuje zmianę na własnej gałęzi, a potem otwiera pull request.",
+  "3b7ba027c166ba54": [["running"], " w toku"],
+  "83395089806753db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["needsYou"], " czeka na ciebie"],
+        "other": [["needsYou"], " czekają na ciebie"],
+        "few": [["needsYou"], " czekają na ciebie"],
+        "many": [["needsYou"], " czeka na ciebie"]
+      }
+    ]
+  ],
+  "1e41b37556e41994": [["queued"], "+ w kolejce"],
+  "db7be459d73ced40": [["queued"], " w kolejce"],
+  "568c1503188ff6eb": [["merged"], " scalonych dziś"],
   "e9c5f6d3e1b3d979": ["anulowano ", ["ago"], " · po ", ["duration"]],
   "9a985a285cd2e10f": ["anulowano ", ["ago"], " na etapie ", ["stage"], " · po ", ["duration"]],
   "4e79345ed8b8b2f2": ["ukończono ", ["ago"], " · trwało ", ["duration"]],
@@ -6073,6 +6089,48 @@
   "31a0403818cf61dd": "wstrzymane, bo ostatnie sprawdzenie main nie powiodło się",
   "e7f4608bd3e458f2": "startuje, gdy przejdzie sprawdzenie main",
   "433293bded5a2f8f": ["startuje, gdy przejdzie sprawdzenie main na ", ["commit"]],
+  "b30f29ad195d4c87": [
+    ["title"],
+    ": elementy w kolejce czekają, aż je uruchomisz, bo Rozpoczęcie jest ustawione na Ty."
+  ],
+  "303170c3f76c97b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["title"],
+          ": kolejka czeka, bo osiągnięto limit ",
+          ["limit"],
+          " dostarczenia naraz."
+        ],
+        "other": [
+          ["title"],
+          ": kolejka czeka, bo osiągnięto limit ",
+          ["limit"],
+          " dostarczenia naraz."
+        ],
+        "few": [
+          ["title"],
+          ": kolejka czeka, bo osiągnięto limit ",
+          ["limit"],
+          " dostarczeń naraz."
+        ],
+        "many": [
+          ["title"],
+          ": kolejka czeka, bo osiągnięto limit ",
+          ["limit"],
+          " dostarczeń naraz."
+        ]
+      }
+    ]
+  ],
+  "aa74107fe45e1f42": [
+    ["title"],
+    ": kolejka jest wstrzymana, bo dostarczenia są zablokowane w ten sam sposób na etapie ",
+    ["stage"],
+    "."
+  ],
   "01a08e0bf9a44090": "Nie powstają żadne elementy podrzędne.",
   "3a2416df1b8d514c": "Napisz, co planista powinien zmienić.",
   "8f3a63af6e304780": ["Użyj maksymalnie ", ["max"], " znaków."],

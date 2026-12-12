@@ -3,7 +3,7 @@ import {
   type FactoryNextStatus,
   factoryCountsAgainstLimit,
 } from "@t3tools/contracts/fd/factory";
-import { mFallback, msg } from "gt-i18n";
+import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { FACTORY_STAGE_LABELS, factoryNextAction, shortCommit } from "./model.ts";
@@ -183,4 +183,49 @@ export const factoryUpNextReason = (
       return resolve(msg`starts when the main check on ${{ commit }} passes`);
     }
   }
+};
+
+/**
+ * Why a project's queued items do not start by themselves, as one sentence naming the project;
+ * null when they do. Its start is set to You, its limit is reached, or deliveries blocked the same
+ * way hold the queue. A failed main check has its own notice, so it is left to that one.
+ */
+export const factoryQueueHeldText = (
+  project: {
+    readonly title: string;
+    readonly start: "owner" | "automatic";
+    readonly status: FactoryNextStatus | null | undefined;
+    /** The project's deliveries; null while they load. */
+    readonly deliveries: ReadonlyArray<Pick<FactoryDelivery, "status" | "parentId">> | null;
+  },
+  resolve: M = mFallback,
+): string | null => {
+  const { title } = project;
+  if (project.start === "owner") {
+    return resolve(
+      msg`${{ title }}: queued items wait for you to start them, because Start is set to You.`,
+    );
+  }
+  const attempt = project.status?.attempt;
+  if (attempt?.type === "at_limit") {
+    const counted = factoryDeliveriesInProgress(project.deliveries);
+    if (counted === null || counted === 0 || counted < attempt.limit) return null;
+    const { limit } = attempt;
+    return resolve(
+      msg`${plural(
+        { count: limit },
+        {
+          one: part`${{ title }}: the queue waits because its limit of ${{ limit }} delivery at once is reached.`,
+          other: part`${{ title }}: the queue waits because its limit of ${{ limit }} deliveries at once is reached.`,
+        },
+      )}`,
+    );
+  }
+  if (attempt?.type === "paused") {
+    const stage = FACTORY_STAGE_LABELS[attempt.stage ?? "unknown"];
+    return resolve(
+      msg`${{ title }}: the queue is on hold because deliveries are blocked the same way at ${{ stage }}.`,
+    );
+  }
+  return null;
 };

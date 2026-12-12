@@ -7,6 +7,8 @@ import {
   type FactoryFinishedRow,
   factoryFleet,
   factoryFleetGroups,
+  factoryQueueHeldText,
+  factorySummaryParts,
   factoryUpNextReason,
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget, workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
@@ -141,6 +143,14 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const { rows, upNext } = narrowed;
   const finished = factoryFinished(narrowed.finished, nowMs, messages);
   const anyFinished = finished.notMerged.length > 0 || finished.merged.length > 0;
+  const summary = factorySummaryParts({ rows, upNext, merged: finished.mergedCount }, messages);
+  const projectDeliveries = (list: FactoryUpNextList) =>
+    fleet.environments
+      .find((entry) => entry.environmentId === list.environmentId)
+      ?.deliveries?.filter((delivery) => delivery.projectId === list.projectId) ?? null;
+  const projectTitle = (list: FactoryUpNextList) =>
+    projectTitles.get(scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))) ??
+    list.projectId;
 
   const body = !notices.available ? (
     <Empty>
@@ -161,14 +171,6 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       {notices.disconnected !== null ? (
         <p className="text-muted-foreground text-sm">{notices.disconnected}</p>
       ) : null}
-      {narrowed.projects.map((project) => (
-        <MainCheckHoldNotice
-          key={scopedProjectKey(scopeProjectRef(project.environmentId, project.id))}
-          environmentId={project.environmentId}
-          projectId={project.id}
-          title={project.title}
-        />
-      ))}
       {rows.length > 0 ? (
         <FactoryFleetSections
           groups={factoryFleetGroups(rows)}
@@ -232,18 +234,8 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
         <UpNextList
           key={scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))}
           list={list}
-          deliveries={
-            fleet.environments
-              .find((entry) => entry.environmentId === list.environmentId)
-              ?.deliveries?.filter((delivery) => delivery.projectId === list.projectId) ?? null
-          }
-          title={
-            upNext.length > 1
-              ? (projectTitles.get(
-                  scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId)),
-                ) ?? list.projectId)
-              : undefined
-          }
+          deliveries={projectDeliveries(list)}
+          title={upNext.length > 1 ? projectTitle(list) : undefined}
         />
       ))}
       {anyFinished ? <FinishedRecently finished={finished} /> : null}
@@ -264,6 +256,27 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
         </WorkspacePageHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <WorkspacePageContainer width="expanded" className="gap-4">
+            {notices.available && summary.length > 0 ? <FactorySummary parts={summary} /> : null}
+            {notices.available
+              ? narrowed.projects.map((project) => (
+                  <MainCheckHoldNotice
+                    key={scopedProjectKey(scopeProjectRef(project.environmentId, project.id))}
+                    environmentId={project.environmentId}
+                    projectId={project.id}
+                    title={project.title}
+                  />
+                ))
+              : null}
+            {notices.available
+              ? upNext.map((list) => (
+                  <QueueHeldNotice
+                    key={scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))}
+                    list={list}
+                    deliveries={projectDeliveries(list)}
+                    title={projectTitle(list)}
+                  />
+                ))
+              : null}
             {notices.available ? (
               <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />
             ) : null}
@@ -272,6 +285,54 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
         </div>
       </div>
     </SidebarInset>
+  );
+}
+
+/** How things stand on the screen as it is narrowed: one line, what needs you in the warning tone. */
+function FactorySummary({ parts }: { parts: ReturnType<typeof factorySummaryParts> }) {
+  return (
+    <p className="text-muted-foreground text-sm tabular-nums">
+      {parts.map((part, index) => (
+        <span key={part.kind}>
+          {index === 0 ? null : " · "}
+          <span className={part.kind === "needsYou" ? "text-warning-foreground" : undefined}>
+            {part.text}
+          </span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/**
+ * Why a project's queued items do not start by themselves, with its Factory settings after it;
+ * nothing while they do. A failed main check is left to `MainCheckHoldNotice`.
+ */
+function QueueHeldNotice({
+  list,
+  deliveries,
+  title,
+}: {
+  list: FactoryUpNextList;
+  deliveries: Parameters<typeof factoryQueueHeldText>[0]["deliveries"];
+  title: string;
+}) {
+  const messages = useMessages();
+  const project = { environmentId: list.environmentId, input: { projectId: list.projectId } };
+  const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
+  const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
+  const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
+  if (factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
+  const text = factoryQueueHeldText(
+    { title, start: list.start, status: nextStatus.data, deliveries },
+    messages,
+  );
+  if (text === null) return null;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+      <p className="min-w-0 flex-1 text-warning-foreground">{text}</p>
+      <FactorySettingsLink environmentId={list.environmentId} projectId={list.projectId} />
+    </div>
   );
 }
 
@@ -355,10 +416,11 @@ function UpNextList({
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
   const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
-  // A failed main check has its own notice above.
-  const reason = factoryMainCheckOnHold(settings.data, mainCheck.data)
-    ? null
-    : factoryUpNextReason(nextStatus.data, deliveries, messages);
+  // A failed main check and a start set to You have their own notices above.
+  const reason =
+    list.start === "owner" || factoryMainCheckOnHold(settings.data, mainCheck.data)
+      ? null
+      : factoryUpNextReason(nextStatus.data, deliveries, messages);
   const writable = useWorkWritable(list.environmentId, workCommands.updateItem, "items.write");
   const headingId = useId();
   return (

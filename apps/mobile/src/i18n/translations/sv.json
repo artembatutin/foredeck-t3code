@@ -5218,6 +5218,20 @@
   "acaf3d2a854437ca": "Det gick inte att bekräfta om detta registrerades. Be assistenten kontrollera.",
   "1445fc2b094a68da": "Eller lämna över den till Factory",
   "5e801e280704d1fa": "Factory skriver, verifierar och granskar ändringen på en egen gren och öppnar sedan en pull request.",
+  "3b7ba027c166ba54": [["running"], " pågår"],
+  "83395089806753db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["needsYou"], " behöver dig"],
+        "other": [["needsYou"], " behöver dig"]
+      }
+    ]
+  ],
+  "1e41b37556e41994": [["queued"], "+ i kö"],
+  "db7be459d73ced40": [["queued"], " i kö"],
+  "568c1503188ff6eb": [["merged"], " sammanfogade i dag"],
   "e9c5f6d3e1b3d979": ["avbruten ", ["ago"], " · efter ", ["duration"]],
   "9a985a285cd2e10f": ["avbruten ", ["ago"], " i ", ["stage"], " · efter ", ["duration"]],
   "4e79345ed8b8b2f2": ["klar ", ["ago"], " · tog ", ["duration"]],
@@ -5392,6 +5406,36 @@
   "31a0403818cf61dd": "pausad eftersom den senaste main-kontrollen misslyckades",
   "e7f4608bd3e458f2": "startar när main-kontrollen går igenom",
   "433293bded5a2f8f": ["startar när main-kontrollen på ", ["commit"], " går igenom"],
+  "b30f29ad195d4c87": [
+    ["title"],
+    ": köade objekt väntar på att du startar dem, eftersom Uppstart är satt till Du."
+  ],
+  "303170c3f76c97b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["title"],
+          ": kön väntar eftersom dess gräns på ",
+          ["limit"],
+          " leverans åt gången är nådd."
+        ],
+        "other": [
+          ["title"],
+          ": kön väntar eftersom dess gräns på ",
+          ["limit"],
+          " leveranser åt gången är nådd."
+        ]
+      }
+    ]
+  ],
+  "aa74107fe45e1f42": [
+    ["title"],
+    ": kön är pausad eftersom leveranser är blockerade på samma sätt vid ",
+    ["stage"],
+    "."
+  ],
   "01a08e0bf9a44090": "Inga underobjekt skapas.",
   "3a2416df1b8d514c": "Skriv vad planeraren ska ändra.",
   "8f3a63af6e304780": ["Använd högst ", ["max"], " tecken."],

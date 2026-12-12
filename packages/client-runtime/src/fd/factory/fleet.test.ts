@@ -18,6 +18,7 @@ import {
   factoryFleetGroups,
   factoryFleetRowAction,
   factoryNeedsYouCount,
+  factorySummaryParts,
   factoryThreadStatus,
   factoryWorkListGroupHint,
   factoryWorkRowLine,
@@ -898,5 +899,43 @@ describe("a delivery whose thread waits on its owner", () => {
         running([approval()], { status: "blocked", blockReason: "repeated_failure" }),
       ),
     ).toBe("resume");
+  });
+});
+
+describe("factorySummaryParts", () => {
+  const at = "2026-12-11T10:00:00.000Z";
+  const texts = (parts: ReturnType<typeof factorySummaryParts>) => parts.map((part) => part.text);
+
+  it("reads running, need you, queued and merged, in that order", () => {
+    const rows = factoryFleet([
+      env(envA, [
+        delivery("one", at),
+        delivery("two", at, { status: "approved" }),
+        delivery("blocked", at, { status: "blocked", blockReason: "repeated_failure" }),
+      ]),
+    ]);
+    const parts = factorySummaryParts({
+      rows,
+      upNext: [
+        { rows: [1, 2, 3], more: false },
+        { rows: [4], more: false },
+      ],
+      merged: 3,
+    });
+    expect(texts(parts)).toEqual(["2 running", "1 needs you", "4 queued", "3 merged today"]);
+    expect(parts.map((part) => part.kind)).toEqual(["running", "needsYou", "queued", "merged"]);
+  });
+
+  it("leaves out a part that is zero and marks a queue with more to list", () => {
+    const rows = factoryFleet([
+      env(envA, [
+        delivery("blocked", at, { status: "blocked", blockReason: "repeated_failure" }),
+        delivery("stopped", at, { status: "stopped" }),
+      ]),
+    ]);
+    expect(
+      texts(factorySummaryParts({ rows, upNext: [{ rows: [1], more: true }], merged: 0 })),
+    ).toEqual(["2 need you", "1+ queued"]);
+    expect(factorySummaryParts({ rows: [], upNext: [], merged: 0 })).toEqual([]);
   });
 });
