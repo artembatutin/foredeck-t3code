@@ -7826,6 +7826,45 @@
   "b1c5440242fa8ec2": ["Masquer ", ["count"], " de cette livraison"],
   "f256b358d2fca114": ["Afficher ", ["count"], " de cette livraison"],
   "87d2014222080543": "Factory n’a pas pu traiter la demande. Réessayez.",
+  "75085049da5ef929": ["Fusionner la pull request #", ["number"], " ?"],
+  "aa311678e6f4be9a": [
+    "Fusionne #",
+    ["number"],
+    " avec ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " et marque ",
+    ["key"],
+    " comme terminé une fois la fusion effectuée."
+  ],
+  "2dd3fb51c232f8b1": [
+    "Cette action fusionne #",
+    ["number"],
+    " avec ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    "."
+  ],
+  "bb74439dfc2567b5": "Fusionner",
+  "6918728f87efdcf5": "Fusion…",
   "7c277a8e814ddfc6": "Instantanés de la conversation · sélectionnez un dépôt pour lire son diff",
   "86f77ff50bf1662e": [
     "Instantanés du tour ",

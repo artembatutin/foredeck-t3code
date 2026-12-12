@@ -92,6 +92,7 @@ const reactTests = [
   "src/fd/factory/FactorySettingsScreen.test.tsx",
   "src/fd/factory/FactoryStartAction.test.tsx",
   "src/fd/factory/FactoryThreadGroup.test.tsx",
+  "src/fd/factory/useFactoryMerge.test.tsx",
   "src/fd/pull-request-review/AgentReviewSheet.test.tsx",
   "src/fd/pull-request-review/ThreadReviewRow.test.tsx",
   "src/fd/pull-request-review/useReviewWithAgent.test.tsx",

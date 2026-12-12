@@ -223,6 +223,7 @@ export {
   factoryItemPlanGate,
   factoryItemHold,
   factoryItemSection,
+  factoryMergeReference,
   factoryQueuedAgainText,
   type FactoryItemPermissions,
   type FactoryItemSectionView,

@@ -7712,6 +7712,45 @@
   "b1c5440242fa8ec2": ["Dölj ", ["count"], " under den här leveransen"],
   "f256b358d2fca114": ["Visa ", ["count"], " under den här leveransen"],
   "87d2014222080543": "Factory kunde inte slutföra begäran. Försök igen.",
+  "75085049da5ef929": ["Merga pull request #", ["number"], "?"],
+  "aa311678e6f4be9a": [
+    "Mergar #",
+    ["number"],
+    " med ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " och markerar ",
+    ["key"],
+    " som klar när mergen har gått igenom."
+  ],
+  "2dd3fb51c232f8b1": [
+    "Det här mergar #",
+    ["number"],
+    " med ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    "."
+  ],
+  "bb74439dfc2567b5": "Merga",
+  "6918728f87efdcf5": "Mergar…",
   "7c277a8e814ddfc6": "Ögonblicksbilder av konversationen · välj ett repo för att läsa dess diff",
   "86f77ff50bf1662e": [
     "Ögonblicksbilder för omgång ",

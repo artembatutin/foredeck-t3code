@@ -7603,6 +7603,45 @@
   "b1c5440242fa8ec2": ["Hide ", ["count"], " under this delivery"],
   "f256b358d2fca114": ["Show ", ["count"], " under this delivery"],
   "87d2014222080543": "Factory could not complete the request. Try again.",
+  "75085049da5ef929": ["Merge pull request #", ["number"], "?"],
+  "aa311678e6f4be9a": [
+    "Merges #",
+    ["number"],
+    " using ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " and marks ",
+    ["key"],
+    " done when the merge lands."
+  ],
+  "2dd3fb51c232f8b1": [
+    "This merges #",
+    ["number"],
+    " using ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    "."
+  ],
+  "bb74439dfc2567b5": "Merge",
+  "6918728f87efdcf5": "Merging…",
   "7c277a8e814ddfc6": "Conversation snapshots · select a repository to read its diff",
   "86f77ff50bf1662e": ["Turn ", ["turn"], " snapshots · select a repository to read its diff"],
   "9d1ed461ed54d833": ["Repositories · ", ["environment"]],

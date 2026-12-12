@@ -1,0 +1,213 @@
+import { useAtomValue } from "@effect/atom-react";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
+import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { AsyncResult } from "effect/reactivity";
+import { select, useGT } from "gt-react-native";
+import { useRef, useState } from "react";
+import { Alert } from "react-native";
+
+import { Button } from "../../components/ui/Button";
+import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import {
+  canPerformPullRequestAction,
+  mergeMethodKind,
+  resolveMergeMethod,
+} from "../../features/pull-requests/pullRequestActions";
+import { PullRequestGlyph } from "../../features/pull-requests/pullRequestGlyphs";
+import { m as resolveMessage } from "../../i18n/messages";
+import { useEnvironmentServerConfig } from "../../state/entities";
+import { mobilePreferencesAtom } from "../../state/preferences";
+import { composerPullRequests } from "../../state/pull-requests";
+import { useEnvironmentQuery } from "../../state/query";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { useWorkReadable, workEnvironment } from "../work-management";
+import { factoryEnvironment } from "./state";
+
+/** The delivery a merge belongs to and the item it delivers. */
+export interface FactoryMergeDelivery {
+  readonly deliveryId: FactoryDeliveryId;
+  readonly itemRef: WorkItemRef;
+  readonly itemKey: string;
+  /** Whether the item is read-only because its record cannot be read; it is then never marked done. */
+  readonly invalid: boolean;
+}
+
+export interface FactoryMerge {
+  /** Whether Merge is offered: this device may merge, the host allows it, or it is under way. */
+  readonly offered: boolean;
+  readonly merging: boolean;
+  /** The last merge's failure, until Merge is pressed again. */
+  readonly error: string | null;
+  readonly confirm: () => void;
+}
+
+/**
+ * Merging a delivery's pull request as web does: offered with the merge grant while the host allows
+ * it, confirmed and pinned to the head the confirmation opened on. Factory is first asked to mark the
+ * item done on merge where it can; once merged, the delivery is done and would refuse that ask.
+ */
+export function useFactoryMerge(input: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly reference: PullRequestRef | null;
+  readonly delivery: FactoryMergeDelivery | null;
+}): FactoryMerge {
+  const gt = useGT();
+  const { environmentId, projectId, reference, delivery } = input;
+  const permitted = useAtomValue(composerPullRequests.runAction.permissionAtom(environmentId));
+  const runAction = useAtomCommand(composerPullRequests.runAction, { reportFailure: false });
+  const closeItemOnMerge = useAtomCommand(factoryEnvironment.closeItemOnMerge, {
+    reportFailure: false,
+  });
+  const closePermitted = useAtomValue(
+    factoryEnvironment.closeItemOnMerge.permissionAtom(environmentId),
+  );
+  const workReadable = useWorkReadable(environmentId);
+  const asked = permitted && reference !== null && delivery !== null;
+  const sources = useEnvironmentQuery(
+    asked && workReadable
+      ? workEnvironment.sources({ environmentId, input: { projectId, includeDisconnected: false } })
+      : null,
+  );
+  const target =
+    reference === null
+      ? null
+      : {
+          environmentId,
+          input: {
+            projectId: reference.projectId,
+            repository: reference.repository,
+            number: reference.number,
+            ...(reference.host ? { host: reference.host } : {}),
+          },
+        };
+  const { data: detail } = useEnvironmentQuery(
+    asked && target !== null ? composerPullRequests.detail(target) : null,
+  );
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const serverSettings = useEnvironmentServerConfig(environmentId)?.settings;
+  const [merging, setMerging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef(false);
+
+  const mergeable = asked && detail !== null && canPerformPullRequestAction(detail, "merge");
+  const method =
+    detail === null
+      ? undefined
+      : resolveMergeMethod(
+          detail,
+          null,
+          serverSettings
+            ? resolveProjectSettings(serverSettings, projectId).settings.pullRequestMergeMethod
+            : null,
+          AsyncResult.isSuccess(preferences) ? preferences.value.pullRequestMergeMethod : undefined,
+        );
+  const source = sources.data?.sources.find(
+    (found) => delivery !== null && found.sourceId === delivery.itemRef.sourceId,
+  );
+  const marksDone =
+    delivery !== null &&
+    !delivery.invalid &&
+    closePermitted &&
+    source?.capabilities.statuses.includes("done") === true;
+
+  const merge = async (headSha: string | undefined) => {
+    if (pending.current || target === null || delivery === null || method === undefined) return;
+    pending.current = true;
+    setMerging(true);
+    setError(null);
+    // A refused ask leaves the item waiting on its owner; the merge still goes ahead.
+    if (marksDone) {
+      await closeItemOnMerge({ environmentId, input: { deliveryId: delivery.deliveryId } });
+    }
+    const result = await runAction({
+      ...target,
+      input: {
+        ...target.input,
+        action: "merge",
+        mergeMethod: method,
+        ...(headSha ? { expectedHeadSha: headSha } : {}),
+      },
+    });
+    pending.current = false;
+    setMerging(false);
+    if (AsyncResult.isFailure(result)) {
+      const cause = squashAtomCommandFailure(result);
+      setError(
+        cause instanceof Error
+          ? (errorDisplayMessage(cause, resolveMessage) ?? cause.message)
+          : gt`Try again.`,
+      );
+    }
+  };
+
+  const confirm = () => {
+    if (!mergeable || detail === null || method === undefined || delivery === null) return;
+    // The alert merges the head it was opened on; a head that moved since is refused.
+    const headSha = detail.headSha;
+    const number = detail.number;
+    Alert.alert(
+      gt`Merge pull request #${{ number }}?`,
+      marksDone
+        ? gt`Merges #${{ number }} using ${select(
+            { method: mergeMethodKind(method) },
+            {
+              merge: "merge",
+              squash: "squash",
+              rebase: "rebase",
+              fastForward: "fast-forward",
+              other: "merge",
+            },
+          )} and marks ${{ key: delivery.itemKey }} done when the merge lands.`
+        : gt`This merges #${{ number }} using ${select(
+            { method: mergeMethodKind(method) },
+            {
+              merge: "merge",
+              squash: "squash",
+              rebase: "rebase",
+              fastForward: "fast-forward",
+              other: "merge",
+            },
+          )}.`,
+      [
+        { text: gt`Cancel`, style: "cancel" },
+        {
+          text: gt({ context: "verb, merges a pull request" })`Merge`,
+          onPress: () => void merge(headSha),
+        },
+      ],
+    );
+  };
+
+  return { offered: merging || mergeable, merging, error, confirm };
+}
+
+/** A delivery's Merge with its last failure under it; nothing while Merge is not offered. */
+export function FactoryMergeButton({
+  merge,
+  disabled,
+}: {
+  readonly merge: FactoryMerge;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  if (!merge.offered) return null;
+  return (
+    <>
+      <Button
+        fullWidth
+        tone="primary"
+        icon={PullRequestGlyph.merged}
+        label={merge.merging ? gt`Merging…` : gt({ context: "verb, merges a pull request" })`Merge`}
+        loading={merge.merging}
+        disabled={disabled || merge.merging}
+        onPress={merge.confirm}
+      />
+      {merge.error === null ? null : <ErrorBanner message={merge.error} />}
+    </>
+  );
+}
