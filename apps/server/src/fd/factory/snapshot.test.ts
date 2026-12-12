@@ -625,7 +625,7 @@ describe("toFactoryDelivery", () => {
         block: {
           reason: "effect_failed",
           effect: { id: 2, type: "open_pr" },
-          detail: `Factory could not open the pull request. Factory published nothing: ${"x".repeat(1000)}. ${instruction}`,
+          detail: `Factory could not open the pull request. Nothing was published: ${"x".repeat(1000)}. ${instruction}`,
         },
       }),
     );

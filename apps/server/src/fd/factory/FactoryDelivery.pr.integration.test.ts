@@ -380,7 +380,7 @@ describe("Factory single-item delivery to its pull request", () => {
           reason: "effect_failed",
           effect: { id: blocked.effectsIssued, type: "open_pr" },
           detail:
-            "Factory could not open the pull request. Factory published nothing it had not judged: where a push of its branch goes, its remote, upstream or push URLs, changed after Factory judged what the push would add there. Factory pushes only where it judged, and goes no further once that changes: keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.",
+            "Factory could not open the pull request. Nothing was published beyond what was judged: where a push of its branch goes, its remote, upstream or push URLs, changed after what the push would add there was judged. Keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.",
         });
         // Asked once, and nothing went out: no branch on either repository and no pull request.
         assert.deepStrictEqual(
@@ -437,7 +437,7 @@ describe("Factory single-item delivery to its pull request", () => {
           reason: "effect_failed",
           effect: { id: blocked.effectsIssued, type: "open_pr" },
           detail:
-            "Factory could not open the pull request. Factory published nothing: the Git that runs this project cannot hold a push to only the push URLs Factory judged. Factory pushes only where it can hold Git to what it judged: update Git on the environment that runs this project to 2.46 or later, then Resume, which judges the destination again before pushing.",
+            "Factory could not open the pull request. Nothing was published: the Git that runs this project cannot hold a push to only the push URLs that were judged. Update Git on the environment that runs this project to 2.46 or later, then Resume, which judges the destination again before pushing.",
         });
         // Only that fixed text: no Git output, URL or spelling the push was pinned with.
         const shown = JSON.stringify(blocked.block);

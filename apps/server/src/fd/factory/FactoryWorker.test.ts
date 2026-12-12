@@ -896,7 +896,7 @@ describe("FactoryWorker failures and stale results", () => {
         const detail = state.block?.reason === "effect_failed" ? state.block.detail : "";
         assert.strictEqual(
           detail,
-          "Factory could not launch the author thread: GitHub failed: gh: token=[redacted] is not valid. Check that the remote is a repository on a host Factory opens pull requests on, such as GitHub, and that this environment is signed in to it under Settings → Source control.",
+          "Factory could not launch the author thread: GitHub failed: gh: token=[redacted] is not valid. Check that the remote is a repository on a host that pull requests can be opened on, such as GitHub, and that this environment is signed in to it under Settings → Source control.",
         );
         assert.notInclude(JSON.stringify(state), "hunter2");
       }),

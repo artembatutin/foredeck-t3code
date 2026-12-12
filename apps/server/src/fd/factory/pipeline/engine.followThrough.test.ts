@@ -898,7 +898,7 @@ describe("Factory engine: a pull request published whose watch could not start",
 
   it("records the pull request and blocks on what the host saved, watching nothing", () => {
     const refused =
-      "Factory opened pull request #42, but its saved title is not what Factory sent. Factory edits nothing on the host: correct the pull request there, then Resume.";
+      "Factory opened pull request #42, but its saved title is not what was sent. Correct the pull request on the host, then Resume.";
     const saved = advance(opening, {
       type: "pr.opened",
       effectId: 6,

@@ -93,11 +93,11 @@ const receiptOf = (commandId: string) =>
 
 /** The block a push left once where it goes changed after the gate judged it. */
 const CHANGED =
-  "Factory could not open the pull request. Factory published nothing it had not judged: where a push of its branch goes, its remote, upstream or push URLs, changed after Factory judged what the push would add there. Factory pushes only where it judged, and goes no further once that changes: keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.";
+  "Factory could not open the pull request. Nothing was published beyond what was judged: where a push of its branch goes, its remote, upstream or push URLs, changed after what the push would add there was judged. Keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.";
 
 /** The block a push left where the Git that runs it cannot be held to the URLs the gate judged. */
 const UNPINNABLE =
-  "Factory could not open the pull request. Factory published nothing: the Git that runs this project cannot hold a push to only the push URLs Factory judged. Factory pushes only where it can hold Git to what it judged: update Git on the environment that runs this project to 2.46 or later, then Resume, which judges the destination again before pushing.";
+  "Factory could not open the pull request. Nothing was published: the Git that runs this project cannot hold a push to only the push URLs that were judged. Update Git on the environment that runs this project to 2.46 or later, then Resume, which judges the destination again before pushing.";
 
 const commentsSince = (world: World, from: number) =>
   world.commentCalls.slice(from).map(({ input }) => input.body);
@@ -384,7 +384,7 @@ describe("Factory follow-through: what a round refuses", () => {
           reason: "effect_failed",
           effect: { id: effectId, type: "open_pr" },
           detail:
-            "Factory could not open the pull request. Factory published nothing: its saved title is not one short Conventional line keeping the item's key. Factory edits nothing on the host: correct the pull request there, then Resume.",
+            "Factory could not open the pull request. Nothing was published: its saved title is not one short Conventional line keeping the item's key. Correct the pull request on the host, then Resume.",
         });
         const blocked = yield* stateOf(deliveryId);
         assert.strictEqual(blocked.status, "blocked");
@@ -454,7 +454,7 @@ describe("Factory follow-through: what a round refuses", () => {
         assert.deepStrictEqual(blocked.block, {
           reason: "effect_failed",
           effect: { id: blocked.effectsIssued, type: "open_pr" },
-          detail: `Factory could not open the pull request. Factory published nothing: its branch "${legacy}" has no feature/, bugfix/, chore/ or docs/ prefix. Factory renames nothing, and any branch, pull request and commits it published stay as they are: cancel this delivery and deliver the item again, which publishes from a compliant branch.`,
+          detail: `Factory could not open the pull request. Nothing was published: its branch "${legacy}" has no feature/, bugfix/, chore/ or docs/ prefix. Cancel this delivery and deliver the item again, which publishes from a compliant branch; any branch, pull request and commits already published stay as they are.`,
         });
 
         // No push and no new pull request, and only the one from before the rename exists.

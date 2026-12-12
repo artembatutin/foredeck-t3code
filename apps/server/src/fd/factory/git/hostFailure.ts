@@ -126,7 +126,7 @@ export const describeHostFailure = (error: unknown): string => {
 };
 
 const SIGN_IN_CHECK =
-  "Check that the remote is a repository on a host Factory opens pull requests on, such as GitHub, and that this environment is signed in to it under Settings → Source control.";
+  "Check that the remote is a repository on a host that pull requests can be opened on, such as GitHub, and that this environment is signed in to it under Settings → Source control.";
 
 /** The host's failure as a sentence, then what the owner can do about it. */
 export const hostFailureSentence = (error: unknown): string => {

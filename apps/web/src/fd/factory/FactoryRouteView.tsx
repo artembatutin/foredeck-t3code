@@ -52,7 +52,6 @@ import { FactoryFleetRowMeta } from "./FactoryFleetRowMeta";
 import {
   factoryFleetNotices,
   factoryFleetRowMeta,
-  factoryFleetRowPresentation,
   factoryFleetRowSince,
   factoryFleetRowTarget,
 } from "./fleetView";
@@ -177,13 +176,13 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       {rows.length > 0 ? (
         <FactoryFleetSections
           groups={factoryFleetGroups(rows)}
-          renderRow={(row) => (
+          renderRow={(row, section) => (
             <FactoryFleetListRow
               row={row}
               glyph={<FactoryIcon aria-hidden className="size-4" />}
               reference={row.itemKey}
               title={row.title}
-              status={<FactoryStatusBadge presentation={factoryFleetRowPresentation(row)} />}
+              section={section}
               meta={
                 <FactoryFleetRowMeta
                   stages={row.stages}

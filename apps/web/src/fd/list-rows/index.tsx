@@ -22,6 +22,7 @@ export function FdListRow({
   selected = false,
   onSelect,
   actions,
+  aside,
 }: {
   glyph: ReactNode;
   /** The item's key or id, set in the monospace the pull request numbers use. */
@@ -38,6 +39,12 @@ export function FdListRow({
   onSelect: () => void;
   /** Controls beside the row, outside its button, since a button cannot hold another. */
   actions?: ReactNode;
+  /**
+   * In place of `status` and `actions`: the status, the row's one move and its menu together at the
+   * right, outside the button, top-aligned with the title line. Inside an `FdListRowGrid` each
+   * has its own column, one width down the list; a narrow list puts them under the text.
+   */
+  aside?: { status?: ReactNode; move?: ReactNode; menu?: ReactNode };
 }) {
   const row = (
     <button
@@ -46,7 +53,7 @@ export function FdListRow({
       onClick={onSelect}
       className={cn(
         "@container/fd-row flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-        selected ? "bg-accent" : "hover:bg-accent/60",
+        aside === undefined && (selected ? "bg-accent" : "hover:bg-accent/60"),
       )}
     >
       <span className="mt-0.75 flex w-4 shrink-0 justify-center self-start text-muted-foreground">
@@ -77,11 +84,74 @@ export function FdListRow({
       </span>
     </button>
   );
+  if (aside !== undefined) {
+    return (
+      <div
+        data-fd-row-aside-layout=""
+        className={cn(
+          "col-span-full grid min-w-0 grid-cols-subgrid rounded-md transition-colors",
+          selected ? "bg-accent" : "hover:bg-accent/60",
+        )}
+      >
+        <div className="min-w-0">{row}</div>
+        <div
+          data-fd-row-aside=""
+          className="col-span-3 grid grid-cols-subgrid items-center self-start pt-2 pr-3 @max-[28rem]/fd-list:col-span-full @max-[28rem]/fd-list:flex @max-[28rem]/fd-list:gap-1.5 @max-[28rem]/fd-list:pt-0 @max-[28rem]/fd-list:pb-2 @max-[28rem]/fd-list:pl-9"
+        >
+          <span
+            data-fd-row-aside-part="status"
+            className="flex min-w-0 @max-[28rem]/fd-list:empty:hidden"
+          >
+            {aside.status}
+          </span>
+          <span
+            data-fd-row-aside-part="move"
+            className="flex min-w-0 @max-[28rem]/fd-list:empty:hidden"
+          >
+            {aside.move}
+          </span>
+          <span
+            data-fd-row-aside-part="menu"
+            className="flex min-w-0 justify-end @max-[28rem]/fd-list:empty:hidden"
+          >
+            {aside.menu}
+          </span>
+        </div>
+      </div>
+    );
+  }
   if (!actions) return row;
   return (
     <div className="flex min-w-0 items-center gap-2">
       <div className="min-w-0 flex-1">{row}</div>
       <div className="flex shrink-0 items-center gap-1.5 pr-3">{actions}</div>
+    </div>
+  );
+}
+
+/**
+ * A list of rows drawn with `aside`, as a grid whose status, move and menu columns are each as wide
+ * as the widest row's, so they line up down the list. A narrow list stacks each aside under its
+ * row's text, aligned with the title.
+ */
+export function FdListRowGrid({ children }: { children: ReactNode }) {
+  return (
+    <div className="@container/fd-list">
+      <div
+        role="list"
+        className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-1.5 gap-y-0.5 @max-[28rem]/fd-list:grid-cols-1"
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** One row of an `FdListRowGrid`, spanning all its columns. */
+export function FdListRowGridItem({ children }: { children: ReactNode }) {
+  return (
+    <div role="listitem" className="col-span-full grid grid-cols-subgrid">
+      {children}
     </div>
   );
 }

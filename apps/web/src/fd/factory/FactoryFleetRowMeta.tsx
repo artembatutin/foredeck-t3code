@@ -6,7 +6,7 @@ import type { FactoryFleetMetaPart } from "./fleetView";
 
 /**
  * A fleet row's second line: its project, its stages as marks with the current one's name and
- * time beside them, and below, the reason it waits in up to two lines, whole on hover.
+ * time beside them, and below, the reason it waits as one quiet line, whole on hover.
  */
 export function FactoryFleetRowMeta({
   parts,
@@ -57,7 +57,9 @@ export function FactoryFleetRowMeta({
       </span>
       {reason === undefined ? null : (
         <Tooltip>
-          <TooltipTrigger render={<span className="line-clamp-2 whitespace-normal break-words" />}>
+          <TooltipTrigger
+            render={<span data-fd-row-reason="" className="min-w-0 truncate opacity-80" />}
+          >
             {reason.text}
           </TooltipTrigger>
           <TooltipPopup>{reason.text}</TooltipPopup>

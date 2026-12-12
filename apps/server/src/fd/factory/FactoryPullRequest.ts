@@ -95,7 +95,7 @@ export class FactoryPullRequestBasisMissingError extends Schema.TaggedError<Fact
   { deliveryId: FactoryDeliveryId },
 ) {
   override get message(): string {
-    return `Factory delivery ${this.deliveryId} records no approved commit to open a pull request for.`;
+    return `Delivery ${this.deliveryId} records no approved commit to open a pull request for.`;
   }
 }
 
@@ -110,7 +110,7 @@ export class FactoryPullRequestUnapprovedError extends Schema.TaggedError<Factor
   },
 ) {
   override get message(): string {
-    return `Factory delivery ${this.deliveryId} was approved for ${this.approvedSha}, but its worktree holds ${this.headSha}${this.clean ? "" : " with uncommitted changes"}.`;
+    return `Delivery ${this.deliveryId} was approved for ${this.approvedSha}, but its worktree holds ${this.headSha}${this.clean ? "" : " with uncommitted changes"}.`;
   }
 }
 
@@ -162,23 +162,23 @@ const describeProblem = (problem: FactoryPublicationProblem, branch: string) => 
     case "destination":
       return {
         unreadable:
-          "Factory could not read what its remote holds, so it cannot tell which commits a push would add",
+          "what its remote holds could not be read, so which commits a push would add is unknown",
         changed:
-          "where a push of its branch goes, its remote, upstream or push URLs, changed after Factory judged what the push would add there",
+          "where a push of its branch goes, its remote, upstream or push URLs, changed after what the push would add there was judged",
         unpinnable:
-          "the Git that runs this project cannot hold a push to only the push URLs Factory judged",
+          "the Git that runs this project cannot hold a push to only the push URLs that were judged",
       }[problem.rule];
     case "saved_head":
       return "its head branch on the host is not the remote branch its pushes land on";
     case "saved_pull_request":
-      return "Factory could not read its saved title, body and head branch from the host";
+      return "its saved title, body and head branch could not be read from the host";
     default: {
       const part = problem.target.replace("_", " ");
       return {
         malformed_title: `its ${part} is not one short Conventional line keeping the item's key`,
         ai_name: `its ${part} names an AI agent, model or provider`,
         ai_attribution: `its ${part} carries generated or assisted attribution`,
-        differs: `its ${part} is not what Factory sent`,
+        differs: `its ${part} is not what was sent`,
       }[problem.rule];
     }
   }
@@ -199,34 +199,34 @@ const nextAction = (problems: ReadonlyArray<FactoryPublicationProblem>) => {
   const has = (...targets: ReadonlyArray<FactoryPublicationProblem["target"]>) =>
     problems.some(({ target, rule }) => targets.includes(target) && rule !== "wrong_branch");
   if (has("branch")) {
-    return "Factory renames nothing, and any branch, pull request and commits it published stay as they are: cancel this delivery and deliver the item again, which publishes from a compliant branch.";
+    return "Cancel this delivery and deliver the item again, which publishes from a compliant branch; any branch, pull request and commits already published stay as they are.";
   }
   if (has("ancestor")) {
-    return "Factory changes no commit: correct it on the branch this delivery started from, or put the project's checkout on a commit its remote already holds, then cancel this delivery and deliver the item again.";
+    return "Correct it on the branch this delivery started from, or put the project's checkout on a commit its remote already holds, then cancel this delivery and deliver the item again.";
   }
   if (has("commit", "commits")) {
-    return "Factory changes no commit: correct them on the branch or cancel and deliver the item again, then Resume.";
+    return "Correct them on the branch, then Resume, or cancel this delivery and deliver the item again.";
   }
   if (has("remote_branch")) {
-    return "Factory changes no remote, upstream or branch: set up the repository so a push of its branch lands on a branch of the same name, such as by renaming a remote whose name starts the branch's or removing an upstream that renames it, then Resume.";
+    return "Set up the repository so a push of its branch lands on a branch of the same name, such as by renaming a remote whose name starts the branch's or removing an upstream that renames it, then Resume.";
   }
   if (problems.some(isChangedDestination)) {
-    return "Factory pushes only where it judged, and goes no further once that changes: keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.";
+    return "Keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.";
   }
   if (problems.some(({ target, rule }) => target === "destination" && rule === "unpinnable")) {
-    return "Factory pushes only where it can hold Git to what it judged: update Git on the environment that runs this project to 2.46 or later, then Resume, which judges the destination again before pushing.";
+    return "Update Git on the environment that runs this project to 2.46 or later, then Resume, which judges the destination again before pushing.";
   }
   if (has("destination")) {
-    return "Check that its branch has a remote and that Factory can reach it, then Resume.";
+    return "Check that its branch has a remote that can be reached, then Resume.";
   }
   if (has("saved_title", "saved_body", "saved_head")) {
-    return "Factory edits nothing on the host: correct the pull request there, then Resume.";
+    return "Correct the pull request on the host, then Resume.";
   }
   if (has("saved_pull_request")) {
-    return "Check its title, body and head branch on the host and that Factory can reach it, then Resume to read it again.";
+    return "Check its title, body and head branch on the host and that the host can be reached, then Resume to read it again.";
   }
   if (problems.some(({ target, rule }) => target === "title" && rule === "malformed_title")) {
-    return "Factory cuts a title only between words: change the item so its key and the first word of its title fit on one short line, then Resume.";
+    return "Change the item so its key and the first word of its title fit on one short line, then Resume; a title is cut only between words.";
   }
   if (has("title", "body")) return "Change the item or the verify command, then Resume.";
   return "Put the worktree back on its branch, then Resume.";
@@ -248,8 +248,8 @@ export class FactoryPublicationRefusedError extends Schema.TaggedError<FactoryPu
 ) {
   override get message(): string {
     const published = this.problems.some(isChangedDestination)
-      ? "Factory published nothing it had not judged"
-      : "Factory published nothing";
+      ? "Nothing was published beyond what was judged"
+      : "Nothing was published";
     return `${published}: ${describeProblems(this.problems, this.branch)}. ${nextAction(this.problems)}`;
   }
 }
@@ -269,7 +269,7 @@ export class FactoryPullRequestPublishedUnapprovedError extends Schema.TaggedErr
   },
 ) {
   override get message(): string {
-    return `The pull request for Factory delivery ${this.deliveryId} was published from ${this.publishedSha ?? "an unreadable commit"}, not the approved ${this.approvedSha}.`;
+    return `The pull request for delivery ${this.deliveryId} was published from ${this.publishedSha ?? "an unreadable commit"}, not the approved ${this.approvedSha}.`;
   }
 }
 
@@ -282,7 +282,7 @@ export class FactoryPullRequestNotOpenedError extends Schema.TaggedError<Factory
   },
 ) {
   override get message(): string {
-    return `The pull request step for Factory delivery ${this.deliveryId} ended ${this.status} without a number and URL.`;
+    return `The pull request step for delivery ${this.deliveryId} ended ${this.status} without a number and URL.`;
   }
 }
 

@@ -56,7 +56,12 @@ vi.mock("./FactoryMergePullRequest", () => ({
   FactoryMergeButton: () => null,
 }));
 vi.mock("../list-rows", () => ({
-  FdListRow: ({ actions }: { actions?: ReactNode }) => <div>{actions}</div>,
+  FdListRow: ({ aside }: { aside?: { move?: ReactNode; menu?: ReactNode } }) => (
+    <div>
+      {aside?.move}
+      {aside?.menu}
+    </div>
+  ),
 }));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
@@ -131,6 +136,8 @@ const running = {
   ...blocked,
   action: null,
   deliveryStatus: "running",
+  presentation: { word: "Author", tone: "working", yours: false },
+  stages: [],
   controls: { stop: true, resume: false, cancel: true },
   pullRequest: undefined,
 } as unknown as FactoryFleetRow;
@@ -153,6 +160,7 @@ async function mount(row: FactoryFleetRow) {
       <RegistryContext.Provider value={AtomRegistry.make()}>
         <FactoryFleetListRow
           row={row}
+          section={row.deliveryStatus === "running" ? "running" : "needsYou"}
           glyph={null}
           title={row.title}
           onOpen={() => {
