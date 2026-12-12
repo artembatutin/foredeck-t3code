@@ -1,5 +1,9 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { factoryFleetNotices, factoryUpNextReason } from "@t3tools/client-runtime/fd/factory";
+import {
+  factoryFleetNotices,
+  type FactorySummaryPart,
+  factoryUpNextReason,
+} from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -19,14 +23,14 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useWorkspaceEnvironments } from "../../state/workspace";
-import { type MobileFleetRow, mobileFleetRows } from "./fleetList";
+import { type MobileFleetListItem, type MobileFleetRow, mobileFleetList } from "./fleetList";
 import { factoryEnvironment, factoryFleetAtom } from "./state";
 
 /**
- * Every active delivery across the connected environments that serve Factory, those that need
- * you first; a Factory environment that is not connected is named instead. Each row opens its
- * item's Work item screen, whose Factory section shows the timeline and controls. It reads the
- * deliveries again when it comes into focus and on pull to refresh. Registered by the app's Stack.
+ * Every active delivery in the Factory environments, under a summary line and the headings
+ * "Needs you", then "Running"; a Factory environment that is not connected is named instead.
+ * Each row opens its item's Work item screen. It reads the deliveries again on focus and on
+ * pull to refresh.
  */
 export function FactoryListScreen() {
   const gt = useGT();
@@ -41,8 +45,8 @@ export function FactoryListScreen() {
   );
   const projects = useProjects();
   const environments = useWorkspaceEnvironments();
-  const rows = useMemo(
-    () => mobileFleetRows(fleet.environments, { projects, environments }, messages),
+  const { items, summary } = useMemo(
+    () => mobileFleetList(fleet.environments, { projects, environments }, messages),
     [environments, fleet.environments, messages, projects],
   );
   const factoryEnvironmentIds = new Set(fleet.environments.map((entry) => entry.environmentId));
@@ -89,18 +93,20 @@ export function FactoryListScreen() {
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 32 }}
         contentInsetAdjustmentBehavior="automatic"
-        data={rows}
+        data={items}
         // One item line with a reason measures about 106pt, without one about 86pt; a blocked
         // row's step adds up to two lines.
         estimatedItemSize={96}
-        keyExtractor={(row) => row.key}
+        keyExtractor={(item) => item.key}
+        getItemType={(item) => item.type}
         recycleItems
-        itemsAreEqual={sameRow}
+        itemsAreEqual={sameItem}
         refreshControl={
-          <RefreshControl refreshing={fleet.refreshing && rows.length > 0} onRefresh={refresh} />
+          <RefreshControl refreshing={fleet.refreshing && items.length > 0} onRefresh={refresh} />
         }
         ListHeaderComponent={
           <>
+            {summary.length > 0 ? <FactorySummary parts={summary} /> : null}
             {notices.failed !== null || notices.disconnected !== null ? (
               <View className="gap-2 px-4 pt-2 pb-3">
                 {notices.failed !== null ? (
@@ -144,14 +150,53 @@ export function FactoryListScreen() {
             />
           )
         }
-        renderItem={({ item: row }) => (
-          <FleetRow
-            row={row}
-            onPress={() => navigation.navigate(row.target.name, row.target.params)}
-          />
-        )}
+        renderItem={({ item }) =>
+          item.type === "heading" ? (
+            <SectionHeading section={item.section} count={item.count} />
+          ) : (
+            <FleetRow
+              row={item.row}
+              onPress={() => navigation.navigate(item.row.target.name, item.row.target.params)}
+            />
+          )
+        }
       />
     </View>
+  );
+}
+
+/** How the list stands, on one line; what needs you in the warning tone. */
+function FactorySummary({ parts }: { readonly parts: ReadonlyArray<FactorySummaryPart> }) {
+  return (
+    <Text className="px-4 pt-2 pb-1 text-sm text-foreground-muted tabular-nums">
+      {parts.map((part, index) => (
+        <Text key={part.kind}>
+          {index === 0 ? null : " · "}
+          <Text className={part.kind === "needsYou" ? "text-adaptive-amber-700-300" : undefined}>
+            {part.text}
+          </Text>
+        </Text>
+      ))}
+    </Text>
+  );
+}
+
+function SectionHeading({
+  section,
+  count,
+}: {
+  readonly section: Extract<MobileFleetListItem, { type: "heading" }>["section"];
+  readonly count: number;
+}) {
+  const gt = useGT();
+  const heading = section === "needsYou" ? gt`Needs you` : gt`Running`;
+  return (
+    <Text
+      accessibilityRole="header"
+      className="px-4 pt-4 pb-1 text-xs font-t3-medium text-foreground-muted tabular-nums"
+    >
+      {heading} · {count}
+    </Text>
   );
 }
 
@@ -270,6 +315,11 @@ function FleetRow({
     </Pressable>
   );
 }
+
+const sameItem = (left: MobileFleetListItem, right: MobileFleetListItem) =>
+  left.type === "heading"
+    ? right.type === "heading" && left.section === right.section && left.count === right.count
+    : right.type === "row" && sameRow(left.row, right.row);
 
 const sameRow = (left: MobileFleetRow, right: MobileFleetRow) =>
   left.key === right.key &&
