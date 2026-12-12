@@ -22826,7 +22826,8 @@
   "270f17cdcab2a354": "Ändringar krävs",
   "9b9821869a1432e6": "Acceptans",
   "1b351acea405d1d5": "Sökväg i Factory",
-  "30d0d8a5d9453748": ["Ta bort ", ["key"], " från kön"],
+  "4922bb99b6524009": [["key"], " togs bort från kön"],
+  "d30b3f20bc399347": ["Ångrat. ", ["key"], " står i kön igen"],
   "04fa13268b1e6bd1": "Factory är inte tillgänglig",
   "a8176b7646549478": "Anslut till en server som erbjuder Factory.",
   "7dccce45019811f5": "Leverera ett objekt från Arbete, eller granska och starta en idé med assistenten, så visas dess förlopp här.",
@@ -22932,6 +22933,33 @@
   "f256b358d2fca114": ["Visa ", ["count"], " under den här leveransen"],
   "1cdd3218f6473ff6": "Trådar under den här leveransen",
   "a069b8e067b76254": "Väntar på dig",
+  "fb6385f868e7fcc5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " väntar på andra objekt"
+  ],
+  "69961bb44d534f58": [
+    "efter ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb6f256a0499a54f": [
+    "efter ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " och ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " till"
+  ],
   "a124061a83d46f7b": ["Merga pull requesten för ", ["key"]],
   "b77abfc5df4e6a2c": "Du",
   "5b9452d8167d0e4b": "Automatiskt",

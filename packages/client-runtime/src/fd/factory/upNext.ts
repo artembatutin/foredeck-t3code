@@ -54,10 +54,7 @@ export const factoryQueuedPlaces = <
 ): ReadonlyArray<{ readonly item: Item; readonly place: WorkQueuePlace }> => {
   const free = items.filter((item) => !item.blocked).sort(factoryNextPickOrder);
   const blocked = items.filter((item) => item.blocked).sort(factoryNextPickOrder);
-  const blocker = (item: Item) => {
-    const refs = item.blockedBy.map((itemId) => ({ sourceId: item.ref.sourceId, itemId }));
-    return refs.map(keyOf).find((key) => key !== undefined) ?? refs[0]?.itemId ?? item.ref.itemId;
-  };
+  const blocker = (item: Item) => factoryWaitingOn(item, keyOf)?.key ?? item.ref.itemId;
   return [
     ...free.map((item, index) => ({
       item,
@@ -66,4 +63,22 @@ export const factoryQueuedPlaces = <
     })),
     ...blocked.map((item) => ({ item, place: { kind: "after" as const, key: blocker(item) } })),
   ];
+};
+
+/**
+ * What a blocked item waits for: its first blocker `keyOf` names (the first by id when none is
+ * named) and how many others block it; null when nothing blocks it.
+ */
+export const factoryWaitingOn = (
+  item: Pick<WorkItemSummary, "ref" | "blockedBy">,
+  keyOf: (ref: WorkItemRef) => string | undefined,
+): { readonly ref: WorkItemRef; readonly key: string; readonly more: number } | null => {
+  const refs = item.blockedBy.map((itemId) => ({ sourceId: item.ref.sourceId, itemId }));
+  const named = refs.flatMap((ref) => {
+    const key = keyOf(ref);
+    return key === undefined ? [] : [{ ref, key }];
+  })[0];
+  const first =
+    named ?? (refs[0] === undefined ? undefined : { ref: refs[0], key: refs[0].itemId });
+  return first === undefined ? null : { ...first, more: refs.length - 1 };
 };

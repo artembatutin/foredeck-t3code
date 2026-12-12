@@ -22636,7 +22636,8 @@
   "270f17cdcab2a354": "Changes required",
   "9b9821869a1432e6": "Acceptance",
   "1b351acea405d1d5": "Factory breadcrumb",
-  "30d0d8a5d9453748": ["Remove ", ["key"], " from the queue"],
+  "4922bb99b6524009": [["key"], " removed from the queue"],
+  "d30b3f20bc399347": ["Undone. ", ["key"], " is queued again"],
   "04fa13268b1e6bd1": "Factory is not available",
   "a8176b7646549478": "Connect to a server that offers Factory.",
   "7dccce45019811f5": "Deliver an item from Work, or review and start an idea with the assistant, and its progress shows here.",
@@ -22742,6 +22743,33 @@
   "f256b358d2fca114": ["Show ", ["count"], " under this delivery"],
   "1cdd3218f6473ff6": "Threads under this delivery",
   "a069b8e067b76254": "Waiting for you",
+  "fb6385f868e7fcc5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " waiting on other items"
+  ],
+  "69961bb44d534f58": [
+    "after ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb6f256a0499a54f": [
+    "after ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " and ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " more"
+  ],
   "a124061a83d46f7b": ["Merge the pull request of ", ["key"]],
   "b77abfc5df4e6a2c": "You",
   "5b9452d8167d0e4b": "Automatic",

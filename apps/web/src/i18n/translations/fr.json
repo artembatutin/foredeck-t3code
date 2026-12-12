@@ -23093,7 +23093,8 @@
   "270f17cdcab2a354": "Modifications requises",
   "9b9821869a1432e6": "Acceptation",
   "1b351acea405d1d5": "Fil d’Ariane de Factory",
-  "30d0d8a5d9453748": ["Retirer ", ["key"], " de la file"],
+  "4922bb99b6524009": [["key"], " retiré de la file"],
+  "d30b3f20bc399347": ["Annulé. ", ["key"], " est de nouveau dans la file"],
   "04fa13268b1e6bd1": "Factory n’est pas disponible",
   "a8176b7646549478": "Connectez-vous à un serveur qui propose Factory.",
   "7dccce45019811f5": "Livrez un élément depuis Travail, ou vérifiez et démarrez une idée avec l’assistant, et sa progression s’affiche ici.",
@@ -23199,6 +23200,33 @@
   "f256b358d2fca114": ["Afficher ", ["count"], " de cette livraison"],
   "1cdd3218f6473ff6": "Fils de cette livraison",
   "a069b8e067b76254": "Vous attend",
+  "fb6385f868e7fcc5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " en attente d’autres éléments"
+  ],
+  "69961bb44d534f58": [
+    "après ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb6f256a0499a54f": [
+    "après ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " et ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " autres"
+  ],
   "a124061a83d46f7b": ["Fusionner la pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Vous",
   "5b9452d8167d0e4b": "Automatique",

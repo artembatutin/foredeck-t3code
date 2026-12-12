@@ -1,7 +1,6 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_FINISHED_WINDOW_MS,
-  FACTORY_QUEUE_TEXT,
   type FactoryFinished,
   factoryFinished,
   type FactoryFinishedRow,
@@ -15,9 +14,8 @@ import { workItemLinkTarget, workWriteOutcome } from "@t3tools/client-runtime/fd
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
-import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ChevronRightIcon, FactoryIcon, XIcon } from "lucide-react";
+import { ChevronRightIcon, FactoryIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
@@ -44,12 +42,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdListRow } from "../list-rows";
-import {
-  PRIORITY_LABELS,
-  useWorkWritable,
-  workCommands,
-  WorkSourceGlyph,
-} from "../work-management";
+import { removeWorkLabel, useWorkToasts, useWorkWritable, workCommands } from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryFleetSections } from "./FactoryFleetSections";
@@ -64,6 +57,7 @@ import {
   factoryFleetRowTarget,
 } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
+import { FactoryUpNextRows } from "./FactoryUpNextRows";
 import {
   type FactoryUpNextList,
   useFactoryFinished,
@@ -154,6 +148,9 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     fleet.environments
       .find((entry) => entry.environmentId === list.environmentId)
       ?.deliveries?.filter((delivery) => delivery.projectId === list.projectId) ?? null;
+  // Kept here, not in each list, so a fold stays as it was while the screen is open.
+  const [waitingOpen, setWaitingOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const toasts = useWorkToasts();
   const projectTitle = (list: FactoryUpNextList) =>
     projectTitles.get(scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))) ??
     list.projectId;
@@ -237,14 +234,27 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           </EmptyContent>
         </Empty>
       ) : null}
-      {upNext.map((list) => (
-        <UpNextList
-          key={scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))}
-          list={list}
-          deliveries={projectDeliveries(list)}
-          title={upNext.length > 1 ? projectTitle(list) : undefined}
-        />
-      ))}
+      {upNext.map((list) => {
+        const key = scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId));
+        return (
+          <UpNextList
+            key={key}
+            list={list}
+            deliveries={projectDeliveries(list)}
+            title={upNext.length > 1 ? projectTitle(list) : undefined}
+            toasts={toasts}
+            waitingOpen={waitingOpen.has(key)}
+            onWaitingOpenChange={(open) =>
+              setWaitingOpen((current) => {
+                const next = new Set(current);
+                if (open) next.add(key);
+                else next.delete(key);
+                return next;
+              })
+            }
+          />
+        );
+      })}
       {anyFinished ? <FinishedRecently finished={finished} /> : null}
     </>
   );
@@ -411,14 +421,23 @@ function UpNextList({
   list,
   deliveries,
   title,
+  toasts,
+  waitingOpen,
+  onWaitingOpenChange,
 }: {
   list: FactoryUpNextList;
   /** The project's deliveries; null while they load. */
   deliveries: Parameters<typeof factoryUpNextReason>[1];
   title: string | undefined;
+  /** The page's, so a removal's Undo outlives the row and the list it removed. */
+  toasts: ReturnType<typeof useWorkToasts>;
+  waitingOpen: boolean;
+  onWaitingOpenChange: (open: boolean) => void;
 }) {
   const navigate = useNavigate();
   const messages = useMessages();
+  const gt = useGT();
+  const updateItem = useAtomCommand(workCommands.updateItem);
   const project = { environmentId: list.environmentId, input: { projectId: list.projectId } };
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
   const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
@@ -440,102 +459,42 @@ function UpNextList({
         {title === undefined ? null : <span className="min-w-0 truncate">· {title}</span>}
         {reason === null ? null : <span className="min-w-0 font-normal">· {reason}</span>}
       </h2>
-      <div className="space-y-0.5" role="list">
-        {list.rows.map(({ item, source }, index) => (
-          <UpNextRow
-            key={`${item.ref.sourceId}:${item.ref.itemId}`}
-            environmentId={list.environmentId}
-            position={index + 1}
-            item={item}
-            source={source}
-            removable={writable && source.capabilities.fields.includes("labels")}
-            onSelect={() =>
-              void navigate(
-                workItemLinkTarget({
-                  environmentId: list.environmentId,
-                  projectId: list.projectId,
-                  ref: item.ref,
-                }),
-              )
-            }
-          />
-        ))}
-      </div>
+      <FactoryUpNextRows
+        rows={list.rows}
+        waitingOpen={waitingOpen}
+        onWaitingOpenChange={onWaitingOpenChange}
+        removable={(source) => writable && source.capabilities.fields.includes("labels")}
+        onOpen={(ref) =>
+          void navigate(
+            workItemLinkTarget({
+              environmentId: list.environmentId,
+              projectId: list.projectId,
+              ref,
+            }),
+          )
+        }
+        onRemove={async (item) => {
+          const outcome = await removeWorkLabel({
+            label: FACTORY_AUTOPILOT_LABEL,
+            title: gt`${{ key: item.key }} removed from the queue`,
+            undoLabel: gt`Undo`,
+            undone: gt`Undone. ${{ key: item.key }} is queued again`,
+            changeLabels: (labels) =>
+              updateItem({
+                environmentId: list.environmentId,
+                input: { ref: item.ref, labels },
+              }).then(workWriteOutcome),
+            toasts,
+          });
+          return outcome._tag === "failed" || outcome._tag === "stale" ? outcome.message : null;
+        }}
+      />
       {list.more ? (
         <p className="px-3 text-muted-foreground text-xs">
           <T>More items are queued.</T>
         </p>
       ) : null}
     </section>
-  );
-}
-
-function UpNextRow({
-  environmentId,
-  position,
-  item,
-  source,
-  removable,
-  onSelect,
-}: {
-  environmentId: EnvironmentId;
-  /** Where it stands in the order Factory starts the project's items, from 1. */
-  position: number;
-  item: WorkItemSummary;
-  source: WorkSource;
-  removable: boolean;
-  onSelect: () => void;
-}) {
-  const messages = useMessages();
-  const gt = useGT();
-  const updateItem = useAtomCommand(workCommands.updateItem);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const remove = async () => {
-    setPending(true);
-    setError(null);
-    const outcome = workWriteOutcome(
-      await updateItem({
-        environmentId,
-        input: { ref: item.ref, labels: { add: [], remove: [FACTORY_AUTOPILOT_LABEL] } },
-      }),
-    );
-    setPending(false);
-    if (outcome._tag === "failed" || outcome._tag === "stale") setError(outcome.message);
-  };
-  const meta = [
-    String(position),
-    item.priority === null ? null : messages(PRIORITY_LABELS[item.priority]),
-    item.blocked ? messages(FACTORY_QUEUE_TEXT.blocked) : null,
-  ].filter((part) => part !== null);
-  return (
-    <div role="listitem">
-      <FdListRow
-        glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
-        reference={item.key}
-        title={item.title}
-        meta={meta.join(" · ")}
-        onSelect={onSelect}
-        actions={
-          removable ? (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={gt`Remove ${{ key: item.key }} from the queue`}
-              disabled={pending}
-              onClick={() => void remove()}
-            >
-              <XIcon aria-hidden />
-            </Button>
-          ) : undefined
-        }
-      />
-      {error !== null ? (
-        <p className="px-3 text-destructive text-sm" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </div>
   );
 }
 
