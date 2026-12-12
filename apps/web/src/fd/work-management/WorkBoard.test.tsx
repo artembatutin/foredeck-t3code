@@ -176,7 +176,7 @@ vi.mock("./WorkItemFields", () => ({
 }));
 
 import { useWorkCommentDrafts } from "./commentDraft";
-import { WorkBoard, type WorkBoardEntry } from "./WorkBoard";
+import { WorkBoard, type WorkBoardEntry, workBoardKeyStep } from "./WorkBoard";
 
 const environmentId = EnvironmentId.make("env-a");
 const jira = WorkSourceId.make("11111111-1111-4111-8111-111111111111");
@@ -1319,5 +1319,28 @@ describe("a search on the board", () => {
     await act(async () => header(view, doneKey).props.onClick());
     expect(placement(view)).toEqual({ [refKey(doneCard)]: "Done" });
     expect(toggled).not.toHaveBeenCalled();
+  });
+});
+
+describe("workBoardKeyStep", () => {
+  it("walks a column with Up, Down, Home and End, and stops at its ends", () => {
+    expect(workBoardKeyStep("ArrowDown", [3], 0, 0)).toEqual({ column: 0, index: 1 });
+    expect(workBoardKeyStep("ArrowUp", [3], 0, 1)).toEqual({ column: 0, index: 0 });
+    expect(workBoardKeyStep("End", [3], 0, 0)).toEqual({ column: 0, index: 2 });
+    expect(workBoardKeyStep("Home", [3], 0, 2)).toEqual({ column: 0, index: 0 });
+    expect(workBoardKeyStep("ArrowDown", [3], 0, 2)).toBeNull();
+    expect(workBoardKeyStep("ArrowUp", [3], 0, 0)).toBeNull();
+  });
+
+  it("goes sideways to the same place, or the last card, of the next column holding any", () => {
+    expect(workBoardKeyStep("ArrowRight", [4, 0, 2], 0, 1)).toEqual({ column: 2, index: 1 });
+    expect(workBoardKeyStep("ArrowRight", [4, 0, 2], 0, 3)).toEqual({ column: 2, index: 1 });
+    expect(workBoardKeyStep("ArrowLeft", [4, 0, 2], 2, 0)).toEqual({ column: 0, index: 0 });
+    expect(workBoardKeyStep("ArrowRight", [4, 0, 2], 2, 0)).toBeNull();
+    expect(workBoardKeyStep("ArrowLeft", [4, 0, 2], 0, 0)).toBeNull();
+  });
+
+  it("ignores other keys", () => {
+    expect(workBoardKeyStep("Enter", [3], 0, 0)).toBeNull();
   });
 });
