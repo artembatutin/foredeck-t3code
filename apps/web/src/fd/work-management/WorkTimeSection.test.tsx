@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import {
@@ -407,4 +407,79 @@ it("closes the work log edit on Cancel without writing", async () => {
 
   expect(view.root.findAll((node) => node.type === "textarea")).toHaveLength(0);
   expect(mocks.other).not.toHaveBeenCalled();
+});
+
+describe("Escape in the time section's edit boxes", () => {
+  const focused: Array<unknown> = [];
+  const renderWithFocus = async () => {
+    focused.length = 0;
+    await act(async () => {
+      view = create(
+        <WorkTimeSection
+          environmentId={environmentId}
+          itemKey="PROJ-4"
+          itemRef={ref}
+          time={time}
+        />,
+        {
+          createNodeMock: (element) =>
+            element.type === "button" ? { focus: () => focused.push(element.props) } : null,
+        },
+      );
+    });
+  };
+  /** A keydown as React hands it; a consumed one reads `defaultPrevented`, which keeps the panel open. */
+  const escapeKey = () => {
+    const event = {
+      key: "Escape",
+      nativeEvent: { isComposing: false },
+      defaultPrevented: false,
+      preventDefault: () => {
+        event.defaultPrevented = true;
+      },
+      stopPropagation: vi.fn(),
+    };
+    return event;
+  };
+  const noteBox = () =>
+    view.root.findAll(
+      (node) => node.type === "textarea" && node.props["aria-label"] === "Work log note",
+    );
+  /** Bubbles a keydown from `node` through every key handler above it, as the DOM would. */
+  const pressIn = (node: ReactTestInstance, event: ReturnType<typeof escapeKey>) => {
+    for (let current: ReactTestInstance | null = node; current !== null; current = current.parent) {
+      if (typeof current.props.onKeyDown === "function") current.props.onKeyDown(event);
+      if (event.stopPropagation.mock.calls.length > 0) return;
+    }
+  };
+
+  it("closes the log time form without writing and keeps its note for the next Log time", async () => {
+    await renderWithFocus();
+    await act(async () => button("Log time").props.onClick());
+    await act(async () => noteBox()[0]!.props.onChange({ target: { value: "Paired on it" } }));
+    const event = escapeKey();
+    await act(async () => pressIn(noteBox()[0]!, event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(noteBox()).toHaveLength(0);
+    expect(mocks.other).not.toHaveBeenCalled();
+    expect(focused).toEqual([button("Log time").props]);
+    await act(async () => button("Log time").props.onClick());
+    expect(noteBox()[0]!.props.value).toBe("Paired on it");
+  });
+
+  it("closes the estimate editor without writing, focusing Change", async () => {
+    await renderWithFocus();
+    await act(async () => button("Change").props.onClick());
+    await type("Remaining estimate", "2h");
+    const event = escapeKey();
+    await act(async () => pressIn(input("Remaining estimate"), event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(
+      view.root.findAll(
+        (node) => node.type === "input" && node.props["aria-label"] === "Remaining estimate",
+      ),
+    ).toHaveLength(0);
+    expect(mocks.setEstimate).not.toHaveBeenCalled();
+    expect(focused).toEqual([button("Change").props]);
+  });
 });

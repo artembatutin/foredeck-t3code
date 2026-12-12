@@ -960,6 +960,42 @@ describe("a Work item link's project", () => {
   });
 });
 
+describe("Escape in an open item's panel", () => {
+  const panel = (view: ReactTestRenderer) =>
+    view.root.find(
+      (node) => node.type === "div" && node.props.onKeyDown && node.props.className === "contents",
+    );
+  const escapeKey = (defaultPrevented: boolean) => ({
+    key: "Escape",
+    defaultPrevented,
+    target: {},
+    preventDefault: vi.fn(),
+  });
+
+  beforeEach(() => {
+    world.items = [item("fd-captured")];
+    // The node test run has no DOM; the panel only asks whether the target is an element.
+    vi.stubGlobal("Element", function Element() {});
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
+  });
+
+  it("closes the item when focus is on the panel body", async () => {
+    const view = await open(linkTo("fd-captured"));
+    world.navigate.mockClear();
+    await act(async () => panel(view).props.onKeyDown(escapeKey(false)));
+    expect(world.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ search: expect.not.objectContaining({ item: expect.anything() }) }),
+    );
+  });
+
+  it("keeps the item open when an edit box inside already took the key", async () => {
+    const view = await open(linkTo("fd-captured"));
+    world.navigate.mockClear();
+    await act(async () => panel(view).props.onKeyDown(escapeKey(true)));
+    expect(world.navigate).not.toHaveBeenCalled();
+  });
+});
+
 describe("Work search navigation", () => {
   const searchInput = (view: ReactTestRenderer) =>
     view.root.findByProps({ "aria-label": "Search work" });

@@ -31,6 +31,7 @@ import {
 } from "../../components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { useEnvironmentQuery } from "../../state/query";
+import { consumeEditEscape, useEditOpener } from "./editEscape";
 import { WorkPriorityMark } from "./shared";
 import { workEnvironment } from "./state";
 
@@ -313,6 +314,7 @@ export function WorkRelationshipEditor({
   const [draft, setDraft] = useState<WorkRelationshipDraft | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const { attach: attachOpener, returnFocus: returnToOpener } = useEditOpener();
   const label =
     field === "parent"
       ? gt({ context: "parent work item field" })`Parent`
@@ -346,6 +348,7 @@ export function WorkRelationshipEditor({
           <span className="min-w-0 break-words font-mono text-xs">{current}</span>
         )}
         <Button
+          ref={attachOpener}
           size="xs"
           variant="ghost-muted"
           onClick={() => setDraft(beginWorkRelationshipDraft(item, field))}
@@ -368,7 +371,10 @@ export function WorkRelationshipEditor({
           onChange={(event) => setDraft({ ...draft, value: event.target.value })}
           onKeyDown={(event) => {
             if (event.key === "Enter") void save();
-            if (event.key === "Escape") close();
+            if (consumeEditEscape(event)) {
+              returnToOpener();
+              close();
+            }
           }}
         />
         <Button size="xs" disabled={conflict} onClick={() => void save()}>

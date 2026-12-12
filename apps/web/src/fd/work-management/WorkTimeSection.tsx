@@ -37,6 +37,7 @@ import { Textarea } from "../../components/ui/textarea";
 import { cn, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdRelativeTime } from "../list-rows";
+import { consumeEditEscape, useEditOpener } from "./editEscape";
 import { useWorkWritable, workCommands } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 import { WorkPanelSection } from "./WorkPanelSection";
@@ -83,6 +84,8 @@ export function WorkTimeSection({
   const setEstimate = useAtomCommand(workCommands.setEstimate);
   const writable = useWorkWritable(environmentId, workCommands.logTime, "items.time");
   const [logging, setLogging] = useState(false);
+  const { attach: attachLogOpener, returnFocus: returnToLogOpener } = useEditOpener();
+  const { attach: attachEstimateOpener, returnFocus: returnToEstimateOpener } = useEditOpener();
   const [duration, setDuration] = useState("");
   const [day, setDay] = useState(() => workLocalDay(new Date()));
   const [note, setNote] = useState("");
@@ -307,7 +310,12 @@ export function WorkTimeSection({
                 {amount}
               </Button>
             ))}
-            <Button size="xs" variant="outline" onClick={() => setLogging(true)}>
+            <Button
+              ref={attachLogOpener}
+              size="xs"
+              variant="outline"
+              onClick={() => setLogging(true)}
+            >
               <T>Log time</T>
             </Button>
           </div>
@@ -346,6 +354,7 @@ export function WorkTimeSection({
           </span>
           {writable ? (
             <Button
+              ref={attachEstimateOpener}
               size="xs"
               variant="ghost"
               onClick={() =>
@@ -364,7 +373,14 @@ export function WorkTimeSection({
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          onKeyDown={(event) => {
+            if (!consumeEditEscape(event)) return;
+            returnToEstimateOpener();
+            setEstimateDraft(null);
+          }}
+        >
           <label className="flex items-center gap-1.5 text-muted-foreground text-xs">
             <T context="the original estimate">Estimate</T>
             <Input
@@ -424,7 +440,16 @@ export function WorkTimeSection({
         </div>
       )}
       {logging ? (
-        <div className="space-y-2 rounded-md border p-2">
+        <div
+          className="space-y-2 rounded-md border p-2"
+          onKeyDown={(event) => {
+            // The typed amount, day and note stay for the next Log time.
+            if (!consumeEditEscape(event)) return;
+            returnToLogOpener();
+            setLogging(false);
+            setError(null);
+          }}
+        >
           <div className="flex flex-wrap gap-2">
             <Input
               className="w-32"

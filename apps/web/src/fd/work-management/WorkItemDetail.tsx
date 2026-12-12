@@ -73,7 +73,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { type ComponentType, type ReactNode, useState } from "react";
+import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -107,6 +107,7 @@ import {
 } from "./StartWorkThreadDialog";
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
 import { withStatusVersionCounts } from "./versionCounts";
+import { consumeEditEscape, useEditOpener } from "./editEscape";
 import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
 import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
@@ -317,6 +318,13 @@ function LoadedWorkItem({
   const [labelDraft, setLabelDraft] = useState("");
   const [labelOpen, setLabelOpen] = useState(false);
   const [relationshipsOpen, setRelationshipsOpen] = useState(false);
+  const {
+    attach: attachTitleOpener,
+    returnFocus: returnToTitleOpener,
+    returning: returningToTitleOpener,
+  } = useEditOpener();
+  const { attach: attachLabelOpener, returnFocus: returnToLabelOpener } = useEditOpener();
+  const { attach: attachBodyOpener, returnFocus: returnToBodyOpener } = useEditOpener();
   const [error, setError] = useState<string | null>(null);
   // An Undo answered with transitions finishes on the one picked, result and all.
   const [candidates, setCandidates] = useState<{
@@ -325,6 +333,8 @@ function LoadedWorkItem({
   } | null>(null);
   // SonarQube records why an issue was accepted, so won't do asks for it first.
   const [acceptReason, setAcceptReason] = useState<string | null>(null);
+  // The status button stays mounted while the reason box shows, so Escape focuses it directly.
+  const statusTrigger = useRef<HTMLButtonElement>(null);
   // The status being written, shown on the status button until the write returns.
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   const [startTarget, setStartTarget] = useState<StartWorkThreadTarget | null>(null);
@@ -863,13 +873,19 @@ function LoadedWorkItem({
                   }
                   onBlur={() => {
                     // A conflicting draft waits for the owner's choice instead of saving again.
-                    if (titleDraft.conflict === null) void saveDraft(titleDraft, setTitleDraft);
+                    // Escape dropped the draft; the blur its removal may fire must not save it.
+                    if (titleDraft.conflict === null && !returningToTitleOpener()) {
+                      void saveDraft(titleDraft, setTitleDraft);
+                    }
                   }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && titleDraft.conflict === null) {
                       void saveDraft(titleDraft, setTitleDraft);
                     }
-                    if (event.key === "Escape") setTitleDraft(null);
+                    if (consumeEditEscape(event)) {
+                      returnToTitleOpener();
+                      setTitleDraft(null);
+                    }
                   }}
                 />
                 {titleDraft.conflict !== null ? (
@@ -898,6 +914,7 @@ function LoadedWorkItem({
                 </h2>
                 {can("title") ? (
                   <Button
+                    ref={attachTitleOpener}
                     size="icon-xs"
                     variant="ghost"
                     aria-label={gt`Edit title`}
@@ -940,6 +957,7 @@ function LoadedWorkItem({
         >
           <Menu>
             <MenuTrigger
+              ref={statusTrigger}
               disabled={
                 !writable ||
                 pendingStatus !== null ||
@@ -986,6 +1004,11 @@ function LoadedWorkItem({
                 placeholder={gt`Reason, recorded on SonarQube`}
                 value={acceptReason}
                 onChange={(event) => setAcceptReason(event.target.value)}
+                onKeyDown={(event) => {
+                  if (!consumeEditEscape(event)) return;
+                  setAcceptReason(null);
+                  statusTrigger.current?.focus();
+                }}
               />
               <Button size="sm" type="submit" disabled={acceptReason.trim().length === 0}>
                 <T context="accept SonarQube issues as won't fix">Accept</T>
@@ -1053,9 +1076,11 @@ function LoadedWorkItem({
                   if (labelDraft.trim().length === 0) setLabelOpen(false);
                 }}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") {
+                  if (consumeEditEscape(event)) {
+                    returnToLabelOpener();
                     setLabelDraft("");
                     setLabelOpen(false);
+                    return;
                   }
                   if (event.key !== "Enter" || labelDraft.trim().length === 0) return;
                   void changeLabels({ add: [labelDraft.trim()], remove: [] }).then((result) => {
@@ -1064,7 +1089,12 @@ function LoadedWorkItem({
                 }}
               />
             ) : (
-              <Button size="sm" variant="ghost" onClick={() => setLabelOpen(true)}>
+              <Button
+                ref={attachLabelOpener}
+                size="sm"
+                variant="ghost"
+                onClick={() => setLabelOpen(true)}
+              >
                 <PlusIcon />
                 {gt`Add label`}
               </Button>
@@ -1170,6 +1200,7 @@ function LoadedWorkItem({
             !item.bodyTruncated &&
             bodyDraft === null ? (
               <Button
+                ref={attachBodyOpener}
                 size="xs"
                 variant="ghost"
                 onClick={() => setBodyDraft(beginWorkDraft("body", item))}
@@ -1198,6 +1229,13 @@ function LoadedWorkItem({
                     current === null ? null : editWorkDraft(current, event.target.value),
                   )
                 }
+                onKeyDown={(event) => {
+                  // Unsaved text stays: Escape only leaves a description that was not changed.
+                  if (consumeEditEscape(event) && !workDraftChanged(bodyDraft, item)) {
+                    returnToBodyOpener();
+                    setBodyDraft(null);
+                  }
+                }}
               />
               {bodyDraft.conflict !== null ? (
                 <DraftConflict
