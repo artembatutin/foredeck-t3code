@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   types: { types: ["Story", "Bug"] } as { types: string[]; defaultType?: string },
   Select: ({ children }: { children?: ReactNode }) => children ?? null,
   VersionPicker: (_props: object) => null,
+  PersonPicker: (_props: object) => null,
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -94,7 +95,10 @@ vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: mocks.toast }) 
 vi.mock("./WorkFixVersions", () => ({
   WorkVersionPicker: mocks.VersionPicker,
 }));
-vi.mock("./WorkItemFields", () => ({ PRIORITY_LABELS: {} }));
+vi.mock("./WorkItemFields", () => ({
+  PRIORITY_LABELS: {},
+  WorkPersonPicker: mocks.PersonPicker,
+}));
 
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 
@@ -452,5 +456,113 @@ describe("a new Jira item's type, fix versions and estimate", () => {
     });
     await pressCreate(view);
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("a new item's assignee", () => {
+  const tracker = {
+    sourceId: WorkSourceId.make("ad3f5a6c-7b8e-4f90-a1b2-c3d4e5f60718"),
+    label: "PROJ",
+    kind: "jira",
+    config: { kind: "jira", baseUrl: "https://acme.atlassian.net", projectKey: "PROJ" },
+    capabilities: { create: true, fields: ["assignee"], people: true },
+  } as unknown as WorkSource;
+  const markdown = {
+    ...sourceOf("be4a6b7d-8c9f-4a01-b2c3-d4e5f6071829"),
+    kind: "markdown",
+    capabilities: { create: true, fields: ["assignee"], people: false },
+  } as unknown as WorkSource;
+
+  const open = async (
+    source: WorkSource,
+    defaults?: {
+      assignee?: NonNullable<Parameters<typeof CreateWorkItemDialog>[0]["defaults"]>["assignee"];
+    },
+  ) => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <CreateWorkItemDialog
+          environmentId={environmentId}
+          projectId={projectId}
+          source={source}
+          defaults={defaults}
+          onOpenChange={() => {}}
+          onCreated={() => {}}
+        />,
+      );
+    });
+    views.push(view);
+    return view;
+  };
+  const picker = (view: ReactTestRenderer) => view.root.findAllByType(mocks.PersonPicker);
+  const createdInput = async (view: ReactTestRenderer) => {
+    mocks.create.mockResolvedValue({ _tag: "Failure" });
+    await act(async () => {
+      view.root
+        .findAllByType("input")
+        .find((node) => String(node.props.id).endsWith("-title"))!
+        .props.onChange({ target: { value: "Ship SSO" } });
+    });
+    await act(async () => {
+      view.root
+        .findAllByType("button")
+        .find((node) => node.props.children === "Create")!
+        .props.onClick();
+    });
+    return mocks.create.mock.calls.at(-1)?.[0].input;
+  };
+
+  it("starts as Me when the list is filtered to Me, and creates assigned to the user", async () => {
+    const view = await open(tracker, { assignee: { kind: "me" } });
+    expect(picker(view)).toHaveLength(1);
+    expect(picker(view)[0]!.props.label).toBe("Me");
+    const input = await createdInput(view);
+    expect(input.assignToMe).toBe(true);
+    expect(input).not.toHaveProperty("assignee");
+  });
+
+  it("starts as the list's one person in that person's source only", async () => {
+    const person = { kind: "person", id: "acc-7", label: "Ada" } as const;
+    const view = await open(tracker, { assignee: { ...person, sourceId: tracker.sourceId } });
+    expect(picker(view)[0]!.props.label).toBe("Ada");
+    expect((await createdInput(view)).assignee).toBe("acc-7");
+
+    const elsewhere = await open(tracker, {
+      assignee: { ...person, sourceId: WorkSourceId.make("cf5b7c8e-9d0a-4b12-83d4-e5f60718293a") },
+    });
+    expect(picker(elsewhere)[0]!.props.label).toBe("Default");
+  });
+
+  it("leaves the assignee to the tracker without a filter, and sends Unassigned as null", async () => {
+    const view = await open(tracker);
+    expect(picker(view)[0]!.props.label).toBe("Default");
+    const input = await createdInput(view);
+    expect(input).not.toHaveProperty("assignee");
+    expect(input).not.toHaveProperty("assignToMe");
+
+    const choices = picker(view)[0]!.props.choices as Array<{ key: string; onSelect: () => void }>;
+    expect(choices.map((choice) => choice.key)).toEqual(["me", "unassigned"]);
+    await act(async () => {
+      choices.find((choice) => choice.key === "unassigned")!.onSelect();
+    });
+    expect(picker(view)[0]!.props.label).toBe("Unassigned");
+    expect((await createdInput(view)).assignee).toBeNull();
+
+    await act(async () => {
+      picker(view)[0]!.props.onChoose({ id: "acc-9", label: "Grace" });
+    });
+    expect((await createdInput(view)).assignee).toBe("acc-9");
+  });
+
+  it("shows no Assignee field on a Markdown source and sends none", async () => {
+    const view = await open(markdown, { assignee: { kind: "me" } });
+    expect(picker(view)).toHaveLength(0);
+    expect(view.root.findAllByType("label").map((node) => node.props.children)).not.toContain(
+      "Assignee",
+    );
+    const input = await createdInput(view);
+    expect(input).not.toHaveProperty("assignee");
+    expect(input).not.toHaveProperty("assignToMe");
   });
 });

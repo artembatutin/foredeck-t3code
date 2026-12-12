@@ -9,6 +9,7 @@ import {
   type WorkItemSummary,
   type WorkPriority,
   type WorkSource,
+  type WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import { XIcon } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -38,14 +39,14 @@ import { Textarea } from "../../components/ui/textarea";
 import { randomUUID } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { createWorkItemInput } from "./createWorkItemInput";
+import { type CreateWorkItemAssignee, createWorkItemInput } from "./createWorkItemInput";
 import { workCommandError } from "./shared";
 import { useWorkSupport, workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 import { holdVersionCounts } from "./versionCounts";
 import { byTypeName } from "./WorkFilterMenu";
 import { type WorkVersionDraft, WorkVersionPicker } from "./WorkFixVersions";
-import { PRIORITY_LABELS } from "./WorkItemFields";
+import { PRIORITY_LABELS, WorkPersonPicker } from "./WorkItemFields";
 
 const PRIORITY_CHOICES = ["none", "high", "medium", "low"] as const;
 /** The Type choice that leaves the issue type to the source. */
@@ -74,7 +75,30 @@ export type CreateWorkItemAction = ComponentType<{
 export interface CreateWorkItemDefaults {
   readonly type?: string | undefined;
   readonly fixVersion?: string | undefined;
+  /** The list's one assignee; a person is taken only in the source whose id names them. */
+  readonly assignee?:
+    | { readonly kind: "me" }
+    | {
+        readonly kind: "person";
+        readonly sourceId: WorkSourceId;
+        readonly id: string;
+        readonly label: string;
+      }
+    | undefined;
 }
+
+/** The assignee a new item starts with: the list's Me or person, else the source's default. */
+const defaultAssignee = (
+  defaults: CreateWorkItemDefaults | undefined,
+  source: WorkSource | null,
+): CreateWorkItemAssignee => {
+  const assignee = defaults?.assignee;
+  if (assignee?.kind === "me") return assignee;
+  if (assignee?.kind === "person" && assignee.sourceId === source?.sourceId) {
+    return { kind: "person", id: assignee.id, label: assignee.label };
+  }
+  return { kind: "default" };
+};
 
 /**
  * Creates an item in one source; cancel the item later instead of deleting it. On Jira, a chosen
@@ -119,6 +143,7 @@ export function CreateWorkItemDialog({
   // A version the picker is creating in the project, added once it exists.
   const [creatingVersion, setCreatingVersion] = useState<string | null>(null);
   const [estimate, setEstimateText] = useState("");
+  const [assignee, setAssignee] = useState(() => defaultAssignee(defaults, source));
   const [requestId, setRequestId] = useState(() => randomUUID());
   // Which button's create is running, so only that one says so.
   const [pending, setPending] = useState<"create" | "finish" | null>(null);
@@ -139,6 +164,7 @@ export function CreateWorkItemDialog({
       setFixVersions(defaults?.fixVersion === undefined ? [] : [defaults.fixVersion]);
       setCreatingVersion(null);
       setEstimateText("");
+      setAssignee(defaultAssignee(defaults, source));
       setError(null);
       setRequestId(randomUUID());
     }
@@ -147,6 +173,10 @@ export function CreateWorkItemDialog({
   const body = workNewItemBody(typedBody, source);
   const canLabel = source?.capabilities.fields.includes("labels") ?? false;
   const canPrioritize = source?.capabilities.fields.includes("priority") ?? false;
+  // A source that names people by free text, as Markdown does, keeps its own default.
+  const canAssign =
+    (source?.capabilities.fields.includes("assignee") ?? false) &&
+    source?.capabilities.people === true;
   const jira = source?.kind === "jira";
   const canType = jira && features?.has("sources.types") === true;
   const canVersion = jira && (source?.capabilities.fields.includes("fixVersions") ?? false);
@@ -252,6 +282,7 @@ export function CreateWorkItemDialog({
         addedLabels: finish?.labels ?? [],
         priority,
         ...(canType ? { type } : {}),
+        ...(canAssign ? { assignee } : {}),
         clientRequestId: requestId,
       }),
     });
@@ -345,6 +376,45 @@ export function CreateWorkItemDialog({
                 onChange={(event) => setTypedBody(event.target.value)}
               />
             </div>
+            {canAssign && source !== null ? (
+              <div className="flex items-center gap-2">
+                <Label id={`${fieldId}-assignee`}>{gt`Assignee`}</Label>
+                <WorkPersonPicker
+                  environmentId={environmentId}
+                  sourceId={source.sourceId}
+                  searchable
+                  labelledBy={`${fieldId}-assignee`}
+                  label={
+                    assignee.kind === "me"
+                      ? gt`Me`
+                      : assignee.kind === "unassigned"
+                        ? gt`Unassigned`
+                        : assignee.kind === "person"
+                          ? assignee.label
+                          : gt({
+                              context: "the assignee a new work item gets when none is chosen",
+                            })`Default`
+                  }
+                  choices={[
+                    {
+                      key: "me",
+                      label: gt`Me`,
+                      onSelect: () => setAssignee({ kind: "me" }),
+                    },
+                    {
+                      key: "unassigned",
+                      label: gt`Unassigned`,
+                      onSelect: () => setAssignee({ kind: "unassigned" }),
+                    },
+                  ]}
+                  onChoose={(person) =>
+                    setAssignee(
+                      person === null ? { kind: "unassigned" } : { kind: "person", ...person },
+                    )
+                  }
+                />
+              </div>
+            ) : null}
             {canType || canEstimate ? (
               <div className="flex flex-wrap gap-3">
                 {canType ? (

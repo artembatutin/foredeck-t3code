@@ -783,6 +783,20 @@ describe("JiraSource", () => {
       }),
     );
 
+    it.effect("creates assigned to an account, unassigned, or with the project's default", () =>
+      Effect.gen(function* () {
+        const { fake, posted } = creating();
+        const adapter = yield* adapterWith(fake);
+        yield* adapter.create(runtime(), { sourceId, title: "Mine", assignee: "acc-1" }, owner);
+        yield* adapter.create(runtime(), { sourceId, title: "Nobody's", assignee: null }, owner);
+        yield* adapter.create(runtime(), { sourceId, title: "Default" }, owner);
+        const [assigned, unassigned, plain] = posted();
+        assert.deepStrictEqual(assigned?.assignee, { accountId: "acc-1" });
+        assert.propertyVal(unassigned, "assignee", null);
+        assert.notProperty(plain, "assignee");
+      }),
+    );
+
     describe("estimates", () => {
       const withFields = (fieldIds: ReadonlyArray<string>, status = 200) => {
         const fake = fakeJira((seen) => {

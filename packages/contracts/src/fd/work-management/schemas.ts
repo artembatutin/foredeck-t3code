@@ -989,7 +989,10 @@ export const WorkItemCreateInput = Schema.Struct({
   body: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(65_536))),
   priority: Schema.optionalKey(WorkPriority),
   labels: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(32))),
-  assignee: Schema.optionalKey(Schema.String),
+  /** A person by the id the source names them by, or null to leave the item unassigned. */
+  assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** Assigns the account the source signs in as; refused beside `assignee`. */
+  assignToMe: Schema.optionalKey(Schema.Literal(true)),
   parent: Schema.optionalKey(WorkItemId),
   /** The tracker's issue type by name; a source without types refuses it. */
   type: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),

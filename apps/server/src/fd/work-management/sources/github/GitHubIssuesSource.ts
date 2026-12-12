@@ -590,7 +590,9 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
               title: input.title,
               ...(input.body === undefined ? {} : { body: input.body }),
               ...(input.labels === undefined ? {} : { labels: input.labels }),
-              ...(input.assignee === undefined ? {} : { assignees: [input.assignee] }),
+              ...(input.assignee === undefined || input.assignee === null
+                ? {}
+                : { assignees: [input.assignee] }),
             },
           });
           const created = yield* decodeRestIssue(response.body).pipe(
