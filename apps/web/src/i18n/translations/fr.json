@@ -5948,6 +5948,8 @@
   "b677f985b6935ff9": "Inconnu",
   "d09e51ec3cc7ad40": "Suivant",
   "134892abcf853ebb": ["après ", ["key"]],
+  "316c51f5ae60085f": ["attend ", ["key"]],
+  "7b316e4cbec18d27": ["attend ", ["key"], " et ", ["count"], " autres"],
   "5b60366a9699f49c": ["mentionne ", ["query"]],
   "8802b83a58a6a0a3": "Vous attendent",
   "92bfa4be5c9fcb58": "En cours",
@@ -23631,7 +23633,6 @@
   "c7267ce97d79852e": ["Faire glisser ", ["key"]],
   "7d24cbf09561f075": "Choisir une transition",
   "2e4d6b4a9143d2da": "Déplacer",
-  "002a0c74b90ee6ef": "Bloqué",
   "f04888aec7922205": "Inconnu",
   "fb76e91f79908d64": [["author"], " a écrit :"],
   "99336c2af1808c7a": "modifié",
@@ -23800,6 +23801,7 @@
   "d196bbded33998b4": "Marquer comme terminé",
   "0df4a1f090a5350b": "Ajouter au prompt",
   "f1cddc4b1acedee7": "Accepter",
+  "002a0c74b90ee6ef": "Bloqué",
   "836ababc3e59b888": [
     "Lecture seule : ",
     {

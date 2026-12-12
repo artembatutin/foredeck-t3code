@@ -5770,6 +5770,8 @@
   "b677f985b6935ff9": "Unknown",
   "d09e51ec3cc7ad40": "Next",
   "134892abcf853ebb": ["after ", ["key"]],
+  "316c51f5ae60085f": ["waits on ", ["key"]],
+  "7b316e4cbec18d27": ["waits on ", ["key"], " and ", ["count"], " more"],
   "5b60366a9699f49c": ["mentions ", ["query"]],
   "8802b83a58a6a0a3": "Needs you",
   "92bfa4be5c9fcb58": "In progress",
@@ -23167,7 +23169,6 @@
   "c7267ce97d79852e": ["Drag ", ["key"]],
   "7d24cbf09561f075": "Choose a transition",
   "2e4d6b4a9143d2da": "Move",
-  "002a0c74b90ee6ef": "Blocked",
   "f04888aec7922205": "Unknown",
   "fb76e91f79908d64": [["author"], " wrote:"],
   "99336c2af1808c7a": "edited",
@@ -23336,6 +23337,7 @@
   "d196bbded33998b4": "Mark done",
   "0df4a1f090a5350b": "Add to prompt",
   "f1cddc4b1acedee7": "Accept",
+  "002a0c74b90ee6ef": "Blocked",
   "836ababc3e59b888": [
     "Read-only: ",
     {

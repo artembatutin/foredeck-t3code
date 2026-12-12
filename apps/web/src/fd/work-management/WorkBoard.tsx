@@ -57,7 +57,6 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -200,6 +199,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   counts,
   isSelected,
   onSelect,
+  placeOf,
   renderSignal,
   onStale,
   toastAnchor,
@@ -233,6 +233,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   };
   isSelected: (item: WorkItemSummary) => boolean;
   onSelect: (item: WorkItemSummary) => void;
+  /** The place or blockers the item's list row names, as `waits on fd-x`. */
+  placeOf?: (entry: Entry) => string | undefined;
   /** The waiting mark the item's list row shows. */
   renderSignal: (entry: Entry) => ReactNode;
   onStale: () => void;
@@ -965,6 +967,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                           compact={compact}
                           dragging={dragging === keyOf(entry)}
                           selected={isSelected(entry.item)}
+                          place={placeOf?.(entry)}
                           signal={renderSignal(entry)}
                           move={workMoveTargets(
                             columns,
@@ -999,6 +1002,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
           <WorkBoardCardFace
             environmentId={environmentId}
             item={draggedEntry.item}
+            place={placeOf?.(draggedEntry)}
             signal={renderSignal(draggedEntry)}
             controls
           />
@@ -1161,6 +1165,7 @@ function WorkBoardCardFace({
   environmentId,
   item,
   status,
+  place,
   signal,
   controls,
 }: {
@@ -1168,6 +1173,7 @@ function WorkBoardCardFace({
   item: WorkItemSummary;
   /** The card's own status, where the column it sits in names another. */
   status?: string | undefined;
+  place?: string | undefined;
   signal: ReactNode;
   /**
    * Leaves room on the key's line for Move to and the drag handle; `hover` only while a fine
@@ -1190,6 +1196,11 @@ function WorkBoardCardFace({
       </span>
       <span className="line-clamp-3 text-sm">{item.title}</span>
       <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+        {place === undefined ? null : (
+          <span className="min-w-0 truncate" data-card-place>
+            {place}
+          </span>
+        )}
         {status === undefined ? null : (
           <span className="flex min-w-0 items-center gap-1" data-card-status>
             <WorkStatusMark status={item.status} className="size-3" />
@@ -1208,11 +1219,6 @@ function WorkBoardCardFace({
         {item.fixVersions === undefined || item.fixVersions.length === 0 ? null : (
           <span className="min-w-0 truncate">{item.fixVersions.join(", ")}</span>
         )}
-        {item.blocked ? (
-          <Badge variant="warning">
-            <T context="work item is blocked by another item">Blocked</T>
-          </Badge>
-        ) : null}
         <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
         {signal}
       </span>
@@ -1225,6 +1231,7 @@ function WorkBoardCard({
   id,
   item,
   status,
+  place,
   movable,
   compact,
   dragging,
@@ -1240,6 +1247,7 @@ function WorkBoardCard({
   id: string;
   item: WorkItemSummary;
   status: string | undefined;
+  place?: string | undefined;
   movable: boolean;
   compact: boolean;
   dragging: boolean;
@@ -1288,6 +1296,7 @@ function WorkBoardCard({
           environmentId={environmentId}
           item={item}
           status={status}
+          place={place}
           signal={signal}
           controls={movable && (compact ? "hover" : true)}
         />

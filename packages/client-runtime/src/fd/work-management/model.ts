@@ -319,6 +319,48 @@ export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallbac
           })`after ${{ key: place.key }}`,
         );
 
+/**
+ * What a blocked item waits for: its first blocker `keyOf` names (the first by id when none is
+ * named) and how many others block it; null when nothing blocks it.
+ */
+export const workWaitingOn = (
+  item: Pick<WorkItemSummary, "ref" | "blockedBy">,
+  keyOf: (ref: WorkItemRef) => string | undefined,
+): { readonly ref: WorkItemRef; readonly key: string; readonly more: number } | null => {
+  const refs = item.blockedBy.map((itemId) => ({ sourceId: item.ref.sourceId, itemId }));
+  const named = refs.flatMap((ref) => {
+    const key = keyOf(ref);
+    return key === undefined ? [] : [{ ref, key }];
+  })[0];
+  const first =
+    named ?? (refs[0] === undefined ? undefined : { ref: refs[0], key: refs[0].itemId });
+  return first === undefined ? null : { ...first, more: refs.length - 1 };
+};
+
+/**
+ * What a held item's row and card say of its blockers, `waits on fd-x` or `waits on fd-x and 2
+ * more`; undefined while no open blocker holds it.
+ */
+export const workWaitsOnLabel = (
+  item: Pick<WorkItemSummary, "ref" | "blocked" | "blockedBy">,
+  keyOf: (ref: WorkItemRef) => string | undefined,
+  resolve: M = mFallback,
+): string | undefined => {
+  const waiting = item.blocked ? workWaitingOn(item, keyOf) : null;
+  if (waiting === null) return undefined;
+  return waiting.more === 0
+    ? resolve(
+        msg({ context: "a work item waits for the open item it names" })`waits on ${{
+          key: waiting.key,
+        }}`,
+      )
+    : resolve(
+        msg({
+          context: "a work item waits for the open item it names and a count of others",
+        })`waits on ${{ key: waiting.key }} and ${{ count: waiting.more }} more`,
+      );
+};
+
 /** One part of a Work row's meta line, in the order shown. */
 export type WorkRowMetaPart =
   | {

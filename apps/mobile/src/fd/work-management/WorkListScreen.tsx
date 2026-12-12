@@ -30,9 +30,11 @@ import {
   workBreakdownThread,
   workRowSignal,
   workWaitingLink,
+  workWaitsOnLabel,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
+  type WorkItemRef,
   type WorkItemSummary,
   type WorkSource,
   workItemRefString,
@@ -102,13 +104,16 @@ interface Row {
   readonly showSource: boolean;
   readonly item: WorkItemSummary;
   readonly signal: WorkItemSignal | null;
+  /** What a held item waits on, as `waits on fd-x`. */
+  readonly waitsOn: string | undefined;
 }
 
 const sameRow = (left: Row, right: Row) =>
   left.key === right.key &&
   left.item.revision === right.item.revision &&
   left.signal === right.signal &&
-  left.showSource === right.showSource;
+  left.showSource === right.showSource &&
+  left.waitsOn === right.waitsOn;
 
 const EMPTY_LISTS = Atom.make([] as ReadonlyArray<WorkPagedSource>);
 const EMPTY_BREAKDOWN_PROPOSALS = Atom.make(
@@ -237,7 +242,7 @@ export function WorkListScreen({
   const shellsKnown = useWorkShellsKnown(project?.environmentId);
 
   const signalRows = useMemo((): ReadonlyArray<
-    Row & { readonly breakdownThread: ThreadId | null }
+    Omit<Row, "waitsOn"> & { readonly breakdownThread: ThreadId | null }
   > => {
     if (project === undefined) return [];
     const byThread = new Map(
@@ -293,17 +298,18 @@ export function WorkListScreen({
           ),
         }),
   );
-  const rows = useMemo(
-    (): ReadonlyArray<Row> =>
-      signalRows.map(({ breakdownThread, ...row }) => ({
-        ...row,
-        signal: workRowSignal(
-          row.signal,
-          workBreakdownProposalOf(breakdownProposals, breakdownThread),
-        ),
-      })),
-    [breakdownProposals, signalRows],
-  );
+  const rows = useMemo((): ReadonlyArray<Row> => {
+    const keys = new Map(signalRows.map(({ key, item }) => [key, item.key]));
+    const keyOf = (ref: WorkItemRef) => keys.get(workItemRefString(ref));
+    return signalRows.map(({ breakdownThread, ...row }) => ({
+      ...row,
+      signal: workRowSignal(
+        row.signal,
+        workBreakdownProposalOf(breakdownProposals, breakdownThread),
+      ),
+      waitsOn: workWaitsOnLabel(row.item, keyOf, m),
+    }));
+  }, [breakdownProposals, m, signalRows]);
   const pending = lists.some(({ pages }) => pages.waiting);
   const hasMore = lists.some(({ pages }) => pages.nextCursor !== null);
   const failures = lists.flatMap(({ sourceId, pages }) =>
@@ -824,7 +830,7 @@ function WorkListRow({
         workItemKeyLabel(item),
         item.title,
         status,
-        item.blocked ? gt({ context: "work item state" })`blocked` : null,
+        row.waitsOn ?? null,
         row.signal ? m(WORK_ITEM_SIGNAL_LABELS[row.signal]) : null,
         item.priority === "high" ? gt({ context: "work item priority" })`high priority` : null,
         item.assignee ? gt`assigned to ${{ name: item.assignee.label }}` : null,
@@ -846,11 +852,6 @@ function WorkListRow({
           {item.priority === "high" ? (
             <Text className="text-2xs font-t3-medium text-danger-foreground">
               <T context="work item priority">High</T>
-            </Text>
-          ) : null}
-          {item.blocked ? (
-            <Text className="text-2xs font-t3-medium text-warning-foreground">
-              <T context="work item state">Blocked</T>
             </Text>
           ) : null}
           {row.signal ? (
@@ -878,9 +879,10 @@ function WorkListRow({
         >
           {item.title}
         </Text>
-        {item.assignee || row.showSource || item.sentry ? (
+        {row.waitsOn || item.assignee || row.showSource || item.sentry ? (
           <Text className="text-xs text-foreground-muted" numberOfLines={1}>
             {[
+              row.waitsOn,
               item.assignee?.label,
               row.showSource ? row.source.label : null,
               workSentryFactsText(item, {}, m),

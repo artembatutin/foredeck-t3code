@@ -5873,6 +5873,8 @@
   "b677f985b6935ff9": "Okänd",
   "d09e51ec3cc7ad40": "Nästa",
   "134892abcf853ebb": ["efter ", ["key"]],
+  "316c51f5ae60085f": ["väntar på ", ["key"]],
+  "7b316e4cbec18d27": ["väntar på ", ["key"], " och ", ["count"], " till"],
   "5b60366a9699f49c": ["nämner ", ["query"]],
   "8802b83a58a6a0a3": "Behöver dig",
   "92bfa4be5c9fcb58": "Pågår",
@@ -23364,7 +23366,6 @@
   "c7267ce97d79852e": ["Dra ", ["key"]],
   "7d24cbf09561f075": "Välj en övergång",
   "2e4d6b4a9143d2da": "Flytta",
-  "002a0c74b90ee6ef": "Blockerad",
   "f04888aec7922205": "Okänd",
   "fb76e91f79908d64": [["author"], " skrev:"],
   "99336c2af1808c7a": "redigerad",
@@ -23533,6 +23534,7 @@
   "d196bbded33998b4": "Markera som klar",
   "0df4a1f090a5350b": "Lägg till i prompten",
   "f1cddc4b1acedee7": "Acceptera",
+  "002a0c74b90ee6ef": "Blockerad",
   "836ababc3e59b888": [
     "Skrivskyddat: ",
     {

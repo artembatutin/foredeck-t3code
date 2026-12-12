@@ -29,6 +29,7 @@ const world = vi.hoisted(() => ({
     title: string;
     status: string;
     blocked: boolean;
+    blockedBy: string[];
     labels: string[];
     updatedAt: null;
     priority: null;
@@ -207,6 +208,7 @@ const row = (id: string, sourceId: string, labels: string[], assignee = "me") =>
   title: id,
   status: "todo",
   blocked: false,
+  blockedBy: [] as string[],
   labels,
   updatedAt: null,
   priority: null,
@@ -324,6 +326,22 @@ describe("mobile Work filters", () => {
     ]);
     change("Filter by source", "\u0000all");
     expect(texts()).toContain("mine-ui");
+  });
+});
+
+describe("a mobile Work row another item holds", () => {
+  it("says what it waits on instead of Blocked, in its text and its name", () => {
+    world.items = [
+      row("mine-auth", "remote", ["auth"]),
+      { ...row("mine-held", "remote", ["auth"]), blocked: true, blockedBy: ["mine-auth"] },
+    ];
+    world.preferences = { view: "all", assignedToMe: false };
+    render();
+    expect(texts()).toContain("waits on mine-auth");
+    expect(texts()).not.toContain("Blocked");
+    const held = container.querySelector('button[aria-label^="mine-held"]');
+    expect(held?.getAttribute("aria-label")).toContain("waits on mine-auth");
+    expect(held?.getAttribute("aria-label")).not.toContain("blocked");
   });
 });
 

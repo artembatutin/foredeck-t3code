@@ -9,7 +9,7 @@ import {
   workItemHeld,
 } from "@t3tools/contracts/fd/work-management";
 
-import type { WorkQueuePlace } from "../work-management/index.ts";
+import { type WorkQueuePlace, workWaitingOn } from "../work-management/index.ts";
 
 import { factoryDeliveryInProgress } from "./section.ts";
 
@@ -65,20 +65,4 @@ export const factoryQueuedPlaces = <
   ];
 };
 
-/**
- * What a blocked item waits for: its first blocker `keyOf` names (the first by id when none is
- * named) and how many others block it; null when nothing blocks it.
- */
-export const factoryWaitingOn = (
-  item: Pick<WorkItemSummary, "ref" | "blockedBy">,
-  keyOf: (ref: WorkItemRef) => string | undefined,
-): { readonly ref: WorkItemRef; readonly key: string; readonly more: number } | null => {
-  const refs = item.blockedBy.map((itemId) => ({ sourceId: item.ref.sourceId, itemId }));
-  const named = refs.flatMap((ref) => {
-    const key = keyOf(ref);
-    return key === undefined ? [] : [{ ref, key }];
-  })[0];
-  const first =
-    named ?? (refs[0] === undefined ? undefined : { ref: refs[0], key: refs[0].itemId });
-  return first === undefined ? null : { ...first, more: refs.length - 1 };
-};
+export const factoryWaitingOn = workWaitingOn;

@@ -39,6 +39,7 @@ import {
   workRowMeta,
   workRowShowsStatus,
   workQueuePlaceLabel,
+  workWaitsOnLabel,
   type WorkBreakdownProposal,
   workBreakdownProposalOf,
   workBreakdownThread,
@@ -1091,7 +1092,7 @@ function WorkProjectView({
         showStatus={workRowShowsStatus({ view, grouped, item }, messages)}
         sourceCount={sources.length}
         ownedLabels={ownedLabels}
-        place={place === undefined ? undefined : workQueuePlaceLabel(place, messages)}
+        place={rowPlace(item, place)}
         markDone={markDone}
         mention={workSearchMention(item, term)}
         onMarkDone={markItemDone}
@@ -1152,6 +1153,28 @@ function WorkProjectView({
       ({ item }) =>
         workItemOpen(item) && item.ref.sourceId === ref.sourceId && item.ref.itemId === ref.itemId,
     )?.item.key;
+  // A queued row says its place, which names its first blocker; any other held row, its blockers.
+  const rowPlace = (item: WorkItemSummary, place: WorkQueuePlace | undefined) =>
+    place === undefined
+      ? workWaitsOnLabel(item, openKeyOf, messages)
+      : workQueuePlaceLabel(place, messages);
+  const boardPlaces = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => {
+    const queuePlaces = rowSignal?.queuePlaces;
+    const queued =
+      queuePlaces === undefined
+        ? []
+        : queuePlaces(
+            rowEntries
+              .filter(
+                (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)) === "queued",
+              )
+              .map(({ item }) => item),
+            openKeyOf,
+          );
+    const places = new Map(queued.map(({ item, place }) => [workItemRefString(item.ref), place]));
+    return ({ item }: (typeof rowEntries)[number]) =>
+      rowPlace(item, places.get(workItemRefString(item.ref)));
+  };
   const renderGroupRows = (
     group: WorkListGroup,
     entries: ReadonlyArray<(typeof rowEntries)[number]>,
@@ -1223,6 +1246,41 @@ function WorkProjectView({
     </div>
   );
   const GroupHints = grouped ? rowSignal?.GroupHints : undefined;
+  // The board reads the same hints, so its queued cards say the place their list rows do.
+  const BoardHints = rowSignal?.GroupHints;
+  const renderBoard = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) =>
+    selectedProject === undefined ? null : (
+      <WorkBoard
+        environmentId={selectedProject.environmentId}
+        columns={boardColumns}
+        entries={rowEntries}
+        canMove={canSetStatus}
+        compact={selectedRef !== undefined}
+        openColumns={openColumns}
+        onToggleColumn={(column) => {
+          const next = new Set(openColumns);
+          if (!next.delete(column.key)) next.add(column.key);
+          setBoardOpen(next);
+        }}
+        matchKey={filtering ? listKey : undefined}
+        counts={{ openMore: hasMore, closedLoaded, closedMore }}
+        isSelected={isSelected}
+        onSelect={selectItem}
+        placeOf={boardPlaces(hintOf)}
+        renderSignal={(entry) => (
+          <WorkItemSignalMark
+            environmentId={selectedProject.environmentId}
+            projectId={selectedProject.id}
+            item={entry.item}
+            signal={entry.signal}
+            rowSignal={rowSignal}
+          />
+        )}
+        onStale={refreshQueries}
+        toastAnchor={panelToastAnchor}
+        revealCard={workCreatedCard(kept, environmentId, search.item)}
+      />
+    );
   const body = !supported ? (
     <Empty>
       <EmptyMedia variant="icon">
@@ -1372,35 +1430,17 @@ function WorkProjectView({
         </Empty>
       ) : board ? (
         <>
-          <WorkBoard
-            environmentId={selectedProject.environmentId}
-            columns={boardColumns}
-            entries={rowEntries}
-            canMove={canSetStatus}
-            compact={selectedRef !== undefined}
-            openColumns={openColumns}
-            onToggleColumn={(column) => {
-              const next = new Set(openColumns);
-              if (!next.delete(column.key)) next.add(column.key);
-              setBoardOpen(next);
-            }}
-            matchKey={filtering ? listKey : undefined}
-            counts={{ openMore: hasMore, closedLoaded, closedMore }}
-            isSelected={isSelected}
-            onSelect={selectItem}
-            renderSignal={(entry) => (
-              <WorkItemSignalMark
-                environmentId={selectedProject.environmentId}
-                projectId={selectedProject.id}
-                item={entry.item}
-                signal={entry.signal}
-                rowSignal={rowSignal}
-              />
-            )}
-            onStale={refreshQueries}
-            toastAnchor={panelToastAnchor}
-            revealCard={workCreatedCard(kept, environmentId, search.item)}
-          />
+          {BoardHints === undefined ? (
+            renderBoard(NO_GROUP_HINT)
+          ) : (
+            <BoardHints
+              environmentId={selectedProject.environmentId}
+              projectId={selectedProject.id}
+              items={rowEntries.map(({ item }) => item)}
+            >
+              {renderBoard}
+            </BoardHints>
+          )}
           {hasMore ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending) : null}
           {doneOpen && closedMore
             ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
@@ -2017,11 +2057,6 @@ const WorkItemRow = memo(function WorkItemRow({
       title={item.title}
       signals={
         <>
-          {item.blocked ? (
-            <Badge variant="warning">
-              <T context="work item is blocked by another item">Blocked</T>
-            </Badge>
-          ) : null}
           <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
           <WorkItemSignalMark
             environmentId={environmentId}

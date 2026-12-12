@@ -157,6 +157,8 @@ export {
   workItemKeyLabel,
   workShownLabels,
   workQueuePlaceLabel,
+  workWaitingOn,
+  workWaitsOnLabel,
   WORK_STATUS_LABELS,
   workListPhase,
   workViewGrouped,

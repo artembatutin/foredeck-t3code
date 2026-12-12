@@ -6651,6 +6651,8 @@
   "b677f985b6935ff9": "Nieznane",
   "d09e51ec3cc7ad40": "Następne",
   "134892abcf853ebb": ["po ", ["key"]],
+  "316c51f5ae60085f": ["czeka na ", ["key"]],
+  "7b316e4cbec18d27": ["czeka na ", ["key"], " i ", ["count"], " innych"],
   "5b60366a9699f49c": ["wspomina ", ["query"]],
   "8802b83a58a6a0a3": "Potrzebuje Ciebie",
   "92bfa4be5c9fcb58": "W toku",
@@ -25161,7 +25163,6 @@
   "c7267ce97d79852e": ["Przeciągnij ", ["key"]],
   "7d24cbf09561f075": "Wybierz przejście",
   "2e4d6b4a9143d2da": "Przenieś",
-  "002a0c74b90ee6ef": "Zablokowane",
   "f04888aec7922205": "Nieznane",
   "fb76e91f79908d64": [["author"], " napisał(a):"],
   "99336c2af1808c7a": "edytowano",
@@ -25338,6 +25339,7 @@
   "d196bbded33998b4": "Oznacz jako gotowe",
   "0df4a1f090a5350b": "Dodaj do promptu",
   "f1cddc4b1acedee7": "Akceptuj",
+  "002a0c74b90ee6ef": "Zablokowane",
   "836ababc3e59b888": [
     "Tylko do odczytu: ",
     {
