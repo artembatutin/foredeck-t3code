@@ -23265,6 +23265,7 @@
   "e43506eb6b18bd46": "Necesita información",
   "2e7188cc61a95e9d": "Solicitud",
   "26f94c3c2542785f": "Limitado",
+  "57152dffccb36b85": [["type"], " (predeterminado)"],
   "4cad3fe64a0ae4f8": [["key"], " se creó sin su versión de corrección"],
   "904a10f8f27540d4": [["key"], " se creó sin su estimación"],
   "7f8344fceab1e951": "Escribe la estimación como una duración, como 4h, 1d 4h o 30m.",

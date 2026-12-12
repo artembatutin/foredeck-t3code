@@ -24894,6 +24894,7 @@
   "e43506eb6b18bd46": "Wymaga odpowiedzi",
   "2e7188cc61a95e9d": "Żądanie",
   "26f94c3c2542785f": "Ograniczone",
+  "57152dffccb36b85": [["type"], " (domyślny)"],
   "4cad3fe64a0ae4f8": [["key"], " utworzono bez wersji poprawki"],
   "904a10f8f27540d4": [["key"], " utworzono bez szacunku"],
   "7f8344fceab1e951": "Wpisz szacunek jako czas trwania, np. 4h, 1d 4h lub 30m.",

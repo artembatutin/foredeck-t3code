@@ -23348,6 +23348,7 @@
   "e43506eb6b18bd46": "Eingabe nötig",
   "2e7188cc61a95e9d": "Anfrage",
   "26f94c3c2542785f": "Begrenzt",
+  "57152dffccb36b85": [["type"], " (Standard)"],
   "4cad3fe64a0ae4f8": [["key"], " wurde ohne seine Lösungsversion erstellt"],
   "904a10f8f27540d4": [["key"], " wurde ohne seine Schätzung erstellt"],
   "7f8344fceab1e951": "Schreibe die Schätzung als Dauer wie 4h, 1d 4h oder 30m.",

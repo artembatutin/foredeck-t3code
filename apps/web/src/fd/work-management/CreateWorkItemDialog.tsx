@@ -43,6 +43,7 @@ import { workCommandError } from "./shared";
 import { useWorkSupport, workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 import { holdVersionCounts } from "./versionCounts";
+import { byTypeName } from "./WorkFilterMenu";
 import { type WorkVersionDraft, WorkVersionPicker } from "./WorkFixVersions";
 import { PRIORITY_LABELS } from "./WorkItemFields";
 
@@ -158,7 +159,14 @@ export function CreateWorkItemDialog({
   // A type the list filters by stays a choice while the project's types load or if it lacks it.
   const typeChoices = [
     ...new Set([...(types.data?.types ?? []), ...(type === DEFAULT_TYPE ? [] : [type])]),
-  ];
+  ].toSorted(byTypeName);
+  const defaultTypeName = types.data?.defaultType;
+  const defaultTypeLabel =
+    defaultTypeName === undefined
+      ? gt`Project default`
+      : gt({ context: "the issue type a new work item gets when none is chosen" })`${{
+          type: defaultTypeName,
+        }} (default)`;
   const estimateText = estimate.trim();
   const estimateInvalid = estimateText !== "" && !isWorkEstimate(estimateText);
 
@@ -346,7 +354,7 @@ export function CreateWorkItemDialog({
                     </Label>
                     <Select
                       items={[
-                        { value: DEFAULT_TYPE, label: gt`Project default` },
+                        { value: DEFAULT_TYPE, label: defaultTypeLabel },
                         ...typeChoices.map((name) => ({ value: name, label: name })),
                       ]}
                       value={type}
@@ -358,7 +366,7 @@ export function CreateWorkItemDialog({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectPopup>
-                        <SelectItem value={DEFAULT_TYPE}>{gt`Project default`}</SelectItem>
+                        <SelectItem value={DEFAULT_TYPE}>{defaultTypeLabel}</SelectItem>
                         {typeChoices.map((name) => (
                           <SelectItem key={name} value={name}>
                             {name}

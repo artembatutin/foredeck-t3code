@@ -733,7 +733,7 @@ describe("JiraSource", () => {
         const { fake } = creating();
         const adapter = yield* adapterWith(fake);
         const types = yield* adapter.creatableTypes!(runtime());
-        assert.deepStrictEqual(types, ["Epic", "Bug", "Task"]);
+        assert.deepStrictEqual(types, { types: ["Epic", "Bug", "Task"], defaultType: "Task" });
       }),
     );
 

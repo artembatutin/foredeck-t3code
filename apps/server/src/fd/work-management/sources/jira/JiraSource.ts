@@ -752,6 +752,18 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       .slice(0, CHILD_TYPES_MAX);
   });
 
+  /** The project's Task, else Story, else its first type that is not a sub-task. */
+  const defaultType = <T extends { readonly name: string; readonly subtask?: boolean | undefined }>(
+    creatable: ReadonlyArray<T>,
+  ) => {
+    const all = creatable.filter((type) => type.subtask !== true);
+    return (
+      PREFERRED_TYPES.map((name) => all.find((type) => type.name.toLowerCase() === name)).find(
+        (type) => type !== undefined,
+      ) ?? all[0]
+    );
+  };
+
   /**
    * The type a create posts: the creatable type named, compared without case, else the project's
    * Task, else Story, else its first type that is not a sub-task. A sub-task type needs a parent.
@@ -780,11 +792,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       }
       return named.id;
     }
-    const all = creatable.filter((type) => type.subtask !== true);
-    const preferred =
-      PREFERRED_TYPES.map((name) => all.find((type) => type.name.toLowerCase() === name)).find(
-        (type) => type !== undefined,
-      ) ?? all[0];
+    const preferred = defaultType(creatable);
     if (preferred === undefined) {
       return yield* new WorkUnsupported({
         detail: "This Jira project offers no issue type to create.",
@@ -1193,12 +1201,16 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     estimates,
     creatableTypes: (runtime) =>
       creatableTypes(runtime).pipe(
-        Effect.map((types) =>
-          types
-            .filter((type) => type.subtask !== true)
-            .map((type) => type.name)
-            .slice(0, CREATABLE_TYPES_MAX),
-        ),
+        Effect.map((types) => {
+          const fallback = defaultType(types);
+          return {
+            types: types
+              .filter((type) => type.subtask !== true)
+              .map((type) => type.name)
+              .slice(0, CREATABLE_TYPES_MAX),
+            ...(fallback === undefined ? {} : { defaultType: fallback.name }),
+          };
+        }),
       ),
     me: myAccountId,
     people: (runtime, query) => people(runtime, query.query, query.itemId),
