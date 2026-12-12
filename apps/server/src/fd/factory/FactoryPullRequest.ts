@@ -59,6 +59,7 @@ import {
   evaluateSavedPullRequest,
   FactoryPublicationProblem,
 } from "./git/settle.ts";
+import { type FactoryHostServerError, retryingHostFailures } from "./git/hostRetry.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -384,6 +385,7 @@ export type FactoryPullRequestError =
   | FactoryPullRequestPublishedUnapprovedError
   | FactoryWorktreeMissingError
   | FactoryBranchReadError
+  | FactoryHostServerError
   | FactoryEvidence.FactoryEvidenceError
   | FactoryStoreError
   | WorkDomainError
@@ -1002,22 +1004,26 @@ const make = Effect.gen(function* () {
       // Read last, so an action that would fail on a moved HEAD never starts.
       yield* requireApproved(deliveryId, basis);
 
-      const result = yield* refusedOffTarget(
-        delivery,
-        gitWorkflow.runStackedAction(
-          {
-            actionId,
-            cwd: basis.worktreePath,
-            action: "create_pr",
-            threadId: basis.author,
-            projectId,
-            prTitle,
-            prBody,
-            // Pushed by its id, whatever HEAD becomes while the action runs.
-            expectedHeadSha: basis.approvedSha,
-          },
-          // And only to the remote branch and URLs the gate judged.
-          { actionId, expectedPushTarget: target },
+      // A host's server error or dropped request is tried again; `create_pr` takes a pull request
+      // already open for the branch first, so one the host did open is not asked for twice.
+      const result = yield* retryingHostFailures(
+        refusedOffTarget(
+          delivery,
+          gitWorkflow.runStackedAction(
+            {
+              actionId,
+              cwd: basis.worktreePath,
+              action: "create_pr",
+              threadId: basis.author,
+              projectId,
+              prTitle,
+              prBody,
+              // Pushed by its id, whatever HEAD becomes while the action runs.
+              expectedHeadSha: basis.approvedSha,
+            },
+            // And only to the remote branch and URLs the gate judged.
+            { actionId, expectedPushTarget: target },
+          ),
         ),
       );
       const opened = openedPullRequest(result);

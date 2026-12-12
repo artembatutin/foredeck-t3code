@@ -13,9 +13,12 @@ import {
   type PullRequestDetail,
   PullRequestUnavailableError,
   RunId,
+  SourceControlProviderError,
+  SourceControlProviderKind,
   ThreadId,
 } from "@t3tools/contracts";
 import { FactoryDeliveryId, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
 import {
   type WorkItemDetail,
   WorkItemId,
@@ -29,7 +32,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type { ChildProcess } from "effect/process";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import { explicitBare } from "./testkit/gitCommand.ts";
 
 import * as ServerConfig from "../../config.ts";
@@ -711,6 +716,143 @@ describe("the PR stage", () => {
       }),
     ),
   );
+
+  describe("a host that answers create_pr with an error", () => {
+    /** GitHub's provider error for `createChangeRequest`, its client's error under its own. */
+    const hostError = (cause: unknown) =>
+      new SourceControlProviderError({
+        provider: SourceControlProviderKind.make("github"),
+        operation: "createChangeRequest",
+        cwd: "/worktrees/item",
+        detail: "GitHub returned HTTP 500.",
+        cause: { _tag: "GitHubFailure", detail: "GitHub returned HTTP 500.", cause },
+      });
+    const answered = (status: number) =>
+      hostError(
+        new GitHubRequestPolicy.GitHubApiResponseError({
+          host: "github.com",
+          operation: "createChangeRequest",
+          status,
+          githubErrors: ["token ghp_secret leaked in the body"],
+        }),
+      );
+    const refusalDetail =
+      "Factory could not open the pull request: the branch's remote host refused or could not be reached. Check that the remote is a repository on a host Factory opens pull requests on, such as GitHub, and that this environment is signed in to it under Settings → Source control.";
+
+    /** Answers each create_pr with the next of `answers`, then `created`, and signals each failure. */
+    const answering = (
+      world: World,
+      failed: Queue.Queue<number>,
+      answers: ReadonlyArray<SourceControlProviderError>,
+    ) => {
+      world.respond = (input) => {
+        if (input.action !== "create_pr") return Effect.succeed(created);
+        const answer = answers[world.calls.length - 1];
+        return answer === undefined
+          ? Effect.succeed(created)
+          : Queue.offer(failed, world.calls.length).pipe(Effect.andThen(Effect.fail(answer)));
+      };
+    };
+
+    /** The next failed attempt's number, or "ended" when the delivery stopped trying first. */
+    const nextFailure = (failed: Queue.Queue<number>, ended: Fiber.Fiber<unknown, unknown>) =>
+      Effect.raceFirst(Queue.take(failed), Fiber.await(ended).pipe(Effect.as("ended" as const)));
+
+    it.effect("tries again after a server error, then records the pull request", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const failed = yield* Queue.unbounded<number>();
+          answering(world, failed, [answered(500), answered(500)]);
+          const { deliveryId } = yield* reviewAccepted(world);
+
+          const ended = yield* Effect.forkChild(runEnds(deliveryId, reviewer, reviewRun));
+          assert.strictEqual(yield* nextFailure(failed, ended), 1);
+          yield* TestClock.adjust("4 seconds");
+          assert.strictEqual(world.calls.length, 1);
+          yield* TestClock.adjust("1 second");
+          assert.strictEqual(yield* nextFailure(failed, ended), 2);
+          yield* TestClock.adjust("20 seconds");
+          yield* Fiber.join(ended);
+
+          assert.strictEqual(world.calls.length, 3);
+          assert.isTrue(world.calls.every(({ action }) => action === "create_pr"));
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.status, "pr_open");
+          assert.isNull(state.block);
+          assert.deepStrictEqual(state.pullRequest, { number: 7, url: prUrl, headBranch: branch });
+          assert.deepStrictEqual((yield* attemptsOf(deliveryId)).slice(-1), [
+            { stage: "pr", outcome: "passed" },
+          ]);
+        }),
+      ),
+    );
+
+    it.effect("blocks naming the host and status after four server errors", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const failed = yield* Queue.unbounded<number>();
+          answering(world, failed, [answered(500), answered(500), answered(500), answered(500)]);
+          const { deliveryId } = yield* reviewAccepted(world);
+
+          const ended = yield* Effect.forkChild(runEnds(deliveryId, reviewer, reviewRun));
+          for (const [index, delay] of (
+            ["5 seconds", "20 seconds", "60 seconds"] as const
+          ).entries()) {
+            assert.strictEqual(yield* nextFailure(failed, ended), index + 1);
+            yield* TestClock.adjust(delay);
+          }
+          assert.strictEqual(yield* nextFailure(failed, ended), 4);
+          yield* Fiber.join(ended);
+
+          assert.strictEqual(world.calls.length, 4);
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.status, "blocked");
+          assert.deepStrictEqual(state.block, {
+            reason: "effect_failed",
+            effect: { id: 6, type: "open_pr" },
+            detail:
+              "Factory could not open the pull request. GitHub answered HTTP 500 four times; resume to try again.",
+          });
+          assert.notInclude(JSON.stringify(state), "ghp_secret");
+          assert.isNull(state.pullRequest);
+        }),
+      ),
+    );
+
+    it.effect.each([
+      { name: "a 422", error: answered(422) },
+      {
+        name: "a missing sign-in",
+        error: hostError(
+          new GitHubRequestPolicy.GitHubApiAuthenticationError({
+            host: "github.com",
+            operation: "createChangeRequest",
+          }),
+        ),
+      },
+    ])(
+      "blocks after one attempt on $name, sending the owner to the remote and sign-in",
+      ({ error }) =>
+        withWorld((world) =>
+          Effect.gen(function* () {
+            const failed = yield* Queue.unbounded<number>();
+            answering(world, failed, [error]);
+            const { deliveryId } = yield* reviewAccepted(world);
+
+            yield* runEnds(deliveryId, reviewer, reviewRun);
+
+            assert.strictEqual(world.calls.length, 1);
+            const state = yield* stateOf(deliveryId);
+            assert.strictEqual(state.status, "blocked");
+            assert.deepStrictEqual(state.block, {
+              reason: "effect_failed",
+              effect: { id: 6, type: "open_pr" },
+              detail: refusalDetail,
+            });
+          }),
+        ),
+    );
+  });
 
   it.effect("ignores a repeated PR result once the pull request is open", () =>
     withWorld((world) =>
