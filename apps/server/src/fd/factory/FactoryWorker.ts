@@ -390,12 +390,18 @@ const hostRefusalOf = (cause: Cause.Cause<unknown>) => {
   };
 };
 
+const isThreadClosedError = Schema.is(FactoryPullRequest.FactoryPullRequestThreadClosedError);
+
 /**
  * The `pr.opened` text for a pull request published whose watch could not start: what failed and
- * the failure's tag, never its message (see `failureDetail`).
+ * why in words when its thread is closed, else the failure's tag, never its message (see
+ * `failureDetail`).
  */
 const watchFailureDetail = (number: number, cause: Cause.Cause<unknown>) => {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
+  if (isThreadClosedError(error)) {
+    return `Factory opened pull request #${number} but could not watch it for feedback: ${error.message}`;
+  }
   const tag = typeof error === "object" && error !== null && "_tag" in error ? error._tag : null;
   const kind = typeof tag === "string" && SAFE_TAG.test(tag) ? tag : "unexpected error";
   return `Factory opened pull request #${number} but could not watch it for feedback (${kind}).`;

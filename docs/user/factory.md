@@ -578,9 +578,10 @@ review it again with a new reviewer before pushing. If you delete the thread the
 linked to, the parent blocks, and resuming it blocks again.
 
 If T3 Code stops watching the pull request, because it cannot read it from the host or after too
-many comment-only updates, or cannot start watching it, as on a thread you settled, the delivery
-blocks: Factory no longer hears of its feedback. **Resume** watches it again; unsettle the thread
-first if you settled it. Cancelling the delivery stops the watch Factory started and the
+many comment-only updates, or cannot start watching it, as on a thread you archived, the delivery
+blocks: Factory no longer hears of its feedback. **Resume** watches it again, reopening the
+delivery's thread if you settled it; bring an archived thread back from **Settings → Archive**
+first. Cancelling the delivery stops the watch Factory started and the
 turns it woke the thread for, but not a watch or a turn you started yourself.
 
 ## When the pull request merges or closes

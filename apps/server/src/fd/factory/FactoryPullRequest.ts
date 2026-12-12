@@ -295,6 +295,26 @@ export class FactoryPullRequestUnwatchableError extends Schema.TaggedError<Facto
 }
 
 /**
+ * The thread the pull request is watched on cannot watch it: archived, which Factory leaves to the
+ * owner, or settled again after Factory reopened it. Its message is fixed text, safe to show.
+ */
+export class FactoryPullRequestThreadClosedError extends Schema.TaggedError<FactoryPullRequestThreadClosedError>()(
+  "FactoryPullRequestThreadClosedError",
+  {
+    deliveryId: FactoryDeliveryId,
+    state: Schema.Literals(["settled", "archived"]),
+    author: Schema.Boolean,
+  },
+) {
+  override get message(): string {
+    const thread = this.author ? "its author thread" : "its thread";
+    return this.state === "archived"
+      ? `${thread} is archived. Bring the thread back from Settings → Archive, then Resume.`
+      : `${thread} is settled; resume to reopen it.`;
+  }
+}
+
+/**
  * The host refused to merge, or could not be asked to. Its message is fixed text, safe to show,
  * since a host's own reason may quote anything.
  */
@@ -352,6 +372,7 @@ export class FactoryCloseOutPatience extends Context.Reference<{
 
 export type FactoryPullRequestWatchError =
   | FactoryPullRequestUnwatchableError
+  | FactoryPullRequestThreadClosedError
   | Orchestrator.OrchestratorV2Error
   | CommandReceiptStore.CommandReceiptStoreV2Error
   | EventStore.EventStoreV2Error
@@ -598,6 +619,10 @@ const isFactorys = (
 /** The watch command a PR stage's effect sends; derived, so its record can be found again. */
 const watchCommandId = (deliveryId: FactoryDeliveryId, effectId: number) =>
   CommandId.make(`factory-pr-watch:${deliveryId}:${effectId}`);
+
+/** The command a PR stage's effect reopens a settled thread with; derived, like `watchCommandId`. */
+const unsettleCommandId = (deliveryId: FactoryDeliveryId, effectId: number) =>
+  CommandId.make(`factory-pr-unsettle:${deliveryId}:${effectId}`);
 
 /** The command a PR stage's effect links its pull request with; derived, like `watchCommandId`. */
 const linkCommandId = (deliveryId: FactoryDeliveryId, effectId: number) =>
@@ -1255,15 +1280,53 @@ const make = Effect.gen(function* () {
           wakes,
         });
       }
+      const closed = (closedState: "settled" | "archived") =>
+        new FactoryPullRequestThreadClosedError({
+          deliveryId,
+          state: closedState,
+          author: state.threads.author === threadId,
+        });
+      // Core refuses a watch on a settled thread: the delivery's own thread is reopened for it,
+      // and one archived is left for the owner to bring back.
+      const shell = yield* orchestrator.getThreadShell(threadId);
+      if (shell != null && shell.deletedAt == null) {
+        if (shell.archivedAt != null) return yield* closed("archived");
+        if (shell.settledAt != null || shell.settledOverride === "settled") {
+          yield* orchestrator.dispatch({
+            type: "thread.unsettle",
+            commandId: unsettleCommandId(deliveryId, effect.id),
+            threadId,
+            reason: "user",
+          });
+        }
+      }
       const { url, ...identity } = key;
-      const armed = yield* orchestrator.dispatch({
-        type: "thread.pull-request.watch",
-        commandId: watchCommandId(deliveryId, effect.id),
-        threadId,
-        ...identity,
-        watching: true,
-        link: { url, source: "created" },
-      });
+      const armed = yield* orchestrator
+        .dispatch({
+          type: "thread.pull-request.watch",
+          commandId: watchCommandId(deliveryId, effect.id),
+          threadId,
+          ...identity,
+          watching: true,
+          link: { url, source: "created" },
+        })
+        .pipe(
+          Effect.catchTags({
+            OrchestratorDispatchError: Effect.fn("FactoryPullRequest.watchRefused")(
+              function* (error) {
+                // Closed again between the read and the watch: say so in words, not the tag.
+                const now = yield* orchestrator.getThreadShell(threadId);
+                if (now != null && now.deletedAt == null) {
+                  if (now.archivedAt != null) return yield* closed("archived");
+                  if (now.settledAt != null || now.settledOverride === "settled") {
+                    return yield* closed("settled");
+                  }
+                }
+                return yield* error;
+              },
+            ),
+          }),
+        );
       const now = (yield* linkOf(threadId, pullRequest))?.watch?.startedAt ?? null;
       return Option.some({
         watch: {

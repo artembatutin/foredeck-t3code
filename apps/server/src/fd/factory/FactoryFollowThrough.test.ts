@@ -28,6 +28,7 @@ import {
 } from "./testkit/deliveryHarness.ts";
 import { appendingRemoteUrls } from "./testkit/gitProcesses.ts";
 import {
+  archiveThread,
   authorAndReview,
   awaitedRun,
   closedComment,
@@ -38,7 +39,8 @@ import {
   reviewPasses,
   settleThread,
   syncPullRequest,
-  unsettleThread,
+  threadShell,
+  unarchiveThread,
   type WakeReport,
   wakeThread,
   watchPullRequest,
@@ -81,6 +83,12 @@ const attemptsOf = (deliveryId: FactoryDeliveryId) =>
     Effect.orDie,
     Effect.map((runs) => runs.map(({ stage, outcome }) => [stage, outcome])),
   );
+
+/** The receipt core keeps of the command `commandId`, if it took one. */
+const receiptOf = (commandId: string) =>
+  Effect.flatMap(CommandReceiptStore.CommandReceiptStoreV2, (receipts) =>
+    receipts.getByCommandId(CommandId.make(commandId)),
+  ).pipe(Effect.orDie);
 
 /** The block a push left once where it goes changed after the gate judged it. */
 const CHANGED =
@@ -938,7 +946,7 @@ describe("Factory follow-through: what a wake reports", () => {
 });
 
 describe("Factory follow-through: a pull request whose watch could not start", () => {
-  /** A single item whose PR stage published while its author thread was settled. */
+  /** A single item whose PR stage published while its author thread was archived. */
   const unwatched = (world: World) =>
     Effect.gen(function* () {
       const author = yield* world.start;
@@ -948,8 +956,8 @@ describe("Factory follow-through: a pull request whose watch could not start", (
       yield* Effect.flatMap(service, (factory) =>
         factory.submitReview({ threadId: reviewer.threadId, review: passingReview() }),
       );
-      // The owner settles the author thread, which core then refuses to watch from.
-      yield* settleThread(author.threadId);
+      // The owner archives the author thread, which core then refuses to watch from.
+      yield* archiveThread(author.threadId);
       yield* world.endRun(reviewer.runId, "completed");
       const state = yield* stateOf(author.deliveryId);
       return { ...author, state };
@@ -958,7 +966,7 @@ describe("Factory follow-through: a pull request whose watch could not start", (
   it.live("records the published pull request and blocks", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
-        const { state } = yield* unwatched(world);
+        const { state, threadId } = yield* unwatched(world);
         assert.strictEqual(state.status, "blocked");
         assert.deepStrictEqual(state.pullRequest, {
           ...fakePullRequest,
@@ -968,10 +976,12 @@ describe("Factory follow-through: a pull request whose watch could not start", (
           reason: "effect_failed",
           effect: { id: state.effectsIssued, type: "open_pr" },
           detail:
-            "Factory opened pull request #7 but could not watch it for feedback (OrchestratorDispatchError).",
+            "Factory opened pull request #7 but could not watch it for feedback: its author thread is archived. Bring the thread back from Settings → Archive, then Resume.",
         });
         assert.isUndefined(state.followThrough);
         assert.strictEqual(world.pullRequestCalls.length, 1);
+        // Left archived: bringing it back is the owner's.
+        assert.isNotNull((yield* threadShell(threadId)).archivedAt);
       }),
     ),
   );
@@ -1012,7 +1022,7 @@ describe("Factory follow-through: a pull request whose watch could not start", (
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
         const { deliveryId, threadId: author, state } = yield* unwatched(world);
-        yield* unsettleThread(author);
+        yield* unarchiveThread(author);
         yield* Effect.flatMap(service, (factory) => factory.resume(deliveryId)).pipe(Effect.orDie);
         yield* drainFactory;
 
@@ -1028,13 +1038,44 @@ describe("Factory follow-through: a pull request whose watch could not start", (
       }),
     ),
   );
-});
 
-describe("Factory follow-through: a watch the owner started first", () => {
-  it.live("keeps the owner's watch Factory found on, through a resume and a cancel", () =>
+  it.live("resumes with its author thread settled: reopens it, then watches", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
-        // Published while its author thread was settled, so Factory started no watch.
+        const { deliveryId, threadId: author } = yield* unwatched(world);
+        // Back from the archive, the thread is settled while the delivery sits blocked.
+        yield* unarchiveThread(author);
+        yield* settleThread(author);
+        assert.isNotNull((yield* threadShell(author)).settledAt);
+        yield* Effect.flatMap(service, (factory) => factory.resume(deliveryId)).pipe(Effect.orDie);
+        yield* drainFactory;
+
+        const reopened = yield* stateOf(deliveryId);
+        assert.strictEqual(reopened.status, "pr_open");
+        assert.isNull(reopened.block);
+        const shell = yield* threadShell(author);
+        assert.isNull(shell.settledAt);
+        assert.notStrictEqual(shell.settledOverride, "settled");
+        assert.isDefined((yield* linkOf(author, fakePullRequest.number)).watch);
+        // The unsettle went first, then the watch.
+        const unsettle = Option.getOrThrow(
+          yield* receiptOf(`factory-pr-unsettle:${deliveryId}:${reopened.effectsIssued}`),
+        );
+        const watch = Option.getOrThrow(
+          yield* receiptOf(`factory-pr-watch:${deliveryId}:${reopened.effectsIssued}`),
+        );
+        assert.strictEqual(unsettle.status, "accepted");
+        assert.strictEqual(watch.status, "accepted");
+        assert.isBelow(unsettle.resultSequence, watch.resultSequence);
+      }),
+    ),
+  );
+});
+
+describe("Factory follow-through: a pull request on a thread the owner settled", () => {
+  it.live("reopens the author thread and watches the pull request, with no resume", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
         const author = yield* world.start;
         yield* authorCommits(author.worktreePath, "feat: add the export button");
         yield* world.endRun(author.runId, "completed");
@@ -1044,10 +1085,36 @@ describe("Factory follow-through: a watch the owner started first", () => {
         );
         yield* settleThread(author.threadId);
         yield* world.endRun(reviewer.runId, "completed");
+
+        const state = yield* stateOf(author.deliveryId);
+        assert.strictEqual(state.status, "pr_open");
+        assert.isNull(state.block);
+        assert.isNull((yield* threadShell(author.threadId)).settledAt);
+        assert.isDefined((yield* linkOf(author.threadId, fakePullRequest.number)).watch);
+        assert.strictEqual(state.followThrough?.watchEnded, false);
+      }),
+    ),
+  );
+});
+
+describe("Factory follow-through: a watch the owner started first", () => {
+  it.live("keeps the owner's watch Factory found on, through a resume and a cancel", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        // Published while its author thread was archived, so Factory started no watch.
+        const author = yield* world.start;
+        yield* authorCommits(author.worktreePath, "feat: add the export button");
+        yield* world.endRun(author.runId, "completed");
+        const reviewer = yield* awaitedRun(author.deliveryId);
+        yield* Effect.flatMap(service, (factory) =>
+          factory.submitReview({ threadId: reviewer.threadId, review: passingReview() }),
+        );
+        yield* archiveThread(author.threadId);
+        yield* world.endRun(reviewer.runId, "completed");
         assert.strictEqual((yield* stateOf(author.deliveryId)).status, "blocked");
 
-        // The owner unsettles the thread and watches the pull request before resuming.
-        yield* unsettleThread(author.threadId);
+        // The owner brings the thread back and watches the pull request before resuming.
+        yield* unarchiveThread(author.threadId);
         const link = yield* linkOf(author.threadId, fakePullRequest.number);
         yield* watchPullRequest(author.threadId, link);
         const owners = (yield* linkOf(author.threadId, fakePullRequest.number)).watch;
