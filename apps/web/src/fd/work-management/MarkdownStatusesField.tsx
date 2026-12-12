@@ -1,4 +1,3 @@
-import type { EnvironmentId } from "@t3tools/contracts";
 import {
   isWorkNativeStatus,
   WORK_MARKDOWN_EXTRA_STATUSES_MAX,
@@ -7,7 +6,6 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
-import { useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -19,56 +17,45 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { randomUUID } from "../../lib/utils";
-import { useAtomCommand } from "../../state/use-atom-command";
 import {
   canAddMarkdownStatus,
   isBuiltInStatus,
   type MarkdownStatusDraft,
-  markdownStatusesDraft,
   markdownStatusesSave,
   markdownStatusIdOf,
   moveMarkdownStatus,
 } from "./markdownStatuses";
-import { STATUS_LABELS, workCommandError } from "./shared";
-import { workCommands } from "./state";
+import { STATUS_LABELS } from "./shared";
 
 const COUNTS_AS: ReadonlyArray<WorkNativeStatus> = ["todo", "in_progress", "done", "cancelled"];
 
 /**
  * A Markdown source's statuses in board order: Work's own four, which stay, and the owner's, each
- * a `status` value its task files may carry and the Work status it counts as.
+ * a `status` value its task files may carry and the Work status it counts as. The source's form
+ * keeps the rows and saves them with its other fields.
  */
 export function MarkdownStatusesField({
-  environmentId,
   source,
+  drafts,
   disabled,
-  onMessage,
+  onChange,
 }: {
-  readonly environmentId: EnvironmentId;
   readonly source: WorkSource;
+  readonly drafts: ReadonlyArray<MarkdownStatusDraft>;
   readonly disabled: boolean;
-  readonly onMessage: (text: string, ok: boolean) => void;
+  readonly onChange: (drafts: ReadonlyArray<MarkdownStatusDraft>) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const save = useAtomCommand(workCommands.saveSource);
-  const [drafts, setDrafts] = useState(() => markdownStatusesDraft(source) ?? []);
-  const [saving, setSaving] = useState(false);
-  const { save: input, invalid } = markdownStatusesSave(source, drafts);
+  const { invalid } = markdownStatusesSave(source, drafts);
+  const setDrafts = (
+    next: (current: ReadonlyArray<MarkdownStatusDraft>) => ReadonlyArray<MarkdownStatusDraft>,
+  ) => onChange(next(drafts));
 
   const change = (key: string, patch: Partial<MarkdownStatusDraft>) =>
     setDrafts((current) =>
       current.map((draft) => (draft.key === key ? { ...draft, ...patch } : draft)),
     );
-
-  const submit = async () => {
-    if (input === null) return;
-    setSaving(true);
-    const result = await save({ environmentId, input });
-    setSaving(false);
-    if (result._tag === "Failure") onMessage(workCommandError(result), false);
-    else onMessage(gt`Saved.`, true);
-  };
 
   return (
     <div className="space-y-2">
@@ -171,7 +158,7 @@ export function MarkdownStatusesField({
           </T>
         </p>
       ) : null}
-      <div className="flex justify-between gap-2">
+      <div>
         <Button
           size="xs"
           variant="ghost"
@@ -190,14 +177,6 @@ export function MarkdownStatusesField({
         >
           <PlusIcon />
           <T>Add status</T>
-        </Button>
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={disabled || saving || input === null}
-          onClick={() => void submit()}
-        >
-          <T context="verb, saves a source's statuses">Save</T>
         </Button>
       </div>
     </div>

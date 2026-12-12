@@ -109,7 +109,20 @@ vi.mock("../../components/ui/select", () => {
     SelectValue: passthrough,
   };
 });
-vi.mock("../../components/ui/switch", () => ({ Switch: () => null }));
+vi.mock("../../components/ui/switch", () => ({
+  Switch: ({
+    checked,
+    onCheckedChange,
+  }: {
+    checked: boolean;
+    onCheckedChange: (checked: boolean) => void;
+  }) =>
+    createElement("button", {
+      role: "switch",
+      "aria-checked": checked,
+      onClick: () => onCheckedChange(!checked),
+    }),
+}));
 vi.mock("../../components/ui/textarea", () => ({
   Textarea: (props: object) => createElement("textarea", props),
 }));
@@ -126,7 +139,8 @@ vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) => (command === "saveSource" ? mocks.save : vi.fn()),
 }));
 vi.mock("./MarkdownStatusesField", () => ({
-  MarkdownStatusesField: () => createElement("div", { "data-statuses": true }),
+  MarkdownStatusesField: ({ drafts, onChange }: { drafts?: unknown; onChange?: unknown }) =>
+    createElement("div", { "data-statuses": true, drafts, onChange }),
 }));
 vi.mock("./shared", () => ({
   SOURCE_KIND_LABELS: {},
@@ -189,6 +203,12 @@ const drawn = (view: ReactTestRenderer, matches: (node: ReactTestRendererJSON) =
 const templates = (view: ReactTestRenderer) => drawn(view, (node) => node.type === "textarea");
 const statusFields = (view: ReactTestRenderer) =>
   drawn(view, (node) => node.props["data-statuses"] === true);
+const textOf = (node: ReactTestRendererNode): string =>
+  typeof node === "string" ? node : (node.children ?? []).map(textOf).join("");
+const buttonsNamed = (view: ReactTestRenderer, name: string) =>
+  drawn(view, (node) => node.type === "button" && textOf(node) === name);
+const savedInput = (call = 0) =>
+  (mocks.save.mock.calls[call]![0] as { input: WorkSourceSaveInput }).input;
 
 describe("WorkSourcesSettings", () => {
   it("renders a Markdown source's fields once after each save bumps its version", async () => {
@@ -249,6 +269,102 @@ describe("WorkSourcesSettings", () => {
     expect(text).not.toContain("auth required");
   });
 
+  describe("one Save for the whole card", () => {
+    afterEach(() => {
+      mocks.features.clear();
+      mocks.workflow = [];
+      mocks.save.mockReset();
+    });
+    const render = async () => {
+      let view!: ReactTestRenderer;
+      await act(async () => {
+        view = create(element());
+      });
+      views.push(view);
+      return view;
+    };
+
+    it("offers a Markdown source's Mark as in progress on start, saved with Save", async () => {
+      mocks.sources = [markdownSource(1)];
+      mocks.save.mockResolvedValue({ _tag: "Success", value: markdownSource(2) });
+      const view = await render();
+      expect(JSON.stringify(view.toJSON())).toContain("Mark as in progress on start");
+      const switches = drawn(view, (node) => node.props.role === "switch");
+      expect(switches.map((node) => node.props["aria-checked"])).toEqual([true]);
+
+      await act(async () => switches[0]!.props.onClick());
+      expect(mocks.save).not.toHaveBeenCalled();
+      await act(async () => buttonsNamed(view, "Save")[0]!.props.onClick());
+
+      expect(mocks.save).toHaveBeenCalledTimes(1);
+      expect(savedInput().config).toMatchObject({ kind: "markdown", autoStart: false });
+      expect(savedInput().expectedVersion).toBe(1);
+    });
+
+    it("has one Save at the card's foot, enabled once a field changed", async () => {
+      mocks.features.add("sources.board-columns").add("sources.workflow");
+      mocks.workflow = [
+        { id: "todo", name: "To do", status: "todo" },
+        { id: "in_review", name: "In review", status: "in_progress" },
+        { id: "in_progress", name: "In progress", status: "in_progress" },
+        { id: "done", name: "Done", status: "done" },
+        { id: "cancelled", name: "Cancelled", status: "cancelled" },
+      ];
+      mocks.sources = [markdownSource(1)];
+      const view = await render();
+      const saves = drawn(view, (node) => node.type === "button" && /^Sav/.test(textOf(node)));
+      expect(saves.map(textOf)).toEqual(["Save"]);
+      const buttons = drawn(view, (node) => node.type === "button");
+      expect(textOf(buttons.at(-1)!)).toBe("Save");
+      expect(saves[0]!.props.disabled).toBe(true);
+
+      await act(async () => templates(view)[0]!.props.onChange({ target: { value: "## Steps" } }));
+      expect(buttonsNamed(view, "Save")[0]!.props.disabled).toBe(false);
+    });
+
+    it("sends the template and the statuses changed together in one save", async () => {
+      mocks.sources = [markdownSource(1)];
+      mocks.save.mockResolvedValue({ _tag: "Success", value: markdownSource(2) });
+      const view = await render();
+      await act(async () => templates(view)[0]!.props.onChange({ target: { value: "## Steps" } }));
+      const statuses = statusFields(view)[0]!;
+      const drafts = statuses.props.drafts as ReadonlyArray<{ key: string }>;
+      await act(async () =>
+        statuses.props.onChange([
+          ...drafts,
+          { key: "new", id: "in_review", name: "In review", status: "in_progress" },
+        ]),
+      );
+      await act(async () => buttonsNamed(view, "Save")[0]!.props.onClick());
+
+      expect(mocks.save).toHaveBeenCalledTimes(1);
+      const { config } = savedInput();
+      expect(config).toMatchObject({ kind: "markdown", itemTemplate: "## Steps" });
+      expect(
+        config.kind === "markdown" ? config.statuses?.map((status) => status.id) : null,
+      ).toEqual(["todo", "in_progress", "done", "cancelled", "in_review"]);
+    });
+
+    it("says Saving while the save runs and a quiet Saved once it is done", async () => {
+      mocks.sources = [markdownSource(1)];
+      let finish!: (value: unknown) => void;
+      mocks.save.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      const view = await render();
+      await act(async () => templates(view)[0]!.props.onChange({ target: { value: "## Steps" } }));
+      await act(async () => void buttonsNamed(view, "Save")[0]!.props.onClick());
+      expect(buttonsNamed(view, "Saving…")).toHaveLength(1);
+
+      const saved = markdownSource(2);
+      await act(async () => finish({ _tag: "Success", value: saved }));
+      mocks.sources = [{ ...saved, config: { ...saved.config, itemTemplate: "## Steps" } }];
+      await act(async () => {
+        view.update(element());
+      });
+      expect(drawn(view, (node) => node.props.role === "status").map(textOf)).toEqual(["Saved"]);
+      expect(buttonsNamed(view, "Save")[0]!.props.disabled).toBe(true);
+    });
+  });
+
   describe("Board columns", () => {
     const workflow: ReadonlyArray<WorkWorkflowStatus> = [
       { id: "todo", name: "To do", status: "todo" },
@@ -286,14 +402,7 @@ describe("WorkSourcesSettings", () => {
       for (const index of [1, 3, 5]) {
         await act(async () => checkboxes(view)[index]!.props.onChange());
       }
-      const saveButton = view.root
-        .findAllByType("button")
-        .find(
-          (button) =>
-            (button.props.children as { props?: { context?: string } } | undefined)?.props
-              ?.context === "verb, saves the board columns",
-        )!;
-      await act(async () => saveButton.props.onClick());
+      await act(async () => buttonsNamed(view, "Save")[0]!.props.onClick());
 
       expect(mocks.save).toHaveBeenCalledTimes(1);
       const { input } = mocks.save.mock.calls[0]![0] as { input: WorkSourceSaveInput };
