@@ -53,7 +53,17 @@ export interface WorkBoardColumn {
   readonly statuses: ReadonlyMap<WorkSourceId, WorkWorkflowStatus>;
   /** Done and cancelled columns start folded and read their items only once opened. */
   readonly closed: boolean;
+  /**
+   * A column of the board: some source with it shows it in its settings' Board columns, or chose
+   * none. A hidden one is still a status to move to.
+   */
+  readonly shown: boolean;
+  /** The folded column at the end for items no shown column of their Work status holds. */
+  readonly other?: true;
 }
+
+/** The key of the board's Other statuses column. */
+export const WORK_BOARD_OTHER_KEY = "other:";
 
 /**
  * Where a column of `rank` goes from `from` on: before the first of a higher rank, else last. A
@@ -98,6 +108,8 @@ export const workBoardColumns = (
   workflows: ReadonlyArray<{
     readonly sourceId: WorkSourceId;
     readonly statuses: ReadonlyArray<WorkWorkflowStatus>;
+    /** The status ids the source's settings show as columns; null or absent shows them all. */
+    readonly shown?: ReadonlyArray<string> | null | undefined;
   }>,
   options: { readonly workStatusColumns?: boolean } = {},
 ): ReadonlyArray<WorkBoardColumn> => {
@@ -146,12 +158,20 @@ export const workBoardColumns = (
   };
   for (const workflow of workflows) place(workflow.sourceId, workflow.statuses);
   if (options.workStatusColumns === true) place(null, WORK_OWN_WORKFLOW);
+  const chosen = new Map(workflows.map((workflow) => [workflow.sourceId, workflow.shown ?? null]));
   return keys.map((key) => {
     const column = columns.get(key)!;
     return {
       key,
       ...column,
       closed: column.status === "done" || column.status === "cancelled",
+      // A Work status column no source has, or one a source shows or chose nothing for.
+      shown:
+        column.statuses.size === 0 ||
+        [...column.statuses].some(([sourceId, status]) => {
+          const ids = chosen.get(sourceId) ?? null;
+          return ids === null || ids.includes(status.id);
+        }),
     };
   });
 };
@@ -196,10 +216,25 @@ export interface WorkBoardPendingMove {
   readonly revision: string;
 }
 
+/** The item's own column: the one it was dropped on while that move is pending, else its status's. */
+export const workBoardStatusColumn = (
+  columns: ReadonlyArray<WorkBoardColumn>,
+  item: Pick<WorkItemSummary, "ref" | "revision" | "status" | "nativeStatus">,
+  pending: ReadonlyMap<string, WorkBoardPendingMove> = new Map(),
+): WorkBoardColumn | null => {
+  const move = pending.get(workItemRefString(item.ref));
+  const moved =
+    move !== undefined && move.revision === item.revision
+      ? columns.find((column) => column.key === move.columnKey)
+      : undefined;
+  return moved ?? workBoardColumnOf(columns, item);
+};
+
 /**
- * The columns with their cards, each column keeping `entries`' order. A card being moved sits in
- * the column it was dropped on. An item no column has gets a column of its Work status, which
- * refuses every drop.
+ * The shown columns with their cards, each column keeping `entries`' order. A card being moved
+ * sits in the column it was dropped on. An item whose column is hidden sits in the nearest shown
+ * column of its Work status, else in a folded Other statuses column at the end, which refuses
+ * every drop. An item no column has gets a column of its Work status, which refuses every drop.
  */
 export const workBoardLayout = <Entry>(
   columns: ReadonlyArray<WorkBoardColumn>,
@@ -207,17 +242,39 @@ export const workBoardLayout = <Entry>(
   itemOf: (entry: Entry) => WorkItemSummary,
   pending: ReadonlyMap<string, WorkBoardPendingMove> = new Map(),
 ): ReadonlyArray<{ readonly column: WorkBoardColumn; readonly entries: ReadonlyArray<Entry> }> => {
-  const shown = [...columns];
-  const byKey = new Map<string, Array<Entry>>(columns.map((column) => [column.key, []]));
+  const shown = columns.filter((column) => column.shown);
+  const hiding = shown.length < columns.length;
+  const byKey = new Map<string, Array<Entry>>(shown.map((column) => [column.key, []]));
+  let other: WorkBoardColumn | null = null;
   for (const entry of entries) {
     const item = itemOf(entry);
-    const move = pending.get(workItemRefString(item.ref));
-    const moved =
-      move !== undefined && move.revision === item.revision
-        ? shown.find((column) => column.key === move.columnKey)
-        : undefined;
-    let column = moved ?? workBoardColumnOf(shown, item);
-    if (column === null) {
+    const own = workBoardStatusColumn(columns, item, pending);
+    let column: WorkBoardColumn | null | undefined = own?.shown === true ? own : undefined;
+    if (column === undefined && (own !== null || hiding)) {
+      const from = own === null ? 0 : columns.indexOf(own);
+      column = columns
+        .filter((candidate) => candidate.shown && candidate.status === item.status)
+        .sort(
+          (left, right) =>
+            Math.abs(columns.indexOf(left) - from) - Math.abs(columns.indexOf(right) - from) ||
+            columns.indexOf(left) - columns.indexOf(right),
+        )[0];
+      if (column === undefined) {
+        other ??= {
+          key: WORK_BOARD_OTHER_KEY,
+          name: "Other statuses",
+          status: "unknown",
+          own: false,
+          statuses: new Map(),
+          closed: true,
+          shown: true,
+          other: true,
+        };
+        column = other;
+        if (!byKey.has(column.key)) byKey.set(column.key, []);
+      }
+    }
+    if (column === null || column === undefined) {
       const own = WORK_OWN_WORKFLOW.find((status) => status.status === item.status);
       column = {
         key: `${item.status}:`,
@@ -226,6 +283,7 @@ export const workBoardLayout = <Entry>(
         own: true,
         statuses: new Map(),
         closed: item.status === "done" || item.status === "cancelled",
+        shown: true,
       };
       shown.splice(
         beforeHigherRank(
@@ -240,7 +298,10 @@ export const workBoardLayout = <Entry>(
     }
     byKey.get(column.key)!.push(entry);
   }
-  return shown.map((column) => ({ column, entries: byKey.get(column.key) ?? [] }));
+  return [...shown, ...(other === null ? [] : [other])].map((column) => ({
+    column,
+    entries: byKey.get(column.key) ?? [],
+  }));
 };
 
 /** Whether a card of `sourceId` may be dropped on `column`: its source has that status. */

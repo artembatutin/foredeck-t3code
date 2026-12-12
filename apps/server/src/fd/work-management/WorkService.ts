@@ -1137,6 +1137,11 @@ const make = Effect.gen(function* () {
         !("statuses" in request.config)
           ? { statuses: previousConfig.statuses }
           : {}),
+        ...(previousConfig !== undefined &&
+        "boardColumns" in previousConfig &&
+        !("boardColumns" in request.config)
+          ? { boardColumns: previousConfig.boardColumns }
+          : {}),
       } as WorkSourceConfig;
       // An empty label or item template is how a save clears it.
       const unlabelled: WorkSourceConfig =

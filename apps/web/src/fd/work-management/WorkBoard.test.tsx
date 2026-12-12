@@ -277,15 +277,19 @@ const boardNode = {
     if (type === "scrollend") world.scrollEnd.delete(listener);
   },
   getBoundingClientRect: () => ({ left: 0, right: 600 }),
-  // Names the column the scroll brought to the uncovered part's edge it moved towards.
+  // Names the column the scroll brought wholly in view on the side it moved towards, so long as
+  // the board rests on a column's start; a rest mid-column is named by its distance.
   scrollBy: ({ left }: { left: number }) => {
     world.boardScroll += left;
-    const edge = left > 0 ? uncovered().right : uncovered().left;
-    const index = columns.findIndex((_, at) =>
-      left > 0 ? columnLeft(at) + 288 === edge : columnLeft(at) === edge,
+    const { left: start, right: end } = uncovered();
+    const whole = columns.filter((_, at) => columnLeft(at) >= start && columnLeft(at) + 288 <= end);
+    const column = left > 0 ? whole.at(-1) : whole[0];
+    world.scrolledTo.push(
+      world.boardScroll % 300 === 0 && column !== undefined ? column.name : `${left}px`,
     );
-    world.scrolledTo.push(columns[index]?.name ?? `${left}px`);
   },
+  querySelectorAll: (selector: string) =>
+    selector === "[data-board-column]" ? columns.map((column) => columnNode(column.key)) : [],
   querySelector: (selector: string) => {
     const [, attribute, key] = /^\[([\w-]+)="(.*)"\]$/.exec(selector)!;
     if (attribute === "data-board-column") return columnNode(key!);
@@ -846,6 +850,75 @@ describe("Undo of a move", () => {
         description: "No transition leads PROJ-2 back to Backlog; change its status by hand.",
       }),
     ]);
+  });
+});
+
+describe("a board showing only the columns its source checks", () => {
+  const checked = workBoardColumns([
+    {
+      sourceId: jira,
+      statuses: columns
+        .filter((column) => column.statuses.has(jira))
+        .map((column) => column.statuses.get(jira)!),
+      shown: ["1", "3", "5"],
+    },
+  ]);
+  const inReview: WorkBoardEntry = {
+    source: source(jira, "jira"),
+    item: item(jira, "PROJ-2", {
+      status: "in_progress",
+      nativeStatus: { id: "4", name: "In Review" },
+    }),
+  };
+  const renderChecked = async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <WorkBoard
+          environmentId={environmentId}
+          columns={checked}
+          entries={[inReview]}
+          canMove
+          openColumns={new Set()}
+          onToggleColumn={() => undefined}
+          counts={{ openMore: false, closedLoaded: true, closedMore: false }}
+          isSelected={() => false}
+          onSelect={() => undefined}
+          renderSignal={() => null}
+          onStale={() => undefined}
+          toastAnchor={panelAnchor as unknown as RefObject<HTMLElement | null>}
+        />,
+        { createNodeMock: nodeMock },
+      );
+    });
+    views.push(view);
+    return view;
+  };
+
+  it("shows a card of an unchecked status in its nearest column, naming its own status", async () => {
+    const view = await renderChecked();
+    const sections = view.root.findAll(
+      (node) => node.type === "section" && node.props["data-board-column"] !== undefined,
+    );
+    expect(sections.map((section) => section.props["aria-label"])).toEqual([
+      "To Do",
+      "Refinement",
+      "Done",
+    ]);
+    expect(placement(view)).toEqual({ [refKey(inReview)]: "Refinement" });
+    const card = view.root.find((node) => node.props["data-work-item"] === refKey(inReview));
+    expect(textOf(card.find((node) => node.props["data-card-status"] === true))).toBe("In Review");
+  });
+
+  it("still offers every status in Move to, those with no column included", async () => {
+    const view = await renderChecked();
+    const card = view.root.find((node) => node.props["data-work-item"] === refKey(inReview));
+    expect(textOf(card.find((node) => node.props["data-current"] === true))).toBe("In Review");
+    expect(
+      card
+        .findAll((node) => node.type === "button" && node.props["data-move-to"] === true)
+        .map(textOf),
+    ).toEqual(["To Do", "Backlog", "Refinement", "Done"]);
   });
 });
 
