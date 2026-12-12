@@ -798,75 +798,83 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         role="list"
         aria-label={gt`Work board`}
       >
-        {layout.map(({ column, entries: shown }) => {
-          const matched = matchKey !== undefined && column.closed && shown.length > 0;
-          const folded =
-            column.closed && (matched ? shutColumns.has(column.key) : !openColumns.has(column.key));
-          const accepts =
-            draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
-          const count = column.closed
-            ? counts.closedLoaded
-              ? `${shown.length}${counts.closedMore ? "+" : ""}`
-              : null
-            : `${shown.length}${counts.openMore ? "+" : ""}`;
-          return (
-            <WorkBoardColumnView
-              key={column.key}
-              column={column}
-              name={columnName(column)}
-              count={count}
-              folded={folded}
-              compact={compact}
-              accepts={accepts}
-              onToggle={() => {
-                if (!matched) return onToggleColumn(column);
-                const next = new Set(shutColumns);
-                if (!next.delete(column.key)) {
-                  next.add(column.key);
-                  // Folded here, it stays folded once the search clears.
-                  if (openColumns.has(column.key)) onToggleColumn(column);
-                }
-                setShut({ matchKey, columns: next });
-              }}
-            >
-              {folded
-                ? null
-                : shown.map((entry) => (
-                    <WorkBoardCard
-                      key={keyOf(entry)}
-                      id={keyOf(entry)}
-                      item={entry.item}
-                      movable={canMove && entry.item.invalid === null}
-                      compact={compact}
-                      dragging={dragging === keyOf(entry)}
-                      selected={isSelected(entry.item)}
-                      signal={renderSignal(entry)}
-                      move={workMoveTargets(
-                        layout.map((target) => target.column),
-                        entry.item.ref.sourceId,
-                        column,
-                        knownTransitions(entry),
-                        columnName,
-                      )}
-                      reading={reading.has(keyOf(entry))}
-                      onMenuOpen={() => {
-                        if (
-                          reachableFrom(entry, column) === null &&
-                          entry.source.capabilities.transitions
-                        ) {
-                          void loadTransitions(entry);
-                        }
-                      }}
-                      onMove={(targetKey) => {
-                        const target = columnByKey.get(targetKey);
-                        if (target !== undefined) void move(entry, target, true);
-                      }}
-                      onSelect={() => onSelect(entry.item)}
-                    />
-                  ))}
-            </WorkBoardColumnView>
-          );
-        })}
+        {layout
+          .map(({ column, entries: shown }) => {
+            const matched = matchKey !== undefined && column.closed && shown.length > 0;
+            const folded =
+              column.closed &&
+              (matched ? shutColumns.has(column.key) : !openColumns.has(column.key));
+            return { column, shown, matched, folded };
+          })
+          // Folded columns follow the open ones, which share the board's width between them.
+          .toSorted((left, right) => Number(left.folded) - Number(right.folded))
+          .map(({ column, shown, matched, folded }) => {
+            const accepts =
+              draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
+            const count = column.closed
+              ? counts.closedLoaded
+                ? `${shown.length}${counts.closedMore ? "+" : ""}`
+                : null
+              : `${shown.length}${counts.openMore ? "+" : ""}`;
+            return (
+              <WorkBoardColumnView
+                key={column.key}
+                column={column}
+                name={columnName(column)}
+                count={count}
+                folded={folded}
+                compact={compact}
+                holding={draggedSource !== null}
+                accepts={accepts}
+                onToggle={() => {
+                  if (!matched) return onToggleColumn(column);
+                  const next = new Set(shutColumns);
+                  if (!next.delete(column.key)) {
+                    next.add(column.key);
+                    // Folded here, it stays folded once the search clears.
+                    if (openColumns.has(column.key)) onToggleColumn(column);
+                  }
+                  setShut({ matchKey, columns: next });
+                }}
+              >
+                {folded
+                  ? null
+                  : shown.map((entry) => (
+                      <WorkBoardCard
+                        key={keyOf(entry)}
+                        id={keyOf(entry)}
+                        item={entry.item}
+                        movable={canMove && entry.item.invalid === null}
+                        compact={compact}
+                        dragging={dragging === keyOf(entry)}
+                        selected={isSelected(entry.item)}
+                        signal={renderSignal(entry)}
+                        move={workMoveTargets(
+                          layout.map((target) => target.column),
+                          entry.item.ref.sourceId,
+                          column,
+                          knownTransitions(entry),
+                          columnName,
+                        )}
+                        reading={reading.has(keyOf(entry))}
+                        onMenuOpen={() => {
+                          if (
+                            reachableFrom(entry, column) === null &&
+                            entry.source.capabilities.transitions
+                          ) {
+                            void loadTransitions(entry);
+                          }
+                        }}
+                        onMove={(targetKey) => {
+                          const target = columnByKey.get(targetKey);
+                          if (target !== undefined) void move(entry, target, true);
+                        }}
+                        onSelect={() => onSelect(entry.item)}
+                      />
+                    ))}
+              </WorkBoardColumnView>
+            );
+          })}
       </div>
       <DragOverlay dropAnimation={null}>
         {draggedEntry === undefined ? null : (
@@ -961,6 +969,7 @@ function WorkBoardColumnView({
   count,
   folded,
   compact,
+  holding,
   accepts,
   onToggle,
   children,
@@ -971,6 +980,8 @@ function WorkBoardColumnView({
   count: string | null;
   folded: boolean;
   compact: boolean;
+  /** True while a card is being dragged. */
+  holding: boolean;
   /** False while a card its source cannot take is held. */
   accepts: boolean;
   onToggle: () => void;
@@ -992,13 +1003,12 @@ function WorkBoardColumnView({
       data-board-column={column.key}
       aria-disabled={accepts ? undefined : true}
       className={cn(
-        "flex min-h-0 flex-col rounded-lg bg-muted/40 transition-opacity",
-        // Beside an open item, columns share the room down to a card's readable width, then scroll.
+        "flex min-h-0 flex-col rounded-lg transition-opacity",
+        // Open columns share the board up to a comfortable card width, scrolling below their minimum.
+        // A folded one is only its header, and a full-height drop zone while it can take the card.
         folded
-          ? "max-w-48 shrink-0"
-          : compact
-            ? "max-w-72 min-w-56 flex-1 basis-0"
-            : "w-72 shrink-0",
+          ? cn("max-w-48 shrink-0", holding && accepts ? "bg-muted/40" : "self-start")
+          : cn("max-w-[26rem] flex-1 basis-0 bg-muted/40", compact ? "min-w-56" : "min-w-72"),
         !accepts && "opacity-40",
         isOver && accepts && "ring-1 ring-ring",
       )}
