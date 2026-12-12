@@ -103,3 +103,49 @@ describe("MarkdownSource findComment", () => {
     }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeCrypto.layer])),
   );
 });
+
+describe("MarkdownSource commentsPage", () => {
+  it.effect("pages back from the newest notes until the first one", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime } = yield* withNotes(57);
+      const detail = yield* adapter.get(runtime, itemId);
+      assert.strictEqual(detail.comments.length, 50);
+      assert.strictEqual(detail.comments[0]?.body, "note-008 reviewed.");
+      assert.strictEqual(detail.commentsCursor, "50");
+
+      const page = yield* adapter.commentsPage!(runtime, itemId, "50");
+      assert.deepStrictEqual(
+        page.comments.map((comment) => comment.body),
+        Array.from({ length: 7 }, (_, index) => `note-00${index + 1} reviewed.`),
+      );
+      assert.notProperty(page, "cursor");
+    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
+  it.effect("names the page before a full one, and no cursor for an item that fits", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime } = yield* withNotes(120);
+      const page = yield* adapter.commentsPage!(runtime, itemId, "50");
+      assert.strictEqual(page.comments.length, 50);
+      assert.strictEqual(page.comments[0]?.body, "note-021 reviewed.");
+      assert.strictEqual(page.comments.at(-1)?.body, "note-070 reviewed.");
+      assert.strictEqual(page.cursor, "100");
+      const last = yield* adapter.commentsPage!(runtime, itemId, "100");
+      assert.strictEqual(last.comments.length, 20);
+      assert.notProperty(last, "cursor");
+
+      const { adapter: small, runtime: smallRuntime } = yield* withNotes(50);
+      const detail = yield* small.get(smallRuntime, itemId);
+      assert.isFalse(detail.commentsTruncated);
+      assert.notProperty(detail, "commentsCursor");
+    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
+  it.effect("refuses a cursor it did not issue", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime } = yield* withNotes(3);
+      const error = yield* Effect.flip(adapter.commentsPage!(runtime, itemId, "-1"));
+      assert.strictEqual(error._tag, "WorkInvalid");
+    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+});
