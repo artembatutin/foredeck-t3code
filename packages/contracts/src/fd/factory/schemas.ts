@@ -896,6 +896,14 @@ export const FactoryDelivery = Schema.Struct({
    * It never means the owner has anything to do. Absent otherwise and from older servers.
    */
   capacityWait: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Set while the run its stage awaits failed on the model's usage limit: the stage continues by
+   * itself at `resetAt`, or on another model the owner picks. It never means the owner has anything
+   * to do. Absent otherwise and from older servers.
+   */
+  limitWait: Schema.optionalKey(
+    Schema.Struct({ resetAt: IsoDateTime, instanceId: Schema.String, model: Schema.String }),
+  ),
   /** Absent from older servers, which report `rounds` alone. */
   allowance: ForwardCompatibleOptional(FactoryDeliveryAllowance),
   /** Absent until it opens one, and from older servers. */
@@ -984,6 +992,8 @@ export const FactoryNextAttempt = Schema.Union([
   }),
   Schema.Struct({ type: Schema.Literal("main_failing") }),
   Schema.Struct({ type: Schema.Literal("main_checking"), commit: Schema.NullOr(Schema.String) }),
+  /** A delivery of the project waits for the usage limit of the model a new one would start on. */
+  Schema.Struct({ type: Schema.Literal("usage_limited"), resetAt: IsoDateTime }),
 ]);
 export type FactoryNextAttempt = typeof FactoryNextAttempt.Type;
 
@@ -1117,6 +1127,16 @@ export type FactoryDeliveryStartInput = typeof FactoryDeliveryStartInput.Type;
 /** Names one delivery, for stop, resume, cancel and get. */
 export const FactoryDeliveryRefInput = Schema.Struct({ deliveryId: FactoryDeliveryId });
 export type FactoryDeliveryRefInput = typeof FactoryDeliveryRefInput.Type;
+
+/**
+ * The owner's choice to run a delivery's stage that waits for its model's usage limit on another
+ * model now, for this delivery only.
+ */
+export const FactoryDeliveryRunOnModelInput = Schema.Struct({
+  deliveryId: FactoryDeliveryId,
+  modelSelection: ModelSelection,
+});
+export type FactoryDeliveryRunOnModelInput = typeof FactoryDeliveryRunOnModelInput.Type;
 
 /**
  * The owner's edit of the gated plan, as `FactoryPlan` encodes it. Only titles, summaries,

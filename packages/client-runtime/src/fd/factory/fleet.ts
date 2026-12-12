@@ -14,6 +14,7 @@ import {
   factoryAgoLabel,
   FACTORY_STAGE_LABELS,
   factoryCapacityNote,
+  factoryRunsOnAnotherModel,
   type FactoryControls,
   factoryControls,
   type FactoryItemFact,
@@ -88,6 +89,11 @@ export interface FactoryFleetRow {
   readonly waitsOnThreadId: ThreadId | undefined;
   /** That it waits for a project assistant slot, which asks nothing of its owner. */
   readonly capacityNote: string | undefined;
+  /**
+   * The model whose usage limit its stage waits for, while it offers "Run on another model";
+   * see `factoryRunsOnAnotherModel`.
+   */
+  readonly limitedModel: { readonly instanceId: string; readonly model: string } | undefined;
   /** A pull request waiting for its owner, as its item's card says it; see `factoryPullRequestLine`. */
   readonly pullRequestLine: string | undefined;
   /** The delivery's branch, once it has one. */
@@ -126,6 +132,7 @@ const deliveryState = (delivery: FactoryDelivery) => ({
   pullRequest: delivery.pullRequest,
   proceeding: delivery.proceeding,
   capacityWait: delivery.capacityWait,
+  limitWait: delivery.limitWait,
   waitsOn: factoryThreadWait(delivery),
 });
 
@@ -200,6 +207,7 @@ const row =
             status: delivery.status,
             stage: delivery.stage?.name,
             capacityWait: delivery.capacityWait,
+            limitWait: delivery.limitWait,
           },
         },
         resolve,
@@ -212,7 +220,11 @@ const row =
       stageStartedAt: delivery.stageRuns.at(-1)?.startedAt,
       needsYou: factoryNeedsYou(delivery) ?? state.waitsOn?.label,
       waitsOnThreadId: state.waitsOn?.threadId ?? undefined,
-      capacityNote: factoryCapacityNote(delivery),
+      capacityNote: factoryCapacityNote(delivery, resolve),
+      limitedModel:
+        delivery.limitWait !== undefined && factoryRunsOnAnotherModel(delivery)
+          ? { instanceId: delivery.limitWait.instanceId, model: delivery.limitWait.model }
+          : undefined,
       pullRequestLine: factoryPullRequestLine(delivery, resolve),
       branch: delivery.branch,
       pullRequest: delivery.pullRequest,

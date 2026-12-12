@@ -17,6 +17,7 @@ import {
   FactoryDeliveryList,
   FactoryDeliveryListInput,
   FactoryDeliveryRefInput,
+  FactoryDeliveryRunOnModelInput,
   FactoryDeliveryStartInput,
   FactoryError,
   FactoryFinishedDeliveries,
@@ -51,6 +52,7 @@ export const FACTORY_WS_METHODS = {
   factoryDeliveriesResume: "factory.deliveries.resume",
   factoryDeliveriesCancel: "factory.deliveries.cancel",
   factoryDeliveriesCloseItemOnMerge: "factory.deliveries.closeItemOnMerge",
+  factoryDeliveriesRunOnModel: "factory.deliveries.runOnModel",
   factoryDeliveriesGet: "factory.deliveries.get",
   factoryDeliveriesList: "factory.deliveries.list",
   factoryDeliveriesFinished: "factory.deliveries.finished",
@@ -161,6 +163,15 @@ const WsFactoryDeliveriesCloseItemOnMergeRpc = Rpc.make(
     error: FactoryRpcError,
   },
 );
+/**
+ * The owner's choice to run a stage waiting for its model's usage limit on another model now.
+ * Only a server that sends a delivery's `limitWait` serves it.
+ */
+const WsFactoryDeliveriesRunOnModelRpc = Rpc.make(FACTORY_WS_METHODS.factoryDeliveriesRunOnModel, {
+  payload: FactoryDeliveryRunOnModelInput,
+  success: FactoryDelivery,
+  error: FactoryRpcError,
+});
 const WsFactoryDeliveriesGetRpc = Rpc.make(FACTORY_WS_METHODS.factoryDeliveriesGet, {
   payload: FactoryDeliveryRefInput,
   success: FactoryDelivery,
@@ -235,6 +246,7 @@ export const FactoryRpcs = [
   WsFactoryDeliveriesResumeRpc,
   WsFactoryDeliveriesCancelRpc,
   WsFactoryDeliveriesCloseItemOnMergeRpc,
+  WsFactoryDeliveriesRunOnModelRpc,
   WsFactoryDeliveriesGetRpc,
   WsFactoryDeliveriesListRpc,
   WsFactoryDeliveriesFinishedRpc,
@@ -273,6 +285,7 @@ export const FACTORY_CLIENT_GUARDED_RPC_SCOPES = {
   [FACTORY_WS_METHODS.factoryDeliveriesResume]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesCancel]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge]: AuthOrchestrationOperateScope,
+  [FACTORY_WS_METHODS.factoryDeliveriesRunOnModel]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryPlanUpdate]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryPlanApprove]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryPlanReject]: AuthOrchestrationOperateScope,

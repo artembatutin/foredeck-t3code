@@ -201,6 +201,22 @@ export function factoryRoleChoice(
   return { value: valueOf(pending === undefined ? stored : pending.selection), options };
 }
 
+/**
+ * The models "Run on another model" offers a stage that waits for `limited`'s usage limit: every
+ * model the role picker offers the project, but that one.
+ */
+export const factoryOtherModelChoices = (
+  providers: ReadonlyArray<ServerProvider>,
+  limited: { readonly instanceId: string; readonly model: string },
+  resolve: M = mFallback,
+): ReadonlyArray<FactoryRoleOption & { readonly selection: ModelSelection }> =>
+  factoryRoleChoice(providers, null, undefined, resolve).options.flatMap((option) =>
+    option.selection === null ||
+    (option.selection.instanceId === limited.instanceId && option.selection.model === limited.model)
+      ? []
+      : [{ ...option, selection: option.selection }],
+  );
+
 /** A custom reviewer's model choices; its default is the reviewer role's model. */
 export const factoryReviewerModelChoice = (
   providers: ReadonlyArray<ServerProvider>,

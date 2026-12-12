@@ -23,6 +23,7 @@ import {
   blockedOnConflict,
   FIX_COMMIT_TURNS,
   isAdvancing,
+  waitsOnLimit,
 } from "./pipeline/state.ts";
 import type {
   FactoryAcceptedPlan,
@@ -394,6 +395,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
   const reviews = state.reviews.map(reviewSummary);
   const evidence = { receipts: numbersOf(receipts), reviews: numbersOf(reviews) };
   const verifyBlock = verifyBlockOf(delivery);
+  const limitWait = waitsOnLimit(state);
   return {
     deliveryId: delivery.deliveryId,
     projectId: delivery.projectId,
@@ -417,6 +419,15 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(reason === undefined ? {} : { needsYou: reason }),
     ...(code === undefined ? {} : { blockReason: code }),
     ...(awaitsCapacity(state) ? { capacityWait: true } : {}),
+    ...(limitWait === undefined
+      ? {}
+      : {
+          limitWait: {
+            resetAt: limitWait.resetAt,
+            instanceId: limitWait.instanceId,
+            model: limitWait.model,
+          },
+        }),
     allowance: allowanceOf(delivery),
     ...(pullRequest === undefined ? {} : { pullRequest }),
     proceeding: isAdvancing(state),

@@ -5317,7 +5317,9 @@
   "de76305c84bc36e1": "Concluído",
   "ba7e1a5aeba6a483": "Cancelado",
   "2d74d407cd2fd25a": "Desconhecido",
+  "7f0b06c366e6383b": "Aguardando limite de uso",
   "99391faa81375b01": "Aguardando uma vaga",
+  "4b15dad4e858851f": ["Aguardando o limite de uso do modelo · retoma ", ["time"]],
   "a3d961dec91e9e67": "Acompanhando o pull request",
   "f53497a730f44493": "O Factory está trabalhando no feedback e só envia o que passa na verificação e na revisão. Nada é necessário da sua parte.",
   "b589f59031fb46de": "Retome quando isso for corrigido (uma nova revisão a retoma por você) ou cancele-a.",
@@ -5440,6 +5442,11 @@
   "5996d6f4684f8381": "Os inícios automáticos e agendados estão em espera porque a última verificação da main falhou.",
   "69042e98bc2e1e8e": "Aguardando a verificação da main terminar.",
   "450203f1b6d100bf": ["Aguardando a verificação da main em ", ["commit"], " terminar."],
+  "9eac2ea5f5db29b1": [
+    "Aguardando o limite de uso do modelo: nada começa nele até que seja redefinido às ",
+    ["time"],
+    "."
+  ],
   "f6497aa5fabc0b0b": "Não iniciado: nenhum nome de branch está livre para ele. O Factory tentará de novo mais tarde ou quando o item mudar.",
   "b464b103418818a1": "Não iniciado: não foi possível criar a pasta de tarefa dele. O Factory tentará de novo mais tarde ou quando o item mudar.",
   "7cafecc9aef7e988": "Não iniciado: Trabalho não conseguiu lê-lo. O Factory tentará de novo mais tarde ou quando o item mudar.",
@@ -5460,6 +5467,7 @@
   "31a0403818cf61dd": "em espera porque a última verificação da main falhou",
   "e7f4608bd3e458f2": "começa quando a verificação da main passar",
   "433293bded5a2f8f": ["começa quando a verificação da main em ", ["commit"], " passar"],
+  "e966f480d583252d": ["começa quando o limite de uso do modelo for redefinido às ", ["time"]],
   "b30f29ad195d4c87": [
     ["title"],
     ": os itens na fila esperam que você os inicie, porque Início está definido como Você."
@@ -5488,6 +5496,12 @@
     ["title"],
     ": a fila está em espera porque há entregas bloqueadas da mesma forma em ",
     ["stage"],
+    "."
+  ],
+  "25adeda07694af45": [
+    ["title"],
+    ": a fila aguarda o limite de uso do seu modelo, que é redefinido às ",
+    ["time"],
     "."
   ],
   "01a08e0bf9a44090": "Nenhum item filho é criado.",
@@ -7489,6 +7503,7 @@
   "da02f1db02d43d05": "Trabalho",
   "c51fff85d7756d5d": ["Cancelar a entrega de ", ["item"], "?"],
   "62fb42b638eaedc1": "Parar após esta etapa",
+  "79f9dbc8ff6cbc53": "Executar em outro modelo",
   "7ce0d05eb7b0de76": "Abrir item",
   "108445da994290ce": "Retomando…",
   "0371bd156c22882c": "Retomar",

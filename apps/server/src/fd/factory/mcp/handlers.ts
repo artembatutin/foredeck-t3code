@@ -126,6 +126,17 @@ const mainFailingMessage = (commit: string, logPath?: string) =>
 const mainCheckingMessage = (commit: string | null) =>
   `Nothing was started: the project's main check is still running${commit === null ? "" : ` on commit ${commit}`} after a merge. Nothing starts until it has finished; if it passes, call next again.`;
 
+const usageLimitedMessage = (resetAt: string) =>
+  `Nothing was started: a delivery of the project waits for the usage limit of the model a new delivery would start on, which resets at ${resetAt}. Nothing starts on that model until then; Factory starts the next item by itself once the limit resets.`;
+
+/** What a next call answers when it started nothing because its model's usage limit is reached. */
+const usageLimited = (result: Hold<"usage_limited">) => ({
+  waiting: true,
+  reason: "usage_limited",
+  resetAt: result.resetAt,
+  message: usageLimitedMessage(result.resetAt),
+});
+
 const atLimitMessage = (active: number, limit: number) =>
   `Nothing was started: the project has ${active} ${active === 1 ? "delivery" : "deliveries"} in progress and allows ${limit} at once. Factory starts the next item once one is done, cancelled or blocked.`;
 
@@ -201,6 +212,12 @@ const holdingOf = (hold: FactoryService.FactoryStartHold) => {
         active: hold.active,
         limit: hold.limit,
         message: atLimitMessage(hold.active, hold.limit),
+      } as const;
+    case "usage_limited":
+      return {
+        type: "usage_limited",
+        resetAt: hold.resetAt,
+        message: usageLimitedMessage(hold.resetAt),
       } as const;
   }
 };
@@ -771,6 +788,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
               return mainFailing(result);
             case "main_checking":
               return mainChecking(result);
+            case "usage_limited":
+              return usageLimited(result);
             case "at_limit":
               return atLimit(result.active, result.limit);
             case "nothing_ready":

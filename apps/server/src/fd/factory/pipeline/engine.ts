@@ -839,7 +839,16 @@ const keepAdmissionWait = (next: FactoryAdvance): FactoryAdvance => {
  * are in docs/internals/factory.md.
  */
 export const advance = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvance =>
-  keepAdmissionWait(fold(delivery, event));
+  keepLimitWait(keepAdmissionWait(fold(delivery, event)));
+
+/** Drops a usage-limit wait once the delivery awaits anything but the run that hit the limit. */
+const keepLimitWait = (next: FactoryAdvance): FactoryAdvance => {
+  const { limitWait, ...rest } = next.delivery;
+  const { awaiting } = next.delivery;
+  return limitWait === undefined || (awaiting?.type === "run" && awaiting.runId === limitWait.runId)
+    ? next
+    : { ...next, delivery: rest };
+};
 
 /** `advance`'s step, before `keepAdmissionWait`. */
 const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvance => {
@@ -901,6 +910,37 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         reviewedExecution: event.execution,
         ...(event.owesResume ? { reviewResumeOwed: event.execution.receiptId } : {}),
       });
+    }
+    case "run.limited": {
+      const limitWait = { ...event.limit, runId: event.runId };
+      const { block, awaiting } = delivery;
+      // Blocked on this very failure before Factory knew it for a limit: it waits for the reset.
+      if (
+        delivery.status === "blocked" &&
+        block?.reason === "run_ended" &&
+        block.runStatus === "failed" &&
+        block.threadId === event.threadId &&
+        block.runId === event.runId
+      ) {
+        return step({
+          ...delivery,
+          status: "running",
+          block: null,
+          awaiting: { type: "run", threadId: event.threadId, runId: event.runId },
+          limitWait,
+        });
+      }
+      if (
+        !runsStages(delivery) ||
+        awaiting?.type !== "run" ||
+        awaiting.threadId !== event.threadId ||
+        awaiting.runId !== event.runId ||
+        (delivery.limitWait?.runId === event.runId &&
+          delivery.limitWait.resetAt === event.limit.resetAt)
+      ) {
+        return unchanged(delivery);
+      }
+      return step({ ...delivery, limitWait });
     }
     case "reviewed.refused":
       return delivery.status === "pr_open" && delivery.awaiting === null

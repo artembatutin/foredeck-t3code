@@ -22,11 +22,13 @@ import { Button } from "../../components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { factoryErrorText } from "./deliver";
+import { FactoryRunOnModelDialog } from "./FactoryRunOnModelDialog";
 import { factoryEnvironment } from "./state";
 
 /**
- * A fleet row's other moves, as its item's panel offers them: Stop after this stage, Cancel
- * delivery behind the panel's confirmation, and opening its pull request, author thread and item.
+ * A fleet row's other moves, as its item's panel offers them: Stop after this stage, Run on another
+ * model while its stage waits for a usage limit, Cancel delivery behind the panel's confirmation,
+ * and opening its pull request, author thread and item.
  * Its row shows it only to a viewer who may cancel; a refused command is handed to `onError`.
  */
 export function FactoryFleetRowMenu({
@@ -47,7 +49,9 @@ export function FactoryFleetRowMenu({
   const permitted = {
     stop: useAtomValue(factoryEnvironment.stop.permissionAtom(environmentId)),
     reject: useAtomValue(factoryEnvironment.rejectPlan.permissionAtom(environmentId)),
+    runOnModel: useAtomValue(factoryEnvironment.runOnModel.permissionAtom(environmentId)),
   };
+  const [choosingModel, setChoosingModel] = useState(false);
   const stop = useAtomCommand(factoryEnvironment.stop);
   const cancel = useAtomCommand(factoryEnvironment.cancel);
   const [pending, setPending] = useState<"stop" | "cancel" | null>(null);
@@ -92,6 +96,11 @@ export function FactoryFleetRowMenu({
               {pending === "stop" ? gt`Stopping…` : gt`Stop after this stage`}
             </MenuItem>
           ) : null}
+          {row.limitedModel !== undefined && permitted.runOnModel ? (
+            <MenuItem disabled={busy} onClick={() => setChoosingModel(true)}>
+              <T>Run on another model</T>
+            </MenuItem>
+          ) : null}
           {pullRequestUrl === undefined ? null : (
             <MenuItem render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
               <T>Open pull request</T>
@@ -124,6 +133,9 @@ export function FactoryFleetRowMenu({
           ) : null}
         </MenuPopup>
       </Menu>
+      {choosingModel ? (
+        <FactoryRunOnModelDialog row={row} open onOpenChange={setChoosingModel} onError={onError} />
+      ) : null}
       <AlertDialog
         open={cancelling}
         onOpenChange={(open) => {

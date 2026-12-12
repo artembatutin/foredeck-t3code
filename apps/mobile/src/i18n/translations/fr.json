@@ -5334,7 +5334,9 @@
   "de76305c84bc36e1": "Terminé",
   "ba7e1a5aeba6a483": "Annulé",
   "2d74d407cd2fd25a": "Inconnu",
+  "7f0b06c366e6383b": "En attente de la limite d'utilisation",
   "99391faa81375b01": "En attente d’un créneau",
+  "4b15dad4e858851f": ["En attente de la limite d'utilisation du modèle · reprend ", ["time"]],
   "a3d961dec91e9e67": "Suivi de la pull request",
   "f53497a730f44493": "Factory traite ses retours et ne pousse que ce qui passe la vérification et la revue. Vous n’avez rien à faire.",
   "b589f59031fb46de": "Reprenez une fois le problème corrigé (une nouvelle revue la reprend pour vous), ou annulez-la.",
@@ -5457,6 +5459,11 @@
   "5996d6f4684f8381": "Les démarrages automatiques et planifiés sont en pause, car la dernière vérification de main a échoué.",
   "69042e98bc2e1e8e": "En attente de la fin de la vérification de main.",
   "450203f1b6d100bf": ["En attente de la fin de la vérification de main sur ", ["commit"], "."],
+  "9eac2ea5f5db29b1": [
+    "En attente de la limite d'utilisation du modèle : rien ne démarre dessus avant sa réinitialisation à ",
+    ["time"],
+    "."
+  ],
   "f6497aa5fabc0b0b": "Non démarré : aucun nom de branche n’est libre pour lui. Factory réessaiera plus tard, ou quand l’élément changera.",
   "b464b103418818a1": "Non démarré : son dossier de tâche n’a pas pu être créé. Factory réessaiera plus tard, ou quand l’élément changera.",
   "7cafecc9aef7e988": "Non démarré : Travail n’a pas pu le lire. Factory réessaiera plus tard, ou quand l’élément changera.",
@@ -5477,6 +5484,10 @@
   "31a0403818cf61dd": "en pause car la dernière vérification de main a échoué",
   "e7f4608bd3e458f2": "démarre quand la vérification de main réussit",
   "433293bded5a2f8f": ["démarre quand la vérification de main sur ", ["commit"], " réussit"],
+  "e966f480d583252d": [
+    "démarre quand la limite d'utilisation du modèle se réinitialise à ",
+    ["time"]
+  ],
   "b30f29ad195d4c87": [
     ["title"],
     " : les éléments en file attendent que vous les démarriez, car Démarrage est réglé sur Vous."
@@ -5505,6 +5516,12 @@
     ["title"],
     " : la file est en pause, car des livraisons sont bloquées de la même façon à l’étape ",
     ["stage"],
+    "."
+  ],
+  "25adeda07694af45": [
+    ["title"],
+    " : la file attend la limite d'utilisation de son modèle, qui se réinitialise à ",
+    ["time"],
     "."
   ],
   "01a08e0bf9a44090": "Aucun élément enfant n’est créé.",
@@ -7532,6 +7549,7 @@
   "da02f1db02d43d05": "Travail",
   "c51fff85d7756d5d": ["Annuler la livraison de ", ["item"], " ?"],
   "62fb42b638eaedc1": "Arrêter après cette étape",
+  "79f9dbc8ff6cbc53": "Exécuter sur un autre modèle",
   "7ce0d05eb7b0de76": "Ouvrir l’élément",
   "108445da994290ce": "Reprise…",
   "0371bd156c22882c": "Reprendre",

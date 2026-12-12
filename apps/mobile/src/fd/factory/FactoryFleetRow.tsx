@@ -1,6 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { FACTORY_CANCEL_TEXT, factoryMergeReference } from "@t3tools/client-runtime/fd/factory";
+import {
+  FACTORY_CANCEL_TEXT,
+  factoryMergeReference,
+  factoryOtherModelChoices,
+  factoryProjectProviders,
+} from "@t3tools/client-runtime/fd/factory";
+import type { ServerProvider } from "@t3tools/contracts";
 import type { FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { useGT, useMessages } from "gt-react-native";
@@ -14,7 +20,8 @@ import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { Menu } from "../../components/ui/Menu";
 import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
-import { useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadShell, useServerConfigs } from "../../state/entities";
+import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FactoryStageMarks } from "./FactoryStageStrip";
 import {
@@ -27,11 +34,14 @@ import { factoryCommandError } from "./itemSection";
 import { factoryEnvironment } from "./state";
 import { useFactoryMerge } from "./useFactoryMerge";
 
+const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
+const MODEL_ACTION = "runOnModel:";
+
 /**
  * A Factory list row. Tapping it opens its item; a row that needs its owner carries the move web's
  * row offers as a button (Resume, Review plan, Merge or Open thread to decide); and a long press or
- * its more button opens the native menu with Stop, Cancel delivery behind a confirmation, and its
- * pull request, thread and item.
+ * its more button opens the native menu with Stop, Run on another model while its stage waits for a
+ * usage limit, Cancel delivery behind a confirmation, and its pull request, thread and item.
  */
 export function FactoryFleetRow({
   row,
@@ -53,11 +63,22 @@ export function FactoryFleetRow({
     resume: useAtomValue(factoryEnvironment.resume.permissionAtom(environmentId)),
     cancel: useAtomValue(factoryEnvironment.cancel.permissionAtom(environmentId)),
     reject: useAtomValue(factoryEnvironment.rejectPlan.permissionAtom(environmentId)),
+    runOnModel: useAtomValue(factoryEnvironment.runOnModel.permissionAtom(environmentId)),
   };
+  const providers = factoryProjectProviders(
+    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? NO_PROVIDERS,
+    useServerConfigs().get(environmentId)?.settings,
+    fleet.projectId,
+  );
+  const otherModels =
+    fleet.limitedModel === undefined
+      ? []
+      : factoryOtherModelChoices(providers, fleet.limitedModel, messages);
   const stop = useAtomCommand(factoryEnvironment.stop, { reportFailure: false });
   const resume = useAtomCommand(factoryEnvironment.resume, { reportFailure: false });
   const cancel = useAtomCommand(factoryEnvironment.cancel, { reportFailure: false });
-  const [pending, setPending] = useState<"stop" | "resume" | "cancel" | null>(null);
+  const runOnModel = useAtomCommand(factoryEnvironment.runOnModel, { reportFailure: false });
+  const [pending, setPending] = useState<"stop" | "resume" | "cancel" | "runOnModel" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The confirmation's press reads the row as it is then, not as it was when the alert opened.
   const latest = useRef(fleet);
@@ -89,7 +110,7 @@ export function FactoryFleetRow({
 
   const busy = pending !== null || !connected;
   const run = async (
-    action: "stop" | "resume" | "cancel",
+    action: "stop" | "resume" | "cancel" | "runOnModel",
     execute: () => Promise<AtomCommandResult<FactoryDelivery, unknown>>,
   ) => {
     setPending(action);
@@ -127,6 +148,7 @@ export function FactoryFleetRow({
   const entries = mobileFleetRowMenu(fleet, permitted);
   const titles: Record<MobileFleetRowMenuEntry, string> = {
     stop: gt`Stop after this stage`,
+    runOnModel: gt`Run on another model`,
     openPullRequest: gt`Open pull request`,
     openThread: gt`Open thread`,
     openItem: gt`Open item`,
@@ -137,11 +159,28 @@ export function FactoryFleetRow({
     title: titles[entry],
     attributes: {
       destructive: entry === "cancel",
-      disabled: (entry === "stop" || entry === "cancel") && busy,
+      disabled:
+        ((entry === "stop" || entry === "cancel" || entry === "runOnModel") && busy) ||
+        (entry === "runOnModel" && otherModels.length === 0),
     },
+    ...(entry === "runOnModel"
+      ? {
+          subactions: otherModels.map((option) => ({
+            id: `${MODEL_ACTION}${option.value}`,
+            title: option.label,
+          })),
+        }
+      : {}),
   }));
   const onMenuAction = (entry: string) => {
-    if (entry === "stop") void run("stop", () => stop(control));
+    const model = entry.startsWith(MODEL_ACTION)
+      ? otherModels.find((option) => option.value === entry.slice(MODEL_ACTION.length))
+      : undefined;
+    if (model !== undefined) {
+      void run("runOnModel", () =>
+        runOnModel({ environmentId, input: { deliveryId, modelSelection: model.selection } }),
+      );
+    } else if (entry === "stop") void run("stop", () => stop(control));
     else if (entry === "cancel") confirmCancel();
     else if (entry === "openPullRequest" && fleet.pullRequest?.url !== undefined) {
       void tryOpenExternalUrl(fleet.pullRequest.url);

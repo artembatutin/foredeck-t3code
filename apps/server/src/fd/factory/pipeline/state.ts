@@ -650,6 +650,17 @@ export type FactoryEvent =
     }
   | { readonly type: "thread.deleted"; readonly threadId: ThreadId }
   /**
+   * The run failed on its provider's usage limit, which resets at `limit.resetAt`: core's recovery
+   * continues it then. A delivery awaiting it waits instead of blocking, and one blocked on its
+   * failure before Factory knew the limit waits again.
+   */
+  | {
+      readonly type: "run.limited";
+      readonly threadId: ThreadId;
+      readonly runId: RunId;
+      readonly limit: FactoryUsageLimit;
+    }
+  /**
    * Core's restart continuation `runId` carries on the run `continues` on the same thread, which
    * a shutdown cut: a delivery running its stages and awaiting `continues` awaits it instead.
    */
@@ -887,8 +898,15 @@ export interface FactoryHostRefusal {
 /** The events the reactor observes on a thread; they name the thread, not the delivery. */
 export type FactoryThreadEvent = Extract<
   FactoryEvent,
-  { readonly type: "run.finished" | "run.continued" | "thread.deleted" }
+  { readonly type: "run.finished" | "run.continued" | "run.limited" | "thread.deleted" }
 >;
+
+/** A run's usage limit: when it resets, and the provider instance and model that hit it. */
+export interface FactoryUsageLimit {
+  readonly resetAt: string;
+  readonly instanceId: string;
+  readonly model: string;
+}
 
 export type FactoryBlock =
   /** The awaited run ended without completing. */
@@ -1165,6 +1183,11 @@ export interface FactoryDeliveryState {
    * cancelled. Absent from rows stored before admission existed.
    */
   readonly admissionWait?: { readonly effectId: number };
+  /**
+   * Set while the awaited run failed on its usage limit, until core's recovery or the owner's
+   * choice of another model continues it (see `waitsOnLimit`). Absent from older rows.
+   */
+  readonly limitWait?: FactoryUsageLimit & { readonly runId: RunId };
   /** Set while the delivery is blocked. */
   readonly block: FactoryBlock | null;
   /**
@@ -1182,6 +1205,14 @@ export interface FactoryDeliveryState {
  */
 export const runsStages = (delivery: FactoryDeliveryState) =>
   delivery.status === "running" || delivery.status === "stopping";
+
+/** The usage limit the delivery waits on, while its awaited run is the one that hit it. */
+export const waitsOnLimit = (delivery: FactoryDeliveryState) =>
+  runsStages(delivery) &&
+  delivery.awaiting?.type === "run" &&
+  delivery.limitWait?.runId === delivery.awaiting.runId
+    ? delivery.limitWait
+    : undefined;
 
 /**
  * Whether the server moves the delivery on by itself: running stages, approved, opening its pull

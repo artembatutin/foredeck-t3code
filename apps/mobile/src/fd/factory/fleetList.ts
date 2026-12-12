@@ -191,26 +191,35 @@ const mobileFleetRowNamer = (
 /** A fleet row's menu entry, in the order web's row menu lists them. */
 export type MobileFleetRowMenuEntry =
   | "stop"
+  | "runOnModel"
   | "openPullRequest"
   | "openThread"
   | "openItem"
   | "cancel";
 
 /**
- * What a row's long press and more button offer, each only where it applies, as web's row menu
- * does: Stop and Cancel by the row's controls and this device's grants, Cancel left out for a plan
- * waiting at its gate that Reject ends, and the pull request and author thread once they exist.
- * The row's own move, Resume among them, is its button, not an entry here.
+ * What a row's long press and more button offer, as web's row menu does: Stop, Run on another
+ * model and Cancel by the row's state and this device's grants (no Cancel for a plan its Reject
+ * ends), and the pull request and author thread once they exist. The row's own move, Resume among
+ * them, is its button, not an entry here.
  */
 export const mobileFleetRowMenu = (
   row: Pick<
     FactoryFleetRow,
-    "controls" | "deliveryStatus" | "pullRequest" | "authorThreadId" | "readOnly"
+    "controls" | "deliveryStatus" | "pullRequest" | "authorThreadId" | "readOnly" | "limitedModel"
   >,
-  permitted: { readonly stop: boolean; readonly cancel: boolean; readonly reject: boolean },
+  permitted: {
+    readonly stop: boolean;
+    readonly cancel: boolean;
+    readonly reject: boolean;
+    readonly runOnModel: boolean;
+  },
 ): ReadonlyArray<MobileFleetRowMenuEntry> => {
   const entries: Array<MobileFleetRowMenuEntry> = [];
   if (!row.readOnly && row.controls.stop && permitted.stop) entries.push("stop");
+  if (!row.readOnly && row.limitedModel !== undefined && permitted.runOnModel) {
+    entries.push("runOnModel");
+  }
   if (row.pullRequest?.url !== undefined) entries.push("openPullRequest");
   if (row.authorThreadId !== undefined) entries.push("openThread");
   entries.push("openItem");

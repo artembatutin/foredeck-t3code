@@ -8,7 +8,7 @@ import { type WorkItemRef, workItemRefString } from "@t3tools/contracts/fd/work-
 import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-import { FACTORY_STAGE_LABELS, factoryNextAction, shortCommit } from "./model.ts";
+import { FACTORY_STAGE_LABELS, factoryLocalTime, factoryNextAction, shortCommit } from "./model.ts";
 
 /**
  * What Factory's last automatic start in a project is waiting for, as one sentence; null when it
@@ -19,6 +19,7 @@ export const factoryNextStatusText = (
   status: FactoryNextStatus | null | undefined,
   resolve: M = mFallback,
   ownersMove = false,
+  formatTime: (iso: string) => string = factoryLocalTime,
 ): string | null => {
   if (status === null || status === undefined) return null;
   const { attempt } = status;
@@ -58,6 +59,12 @@ export const factoryNextStatusText = (
       if (attempt.commit === null) return resolve(msg("Waiting for the main check to finish."));
       const commit = shortCommit(attempt.commit);
       return resolve(msg`Waiting for the main check on ${{ commit }} to finish.`);
+    }
+    case "usage_limited": {
+      const time = formatTime(attempt.resetAt);
+      return resolve(
+        msg`Waiting for the model's usage limit: nothing starts on it until it resets at ${{ time }}.`,
+      );
     }
   }
 };
@@ -206,6 +213,7 @@ const attemptReason = (
     OwnersMoveFields & Pick<FactoryDelivery, "itemRef" | "source" | "stage">
   > | null,
   resolve: M = mFallback,
+  formatTime: (iso: string) => string = factoryLocalTime,
 ): string | null => {
   if (status === null || status === undefined) return null;
   const { attempt } = status;
@@ -251,6 +259,10 @@ const attemptReason = (
       const commit = shortCommit(attempt.commit);
       return resolve(msg`starts when the main check on ${{ commit }} passes`);
     }
+    case "usage_limited": {
+      const time = formatTime(attempt.resetAt);
+      return resolve(msg`starts when the model's usage limit resets at ${{ time }}`);
+    }
   }
 };
 
@@ -268,6 +280,7 @@ export const factoryQueueHeldText = (
     readonly deliveries: ReadonlyArray<Pick<FactoryDelivery, "status" | "parentId">> | null;
   },
   resolve: M = mFallback,
+  formatTime: (iso: string) => string = factoryLocalTime,
 ): string | null => {
   const { title } = project;
   if (project.start === "owner") {
@@ -294,6 +307,12 @@ export const factoryQueueHeldText = (
     const stage = FACTORY_STAGE_LABELS[attempt.stage ?? "unknown"];
     return resolve(
       msg`${{ title }}: the queue is on hold because deliveries are blocked the same way at ${{ stage }}.`,
+    );
+  }
+  if (attempt?.type === "usage_limited") {
+    const time = formatTime(attempt.resetAt);
+    return resolve(
+      msg`${{ title }}: the queue waits for its model's usage limit, which resets at ${{ time }}.`,
     );
   }
   return null;

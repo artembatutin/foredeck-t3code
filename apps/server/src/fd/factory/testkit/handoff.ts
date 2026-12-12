@@ -1391,10 +1391,12 @@ export const withQuestionReactor = <A, E, R>(body: Effect.Effect<A, E, R>) =>
 
 /**
  * Core's usage-limit recovery worker, whose sweep the test runs as the scheduler would, over the
- * server's records and the automatic turn gate it consults, with resuming limited threads on.
+ * server's records and the automatic turn gate it consults, with resuming limited threads on
+ * unless `autoResume` turns the owner's setting off.
  */
 export const withLimitSweep = <A, E, R>(
   body: (sweep: Effect.Effect<void>) => Effect.Effect<A, E, R>,
+  { autoResume = true }: { readonly autoResume?: boolean } = {},
 ) =>
   Effect.gen(function* () {
     const registered = yield* Deferred.make<Effect.Effect<void>>();
@@ -1414,7 +1416,7 @@ export const withLimitSweep = <A, E, R>(
                 );
               }),
           }),
-          ServerSettings.layerTest({ autoResumeLimitedThreads: true }),
+          ServerSettings.layerTest({ autoResumeLimitedThreads: autoResume }),
         ),
       ),
     );
@@ -1423,9 +1425,14 @@ export const withLimitSweep = <A, E, R>(
 
 /**
  * The run ended on a usage limit, reported as a provider reports it, with a reset that has already
- * passed since the run ended, so a sweep arms the recovery and the next finds its resume due.
+ * passed since the run ended, so a sweep arms the recovery and the next finds its resume due; or,
+ * with `resetInMinutes`, a reset that far from now.
  */
-export const usageLimitFailure = (threadId: ThreadId, runId: RunId) =>
+export const usageLimitFailure = (
+  threadId: ThreadId,
+  runId: RunId,
+  { resetInMinutes = -1 }: { readonly resetInMinutes?: number } = {},
+) =>
   Effect.gen(function* () {
     const sink = yield* EventSink.EventSinkV2;
     const { runs } = yield* threadProjection(threadId);
@@ -1468,7 +1475,7 @@ export const usageLimitFailure = (threadId: ThreadId, runId: RunId) =>
               message: "Plan limit reached.",
               code: "usageLimitExceeded",
               retryable: null,
-              resetAt: DateTime.formatIso(DateTime.subtract(now, { minutes: 1 })),
+              resetAt: DateTime.formatIso(DateTime.add(now, { minutes: resetInMinutes })),
             },
           },
         },

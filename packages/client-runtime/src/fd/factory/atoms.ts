@@ -427,6 +427,20 @@ export function createFactoryEnvironmentAtoms<R, E>(
         concurrency: byDelivery,
       }),
     ),
+    runOnModel: whereSupported(
+      createEnvironmentRpcCommand(runtime, {
+        label: "environment-data:factory:run-on-model",
+        tag: WS_METHODS.factoryDeliveriesRunOnModel,
+        execute: (input, registry) =>
+          writeWhenServed(
+            registry,
+            "factory",
+            requestGuarded(WS_METHODS.factoryDeliveriesRunOnModel, input),
+          ),
+        scheduler,
+        concurrency: byDelivery,
+      }),
+    ),
     setSettings: whereSupported(
       createEnvironmentRpcCommand(runtime, {
         label: "environment-data:factory:set-settings",

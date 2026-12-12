@@ -5308,7 +5308,9 @@
   "de76305c84bc36e1": "Terminado",
   "ba7e1a5aeba6a483": "Cancelado",
   "2d74d407cd2fd25a": "Desconocido",
+  "7f0b06c366e6383b": "Esperando el límite de uso",
   "99391faa81375b01": "Esperando un hueco",
+  "4b15dad4e858851f": ["Esperando el límite de uso del modelo · se reanuda ", ["time"]],
   "a3d961dec91e9e67": "Dando seguimiento al pull request",
   "f53497a730f44493": "Factory está trabajando en sus comentarios y solo sube lo que pasa la verificación y la revisión. No tienes que hacer nada.",
   "b589f59031fb46de": "Reanúdala cuando esté arreglado (una nueva revisión la reanuda por ti) o cancélala.",
@@ -5431,6 +5433,11 @@
   "5996d6f4684f8381": "Los inicios automáticos y programados están en espera porque falló la última comprobación de main.",
   "69042e98bc2e1e8e": "Esperando a que termine la comprobación de main.",
   "450203f1b6d100bf": ["Esperando a que termine la comprobación de main en ", ["commit"], "."],
+  "9eac2ea5f5db29b1": [
+    "Esperando el límite de uso del modelo: nada se inicia en él hasta que se restablezca a las ",
+    ["time"],
+    "."
+  ],
   "f6497aa5fabc0b0b": "No se inició: no hay ningún nombre de rama libre para él. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
   "b464b103418818a1": "No se inició: no se pudo crear su carpeta de tareas. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
   "7cafecc9aef7e988": "No se inició: Trabajo no pudo leerlo. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
@@ -5454,6 +5461,10 @@
   "31a0403818cf61dd": "en pausa porque falló la última comprobación de main",
   "e7f4608bd3e458f2": "empieza cuando pase la comprobación de main",
   "433293bded5a2f8f": ["empieza cuando pase la comprobación de main en ", ["commit"]],
+  "e966f480d583252d": [
+    "empieza cuando el límite de uso del modelo se restablezca a las ",
+    ["time"]
+  ],
   "b30f29ad195d4c87": [
     ["title"],
     ": los elementos en cola esperan a que los inicies, porque Inicio está en Tú."
@@ -5482,6 +5493,12 @@
     ["title"],
     ": la cola está en pausa porque hay entregas bloqueadas de la misma forma en ",
     ["stage"],
+    "."
+  ],
+  "25adeda07694af45": [
+    ["title"],
+    ": la cola espera el límite de uso de su modelo, que se restablece a las ",
+    ["time"],
     "."
   ],
   "01a08e0bf9a44090": "No se crea ningún elemento hijo.",
@@ -7499,6 +7516,7 @@
   "da02f1db02d43d05": "Trabajo",
   "c51fff85d7756d5d": ["¿Cancelar la entrega de ", ["item"], "?"],
   "62fb42b638eaedc1": "Detener tras esta fase",
+  "79f9dbc8ff6cbc53": "Ejecutar en otro modelo",
   "7ce0d05eb7b0de76": "Abrir elemento",
   "108445da994290ce": "Reanudando…",
   "0371bd156c22882c": "Reanudar",

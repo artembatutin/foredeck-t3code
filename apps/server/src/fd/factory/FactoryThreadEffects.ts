@@ -39,6 +39,7 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -93,6 +94,7 @@ import {
   type FactoryEvent,
   type FactoryLaunchEffect,
   type FactoryTerminalRunStatus,
+  type FactoryUsageLimit,
   FIX_COMMIT_TURNS,
   isTerminalRunStatus,
   isTurnEffect,
@@ -102,6 +104,7 @@ import {
 } from "./pipeline/state.ts";
 import { childItemFingerprint } from "./plan/childItem.ts";
 import { readStageUsage } from "./stageUsage.ts";
+import { armLimitResume as armLimitResumeCommand, usageLimitOf } from "./usageLimit.ts";
 import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
 import { renderConflictPrompt } from "./prompts/conflict.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
@@ -480,6 +483,27 @@ export class FactoryThreadEffects extends Context.Service<
       ModelSelection,
       FactoryModelMissingError | FactorySettings.FactorySettingsStorageError
     >;
+    /** Arms core's recovery to continue the run at its usage limit's reset; see `usageLimit.ts`. */
+    readonly armLimitResume: (
+      threadId: ThreadId,
+      runId: RunId,
+      limit: FactoryUsageLimit,
+    ) => Effect.Effect<void, FactoryThreadEffectFailure>;
+    /** The usage limit the run failed on, while core's recovery can still continue it. */
+    readonly runUsageLimit: (
+      threadId: ThreadId,
+      runId: RunId,
+    ) => Effect.Effect<FactoryUsageLimit | undefined, FactoryThreadEffectFailure>;
+    /**
+     * Continues the run the delivery's stage waits on for its usage limit now, on the model the
+     * owner chose, which the project must allow; the delivery takes the new run as it would core's
+     * resume at the reset. Keyed by delivery and run, so a repeat replays the first.
+     */
+    readonly continueOnModel: (
+      delivery: StoredFactoryDelivery,
+      run: { readonly threadId: ThreadId; readonly runId: RunId },
+      modelSelection: ModelSelection,
+    ) => Effect.Effect<void, FactoryThreadEffectFailure>;
     /**
      * What each role the delivery launches runs on, as a client shows it: its latest turn's
      * recorded selection or, with no thread yet, what `launchSelection` would ask, beside the
@@ -3044,7 +3068,73 @@ const make = Effect.gen(function* () {
     );
   };
 
+  const armLimitResume: FactoryThreadEffects["Service"]["armLimitResume"] = Effect.fn(
+    "FactoryThreadEffects.armLimitResume",
+  )(function* (threadId, runId, limit) {
+    yield* threads.dispatch(armLimitResumeCommand(threadId, runId, limit));
+  });
+
+  const runUsageLimit: FactoryThreadEffects["Service"]["runUsageLimit"] = Effect.fn(
+    "FactoryThreadEffects.runUsageLimit",
+  )(function* (threadId, runId) {
+    const { runs, turnItems } = yield* projections.getThreadRecords(
+      threadId,
+      ["runs", "turnItems"],
+      { runIds: [runId], turnItemRunIds: [runId], turnItemTypes: ["error"] },
+    );
+    const run = runs.find((candidate) => candidate.id === runId);
+    if (run === undefined) return undefined;
+    return usageLimitOf(run, turnItems, DateTime.toEpochMillis(yield* DateTime.now));
+  });
+
+  const continueOnModel: FactoryThreadEffects["Service"]["continueOnModel"] = Effect.fn(
+    "FactoryThreadEffects.continueOnModel",
+  )(function* (delivery, { threadId, runId }, modelSelection) {
+    const { projectId, state } = delivery;
+    const project = Option.getOrUndefined(yield* projects.get(projectId));
+    if (project === undefined) return yield* new FactoryProjectMissingError({ projectId });
+    const role =
+      (["author", "reviewer", "planner"] as const).find(
+        (candidate) => state.threads[candidate] === threadId,
+      ) ?? "author";
+    const selection = yield* requireAllowedSelection(
+      projectId,
+      yield* projectDefaults(project),
+      role,
+      modelSelection,
+    );
+    const { thread } = yield* projections.getThreadRecords(threadId, []);
+    const snapshot = (yield* providers.getProviders).find(
+      (provider) => provider.instanceId === selection.instanceId,
+    );
+    yield* refuseHostDisallowed(
+      snapshot,
+      role,
+      selection.instanceId,
+      RuntimePolicy.providerRuntimeMode(thread.runtimeMode, snapshot?.supportedRuntimeModes),
+      state.reviewedExecution === undefined ? "thread" : "review",
+      { threadId },
+    );
+    const key = `${delivery.deliveryId}:${runId}`;
+    yield* threads.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make(`factory-run-on-model:${key}`),
+      messageId: MessageId.make(`factory-run-on-model:${key}`),
+      threadId,
+      manualContinuationOfRunId: runId,
+      modelSelection: selection,
+      text: "Continue where you left off.",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "server",
+    });
+  });
+
   return FactoryThreadEffects.of({
+    armLimitResume,
+    runUsageLimit,
+    continueOnModel,
     launchThread,
     checkReviewed,
     previewReviewedExecution,

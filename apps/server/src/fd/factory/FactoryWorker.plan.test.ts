@@ -92,6 +92,9 @@ const plannerThreads = (calls: PlannerCalls) =>
     FactoryThreadEffects.FactoryThreadEffects,
     FactoryThreadEffects.FactoryThreadEffects.of({
       requireRoleModel,
+      armLimitResume: () => Effect.die("not scripted"),
+      runUsageLimit: () => Effect.die("not scripted"),
+      continueOnModel: () => Effect.die("not scripted"),
       launchThread: (_delivery, effect) =>
         effect.role === "planner"
           ? Effect.succeed({

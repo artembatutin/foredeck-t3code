@@ -105,6 +105,13 @@ describe("factoryNextStatusText", () => {
     expect(factoryNextStatusFromMainCheck(undefined)).toBe(false);
   });
 
+  it("says a usage limit holds its model's starts, and when it resets", () => {
+    const limited = after({ type: "usage_limited", resetAt: "2026-12-12T15:30:00.000Z" });
+    expect(factoryNextStatusText(limited, undefined, false, (iso) => `<${iso}>`)).toBe(
+      "Waiting for the model's usage limit: nothing starts on it until it resets at <2026-12-12T15:30:00.000Z>.",
+    );
+  });
+
   it("waits for a running main check, on its short commit once known", () => {
     expect(factoryNextStatusText(after({ type: "main_checking", commit: null }))).toBe(
       "Waiting for the main check to finish.",
@@ -341,6 +348,21 @@ describe("factoryQueueHeldText", () => {
       deliveries: [],
       ...fields,
     });
+
+  it("says why and until when a usage limit holds the queue", () => {
+    expect(
+      factoryQueueHeldText(
+        {
+          title: "Shop",
+          start: "automatic",
+          status: after({ type: "usage_limited", resetAt: "2026-12-12T15:30:00.000Z" }),
+          deliveries: [running],
+        },
+        undefined,
+        () => "Sat 3:30 PM",
+      ),
+    ).toBe("Shop: the queue waits for its model's usage limit, which resets at Sat 3:30 PM.");
+  });
 
   it("names the project and its limit when the limit holds the queue", () => {
     expect(

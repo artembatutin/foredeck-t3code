@@ -75,6 +75,9 @@ const scriptedThreads = (script: ThreadScript) =>
       const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
       return FactoryThreadEffects.FactoryThreadEffects.of({
         requireRoleModel,
+        armLimitResume: () => Effect.die("not scripted"),
+        runUsageLimit: () => Effect.die("not scripted"),
+        continueOnModel: () => Effect.die("not scripted"),
         launchThread: (delivery, effect) =>
           script.launch?.(store, delivery, effect) ?? Effect.die("launch not scripted"),
         sendFixCommitTurn: (delivery, effect) =>

@@ -1,5 +1,6 @@
 import {
   AuthWorkReadScope,
+  type ModelSelection,
   type ProjectId,
   type RuntimeMode,
   type RuntimeRequestId,
@@ -116,6 +117,7 @@ import {
   runsStages,
   unrecordedAuthorLaunch,
   unrecordedPlannerLaunch,
+  waitsOnLimit,
 } from "./pipeline/state.ts";
 import { uncreatableTasks } from "./plan/childItem.ts";
 import { validatePlanEdit } from "./plan/edit.ts";
@@ -324,6 +326,21 @@ class FactoryResumeNotOwedError extends Schema.TaggedError<FactoryResumeNotOwedE
   }
 }
 
+/**
+ * The owner's choice of another model for a stage refused: `not_waiting` when the delivery's stage
+ * does not wait for its model's usage limit, `unavailable` when its thread could not be continued.
+ */
+export class FactoryRunOnModelRefusedError extends Schema.TaggedError<FactoryRunOnModelRefusedError>()(
+  "FactoryRunOnModelRefusedError",
+  { deliveryId: FactoryDeliveryId, reason: Schema.Literals(["not_waiting", "unavailable"]) },
+) {
+  override get message(): string {
+    return this.reason === "not_waiting"
+      ? `Factory delivery ${this.deliveryId} is not waiting for its model's usage limit.`
+      : `Factory could not continue delivery ${this.deliveryId}'s stage on another model.`;
+  }
+}
+
 export class FactoryResumeRefusedError extends Schema.TaggedError<FactoryResumeRefusedError>()(
   "FactoryResumeRefusedError",
   { deliveryId: FactoryDeliveryId, status: FactoryDeliveryStatus },
@@ -503,7 +520,12 @@ export type FactoryStartNextResult =
   /** The project's last main check failed on `commit`; nothing starts until one passes. */
   | { readonly type: "main_failing"; readonly commit: string; readonly logPath: string }
   /** A main check is queued or running, on `commit` once read; nothing starts until it ends. */
-  | { readonly type: "main_checking"; readonly commit: string | null };
+  | { readonly type: "main_checking"; readonly commit: string | null }
+  /**
+   * A delivery of the project waits for the usage limit of the model a new one would start on,
+   * which resets at `resetAt`; nothing starts on it until then.
+   */
+  | { readonly type: "usage_limited"; readonly resetAt: string };
 
 /** A todo item `startNext` would pass over, and what keeps it from starting. */
 export type FactoryQueueSkip = { readonly item: WorkItemSummary } & (
@@ -528,7 +550,7 @@ export interface FactoryQueue {
 /** What holds the project's next automatic start, as `startNext` answers it without starting. */
 export type FactoryStartHold = Extract<
   FactoryStartNextResult,
-  { readonly type: "at_limit" | "paused" | "main_failing" | "main_checking" }
+  { readonly type: "at_limit" | "paused" | "main_failing" | "main_checking" | "usage_limited" }
 >;
 
 /**
@@ -765,6 +787,21 @@ export class FactoryService extends Context.Service<
     ) => Effect.Effect<
       FactoryDeliveryWithRuns,
       FactoryCloseItemOnMergeRefusedError | FactoryDeliveryNotFoundError | FactoryStoreError
+    >;
+    /**
+     * The owner's choice to run the stage that waits for its model's usage limit on another model
+     * now, for this delivery only (see `FactoryThreadEffects.continueOnModel`). Factory never
+     * switches models by itself. Refused, changing nothing, for a delivery that does not wait.
+     */
+    readonly runOnModel: (input: {
+      readonly deliveryId: FactoryDeliveryId;
+      readonly modelSelection: ModelSelection;
+    }) => Effect.Effect<
+      FactoryDeliveryWithRuns,
+      | FactoryRunOnModelRefusedError
+      | FactoryThreadEffects.FactoryModelMissingError
+      | FactoryDeliveryNotFoundError
+      | FactoryStoreError
     >;
     /**
      * Queues the admission-deferred effect `effectId` once (see `FactoryWorker.redispatch`); the
@@ -1651,6 +1688,7 @@ const make = Effect.gen(function* () {
     projectId: ProjectId,
     { limits, mainCheckCommand }: Pick<FactoryProjectSettings, "limits" | "mainCheckCommand">,
     inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+    authorModel: ModelSelection | undefined,
   ) {
     // A failing main fails every new item's verify too. An unset main check holds nothing.
     if (mainCheckCommand !== null) {
@@ -1668,6 +1706,21 @@ const make = Effect.gen(function* () {
     // Checked before the limit: the shared block is what the owner has to act on.
     const paused = yield* sharedBlock(projectId);
     if (paused !== undefined) return paused;
+    // A new delivery's author would fail on the limit its model hit, as its stage did.
+    const limitedUntil = inProgress
+      .filter(({ projectId: own }) => own === projectId)
+      .flatMap(({ state }) => {
+        const limit = waitsOnLimit(state);
+        return limit !== undefined &&
+          limit.instanceId === authorModel?.instanceId &&
+          limit.model === authorModel.model
+          ? [limit.resetAt]
+          : [];
+      })
+      .toSorted((a, b) => Date.parse(b) - Date.parse(a))[0];
+    if (limitedUntil !== undefined) {
+      return { type: "usage_limited", resetAt: limitedUntil } as const;
+    }
     // A blocked delivery waits on its owner and holds no place.
     const ownActive = inProgress.filter(
       (delivery) =>
@@ -1693,9 +1746,9 @@ const make = Effect.gen(function* () {
       // Every start would be refused without these, so a scheduled run hears it even with nothing
       // Ready.
       const deliverySettings = yield* settings.requireDeliverySettings(projectId);
-      yield* threads.requireRoleModel(project, "author");
+      const authorModel = yield* threads.requireRoleModel(project, "author");
       const inProgress = yield* deliveries.listActive();
-      const held = yield* holdOf(projectId, deliverySettings, inProgress);
+      const held = yield* holdOf(projectId, deliverySettings, inProgress, authorModel);
       if (held !== undefined) return held;
       const listed = yield* listQueue(projectId, label, inProgress);
       if (listed.incomplete) return { type: "nothing_ready", incomplete: true } as const;
@@ -1978,6 +2031,29 @@ const make = Effect.gen(function* () {
         if (status !== "stopped" && status !== "blocked") {
           return yield* new FactoryResumeRefusedError({ deliveryId, status });
         }
+        // A run that failed on a usage limit core can still continue at its reset: running it
+        // again now would only fail the same way, so the delivery waits for the reset instead.
+        const { block } = current.state;
+        if (block?.reason === "run_ended" && block.runStatus === "failed") {
+          const limit = yield* threads
+            .runUsageLimit(block.threadId, block.runId)
+            .pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("factory could not read a failed run's usage limit", cause).pipe(
+                  Effect.as(undefined),
+                ),
+              ),
+            );
+          if (limit !== undefined) {
+            const event = {
+              type: "run.limited",
+              threadId: block.threadId,
+              runId: block.runId,
+              limit,
+            } as const;
+            return { event, value: undefined };
+          }
+        }
         const check = yield* resumeCheck(current);
         return { event: { type: "resume", check } as const, value: undefined };
       }),
@@ -2102,6 +2178,48 @@ const make = Effect.gen(function* () {
     );
     if (Option.isNone(stepped)) return yield* new FactoryDeliveryNotFoundError({ deliveryId });
     return steppedWithRuns(stepped.value);
+  });
+
+  const isModelMissing = Schema.is(FactoryThreadEffects.FactoryModelMissingError);
+
+  const runOnModel: FactoryService["Service"]["runOnModel"] = Effect.fn(
+    "FactoryService.runOnModel",
+  )(function* ({ deliveryId, modelSelection }) {
+    const delivery = Option.getOrUndefined(yield* deliveries.get(deliveryId));
+    if (delivery === undefined) return yield* new FactoryDeliveryNotFoundError({ deliveryId });
+    const limitWait = waitsOnLimit(delivery.state);
+    if (limitWait === undefined) {
+      return yield* new FactoryRunOnModelRefusedError({ deliveryId, reason: "not_waiting" });
+    }
+    const awaiting = delivery.state.awaiting;
+    if (awaiting?.type !== "run") {
+      return yield* new FactoryRunOnModelRefusedError({ deliveryId, reason: "not_waiting" });
+    }
+    // The continuation's run reaches the delivery as `run.continued`, which ends the wait.
+    yield* threads
+      .continueOnModel(
+        delivery,
+        { threadId: awaiting.threadId, runId: awaiting.runId },
+        modelSelection,
+      )
+      .pipe(
+        Effect.tapError((error) =>
+          isModelMissing(error)
+            ? Effect.void
+            : Effect.logWarning("factory could not run a stage on another model", error),
+        ),
+        Effect.mapError((error) =>
+          isModelMissing(error)
+            ? error
+            : new FactoryRunOnModelRefusedError({ deliveryId, reason: "unavailable" }),
+        ),
+      );
+    // The wait ends once the reactor takes the new run; clients follow the change epoch.
+    const [read] = yield* readWithRuns(
+      "service.runOnModel",
+      deliveries.get(deliveryId).pipe(Effect.map(Option.toArray)),
+    );
+    return read ?? (yield* new FactoryDeliveryNotFoundError({ deliveryId }));
   });
 
   // The plan gate's actions decide under the delivery's lock, like stop and cancel: the plan they
@@ -2315,9 +2433,19 @@ const make = Effect.gen(function* () {
     projectOverview: Effect.fn("FactoryService.projectOverview")(function* (projectId) {
       const projectSettings = yield* settings.get(projectId);
       const inProgress = yield* deliveries.listActive();
+      const project = yield* projects.get(projectId).pipe(
+        Effect.map(Option.getOrUndefined),
+        Effect.orElseSucceed(() => undefined),
+      );
+      const authorModel =
+        project === undefined
+          ? undefined
+          : yield* threads
+              .requireRoleModel(project, "author")
+              .pipe(Effect.orElseSucceed(() => undefined));
       const [holding, lastMainCheck, runningMainCheck, behind] = yield* Effect.all(
         [
-          holdOf(projectId, projectSettings, inProgress),
+          holdOf(projectId, projectSettings, inProgress, authorModel),
           settings.mainCheck(projectId),
           worker.mainCheckPending(projectId),
           buildBehind.get(projectId),
@@ -2341,6 +2469,7 @@ const make = Effect.gen(function* () {
     resume,
     cancel,
     closeItemOnMerge,
+    runOnModel,
     redispatch: worker.redispatch,
     ensureDeferred: worker.ensureDeferred,
     familyRoot: Effect.fn("FactoryService.familyRoot")((threadId) =>

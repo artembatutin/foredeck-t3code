@@ -349,7 +349,7 @@ describe("mobileFleetRowTarget", () => {
 });
 
 describe("mobileFleetRowMenu", () => {
-  const ALL = { stop: true, cancel: true, reject: true };
+  const ALL = { stop: true, cancel: true, reject: true, runOnModel: true };
   const rowOf = (overrides: Partial<FactoryDelivery>) =>
     mobileFleetRows(
       [env(envA, [delivery("one", "2026-12-12T08:00:00.000Z", overrides)])],
@@ -362,6 +362,21 @@ describe("mobileFleetRowMenu", () => {
 
   it("offers a blocked delivery no Stop, its Resume being the row's button", () => {
     expect(mobileFleetRowMenu(rowOf({ status: "blocked" }), ALL)).toEqual(["openItem", "cancel"]);
+  });
+
+  it("offers Run on another model while its stage waits for a usage limit, and only then", () => {
+    const limitWait = { resetAt: "2026-12-12T10:00:00.000Z", instanceId: "claude", model: "m1" };
+    expect(mobileFleetRowMenu(rowOf({ limitWait }), ALL)).toEqual([
+      "stop",
+      "runOnModel",
+      "openItem",
+      "cancel",
+    ]);
+    expect(mobileFleetRowMenu(rowOf({ limitWait }), { ...ALL, runOnModel: false })).toEqual([
+      "stop",
+      "openItem",
+      "cancel",
+    ]);
   });
 
   it("adds the pull request and author thread once they exist", () => {
@@ -379,9 +394,14 @@ describe("mobileFleetRowMenu", () => {
   });
 
   it("leaves out what this device may not do", () => {
-    expect(mobileFleetRowMenu(rowOf({}), { stop: false, cancel: false, reject: true })).toEqual([
-      "openItem",
-    ]);
+    expect(
+      mobileFleetRowMenu(rowOf({}), {
+        stop: false,
+        cancel: false,
+        reject: true,
+        runOnModel: false,
+      }),
+    ).toEqual(["openItem"]);
   });
 
   it("leaves Cancel to Reject for a plan waiting at its gate, as the item's panel does", () => {

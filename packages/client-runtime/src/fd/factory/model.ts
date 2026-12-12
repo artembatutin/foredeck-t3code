@@ -70,12 +70,30 @@ export const factoryStatusWord = (status: FactoryStatus, resolve: M) =>
  * says so; every other status keeps its own word. An older server sends no `capacityWait`.
  */
 const factoryDeliveryWord = (
-  delivery: { readonly status: FactoryStatus; readonly capacityWait?: boolean | undefined },
+  delivery: {
+    readonly status: FactoryStatus;
+    readonly capacityWait?: boolean | undefined;
+    readonly limitWait?: FactoryLimitWait | undefined;
+  },
   resolve: M,
 ) =>
-  delivery.status === "running" && delivery.capacityWait === true
-    ? resolve(msg({ context: "delivery status" })`Waiting for a slot`)
-    : factoryStatusWord(delivery.status, resolve);
+  waitsOnLimit(delivery)
+    ? resolve(msg({ context: "delivery status" })`Waiting for usage limit`)
+    : delivery.status === "running" && delivery.capacityWait === true
+      ? resolve(msg({ context: "delivery status" })`Waiting for a slot`)
+      : factoryStatusWord(delivery.status, resolve);
+
+type FactoryLimitWait = Pick<NonNullable<FactoryDelivery["limitWait"]>, "resetAt">;
+
+/** Whether its stage waits for its model's usage limit; an older server sends no `limitWait`. */
+const waitsOnLimit = (delivery: {
+  readonly status?: FactoryStatus | undefined;
+  readonly limitWait?: FactoryLimitWait | undefined;
+}) =>
+  delivery.limitWait !== undefined &&
+  (delivery.status === undefined ||
+    delivery.status === "running" ||
+    delivery.status === "stopping");
 
 export type FactoryStage = FactoryStageRunSummary["stage"];
 
@@ -118,8 +136,43 @@ export const FACTORY_CAPACITY_WAIT_NOTE = "Waiting for a project assistant slot"
  * the owner, so it is never a reason the delivery needs them and changes no ordering.
  */
 export const factoryCapacityNote = (
-  delivery: Pick<FactoryDelivery, "capacityWait">,
-): string | undefined => (delivery.capacityWait === true ? FACTORY_CAPACITY_WAIT_NOTE : undefined);
+  delivery: Pick<FactoryDelivery, "capacityWait" | "limitWait"> & {
+    readonly status?: FactoryStatus | undefined;
+  },
+  resolve: M = mFallback,
+  formatTime: (iso: string) => string = factoryLocalTime,
+): string | undefined =>
+  waitsOnLimit(delivery) && delivery.limitWait !== undefined
+    ? factoryLimitWaitNote(delivery.limitWait.resetAt, resolve, formatTime)
+    : delivery.capacityWait === true
+      ? FACTORY_CAPACITY_WAIT_NOTE
+      : undefined;
+
+/** A time as this device shows it: its weekday and clock time, in its own zone and locale. */
+export const factoryLocalTime = (iso: string): string =>
+  new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(Date.parse(iso));
+
+/** What a delivery whose stage waits for its model's usage limit says, with when it resumes. */
+export const factoryLimitWaitNote = (
+  resetAt: string,
+  resolve: M = mFallback,
+  formatTime: (iso: string) => string = factoryLocalTime,
+): string => {
+  const time = formatTime(resetAt);
+  return resolve(msg`Waiting for the model's usage limit · resumes ${{ time }}`);
+};
+
+/**
+ * Whether a delivery offers "Run on another model": its stage waits for its model's usage limit,
+ * and this build can read it. The owner's explicit choice; Factory never switches by itself.
+ */
+export const factoryRunsOnAnotherModel = (
+  delivery: Pick<FactoryDelivery, "status" | "stage" | "limitWait">,
+): boolean => waitsOnLimit(delivery) && factoryControls(delivery).cancel;
 
 /** A link only a browser should open; `new URL` cannot judge this on React Native. */
 export const factoryLinkableUrl = (url: string | null | undefined): string | null =>
@@ -538,6 +591,7 @@ export interface FactoryStatusPresentation {
 export const factoryStatusPresentation = (
   delivery: Parameters<typeof factoryNextAction>[0] & {
     readonly capacityWait?: boolean | undefined;
+    readonly limitWait?: FactoryLimitWait | undefined;
   },
   resolve: M = mFallback,
 ): FactoryStatusPresentation => {
@@ -550,6 +604,7 @@ export const factoryStatusPresentation = (
       : status === "cancelled" ||
           status === "unknown" ||
           (status === "running" && delivery.capacityWait === true) ||
+          waitsOnLimit(delivery) ||
           (status === "approved" && delivery.child === true)
         ? "idle"
         : "working";
@@ -622,6 +677,7 @@ export const factoryItemFacts = (
           readonly status: FactoryStatus;
           readonly stage?: FactoryStage | null | undefined;
           readonly capacityWait?: boolean | undefined;
+          readonly limitWait?: FactoryLimitWait | undefined;
         }
       | null
       | undefined;

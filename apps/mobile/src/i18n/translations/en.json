@@ -5206,7 +5206,9 @@
   "de76305c84bc36e1": "Done",
   "ba7e1a5aeba6a483": "Cancelled",
   "2d74d407cd2fd25a": "Unknown",
+  "7f0b06c366e6383b": "Waiting for usage limit",
   "99391faa81375b01": "Waiting for a slot",
+  "4b15dad4e858851f": ["Waiting for the model's usage limit · resumes ", ["time"]],
   "a3d961dec91e9e67": "Following up on the pull request",
   "f53497a730f44493": "Factory is working on its feedback, and pushes only what passes verify and review. Nothing is needed from you.",
   "b589f59031fb46de": "Resume once that is fixed (a new review resumes it for you), or cancel it.",
@@ -5317,6 +5319,11 @@
   "5996d6f4684f8381": "Automatic and scheduled starts are on hold because the last main check failed.",
   "69042e98bc2e1e8e": "Waiting for the main check to finish.",
   "450203f1b6d100bf": ["Waiting for the main check on ", ["commit"], " to finish."],
+  "9eac2ea5f5db29b1": [
+    "Waiting for the model's usage limit: nothing starts on it until it resets at ",
+    ["time"],
+    "."
+  ],
   "f6497aa5fabc0b0b": "Did not start: no branch name is free for it. Factory tries again later, or when the item changes.",
   "b464b103418818a1": "Did not start: its task folder could not be made. Factory tries again later, or when the item changes.",
   "7cafecc9aef7e988": "Did not start: Work could not read it. Factory tries again later, or when the item changes.",
@@ -5332,6 +5339,7 @@
   "31a0403818cf61dd": "on hold because the last main check failed",
   "e7f4608bd3e458f2": "starts when the main check passes",
   "433293bded5a2f8f": ["starts when the main check on ", ["commit"], " passes"],
+  "e966f480d583252d": ["starts when the model's usage limit resets at ", ["time"]],
   "b30f29ad195d4c87": [
     ["title"],
     ": queued items wait for you to start them, because Start is set to You."
@@ -5360,6 +5368,12 @@
     ["title"],
     ": the queue is on hold because deliveries are blocked the same way at ",
     ["stage"],
+    "."
+  ],
+  "25adeda07694af45": [
+    ["title"],
+    ": the queue waits for its model's usage limit, which resets at ",
+    ["time"],
     "."
   ],
   "01a08e0bf9a44090": "No child items are created.",
@@ -7310,6 +7324,7 @@
   "da02f1db02d43d05": "Work",
   "c51fff85d7756d5d": ["Cancel the delivery of ", ["item"], "?"],
   "62fb42b638eaedc1": "Stop after this stage",
+  "79f9dbc8ff6cbc53": "Run on another model",
   "7ce0d05eb7b0de76": "Open item",
   "108445da994290ce": "Resuming…",
   "0371bd156c22882c": "Resume",

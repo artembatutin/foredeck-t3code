@@ -33,6 +33,7 @@ export type FactoryServiceError =
   | FactoryService.FactoryPullRequestUnknownError
   | FactoryService.FactoryCancelRefusedError
   | FactoryService.FactoryCloseItemOnMergeRefusedError
+  | FactoryService.FactoryRunOnModelRefusedError
   | FactoryService.FactoryPlanGateRefusedError
   | FactoryService.FactoryChildItemUncreatableError
   | FactoryService.FactoryPlanEditInvalidError
@@ -120,6 +121,15 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
       return new FactoryError({
         reason: "refused",
         message: `Only a running delivery can stop after its step; this one is ${error.status}.`,
+        deliveryId: error.deliveryId,
+      });
+    case "FactoryRunOnModelRefusedError":
+      return new FactoryError({
+        reason: error.reason === "not_waiting" ? "refused" : "unavailable",
+        message:
+          error.reason === "not_waiting"
+            ? "Only a delivery waiting for its model's usage limit can run on another model."
+            : "Factory could not continue this delivery's stage on that model. Try again.",
         deliveryId: error.deliveryId,
       });
     case "FactoryResumeRefusedError":
