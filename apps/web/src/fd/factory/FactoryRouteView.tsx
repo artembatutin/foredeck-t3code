@@ -1,9 +1,7 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_FINISHED_WINDOW_MS,
-  type FactoryFinished,
   factoryFinished,
-  type FactoryFinishedRow,
   factoryFleet,
   factoryFleetGroups,
   factoryQueueHeldText,
@@ -15,7 +13,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ChevronRightIcon, FactoryIcon } from "lucide-react";
+import { FactoryIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
@@ -33,6 +31,7 @@ import {
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Skeleton } from "../../components/ui/skeleton";
 import { isElectron } from "../../env";
+import { cn } from "../../lib/utils";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -41,11 +40,11 @@ import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
-import { FdListRow } from "../list-rows";
 import { removeWorkLabel, useWorkToasts, useWorkWritable, workCommands } from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
+import { FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
-import { FactoryFleetSections } from "./FactoryFleetSections";
+import { FACTORY_SECTION_HEADING, FactoryFleetSections } from "./FactoryFleetSections";
 import { FactoryProjectChips } from "./FactoryProjectChips";
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import { FactoryFleetRowMeta } from "./FactoryFleetRowMeta";
@@ -55,7 +54,6 @@ import {
   factoryFleetRowSince,
   factoryFleetRowTarget,
 } from "./fleetView";
-import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { FactoryUpNextRows } from "./FactoryUpNextRows";
 import {
   type FactoryUpNextList,
@@ -142,7 +140,8 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const { rows, upNext } = narrowed;
   const finished = factoryFinished(narrowed.finished, nowMs, messages);
   const anyFinished = finished.notMerged.length > 0 || finished.merged.length > 0;
-  const summary = factorySummaryParts({ rows, upNext, merged: finished.mergedCount }, messages);
+  // Finished's heading carries what merged, so the summary line leaves it out.
+  const summary = factorySummaryParts({ rows, upNext, merged: 0 }, messages);
   const projectDeliveries = (list: FactoryUpNextList) =>
     fleet.environments
       .find((entry) => entry.environmentId === list.environmentId)
@@ -168,10 +167,10 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   ) : (
     <>
       {notices.failed !== null ? (
-        <p className="text-destructive text-sm">{notices.failed}</p>
+        <p className="px-3 text-destructive text-sm">{notices.failed}</p>
       ) : null}
       {notices.disconnected !== null ? (
-        <p className="text-muted-foreground text-sm">{notices.disconnected}</p>
+        <p className="px-3 text-muted-foreground text-sm">{notices.disconnected}</p>
       ) : null}
       {rows.length > 0 ? (
         <FactoryFleetSections
@@ -205,7 +204,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           )}
         />
       ) : fleet.loading ? (
-        <div className="space-y-2" aria-busy>
+        <div className="space-y-2 px-3" aria-busy>
           {[0, 1, 2].map((index) => (
             <Skeleton key={index} className="h-12 w-full" />
           ))}
@@ -307,7 +306,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
 /** How things stand on the screen as it is narrowed: one line, what needs you in the warning tone. */
 function FactorySummary({ parts }: { parts: ReturnType<typeof factorySummaryParts> }) {
   return (
-    <p className="text-muted-foreground text-sm tabular-nums">
+    <p className="px-3 text-muted-foreground text-sm tabular-nums">
       {parts.map((part, index) => (
         <span key={part.kind}>
           {index === 0 ? null : " · "}
@@ -345,7 +344,7 @@ function QueueHeldNotice({
   );
   if (text === null) return null;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 text-sm">
       <p className="min-w-0 flex-1 text-warning-foreground">{text}</p>
       <FactorySettingsLink environmentId={list.environmentId} projectId={list.projectId} />
     </div>
@@ -394,7 +393,7 @@ function MainCheckHoldNotice({
       projectId={projectId}
       running={isRunning}
       noCommand={(settings.data?.mainCheckCommand ?? null) === null}
-      className="text-sm"
+      className="px-3 text-sm"
       after={<FactorySettingsLink environmentId={environmentId} projectId={projectId} />}
     >
       {isRunning ? (
@@ -450,13 +449,14 @@ function UpNextList({
   const headingId = useId();
   return (
     <section className="space-y-1" aria-labelledby={headingId}>
-      <h2
-        id={headingId}
-        className="flex min-w-0 flex-wrap items-center gap-x-1.5 px-3 font-medium text-muted-foreground text-xs"
-      >
+      <h2 id={headingId} className={cn(FACTORY_SECTION_HEADING, "flex-wrap")}>
         <T>Up next</T>
-        {title === undefined ? null : <span className="min-w-0 truncate">· {title}</span>}
-        {reason === null ? null : <span className="min-w-0 font-normal">· {reason}</span>}
+        {title === undefined ? null : (
+          <span className="min-w-0 truncate font-normal text-muted-foreground">· {title}</span>
+        )}
+        {reason === null ? null : (
+          <span className="min-w-0 font-normal text-muted-foreground">· {reason}</span>
+        )}
       </h2>
       <FactoryUpNextRows
         rows={list.rows}
@@ -498,59 +498,3 @@ function UpNextList({
 }
 
 const HOUR_MS = 60 * 60 * 1000;
-
-/**
- * What ended in the last day: its counts, what did not merge always shown, then what merged,
- * folded. Each row opens its item in Work.
- */
-function FinishedRecently({ finished }: { finished: FactoryFinished }) {
-  const headingId = useId();
-  return (
-    <section className="space-y-1" aria-labelledby={headingId}>
-      <h2
-        id={headingId}
-        className="flex min-w-0 items-center gap-1.5 px-3 font-medium text-muted-foreground text-xs"
-      >
-        <T>Finished in the last 24 hours</T>
-        {finished.counts === "" ? null : (
-          <span className="min-w-0 truncate tabular-nums">· {finished.counts}</span>
-        )}
-      </h2>
-      {finished.notMerged.length > 0 ? <FinishedRows rows={finished.notMerged} /> : null}
-      {finished.mergedSummary === null ? null : (
-        <details className="group/finished space-y-1">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm px-3 text-muted-foreground text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <ChevronRightIcon className="size-3.5 shrink-0 group-open/finished:rotate-90" />
-            <span className="min-w-0 truncate tabular-nums">{finished.mergedSummary}</span>
-          </summary>
-          <div className="pt-1">
-            <FinishedRows rows={finished.merged} />
-          </div>
-        </details>
-      )}
-      {finished.truncated === null ? null : (
-        <p className="px-3 text-muted-foreground text-xs">{finished.truncated}</p>
-      )}
-    </section>
-  );
-}
-
-function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
-  const navigate = useNavigate();
-  return (
-    <div className="space-y-0.5" role="list">
-      {rows.map((row) => (
-        <div key={row.key} role="listitem">
-          <FdListRow
-            glyph={<FactoryIcon aria-hidden className="size-4" />}
-            reference={row.itemKey}
-            title={row.title}
-            status={<FactoryStatusBadge presentation={row.presentation} />}
-            meta={row.meta}
-            onSelect={() => void navigate(factoryFleetRowTarget(row))}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}

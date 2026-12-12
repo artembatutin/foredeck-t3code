@@ -8,8 +8,15 @@ import { FdListRowGrid, FdListRowGridItem } from "../list-rows";
 export type FactoryFleetSection = keyof FactoryFleetGroups<unknown>;
 
 /**
+ * A Factory page section heading: a step up from the rows' text, inset to their glyph column like
+ * everything else on the page. Its counts are the summary line's, so it carries none.
+ */
+export const FACTORY_SECTION_HEADING =
+  "flex min-w-0 items-center gap-1.5 px-3 font-semibold text-foreground text-sm";
+
+/**
  * The fleet under two headings, the deliveries waiting on their owner first; a heading with no
- * rows under it is left out. Each heading's rows share one grid, so their asides line up.
+ * rows under it is left out, and none repeats the summary line's count. Each heading's rows share one grid, so their asides line up.
  */
 export function FactoryFleetSections<Row extends { readonly key: string }>({
   groups,
@@ -50,12 +57,8 @@ function FleetSection<Row extends { readonly key: string }>({
   const headingId = useId();
   return (
     <section className="space-y-1" aria-labelledby={headingId}>
-      <h2
-        id={headingId}
-        className="flex min-w-0 items-center gap-1.5 px-3 font-medium text-muted-foreground text-xs"
-      >
+      <h2 id={headingId} className={FACTORY_SECTION_HEADING}>
         {heading}
-        <span className="tabular-nums">· {rows.length}</span>
       </h2>
       <FdListRowGrid>
         {rows.map((row) => (

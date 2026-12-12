@@ -66,12 +66,15 @@ export function FactoryUpNextRows({
             aria-expanded={waitingOpen}
             aria-controls={foldId}
             onClick={() => onWaitingOpenChange(!waitingOpen)}
-            className="group/waiting flex w-full cursor-pointer items-center gap-1.5 rounded-sm px-3 text-left text-muted-foreground text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="group/waiting mx-3 flex max-w-[calc(100%-1.5rem)] cursor-pointer items-center gap-2 rounded-sm py-0.5 text-left text-muted-foreground text-xs outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <ChevronRightIcon
-              aria-hidden
-              className="size-3.5 shrink-0 group-aria-expanded/waiting:rotate-90"
-            />
+            {/* In the rows' glyph column, so the fold hangs off its section's rows. */}
+            <span className="flex w-4 shrink-0 justify-center">
+              <ChevronRightIcon
+                aria-hidden
+                className="size-3.5 group-aria-expanded/waiting:rotate-90"
+              />
+            </span>
             <span className="min-w-0 truncate tabular-nums">
               <T>
                 <Var>{waiting.length}</Var> waiting on other items
