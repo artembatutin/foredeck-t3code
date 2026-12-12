@@ -247,6 +247,8 @@ describe("a blocked delivery's next step", () => {
     invalid_submission:
       "Resume asks for a new one, after verifying the branch again where it must, or cancel it.",
     plan_empty: "Resume asks the planner for a plan again; cancel it if the item needs no work.",
+    follow_through_exhausted:
+      "Resume allows as many follow-through rounds again, or cancel it. A new comment from a person on the pull request still starts a round.",
     watch_ended:
       "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
     // The server's sentence ends in its own instruction.

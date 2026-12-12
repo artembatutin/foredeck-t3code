@@ -590,7 +590,7 @@ export class FactoryThreadEffects extends Context.Service<
      */
     readonly interruptRun: (
       delivery: StoredFactoryDelivery,
-      run: { readonly threadId: ThreadId; readonly runId?: RunId },
+      run: { readonly threadId: ThreadId; readonly runId?: RunId; readonly reason?: string },
     ) => Effect.Effect<void, FactoryThreadEffectFailure>;
     /**
      * Settles each open, idle thread the deliveries' launches made, as the owner's Settle does.
@@ -3189,7 +3189,7 @@ const make = Effect.gen(function* () {
       ),
     ),
     interruptRun: Effect.fn("FactoryThreadEffects.interruptRun")(
-      function* (delivery, { threadId, runId }) {
+      function* (delivery, { threadId, runId, reason = "Factory delivery cancelled" }) {
         const target = runId ?? (yield* factoryLiveRun(delivery, threadId));
         if (target === undefined) return;
         yield* threads.interruptThread({
@@ -3198,7 +3198,7 @@ const make = Effect.gen(function* () {
           commandId: CommandId.make(`factory-cancel:${delivery.deliveryId}:${target}`),
           threadId,
           runId: target,
-          reason: "Factory delivery cancelled",
+          reason,
         });
       },
       Effect.catchTags({ ThreadManagementThreadNotFoundError: () => Effect.void }),

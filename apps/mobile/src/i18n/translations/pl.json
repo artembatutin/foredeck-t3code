@@ -5951,6 +5951,7 @@
   "aecffd31da23e58a": "Wznowienie prosi o nowy, w razie potrzeby po ponownej weryfikacji gałęzi; możesz też je anulować.",
   "c7250921952f5239": "Wznowienie ponownie prosi planistę o plan; anuluj je, jeśli element nie wymaga pracy.",
   "6b1ab8f23fbd5e89": "Zatwierdź commitem lub odrzuć wszystko, co niezacommitowane w worktree. Wznowienie zacznie wtedy od nowa od weryfikacji, chyba że gałąź znów zawiera zweryfikowany i zrecenzowany commit; jeśli zmiany nadal nie są zacommitowane, najpierw poprosi swój wątek o ich zacommitowanie, o ile została na to tura. Możesz też je anulować.",
+  "00fe7ab0ebe100f9": "Wznowienie ponownie pozwala na tyle samo rund obsługi, albo anuluj je. Nowy komentarz osoby w pull requeście nadal rozpoczyna rundę.",
   "60c1191444486f4b": "Wznowienie sprawia, że Factory znów śledzi pull request, w razie potrzeby najpierw weryfikując i recenzując gałąź; możesz też je anulować.",
   "a2bd0aca6c38aab7": "W razie potrzeby napraw to, co wskazuje, a potem wznów lub anuluj.",
   "293f1af684b5212f": [

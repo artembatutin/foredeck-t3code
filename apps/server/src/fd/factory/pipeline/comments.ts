@@ -57,6 +57,8 @@ const withoutFreeText = (block: FactoryBlock): FactoryBlock => {
       return { ...block, detail: "Factory could not complete a step." };
     case "plan_empty":
       return { ...block, note: null };
+    case "follow_through_exhausted":
+      return { ...block, report: null };
     default:
       return block;
   }

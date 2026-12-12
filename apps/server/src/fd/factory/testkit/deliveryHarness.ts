@@ -1777,7 +1777,11 @@ export const withProject = <A, E>(
   verifyCommand: FactoryCommand,
   body: (world: World) => Effect.Effect<A, E, Services>,
   options: {
-    readonly limits?: { readonly maxFixRounds?: number; readonly maxReviewRounds?: number };
+    readonly limits?: {
+      readonly maxFixRounds?: number;
+      readonly maxReviewRounds?: number;
+      readonly maxFollowThroughRounds?: number;
+    };
     /** Who merges the project's pull requests: the owner, as a new project has it, by default. */
     readonly merge?: "owner" | "automatic";
     /** The runtime modes the provider advertises; none, so it runs any, when absent. */

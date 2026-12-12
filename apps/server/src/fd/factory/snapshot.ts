@@ -278,6 +278,8 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
       return `The worktree no longer holds the verified, reviewed commit: ${listed(block.differences.map((difference) => RECORD_DIFFERENCES[difference]))}.`;
     case "watch_ended":
       return "The pull request's watch ended, so Factory no longer follows its feedback.";
+    case "follow_through_exhausted":
+      return `Factory ran ${block.rounds} follow-through round${block.rounds === 1 ? "" : "s"} on the pull request, its limit for checks and bots${block.report === null ? "" : `; the latest feedback: ${block.report}`}.`;
     case "allowance_exhausted":
       return `This delivery used ${block.used} of the ${block.approved} ${ALLOWANCES[block.allowance]}${block.approved === 1 ? "" : "s"} its owner approved. Resuming adds none; more takes a fresh review.`;
     case "reviewed_refused":

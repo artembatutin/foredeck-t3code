@@ -31,6 +31,7 @@ import {
   archiveThread,
   authorAndReview,
   awaitedRun,
+  cancelledRuns,
   closedComment,
   itemStatus,
   linkOf,
@@ -855,6 +856,53 @@ describe("Factory follow-through: what a wake reports", () => {
         assert.deepStrictEqual(adopted.followThrough?.runs, [passed, none, remarks]);
       }),
     ),
+  );
+
+  it.live(
+    "past its follow-through limit, stops a check's or bot's wake and adopts a person's comment",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const { deliveryId, threadId: author } = yield* openSingle(world);
+            const link = yield* linkOf(author, fakePullRequest.number);
+            const failing = yield* wakeThread(author, link, "checks-failed");
+            yield* drainFactory;
+            const blocked = yield* stateOf(deliveryId);
+            assert.strictEqual(blocked.status, "blocked");
+            assert.deepStrictEqual(blocked.block, {
+              reason: "follow_through_exhausted",
+              rounds: 0,
+              report: "checks failed",
+            });
+            // Its run is stopped: no round answers it.
+            assert.include(yield* cancelledRuns(author, deliveryId), failing);
+
+            const bots = yield* wakeThread(
+              author,
+              yield* linkOf(author, fakePullRequest.number),
+              "bot-remarks",
+            );
+            yield* drainFactory;
+            const stillBlocked = yield* stateOf(deliveryId);
+            assert.strictEqual(stillBlocked.status, "blocked");
+            assert.deepStrictEqual(stillBlocked.followThrough?.refused, [failing, bots]);
+            assert.include(yield* cancelledRuns(author, deliveryId), bots);
+
+            const person = yield* wakeStarted(author, fakePullRequest.number, undefined, "remarks");
+            const adopted = yield* stateOf(deliveryId);
+            assert.strictEqual(adopted.status, "running");
+            assert.isNull(adopted.block);
+            assert.deepStrictEqual(adopted.awaiting, {
+              type: "run",
+              threadId: author,
+              runId: person,
+            });
+            assert.notInclude(yield* cancelledRuns(author, deliveryId), person);
+          }),
+        { limits: { maxFollowThroughRounds: 0 } },
+      ),
   );
 
   it.live(

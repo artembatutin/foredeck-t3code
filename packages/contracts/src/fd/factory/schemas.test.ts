@@ -132,6 +132,7 @@ describe("FactoryProjectSettings", () => {
       limits: {
         maxFixRounds: 2,
         maxReviewRounds: 2,
+        maxFollowThroughRounds: 3,
         verifyTimeoutMinutes: 30,
         maxActiveDeliveries: null,
       },
@@ -178,6 +179,7 @@ describe("FactoryProjectSettings", () => {
     expect(settings.limits).toEqual({
       maxFixRounds: 2,
       maxReviewRounds: 4,
+      maxFollowThroughRounds: 3,
       verifyTimeoutMinutes: 30,
       maxActiveDeliveries: 3,
     });

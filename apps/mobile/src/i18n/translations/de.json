@@ -5382,6 +5382,7 @@
   "aecffd31da23e58a": "Fortsetzen fordert ein neues an, nachdem der Branch wo nötig erneut verifiziert wurde, oder brich sie ab.",
   "c7250921952f5239": "Fortsetzen bittet den Planer erneut um einen Plan; brich sie ab, wenn das Element keine Arbeit braucht.",
   "6b1ab8f23fbd5e89": "Committe oder verwirf alles Nicht-Committete im Worktree. Fortsetzen beginnt dann erneut mit der Verifizierung, es sei denn, der Branch enthält wieder den verifizierten, reviewten Commit; sind noch Änderungen nicht committet, bittet es zuerst seinen Thread, sie zu committen, sofern dafür noch eine Runde übrig ist. Oder brich sie ab.",
+  "00fe7ab0ebe100f9": "Fortsetzen erlaubt erneut ebenso viele Nachverfolgungsrunden, oder brich sie ab. Ein neuer Kommentar einer Person im Pull Request startet trotzdem eine Runde.",
   "60c1191444486f4b": "Fortsetzen lässt Factory den Pull Request erneut nachverfolgen und den Branch wo nötig zuerst verifizieren und reviewen, oder brich sie ab.",
   "a2bd0aca6c38aab7": "Behebe bei Bedarf, was genannt wird, und setze dann fort oder brich sie ab.",
   "293f1af684b5212f": [

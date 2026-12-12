@@ -422,6 +422,17 @@ export interface FactoryFollowThrough {
    * so it blocks where it would wait on its pull request, and only a resume starts a watch again.
    */
   readonly watchEnded: boolean;
+  /** The rounds it adopted since it started or was last resumed; absent counts none. */
+  readonly rounds?: number;
+  /** Of `runs`, the feedback carrying a comment a person left, which the limit never refuses. */
+  readonly fromPeople?: ReadonlyArray<RunId>;
+  /** What the latest feedback reported, as core summarized it (`checks failed`). */
+  readonly latestReport?: string | null;
+  /**
+   * Of `runs`, the feedback the follow-through limit refused: no round answers it, and the worker
+   * stops what it runs on the followed thread.
+   */
+  readonly refused?: ReadonlyArray<RunId>;
 }
 
 /**
@@ -744,6 +755,13 @@ export type FactoryEvent =
   | {
       readonly type: "pr.feedback";
       readonly kind: FactoryWakeKind;
+      /**
+       * Whether it carries a comment a person left, which a round answers past the follow-through
+       * limit; absent counts as checks' or bots'.
+       */
+      readonly fromPerson?: boolean;
+      /** What core summarized it reports of the pull request (`checks failed`); null when none. */
+      readonly report?: string | null;
       readonly threadId: ThreadId;
       readonly runId: RunId;
       readonly number: number;
@@ -891,6 +909,15 @@ export type FactoryBlock =
   /** Core's watch of the open pull request ended, so its feedback no longer reaches Factory. */
   | { readonly reason: "watch_ended" }
   /**
+   * Feedback from checks or bots came after the delivery ran `rounds` follow-through rounds, its
+   * limit; `report` is what the latest reported. A person's comment still starts a round.
+   */
+  | {
+      readonly reason: "follow_through_exhausted";
+      readonly rounds: number;
+      readonly report: string | null;
+    }
+  /**
    * A reviewed delivery spent a count its owner approved, across every stop, resume and restart:
    * `problems` are a fix-commit turn's settle problems; a round's failure is its last receipt or
    * review.
@@ -916,7 +943,15 @@ export type FactoryBlock =
 export interface FactoryRoundLimits {
   readonly maxFixRounds: number;
   readonly maxReviewRounds: number;
+  /**
+   * The follow-through rounds that checks' and bots' feedback may start on the open pull request
+   * before it blocks; `FOLLOW_THROUGH_ROUNDS` when absent, as for a reviewed delivery.
+   */
+  readonly maxFollowThroughRounds?: number;
 }
+
+/** The follow-through rounds a delivery stored or reviewed without its own limit may run. */
+export const FOLLOW_THROUGH_ROUNDS = 3;
 
 /** A count a review approves for a delivery as a whole. */
 export type FactoryReviewedAllowance = "fix" | "review" | "fix_commit";

@@ -36,7 +36,11 @@ export interface FactoryCommandDraft {
 }
 
 export type FactoryRoleName = keyof FactoryProjectSettings["roles"];
-export type FactoryLimitName = keyof FactoryProjectSettings["limits"];
+/** The limits the form edits; the follow-through limit keeps its stored value, with no field. */
+export type FactoryLimitName = Exclude<
+  keyof FactoryProjectSettings["limits"],
+  "maxFollowThroughRounds"
+>;
 export type FactoryCommandName = "verifyCommand" | "setupCommand" | "mainCheckCommand";
 
 /** The model the owner picked for a role with saved options, held until they say what of those. */
@@ -272,6 +276,7 @@ export const factorySettingsFromDraft = (
   );
   const { rounds, verifyTimeoutMinutes, maxActiveDeliveries } = FACTORY_SETTINGS_BOUNDS;
   const limits = {
+    maxFollowThroughRounds: draft.base.limits.maxFollowThroughRounds,
     maxFixRounds: limitFromDraft("maxFixRounds", draft.limits.maxFixRounds, rounds, errors),
     maxReviewRounds: limitFromDraft(
       "maxReviewRounds",

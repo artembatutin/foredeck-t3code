@@ -218,6 +218,8 @@ describe("factorySettingsFromDraft validation", () => {
         maxReviewRounds: Number(maxReviewRounds),
         verifyTimeoutMinutes: Number(verifyTimeoutMinutes),
         maxActiveDeliveries: 3,
+        // No field edits it: the stored value is kept.
+        maxFollowThroughRounds: 3,
       });
       expect(decode(encode(settings))).toStrictEqual(settings);
     }
