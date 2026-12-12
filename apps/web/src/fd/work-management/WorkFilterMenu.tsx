@@ -182,7 +182,8 @@ export function WorkFilterMenu({
         <ListFilterIcon aria-hidden />
         <T>Filter</T>
       </PopoverTrigger>
-      <PopoverPopup width="sm" align="start" padding="compact">
+      {/* Beside the button, not under it, so the chips and the release line below stay in view. */}
+      <PopoverPopup width="sm" side="left" align="start" padding="compact">
         <div className="px-1 pb-2">
           <Input
             aria-label={gt`Find a filter`}
@@ -193,9 +194,10 @@ export function WorkFilterMenu({
             onKeyDown={onFindKeyDown}
           />
         </div>
+        {/* 4rem holds the find field and the popup's padding, so the list alone scrolls. */}
         <div
           ref={scrollerRef}
-          className="max-h-[min(32rem,var(--available-height))] space-y-3 overflow-y-auto [&:has([data-filter-option])>[data-filter-empty]]:hidden"
+          className="max-h-[calc(var(--available-height)-4rem)] space-y-3 overflow-y-auto [&:has([data-filter-option])>[data-filter-empty]]:hidden"
         >
           {(offers.me || offers.assignee) &&
           (!finding ||
