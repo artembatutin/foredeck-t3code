@@ -125,6 +125,7 @@ const rowMock = (id: string) => {
     dataset: { commentId: id },
     parentElement: scroller,
     getBoundingClientRect: () => ({ top: rowIds().indexOf(id) * 100 }),
+    scrollIntoView: () => {},
   };
   rows.set(id, row);
   return row;
@@ -452,11 +453,60 @@ it("folds a reply's quote of a shown comment to one line that opens it and goes 
   await act(async () => line!.props.onClick());
   expect(quotedLine()[0]?.props["aria-expanded"]).toBe(true);
   expect(markdownTexts("c2")).toEqual([
-    "> Ann wrote:\n> Login fails on Safari.\n> Steps below.",
+    "> Login fails on Safari.\n> Steps below.",
     "Fixed in 2.1.",
   ]);
   expect(target.scrollIntoView).toHaveBeenCalled();
   expect(rowIds()).toEqual(["c1", "c2"]);
+});
+
+it("names the author of an opened quote once, in place of its folded line", async () => {
+  const question = comment("c1", "Agreed. The unit test covers it.");
+  const answer = comment("c2", "> Ann wrote:\n> Agreed. The unit test covers it.\n\nMerged.", {
+    author: { id: "bob", label: "Bob" },
+  });
+  await render(item({ comments: [question, answer] }));
+  await act(async () => quotedLine()[0]!.props.onClick());
+  const row = rowOf("c2");
+  const shownText = row.children.map((child) =>
+    typeof child === "string" ? child : textOf(child),
+  );
+  const authorCount = shownText.join("\n").split("Ann").length - 1;
+  expect(quotedLine().map(textOf)).toEqual(["Ann wrote:"]);
+  expect(authorCount).toBe(1);
+});
+
+it("shows a quoted mention as a mention, and replying notifies only who the reply names", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
+  const bo = { id: "acc-bo", label: "Bo Chen" };
+  const cy = { id: "acc-cy", label: "Cy" };
+  const question = comment("c1", "Over to @Bo Chen", { mentions: [bo] });
+  const answer = comment("c2", "> Ann wrote:\n> Over to @Bo Chen\n\nOn it, @Cy", {
+    author: { id: "bob", label: "Bob" },
+    mentions: [cy],
+  });
+  await render(item({ comments: [question, answer] }));
+  await act(async () => quotedLine()[0]!.props.onClick());
+  const quote = rowOf("c2").findAll((node) => node.type === WorkMarkdownMock)[0];
+  expect(quote?.props.text).toBe("> Over to @Bo Chen");
+  expect(quote?.props.mentions).toEqual([bo]);
+
+  // Bo was picked, then dropped from the text, before Reply quoted the comment naming them.
+  await act(async () => box().props.onMention(bo));
+  await act(async () => box().props.onChange({ target: { value: "Thanks" } }));
+  await act(async () => buttons(rowOf("c1"), "Reply")[0]!.props.onClick());
+  await act(async () =>
+    box().props.onChange({ target: { value: `${box().props.value as string}Done.` } }),
+  );
+  await act(async () => buttons(view.root, "Comment")[0]!.props.onClick());
+  expect(command).toHaveBeenLastCalledWith({
+    environmentId: "env",
+    input: {
+      ref,
+      body: "Thanks\n\n> Ann wrote:\n> Over to @Bo Chen\n\nDone.",
+      clientRequestId: "uuid",
+    },
+  });
 });
 
 it.each(["jira", "markdown"] as const)(
@@ -474,7 +524,11 @@ it.each(["jira", "markdown"] as const)(
     ]);
     expect(markdownTexts("c2")).toEqual(["On it."]);
     await act(async () => quotedLine()[0]!.props.onClick());
-    expect(markdownTexts("c2")).toEqual(["> Ann wrote:\n> Over to @Bo", "On it."]);
+    expect(quotedLine().map(textOf)).toEqual([
+      "Ann wrote:",
+      "Cy wrote: Something no one here said.",
+    ]);
+    expect(markdownTexts("c2")).toEqual(["> Over to @Bo", "On it."]);
   },
 );
 
