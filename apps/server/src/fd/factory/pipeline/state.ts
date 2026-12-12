@@ -211,6 +211,33 @@ export const isTurnEffect = (effect: FactoryEffect): effect is FactoryTurnEffect
   effect.type === "send_review_follow_up_turn";
 
 /**
+ * Whether an effect changes nothing outside Factory and so may simply run again when a restart
+ * lost its job. Every other effect launches, sends, records or publishes something a second run
+ * could duplicate, so a lost one blocks for the owner.
+ */
+const REPEATABLE: Readonly<Record<FactoryEffect["type"], boolean>> = {
+  check_settle: true,
+  run_command: true,
+  read_fallback_plan: true,
+  read_fallback_review: true,
+  launch_thread: false,
+  send_fix_commit_turn: false,
+  send_plan_retry_turn: false,
+  send_replan_turn: false,
+  send_review_retry_turn: false,
+  send_repair_turn: false,
+  send_review_follow_up_turn: false,
+  record_approval: false,
+  open_pr: false,
+  merge_pr: false,
+  close_out: false,
+  create_children: false,
+  start_child: false,
+};
+
+export const isRepeatableEffect = (effect: FactoryEffect) => REPEATABLE[effect.type];
+
+/**
  * What the delivery waits for: the worker's result for one issued effect, the end of one run, or,
  * for a parent, the approval of one child. Only an event that answers it advances the delivery.
  */

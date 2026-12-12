@@ -53,6 +53,7 @@ import {
   followedThread,
   followUpReviewerThread,
   isProceeding,
+  isRepeatableEffect,
   isTerminal,
   isTurnEffect,
   receiptFailed,
@@ -164,9 +165,9 @@ export class FactoryWorker extends Context.Service<
      */
     readonly stepThread: (event: FactoryThreadEvent) => Effect.Effect<void, FactoryStoreError>;
     /**
-     * Blocks a delivery awaiting an effect whose job died with an earlier process; nothing re-runs.
-     * An effect deferred by admission stays marked for redispatch (marked now if the port still
-     * holds it). A parent awaiting a child that started takes that start, then any stored approval.
+     * Catches up a delivery awaiting an effect whose job died with an earlier process: one safe to
+     * repeat (`isRepeatableEffect`) runs again, any other blocks. One deferred by admission stays
+     * marked for redispatch. A parent awaiting a started child takes that start and any approval.
      */
     readonly failInterruptedEffect: (
       deliveryId: FactoryDeliveryId,
@@ -1638,6 +1639,15 @@ const make = Effect.gen(function* () {
             ));
         if (deferred) {
           return yield* stepLocked(deliveryId, { type: "admission.deferred", effectId: effect.id });
+        }
+        // Issued again as the same effect, so it counts once toward the delivery's limits.
+        if (isRepeatableEffect(effect)) {
+          yield* queueJob({
+            delivery: current.value,
+            effect,
+            release: yield* countJob(deliveryId),
+          });
+          return current;
         }
         return yield* stepLocked(deliveryId, {
           type: "effect.failed",

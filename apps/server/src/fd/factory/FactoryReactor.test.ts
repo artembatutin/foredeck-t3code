@@ -1000,7 +1000,7 @@ describe("FactoryReactor boot sweep", () => {
     ),
   );
 
-  it.effect("blocks deliveries whose effect the restart lost, without re-running it", () =>
+  it.effect("runs a lost verify again and blocks a lost launch, without re-running it", () =>
     withReactor((harness) =>
       Effect.gen(function* () {
         const { world } = harness;
@@ -1029,12 +1029,13 @@ describe("FactoryReactor boot sweep", () => {
         yield* drain;
         yield* drainWorker;
 
+        // The verify run again fails by itself, with its own failure, not the restart's.
         const verifyState = yield* stateOf(verifying);
         assert.strictEqual(verifyState.status, "blocked");
         assert.deepStrictEqual(verifyState.block, {
           reason: "effect_failed",
           effect: { id: 3, type: "run_command", stage: "verify" },
-          detail: "Factory could not run the verify command: a server restart interrupted it.",
+          detail: "Factory hit an unexpected error while trying to run the verify command.",
         });
         const [verifyAttempt] = yield* attemptsOf(verifying);
         assert.strictEqual(verifyAttempt?.outcome, "blocked");
@@ -1048,7 +1049,7 @@ describe("FactoryReactor boot sweep", () => {
           },
           detail: "Factory could not launch the author thread: a server restart interrupted it.",
         });
-        assert.strictEqual(world.verifyCalls, 0);
+        assert.strictEqual(world.verifyCalls, 1);
         assert.strictEqual(world.launchCalls, 0);
         assert.deepStrictEqual(yield* Effect.forEach(untouched, rawRow), before);
       }),
