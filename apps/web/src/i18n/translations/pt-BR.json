@@ -23383,6 +23383,13 @@
   "fa6d441c0f93f084": ["Remover a versão de correção ", ["version"]],
   "08913452bb275c1b": "Rótulos",
   "d9d84136c957def9": "Separados por vírgula",
+  "84b9d13a2c2e73a6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " para criar"
+  ],
   "700b83e0de90853f": "Novo item de Trabalho",
   "a2bdbaac4b12ba4e": [
     "Em ",

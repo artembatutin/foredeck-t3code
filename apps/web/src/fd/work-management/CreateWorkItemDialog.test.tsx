@@ -19,6 +19,10 @@ const mocks = vi.hoisted(() => ({
   Select: ({ children }: { children?: ReactNode }) => children ?? null,
   VersionPicker: (_props: object) => null,
   PersonPicker: (_props: object) => null,
+  Dialog: ({ children }: { children?: ReactNode; onOpenChange?: (open: boolean) => void }) =>
+    children ?? null,
+  DialogPopup: ({ children }: { children?: ReactNode; onKeyDown?: (event: object) => void }) =>
+    children ?? null,
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -42,12 +46,12 @@ vi.mock("../../components/ui/button", () => ({
 vi.mock("../../components/ui/dialog", () => {
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
   return {
-    Dialog: passthrough,
+    Dialog: mocks.Dialog,
     DialogDescription: passthrough,
     DialogFooter: passthrough,
     DialogHeader: passthrough,
     DialogPanel: passthrough,
-    DialogPopup: passthrough,
+    DialogPopup: mocks.DialogPopup,
     DialogTitle: passthrough,
   };
 });
@@ -576,5 +580,123 @@ describe("a new item's assignee", () => {
     const input = await createdInput(view);
     expect(input).not.toHaveProperty("assignee");
     expect(input).not.toHaveProperty("assignToMe");
+  });
+});
+
+describe("creating from the keyboard and keeping what was typed", () => {
+  const titleInput = (view: ReactTestRenderer) =>
+    view.root.findAllByType("input").find((node) => String(node.props.id).endsWith("-title"))!;
+  const typeTitle = (view: ReactTestRenderer, text: string) =>
+    act(async () => {
+      titleInput(view).props.onChange({ target: { value: text } });
+    });
+  const key = (init: Partial<{ metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }> = {}) => ({
+    key: "Enter",
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    nativeEvent: { isComposing: false },
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+    ...init,
+  });
+  const press = (handler: (event: object) => void, event: object) =>
+    act(async () => {
+      handler(event);
+    });
+  const button = (view: ReactTestRenderer, label: string) =>
+    view.root
+      .findAllByType("button")
+      .find(
+        (node) => node.props.children === label || node.props.children?.props?.children === label,
+      )!;
+
+  it("creates once with Enter in a filled title and not in an empty one", async () => {
+    mocks.create.mockResolvedValue({ _tag: "Failure" });
+    const view = await render(sourceOf("c1d2e3f4-0a1b-4c2d-8e3f-405162738495"));
+    await press(titleInput(view).props.onKeyDown, key());
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    await typeTitle(view, "Ship SSO");
+    await press(titleInput(view).props.onKeyDown, key({ shiftKey: true }));
+    expect(mocks.create).not.toHaveBeenCalled();
+    await press(titleInput(view).props.onKeyDown, key());
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.create.mock.calls[0]?.[0].input.title).toBe("Ship SSO");
+  });
+
+  it("creates with Cmd or Ctrl+Enter anywhere in the dialog, not with a bare Enter", async () => {
+    mocks.create.mockResolvedValue({ _tag: "Failure" });
+    const view = await render(sourceOf("d2e3f4a5-1b2c-4d3e-9f40-5162738495a6"));
+    const popup = () => view.root.findByType(mocks.DialogPopup).props.onKeyDown!;
+    await press(popup(), key({ metaKey: true, ctrlKey: true }));
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    await typeTitle(view, "Ship SSO");
+    await press(popup(), key());
+    expect(mocks.create).not.toHaveBeenCalled();
+    await press(popup(), key({ metaKey: true, ctrlKey: true }));
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the shortcut beside Create", async () => {
+    const view = await render(sourceOf("e3f4a5b6-2c3d-4e4f-a051-62738495a6b7"));
+    const hint = view.root.findAll(
+      (node) => typeof node.props.context === "string" && node.props.context.includes("Create"),
+    );
+    expect([hint[0]?.props.children].flat()).toContain(" to create");
+  });
+
+  it("keeps the title and description after Escape and empties them after a create", async () => {
+    const source = sourceOf("f4a5b6c7-3d4e-4f50-b162-738495a6b7c8");
+    const view = await render(source);
+    await typeTitle(view, "Ship SSO");
+    await type(view, "Log in with SSO");
+    await act(async () => {
+      view.root.findByType(mocks.Dialog).props.onOpenChange!(false);
+    });
+    await rerender(view, null);
+    await rerender(view, source);
+    expect(titleInput(view).props.value).toBe("Ship SSO");
+    expect(description(view).props.value).toBe("Log in with SSO");
+
+    const fresh = await render(source);
+    expect(titleInput(fresh).props.value).toBe("Ship SSO");
+    expect(description(fresh).props.value).toBe("Log in with SSO");
+
+    mocks.create.mockResolvedValue({
+      _tag: "Success",
+      value: { ref: { sourceId: source.sourceId, itemId: "x" }, key: "X-1", title: "Ship SSO" },
+    });
+    await act(async () => {
+      button(view, "Create").props.onClick();
+    });
+    await rerender(view, null);
+    await rerender(view, source);
+    expect(titleInput(view).props.value).toBe("");
+    expect(description(view).props.value).toBe("");
+  });
+
+  it("forgets what was typed on Cancel, and keeps nothing for another source", async () => {
+    const source = sourceOf("a5b6c7d8-4e5f-4061-8273-8495a6b7c8d9");
+    const view = await render(source);
+    await typeTitle(view, "Ship SSO");
+    await act(async () => {
+      view.root.findByType(mocks.Dialog).props.onOpenChange!(false);
+    });
+    await rerender(view, null);
+    await rerender(view, plain);
+    expect(titleInput(view).props.value).toBe("");
+
+    await rerender(view, null);
+    await rerender(view, source);
+    expect(titleInput(view).props.value).toBe("Ship SSO");
+    await act(async () => {
+      button(view, "Cancel").props.onClick();
+    });
+    await rerender(view, null);
+    await rerender(view, source);
+    expect(titleInput(view).props.value).toBe("");
   });
 });

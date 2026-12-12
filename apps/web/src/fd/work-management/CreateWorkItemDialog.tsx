@@ -13,7 +13,14 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { XIcon } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { type ComponentType, type ReactNode, useId, useRef, useState } from "react";
+import {
+  type ComponentType,
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -36,7 +43,7 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
-import { randomUUID } from "../../lib/utils";
+import { isMacPlatform, randomUUID } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { type CreateWorkItemAssignee, createWorkItemInput } from "./createWorkItemInput";
@@ -87,6 +94,23 @@ export interface CreateWorkItemDefaults {
     | undefined;
 }
 
+/** What was typed into a dialog closed without Create or Cancel. */
+interface CreateWorkItemDraft {
+  readonly title: string;
+  readonly typedBody: string | null;
+  readonly labels: string;
+  readonly priority: WorkPriority | "none";
+  readonly type: string;
+  readonly fixVersions: ReadonlyArray<string>;
+  readonly estimate: string;
+  readonly assignee: CreateWorkItemAssignee;
+}
+
+/** Drafts per source for the session, so a stray Escape or click outside loses nothing. */
+const drafts = new Map<string, CreateWorkItemDraft>();
+const draftKey = (environmentId: EnvironmentId, source: WorkSource) =>
+  `${environmentId}:${source.sourceId}`;
+
 /** The assignee a new item starts with: the list's Me or person, else the source's default. */
 const defaultAssignee = (
   defaults: CreateWorkItemDefaults | undefined,
@@ -131,19 +155,30 @@ export function CreateWorkItemDialog({
   const setEstimate = useAtomCommand(workCommands.setEstimate);
   const createVersion = useAtomCommand(workCommands.createVersion);
   const features = useWorkSupport().get(environmentId)?.features;
-  const [title, setTitle] = useState("");
+  const mac = typeof navigator !== "undefined" && isMacPlatform(navigator.platform);
+  const startDraft = (): CreateWorkItemDraft =>
+    (source === null ? undefined : drafts.get(draftKey(environmentId, source))) ?? {
+      title: "",
+      typedBody: null,
+      labels: "",
+      priority: "none",
+      type: defaults?.type ?? DEFAULT_TYPE,
+      fixVersions: defaults?.fixVersion === undefined ? [] : [defaults.fixVersion],
+      estimate: "",
+      assignee: defaultAssignee(defaults, source),
+    };
+  const [initial] = useState(startDraft);
+  const [title, setTitle] = useState(initial.title);
   // Null until typed in, so the description shows the source's item template.
-  const [typedBody, setTypedBody] = useState<string | null>(null);
-  const [labels, setLabels] = useState("");
-  const [priority, setPriority] = useState<WorkPriority | "none">("none");
-  const [type, setType] = useState(defaults?.type ?? DEFAULT_TYPE);
-  const [fixVersions, setFixVersions] = useState<ReadonlyArray<string>>(
-    defaults?.fixVersion === undefined ? [] : [defaults.fixVersion],
-  );
+  const [typedBody, setTypedBody] = useState(initial.typedBody);
+  const [labels, setLabels] = useState(initial.labels);
+  const [priority, setPriority] = useState(initial.priority);
+  const [type, setType] = useState(initial.type);
+  const [fixVersions, setFixVersions] = useState(initial.fixVersions);
   // A version the picker is creating in the project, added once it exists.
   const [creatingVersion, setCreatingVersion] = useState<string | null>(null);
-  const [estimate, setEstimateText] = useState("");
-  const [assignee, setAssignee] = useState(() => defaultAssignee(defaults, source));
+  const [estimate, setEstimateText] = useState(initial.estimate);
+  const [assignee, setAssignee] = useState(initial.assignee);
   const [requestId, setRequestId] = useState(() => randomUUID());
   // Which button's create is running, so only that one says so.
   const [pending, setPending] = useState<"create" | "finish" | null>(null);
@@ -154,17 +189,18 @@ export function CreateWorkItemDialog({
   const [formSource, setFormSource] = useState(source);
   if (source !== formSource) {
     setFormSource(source);
-    // A switch to another source keeps a typed description; a fresh open starts from the template.
-    if (formSource === null) setTypedBody(null);
     if (source !== null) {
-      setTitle("");
-      setLabels("");
-      setPriority("none");
-      setType(defaults?.type ?? DEFAULT_TYPE);
-      setFixVersions(defaults?.fixVersion === undefined ? [] : [defaults.fixVersion]);
+      const next = startDraft();
+      // A switch to another source keeps a typed description; an open starts from its draft.
+      if (formSource === null) setTypedBody(next.typedBody);
+      setTitle(next.title);
+      setLabels(next.labels);
+      setPriority(next.priority);
+      setType(next.type);
+      setFixVersions(next.fixVersions);
       setCreatingVersion(null);
-      setEstimateText("");
-      setAssignee(defaultAssignee(defaults, source));
+      setEstimateText(next.estimate);
+      setAssignee(next.assignee);
       setError(null);
       setRequestId(randomUUID());
     }
@@ -294,6 +330,7 @@ export function CreateWorkItemDialog({
       return;
     }
     const requestedVersions = canVersion ? fixVersions : [];
+    drafts.delete(draftKey(environmentId, source));
     onOpenChange(false);
     // Listed with the versions being written, so a list filtered by one of them keeps showing it.
     onCreated(
@@ -308,15 +345,44 @@ export function CreateWorkItemDialog({
     await finish?.afterCreate?.(item);
   };
   const blocked = pending !== null || creatingVersion !== null || title.trim().length === 0;
+  /** Cancel forgets what was typed; any other close keeps it for the next open of this source. */
+  const close = (keep: boolean) => {
+    if (source !== null) {
+      const key = draftKey(environmentId, source);
+      const typed = title !== "" || typedBody !== null || labels !== "" || estimate !== "";
+      if (keep && typed) {
+        drafts.set(key, {
+          title,
+          typedBody,
+          labels,
+          priority,
+          type,
+          fixVersions,
+          estimate,
+          assignee,
+        });
+      } else drafts.delete(key);
+    }
+    onOpenChange(false);
+  };
+  /** Cmd+Enter (Ctrl+Enter off Mac) anywhere creates the item; `plain` takes a bare Enter too. */
+  const createOnEnter = (plain: boolean) => (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    const bare = !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey;
+    if (!(mac ? event.metaKey : event.ctrlKey) && !(plain && bare)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!blocked) void submit(null);
+  };
   const creatingLabel = gt`Creating…`;
   const footer = (finish: CreateWorkItemFinish | null) => (
     <DialogFooter>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={pending !== null}
-        onClick={() => onOpenChange(false)}
-      >
+      <span className="hidden self-center text-muted-foreground text-xs sm:me-auto sm:inline">
+        <T context="keyboard shortcut hint beside the Create button of a new work item">
+          <Var>{mac ? "⌘ Enter" : "Ctrl Enter"}</Var> to create
+        </T>
+      </span>
+      <Button size="sm" variant="outline" disabled={pending !== null} onClick={() => close(false)}>
         <T>Cancel</T>
       </Button>
       <Button
@@ -340,9 +406,13 @@ export function CreateWorkItemDialog({
   return (
     <Dialog
       open={source !== null}
-      onOpenChange={(next) => (pending !== null ? undefined : onOpenChange(next))}
+      onOpenChange={(next) => {
+        if (pending !== null) return;
+        if (next) onOpenChange(true);
+        else close(true);
+      }}
     >
-      <DialogPopup className="max-w-lg">
+      <DialogPopup className="max-w-lg" onKeyDown={createOnEnter(false)}>
         <DialogHeader>
           <DialogTitle>
             <T>New work item</T>
@@ -363,6 +433,7 @@ export function CreateWorkItemDialog({
                 id={`${fieldId}-title`}
                 value={title}
                 autoFocus
+                onKeyDown={createOnEnter(true)}
                 onChange={(event) => setTitle(event.target.value)}
               />
             </div>

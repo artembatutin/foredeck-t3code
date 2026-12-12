@@ -23480,6 +23480,13 @@
   "fa6d441c0f93f084": ["Retirer la version corrective ", ["version"]],
   "08913452bb275c1b": "Libellés",
   "d9d84136c957def9": "Séparés par des virgules",
+  "84b9d13a2c2e73a6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pour créer"
+  ],
   "700b83e0de90853f": "Nouvel élément de Travail",
   "a2bdbaac4b12ba4e": [
     "Dans ",

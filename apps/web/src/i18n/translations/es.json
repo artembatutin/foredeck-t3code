@@ -23367,6 +23367,13 @@
   "fa6d441c0f93f084": ["Quitar la versión de corrección ", ["version"]],
   "08913452bb275c1b": "Etiquetas",
   "d9d84136c957def9": "Separadas por comas",
+  "84b9d13a2c2e73a6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " para crear"
+  ],
   "700b83e0de90853f": "Nuevo elemento de trabajo",
   "a2bdbaac4b12ba4e": [
     "En ",

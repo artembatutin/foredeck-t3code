@@ -23019,6 +23019,13 @@
   "fa6d441c0f93f084": ["Remove fix version ", ["version"]],
   "08913452bb275c1b": "Labels",
   "d9d84136c957def9": "Comma-separated",
+  "84b9d13a2c2e73a6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to create"
+  ],
   "700b83e0de90853f": "New work item",
   "a2bdbaac4b12ba4e": [
     "In ",
