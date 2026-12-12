@@ -23223,35 +23223,67 @@
     " too. This cannot be undone."
   ],
   "2b9ad43b118cf566": "Delete",
-  "5abeb49415b9ce67": "Find a status, type or version…",
-  "78b450fd04e67525": "Find a status or type…",
-  "3246c8e35dad299a": "Find a status or version…",
-  "bee89744fdca1f3f": "Find a type or version…",
-  "f779e6ba458d3fcf": "Find a status…",
+  "6182834e8e56266f": "Find an assignee…",
+  "8fd789dbe3c5fc20": "Find a person…",
   "7b210f09c66df950": "Find a type…",
+  "f779e6ba458d3fcf": "Find a status…",
   "eee82151bf6416b2": "Find a version…",
-  "ef610c9b2fe578ba": "Find a label…",
+  "48bac3d954ab268d": "Add a label…",
+  "56378d6e799b7226": "Find a filter…",
+  "11f36e8394d22b8a": "Back to filters",
   "4cf51b277703300c": "Find a filter",
   "c6b09c0391941c14": ["Nothing matches “", ["query"], "”"],
   "8b5eb182f844148b": "Type",
   "28406b260dd27b2b": "Status",
-  "3bfe91141ef51f46": ["All statuses (", ["count"], ")"],
   "29e7930e8c30a0e0": "Fix version",
   "88e0ecb9c41a9081": ["Released (", ["count"], ")"],
-  "5f6e88f64d12d182": "Find a person",
-  "e540b0f0eb39a298": "Filter by labels",
-  "c58e1d905061509b": "Add another label",
-  "2ed828f101ee52bf": "Filter by label",
-  "187f4938f1626b5b": "Assignee: Me",
-  "6d89389bb7adc827": "Assignee: Unassigned",
-  "d624dcbaadf15e3f": ["Assignee: ", ["person"]],
-  "dd09b639446b18e3": ["Type: ", ["type"]],
-  "95fc595274fe6740": ["Status: ", ["status"]],
-  "5ab2bec4a49c1b32": ["Fix version: ", ["version"]],
-  "d2a2d2df9577a60e": ["Label: ", ["label"]],
+  "e4ea9d48141e3c4d": ["Add “", ["label"], "”"],
+  "c0b7b015b5eabe29": ["Label: ", ["value"]],
+  "2e388bd6c8a6e169": [["field"], ": ", ["value"]],
   "c4ae99ea865868c5": "Applied filters",
   "c298f16f40f8eff0": ["Remove filter ", ["filter"]],
+  "06112259dacac7e6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " type"],
+        "other": [["count"], " types"]
+      }
+    ]
+  ],
+  "bf2714a9ea6a81c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " status"],
+        "other": [["count"], " statuses"]
+      }
+    ]
+  ],
+  "760a34f922f7aea0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " version"],
+        "other": [["count"], " versions"]
+      }
+    ]
+  ],
+  "2b234896c0ffea22": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " label"],
+        "other": [["count"], " labels"]
+      }
+    ]
+  ],
   "09e409a914e00842": "Filter",
+  "14b95792bdfde9ed": "Type a label and press Enter to filter by it.",
   "fd5eddd00ef5ee0c": [["key"], ": fix version ", ["version"], " removed"],
   "fb65d7ca5bae35af": ["Undone. ", ["key"], " has fix version ", ["version"], " again"],
   "15261b8971f453d4": "None",
@@ -23385,6 +23417,7 @@
   "f839f261fea78a65": "Low",
   "50c8d16fe223e3a2": "No priority",
   "f986111a10bb401e": ["Priority: ", ["priority"]],
+  "5f6e88f64d12d182": "Find a person",
   "423f1bdfd13190db": ["Assign to ", ["person"]],
   "7cc0cd9b89a2ce75": "Blocked by",
   "3fc41083c16ce00e": "Item id",

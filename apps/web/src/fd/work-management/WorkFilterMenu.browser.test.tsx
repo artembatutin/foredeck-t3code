@@ -5,7 +5,6 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 
-const workflowStatuses = ["Backlog", "In Progress", "In Review", "Done", "Won't Do"];
 const versionList = [
   { id: "v1", name: "2024.1", released: true, archived: false, releaseDate: null },
   { id: "v2", name: "2025.6", released: false, archived: false, releaseDate: null },
@@ -14,21 +13,29 @@ const versionList = [
   { id: "v5", name: "2023.9", released: true, archived: false, releaseDate: "2023-09-01" },
   { id: "v6", name: "2025.12", released: false, archived: false, releaseDate: "2027-01-10" },
 ];
+const peopleList = [
+  { id: "acc-ada", label: "Ada Lovelace" },
+  { id: "acc-alan", label: "Alan Turing" },
+];
 vi.mock("./state", () => ({
   workEnvironment: {
     types: () => null,
     versions: () => "versions",
-    workflows: () => "workflows",
+    people: ({ input }: { input: { query: string } }) => `people:${input.query}`,
   },
-}));
-vi.mock("@effect/atom-react", () => ({
-  useAtomValue: () => ({
-    statuses: new Map([["source", workflowStatuses.map((name) => ({ id: name, name }))]]),
-  }),
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (query: unknown) => ({
-    data: query === "versions" ? { versions: versionList } : null,
+    data:
+      query === "versions"
+        ? { versions: versionList }
+        : typeof query === "string" && query.startsWith("people:")
+          ? {
+              people: peopleList.filter((person) =>
+                person.label.toLowerCase().includes(query.slice("people:".length).toLowerCase()),
+              ),
+            }
+          : null,
     error: null,
     refresh: () => undefined,
   }),
@@ -37,7 +44,13 @@ vi.mock("../../state/query", () => ({
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
-import { type WorkFilterOffers, WorkFilterMenu, type WorkListFilters } from "./WorkFilterMenu";
+import {
+  type WorkFilterMenuView,
+  type WorkFilterOffers,
+  WorkFilterChips,
+  WorkFilterMenu,
+  type WorkListFilters,
+} from "./WorkFilterMenu";
 
 const appStyles = () => {
   const style = document.createElement("style");
@@ -46,7 +59,37 @@ const appStyles = () => {
   return { [Symbol.dispose]: () => style.remove() };
 };
 
-// Enough types that the menu scrolls.
+/** The menu and its chips as the Work page wires them: both share the filters and the open level. */
+function Harness({
+  initial,
+  offers,
+  onChange,
+}: {
+  initial: WorkListFilters;
+  offers: WorkFilterOffers;
+  onChange?: (next: WorkListFilters) => void;
+}) {
+  const [filters, setFilters] = useState(initial);
+  const [view, setView] = useState<WorkFilterMenuView>(null);
+  const change = (next: WorkListFilters) => {
+    onChange?.(next);
+    setFilters(next);
+  };
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <WorkFilterMenu
+        filters={filters}
+        offers={offers}
+        onChange={change}
+        view={view}
+        onViewChange={setView}
+      />
+      <WorkFilterChips filters={filters} onChange={change} onOpen={(field) => setView({ field })} />
+    </div>
+  );
+}
+
+// Enough types that the Type field scrolls.
 const typeNames = Array.from(
   { length: 30 },
   (_, index) => `Type ${String(index).padStart(2, "0")}`,
@@ -66,22 +109,252 @@ const offers = (overrides: Partial<WorkFilterOffers>): WorkFilterOffers => ({
   typeSources: null,
   counts: null,
   listedStatuses: null,
-  statuses: null,
+  statuses: false,
   versions: null,
   ...overrides,
 });
 
-it("keeps the Type section and the scroll position while the list reloads", async () => {
+const environmentId = "env-a" as EnvironmentId;
+const sourceIds = ["source" as WorkSourceId];
+const jiraOffers = offers({
+  types: ["Bug", "Story"],
+  people: { environmentId, sourceId: sourceIds[0]! },
+  listedStatuses: ["In Review", "Backlog", "In Progress"],
+  statuses: true,
+  versions: { environmentId, sourceIds },
+});
+const noFilters: WorkListFilters = { ...filters, types: [] };
+const findField = () => page.getByRole("textbox", { name: "Find a filter" });
+const openMenu = () => userEvent.click(page.getByRole("button", { name: "Filter", exact: true }));
+const fieldRow = (name: string) =>
+  document.querySelector<HTMLButtonElement>(`[data-filter-field="${name}"]`);
+const fieldRows = () =>
+  [...document.querySelectorAll<HTMLElement>("[data-filter-field]")].map((row) => row.textContent);
+const valueRows = () =>
+  [...document.querySelectorAll<HTMLElement>("button[aria-pressed]")].map((row) => row.textContent);
+const openField = async (name: string) => {
+  await openMenu();
+  await expect.poll(() => fieldRow(name)).not.toBeNull();
+  await userEvent.click(fieldRow(name)!);
+};
+
+it("opens on one row per offered field, each with what is applied to it, and no values", async () => {
+  await using _screen = await render(
+    <Harness
+      initial={{ ...noFilters, assignee: { kind: "me" }, statusNames: ["Backlog", "In Review"] }}
+      offers={jiraOffers}
+    />,
+  );
+  await openMenu();
+  await expect.element(findField()).toBeVisible();
+  expect(fieldRows()).toEqual([
+    "Assignee Me",
+    "Type",
+    "Status 2 statuses",
+    "Fix version",
+    "Labels",
+  ]);
+  expect(valueRows()).toEqual([]);
+  expect(page.getByRole("textbox").elements()).toHaveLength(1);
+});
+
+it("offers only the fields the shown sources filter by", async () => {
+  await using _screen = await render(
+    <Harness initial={noFilters} offers={offers({ types: null, assignee: false })} />,
+  );
+  await openMenu();
+  await expect.element(findField()).toBeVisible();
+  expect(fieldRows()).toEqual(["Assignee", "Labels"]);
+});
+
+it("finds a person at the first level under Assignee, and choosing them applies the filter", async () => {
+  const onChange = vi.fn();
+  await using _screen = await render(
+    <Harness initial={noFilters} offers={jiraOffers} onChange={onChange} />,
+  );
+  await openMenu();
+  await userEvent.fill(findField(), "ada");
+  const assignee = page.getByRole("region", { name: "Assignee" });
+  await expect.element(assignee.getByRole("button", { name: "Ada Lovelace" })).toBeVisible();
+  expect(assignee.getByRole("button", { name: "Alan Turing" }).elements()).toHaveLength(0);
+  expect(fieldRows()).toEqual([]);
+  await userEvent.click(assignee.getByRole("button", { name: "Ada Lovelace" }));
+  expect(onChange).toHaveBeenLastCalledWith({
+    ...noFilters,
+    assignee: { kind: "person", id: "acc-ada", label: "Ada Lovelace" },
+  });
+  await expect
+    .element(page.getByRole("button", { name: "Assignee: Ada Lovelace", exact: true }))
+    .toBeVisible();
+  // The menu stays open on the choice.
+  await expect.element(findField()).toBeVisible();
+});
+
+it("searches people inside Assignee with the one find field, the applied one first", async () => {
+  const onChange = vi.fn();
+  await using _screen = await render(
+    <Harness
+      initial={{ ...noFilters, assignee: { kind: "unassigned" } }}
+      offers={jiraOffers}
+      onChange={onChange}
+    />,
+  );
+  await openField("assignee");
+  await expect.element(findField()).toHaveAttribute("placeholder", "Find a person…");
+  await expect.element(page.getByRole("button", { name: "Unassigned" })).toBeVisible();
+  expect(valueRows()).toEqual(["Unassigned", "Me"]);
+  await userEvent.fill(findField(), "tur");
+  await expect.element(page.getByRole("button", { name: "Alan Turing" })).toBeVisible();
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith({
+    ...noFilters,
+    assignee: { kind: "person", id: "acc-alan", label: "Alan Turing" },
+  });
+});
+
+it("opens the menu on Status from its chip, with the applied statuses first", async () => {
+  await using _screen = await render(
+    <Harness
+      initial={{ ...noFilters, statusNames: ["In Progress", "Done"] }}
+      offers={{
+        ...jiraOffers,
+        counts: {
+          types: new Map(),
+          statuses: new Map([
+            ["In Review", 2],
+            ["Backlog", 1],
+            ["In Progress", 3],
+          ]),
+        },
+      }}
+    />,
+  );
+  const chip = page.getByRole("button", { name: "Status: 2 statuses", exact: true });
+  await userEvent.click(chip);
+  await expect.element(page.getByRole("heading", { name: "Status" })).toBeVisible();
+  await expect.element(findField()).toHaveFocus();
+  expect(fieldRows()).toEqual([]);
+  const status = page.getByRole("region", { name: "Status" });
+  expect(
+    status
+      .getByRole("button")
+      .elements()
+      .map((row) => [row.firstElementChild?.textContent, row.getAttribute("aria-pressed")]),
+  ).toEqual([
+    ["In Progress", "true"],
+    ["Done", "true"],
+    ["Backlog", "false"],
+    ["In Review", "false"],
+  ]);
+  // Only the Status field is shown: nothing of the other fields.
+  expect(page.getByRole("region", { name: "Type" }).elements()).toHaveLength(0);
+});
+
+it("offers no status that no listed item has, and keeps one once seen", async () => {
+  await using screen = await render(<Harness initial={noFilters} offers={jiraOffers} />);
+  await openField("status");
+  await expect.element(page.getByRole("button", { name: "Backlog" })).toBeVisible();
+  expect(valueRows()).toEqual(["Backlog", "In Progress", "In Review"]);
+  expect(page.getByRole("button", { name: /All statuses/ }).elements()).toHaveLength(0);
+
+  // Narrowed by another filter, the list carries one status: those seen before stay offered.
+  await screen.rerender(
+    <Harness initial={noFilters} offers={{ ...jiraOffers, listedStatuses: ["Done"] }} />,
+  );
+  await expect.element(page.getByRole("button", { name: "Done" })).toBeVisible();
+  expect(valueRows()).toEqual(["Backlog", "Done", "In Progress", "In Review"]);
+});
+
+it("removes a field's whole filter from its chip's ×", async () => {
+  const onChange = vi.fn();
+  await using _screen = await render(
+    <Harness
+      initial={{ ...noFilters, types: ["Bug", "Story"], labels: ["auth"] }}
+      offers={jiraOffers}
+      onChange={onChange}
+    />,
+  );
+  await userEvent.click(page.getByRole("button", { name: "Remove filter Type: 2 types" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, labels: ["auth"] });
+  await expect
+    .element(page.getByRole("button", { name: "Label: auth", exact: true }))
+    .toBeVisible();
+});
+
+it("goes back to the fields on Escape inside a field, then closes on the next", async () => {
+  // The page goes back on an Escape no control consumed; none of these may reach it.
+  const reachedPage: Array<KeyboardEvent> = [];
+  const onPageKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && !event.defaultPrevented) reachedPage.push(event);
+  };
+  window.addEventListener("keydown", onPageKey);
+  using _listener = { [Symbol.dispose]: () => window.removeEventListener("keydown", onPageKey) };
+  await using _screen = await render(<Harness initial={noFilters} offers={jiraOffers} />);
+  await openField("version");
+  await expect.element(page.getByRole("button", { name: "2025.6" })).toBeVisible();
+  await expect.element(findField()).toHaveFocus();
+  await userEvent.fill(findField(), "2025");
+  // The first Escape clears the text, the next goes back a level.
+  await userEvent.keyboard("{Escape}");
+  await expect.element(findField()).toHaveValue("");
+  await expect.element(page.getByRole("button", { name: "2025.6" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .poll(() => fieldRows())
+    .toEqual(["Assignee", "Type", "Status", "Fix version", "Labels"]);
+  expect(valueRows()).toEqual([]);
+  await expect.element(findField()).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(findField()).not.toBeInTheDocument();
+  expect(reachedPage).toHaveLength(0);
+});
+
+it("goes back to the fields with Back", async () => {
+  await using _screen = await render(<Harness initial={noFilters} offers={jiraOffers} />);
+  await openField("type");
+  await expect.element(page.getByRole("button", { name: "Bug" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Back to filters" }));
+  await expect.poll(() => fieldRows()).toHaveLength(5);
+  expect(valueRows()).toEqual([]);
+});
+
+it("opens a field from the keyboard at the first level", async () => {
+  await using _screen = await render(<Harness initial={noFilters} offers={jiraOffers} />);
+  await openMenu();
+  await expect.element(findField()).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+  await expect.element(page.getByRole("heading", { name: "Type" })).toBeVisible();
+  expect(valueRows()).toEqual(["Bug", "Story"]);
+});
+
+it("adds a typed label inside Labels on Enter and lists it to remove", async () => {
+  const onChange = vi.fn();
+  await using _screen = await render(
+    <Harness initial={noFilters} offers={jiraOffers} onChange={onChange} />,
+  );
+  await openField("labels");
+  await userEvent.fill(findField(), "auth");
+  await userEvent.keyboard("{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, labels: ["auth"] });
+  await expect.element(findField()).toHaveValue("");
+  await expect
+    .element(page.getByRole("button", { name: "auth" }))
+    .toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(page.getByRole("button", { name: "auth" }));
+  expect(onChange).toHaveBeenLastCalledWith(noFilters);
+});
+
+it("keeps the Type field and the scroll position while the list reloads", async () => {
   using _styles = appStyles();
   const loaded = offers({
     counts: { types: new Map([["Type 29", 2]]), statuses: new Map() },
   });
-  await using screen = await render(
-    <WorkFilterMenu filters={filters} offers={loaded} onChange={() => undefined} />,
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await using screen = await render(<Harness initial={filters} offers={loaded} />);
+  await openField("type");
   const typeSection = page.getByRole("region", { name: "Type" });
   await expect.element(typeSection).toBeVisible();
+  // The applied type leads.
+  expect(valueRows()[0]).toBe("Type 292");
   const scroller = typeSection.element().parentElement!;
   expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
   scroller.scrollTop = scroller.scrollHeight;
@@ -89,13 +362,7 @@ it("keeps the Type section and the scroll position while the list reloads", asyn
   expect(scrolled).toBeGreaterThan(0);
 
   // Reloading, the list has no items yet: only the applied type is known from it.
-  await screen.rerender(
-    <WorkFilterMenu
-      filters={filters}
-      offers={offers({ types: ["Type 29"] })}
-      onChange={() => undefined}
-    />,
-  );
+  await screen.rerender(<Harness initial={filters} offers={offers({ types: ["Type 29"] })} />);
   await expect.element(typeSection).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Type 00" })).toBeInTheDocument();
   expect(typeSection.element().parentElement).toBe(scroller);
@@ -116,13 +383,11 @@ const settledPopup = async () => {
   return popup;
 };
 
-it("lets the list grow to the window's height, with no fixed cap", async () => {
+it("lets a field's values grow to the window's height, with no fixed cap", async () => {
   using _styles = appStyles();
   await using _window = await windowSize(1280, 1400);
-  await using screen = await render(
-    <WorkFilterMenu filters={filters} offers={offers({})} onChange={() => undefined} />,
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await using _screen = await render(<Harness initial={filters} offers={offers({})} />);
+  await openField("type");
   const typeSection = page.getByRole("region", { name: "Type" });
   await expect.element(typeSection).toBeVisible();
   await settledPopup();
@@ -138,46 +403,32 @@ it("lets the list grow to the window's height, with no fixed cap", async () => {
 it("opens beside the button, leaving the rows under the toolbar in view", async () => {
   using _styles = appStyles();
   await using _window = await windowSize(1280, 900);
-  await using screen = await render(
+  await using _screen = await render(
     <div className="flex w-[1000px] justify-end pt-16">
-      <WorkFilterMenu
-        filters={filters}
-        offers={offers({ types: typeNames.slice(0, 5) })}
-        onChange={() => undefined}
-      />
+      <Harness initial={filters} offers={offers({ types: typeNames.slice(0, 5) })} />
     </div>,
   );
-  const trigger = screen.getByRole("button", { name: "Filter" });
-  await userEvent.click(trigger);
-  await expect.element(page.getByRole("region", { name: "Type" })).toBeVisible();
+  const trigger = page.getByRole("button", { name: "Filter", exact: true });
+  await openMenu();
+  await expect.element(findField()).toBeVisible();
   const popup = (await settledPopup()).getBoundingClientRect();
   const button = trigger.element().getBoundingClientRect();
   expect(popup.right).toBeLessThanOrEqual(button.left);
   expect(Math.abs(popup.top - button.top)).toBeLessThanOrEqual(1);
 });
 
-const environmentId = "env-a" as EnvironmentId;
-const sourceIds = ["source" as WorkSourceId];
-const jiraOffers = offers({
-  types: [],
-  listedStatuses: ["In Review"],
-  statuses: { environmentId, sourceIds, supported: true },
-  versions: { environmentId, sourceIds },
-});
-const noFilters: WorkListFilters = { ...filters, types: [] };
-const findField = () => page.getByRole("textbox", { name: "Find a filter" });
-
-it("narrows the menu to the version typed, with no status rows", async () => {
+it("finds a version at the first level, grouped under its field, and Enter picks it", async () => {
   const onChange = vi.fn();
-  await using screen = await render(
-    <WorkFilterMenu filters={noFilters} offers={jiraOffers} onChange={onChange} />,
+  await using _screen = await render(
+    <Harness initial={noFilters} offers={jiraOffers} onChange={onChange} />,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await openMenu();
   await userEvent.fill(findField(), "7-ho");
-  await expect.element(page.getByRole("button", { name: "2025.7-hotfix" })).toBeVisible();
+  const versions = page.getByRole("region", { name: "Fix version" });
+  await expect.element(versions.getByRole("button", { name: "2025.7-hotfix" })).toBeVisible();
+  await expect.element(versions.getByRole("heading", { name: "Fix version" })).toBeVisible();
   expect(page.getByRole("region", { name: "Status" }).elements()).toHaveLength(0);
   expect(page.getByRole("region", { name: "Assignee" }).elements()).toHaveLength(0);
-  expect(page.getByRole("region", { name: "Labels" }).elements()).toHaveLength(0);
   expect(page.getByRole("button", { name: "2025.6" }).elements()).toHaveLength(0);
 
   // A released version is found without opening its fold, and Enter picks the first row.
@@ -188,14 +439,13 @@ it("narrows the menu to the version typed, with no status rows", async () => {
 });
 
 it("lists selected versions first, then dated ones with their date, then undated, released folded", async () => {
-  await using screen = await render(
-    <WorkFilterMenu
-      filters={{ ...noFilters, fixVersions: ["2025.7-hotfix", "2024.1"] }}
+  await using _screen = await render(
+    <Harness
+      initial={{ ...noFilters, fixVersions: ["2025.7-hotfix", "2024.1"] }}
       offers={jiraOffers}
-      onChange={() => undefined}
     />,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await userEvent.click(page.getByRole("button", { name: "Fix version: 2 versions", exact: true }));
   const section = page.getByRole("region", { name: "Fix version" });
   await expect.element(section.getByRole("button", { name: "2025.6" })).toBeVisible();
   const rows = section.getByRole("button").elements();
@@ -209,135 +459,37 @@ it("lists selected versions first, then dated ones with their date, then undated
   ]);
   expect(section.getByRole("button", { name: "2023.9 2023-09-01" }).elements()).toHaveLength(0);
 
-  // Finding reaches a folded released version.
+  // Finding inside the field reaches a folded released version.
   await userEvent.fill(findField(), "2023");
   await expect.element(section.getByRole("button", { name: "2023.9 2023-09-01" })).toBeVisible();
 });
 
-it("picks the row the arrow keys reach from the find field", async () => {
-  const onChange = vi.fn();
-  await using screen = await render(
-    <WorkFilterMenu filters={noFilters} offers={jiraOffers} onChange={onChange} />,
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
-  await userEvent.fill(findField(), "in ");
-  await expect.element(page.getByRole("button", { name: "In Review" })).toBeVisible();
-  // In Review is listed first, as the result carries it; In Progress follows.
-  await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Progress"] });
-  await expect.element(findField()).toHaveFocus();
-});
-
 it("moves and picks from the highlighted row after a pick reorders the list", async () => {
   const onChange = vi.fn();
-  function Stateful() {
-    const [current, setCurrent] = useState(noFilters);
-    return (
-      <WorkFilterMenu
-        filters={current}
-        offers={jiraOffers}
-        onChange={(next) => {
-          onChange(next);
-          setCurrent(next);
-        }}
-      />
-    );
-  }
-  await using screen = await render(<Stateful />);
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await using _screen = await render(
+    <Harness initial={noFilters} offers={jiraOffers} onChange={onChange} />,
+  );
+  await openField("status");
   await userEvent.fill(findField(), "in");
   await expect.element(page.getByRole("button", { name: "In Review" })).toBeVisible();
   await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Progress"] });
-  // Applied, In Progress moves above In Review and stays the highlighted row.
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Review"] });
+  // Applied, In Review moves above In Progress and stays the highlighted row.
   await expect
-    .element(page.getByRole("button", { name: "In Progress" }))
+    .element(page.getByRole("button", { name: "In Review" }))
     .toHaveAttribute("aria-pressed", "true");
-  const status = page.getByRole("region", { name: "Status" });
-  expect(
-    status
-      .getByRole("button")
-      .elements()
-      .map((row) => row.textContent),
-  ).toEqual(["In Progress", "In Review"]);
-  expect(page.getByRole("button", { name: "In Progress" }).element()).toHaveAttribute(
-    "data-active",
-  );
+  expect(valueRows()).toEqual(["In Review", "In Progress"]);
+  expect(page.getByRole("button", { name: "In Review" }).element()).toHaveAttribute("data-active");
   await userEvent.keyboard("{Enter}");
   expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: [] });
   await userEvent.keyboard("{ArrowDown}{Enter}");
-  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Review"] });
-});
-
-it("folds the statuses the result does not carry under All statuses", async () => {
-  await using screen = await render(
-    <WorkFilterMenu
-      filters={{ ...noFilters, statusNames: ["Done"] }}
-      offers={jiraOffers}
-      onChange={() => undefined}
-    />,
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
-  const status = page.getByRole("region", { name: "Status" });
-  await expect.element(status.getByRole("button", { name: "In Review" })).toBeVisible();
-  await expect.element(status.getByRole("button", { name: "Done" })).toBeVisible();
-  expect(status.getByRole("button", { name: "Backlog" }).elements()).toHaveLength(0);
-  expect(status.getByRole("button", { name: "In Progress" }).elements()).toHaveLength(0);
-  const fold = status.getByRole("button", { name: "All statuses (3)" });
-  await expect.element(fold).toHaveAttribute("aria-expanded", "false");
-  await userEvent.click(fold);
-  await expect.element(status.getByRole("button", { name: "Backlog" })).toBeVisible();
-  await expect.element(status.getByRole("button", { name: "Won't Do" })).toBeVisible();
-});
-
-it("clears the find field on Escape and keeps the menu open, then closes on the next", async () => {
-  // The page goes back on an Escape no control consumed; neither of these may reach it.
-  const reachedPage: Array<KeyboardEvent> = [];
-  const onPageKey = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && !event.defaultPrevented) reachedPage.push(event);
-  };
-  window.addEventListener("keydown", onPageKey);
-  using _listener = { [Symbol.dispose]: () => window.removeEventListener("keydown", onPageKey) };
-  await using screen = await render(
-    <WorkFilterMenu filters={noFilters} offers={jiraOffers} onChange={() => undefined} />,
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
-  await userEvent.fill(findField(), "2025");
-  await userEvent.keyboard("{Escape}");
-  await expect.element(findField()).toHaveValue("");
-  await expect.element(findField()).toBeVisible();
-  await expect.element(page.getByRole("region", { name: "Status" })).toBeVisible();
-  await userEvent.keyboard("{Escape}");
-  await expect.element(findField()).not.toBeInTheDocument();
-  expect(reachedPage).toHaveLength(0);
-});
-
-it("names only the sections the menu has in the find field", async () => {
-  const markdownOffers = offers({ types: null });
-  await using screen = await render(
-    <WorkFilterMenu filters={noFilters} offers={markdownOffers} onChange={() => undefined} />,
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
-  await expect.element(findField()).toHaveAttribute("placeholder", "Find a label…");
-
-  await screen.rerender(
-    <WorkFilterMenu
-      filters={noFilters}
-      offers={{ ...jiraOffers, types: ["Bug"] }}
-      onChange={() => undefined}
-    />,
-  );
-  await expect
-    .element(findField())
-    .toHaveAttribute("placeholder", "Find a status, type or version…");
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Progress"] });
 });
 
 it("says nothing matches the typed text, and Escape clears it", async () => {
   using _styles = appStyles();
-  await using screen = await render(
-    <WorkFilterMenu filters={noFilters} offers={jiraOffers} onChange={() => undefined} />,
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await using _screen = await render(<Harness initial={noFilters} offers={jiraOffers} />);
+  await openMenu();
   const empty = page.getByText("Nothing matches “zzqx”");
 
   await userEvent.fill(findField(), "2025");
@@ -361,4 +513,5 @@ it("says nothing matches the typed text, and Escape clears it", async () => {
   await userEvent.keyboard("{Escape}");
   await expect.element(findField()).toHaveValue("");
   await expect.element(empty).not.toBeInTheDocument();
+  await expect.poll(() => fieldRows()).toHaveLength(5);
 });
