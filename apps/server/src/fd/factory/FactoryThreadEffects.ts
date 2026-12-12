@@ -74,6 +74,7 @@ import {
   readReviewEvidence,
   reviewBasis,
 } from "./FactoryReview.ts";
+import type { FactoryBaseConflict } from "./git/baseConflict.ts";
 import { FactoryBranchStartError, readBranchCreation } from "./git/branchStart.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import { resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
@@ -102,6 +103,7 @@ import {
 import { childItemFingerprint } from "./plan/childItem.ts";
 import { readStageUsage } from "./stageUsage.ts";
 import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
+import { renderConflictPrompt } from "./prompts/conflict.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./prompts/fixReview.ts";
 import { renderFixVerifyPrompt } from "./prompts/fixVerify.ts";
@@ -414,6 +416,18 @@ export class FactoryThreadEffects extends Context.Service<
       effect: Extract<FactoryEffect, { readonly type: "send_review_follow_up_turn" }>,
     ) => Effect.Effect<{ readonly runId: RunId }, FactoryThreadEffectFailure>;
     /**
+     * Sends a conflict round on the thread the pull request is linked to, asking it to merge the
+     * fetched base tip and resolve `base.files`, and reports its run with that tip as the baseline.
+     */
+    readonly sendConflictTurn: (
+      delivery: StoredFactoryDelivery,
+      effect: Extract<FactoryEffect, { readonly type: "send_conflict_turn" }>,
+      base: FactoryBaseConflict,
+    ) => Effect.Effect<
+      { readonly runId: RunId; readonly baseline: string },
+      FactoryThreadEffectFailure
+    >;
+    /**
      * Whether a reviewed delivery may run `effect` as everything stands now, asked by the worker
      * right before running it. A review is a ceiling, never a grant: any drift from what was
      * reviewed (target, pipeline, mode, provider offer, model or option) refuses. Nothing to judge
@@ -665,6 +679,7 @@ const TURN_ROLES = {
   replan: "planner",
   "review-retry": "reviewer",
   "review-follow-up": "reviewer",
+  "merge-conflict": "author",
 } as const satisfies Record<string, FactoryRole>;
 
 /** Factory reads its delivery's item and writes nothing to Work under this actor. */
@@ -3115,6 +3130,29 @@ const make = Effect.gen(function* () {
       const selection = yield* turnSelection(delivery, "author", effect.threadId, effect.round);
       return yield* sendTurn(delivery, effect, effect.kind, text, selection);
     }),
+    sendConflictTurn: Effect.fn("FactoryThreadEffects.sendConflictTurn")(
+      function* (delivery, effect, base) {
+        const { state, projectId } = delivery;
+        const project = Option.getOrUndefined(yield* projects.get(projectId));
+        if (project === undefined) return yield* new FactoryProjectMissingError({ projectId });
+        const verifyCommand =
+          state.reviewedExecution !== undefined
+            ? state.reviewedExecution.verifyCommand
+            : yield* verifyCommandIn(
+                (yield* factorySettings.get(projectId)).verifyCommand,
+                project.workspaceRoot,
+              );
+        const text = renderConflictPrompt({
+          branch: state.branch,
+          baseBranch: base.branch,
+          baseSha: base.sha,
+          files: base.files,
+          verifyCommand: verifyCommand === null ? null : commandLine({ command: verifyCommand }),
+        });
+        const { runId } = yield* sendTurn(delivery, effect, "merge-conflict", text);
+        return { runId, baseline: base.sha };
+      },
+    ),
     sendReviewFollowUpTurn: Effect.fn("FactoryThreadEffects.sendReviewFollowUpTurn")(
       function* (delivery, effect) {
         const text = yield* followUpText(delivery);

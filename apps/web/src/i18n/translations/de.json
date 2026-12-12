@@ -5390,6 +5390,7 @@
   "c7250921952f5239": "Fortsetzen bittet den Planer erneut um einen Plan; brich sie ab, wenn das Element keine Arbeit braucht.",
   "6b1ab8f23fbd5e89": "Committe oder verwirf alles Nicht-Committete im Worktree. Fortsetzen beginnt dann erneut mit der Verifizierung, es sei denn, der Branch enthält wieder den verifizierten, reviewten Commit; sind noch Änderungen nicht committet, bittet es zuerst seinen Thread, sie zu committen, sofern dafür noch eine Runde übrig ist. Oder brich sie ab.",
   "00fe7ab0ebe100f9": "Fortsetzen erlaubt erneut ebenso viele Nachverfolgungsrunden, oder brich sie ab. Ein neuer Kommentar einer Person im Pull Request startet trotzdem eine Runde.",
+  "ce00be29f1db55de": "Fortsetzen erlaubt erneut ebenso viele Nachverfolgungsrunden: Der Thread des Pull Requests führt seine Basis zusammen und löst die Konflikte, und Factory verifiziert und reviewt den Branch, bevor es zusammenführt. Oder führe ihn selbst zusammen, oder brich sie ab.",
   "60c1191444486f4b": "Fortsetzen lässt Factory den Pull Request erneut nachverfolgen und den Branch wo nötig zuerst verifizieren und reviewen, oder brich sie ab.",
   "a2bd0aca6c38aab7": "Behebe bei Bedarf, was genannt wird, und setze dann fort oder brich sie ab.",
   "293f1af684b5212f": [
@@ -22800,6 +22801,7 @@
   "fe189f61f2d786c9": [["item"], " konnte nicht geliefert werden"],
   "ca1255eda618245b": "Erstellen und einreihen",
   "5048e5d9d8b405f3": "Erstellen und liefern",
+  "ad0c466d56e1c35c": "In den letzten 24 Stunden abgeschlossen",
   "108445da994290ce": "Wird fortgesetzt…",
   "fefdf312fff9e9f3": "Fortsetzen",
   "c473aaf93dfb864c": "Plan prüfen",
@@ -23089,7 +23091,6 @@
   ],
   "a6e1d478878588a5": "Als Nächstes",
   "91335fa292c762a8": "Weitere Elemente stehen in der Warteschlange.",
-  "ad0c466d56e1c35c": "In den letzten 24 Stunden abgeschlossen",
   "cc84de5aae856d4e": "Kein Limit",
   "29a0c5ba98134495": "Verifizierungs-Timeout (Minuten)",
   "14828fa28b150e1f": "Erweitert",

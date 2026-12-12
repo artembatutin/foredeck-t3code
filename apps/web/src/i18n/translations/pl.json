@@ -6016,6 +6016,7 @@
   "c7250921952f5239": "Wznowienie ponownie prosi planistę o plan; anuluj je, jeśli element nie wymaga pracy.",
   "6b1ab8f23fbd5e89": "Zatwierdź commitem lub odrzuć wszystko, co niezacommitowane w worktree. Wznowienie zacznie wtedy od nowa od weryfikacji, chyba że gałąź znów zawiera zweryfikowany i zrecenzowany commit; jeśli zmiany nadal nie są zacommitowane, najpierw poprosi swój wątek o ich zacommitowanie, o ile została na to tura. Możesz też je anulować.",
   "00fe7ab0ebe100f9": "Wznowienie ponownie pozwala na tyle samo rund obsługi, albo anuluj je. Nowy komentarz osoby w pull requeście nadal rozpoczyna rundę.",
+  "ce00be29f1db55de": "Wznowienie ponownie pozwala na tyle samo rund obsługi: wątek pull requesta scala swoją bazę i rozwiązuje konflikty, a Factory weryfikuje i recenzuje branch przed scaleniem. Albo scal go samodzielnie, albo anuluj.",
   "60c1191444486f4b": "Wznowienie sprawia, że Factory znów śledzi pull request, w razie potrzeby najpierw weryfikując i recenzując gałąź; możesz też je anulować.",
   "a2bd0aca6c38aab7": "W razie potrzeby napraw to, co wskazuje, a potem wznów lub anuluj.",
   "293f1af684b5212f": [
@@ -24347,6 +24348,7 @@
   "fe189f61f2d786c9": ["Nie udało się dostarczyć: ", ["item"]],
   "ca1255eda618245b": "Utwórz i dodaj do kolejki",
   "5048e5d9d8b405f3": "Utwórz i dostarcz",
+  "ad0c466d56e1c35c": "Ukończone w ciągu ostatnich 24 godzin",
   "108445da994290ce": "Wznawianie…",
   "fefdf312fff9e9f3": "Wznów",
   "c473aaf93dfb864c": "Przejrzyj plan",
@@ -24647,7 +24649,6 @@
   ],
   "a6e1d478878588a5": "Następne w kolejce",
   "91335fa292c762a8": "W kolejce czeka więcej elementów.",
-  "ad0c466d56e1c35c": "Ukończone w ciągu ostatnich 24 godzin",
   "cc84de5aae856d4e": "Bez limitu",
   "29a0c5ba98134495": "Limit czasu weryfikacji (minuty)",
   "14828fa28b150e1f": "Zaawansowane",

@@ -751,6 +751,8 @@ interface HostedPullRequest {
   state: PullRequestState;
 }
 
+type HostedMergeability = "mergeable" | "conflicting" | "unknown";
+
 /**
  * The fake host's pull requests, one per branch as a real host's are: the first is
  * `fakePullRequest` and each later branch takes the next number. Saved as `create_pr` sent them.
@@ -760,9 +762,12 @@ const hostedPullRequests = () => {
   const merges: Array<{ readonly number: number; readonly expectedHeadSha?: string }> = [];
   /** How the fake host answers the next merges, one each, before merging as it would. */
   const mergeAnswers: Array<Effect.Effect<void, PullRequestService.PullRequestError>> = [];
+  /** Whether the host would merge each pull request, by number; `unknown` until set. */
+  const mergeability = new Map<number, HostedMergeability>();
   return {
     merges,
     mergeAnswers,
+    mergeabilityOf: (number: number) => mergeability.get(number) ?? "unknown",
     /** Takes a merge in without merging, as a merge queue does; the pull request stays open. */
     queuesMerges: false,
     of: (branch: string) => {
@@ -789,6 +794,9 @@ const hostedPullRequests = () => {
       for (const hosted of byBranch.values()) {
         if (hosted.number === number) hosted.state = state;
       }
+    },
+    setMergeability: (number: number, value: HostedMergeability) => {
+      mergeability.set(number, value);
     },
   };
 };
@@ -955,7 +963,9 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
           title: saved.title,
           body: saved.body,
           headBranch,
+          baseBranch: "main",
           state: saved.state,
+          mergeability: hosted.mergeabilityOf(number),
         } as unknown as PullRequestDetail);
       }),
   });
@@ -1641,6 +1651,8 @@ export interface World {
   readonly rewordPullRequest: (number: number, title: string) => void;
   /** Merges or closes a pull request on the fake host only, as a merge outside T3 does. */
   readonly setHostedPullRequestState: (number: number, state: PullRequestState) => void;
+  /** Sets whether the fake host reports a pull request as mergeable, opened yet or not. */
+  readonly setHostedMergeability: (number: number, mergeability: HostedMergeability) => void;
   /** The merges the fake host took, in order, with the head each required. */
   readonly hostedMerges: ReadonlyArray<{
     readonly number: number;
@@ -2068,6 +2080,7 @@ export const withProject = <A, E>(
         pullRequestCalls,
         rewordPullRequest: hosted.reword,
         setHostedPullRequestState: hosted.setState,
+        setHostedMergeability: hosted.setMergeability,
         hostedMerges: hosted.merges,
         hostMergeAnswers: hosted.mergeAnswers,
         worktreeRemovals,

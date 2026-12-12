@@ -5352,6 +5352,7 @@
   "c7250921952f5239": "Reprendre redemande un plan au planificateur ; annulez-la si l’élément ne nécessite aucun travail.",
   "6b1ab8f23fbd5e89": "Commitez ou abandonnez tout ce qui n’est pas commité dans le worktree. Reprendre repart alors de la vérification, sauf si la branche contient à nouveau le commit vérifié et relu ; si des modifications ne sont toujours pas commitées, elle demande d’abord à son fil de les commiter, s’il reste un tour pour cela. Ou annulez-la.",
   "00fe7ab0ebe100f9": "Reprendre autorise à nouveau autant de tours de suivi, ou annule-la. Un nouveau commentaire d'une personne sur la pull request lance quand même un tour.",
+  "ce00be29f1db55de": "Reprendre autorise à nouveau autant de tours de suivi : le fil de la pull request fusionne sa base et résout les conflits, et Factory vérifie et relit la branche avant de fusionner. Ou fusionne-la toi-même, ou annule-la.",
   "60c1191444486f4b": "Reprendre fait à nouveau suivre la pull request par Factory, en vérifiant et relisant d’abord la branche si nécessaire, ou annulez-la.",
   "a2bd0aca6c38aab7": "Corrigez ce qui est indiqué si nécessaire, puis reprenez-la ou annulez-la.",
   "293f1af684b5212f": [

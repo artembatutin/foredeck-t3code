@@ -130,6 +130,7 @@ const everyBlock = {
     problems: [],
   },
   reviewed_refused: { reason: "reviewed_refused", detail: "The review no longer holds." },
+  merge_conflict: { reason: "merge_conflict", files: ["src/a.ts"] },
 } satisfies {
   readonly [Reason in FactoryBlock["reason"]]: Extract<FactoryBlock, { reason: Reason }>;
 };

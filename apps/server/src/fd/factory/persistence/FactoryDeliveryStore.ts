@@ -144,6 +144,12 @@ const StoredEffect = Schema.Union([
   Schema.Struct({ id: PositiveInt, type: Schema.Literal("start_child"), child: FactoryDeliveryId }),
   // Added with automatic merge.
   Schema.Struct({ id: PositiveInt, type: Schema.Literal("merge_pr") }),
+  // Added with conflict rounds.
+  Schema.Struct({
+    id: PositiveInt,
+    type: Schema.Literal("send_conflict_turn"),
+    threadId: ThreadId,
+  }),
 ]);
 
 const StoredCommit = { headSha: Schema.String, tree: Schema.String };
@@ -218,6 +224,8 @@ const StoredBlock = Schema.Union([
       Schema.Literals(["head_changed", "tree_changed", "not_reviewed", "tree_dirty"]),
     ),
   }),
+  // Added with conflict rounds.
+  Schema.Struct({ reason: Schema.Literal("merge_conflict"), files: Schema.Array(Schema.String) }),
 ]);
 
 const StoredAcceptedReview = Schema.Struct({

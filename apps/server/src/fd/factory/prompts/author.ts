@@ -41,7 +41,7 @@ const FOCUSED_CHECKS =
   "Run focused checks while you work. The server runs the project's full verification after you finish.";
 
 /** The author runs what the server will, so a first verify run does not spend a fix round. */
-const verifyRule = (verifyCommand: string) =>
+export const verifyRule = (verifyCommand: string) =>
   `Run focused checks while you work. Once your work is ready, run the project's verify command \`${verifyCommand}\` in the foreground, fix what it reports, and commit only after it passes; the server runs it again after you finish. If you cannot run it, say so and why in your summary.`;
 
 /** Rules every author turn states, first and repair alike; one copy so the prompts cannot drift. */

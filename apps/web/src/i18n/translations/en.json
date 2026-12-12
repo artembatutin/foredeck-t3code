@@ -5224,6 +5224,7 @@
   "c7250921952f5239": "Resume asks the planner for a plan again; cancel it if the item needs no work.",
   "6b1ab8f23fbd5e89": "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
   "00fe7ab0ebe100f9": "Resume allows as many follow-through rounds again, or cancel it. A new comment from a person on the pull request still starts a round.",
+  "ce00be29f1db55de": "Resume allows as many follow-through rounds again: the pull request's thread merges its base and resolves the conflicts, and Factory verifies and reviews the branch before it merges. Or merge it yourself, or cancel it.",
   "60c1191444486f4b": "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
   "a2bd0aca6c38aab7": "Fix what it names if needed, then resume or cancel it.",
   "293f1af684b5212f": [
@@ -22374,6 +22375,7 @@
   "fe189f61f2d786c9": ["Could not deliver ", ["item"]],
   "ca1255eda618245b": "Create and queue",
   "5048e5d9d8b405f3": "Create and deliver",
+  "ad0c466d56e1c35c": "Finished in the last 24 hours",
   "108445da994290ce": "Resuming…",
   "fefdf312fff9e9f3": "Resume",
   "c473aaf93dfb864c": "Review plan",
@@ -22662,7 +22664,6 @@
   ],
   "a6e1d478878588a5": "Up next",
   "91335fa292c762a8": "More items are queued.",
-  "ad0c466d56e1c35c": "Finished in the last 24 hours",
   "cc84de5aae856d4e": "No limit",
   "29a0c5ba98134495": "Verify timeout (minutes)",
   "14828fa28b150e1f": "Advanced",

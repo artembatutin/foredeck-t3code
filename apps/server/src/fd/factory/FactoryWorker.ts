@@ -320,6 +320,8 @@ const describeEffect = (effect: FactoryEffect) => {
       return `send the ${effect.kind} turn`;
     case "send_review_follow_up_turn":
       return "send the review follow-up turn";
+    case "send_conflict_turn":
+      return "send the merge conflict turn";
     case "record_approval":
       return "record the approval";
     case "open_pr":
@@ -749,6 +751,16 @@ const make = Effect.gen(function* () {
         return threads.sendRepairTurn(delivery, effect).pipe(Effect.map(turnStarted));
       case "send_review_follow_up_turn":
         return threads.sendReviewFollowUpTurn(delivery, effect).pipe(Effect.map(turnStarted));
+      case "send_conflict_turn":
+        return pullRequests.readBase(delivery).pipe(
+          Effect.flatMap((base) => threads.sendConflictTurn(delivery, effect, base)),
+          Effect.map(({ runId, baseline }): FactoryEvent => ({
+            type: "turn.started",
+            effectId: effect.id,
+            runId,
+            baseline,
+          })),
+        );
       case "record_approval":
         return records.record(delivery).pipe(
           Effect.map((outcome): FactoryEvent => ({
@@ -774,6 +786,14 @@ const make = Effect.gen(function* () {
             effectId: effect.id,
             merged,
           })),
+          Effect.catchTags({
+            FactoryPullRequestConflictError: ({ files }) =>
+              Effect.succeed<FactoryEvent>({
+                type: "pr.merge_conflicted",
+                effectId: effect.id,
+                files,
+              }),
+          }),
         );
       case "close_out":
         // Its worktree is removed when the result is fed back (see `closeOutWorktree`).

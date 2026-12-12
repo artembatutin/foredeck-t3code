@@ -59,6 +59,7 @@ import {
   evaluateSavedPullRequest,
   FactoryPublicationProblem,
 } from "./git/settle.ts";
+import { type FactoryBaseConflict, readBaseConflict } from "./git/baseConflict.ts";
 import { describeHostFailure } from "./git/hostFailure.ts";
 import {
   type FactoryHostServerError,
@@ -69,7 +70,12 @@ import { readWorktreeState } from "./git/worktreeState.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
-import { acceptedReview, followedThread, receiptFailed } from "./pipeline/state.ts";
+import {
+  acceptedReview,
+  followedThread,
+  MERGE_CONFLICT_TEXT,
+  receiptFailed,
+} from "./pipeline/state.ts";
 import type {
   FactoryDeliveryState,
   FactoryEffect,
@@ -332,6 +338,33 @@ export class FactoryPullRequestMergeError extends Schema.TaggedError<FactoryPull
   }
 }
 
+/**
+ * The host refused to merge because the branch conflicts with its base, or reported the pull
+ * request as not mergeable, so Factory did not ask. `files` are the conflicted paths it could read.
+ */
+export class FactoryPullRequestConflictError extends Schema.TaggedError<FactoryPullRequestConflictError>()(
+  "FactoryPullRequestConflictError",
+  {
+    deliveryId: FactoryDeliveryId,
+    number: Schema.Number,
+    files: Schema.Array(Schema.String),
+  },
+) {
+  override get message(): string {
+    return `Pull request #${this.number} conflicts with its base branch.`;
+  }
+}
+
+/** Factory could not fetch or read the base branch the delivery's pull request merges into. */
+export class FactoryPullRequestBaseUnreadableError extends Schema.TaggedError<FactoryPullRequestBaseUnreadableError>()(
+  "FactoryPullRequestBaseUnreadableError",
+  { deliveryId: FactoryDeliveryId, number: Schema.Number },
+) {
+  override get message(): string {
+    return `Factory could not read the base branch of pull request #${this.number}. Check that its worktree can fetch from its remote, then Resume.`;
+  }
+}
+
 /** A parent's child delivery is not stored, so its Work item is unknown; no item was set done. */
 export class FactoryCloseOutChildMissingError extends Schema.TaggedError<FactoryCloseOutChildMissingError>()(
   "FactoryCloseOutChildMissingError",
@@ -402,6 +435,8 @@ export type FactoryPullRequestRecovery =
 export type FactoryPullRequestError =
   | FactoryPullRequestBasisMissingError
   | FactoryPullRequestMergeError
+  | FactoryPullRequestConflictError
+  | FactoryPullRequestBaseUnreadableError
   | FactoryPullRequestUnwatchableError
   | FactoryPullRequestUnapprovedError
   | FactoryPullRequestNotOpenedError
@@ -490,6 +525,13 @@ export class FactoryPullRequest extends Context.Service<
     readonly merge: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<boolean, FactoryPullRequestError>;
+    /**
+     * The base branch the delivery's open pull request merges into, fetched now into its worktree,
+     * with the paths a merge of its tip would leave conflicted, for a conflict round to resolve.
+     */
+    readonly readBase: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    ) => Effect.Effect<FactoryBaseConflict, FactoryPullRequestError>;
     readonly release: (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => Effect.Effect<
       Option.Option<{
         readonly threadId: ThreadId;
@@ -1869,7 +1911,27 @@ const make = Effect.gen(function* () {
       const basis =
         state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
       // A merge a restart cut short before its result was stored is not asked for again.
-      if ((yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged") return true;
+      const saved = yield* readSaved(delivery, pullRequest, basis.author);
+      if (saved?.state === "merged") return true;
+      const conflicted: Effect.Effect<never, FactoryPullRequestConflictError> = Effect.gen(
+        function* () {
+          const base =
+            saved === null
+              ? null
+              : yield* readBaseConflict({
+                  worktreePath: basis.worktreePath,
+                  branch: state.branch,
+                  baseBranch: saved.baseBranch,
+                }).pipe(Effect.provideContext(context));
+          return yield* new FactoryPullRequestConflictError({
+            deliveryId,
+            number: pullRequest.number,
+            files: [...(base?.files ?? [])],
+          });
+        },
+      );
+      // The host would refuse it: the branch has to take in its base first.
+      if (saved?.mergeability === "conflicting") return yield* conflicted;
       const key = yield* pullRequestKey(basis.author, pullRequest).pipe(
         Effect.orElseSucceed(() => null),
       );
@@ -1894,18 +1956,55 @@ const make = Effect.gen(function* () {
         }),
         mergedAlready,
       ).pipe(
-        Effect.mapError(
-          (cause) =>
-            new FactoryPullRequestMergeError({ deliveryId, number: pullRequest.number, cause }),
+        Effect.catch(
+          (
+            cause,
+          ): Effect.Effect<never, FactoryPullRequestConflictError | FactoryPullRequestMergeError> =>
+            MERGE_CONFLICT_TEXT.test(describeHostFailure(cause))
+              ? conflicted
+              : Effect.fail(
+                  new FactoryPullRequestMergeError({
+                    deliveryId,
+                    number: pullRequest.number,
+                    cause,
+                  }),
+                ),
         ),
       );
       return (yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged";
     },
   );
 
+  const readBase: FactoryPullRequest["Service"]["readBase"] = Effect.fn(
+    "FactoryPullRequest.readBase",
+  )(function* (delivery) {
+    const { deliveryId, state } = delivery;
+    const { pullRequest } = state;
+    if (pullRequest === null) return yield* new FactoryPullRequestBasisMissingError({ deliveryId });
+    const basis =
+      state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
+    const saved = yield* readSaved(delivery, pullRequest, basis.author);
+    const base =
+      saved === null || basis.worktreePath === null
+        ? null
+        : yield* readBaseConflict({
+            worktreePath: basis.worktreePath,
+            branch: state.branch,
+            baseBranch: saved.baseBranch,
+          }).pipe(Effect.provideContext(context));
+    if (base === null) {
+      return yield* new FactoryPullRequestBaseUnreadableError({
+        deliveryId,
+        number: pullRequest.number,
+      });
+    }
+    return base;
+  });
+
   return FactoryPullRequest.of({
     open,
     merge,
+    readBase,
     readOutcome,
     watch,
     recover,

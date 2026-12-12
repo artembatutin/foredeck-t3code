@@ -464,6 +464,45 @@ describe("toFactoryDelivery", () => {
       needsYou: "Factory could not run the verify command (FactoryVerifyTimeout).",
     },
     {
+      // A merge refused for conflicts before conflict rounds: Resume no longer just retries it.
+      block: {
+        reason: "effect_failed",
+        effect: { id: 7, type: "merge_pr" },
+        detail:
+          "Pull request #255 was not merged: GitHub refused the request with HTTP 200: Pull Request has merge conflicts (at mergePullRequest). Merge it yourself, or Resume to try again.",
+      },
+      needsYou:
+        "Pull request #255 was not merged: GitHub refused the request with HTTP 200: Pull Request has merge conflicts (at mergePullRequest). Merge it yourself, or Resume to have the pull request's thread merge its base and resolve the conflicts first.",
+    },
+    {
+      block: {
+        reason: "effect_failed",
+        effect: { id: 7, type: "merge_pr" },
+        detail:
+          "Pull request #255 was not merged: GitHub refused the request with HTTP 405: Required status check is expected. Merge it yourself, or Resume to try again.",
+      },
+      needsYou:
+        "Pull request #255 was not merged: GitHub refused the request with HTTP 405: Required status check is expected. Merge it yourself, or Resume to try again.",
+    },
+    {
+      block: { reason: "merge_conflict", files: ["src/a.ts", "src/b.ts"] },
+      needsYou:
+        "The pull request's branch conflicts with its base in src/a.ts and src/b.ts, and its follow-through rounds are spent.",
+    },
+    {
+      block: {
+        reason: "merge_conflict",
+        files: ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts", "g.ts"],
+      },
+      needsYou:
+        "The pull request's branch conflicts with its base in a.ts, b.ts, c.ts, d.ts, e.ts and 2 more, and its follow-through rounds are spent.",
+    },
+    {
+      block: { reason: "merge_conflict", files: [] },
+      needsYou:
+        "The pull request's branch conflicts with its base, and its follow-through rounds are spent.",
+    },
+    {
       block: {
         reason: "unsettled",
         problems: [
