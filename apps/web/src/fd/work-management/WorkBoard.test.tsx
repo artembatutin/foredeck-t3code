@@ -175,6 +175,7 @@ vi.mock("./WorkItemFields", () => ({
   PRIORITY_LABELS: { high: "High", medium: "Medium", low: "Low" },
 }));
 
+import { useWorkCommentDrafts } from "./commentDraft";
 import { WorkBoard, type WorkBoardEntry } from "./WorkBoard";
 
 const environmentId = EnvironmentId.make("env-a");
@@ -397,6 +398,7 @@ afterEach(async () => {
     for (const view of views) view.unmount();
   });
   views = [];
+  useWorkCommentDrafts.setState({ byKey: {} });
   vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
@@ -407,6 +409,22 @@ describe("a card", () => {
     const view = await render(true, [versioned, taskCard]);
     const card = view.root.find((node) => node.props["data-work-item"] === refKey(versioned));
     expect(textOf(card)).toContain("1.4, 1.5");
+  });
+
+  it("shows a pencil while its item holds an unsent comment", async () => {
+    const unsentMarks = (view: ReactTestRenderer, entry: WorkBoardEntry) =>
+      view.root
+        .find((node) => node.type === "div" && node.props["data-work-item"] === refKey(entry))
+        .findAll((node) => node.type === "svg" && node.props["aria-label"] === "Unsent comment");
+    useWorkCommentDrafts.setState({
+      byKey: { [`${environmentId}:${refKey(taskCard)}`]: { body: "half", mentions: [] } },
+    });
+    const view = await render();
+    expect(unsentMarks(view, taskCard)).toHaveLength(1);
+    expect(unsentMarks(view, jiraCard)).toHaveLength(0);
+
+    await act(async () => useWorkCommentDrafts.setState({ byKey: {} }));
+    expect(unsentMarks(view, taskCard)).toHaveLength(0);
   });
 });
 

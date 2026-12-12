@@ -247,6 +247,7 @@ vi.mock("./state", () => ({
   },
 }));
 
+import { useWorkCommentDrafts } from "./commentDraft";
 import {
   newWorkItemSearch,
   validateWorkSearch,
@@ -1607,6 +1608,30 @@ describe("the Work Filter menu", () => {
       expect(chips(projectView)).toEqual([]);
       expect(lastListRead()?.search).toBeUndefined();
     });
+  });
+});
+
+describe("a row holding an unsent comment", () => {
+  const unsentMarks = (view: ReactTestRenderer, itemId: string) =>
+    view.root
+      .find(
+        (node) => node.type === "div" && node.props["data-work-item"] === `${sourceId}:${itemId}`,
+      )
+      .findAll((node) => node.type === "svg" && node.props["aria-label"] === "Unsent comment");
+
+  afterEach(() => useWorkCommentDrafts.setState({ byKey: {} }));
+
+  it("shows a pencil until the draft is emptied", async () => {
+    world.items = [item("fd-a"), item("fd-b")];
+    useWorkCommentDrafts.setState({
+      byKey: { [`env-a:${sourceId}:fd-a`]: { body: "half a thought", mentions: [] } },
+    });
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(unsentMarks(view, "fd-a")).toHaveLength(1);
+    expect(unsentMarks(view, "fd-b")).toHaveLength(0);
+
+    await act(async () => useWorkCommentDrafts.setState({ byKey: {} }));
+    expect(unsentMarks(view, "fd-a")).toHaveLength(0);
   });
 });
 
