@@ -7,9 +7,12 @@ import type {
 } from "@t3tools/contracts";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { type DrainableWorker, makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
@@ -101,6 +104,10 @@ const SETTLED_PULL_REQUEST_INTERVAL = "5 minutes";
 
 /** How often Factory archives the settled threads of deliveries that ended a while ago. */
 const ARCHIVE_ENDED_INTERVAL = "1 day";
+
+/** The wait before the tail subscribes again after a failure, doubling while none gets through. */
+const TAIL_RETRY_FIRST = Duration.seconds(1);
+const TAIL_RETRY_MAX = Duration.minutes(1);
 
 /** A runtime request opened or closed on a thread, which a delivery's listing may show. */
 interface RequestChanged {
@@ -560,6 +567,34 @@ const make = Effect.gen(function* () {
     }
   };
 
+  /**
+   * Hands on every logged event after the last one handled. A failed subscription is logged and
+   * started again from there, so no event is lost or handled twice for as long as the server runs.
+   */
+  const follow = Effect.gen(function* () {
+    let failures = 0;
+    while (true) {
+      const from = yield* TxRef.get(handled);
+      const exit = yield* Effect.exit(
+        Stream.runForEach(eventSink.stream({ afterSequence: from }), (stored) =>
+          TxRef.get(handled).pipe(
+            Effect.flatMap((last) =>
+              stored.sequence <= last
+                ? Effect.void
+                : onDomainEvent(stored).pipe(Effect.andThen(TxRef.set(handled, stored.sequence))),
+            ),
+          ),
+        ),
+      );
+      if (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)) return yield* exit;
+      yield* logSkipped("factory thread event stream failed")(exit.cause);
+      failures = (yield* TxRef.get(handled)) > from ? 1 : failures + 1;
+      yield* Effect.sleep(
+        Duration.min(Duration.times(TAIL_RETRY_FIRST, 2 ** (failures - 1)), TAIL_RETRY_MAX),
+      );
+    }
+  });
+
   // The log position is read before the sweep, so the sweep reads every event up to it in the
   // projections and the tail replays every later one from the log, however long the sweep takes.
   // Their jobs queue behind the sweep. All of it waits for activation, so no Factory work runs
@@ -579,11 +614,9 @@ const make = Effect.gen(function* () {
         jobs.enqueue("archive-ended").pipe(Effect.repeat(Schedule.spaced(ARCHIVE_ENDED_INTERVAL))),
       );
       yield* Deferred.succeed(ready, undefined);
-      yield* Stream.runForEach(eventSink.stream({ afterSequence: position }), (stored) =>
-        onDomainEvent(stored).pipe(Effect.andThen(TxRef.set(handled, stored.sequence))),
-      );
+      yield* follow;
     }).pipe(
-      Effect.catchCause(logSkipped("factory thread event stream failed")),
+      Effect.catchCause(logSkipped("factory thread event tail failed")),
       // A tail that stopped hands on nothing more; drain must not wait for it.
       Effect.ensuring(
         TxRef.set(handled, Number.POSITIVE_INFINITY).pipe(
