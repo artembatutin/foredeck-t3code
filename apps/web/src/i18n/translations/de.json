@@ -23897,6 +23897,17 @@
   "c9bc7d6407e185a1": "Andere Status",
   "b688f58410c13d79": "Keine Arbeitsquellen. Füge eine in den Projekteinstellungen hinzu.",
   "28a68977176234c3": "Brotkrümelnavigation für „Arbeit“",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Projekt ohne Arbeitsquellen"],
+        "other": [["count"], " Projekte ohne Arbeitsquellen"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Projekte ohne Arbeitsquellen",
   "879ee89a91d4ecbf": "Arbeit",
   "cc90c83fc96a6415": "Wird aktualisiert",
   "25ba554fbc8a2732": "Arbeit aktualisieren",

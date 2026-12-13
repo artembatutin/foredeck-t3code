@@ -23818,6 +23818,17 @@
   "c9bc7d6407e185a1": "Outros status",
   "b688f58410c13d79": "Nenhuma fonte de Trabalho. Adicione uma nas configurações do projeto.",
   "28a68977176234c3": "Navegação do Trabalho",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projeto sem fontes de Trabalho"],
+        "other": [["count"], " projetos sem fontes de Trabalho"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Projetos sem fontes de Trabalho",
   "879ee89a91d4ecbf": "Trabalho",
   "cc90c83fc96a6415": "Atualizando",
   "25ba554fbc8a2732": "Atualizar trabalho",

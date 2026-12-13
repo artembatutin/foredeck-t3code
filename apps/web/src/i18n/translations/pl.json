@@ -25455,6 +25455,19 @@
   "c9bc7d6407e185a1": "Inne statusy",
   "b688f58410c13d79": "Brak źródeł Pracy. Dodaj źródło w ustawieniach projektu.",
   "28a68977176234c3": "Ścieżka nawigacji Pracy",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt bez źródeł Pracy"],
+        "few": [["count"], " projekty bez źródeł Pracy"],
+        "many": [["count"], " projektów bez źródeł Pracy"],
+        "other": [["count"], " projektu bez źródeł Pracy"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Projekty bez źródeł Pracy",
   "879ee89a91d4ecbf": "Praca",
   "cc90c83fc96a6415": "Odświeżanie",
   "25ba554fbc8a2732": "Odśwież Pracę",

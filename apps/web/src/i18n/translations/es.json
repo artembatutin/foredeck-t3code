@@ -23810,6 +23810,17 @@
   "c9bc7d6407e185a1": "Otros estados",
   "b688f58410c13d79": "No hay orígenes de Trabajo. Añade uno en los ajustes del proyecto.",
   "28a68977176234c3": "Ruta de navegación de Trabajo",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " proyecto sin orígenes de Trabajo"],
+        "other": [["count"], " proyectos sin orígenes de Trabajo"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Proyectos sin orígenes de Trabajo",
   "879ee89a91d4ecbf": "Trabajo",
   "cc90c83fc96a6415": "Actualizando",
   "25ba554fbc8a2732": "Actualizar trabajo",
