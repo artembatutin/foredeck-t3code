@@ -135,10 +135,18 @@ export const FACTORY_STAGE_STEP_KEYS: ReadonlyArray<FactoryStageStepKey> = [
   "merge",
 ];
 
-const MERGE_LABEL = msg({ context: "a delivery's last stage" })`Merge`;
+const FACTORY_STEP_LABELS: Record<FactoryStageStepKey, string | Msg> = {
+  plan: msg({ context: "a step of a delivery's pipeline" })`Plan`,
+  approve_plan: msg({ context: "a step of a delivery's pipeline" })`Plan approval`,
+  author: msg({ context: "a step of a delivery's pipeline" })`Author`,
+  verify: msg({ context: "a step of a delivery's pipeline" })`Verify`,
+  review: msg({ context: "a step of a delivery's pipeline" })`Review`,
+  pr: msg({ context: "a step of a delivery's pipeline" })`Pull request`,
+  merge: msg({ context: "a delivery's last stage" })`Merge`,
+};
 
 export const factoryStepLabel = (key: FactoryStageStepKey, resolve: M = mFallback) =>
-  key === "merge" ? resolve(MERGE_LABEL) : FACTORY_STAGE_LABELS[key];
+  resolve(FACTORY_STEP_LABELS[key]);
 
 /**
  * The strip step a stage belongs to. A repair is an author turn answering the verify or review

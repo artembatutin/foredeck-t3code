@@ -7,6 +7,7 @@ import {
   type FactoryVerifyReceiptSummary,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import { mFallback, type M, type Msg } from "gt-i18n";
 
 import {
   currentDelivery,
@@ -23,6 +24,8 @@ import {
   factoryNextAction,
   factoryVerifyBlockCard,
   factoryStatusPresentation,
+  factoryStepLabel,
+  FACTORY_STAGE_STEP_KEYS,
   factoryTimeline,
   type FactoryStatus,
   serverFactorySupport,
@@ -128,6 +131,31 @@ describe("factoryCapacityNote", () => {
     const waiting = delivery({ capacityWait: true });
     expect(factoryNeedsYou(waiting)).toBeUndefined();
     expect(factoryControls(waiting)).toEqual(factoryControls(delivery()));
+  });
+});
+
+describe("factoryStepLabel", () => {
+  const english = {
+    plan: "Plan",
+    approve_plan: "Plan approval",
+    author: "Author",
+    verify: "Verify",
+    review: "Review",
+    pr: "Pull request",
+    merge: "Merge",
+  } as const;
+
+  it("passes every step name through the caller's translator", () => {
+    const marked = ((message: string | Msg) => `[${mFallback(message)}]`) as M;
+    for (const key of FACTORY_STAGE_STEP_KEYS) {
+      expect(factoryStepLabel(key, marked)).toBe(`[${english[key]}]`);
+    }
+  });
+
+  it("reads in English without a translator", () => {
+    for (const key of FACTORY_STAGE_STEP_KEYS) {
+      expect(factoryStepLabel(key)).toBe(english[key]);
+    }
   });
 });
 
