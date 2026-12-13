@@ -8,10 +8,9 @@ import {
   factorySummaryParts,
   factoryUpNextReason,
 } from "@t3tools/client-runtime/fd/factory";
-import { workItemLinkTarget, workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
+import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 import { useState } from "react";
@@ -28,11 +27,10 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdListSection } from "../list-rows";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
-import { removeWorkLabel, useWorkToasts, useWorkWritable, workCommands } from "../work-management";
+import { useWorkToasts, useWorkWritable, workCommands } from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
 import { FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
@@ -412,8 +410,6 @@ function UpNextList({
 }) {
   const navigate = useNavigate();
   const messages = useMessages();
-  const gt = useGT();
-  const updateItem = useAtomCommand(workCommands.updateItem);
   const project = { environmentId: list.environmentId, input: { projectId: list.projectId } };
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
   const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
@@ -434,7 +430,10 @@ function UpNextList({
           rows={list.rows}
           waitingOpen={waitingOpen}
           onWaitingOpenChange={onWaitingOpenChange}
+          environmentId={list.environmentId}
+          projectId={list.projectId}
           removable={(source) => writable && source.capabilities.fields.includes("labels")}
+          toasts={toasts}
           onOpen={(ref) =>
             void navigate(
               workItemLinkTarget({
@@ -444,21 +443,6 @@ function UpNextList({
               }),
             )
           }
-          onRemove={async (item) => {
-            const outcome = await removeWorkLabel({
-              label: FACTORY_AUTOPILOT_LABEL,
-              title: gt`${{ key: item.key }} removed from the queue`,
-              undoLabel: gt`Undo`,
-              undone: gt`Undone. ${{ key: item.key }} is queued again`,
-              changeLabels: (labels) =>
-                updateItem({
-                  environmentId: list.environmentId,
-                  input: { ref: item.ref, labels },
-                }).then(workWriteOutcome),
-              toasts,
-            });
-            return outcome._tag === "failed" || outcome._tag === "stale" ? outcome.message : null;
-          }}
         />
         {list.more ? (
           <p className="px-3 text-muted-foreground text-xs">

@@ -22851,8 +22851,6 @@
   "9b9821869a1432e6": "Acceptans",
   "8ef0fae8e374c375": "Läser in leveranser…",
   "1b351acea405d1d5": "Sökväg i Factory",
-  "4922bb99b6524009": [["key"], " togs bort från kön"],
-  "d30b3f20bc399347": ["Ångrat. ", ["key"], " står i kön igen"],
   "04fa13268b1e6bd1": "Factory är inte tillgänglig",
   "a8176b7646549478": "Anslut till en server som erbjuder Factory.",
   "7dccce45019811f5": "Leverera ett objekt från Arbete, eller granska och starta en idé med assistenten, så visas dess förlopp här.",
@@ -22968,6 +22966,16 @@
   "f256b358d2fca114": ["Visa ", ["count"], " under den här leveransen"],
   "1cdd3218f6473ff6": "Trådar under den här leveransen",
   "a069b8e067b76254": "Väntar på dig",
+  "4922bb99b6524009": [["key"], " togs bort från kön"],
+  "d30b3f20bc399347": ["Ångrat. ", ["key"], " står i kön igen"],
+  "f1e482bf8bf162c4": "Levererar…",
+  "bd3386b20bcef1b8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " till"
+  ],
   "fb6385f868e7fcc5": [
     {
       "i": 1,

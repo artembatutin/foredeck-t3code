@@ -39,7 +39,7 @@ import { WorkPriorityMark } from "./shared";
 import { workEnvironment } from "./state";
 
 /** The one wording of each priority, shared by the menu, its button, the read-only badge and rows. */
-export const PRIORITY_LABELS: Record<WorkPriority | "none", string | Msg> = {
+const PRIORITY_LABELS: Record<WorkPriority | "none", string | Msg> = {
   high: msg({ context: "work item priority" })`High`,
   medium: msg({ context: "work item priority" })`Medium`,
   low: msg({ context: "work item priority" })`Low`,

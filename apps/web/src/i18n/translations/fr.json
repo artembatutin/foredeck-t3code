@@ -23121,8 +23121,6 @@
   "9b9821869a1432e6": "Acceptation",
   "8ef0fae8e374c375": "Chargement des livraisons…",
   "1b351acea405d1d5": "Fil d’Ariane de Factory",
-  "4922bb99b6524009": [["key"], " retiré de la file"],
-  "d30b3f20bc399347": ["Annulé. ", ["key"], " est de nouveau dans la file"],
   "04fa13268b1e6bd1": "Factory n’est pas disponible",
   "a8176b7646549478": "Connectez-vous à un serveur qui propose Factory.",
   "7dccce45019811f5": "Livrez un élément depuis Travail, ou vérifiez et démarrez une idée avec l’assistant, et sa progression s’affiche ici.",
@@ -23238,6 +23236,16 @@
   "f256b358d2fca114": ["Afficher ", ["count"], " de cette livraison"],
   "1cdd3218f6473ff6": "Fils de cette livraison",
   "a069b8e067b76254": "Vous attend",
+  "4922bb99b6524009": [["key"], " retiré de la file"],
+  "d30b3f20bc399347": ["Annulé. ", ["key"], " est de nouveau dans la file"],
+  "f1e482bf8bf162c4": "Livraison…",
+  "bd3386b20bcef1b8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de plus"
+  ],
   "fb6385f868e7fcc5": [
     {
       "i": 1,

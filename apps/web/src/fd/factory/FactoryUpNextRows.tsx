@@ -1,19 +1,24 @@
 import { factoryWaitingOn } from "@t3tools/client-runtime/fd/factory";
-import { workQueuePlaceLabel } from "@t3tools/client-runtime/fd/work-management";
+import { workItemPriority, workQueueBeforeLabel } from "@t3tools/client-runtime/fd/work-management";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
   WorkItemRef,
   WorkItemSummary,
   WorkSource,
 } from "@t3tools/contracts/fd/work-management";
-import { T, useGT, useMessages, Var } from "gt-react";
-import { XIcon } from "lucide-react";
+import { T, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
-import { Button } from "../../components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { FdFold, FdListRow } from "../list-rows";
-import { PRIORITY_LABELS, WorkSourceGlyph } from "../work-management";
+import {
+  type useWorkToasts,
+  WorkPriorityMark,
+  workPriorityLabel,
+  WorkSourceGlyph,
+} from "../work-management";
 import { FdInlineError } from "../states";
+import { FactoryUpNextRowMenu } from "./FactoryUpNextRowMenu";
 
 type UpNextEntry = {
   readonly item: WorkItemSummary;
@@ -21,26 +26,34 @@ type UpNextEntry = {
   readonly before?: string;
 };
 
+/** How many of the items that can start show before the rest fold under one line. */
+const SHOWN_READY = 5;
+
 /**
- * A project's Up next rows: the items that can start next, numbered in the order Factory starts
- * them, each moved ahead of its own priority naming the item waiting on it, then those waiting on
- * other items folded under one line, each naming what it waits for.
+ * A project's Up next rows, one line each: the items that can start next, numbered in the order
+ * Factory starts them, the first few shown and the rest folded, each moved ahead of its own
+ * priority naming the item waiting on it, then those waiting on other items folded under one
+ * line, each naming what it waits for. Each row's menu offers its item's queue moves.
  */
 export function FactoryUpNextRows({
+  environmentId,
+  projectId,
   rows,
   waitingOpen,
   onWaitingOpenChange,
   removable,
+  toasts,
   onOpen,
-  onRemove,
 }: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId;
   rows: ReadonlyArray<UpNextEntry>;
   waitingOpen: boolean;
   onWaitingOpenChange: (open: boolean) => void;
   removable: (source: WorkSource) => boolean;
+  /** The page's, so a removal's Undo outlives the row and the list it removed. */
+  toasts: ReturnType<typeof useWorkToasts>;
   onOpen: (ref: WorkItemRef) => void;
-  /** Takes the item out of the queue; resolves to the error to show, or null. */
-  onRemove: (item: WorkItemSummary) => Promise<string | null>;
 }) {
   const ready = rows.filter(({ item }) => !item.blocked);
   const waiting = rows.filter(({ item }) => item.blocked);
@@ -50,20 +63,39 @@ export function FactoryUpNextRows({
   const row = (entry: UpNextEntry, position: number | null) => (
     <UpNextRow
       key={`${entry.item.ref.sourceId}:${entry.item.ref.itemId}`}
+      environmentId={environmentId}
+      projectId={projectId}
       entry={entry}
       position={position}
       waitingOn={position === null ? factoryWaitingOn(entry.item, keyOf) : null}
       removable={removable(entry.source)}
+      toasts={toasts}
       onOpen={onOpen}
-      onRemove={onRemove}
     />
   );
+  const folded = ready.slice(SHOWN_READY);
   return (
     <>
       {ready.length > 0 ? (
         <div className="space-y-0.5" role="list">
-          {ready.map((entry, index) => row(entry, index + 1))}
+          {ready.slice(0, SHOWN_READY).map((entry, index) => row(entry, index + 1))}
         </div>
+      ) : null}
+      {folded.length > 0 ? (
+        <FdFold
+          inset
+          summary={
+            <span className="min-w-0 truncate tabular-nums">
+              <T>
+                <Var>{folded.length}</Var> more
+              </T>
+            </span>
+          }
+        >
+          <div className="space-y-0.5 pt-1" role="list">
+            {folded.map((entry, index) => row(entry, SHOWN_READY + index + 1))}
+          </div>
+        </FdFold>
       ) : null}
       {waiting.length > 0 ? (
         <FdFold
@@ -88,44 +120,29 @@ export function FactoryUpNextRows({
 }
 
 function UpNextRow({
+  environmentId,
+  projectId,
   entry: { item, source, before },
   position,
   waitingOn,
   removable,
+  toasts,
   onOpen,
-  onRemove,
 }: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId;
   entry: UpNextEntry;
   /** Where it stands in the order Factory starts the project's items, from 1; null when waiting. */
   position: number | null;
   waitingOn: ReturnType<typeof factoryWaitingOn>;
   removable: boolean;
+  toasts: ReturnType<typeof useWorkToasts>;
   onOpen: (ref: WorkItemRef) => void;
-  onRemove: (item: WorkItemSummary) => Promise<string | null>;
 }) {
   const messages = useMessages();
-  const gt = useGT();
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const remove = async () => {
-    setPending(true);
-    setError(null);
-    const failure = await onRemove(item);
-    setPending(false);
-    setError(failure);
-  };
-  const meta = [
-    position === null
-      ? null
-      : workQueuePlaceLabel(
-          { kind: "number", place: position, ...(before === undefined ? {} : { before }) },
-          messages,
-        ),
-    item.priority === null
-      ? null
-      : (item.nativePriority?.name ?? messages(PRIORITY_LABELS[item.priority])),
-  ].filter((part) => part !== null);
-  const removeLabel = gt`Remove from queue`;
+  const priority = workItemPriority(item);
+  const priorityLabel = item.priority === null ? null : workPriorityLabel(priority, messages);
   const blocker =
     waitingOn === null ? null : (
       <button
@@ -137,51 +154,64 @@ function UpNextRow({
       </button>
     );
   return (
-    <div role="listitem" className="group/up-next">
+    <div role="listitem">
       <FdListRow
-        glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
+        glyph={
+          position === null ? (
+            <WorkSourceGlyph kind={source.kind} className="size-4" />
+          ) : (
+            <span
+              data-up-next-place=""
+              className="w-full text-right font-mono text-xs tabular-nums"
+            >
+              {position}
+            </span>
+          )
+        }
         reference={item.key}
         title={item.title}
-        meta={meta.join(" · ")}
+        status={
+          priorityLabel === null ? undefined : (
+            <Tooltip>
+              <TooltipTrigger render={<span className="flex items-center" />}>
+                <WorkPriorityMark priority={priority} />
+                <span className="sr-only">{priorityLabel}</span>
+              </TooltipTrigger>
+              <TooltipPopup>{priorityLabel}</TooltipPopup>
+            </Tooltip>
+          )
+        }
         onSelect={() => onOpen(item.ref)}
         actions={
-          blocker === null && !removable ? undefined : (
-            <>
-              {waitingOn === null ? null : (
-                <span className="whitespace-nowrap text-muted-foreground text-xs">
-                  {waitingOn.more === 0 ? (
-                    <T>
-                      after <Var>{blocker}</Var>
-                    </T>
-                  ) : (
-                    <T>
-                      after <Var>{blocker}</Var> and <Var>{waitingOn.more}</Var> more
-                    </T>
-                  )}
-                </span>
-              )}
-              {removable ? (
-                <span className="flex opacity-0 focus-within:opacity-100 group-hover/up-next:opacity-100 pointer-coarse:opacity-100">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          aria-label={removeLabel}
-                          disabled={pending}
-                          onClick={() => void remove()}
-                        />
-                      }
-                    >
-                      <XIcon aria-hidden />
-                    </TooltipTrigger>
-                    <TooltipPopup>{removeLabel}</TooltipPopup>
-                  </Tooltip>
-                </span>
-              ) : null}
-            </>
-          )
+          <>
+            {before === undefined ? null : (
+              <span className="whitespace-nowrap text-muted-foreground text-xs">
+                {workQueueBeforeLabel(before, messages)}
+              </span>
+            )}
+            {waitingOn === null ? null : (
+              <span className="whitespace-nowrap text-muted-foreground text-xs">
+                {waitingOn.more === 0 ? (
+                  <T>
+                    after <Var>{blocker}</Var>
+                  </T>
+                ) : (
+                  <T>
+                    after <Var>{blocker}</Var> and <Var>{waitingOn.more}</Var> more
+                  </T>
+                )}
+              </span>
+            )}
+            <FactoryUpNextRowMenu
+              environmentId={environmentId}
+              projectId={projectId}
+              item={item}
+              removable={removable}
+              toasts={toasts}
+              onOpen={() => onOpen(item.ref)}
+              onError={setError}
+            />
+          </>
         }
       />
       {error !== null ? <FdInlineError className="px-3">{error}</FdInlineError> : null}
