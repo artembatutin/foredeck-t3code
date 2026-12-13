@@ -33,11 +33,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select";
-import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { FdSwitchRow } from "../settings-rows";
 import {
   workBoardColumnsDraft,
   workBoardColumnsOffered,
@@ -117,14 +117,18 @@ function CloseOnMergeField({
 }) {
   const resolve = useMessages();
   return (
-    <div className="space-y-1 sm:col-span-2">
+    <div className="sm:col-span-2">
       {closing.offered ? (
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
-          {resolve(WORK_CLOSE_ON_MERGE_LABEL)}
-        </label>
-      ) : null}
-      <p className="text-muted-foreground text-xs">{closing.text}</p>
+        <FdSwitchRow
+          label={resolve(WORK_CLOSE_ON_MERGE_LABEL)}
+          help={closing.text}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onChange}
+        />
+      ) : (
+        <p className="text-muted-foreground text-xs">{closing.text}</p>
+      )}
     </div>
   );
 }
@@ -277,14 +281,13 @@ function SourceKindFields({
               onChange={(event) => onChange({ directory: event.target.value })}
             />
           </Field>
-          <label className="flex items-center gap-2 text-sm sm:col-span-2">
-            <Switch
-              checked={fields.autoStart}
-              disabled={disabled}
-              onCheckedChange={(autoStart) => onChange({ autoStart })}
-            />
-            <T>Mark as in progress on start</T>
-          </label>
+          <FdSwitchRow
+            className="sm:col-span-2"
+            label={<T>Mark as in progress on start</T>}
+            checked={fields.autoStart}
+            disabled={disabled}
+            onCheckedChange={(autoStart) => onChange({ autoStart })}
+          />
         </>
       );
     case "github":

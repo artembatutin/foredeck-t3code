@@ -6,7 +6,7 @@ import {
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { PipelineEditor } from "./PipelineEditor";
@@ -62,6 +62,23 @@ vi.mock("../../components/ui/toggle-group", () => ({
   ToggleGroup: ({ children }: { children?: ReactNode }) => <div role="group">{children}</div>,
   Toggle: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
+
+/** The checkboxes standing in for switches whose `aria-labelledby` names an element holding `name`. */
+const switchesNamed = (root: ReactTestInstance, name: string) => {
+  const text = (node: ReactTestInstance | string): string =>
+    typeof node === "string" ? node : node.children.map(text).join("");
+  return root.findAll(
+    (node) =>
+      node.type === "input" &&
+      typeof node.props["aria-labelledby"] === "string" &&
+      root.findAll(
+        (label) =>
+          typeof label.type === "string" &&
+          label.props.id === node.props["aria-labelledby"] &&
+          text(label) === name,
+      ).length === 1,
+  );
+};
 
 const SETTINGS = Schema.decodeSync(FactoryProjectSettings)({
   verifyCommand: { executable: "vp", args: ["test"] },
@@ -173,7 +190,7 @@ describe("PipelineEditor", () => {
     const { root } = render(withReviewer);
     const review = rows(root).find((row) => row.props.label === "Review");
     if (review === undefined) throw new Error("No Review row.");
-    expect(review.findAllByProps({ "aria-label": "Code review" }).length).toBeGreaterThan(0);
+    expect(switchesNamed(review, "Code review")).toHaveLength(1);
     expect(review.findAllByProps({ "aria-label": "Security name" }).length).toBeGreaterThan(0);
     expect(review.findAllByProps({ children: "Add reviewer" }).length).toBeGreaterThan(0);
   });
@@ -223,14 +240,15 @@ describe("PipelineEditor", () => {
     expect(root.findAll((node) => node.props["data-select"] === true)).toStrictEqual([]);
   });
 
-  it("names the code review switch's state beside it", () => {
-    const text = (draft: FactorySettingsDraft) =>
-      render(draft)
-        .root.findAllByType("span")
-        .flatMap((node) => node.children);
-    expect(text({ ...DRAFT, pipeline: { ...DRAFT.pipeline, codeReview: true } })).toContain("On");
-    expect(text({ ...DRAFT, pipeline: { ...DRAFT.pipeline, codeReview: false } })).toContain("Off");
-  });
+  it.each([true, false])(
+    "says no On or Off beside the code review switch (on: %s)",
+    (codeReview) => {
+      const json = JSON.stringify(
+        render({ ...DRAFT, pipeline: { ...DRAFT.pipeline, codeReview } }).renderer.toJSON(),
+      );
+      expect(json).not.toMatch(/"(On|Off)"/);
+    },
+  );
 
   it("names the scheduled tasks that also start items only while Start is automatic", () => {
     const texts = (root: ReactTestRenderer["root"]) =>

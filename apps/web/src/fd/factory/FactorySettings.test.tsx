@@ -297,6 +297,18 @@ describe("FactorySettings", () => {
     }
   });
 
+  it("folds Advanced with the shared fold, not a native details element", () => {
+    const renderer = render();
+    expect(renderer.root.findAllByType("details")).toHaveLength(0);
+    expect(renderer.root.findAllByType("summary")).toHaveLength(0);
+    const advanced = renderer.root.find(
+      (node) => node.type === "button" && node.props.id === "factory-advanced",
+    );
+    expect(advanced.props["aria-expanded"]).toBe(false);
+    act(() => advanced.props.onClick());
+    expect(advanced.props["aria-expanded"]).toBe(true);
+  });
+
   it("names each jump link as the heading it jumps to", () => {
     const renderer = render();
     const text = (node: ReactTestInstance): string =>

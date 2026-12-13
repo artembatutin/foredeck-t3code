@@ -55,6 +55,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { FdFold } from "../list-rows";
 import { FdFailure, FdInlineError, FdNotice, FdSectionLoading } from "../states";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryErrorText } from "./deliver";
@@ -177,16 +178,24 @@ export function FactorySettings({
     useServerConfigs().get(target.environmentId)?.settings,
     target.projectId,
   );
+  const connectedIds = useConnectedEnvironmentIds();
   const access: FactorySettingsAccess = {
     supported: useAtomValue(factoryEnvironment.supported(target.environmentId)),
-    connected: useConnectedEnvironmentIds().some((id) => id === target.environmentId),
+    connected: connectedIds.some((id) => id === target.environmentId),
     writePermitted: useAtomValue(
       factoryEnvironment.setSettings.permissionAtom(target.environmentId),
     ),
   };
   if (factorySettingsMode(access) === "hidden") return null;
   return (
-    <SettingsSection id="factory" title={gt`Factory · ${{ environment: environmentLabel }}`}>
+    <SettingsSection
+      id="factory"
+      title={
+        connectedIds.length > 1
+          ? gt`Factory · ${{ environment: environmentLabel }}`
+          : gt({ context: "settings section title" })`Factory`
+      }
+    >
       {/* A draft belongs to one destination; another one starts from its own settings. */}
       <SettingsEditor
         key={JSON.stringify([target.environmentId, target.projectId])}
@@ -572,16 +581,12 @@ function SettingsEditor({
           <T>A blocked delivery does not count.</T>
         </p>
       </div>
-      <details
+      <FdFold
+        id={ADVANCED_ID}
+        summary={messages(ADVANCED_LABEL)}
         open={advancedOpen}
-        onToggle={(event) => setAdvancedChoice(event.currentTarget.open)}
+        onOpenChange={setAdvancedChoice}
       >
-        <summary
-          id={ADVANCED_ID}
-          className="cursor-pointer font-medium text-sm outline-none focus-visible:underline"
-        >
-          {messages(ADVANCED_LABEL)}
-        </summary>
         <div className="mt-3 space-y-5">
           <div className="space-y-2">
             <p className="text-muted-foreground text-xs">
@@ -657,7 +662,7 @@ function SettingsEditor({
             ) : null}
           </label>
         </div>
-      </details>
+      </FdFold>
       {editable ? (
         <div
           className={cn(
