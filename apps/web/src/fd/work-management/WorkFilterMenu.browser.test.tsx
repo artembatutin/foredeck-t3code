@@ -132,19 +132,36 @@ const jiraOffers = offers({
 const noFilters: WorkListFilters = { ...filters, types: [] };
 const findField = () => page.getByRole("textbox", { name: "Find a filter" });
 const openMenu = () => userEvent.click(page.getByRole("button", { name: "Filter", exact: true }));
-const fieldRow = (name: string) =>
-  document.querySelector<HTMLButtonElement>(`[data-filter-field="${name}"]`);
+const fieldTitles = {
+  assignee: "Assignee",
+  type: "Type",
+  status: "Status",
+  version: "Fix version",
+  labels: "Labels",
+} as const;
+/** The fields listed together at the first level, by title; none inside a field. */
 const fieldRows = () =>
-  [...document.querySelectorAll<HTMLElement>("[data-filter-field]")].map((row) => row.textContent);
+  [...document.querySelectorAll<HTMLElement>("section[aria-label] > h3")].map(
+    (row) => row.textContent,
+  );
 const valueRows = () =>
   [...document.querySelectorAll<HTMLElement>("button[aria-pressed]")].map((row) => row.textContent);
-const openField = async (name: string) => {
+const sectionValues = (title: string) =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      `section[aria-label="${title}"] button[data-filter-option]`,
+    ),
+  ].map((row) => row.textContent);
+const moreRow = (title: string) =>
+  page.getByRole("region", { name: title }).getByRole("button", { name: "More…" });
+const openField = async (name: keyof typeof fieldTitles) => {
   await openMenu();
-  await expect.poll(() => fieldRow(name)).not.toBeNull();
-  await userEvent.click(fieldRow(name)!);
+  const title = page.getByRole("region", { name: fieldTitles[name] }).getByRole("heading");
+  await userEvent.click(title.getByRole("button"));
+  await expect.element(page.getByRole("button", { name: "Back to filters" })).toBeVisible();
 };
 
-it("opens on one row per offered field, each with what is applied to it, and no values", async () => {
+it("opens on every offered field with its values, the applied ones checked", async () => {
   await using _screen = await render(
     <Harness
       initial={{ ...noFilters, assignee: { kind: "me" }, statusNames: ["Backlog", "In Review"] }}
@@ -153,15 +170,154 @@ it("opens on one row per offered field, each with what is applied to it, and no 
   );
   await openMenu();
   await expect.element(findField()).toBeVisible();
-  expect(fieldRows()).toEqual([
-    "Assignee Me",
-    "Type",
-    "Status 2 statuses",
-    "Fix version",
-    "Labels",
+  await expect.element(page.getByRole("button", { name: "2025.6" })).toBeVisible();
+  expect(fieldRows()).toEqual(["Assignee", "Type", "Status", "Fix version", "Labels"]);
+  // People are found under Assignee's "More…"; released versions under Fix version's.
+  expect(sectionValues("Assignee")).toEqual(["Me", "Unassigned", "More…"]);
+  expect(sectionValues("Type")).toEqual(["Bug", "Story"]);
+  expect(sectionValues("Status")).toEqual(["Backlog", "In Review", "In Progress"]);
+  expect(sectionValues("Fix version")).toEqual([
+    "2025.12 2027-01-10",
+    "2026.2 2027-02-01",
+    "2025.6",
+    "2025.7-hotfix",
+    "More…",
   ]);
-  expect(valueRows()).toEqual([]);
+  const pressed = [...document.querySelectorAll("button[aria-pressed=true]")];
+  expect(pressed.map((row) => row.textContent)).toEqual(["Me", "Backlog", "In Review"]);
   expect(page.getByRole("textbox").elements()).toHaveLength(1);
+});
+
+it("applies a value from the first level in one click, and stays open for the next", async () => {
+  const onChange = vi.fn();
+  await using _screen = await render(
+    <Harness initial={noFilters} offers={jiraOffers} onChange={onChange} />,
+  );
+  await openMenu();
+  const status = page.getByRole("region", { name: "Status" });
+  await userEvent.click(status.getByRole("button", { name: "In Review" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Review"] });
+  await expect
+    .element(status.getByRole("button", { name: "In Review" }))
+    .toHaveAttribute("aria-pressed", "true");
+  // The menu stays open at the first level, and the pick moved no row.
+  await expect.element(findField()).toBeVisible();
+  expect(sectionValues("Status")).toEqual(["Backlog", "In Progress", "In Review"]);
+
+  await userEvent.click(
+    page.getByRole("region", { name: "Type" }).getByRole("button", { name: "Bug" }),
+  );
+  expect(onChange).toHaveBeenLastCalledWith({
+    ...noFilters,
+    types: ["Bug"],
+    statusNames: ["In Review"],
+  });
+  await expect.element(findField()).toBeVisible();
+  expect(onChange).toHaveBeenCalledTimes(2);
+
+  // Picking an applied value again removes it, still in one click.
+  await userEvent.click(status.getByRole("button", { name: "In Review" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, types: ["Bug"] });
+  await expect.element(findField()).toBeVisible();
+});
+
+it("keeps the first level's rows in place when the reload after a pick brings new values", async () => {
+  const labelOffers = (listedLabels: ReadonlyArray<string>) =>
+    offers({ me: false, assignee: false, types: null, listedLabels });
+  const onChange = vi.fn();
+  await using screen = await render(
+    <Harness
+      initial={noFilters}
+      offers={labelOffers(["alpha", "bravo", "charlie", "delta", "echo", "foxtrot"])}
+      onChange={onChange}
+    />,
+  );
+  await openMenu();
+  const labels = page.getByRole("region", { name: "Labels" });
+  await userEvent.click(labels.getByRole("button", { name: "delta" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, labels: ["delta"] });
+
+  // The narrowed list reads further and carries a label that sorts first: it waits under More….
+  await screen.rerender(
+    <Harness
+      initial={noFilters}
+      offers={labelOffers(["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "aardvark"])}
+      onChange={onChange}
+    />,
+  );
+  await expect.element(moreRow("Labels")).toBeVisible();
+  expect(sectionValues("Labels")).toEqual([
+    "alpha",
+    "bravo",
+    "charlie",
+    "delta",
+    "echo",
+    "foxtrot",
+    "More…",
+  ]);
+  await userEvent.click(labels.getByRole("button", { name: "foxtrot" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, labels: ["delta", "foxtrot"] });
+
+  // Opened again, the menu orders by what is known now.
+  await userEvent.keyboard("{Escape}");
+  await expect.element(findField()).not.toBeInTheDocument();
+  await openMenu();
+  await expect.element(moreRow("Labels")).toBeVisible();
+  expect(sectionValues("Labels")).toEqual([
+    "delta",
+    "foxtrot",
+    "aardvark",
+    "alpha",
+    "bravo",
+    "charlie",
+    "More…",
+  ]);
+});
+
+it("shows a long field's six most held values, then More… opens its whole list", async () => {
+  const counts = new Map(typeNames.map((name, index) => [name, index]));
+  const onChange = vi.fn();
+  await using _screen = await render(
+    <Harness
+      initial={noFilters}
+      offers={offers({
+        counts: { types: counts, statuses: new Map(), labels: new Map() },
+      })}
+      onChange={onChange}
+    />,
+  );
+  await openMenu();
+  await expect.element(moreRow("Type")).toBeVisible();
+  expect(sectionValues("Type")).toEqual([
+    "Type 2929",
+    "Type 2828",
+    "Type 2727",
+    "Type 2626",
+    "Type 2525",
+    "Type 2424",
+    "More…",
+  ]);
+  await userEvent.click(moreRow("Type"));
+  await expect.element(page.getByRole("heading", { name: "Type" })).toBeVisible();
+  await expect.element(findField()).toHaveFocus();
+  await expect.element(findField()).toHaveAttribute("placeholder", "Find a type…");
+  expect(valueRows()).toHaveLength(30);
+  await userEvent.click(page.getByRole("button", { name: "Type 033" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, types: ["Type 03"] });
+
+  // Back at the first level, the value applied from the whole list stays in view.
+  await userEvent.click(page.getByRole("button", { name: "Back to filters" }));
+  await expect.element(moreRow("Type")).toBeVisible();
+  expect(sectionValues("Type")).toEqual([
+    "Type 2929",
+    "Type 2828",
+    "Type 2727",
+    "Type 2626",
+    "Type 2525",
+    "Type 2424",
+    "Type 033",
+    "More…",
+  ]);
 });
 
 it("offers only the fields the shown sources filter by", async () => {
@@ -183,7 +339,7 @@ it("finds a person at the first level under Assignee, and choosing them applies 
   const assignee = page.getByRole("region", { name: "Assignee" });
   await expect.element(assignee.getByRole("button", { name: "Ada Lovelace" })).toBeVisible();
   expect(assignee.getByRole("button", { name: "Alan Turing" }).elements()).toHaveLength(0);
-  expect(fieldRows()).toEqual([]);
+  expect(page.getByRole("button", { name: "More…" }).elements()).toHaveLength(0);
   await userEvent.click(assignee.getByRole("button", { name: "Ada Lovelace" }));
   expect(onChange).toHaveBeenLastCalledWith({
     ...noFilters,
@@ -237,6 +393,8 @@ it("opens the menu on Status from its chip, with the applied statuses first", as
     />,
   );
   const chip = page.getByRole("button", { name: "Status: 2 statuses", exact: true });
+  // A chevron shows the chip opens its field.
+  expect(chip.element().querySelector("svg")).not.toBeNull();
   await userEvent.click(chip);
   await expect.element(page.getByRole("heading", { name: "Status" })).toBeVisible();
   await expect.element(findField()).toHaveFocus();
@@ -335,7 +493,6 @@ it("goes back to the fields on Escape inside a field, then closes on the next", 
   await expect
     .poll(() => fieldRows())
     .toEqual(["Assignee", "Type", "Status", "Fix version", "Labels"]);
-  expect(valueRows()).toEqual([]);
   await expect.element(findField()).toHaveFocus();
   await userEvent.keyboard("{Escape}");
   await expect.element(findField()).not.toBeInTheDocument();
@@ -348,16 +505,22 @@ it("goes back to the fields with Back", async () => {
   await expect.element(page.getByRole("button", { name: "Bug" })).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Back to filters" }));
   await expect.poll(() => fieldRows()).toHaveLength(5);
-  expect(valueRows()).toEqual([]);
+  expect(page.getByRole("button", { name: "Back to filters" }).elements()).toHaveLength(0);
 });
 
-it("opens a field from the keyboard at the first level", async () => {
-  await using _screen = await render(<Harness initial={noFilters} offers={jiraOffers} />);
+it("picks a value and opens a field's whole list from the keyboard at the first level", async () => {
+  const onChange = vi.fn();
+  await using _screen = await render(
+    <Harness initial={noFilters} offers={jiraOffers} onChange={onChange} />,
+  );
   await openMenu();
   await expect.element(findField()).toHaveFocus();
+  await expect.element(moreRow("Assignee")).toBeVisible();
   await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-  await expect.element(page.getByRole("heading", { name: "Type" })).toBeVisible();
-  expect(valueRows()).toEqual(["Bug", "Story"]);
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, assignee: { kind: "unassigned" } });
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  await expect.element(page.getByRole("heading", { name: "Assignee" })).toBeVisible();
+  await expect.element(findField()).toHaveAttribute("placeholder", "Find a person…");
 });
 
 // A Markdown source filters by nothing but labels, which its items carry.
