@@ -5636,6 +5636,7 @@
   "0b999b063d8c6d73": "Default",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (unavailable)"],
   "3ee773fb0fc10131": "Default (reviewer's model)",
+  "2d40e763f16c867c": ["Dropped, as the new model does not offer them: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · from ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Runs before each author starts.",
   "fa896de62a181e0c": "Runs before each author starts. Leave it empty to use the lockfile's install command.",
@@ -22707,8 +22708,6 @@
   "428c610aa6c254a6": ["Unsaved: ", ["settings"]],
   "5b5582adcd183dad": ["Saved: ", ["settings"], "."],
   "9b5aaf076dc5f160": [["role"], " model"],
-  "6e4eb80265881c6d": [["role"], " saved options"],
-  "1305dd60249b695e": "(the new model does not offer this)",
   "ada561ef9f57da03": [["role"], " ", ["option"]],
   "bcaa54c44bc84fa7": ["For example ", ["example"]],
   "8fe2382242e7cc7b": "Check",
@@ -22737,22 +22736,6 @@
   "b94f623bd6f87373": "Running deliveries use the rest from their next step and keep the pipeline and round limits they started with.",
   "567d5003ab534eea": "Changing Factory settings needs a live connection with the settings permission.",
   "7f2d0b4bac21ef98": "This environment no longer offers that model; it stays saved until you change it.",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is not applied yet. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "stays until you choose what happens to its saved options:"
-  ],
-  "ae83ab1ff174e1b6": "Keep these options",
-  "3c0356a444580db7": "Remove them",
-  "a85c510959ca5d2c": "Keep the old model",
   "43cc3f7a1466784b": "This model does not offer that value. It stays saved until you change it, and a reviewed delivery will not start with it.",
   "640c521647959c95": "One program and its arguments. Pipes, &&, variables and wildcards are not run; put several steps in a script.",
   "20651c75821dc51a": "Without an executable, saving removes this command and its arguments.",

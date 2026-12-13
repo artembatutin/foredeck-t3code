@@ -5772,6 +5772,7 @@
   "0b999b063d8c6d73": "Predeterminado",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (no disponible)"],
   "3ee773fb0fc10131": "Predeterminado (modelo del revisor)",
+  "2d40e763f16c867c": ["Eliminadas, porque el nuevo modelo no las ofrece: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · de ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Se ejecuta antes de que empiece cada autor.",
   "fa896de62a181e0c": "Se ejecuta antes de que empiece cada autor. Déjalo vacío para usar el comando de instalación del lockfile.",
@@ -7751,11 +7752,6 @@
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
   "133d9d64620c1517": "Modelo",
   "748310684709d261": "Este entorno ya no ofrece ese modelo; seguirá guardado hasta que lo cambies.",
-  "6e4eb80265881c6d": ["Opciones guardadas de ", ["role"]],
-  "1305dd60249b695e": "(el modelo nuevo no ofrece esto)",
-  "c8a300f725c00f6f": "Conservar estas opciones",
-  "9d5279fddd761883": "Quitarlas",
-  "ca3ab18d12757070": "Conservar el modelo anterior",
   "d047c86c8600b1e3": "Este modelo no ofrece ese valor. Seguirá guardado hasta que lo cambies, y una entrega revisada no se iniciará con él.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Las fases se ejecutan en este orden. Cualquier hallazgo bloqueante de un revisor vuelve al autor, y luego todos los revisores comprueban la corrección.",
@@ -7800,19 +7796,6 @@
   "630b9b6c8666cdbe": "Mientras el proyecto tenga en curso tantas entregas como indica Entregas a la vez, ningún inicio automático ni programado comienza el siguiente elemento. Una entrega que inicias tú nunca está limitada.",
   "a3e88b6093d7196f": "Una entrega bloqueada no cuenta.",
   "e2d0914178fa1168": "Guardado",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " aún no se ha aplicado. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "se mantiene hasta que elijas qué pasa con sus opciones guardadas:"
-  ],
   "f4d9737c582d5afc": "Fases de la entrega",
   "88cb43c754a224d2": "Entregar",
   "a069b8e067b76254": "Te espera",

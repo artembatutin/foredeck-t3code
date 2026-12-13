@@ -125,8 +125,9 @@ as an executable not on its `PATH`, a runtime its script needs, or a Windows bat
 to be replaced by the program itself. Neither runs anything or changes what is saved. A check that
 finds the command does not say it passes; only a delivery runs it, in its own worktree.
 
-If you pick another model for a role with saved options, nothing changes until you choose what
-happens to them: keep them, remove them, or keep the old model. A saved value the model does not
+If you pick another model for a role with saved options, it applies at once: options the new model
+offers are kept, and a line under the picker names any it dropped. Pick the old model again before
+you save to bring them back. A saved value the model does not
 offer stays listed and flagged until you change it. A delivery you reviewed will not start or go on
 with one.
 

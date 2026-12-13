@@ -5636,6 +5636,7 @@
   "0b999b063d8c6d73": "Default",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (unavailable)"],
   "3ee773fb0fc10131": "Default (reviewer's model)",
+  "2d40e763f16c867c": ["Dropped, as the new model does not offer them: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · from ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Runs before each author starts.",
   "fa896de62a181e0c": "Runs before each author starts. Leave it empty to use the lockfile's install command.",
@@ -7565,11 +7566,6 @@
   "9b5aaf076dc5f160": [["role"], " model"],
   "133d9d64620c1517": "Model",
   "748310684709d261": "This environment no longer offers that model; it stays saved until you change it.",
-  "6e4eb80265881c6d": [["role"], " saved options"],
-  "1305dd60249b695e": "(the new model does not offer this)",
-  "c8a300f725c00f6f": "Keep these options",
-  "9d5279fddd761883": "Remove them",
-  "ca3ab18d12757070": "Keep the old model",
   "d047c86c8600b1e3": "This model does not offer that value. It stays saved until you change it, and a reviewed delivery will not start with it.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Stages run in this order. Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.",
@@ -7614,19 +7610,6 @@
   "630b9b6c8666cdbe": "While the project has Deliveries at once in progress, no automatic or scheduled start begins a next item. A delivery you start yourself is never limited.",
   "a3e88b6093d7196f": "A blocked delivery does not count.",
   "e2d0914178fa1168": "Saved",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is not applied yet. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "stays until you choose what happens to its saved options:"
-  ],
   "f4d9737c582d5afc": "Delivery stages",
   "88cb43c754a224d2": "Deliver",
   "a069b8e067b76254": "Waiting for you",

@@ -5786,6 +5786,7 @@
   "0b999b063d8c6d73": "Par défaut",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (indisponible)"],
   "3ee773fb0fc10131": "Par défaut (modèle du relecteur)",
+  "2d40e763f16c867c": ["Retirées, car le nouveau modèle ne les propose pas : ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · depuis ", ["lockfile"]],
   "fa1ee63b19f0c51f": "S’exécute avant le démarrage de chaque auteur.",
   "fa896de62a181e0c": "S’exécute avant le démarrage de chaque auteur. Laissez vide pour utiliser la commande d’installation du lockfile.",
@@ -23167,8 +23168,6 @@
   "428c610aa6c254a6": ["Non enregistré : ", ["settings"]],
   "5b5582adcd183dad": ["Enregistré : ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modèle ", ["role"]],
-  "6e4eb80265881c6d": ["Options enregistrées ", ["role"]],
-  "1305dd60249b695e": "(le nouveau modèle ne propose pas ceci)",
   "ada561ef9f57da03": [["role"], " ", ["option"]],
   "bcaa54c44bc84fa7": ["Par exemple ", ["example"]],
   "8fe2382242e7cc7b": "Vérifier",
@@ -23197,22 +23196,6 @@
   "b94f623bd6f87373": "Les livraisons en cours utilisent le reste dès leur prochaine étape et gardent le pipeline et les limites de tours avec lesquels elles ont démarré.",
   "567d5003ab534eea": "Modifier les paramètres de Factory nécessite une connexion active avec l’autorisation des paramètres.",
   "7f2d0b4bac21ef98": "Cet environnement ne propose plus ce modèle ; il reste enregistré jusqu’à ce que vous le changiez.",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " n’est pas encore appliqué. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "reste en place jusqu’à ce que vous choisissiez ce qu’il advient de ses options enregistrées :"
-  ],
-  "ae83ab1ff174e1b6": "Conserver ces options",
-  "3c0356a444580db7": "Les retirer",
-  "a85c510959ca5d2c": "Conserver l’ancien modèle",
   "43cc3f7a1466784b": "Ce modèle ne propose pas cette valeur. Elle reste enregistrée jusqu’à ce que vous la changiez, et une livraison vérifiée ne démarrera pas avec elle.",
   "640c521647959c95": "Un programme et ses arguments. Les pipes, &&, les variables et les jokers ne sont pas exécutés ; mettez plusieurs étapes dans un script.",
   "20651c75821dc51a": "Sans exécutable, l’enregistrement retire cette commande et ses arguments.",

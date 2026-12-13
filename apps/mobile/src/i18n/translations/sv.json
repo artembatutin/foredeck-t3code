@@ -5733,6 +5733,11 @@
   "0b999b063d8c6d73": "Standard",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (inte tillgänglig)"],
   "3ee773fb0fc10131": "Standard (granskarens modell)",
+  "2d40e763f16c867c": [
+    "Borttagna, eftersom den nya modellen inte erbjuder dem: ",
+    ["options"],
+    "."
+  ],
   "0a9cdf03f263d364": [["command"], " · från ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Körs innan varje författare startar.",
   "fa896de62a181e0c": "Körs innan varje författare startar. Lämna tomt för att använda lockfilens installationskommando.",
@@ -7674,11 +7679,6 @@
   "9b5aaf076dc5f160": ["Modell för ", ["role"]],
   "133d9d64620c1517": "Modell",
   "748310684709d261": "Den här miljön erbjuder inte längre den modellen; den förblir sparad tills du ändrar den.",
-  "6e4eb80265881c6d": ["Sparade alternativ för ", ["role"]],
-  "1305dd60249b695e": "(den nya modellen erbjuder inte detta)",
-  "c8a300f725c00f6f": "Behåll de här alternativen",
-  "9d5279fddd761883": "Ta bort dem",
-  "ca3ab18d12757070": "Behåll den gamla modellen",
   "d047c86c8600b1e3": "Den här modellen erbjuder inte det värdet. Det förblir sparat tills du ändrar det, och en granskad leverans startar inte med det.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Faserna körs i den här ordningen. Ett blockerande fynd från en granskare går tillbaka till författaren, och sedan kontrollerar varje granskare åtgärden.",
@@ -7723,19 +7723,6 @@
   "630b9b6c8666cdbe": "Medan projektet har så många leveranser pågående som Leveranser samtidigt anger påbörjar ingen automatisk eller schemalagd start ett nästa objekt. En leverans du startar själv begränsas aldrig.",
   "a3e88b6093d7196f": "En blockerad leverans räknas inte.",
   "e2d0914178fa1168": "Sparat",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " har inte tillämpats än. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "finns kvar tills du väljer vad som händer med dess sparade alternativ:"
-  ],
   "f4d9737c582d5afc": "Leveransens faser",
   "88cb43c754a224d2": "Leverera",
   "a069b8e067b76254": "Väntar på dig",

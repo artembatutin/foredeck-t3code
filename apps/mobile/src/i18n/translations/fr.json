@@ -5786,6 +5786,7 @@
   "0b999b063d8c6d73": "Par défaut",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (indisponible)"],
   "3ee773fb0fc10131": "Par défaut (modèle du relecteur)",
+  "2d40e763f16c867c": ["Retirées, car le nouveau modèle ne les propose pas : ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · depuis ", ["lockfile"]],
   "fa1ee63b19f0c51f": "S’exécute avant le démarrage de chaque auteur.",
   "fa896de62a181e0c": "S’exécute avant le démarrage de chaque auteur. Laissez vide pour utiliser la commande d’installation du lockfile.",
@@ -7791,11 +7792,6 @@
   "9b5aaf076dc5f160": ["Modèle ", ["role"]],
   "133d9d64620c1517": "Modèle",
   "748310684709d261": "Cet environnement ne propose plus ce modèle ; il reste enregistré jusqu’à ce que vous le changiez.",
-  "6e4eb80265881c6d": ["Options enregistrées ", ["role"]],
-  "1305dd60249b695e": "(le nouveau modèle ne propose pas ceci)",
-  "c8a300f725c00f6f": "Conserver ces options",
-  "9d5279fddd761883": "Les retirer",
-  "ca3ab18d12757070": "Conserver l’ancien modèle",
   "d047c86c8600b1e3": "Ce modèle ne propose pas cette valeur. Elle reste enregistrée jusqu’à ce que vous la changiez, et une livraison vérifiée ne démarrera pas avec elle.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Les étapes s’exécutent dans cet ordre. Tout constat bloquant d’un relecteur revient à l’auteur, puis chaque relecteur vérifie la correction.",
@@ -7840,19 +7836,6 @@
   "630b9b6c8666cdbe": "Tant que le projet a autant de livraisons en cours que la valeur de Livraisons simultanées, aucun démarrage automatique ou planifié ne lance d’élément suivant. Une livraison que vous démarrez vous-même n’est jamais limitée.",
   "a3e88b6093d7196f": "Une livraison bloquée ne compte pas.",
   "e2d0914178fa1168": "Enregistré",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " n’est pas encore appliqué. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "reste en place jusqu’à ce que vous choisissiez ce qu’il advient de ses options enregistrées :"
-  ],
   "f4d9737c582d5afc": "Étapes de la livraison",
   "88cb43c754a224d2": "Livrer",
   "a069b8e067b76254": "Vous attend",

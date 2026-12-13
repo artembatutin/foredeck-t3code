@@ -5775,6 +5775,7 @@
   "0b999b063d8c6d73": "Padrão",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (indisponível)"],
   "3ee773fb0fc10131": "Padrão (modelo do revisor)",
+  "2d40e763f16c867c": ["Removidas, pois o novo modelo não as oferece: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · de ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Executa antes de cada autor começar.",
   "fa896de62a181e0c": "Executa antes de cada autor começar. Deixe vazio para usar o comando de instalação do lockfile.",
@@ -23068,8 +23069,6 @@
   "428c610aa6c254a6": ["Não salvo: ", ["settings"]],
   "5b5582adcd183dad": ["Salvo: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
-  "6e4eb80265881c6d": ["Opções salvas de ", ["role"]],
-  "1305dd60249b695e": "(o novo modelo não oferece isto)",
   "ada561ef9f57da03": [["role"], " ", ["option"]],
   "bcaa54c44bc84fa7": ["Por exemplo ", ["example"]],
   "8fe2382242e7cc7b": "Verificar",
@@ -23098,22 +23097,6 @@
   "b94f623bd6f87373": "Entregas em andamento usam o restante a partir da próxima etapa e mantêm o pipeline e os limites de rodadas com que começaram.",
   "567d5003ab534eea": "Alterar as configurações do Factory exige uma conexão ativa com a permissão de configurações.",
   "7f2d0b4bac21ef98": "Este ambiente não oferece mais esse modelo; ele continua salvo até você alterá-lo.",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ainda não foi aplicado. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "permanece até você escolher o que acontece com as opções salvas dele:"
-  ],
-  "ae83ab1ff174e1b6": "Manter estas opções",
-  "3c0356a444580db7": "Removê-las",
-  "a85c510959ca5d2c": "Manter o modelo antigo",
   "43cc3f7a1466784b": "Este modelo não oferece esse valor. Ele continua salvo até você alterá-lo, e uma entrega revisada não será iniciada com ele.",
   "640c521647959c95": "Um programa e seus argumentos. Pipes, &&, variáveis e curingas não são executados; coloque várias etapas em um script.",
   "20651c75821dc51a": "Sem um executável, salvar remove este comando e seus argumentos.",

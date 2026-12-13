@@ -1,10 +1,8 @@
 import {
   type FactoryCommandName,
   type FactoryRoleName,
-  type FactoryRolePendingModel,
   type FactorySettingsDraft,
   type FactorySettingsErrors,
-  factoryRoleOptionControls,
   factorySettingsDraftChanged,
   factorySettingsFromDraft,
 } from "./settingsDraft.ts";
@@ -109,8 +107,7 @@ const sameTarget = (left: FactorySettingsTarget, right: FactorySettingsTarget) =
 
 /**
  * What saving the form would do. The request always names the section's own environment and
- * project, and a draft loaded for another destination is never saved into this one. A model change
- * still waiting on the owner's choice is not saved: its role saves what it had.
+ * project, and a draft loaded for another destination is never saved into this one.
  */
 export const factorySettingsSave = (
   target: FactorySettingsTarget,
@@ -152,13 +149,11 @@ const roleValue = (instanceId: string, model: string) => JSON.stringify([instanc
 
 /**
  * A role's model choices from the destination's providers: the default, then each offered model.
- * A stored selection it no longer offers is listed as unavailable, never replaced. `value` shows
- * a pending model once one is chosen, though the role still saves its stored selection.
+ * A stored selection it no longer offers is listed as unavailable, never replaced.
  */
 export function factoryRoleChoice(
   providers: ReadonlyArray<ServerProvider>,
   stored: ModelSelection | null,
-  pending?: FactoryRolePendingModel,
   resolve: M = mFallback,
 ): FactoryRoleChoice {
   const entries = deriveProviderInstanceEntries(providers);
@@ -198,7 +193,7 @@ export function factoryRoleChoice(
       unavailable: true,
     });
   }
-  return { value: valueOf(pending === undefined ? stored : pending.selection), options };
+  return { value: valueOf(stored), options };
 }
 
 /**
@@ -210,7 +205,7 @@ export const factoryOtherModelChoices = (
   limited: { readonly instanceId: string; readonly model: string },
   resolve: M = mFallback,
 ): ReadonlyArray<FactoryRoleOption & { readonly selection: ModelSelection }> =>
-  factoryRoleChoice(providers, null, undefined, resolve).options.flatMap((option) =>
+  factoryRoleChoice(providers, null, resolve).options.flatMap((option) =>
     option.selection === null ||
     (option.selection.instanceId === limited.instanceId && option.selection.model === limited.model)
       ? []
@@ -223,7 +218,7 @@ export const factoryReviewerModelChoice = (
   stored: ModelSelection | null,
   resolve: M = mFallback,
 ): FactoryRoleChoice => {
-  const choice = factoryRoleChoice(providers, stored, undefined, resolve);
+  const choice = factoryRoleChoice(providers, stored, resolve);
   return {
     ...choice,
     options: choice.options.map((option) =>
@@ -247,60 +242,34 @@ export const factoryRoleDescriptors = (
         ?.models.find((model) => model.slug === selection.model)?.capabilities?.optionDescriptors ??
       []);
 
-/** A saved option as the decision about a pending model names it. */
-interface FactoryPendingModelOption {
-  readonly id: string;
-  readonly value: string;
-  /** Whether the pending model offers it as saved. */
-  readonly offered: boolean;
-}
-
-/** What the owner decides before a pending model takes effect. */
-interface FactoryPendingModelView {
-  /** The model the role keeps and saves until they decide. */
-  readonly currentLabel: string;
-  readonly nextLabel: string;
-  readonly options: ReadonlyArray<FactoryPendingModelOption>;
-  /** False for the default model, which carries no options. */
-  readonly canKeepOptions: boolean;
-}
-
-/** The decision a role owes, or null when it owes none. */
-export const factoryPendingModelView = (
+/**
+ * The line under a role's model naming the options a model change dropped, or undefined when it
+ * dropped none. Labels come from the saved model, which described them.
+ */
+export const factoryRoleDroppedOptionsText = (
   providers: ReadonlyArray<ServerProvider>,
   draft: FactorySettingsDraft,
   role: FactoryRoleName,
   resolve: M = mFallback,
-): FactoryPendingModelView | null => {
-  const pending = draft.pendingRoles[role];
-  const current = draft.roles[role];
-  if (pending === undefined || current === null) return null;
-  const choice = factoryRoleChoice(providers, current, pending, resolve);
-  const labelOf = (value: string) =>
-    choice.options.find((option) => option.value === value)?.label ?? value;
-  const { selection: next } = pending;
-  const carried: ModelSelection | null =
-    next === null ? null : { ...next, options: current.options ?? [] };
-  const controls = factoryRoleOptionControls(
-    carried,
-    factoryRoleDescriptors(providers, next),
-    resolve,
-  );
-  return {
-    currentLabel: labelOf(roleValue(current.instanceId, current.model)),
-    nextLabel: labelOf(choice.value),
-    options: (current.options ?? []).map(({ id, value }) => ({
-      id,
-      value:
-        typeof value === "string"
+): string | undefined => {
+  const dropped = draft.droppedRoleOptions[role] ?? [];
+  if (dropped.length === 0) return undefined;
+  const descriptors = factoryRoleDescriptors(providers, draft.base.roles[role]);
+  const options = dropped
+    .map(({ id, value }) => {
+      const descriptor = descriptors.find((entry) => entry.id === id);
+      const shown =
+        typeof value === "boolean"
           ? value
-          : value
             ? resolve(msg({ context: "option value" })`On`)
-            : resolve(msg({ context: "option value" })`Off`),
-      offered: controls.some((control) => control.id === id && !control.unsupported),
-    })),
-    canKeepOptions: next !== null,
-  };
+            : resolve(msg({ context: "option value" })`Off`)
+          : descriptor?.type === "select"
+            ? (descriptor.options.find((option) => option.id === value)?.label ?? value)
+            : value;
+      return `${descriptor?.label ?? id}: ${shown}`;
+    })
+    .join(", ");
+  return resolve(msg`Dropped, as the new model does not offer them: ${{ options }}.`);
 };
 
 /** What one command field offers: what suits it, then what suits either. */

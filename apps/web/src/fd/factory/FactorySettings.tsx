@@ -14,7 +14,6 @@ import {
   type FactorySettingsErrors,
   factorySettingsDraft,
   factorySettingsDraftAdvanced,
-  factorySettingsDraftAfterSave,
   factorySettingsDraftChangeKeys,
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
@@ -23,7 +22,6 @@ import {
   factoryStartingScheduledTasks,
   rebaseFactorySettingsDraft,
   setFactoryRoleOption,
-  settleFactoryRoleModel,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type {
@@ -72,10 +70,10 @@ import {
   factoryFieldProposals,
   factoryMainCheckOnHold,
   factoryMainCheckText,
-  factoryPendingModelView,
   factoryProjectProviders,
   factoryRoleChoice,
   factoryRoleDescriptors,
+  factoryRoleDroppedOptionsText,
   factorySettingsMode,
   factorySettingsSave,
   factorySetupHelp,
@@ -438,7 +436,7 @@ function SettingsEditor({
     if (result._tag === "Failure") setError(factoryErrorText(result.cause));
     else {
       clearSetupRefusal(target.environmentId, target.projectId);
-      setDraft(factorySettingsDraftAfterSave(draft, result.value));
+      setDraft(factorySettingsDraft(result.value));
       const keys = factorySettingsDraftChangeKeys(draft);
       setSaved({
         value: JSON.stringify(result.value),
@@ -747,16 +745,16 @@ export function RoleEditor(props: RoleEditorProps) {
 }
 
 /**
- * One role's model. A model change on a role with saved options waits here for the owner's
- * choice, so nothing saved disappears.
+ * One role's model. A change applies at once, keeping the options the new model offers, and names
+ * any it dropped.
  */
 function RoleModelEditor({ role, label, draft, providers, disabled, onDraft }: RoleEditorProps) {
   const gt = useGT();
   const messages = useMessages();
   const stored = draft.roles[role];
-  const choice = factoryRoleChoice(providers, stored, draft.pendingRoles[role], messages);
+  const choice = factoryRoleChoice(providers, stored, messages);
   const selected = choice.options.find((option) => option.value === choice.value);
-  const pending = factoryPendingModelView(providers, draft, role, messages);
+  const dropped = factoryRoleDroppedOptionsText(providers, draft, role, messages);
   return (
     <div className="space-y-2">
       <label className="block space-y-1 text-xs">
@@ -766,8 +764,15 @@ function RoleModelEditor({ role, label, draft, providers, disabled, onDraft }: R
           disabled={disabled}
           onValueChange={(value) => {
             const option = choice.options.find((entry) => entry.value === value);
-            if (option !== undefined)
-              onDraft(chooseFactoryRoleModel(draft, role, option.selection));
+            if (option === undefined) return;
+            onDraft(
+              chooseFactoryRoleModel(
+                draft,
+                role,
+                option.selection,
+                factoryRoleDescriptors(providers, option.selection),
+              ),
+            );
           }}
         >
           <SelectTrigger aria-label={gt`${{ role: label }} model`} size="sm">
@@ -788,56 +793,10 @@ function RoleModelEditor({ role, label, draft, providers, disabled, onDraft }: R
             <T>This environment no longer offers that model; it stays saved until you change it.</T>
           </span>
         ) : null}
+        {dropped !== undefined ? (
+          <span className="block text-muted-foreground">{dropped}</span>
+        ) : null}
       </label>
-      {pending !== null ? (
-        <div
-          className="space-y-1 rounded-md border p-2 text-xs"
-          aria-label={gt`${{ role: label }} saved options`}
-        >
-          <p>
-            <T>
-              <Var>{pending.nextLabel}</Var> is not applied yet. <Var>{pending.currentLabel}</Var>{" "}
-              stays until you choose what happens to its saved options:
-            </T>
-          </p>
-          <ul className="ps-3">
-            {pending.options.map((option) => (
-              <li key={option.id}>
-                {option.id}: {option.value}
-                {option.offered ? "" : ` ${gt`(the new model does not offer this)`}`}
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap gap-1">
-            {pending.canKeepOptions ? (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={disabled}
-                onClick={() => onDraft(settleFactoryRoleModel(draft, role, "keep_options"))}
-              >
-                <T>Keep these options</T>
-              </Button>
-            ) : null}
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => onDraft(settleFactoryRoleModel(draft, role, "clear_options"))}
-            >
-              <T>Remove them</T>
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={disabled}
-              onClick={() => onDraft(settleFactoryRoleModel(draft, role, "keep_model"))}
-            >
-              <T>Keep the old model</T>
-            </Button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -5775,6 +5775,7 @@
   "0b999b063d8c6d73": "Padrão",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (indisponível)"],
   "3ee773fb0fc10131": "Padrão (modelo do revisor)",
+  "2d40e763f16c867c": ["Removidas, pois o novo modelo não as oferece: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · de ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Executa antes de cada autor começar.",
   "fa896de62a181e0c": "Executa antes de cada autor começar. Deixe vazio para usar o comando de instalação do lockfile.",
@@ -7745,11 +7746,6 @@
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
   "133d9d64620c1517": "Modelo",
   "748310684709d261": "Este ambiente não oferece mais esse modelo; ele continua salvo até você alterá-lo.",
-  "6e4eb80265881c6d": ["Opções salvas de ", ["role"]],
-  "1305dd60249b695e": "(o novo modelo não oferece isto)",
-  "c8a300f725c00f6f": "Manter estas opções",
-  "9d5279fddd761883": "Removê-las",
-  "ca3ab18d12757070": "Manter o modelo antigo",
   "d047c86c8600b1e3": "Este modelo não oferece esse valor. Ele continua salvo até você alterá-lo, e uma entrega revisada não será iniciada com ele.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "As etapas são executadas nesta ordem. Um apontamento bloqueante de qualquer revisor volta para o autor, e depois todos os revisores verificam a correção.",
@@ -7794,19 +7790,6 @@
   "630b9b6c8666cdbe": "Enquanto o projeto tiver Entregas simultâneas em andamento, nenhum início automático ou agendado começa o próximo item. Uma entrega que você inicia nunca é limitada.",
   "a3e88b6093d7196f": "Uma entrega bloqueada não conta.",
   "e2d0914178fa1168": "Salvo",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ainda não foi aplicado. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "permanece até você escolher o que acontece com as opções salvas dele:"
-  ],
   "f4d9737c582d5afc": "Etapas da entrega",
   "88cb43c754a224d2": "Entregar",
   "a069b8e067b76254": "Aguardando você",
