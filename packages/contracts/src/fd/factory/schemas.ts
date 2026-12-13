@@ -19,6 +19,8 @@ import {
   WorkItemRef,
   WorkItemTitle,
   type WorkItemSummary,
+  workItemRefString,
+  type WorkPriority,
   WorkStatus,
 } from "../work-management/index.ts";
 
@@ -296,6 +298,70 @@ export const factoryNextPickOrder = (
   };
   const [a, b] = [created(left), created(right)];
   return rank(left) - rank(right) || (a === b ? 0 : a < b ? -1 : 1);
+};
+
+type PickItem = Pick<WorkItemSummary, "ref" | "priority" | "blockedBy">;
+
+/**
+ * The queued items Factory starts before their own priority would place them: each that a queued
+ * item of higher priority waits on, directly or through other waiting items, with the highest
+ * such priority and the nearest item holding it, keyed by `workItemRefString`. `queued` is every
+ * queued item, those waiting on others too; a cycle of waits visits each item once.
+ */
+export const factoryPickLifts = <Item extends PickItem>(
+  queued: ReadonlyArray<Item>,
+): ReadonlyMap<string, { readonly priority: WorkPriority; readonly before: Item }> => {
+  const rank = (priority: WorkItemSummary["priority"]) =>
+    priority === null ? 3 : PRIORITY_RANK[priority];
+  const waiters = new Map<string, Array<Item>>();
+  for (const item of queued) {
+    for (const itemId of item.blockedBy) {
+      const blocker = workItemRefString({ sourceId: item.ref.sourceId, itemId });
+      const list = waiters.get(blocker);
+      if (list === undefined) waiters.set(blocker, [item]);
+      else list.push(item);
+    }
+  }
+  const lifts = new Map<string, { readonly priority: WorkPriority; readonly before: Item }>();
+  for (const item of queued) {
+    const key = workItemRefString(item.ref);
+    const seen = new Set([key]);
+    let best: Item | undefined;
+    // Breadth first, so of the waiting items with the highest priority the nearest is named.
+    const pending = [...(waiters.get(key) ?? [])];
+    for (let index = 0; index < pending.length; index++) {
+      const waiter = pending[index]!;
+      const waiterKey = workItemRefString(waiter.ref);
+      if (seen.has(waiterKey)) continue;
+      seen.add(waiterKey);
+      if (
+        waiter.priority !== null &&
+        (best === undefined || rank(waiter.priority) < rank(best.priority))
+      ) {
+        best = waiter;
+      }
+      pending.push(...(waiters.get(waiterKey) ?? []));
+    }
+    if (best !== undefined && best.priority !== null && rank(best.priority) < rank(item.priority)) {
+      lifts.set(key, { priority: best.priority, before: best });
+    }
+  }
+  return lifts;
+};
+
+/** `factoryNextPickOrder` over `queued`, each item at the priority `factoryPickLifts` gives it. */
+export const factoryLiftedPickOrder = <Item extends PickItem & Pick<WorkItemSummary, "createdAt">>(
+  queued: ReadonlyArray<Item>,
+) => {
+  const lifts = factoryPickLifts(queued);
+  const lifted = (item: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">) => ({
+    ...item,
+    priority: lifts.get(workItemRefString(item.ref))?.priority ?? item.priority,
+  });
+  return (
+    left: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
+    right: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
+  ): number => factoryNextPickOrder(lifted(left), lifted(right));
 };
 
 /**

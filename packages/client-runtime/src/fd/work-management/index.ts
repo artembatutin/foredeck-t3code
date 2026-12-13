@@ -162,6 +162,7 @@ export {
   workRowShowsStatus,
   workItemKeyLabel,
   workShownLabels,
+  workQueueBeforeLabel,
   workQueuePlaceLabel,
   workWaitingOn,
   workWaitsOnLabel,

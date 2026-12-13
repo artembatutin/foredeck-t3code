@@ -598,6 +598,36 @@ describe("FactoryService.startNext order", () => {
     ),
   );
 
+  it.live("starts a low item a queued high item waits on before an older medium item", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-w00001",
+            title: "Medium",
+            status: "todo",
+            day: 3,
+            created: 1,
+            priority: "medium",
+          },
+          { id: "fd-w00002", title: "Low", status: "todo", day: 2, created: 2, priority: "low" },
+          {
+            id: "fd-w00003",
+            title: "High",
+            status: "todo",
+            day: 1,
+            created: 3,
+            priority: "high",
+            blockedBy: "fd-w00002",
+          },
+        ]);
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-w00002")));
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-w00001")));
+      }),
+    ),
+  );
+
   it.live(
     "skips a better item that is blocked, held, delivering or has an open thread for the next",
     () =>
