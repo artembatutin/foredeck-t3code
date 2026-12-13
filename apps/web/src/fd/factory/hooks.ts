@@ -1,4 +1,4 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
   createFactoryFleetAtom,
   FACTORY_FLEET_INPUT,
@@ -70,6 +70,17 @@ const setupRefusalAtom = Atom.make<FactorySetupRefusal | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("factory:setup-refusal"),
 );
+
+/** A created item whose Start dialog opens once its detail shows it, set by Create and deliver. */
+const startRequestAtom = Atom.make<FactoryDeliverTarget | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("factory:start-request"),
+);
+
+/** Asks the item's detail, now or once it shows, to open its Start dialog. */
+export function useRequestFactoryStartDialog(): (target: FactoryDeliverTarget) => void {
+  return useAtomSet(startRequestAtom);
+}
 
 /** What the server said when it last refused this target's start for setup; null otherwise. */
 export function useFactorySetupRefusal(target: FactoryDeliverTarget): string | null {
@@ -316,8 +327,21 @@ export function useFactorySetupStart(): (
 /** Reports the item the Work page's detail shows, for the palette, while the caller is mounted. */
 export function useReportOpenWorkItem(item: FactoryOpenItem) {
   const setOpenItem = useAtomSet(openItemAtom);
+  const [startRequest, setStartRequest] = useAtom(startRequestAtom);
   const { environmentId, projectId, itemRef, key, openStart, resume, stop, cancel } = item;
   const { sourceId, itemId } = itemRef;
+  const startRequested =
+    startRequest !== null &&
+    startRequest.environmentId === environmentId &&
+    startRequest.projectId === projectId &&
+    startRequest.itemRef.sourceId === sourceId &&
+    startRequest.itemRef.itemId === itemId;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the Start dialog once for a request set outside this detail, which may arrive before or after it mounts
+  useEffect(() => {
+    if (!startRequested || openStart === undefined) return;
+    setStartRequest(null);
+    openStart();
+  }, [startRequested, openStart, setStartRequest]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Holds this item's entry in the palette's open-item atom while mounted and withdraws it on unmount.
   useEffect(() => {
     const reported: FactoryOpenItem = {
