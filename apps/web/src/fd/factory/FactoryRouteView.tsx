@@ -137,8 +137,20 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   // The chosen project's settings; with every project shown, the first one's.
   const settingsProject = notices.available ? narrowed.projects[0] : undefined;
   const openProjectSettings = useOpenProjectSettings();
-  const finished = factoryFinished(narrowed.finished, nowMs, messages);
-  const anyFinished = finished.notMerged.length > 0 || finished.merged.length > 0;
+  // With the All chip shown, each finished row and the newest pull request name their project.
+  const finished = factoryFinished(
+    narrowed.finished,
+    nowMs,
+    messages,
+    chips.length > 1 && chosen === null
+      ? {
+          projectTitle: (environmentId, projectId) =>
+            projectTitles.get(scopedProjectKey(scopeProjectRef(environmentId, projectId))) ??
+            projectId,
+        }
+      : {},
+  );
+  const anyFinished = finished.rows.length > 0;
   // The section headings count what needs you, what runs and what merged, so the summary line
   // leaves those out.
   const summary = factorySummaryParts({ rows: [], upNext, merged: 0 }, messages);
@@ -199,6 +211,15 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
         />
       ) : fleet.loading ? (
         <FdListGhost rows={3} label={gt`Loading deliveries…`} />
+      ) : notices.empty !== null && upNext.length === 0 && anyFinished ? (
+        <div className="flex min-w-0 items-center gap-2 px-3 text-muted-foreground text-sm">
+          <p className="min-w-0">
+            <T>Nothing running</T>
+          </p>
+          <Button size="xs" variant="link" onClick={() => void navigate({ to: "/work" })}>
+            <T>Open Work</T>
+          </Button>
+        </div>
       ) : notices.empty !== null && upNext.length === 0 ? (
         <FdEmpty
           icon={<FactoryIcon />}

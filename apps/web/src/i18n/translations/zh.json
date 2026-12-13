@@ -4732,13 +4732,18 @@
   "1e41b37556e41994": [["queued"], "+ 个排队中"],
   "db7be459d73ced40": [["queued"], " 个排队中"],
   "568c1503188ff6eb": [["merged"], " 个今日已合并"],
-  "e9c5f6d3e1b3d979": [["ago"], "取消 · 运行了 ", ["duration"]],
-  "9a985a285cd2e10f": [["ago"], "在 ", ["stage"], " 阶段取消 · 运行了 ", ["duration"]],
-  "4e79345ed8b8b2f2": [["ago"], "完成 · 用时 ", ["duration"]],
-  "0ea07bd23688257a": ["PR #", ["number"], " · ", ["ago"], "合并 · 用时 ", ["duration"]],
+  "67f21dc38f0e7996": "Merged",
+  "431f3c90737fbc0f": "Merged by hand",
+  "3f242abbe50a2f35": "Cancelled",
+  "e221be597247cacb": ["PR #", ["number"]],
+  "c0743ddd15b0e56e": ["took ", ["duration"]],
+  "fb11d26f328163e2": "merged by hand",
+  "682c040fe9507ef1": "Stopped",
+  "784cbabf36abee57": ["Stopped at ", ["stage"]],
   "798a750ddce8b9b9": ["已合并 ", ["done"]],
   "d1273858c5a94ff2": ["已取消 ", ["cancelled"]],
   "492cc8dafd279ba2": ["最新 PR #", ["number"], "，", ["ago"]],
+  "43624ab46d8962b2": ["newest PR #", ["number"], " in ", ["project"], ", ", ["ago"]],
   "bc94a85fe3299769": ["显示 ", ["total"], " 个中最新的 ", ["shown"], " 个。"],
   "ec39d64b0a44abda": ["无法读取 ", ["servers"], " 上的交付。"],
   "074c1e820863b004": [
@@ -21133,7 +21138,13 @@
   "ca1255eda618245b": "创建并加入队列",
   "5048e5d9d8b405f3": "创建并交付",
   "ad0c466d56e1c35c": "最近 24 小时内完成",
-  "edd2a3751f0880f9": "已合并",
+  "7f25ea8e6d9478f3": [
+    "Show all ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "108445da994290ce": "正在恢复…",
   "fefdf312fff9e9f3": "恢复",
   "c473aaf93dfb864c": "审阅计划",
@@ -21398,8 +21409,9 @@
   "8700463ce147b077": "刷新投递记录",
   "04fa13268b1e6bd1": "Factory 不可用",
   "a8176b7646549478": "请连接到提供 Factory 的服务器。",
-  "7dccce45019811f5": "从工作项中交付一个项，或与助手审阅并开始一个想法，其进度会显示在这里。",
+  "80dfb3287e18cb1f": "Nothing running",
   "9bc440c5b22628ae": "打开工作项",
+  "7dccce45019811f5": "从工作项中交付一个项，或与助手审阅并开始一个想法，其进度会显示在这里。",
   "5e688ee237421cf6": [
     {
       "i": 1,

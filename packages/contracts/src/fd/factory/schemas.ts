@@ -1301,6 +1301,12 @@ export const FactoryFinishedDelivery = Schema.Struct({
   endedAt: IsoDateTime,
   /** The stage it ended in; absent when it ended before any started. */
   stage: Schema.optionalKey(literalsOr([...FACTORY_STAGE_NAMES, "unknown"], "unknown")),
+  /**
+   * On a cancelled delivery that is its item's newest ended one, whose Work item reads done now:
+   * its pull request was merged by hand. Absent otherwise, when its source could not be read, and
+   * from older servers.
+   */
+  itemDone: Schema.optionalKey(Schema.Literal(true)),
 });
 export type FactoryFinishedDelivery = typeof FactoryFinishedDelivery.Type;
 

@@ -13,6 +13,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   factoryFinished,
   factoryFinishedRows,
+  factoryMinutesLabel,
   factoryFleet,
   type FactoryFleetEnvironment,
   factoryFleetGroups,
@@ -750,6 +751,9 @@ describe("factoryNeedsYouCount", () => {
   });
 });
 
+const metaText = (row: { meta: ReadonlyArray<{ text: string }> } | undefined) =>
+  row?.meta.map((part) => part.text).join(" · ");
+
 describe("factoryFinishedRows", () => {
   const nowMs = Date.parse("2026-12-05T15:00:00.000Z");
   const merged = {
@@ -760,7 +764,7 @@ describe("factoryFinishedRows", () => {
     title: "Format durations",
     status: "done",
     pullRequest: { number: 9, url: "https://example.test/pull/9" },
-    startedAt: "2026-12-05T14:50:36.000Z",
+    startedAt: "2026-12-05T14:26:30.000Z",
     endedAt: "2026-12-05T14:52:00.000Z",
     stage: "follow_through",
   } as const;
@@ -774,18 +778,24 @@ describe("factoryFinishedRows", () => {
     stage: "author",
   } as const;
 
-  it("reads a merged delivery by its pull request, when it merged and how long it took", () => {
+  it("reads a merged delivery by its pull request, when it ended and how long it took to the minute", () => {
     const [row] = factoryFinishedRows([{ environmentId: envA, deliveries: [merged] }], nowMs);
     expect(row).toMatchObject({
       key: "env-a:delivery-merged",
       itemKey: "fd-aaaaaa",
       title: "Format durations",
-      presentation: { word: "Done", tone: "finished" },
-      meta: "PR #9 · merged 8m ago · took 1m 24s",
+      outcome: "merged",
+      outcomeLabel: "Merged",
+      pullRequest: { number: 9, url: "https://example.test/pull/9" },
     });
+    expect(row?.meta).toEqual([
+      { text: "PR #9", url: "https://example.test/pull/9" },
+      { text: "8m ago" },
+      { text: "took 26m" },
+    ]);
   });
 
-  it("reads a cancelled delivery by the stage it ended in, newest ended first", () => {
+  it("reads a cancelled delivery by the stage it stopped at, newest ended first", () => {
     const rows = factoryFinishedRows(
       [
         { environmentId: envB, deliveries: [cancelled] },
@@ -802,37 +812,77 @@ describe("factoryFinishedRows", () => {
       itemKey: undefined,
       // Its source could not be read, so its id stands in for its title.
       title: "fd-bbbbbb",
-      presentation: { word: "Cancelled", tone: "idle" },
-      meta: "cancelled 12m ago in Author · after 8m 0s",
+      outcome: "cancelled",
+      outcomeLabel: "Cancelled",
     });
+    expect(metaText(rows[1])).toBe("Stopped at Author · 12m ago");
   });
 
-  it("names the stage a delivery was cancelled in by its strip's step", () => {
-    const [row] = factoryFinishedRows(
+  it("names the stage by its strip's step, and says only Stopped without one", () => {
+    const [review] = factoryFinishedRows(
       [{ environmentId: envB, deliveries: [{ ...cancelled, stage: "integrate" }] }],
       nowMs,
     );
-    expect(row?.meta).toBe("cancelled 12m ago in Review · after 8m 0s");
+    expect(metaText(review)).toBe("Stopped at Review · 12m ago");
+    const [unknown] = factoryFinishedRows(
+      [{ environmentId: envB, deliveries: [{ ...cancelled, stage: "unknown" }] }],
+      nowMs,
+    );
+    expect(metaText(unknown)).toBe("Stopped · 12m ago");
   });
 
-  it("says how long a cancelled delivery ran, with or without its stage", () => {
-    const [row] = factoryFinishedRows(
+  it("reads a cancelled delivery whose item is done as merged by hand", () => {
+    const [withPullRequest, withoutPullRequest] = factoryFinishedRows(
       [
         {
           environmentId: envB,
           deliveries: [
             {
               ...cancelled,
-              startedAt: "2026-12-05T07:00:00.000Z",
-              endedAt: "2026-12-05T14:39:00.000Z",
-              stage: "unknown",
+              stage: "pr",
+              itemDone: true,
+              pullRequest: { number: 65, url: "https://example.test/pull/65" },
+            },
+            {
+              ...cancelled,
+              deliveryId: FactoryDeliveryId.make("z-hand"),
+              itemRef: { sourceId, itemId: WorkItemId.make("fd-zhand") },
+              itemDone: true,
             },
           ],
         },
       ],
       nowMs,
     );
-    expect(row?.meta).toBe("cancelled 21m ago · after 7h 39m 0s");
+    expect(withPullRequest).toMatchObject({
+      outcome: "mergedByHand",
+      outcomeLabel: "Merged by hand",
+    });
+    expect(withPullRequest?.meta[0]).toEqual({
+      text: "PR #65",
+      url: "https://example.test/pull/65",
+    });
+    expect(metaText(withPullRequest)).toBe("PR #65 · merged by hand · 12m ago");
+    // A pull request it never recorded still reads as merged by hand.
+    expect(metaText(withoutPullRequest)).toBe("merged by hand · 12m ago");
+  });
+
+  it("names each row's project first only when asked to", () => {
+    const environments = [
+      { environmentId: envA, deliveries: [merged] },
+      { environmentId: envB, deliveries: [cancelled] },
+    ];
+    const named = factoryFinishedRows(environments, nowMs, undefined, {
+      projectTitle: (_environmentId, projectId) => `title of ${projectId}`,
+    });
+    expect(named.map(metaText)).toEqual([
+      `title of ${projectA} · PR #9 · 8m ago · took 26m`,
+      `title of ${projectB} · Stopped at Author · 12m ago`,
+    ]);
+    expect(factoryFinishedRows(environments, nowMs).map(metaText)).toEqual([
+      "PR #9 · 8m ago · took 26m",
+      "Stopped at Author · 12m ago",
+    ]);
   });
 
   it("leaves out a status this build does not know", () => {
@@ -842,6 +892,15 @@ describe("factoryFinishedRows", () => {
         nowMs,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("factoryMinutesLabel", () => {
+  it("rounds to the minute, in hours and minutes above an hour", () => {
+    expect(factoryMinutesLabel(10_000)).toBe("1m");
+    expect(factoryMinutesLabel(25 * 60_000 + 58_000)).toBe("26m");
+    expect(factoryMinutesLabel(60 * 60_000)).toBe("1h");
+    expect(factoryMinutesLabel(7 * 3_600_000 + 39 * 60_000 + 10_000)).toBe("7h 39m");
   });
 });
 
@@ -872,7 +931,7 @@ describe("factoryFinished", () => {
     stage: "verify",
   } as const;
 
-  it("shows what did not merge apart from what merged, under the servers' uncapped counts", () => {
+  it("lists merged and not merged together, newest ended first, under the servers' uncapped counts", () => {
     const finished = factoryFinished(
       [
         {
@@ -888,11 +947,150 @@ describe("factoryFinished", () => {
       ],
       nowMs,
     );
-    expect(finished.notMerged.map((row) => row.deliveryId)).toEqual(["fd-cancel"]);
-    expect(finished.merged.map((row) => row.deliveryId)).toEqual(["fd-new", "fd-old"]);
+    expect(finished.rows.map((row) => row.deliveryId)).toEqual(["fd-new", "fd-cancel", "fd-old"]);
     expect(finished.counts).toBe("60 merged · 1 cancelled");
     expect(finished.newestMerged).toBe("newest PR #9, 8m ago");
     expect(finished.truncated).toBe("Showing the newest 3 of 61.");
+  });
+
+  it("keeps a cancel cancelled when Factory merged the same item on a later delivery", () => {
+    const item = { sourceId, itemId: WorkItemId.make("fd-again") };
+    const finished = factoryFinished(
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            {
+              ...done("fd-second", "2026-12-05T14:52:00.000Z", 70),
+              itemRef: item,
+            },
+            {
+              ...cancelled,
+              itemRef: item,
+              itemDone: true,
+              pullRequest: { number: 69, url: "https://example.test/pull/69" },
+            },
+          ],
+          done: 1,
+          cancelled: 1,
+        },
+      ],
+      nowMs,
+    );
+    expect(finished.rows.map((row) => [row.deliveryId, row.outcome])).toEqual([
+      ["fd-second", "merged"],
+      ["fd-cancel", "cancelled"],
+    ]);
+    expect(finished.rows[1]?.meta.map((part) => part.text)).toEqual([
+      "Stopped at Verify",
+      "3h ago",
+    ]);
+    expect(finished.counts).toBe("1 merged · 1 cancelled");
+  });
+
+  it("reads only the newer of two cancels of an item merged by hand as merged by hand", () => {
+    const item = { sourceId, itemId: WorkItemId.make("fd-twice") };
+    const finished = factoryFinished(
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            { ...cancelled, itemRef: item, itemDone: true },
+            {
+              ...cancelled,
+              deliveryId: FactoryDeliveryId.make("fd-cancel-later"),
+              itemRef: item,
+              itemDone: true,
+              endedAt: "2026-12-05T13:00:00.000Z",
+            },
+          ],
+          done: 0,
+          cancelled: 2,
+        },
+      ],
+      nowMs,
+    );
+    expect(finished.rows.map((row) => [row.deliveryId, row.outcome])).toEqual([
+      ["fd-cancel-later", "mergedByHand"],
+      ["fd-cancel", "cancelled"],
+    ]);
+    expect(finished.counts).toBe("1 merged · 1 cancelled");
+    // Counted from the rows alone, as a project's tab does, the same holds.
+    expect(
+      factoryFinished(
+        [
+          {
+            environmentId: envA,
+            deliveries: [
+              { ...cancelled, itemRef: item, itemDone: true },
+              {
+                ...cancelled,
+                deliveryId: FactoryDeliveryId.make("fd-cancel-later"),
+                itemRef: item,
+                itemDone: true,
+                endedAt: "2026-12-05T13:00:00.000Z",
+              },
+            ],
+          },
+        ],
+        nowMs,
+      ).counts,
+    ).toBe("1 merged · 1 cancelled");
+  });
+
+  it("counts a cancelled delivery whose pull request merged by hand as merged", () => {
+    const finished = factoryFinished(
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            done("fd-old", "2026-12-05T11:00:00.000Z", 7),
+            {
+              ...cancelled,
+              itemDone: true,
+              pullRequest: { number: 65, url: "https://example.test/pull/65" },
+            },
+          ],
+          done: 1,
+          cancelled: 1,
+        },
+      ],
+      nowMs,
+    );
+    expect(finished.rows.map((row) => row.outcome)).toEqual(["mergedByHand", "merged"]);
+    expect(finished.counts).toBe("2 merged");
+    // The newest that shipped is the one merged by hand.
+    expect(finished.newestMerged).toBe("newest PR #65, 3h ago");
+    expect(finished.truncated).toBeNull();
+
+    // A narrowed list has no server counts and counts its rows the same way.
+    const narrowed = factoryFinished(
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            { ...cancelled, itemDone: true },
+            {
+              ...cancelled,
+              deliveryId: FactoryDeliveryId.make("fd-other"),
+              itemRef: { sourceId, itemId: WorkItemId.make("fd-other") },
+            },
+          ],
+        },
+      ],
+      nowMs,
+    );
+    expect(narrowed.counts).toBe("1 merged · 1 cancelled");
+  });
+
+  it("names the newest pull request's project only when the list spans projects", () => {
+    const environments = [
+      { environmentId: envA, deliveries: [done("fd-new", "2026-12-05T14:52:00.000Z", 9)] },
+    ];
+    expect(
+      factoryFinished(environments, nowMs, undefined, { projectTitle: () => "app" }).newestMerged,
+    ).toBe("newest PR #9 in app, 8m ago");
+    expect(factoryFinished(environments, nowMs).newestMerged).toBe("newest PR #9, 8m ago");
   });
 
   it("counts its rows for a server that gives no counts, leaving a zero part out", () => {
@@ -910,7 +1108,6 @@ describe("factoryFinished", () => {
       nowMs,
     );
     expect(merged.counts).toBe("2 merged");
-    expect(merged.notMerged).toEqual([]);
     // The newest merged pull request, past a newer delivery that has none.
     expect(merged.newestMerged).toBe("newest PR #4, 2h ago");
     expect(merged.truncated).toBeNull();
