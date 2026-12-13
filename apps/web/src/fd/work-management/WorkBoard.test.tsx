@@ -24,6 +24,8 @@ type Settled =
 
 const world = vi.hoisted(() => ({
   dnd: null as null | {
+    onDragStart: (event: { active: { id: string } }) => void;
+    onDragOver: (event: { active: { id: string }; over: { id: string } | null }) => void;
     onDragEnd: (event: {
       active: { id: string };
       over: { id: string } | null;
@@ -69,7 +71,12 @@ vi.mock("gt-react", async (importOriginal) => {
   return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback, T: passthrough };
 });
 vi.mock("@dnd-kit/core", () => ({
-  DndContext: (props: { children: ReactNode; onDragEnd: never }) => {
+  DndContext: (props: {
+    children: ReactNode;
+    onDragStart: never;
+    onDragOver: never;
+    onDragEnd: never;
+  }) => {
     world.dnd = props;
     return props.children;
   },
@@ -1522,6 +1529,118 @@ describe("a search on the board", () => {
     await act(async () => header(view, doneKey).props.onClick());
     expect(placement(view)).toEqual({ [refKey(doneCard)]: "Done" });
     expect(toggled).not.toHaveBeenCalled();
+  });
+});
+
+describe("an empty column", () => {
+  const section = (view: ReactTestRenderer, name: string) =>
+    view.root.find((node) => node.type === "section" && node.props["aria-label"] === name);
+  const narrow = (view: ReactTestRenderer, name: string) =>
+    section(view, name).props["data-narrow"] === true;
+
+  it("narrows to its header and count, while a column holding cards shares the width", async () => {
+    const view = await render(true, [jiraCard, taskCard]);
+    const empty = section(view, "In Review");
+    expect(narrow(view, "In Review")).toBe(true);
+    expect(String(empty.props.className)).toContain("w-40");
+    expect(String(empty.props.className)).not.toContain("flex-1");
+    expect(textOf(empty)).toContain("0");
+
+    const full = section(view, placement(view)[refKey(jiraCard)]);
+    expect(full.props["data-narrow"]).toBeUndefined();
+    expect(String(full.props.className)).toContain("flex-1");
+    expect(String(full.props.className)).not.toContain("max-w-");
+  });
+
+  it("widens once a held card is over it, and narrows again once the card is let go", async () => {
+    const view = await render(true, [jiraCard, taskCard]);
+    const over = async (column: string | null) =>
+      act(async () =>
+        world.dnd!.onDragOver({
+          active: { id: refKey(jiraCard) },
+          over: column === null ? null : { id: keyOf(column) },
+        }),
+      );
+    await act(async () => world.dnd!.onDragStart({ active: { id: refKey(jiraCard) } }));
+    expect(narrow(view, "In Review")).toBe(true);
+
+    await over("In Review");
+    expect(narrow(view, "In Review")).toBe(false);
+    expect(String(section(view, "In Review").props.className)).toContain("flex-1");
+    // Another empty column the card was not over stays narrow.
+    expect(narrow(view, "Refinement")).toBe(true);
+    // It stays wide as the card leaves, so it never narrows out from under the pointer.
+    await over(null);
+    expect(narrow(view, "In Review")).toBe(false);
+
+    await act(async () =>
+      world.dnd!.onDragEnd({
+        active: { id: refKey(jiraCard) },
+        over: null,
+        activatorEvent: { type: "pointerdown" },
+      }),
+    );
+    expect(narrow(view, "In Review")).toBe(true);
+  });
+});
+
+describe("Load more on the board", () => {
+  const doneCard: WorkBoardEntry = {
+    source: source(tasks, "markdown"),
+    item: item(tasks, "fd-done", { status: "done", nativeStatus: { id: "done", name: "Done" } }),
+  };
+  const withLoadMore = (entries: ReadonlyArray<WorkBoardEntry>) =>
+    cloneElement(board(true, entries), {
+      loadMore: {
+        open: <button data-load-more="open">Load more open items</button>,
+        closed: <button data-load-more="closed">Load more done items</button>,
+      },
+    });
+  const columnOf = (view: ReactTestRenderer, which: string) => {
+    let node: ReactTestInstance | null = view.root.find(
+      (candidate) => candidate.props["data-load-more"] === which,
+    );
+    while (node !== null && node.props["data-board-column"] === undefined) node = node.parent;
+    return node?.props["aria-label"];
+  };
+
+  it("shows at the foot of the column it fills: open items' first column with cards, done items' Done", async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(withLoadMore([taskCard, doneCard]), { createNodeMock: nodeMock });
+    });
+    views.push(view);
+    expect(columnOf(view, "open")).toBe(placement(view)[refKey(taskCard)]);
+    expect(columnOf(view, "closed")).toBe("Done");
+    // Last in its column, under the cards.
+    const list = view.root.find((node) => node.props["data-load-more"] === "closed").parent!;
+    expect((list.children.at(-1) as ReactTestInstance).props["data-load-more"]).toBe("closed");
+  });
+
+  it("shows done items' under the open columns while a search keeps every closed column folded", async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(cloneElement(withLoadMore([taskCard]), { openColumns: new Set() }), {
+        createNodeMock: nodeMock,
+      });
+    });
+    views.push(view);
+    const open = placement(view)[refKey(taskCard)];
+    expect(columnOf(view, "open")).toBe(open);
+    expect(columnOf(view, "closed")).toBeDefined();
+    expect(columns.find((column) => column.name === columnOf(view, "closed"))?.closed).toBe(false);
+  });
+
+  it("keeps the column it sits in wide, though it holds no card", async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(withLoadMore([]), { createNodeMock: nodeMock });
+    });
+    views.push(view);
+    const column = view.root.find(
+      (node) => node.type === "section" && node.props["aria-label"] === columnOf(view, "open"),
+    );
+    expect(column.props["data-narrow"]).toBeUndefined();
   });
 });
 
