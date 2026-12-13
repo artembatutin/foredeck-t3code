@@ -1,6 +1,5 @@
-import { THREAD_ROW_ACTION_CLASS_NAME } from "~/fd/sidebar-thread-layout";
+import { THREAD_ROW_ACTION_CLASS_NAME, useThreadRowWorkMeta } from "~/fd/sidebar-thread-layout";
 import { ThreadStatusMarkIcon, useThreadStatusMark } from "~/fd/thread-status-mark";
-import { ThreadWorkBadge } from "~/fd/work-management";
 import {
   FactoryThreadGroupRows,
   FactoryGroupedThreadLabel,
@@ -865,6 +864,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
   const status = resolveSidebarRowStatus({ ...thread, lastVisitedAt });
   const factoryStatus = useFactoryThreadStatus(thread.environmentId, thread.id);
+  const workMeta = useThreadRowWorkMeta(thread.environmentId, thread.id);
+  // The Work chip and delivery disclosure lead the pull request on the meta line, leaving the
+  // title its line; with the pull request hidden from the layout they stay beside the title.
+  const workMetaLeadsPullRequest = !props.layout.hidden.some((token) => token.id === "pullRequest");
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
   const wokeAtDate = props.wokeAt === null ? null : parseTimestampDate(props.wokeAt);
   const isWoke =
@@ -1454,7 +1457,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "subagents":
         return subagentsBadge;
       case "pullRequest":
-        return prBadge;
+        return workMetaLeadsPullRequest && workMeta !== null ? (
+          <>
+            {workMeta}
+            {prBadge}
+          </>
+        ) : (
+          prBadge
+        );
       case "agents":
         return (
           <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
@@ -1474,8 +1484,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return (
           <>
             {title}
-            <ThreadWorkBadge environmentId={thread.environmentId} threadId={thread.id} />
-            <FactoryThreadGroupToggle environmentId={thread.environmentId} threadId={thread.id} />
+            {workMetaLeadsPullRequest ? null : workMeta}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>
@@ -1557,6 +1566,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const leadingTopTokens = topTokens[0]?.id === "projectIcon" ? 1 : 0;
   const metaLine = bottomFolds ? null : (
     <div
+      data-row-line="meta"
       className={cn(
         // A kept line holds its height with nothing on it.
         "mt-0.5 flex min-h-4 min-w-0 items-center gap-1.5 overflow-x-clip text-secondary-label text-xs",
@@ -1646,7 +1656,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {draftIndicator}
             {title}
-            <FactoryThreadGroupToggle environmentId={thread.environmentId} threadId={thread.id} />
+            {/* A multi-line folder row draws the disclosure with the pull request instead. */}
+            {multiline && workMetaLeadsPullRequest ? null : (
+              <FactoryThreadGroupToggle environmentId={thread.environmentId} threadId={thread.id} />
+            )}
             {multiline ? titleLineItems : null}
             {pinIndicator}
             {hostPressureIcon}
@@ -1825,6 +1838,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <FactoryThreadGroupRows
           environmentId={thread.environmentId}
           threadId={thread.id}
+          inset="afterIcon"
           onOpen={onThreadActivate}
         />
       </li>
@@ -1994,6 +2008,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </div>
           {middleFolds ? null : (
             <div
+              data-row-line="middle"
               className={cn(
                 "mt-1 flex min-w-0 gap-1.5 overflow-hidden",
                 LINE_BADGE_ROOM_CLASS_NAME,
@@ -2013,6 +2028,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <FactoryThreadGroupRows
         environmentId={thread.environmentId}
         threadId={thread.id}
+        inset="card"
         onOpen={onThreadActivate}
       />
     </li>
