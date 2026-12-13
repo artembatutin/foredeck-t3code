@@ -25,7 +25,10 @@ const host = vi.hoisted(() => ({
   closePermitted: true,
   /** The refusal the ask to mark the item done on merge meets; null when it is accepted. */
   closeRefusal: null as string | null,
+  /** Toasts raised through Work's toast helper, which Factory's write results share. */
   toasts: [] as Array<unknown>,
+  /** Toasts raised on the app-wide manager directly, past that helper. */
+  globalToasts: [] as Array<unknown>,
   ran: [] as Array<{ action: string; method: unknown }>,
   sent: [] as Array<readonly [string, unknown]>,
   /** Settles the merge in flight; merges hang until it is called. */
@@ -36,12 +39,16 @@ vi.mock("./state", async () => {
   const { Atom } = await import("effect/reactivity");
   const command = (label: string) => ({
     label,
+    // Without the cancel grant the fleet row shows no menu, which `FactoryFleetRowMenu.test` covers.
     permissionAtom: () =>
-      Atom.make(label === "closeItemOnMerge" ? host.closePermitted : true).pipe(Atom.keepAlive),
+      Atom.make(label === "closeItemOnMerge" ? host.closePermitted : label !== "cancel").pipe(
+        Atom.keepAlive,
+      ),
   });
   return {
     factoryEnvironment: {
       resume: command("resume"),
+      cancel: command("cancel"),
       closeItemOnMerge: command("closeItemOnMerge"),
     },
   };
@@ -76,7 +83,11 @@ vi.mock("../../state/use-atom-command", async () => {
   };
 });
 vi.mock("../../components/ui/toast", () => ({
-  toastManager: { add: (toast: unknown) => host.toasts.push(toast) },
+  toastManager: { add: (toast: unknown) => host.globalToasts.push(toast) },
+}));
+vi.mock("../work-management", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../work-management")>()),
+  useWorkToasts: () => ({ add: (toast: unknown) => host.toasts.push(toast) }),
 }));
 vi.mock("../../state/pullRequests", async () => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
@@ -103,7 +114,12 @@ vi.mock("../../state/entities", () => ({
   }),
 }));
 vi.mock("../list-rows", () => ({
-  FdListRow: ({ actions }: { actions?: ReactNode }) => <div>{actions}</div>,
+  FdListRow: ({ aside }: { aside?: { move?: ReactNode; menu?: ReactNode } }) => (
+    <div>
+      {aside?.move}
+      {aside?.menu}
+    </div>
+  ),
 }));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
@@ -182,13 +198,20 @@ afterEach(async () => {
   host.closePermitted = true;
   host.closeRefusal = null;
   host.toasts = [];
+  host.globalToasts = [];
   host.ran = [];
   host.sent = [];
   host.settle = [];
 });
 
 const fleetRow = () => (
-  <FactoryFleetListRow row={row} glyph={null} title={row.title} onOpen={() => undefined} />
+  <FactoryFleetListRow
+    row={row}
+    section="needsYou"
+    glyph={null}
+    title={row.title}
+    onOpen={() => undefined}
+  />
 );
 const workRow = () => (
   <FactoryWorkRowSignal.Action
@@ -277,6 +300,7 @@ describe.each([
         description: "Refused here.",
       },
     ]);
+    expect(host.globalToasts).toEqual([]);
   });
 
   it.each([

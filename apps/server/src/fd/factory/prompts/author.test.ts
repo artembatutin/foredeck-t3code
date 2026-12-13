@@ -1,7 +1,7 @@
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
-import { authorThreadTitle, DEPENDENT_TESTS, renderAuthorPrompt } from "./author.ts";
+import { ALREADY_DONE, authorThreadTitle, DEPENDENT_TESTS, renderAuthorPrompt } from "./author.ts";
 
 const item = {
   ref: {
@@ -82,6 +82,31 @@ describe("renderAuthorPrompt", () => {
 
     expect(prompt).toContain("Project rules");
     expect(prompt).not.toContain(DEPENDENT_TESTS);
+  });
+});
+
+describe("the already-done report", () => {
+  it("tells a single item's author how to report the item already done, even under project rules", () => {
+    for (const rulesOverride of [undefined, "Project rules"]) {
+      const prompt = renderAuthorPrompt({
+        item,
+        branch: "feature/export",
+        verifyCommand: null,
+        rulesOverride,
+        offerAlreadyDone: true,
+      });
+
+      expect(prompt).toContain(`\n\n${ALREADY_DONE}\n\n`);
+    }
+    expect(ALREADY_DONE).toBe(
+      "If the item is already done on the base branch, with nothing for you to change, commit nothing: call the `factory_submit_done` tool once with the commits and files that do the work, the test files that show it and a sentence on where it is, then end your turn. Factory verifies the untouched branch and a reviewer checks your report against the item's Behavior wanted; when both pass, the delivery ends done without a pull request. A refused report comes back to you as a review round, where you do the work or report again; a second refusal blocks the delivery.",
+    );
+  });
+
+  it("is not offered to a planned parent's child", () => {
+    const prompt = renderAuthorPrompt({ item, branch: "feature/export", verifyCommand: null });
+
+    expect(prompt).not.toContain("factory_submit_done");
   });
 });
 

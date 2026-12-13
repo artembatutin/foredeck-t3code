@@ -311,7 +311,8 @@ describe("Factory follow-through of a single item's pull request", () => {
 
           yield* syncPullRequest(author, link, "merged");
           const blocked = yield* stateOf(deliveryId);
-          const detail = "Factory could not close out the merged pull request (WorkUnavailable).";
+          const detail =
+            "Factory could not close out the merged pull request: The task file could not be written.";
           assert.strictEqual(blocked.status, "blocked");
           assert.deepStrictEqual(blocked.block, {
             reason: "effect_failed",
@@ -379,8 +380,7 @@ describe("Factory follow-through of a single item's pull request", () => {
           assert.deepStrictEqual(blocked.block, {
             reason: "effect_failed",
             effect: { id: blocked.effectsIssued, type: "close_out" },
-            detail:
-              "Factory could not close out the merged pull request (FactoryCloseOutAwaitingSourceError).",
+            detail: `Factory could not close out the merged pull request. Factory delivery ${deliveryId} is waiting for the source of item ${world.itemRef.itemId} to close it; resume once it has.`,
           });
           assert.strictEqual(source.reads - before, 3);
 
@@ -423,7 +423,7 @@ describe("Factory follow-through of a single item's pull request", () => {
         );
 
         // One comment, from the step that stored the cancel, ending with its reference.
-        const reference = `Factory delivery ${deliveryId}, update 3.`;
+        const reference = `Factory delivery ${deliveryId}, update 2.`;
         assert.deepStrictEqual(
           world.commentCalls.slice(before).map(({ actor, input }) => [actor.id, input]),
           [
@@ -432,7 +432,7 @@ describe("Factory follow-through of a single item's pull request", () => {
               {
                 ref: world.itemRef,
                 body: `${closedText(fakePullRequest.url)} ${reference}`,
-                clientRequestId: `factory:${deliveryId}:cancelled:3`,
+                clientRequestId: `factory:${deliveryId}:cancelled:2`,
               },
             ],
           ],
@@ -467,7 +467,7 @@ describe("Factory follow-through of a single item's pull request", () => {
         assert.isUndefined(cancelled.pullRequest?.outcome);
         assert.deepStrictEqual(
           world.commentCalls.slice(before).map(({ input }) => input.body),
-          [`The delivery was cancelled. Factory delivery ${deliveryId}, update 3.`],
+          [`The delivery was cancelled. Factory delivery ${deliveryId}, update 2.`],
         );
 
         // A close reported afterwards finds it ended.
@@ -606,7 +606,7 @@ describe("Factory follow-through of a parent's pull request", () => {
           [
             [
               world.itemRef,
-              `${closedText(fakePullRequest.url)} Factory delivery ${parent.deliveryId}, update 4.`,
+              `${closedText(fakePullRequest.url)} Factory delivery ${parent.deliveryId}, update 3.`,
             ],
             ...parent.children.map(({ deliveryId, itemRef }) => [
               itemRef,
@@ -772,9 +772,11 @@ describe("Factory's close-out keeps what it must and is safe to run again", () =
         const running = (yield* threadProjection(author)).runs.find(({ id }) => id === own);
         assert.isFalse(running === undefined || isTerminalRunStatus(running.status));
 
-        // The turn ends as its owner's: the worktree and the delivery stay as they are.
+        // The turn ends as its owner's: the delivery stays as it is, and the worktree, clean and
+        // on origin with nothing working in it any more, goes.
         assert.strictEqual(yield* world.endRun(own, "completed"), "completed");
-        assert.isTrue(yield* world.exists(worktreePath));
+        assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
+        assert.isFalse(yield* world.exists(worktreePath));
         assert.deepStrictEqual(yield* stateOf(deliveryId), done);
       }),
     ),
@@ -1028,7 +1030,8 @@ describe("Factory's close-out reads what is there now", () => {
           assert.deepStrictEqual(blocked.block, {
             reason: "effect_failed",
             effect: { id: blocked.effectsIssued, type: "close_out" },
-            detail: "Factory could not close out the merged pull request (WorkUnsupported).",
+            detail:
+              "Factory could not close out the merged pull request: No Jira transition reaches that status from here.",
           });
           assert.deepStrictEqual(world.worktreeRemovals, []);
           assert.isTrue(yield* world.exists(worktreePath));

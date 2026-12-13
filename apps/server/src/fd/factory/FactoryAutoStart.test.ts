@@ -3,9 +3,10 @@ import { ProjectId } from "@t3tools/contracts";
 import {
   FACTORY_AUTOPILOT_LABEL,
   FactoryDeliveryId,
+  type FactoryNotStarted,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
-import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import { WorkItemId, type WorkItemRef, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -46,13 +47,14 @@ const started = (n: number): Result => ({
 
 /**
  * The auto start over fakes: alpha starts automatically and beta does not, unless
- * `automaticProjects` says otherwise; `results` answers
- * `startNext` in turn (nothing Ready once they run out; a failure; or nothing Ready once the gate
- * opens); every call lands in `calls`.
+ * `automaticProjects` says otherwise; `results` answers `startNext` in turn, each call in `calls`.
+ * `notStarted` and `overlapping` are what Factory passes over or puts last, for every project.
  */
 const world = (
   results: Array<Result | "fails" | Deferred.Deferred<void>> = [],
   automaticProjects: ReadonlyArray<ProjectId> = [alpha],
+  notStarted: Array<FactoryNotStarted> = [],
+  overlapping: Array<WorkItemRef> = [],
 ) =>
   Effect.gen(function* () {
     const calls = yield* Queue.unbounded<{ projectId: ProjectId; label?: string | undefined }>();
@@ -75,6 +77,8 @@ const world = (
                 }),
               ),
             ),
+          notStarted: () => Effect.sync(() => [...notStarted]),
+          overlapping: () => Effect.sync(() => [...overlapping]),
         }),
       ),
       Layer.provide(
@@ -164,6 +168,67 @@ describe("FactoryAutoStart", () => {
       yield* signals.signal(alpha);
       yield* signals.drain;
       assert.lengthOf(yield* calls, 2);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("forgets only the failing project's answer, until an attempt answers again", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals } = yield* world(
+        [
+          { type: "at_limit", active: 1, limit: 1 },
+          { type: "nothing_ready", incomplete: true },
+          "fails",
+          { type: "nothing_ready", incomplete: false },
+        ],
+        [alpha, beta],
+      );
+      const status = (projectId: ProjectId) =>
+        autoStart.status(projectId).pipe(Effect.map(Option.getOrNull));
+      const changes = yield* Queue.unbounded<number>();
+      yield* autoStart.statusChanges.pipe(
+        Stream.runForEach((value) => Queue.offer(changes, value)),
+        Effect.forkScoped,
+      );
+      assert.strictEqual(yield* Queue.take(changes), 0);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      yield* signals.signal(beta);
+      yield* signals.drain;
+      yield* settle;
+      assert.deepStrictEqual(yield* Queue.clear(changes), [1, 2]);
+
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      yield* settle;
+      assert.isNull(yield* status(alpha));
+      assert.deepStrictEqual(yield* Queue.clear(changes), [3]);
+      assert.deepStrictEqual((yield* status(beta))?.attempt, {
+        type: "nothing_ready",
+        incomplete: true,
+      });
+
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.deepStrictEqual((yield* status(alpha))?.attempt, {
+        type: "nothing_ready",
+        incomplete: false,
+      });
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("forgets the answer when an attempt fails after starting items", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals } = yield* world([
+        { type: "at_limit", active: 1, limit: 1 },
+        started(1),
+        "fails",
+      ]);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.isTrue(Option.isSome(yield* autoStart.status(alpha)));
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.isTrue(Option.isNone(yield* autoStart.status(alpha)));
     }).pipe(Effect.scoped),
   );
 
@@ -257,6 +322,77 @@ describe("FactoryAutoStart", () => {
       yield* settle;
       assert.deepStrictEqual(yield* Queue.clear(changes), [4]);
     }).pipe(Effect.scoped),
+  );
+
+  it.effect("shows the items an attempt passed over, and tries again when their wait ends", () =>
+    Effect.gen(function* () {
+      const skipped: FactoryNotStarted = {
+        itemRef: {
+          sourceId: WorkSourceId.make("11111111-1111-4111-8111-111111111111"),
+          itemId: WorkItemId.make("fd-1"),
+        },
+        key: "fd-1",
+        reason: "branch",
+        failures: 1,
+        // A minute after the test clock's start.
+        retryAt: "1970-01-01T00:01:00.000Z",
+      };
+      const notStarted = [skipped];
+      const { autoStart, signals, calls } = yield* world([], [alpha], notStarted);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 1);
+      assert.deepStrictEqual(
+        (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.notStarted,
+        [skipped],
+      );
+
+      // Nothing else signals, yet the item is tried once its wait ends.
+      yield* settle;
+      yield* TestClock.adjust(Duration.seconds(59));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 0);
+      notStarted.length = 0;
+      yield* TestClock.adjust(Duration.seconds(1));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 1);
+      assert.isUndefined(
+        (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.notStarted,
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "shows the items an attempt put last for overlapping files, and announces a change",
+    () =>
+      Effect.gen(function* () {
+        const later: WorkItemRef = {
+          sourceId: WorkSourceId.make("11111111-1111-4111-8111-111111111111"),
+          itemId: WorkItemId.make("fd-2"),
+        };
+        const overlapping = [later];
+        const { autoStart, signals } = yield* world([], [alpha], [], overlapping);
+        const status = autoStart.status(alpha).pipe(Effect.map(Option.getOrNull));
+        yield* signals.signal(alpha);
+        yield* signals.drain;
+        assert.deepStrictEqual((yield* status)?.overlapping, [later]);
+        const changes = yield* Queue.unbounded<number>();
+        yield* Stream.runForEach(autoStart.statusChanges, (epoch) =>
+          Queue.offer(changes, epoch),
+        ).pipe(Effect.forkScoped);
+        yield* settle;
+        yield* Queue.clear(changes);
+
+        // The running delivery merged: nothing overlaps, and clients hear it.
+        overlapping.length = 0;
+        yield* signals.signal(alpha);
+        yield* signals.drain;
+        yield* settle;
+        assert.isUndefined((yield* status)?.overlapping);
+        assert.lengthOf(yield* Queue.clear(changes), 1);
+      }).pipe(Effect.scoped),
   );
 
   it.effect("keeps no answer for a project whose pipeline its owner starts", () =>

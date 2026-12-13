@@ -34,6 +34,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
+import { errorTagOf, failureSentence } from "./failureDetail.ts";
 import { readBranchCreation } from "./git/branchStart.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { resolveSetupCommand, resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
@@ -43,8 +44,6 @@ import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import * as FactoryWorkCommentStore from "./persistence/FactoryWorkCommentStore.ts";
 import { transitionComment } from "./pipeline/comments.ts";
-import { isFactoryPromptOverrideError } from "./prompts/overrides.ts";
-import { isFactoryReviewedExecutionRefusedError } from "./reviewedExecution.ts";
 import { advance } from "./pipeline/engine.ts";
 import { failureFingerprint } from "./pipeline/fingerprint.ts";
 import {
@@ -54,9 +53,11 @@ import {
   followedThread,
   followUpReviewerThread,
   isProceeding,
+  isRepeatableEffect,
   isTerminal,
   isTurnEffect,
   receiptFailed,
+  waitsOnLimit,
 } from "./pipeline/state.ts";
 import type {
   FactoryCommandOutcome,
@@ -69,7 +70,7 @@ import type {
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
 
 /** The delivery has nothing to run for the stage: only verify has a command, run in the worktree. */
-class FactoryStageCommandError extends Schema.TaggedError<FactoryStageCommandError>()(
+export class FactoryStageCommandError extends Schema.TaggedError<FactoryStageCommandError>()(
   "FactoryStageCommandError",
   { stage: FactoryStageName },
 ) {
@@ -82,7 +83,7 @@ class FactoryStageCommandError extends Schema.TaggedError<FactoryStageCommandErr
  * The delivery stopped awaiting its author's launch while the setup command ran, as a cancel does:
  * the launch sends no opening turn, and the delivery takes nothing of its failure.
  */
-class FactoryLaunchWithdrawnError extends Schema.TaggedError<FactoryLaunchWithdrawnError>()(
+export class FactoryLaunchWithdrawnError extends Schema.TaggedError<FactoryLaunchWithdrawnError>()(
   "FactoryLaunchWithdrawnError",
   { deliveryId: FactoryDeliveryId },
 ) {
@@ -96,7 +97,7 @@ class FactoryLaunchWithdrawnError extends Schema.TaggedError<FactoryLaunchWithdr
  * the parent's children, has no worktree to share, its starting commit cannot be established, or
  * the first child started somewhere other than where the branch started. Nothing was started.
  */
-class FactoryChildStartError extends Schema.TaggedError<FactoryChildStartError>()(
+export class FactoryChildStartError extends Schema.TaggedError<FactoryChildStartError>()(
   "FactoryChildStartError",
   {
     child: FactoryDeliveryId,
@@ -165,9 +166,9 @@ export class FactoryWorker extends Context.Service<
      */
     readonly stepThread: (event: FactoryThreadEvent) => Effect.Effect<void, FactoryStoreError>;
     /**
-     * Blocks a delivery awaiting an effect whose job died with an earlier process; nothing re-runs.
-     * An effect deferred by admission stays marked for redispatch (marked now if the port still
-     * holds it). A parent awaiting a child that started takes that start, then any stored approval.
+     * Catches up a delivery awaiting an effect whose job died with an earlier process: one safe to
+     * repeat (`isRepeatableEffect`) runs again, any other blocks. One deferred by admission stays
+     * marked for redispatch. A parent awaiting a started child takes that start and any approval.
      */
     readonly failInterruptedEffect: (
       deliveryId: FactoryDeliveryId,
@@ -320,12 +321,16 @@ const describeEffect = (effect: FactoryEffect) => {
       return `send the ${effect.kind} turn`;
     case "send_review_follow_up_turn":
       return "send the review follow-up turn";
+    case "send_conflict_turn":
+      return "send the merge conflict turn";
     case "record_approval":
       return "record the approval";
     case "open_pr":
       return "open the pull request";
     case "merge_pr":
       return "merge the pull request";
+    case "refresh_base":
+      return `bring in ${effect.branch}'s latest changes`;
     case "close_out":
       return "close out the merged pull request";
     case "create_children":
@@ -335,41 +340,34 @@ const describeEffect = (effect: FactoryEffect) => {
   }
 };
 
-const SAFE_TAG = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
+/** The wakes the follow-through limit refused, oldest first (see `FactoryFollowThrough.refused`). */
+const refusedWakes = (state: FactoryDeliveryState): ReadonlyArray<RunId> =>
+  state.followThrough?.refused ?? [];
+
+const REFUSED_WAKE_REASON = "Factory's follow-through limit was reached";
 
 /** A refused effect's detail: what Factory did not do, then the refusal's fixed text. */
 const refusalDetail = (effect: FactoryEffect, category: FactoryAdmission.FactoryAdmissionRefusal) =>
   `Factory did not ${describeEffect(effect)}. ${FactoryAdmission.admissionRefusalText[category]}`;
 
 /**
- * The `effect.failed` detail: what failed and the failure's tag. Never a message or cause, which
- * can carry command output or provider text, except fixed-text ones (setup, prompt override,
- * publication, reviewed delivery, host policy and missing model refusals). A refused launch opening reads as a
- * refused effect.
+ * The `effect.failed` detail: what failed and why, as `failureSentence` words it. A refused launch
+ * opening reads as a refused effect.
  */
 const failureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) => {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
   if (FactoryAdmission.isFactoryOpeningRefusedError(error)) {
     return refusalDetail(effect, error.category);
   }
-  if (
-    FactoryVerifyRunner.isFactorySetupFailedError(error) ||
-    FactoryPullRequest.isFactoryPublicationRefusedError(error) ||
-    FactoryPullRequest.isFactoryPullRequestMergeError(error) ||
-    isFactoryPromptOverrideError(error) ||
-    isFactoryReviewedExecutionRefusedError(error) ||
-    FactoryThreadEffects.isFactoryRuntimeModeRefusedError(error) ||
-    FactoryThreadEffects.isFactoryModelMissingError(error)
-  ) {
-    return `Factory could not ${describeEffect(effect)}. ${error.message}`;
-  }
-  const tag = typeof error === "object" && error !== null && "_tag" in error ? error._tag : null;
-  if (tag === "SourceControlProviderError") {
-    return `Factory could not ${describeEffect(effect)}: the branch's remote host refused or could not be reached. Check that the remote is a repository on a host Factory opens pull requests on, such as GitHub, and that this environment is signed in to it under Settings → Source control.`;
-  }
-  const kind = typeof tag === "string" && SAFE_TAG.test(tag) ? tag : "unexpected error";
-  return `Factory could not ${describeEffect(effect)} (${kind}).`;
+  return failureSentence(describeEffect(effect), error);
 };
+
+/** `failureDetail`, after logging the error's class, which the detail never names. */
+const loggedFailureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) =>
+  Effect.logWarning("factory effect failed", {
+    effect: effect.type,
+    error: errorTagOf(Option.getOrUndefined(Cause.findErrorOption(cause))) ?? "defect",
+  }).pipe(Effect.as(failureDetail(effect, cause)));
 
 /** What a host policy refused, for the owner to choose among, when that is what failed. */
 const hostRefusalOf = (cause: Cause.Cause<unknown>) => {
@@ -389,15 +387,21 @@ const hostRefusalOf = (cause: Cause.Cause<unknown>) => {
   };
 };
 
+const isThreadClosedError = Schema.is(FactoryPullRequest.FactoryPullRequestThreadClosedError);
+
 /**
  * The `pr.opened` text for a pull request published whose watch could not start: what failed and
- * the failure's tag, never its message (see `failureDetail`).
+ * why, as `failureSentence` words it.
  */
 const watchFailureDetail = (number: number, cause: Cause.Cause<unknown>) => {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
-  const tag = typeof error === "object" && error !== null && "_tag" in error ? error._tag : null;
-  const kind = typeof tag === "string" && SAFE_TAG.test(tag) ? tag : "unexpected error";
-  return `Factory opened pull request #${number} but could not watch it for feedback (${kind}).`;
+  if (isThreadClosedError(error)) {
+    return `Factory opened pull request #${number} but could not watch it for feedback: ${error.message}`;
+  }
+  return failureSentence("watch it for feedback", error).replace(
+    /^Factory (could not|hit)/,
+    `Factory opened pull request #${number} but $1`,
+  );
 };
 
 /**
@@ -487,6 +491,9 @@ const make = Effect.gen(function* () {
   const projects = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
   const scope = yield* Effect.scope;
   const locks = yield* KeyedLock.make<FactoryDeliveryId>();
+  // A project's merges run one at a time, each from fetching its base to the host's answer, so
+  // the next one to merge finds the base holding the one before.
+  const mergeLocks = yield* KeyedLock.make<ProjectId>();
   // One drainable worker per delivery: a delivery's effects run in order, and one delivery's
   // long verify command never holds up another's. Lanes are tiny and bounded by the deliveries
   // stepped since the server started.
@@ -531,10 +538,10 @@ const make = Effect.gen(function* () {
   );
   const queueComment = (job: CommentJob) =>
     TxRef.update(outstanding, (count) => count + 1).pipe(Effect.andThen(commentLane.enqueue(job)));
-  // A cancelled delivery's branch is pushed, then its worktree removed, on a lane of its own, so a
-  // slow remote never holds up the cancel. Suspended: a port that has none never undoes a cancel.
-  // Its idle threads are settled as a finished delivery's are; this runs again as each of the
-  // family's runs ends (see `removeAfterCancelledRun`), so a thread is settled once it stopped.
+  // An ended delivery's branch is pushed, then its worktree removed and its idle threads settled,
+  // on a lane of its own, so a slow remote never holds up a cancel. Suspended: a port that has none
+  // never undoes a cancel. It runs again as each of a cancelled or done family's runs ends (see
+  // `removeAfterEndedRun`), so a thread, or a worktree it kept, is handled once it stopped.
   const endPushLane = yield* makeDrainableWorker(
     (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
       Effect.suspend(() => pullRequests.pushEnded(delivery)).pipe(
@@ -542,7 +549,7 @@ const make = Effect.gen(function* () {
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.interrupt
-            : Effect.logWarning("factory could not push a cancelled delivery's branch", cause),
+            : Effect.logWarning("factory could not push an ended delivery's branch", cause),
         ),
         Effect.andThen(Effect.suspend(() => settleFamily(delivery))),
         Effect.ensuring(TxRef.update(outstanding, (count) => count - 1)),
@@ -595,7 +602,8 @@ const make = Effect.gen(function* () {
     stage: FactoryStageName,
   ) {
     const { worktreePath } = delivery.state;
-    if (stage !== "verify" || worktreePath === null) {
+    // A refresh round runs the verify command on the base merged in.
+    if ((stage !== "verify" && stage !== "refresh") || worktreePath === null) {
       return yield* new FactoryStageCommandError({ stage });
     }
     // Read when the command runs, not when the delivery started: a verify command removed
@@ -670,6 +678,20 @@ const make = Effect.gen(function* () {
         Effect.andThen(stillAwaited),
       );
   });
+
+  /**
+   * Whether the delivery is verified on its base before it merges: when it has a verify command,
+   * its reviewed one or the project's as it reads now. A project without one merges as it is.
+   */
+  const verifiesOnBase = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
+    delivery.state.reviewedExecution !== undefined
+      ? Effect.succeed(true)
+      : settings
+          .requireDeliverySettings(delivery.projectId, delivery.state.worktreePath ?? undefined)
+          .pipe(
+            Effect.as(true),
+            Effect.catchTags({ FactoryVerifyCommandMissingError: () => Effect.succeed(false) }),
+          );
 
   /** A failed run's outcome with its failure fingerprint: verify failed on its tree. */
   const withFingerprint = (outcome: FactoryCommandOutcome): FactoryCommandOutcome =>
@@ -750,6 +772,16 @@ const make = Effect.gen(function* () {
         return threads.sendRepairTurn(delivery, effect).pipe(Effect.map(turnStarted));
       case "send_review_follow_up_turn":
         return threads.sendReviewFollowUpTurn(delivery, effect).pipe(Effect.map(turnStarted));
+      case "send_conflict_turn":
+        return pullRequests.readBase(delivery).pipe(
+          Effect.flatMap((base) => threads.sendConflictTurn(delivery, effect, base)),
+          Effect.map(({ runId, baseline }): FactoryEvent => ({
+            type: "turn.started",
+            effectId: effect.id,
+            runId,
+            baseline,
+          })),
+        );
       case "record_approval":
         return records.record(delivery).pipe(
           Effect.map((outcome): FactoryEvent => ({
@@ -769,11 +801,41 @@ const make = Effect.gen(function* () {
           })),
         );
       case "merge_pr":
-        return pullRequests.merge(delivery).pipe(
-          Effect.map((merged): FactoryEvent => ({
-            type: "pr.merge_requested",
+        return mergeLocks
+          .withLock(
+            delivery.projectId,
+            verifiesOnBase(delivery).pipe(
+              Effect.flatMap((verifies) =>
+                pullRequests.merge(delivery, { verifiesOnBase: verifies }),
+              ),
+            ),
+          )
+          .pipe(
+            Effect.map((result): FactoryEvent =>
+              result.type === "base_moved"
+                ? {
+                    type: "pr.base_moved",
+                    effectId: effect.id,
+                    base: result.base,
+                    branch: result.branch,
+                  }
+                : { type: "pr.merge_requested", effectId: effect.id, merged: result.merged },
+            ),
+            Effect.catchTags({
+              FactoryPullRequestConflictError: ({ files }) =>
+                Effect.succeed<FactoryEvent>({
+                  type: "pr.merge_conflicted",
+                  effectId: effect.id,
+                  files,
+                }),
+            }),
+          );
+      case "refresh_base":
+        return pullRequests.refreshBase(delivery, effect).pipe(
+          Effect.map((headSha): FactoryEvent => ({
+            type: "base.refreshed",
             effectId: effect.id,
-            merged,
+            headSha,
           })),
         );
       case "close_out":
@@ -808,9 +870,12 @@ const make = Effect.gen(function* () {
   ) {
     const stopped = !attemptOpen(after);
     // Each review pass is an attempt of its own; only a pass changes the round within the stage.
+    // A reviewer relaunched after its run ended without a review is an attempt of its own too.
+    const relaunched = after.reviewRelaunched !== before.reviewRelaunched;
     const advanced =
       after.stage !== before.stage ||
-      (after.stage === "review" && after.reviewRound !== before.reviewRound);
+      (after.stage === "review" && after.reviewRound !== before.reviewRound) ||
+      relaunched;
     const entered = advanced || (!attemptOpen(before) && !stopped);
     let active = (yield* stageRuns.listByDelivery(deliveryId)).findLast(
       (run) => run.outcome === null && run.stage === before.stage,
@@ -836,7 +901,7 @@ const make = Effect.gen(function* () {
       yield* stageRuns.finish({
         ...attemptOf(active),
         outcome: advanced
-          ? superseded
+          ? superseded || relaunched
             ? "cancelled"
             : wanting
               ? "failed"
@@ -876,7 +941,7 @@ const make = Effect.gen(function* () {
    */
   const interruptCancelled = (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
-    run: { readonly threadId: ThreadId; readonly runId?: RunId },
+    run: { readonly threadId: ThreadId; readonly runId?: RunId; readonly reason?: string },
   ) =>
     Effect.suspend(() => threads.interruptRun(delivery, run)).pipe(
       Effect.catchCause((cause) =>
@@ -916,6 +981,19 @@ const make = Effect.gen(function* () {
     if (Option.isNone(current)) return current;
     const before = current.value.state;
     const next = advance(before, yield* withUnsentTurn(current.value, event));
+    // Armed each time the run's limit is taken, a repeat at boot included: core continues the run
+    // at its reset, which is all the waiting delivery waits on. Idempotent per run and reset.
+    if (event.type === "run.limited" && waitsOnLimit(next.delivery)?.runId === event.runId) {
+      yield* threads
+        .armLimitResume(event.threadId, event.runId, event.limit)
+        .pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not arm a usage-limit resume", cause),
+          ),
+        );
+    }
     // The engine hands back the very same state for an event the delivery does not await.
     if (next.delivery === before && next.effects.length === 0) return current;
 
@@ -1008,10 +1086,11 @@ const make = Effect.gen(function* () {
       if (stored.parentId === null) yield* startSignals.signal(stored.projectId);
     }
     // A blocked delivery holds no place against the limit, so the next item may start meanwhile.
+    // A usage-limit wait starting or ending changes what holds the queue (see `holdOf`).
     if (
-      next.delivery.status === "blocked" &&
-      before.status !== "blocked" &&
-      stored.parentId === null
+      stored.parentId === null &&
+      ((next.delivery.status === "blocked" && before.status !== "blocked") ||
+        waitsOnLimit(next.delivery)?.runId !== waitsOnLimit(before)?.runId)
     ) {
       yield* startSignals.signal(stored.projectId);
     }
@@ -1029,6 +1108,10 @@ const make = Effect.gen(function* () {
     ) {
       yield* stopTakenWakes(stored);
     }
+    // A wake the follow-through limit refused runs no round, so its run stops. One still queued
+    // is stopped as it goes live (see `stopCancelledRun`).
+    const refused = refusedWakes(next.delivery).slice(refusedWakes(before).length);
+    if (refused.length > 0) yield* stopRefusedWakes(stored, refused);
     // The watch is to be released (see `releaseWatch` in the state).
     const released =
       next.delivery.releaseWatch === true && before.releaseWatch !== true
@@ -1054,6 +1137,31 @@ const make = Effect.gen(function* () {
         ? Effect.interrupt
         : Effect.logWarning(
             "factory could not read the thread a cancelled delivery's pull request is linked to",
+            cause,
+          ),
+    ),
+  );
+
+  /** Stops the runs of these refused wakes live on the delivery's followed thread. */
+  const stopRefusedWakes = Effect.fn("FactoryWorker.stopRefusedWakes")(
+    function* (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+      refused: ReadonlyArray<RunId>,
+    ) {
+      const threadId = followedThread(delivery.state);
+      if (threadId === undefined) return;
+      const runs = yield* Effect.suspend(() => threads.liveRunsOn([threadId]));
+      for (const run of runs) {
+        if (refused.includes(run.runId)) {
+          yield* interruptCancelled(delivery, { ...run, reason: REFUSED_WAKE_REASON });
+        }
+      }
+    },
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning(
+            "factory could not stop a wake its follow-through limit refused",
             cause,
           ),
     ),
@@ -1493,7 +1601,7 @@ const make = Effect.gen(function* () {
           return yield* stepLocked(deliveryId, {
             type: "effect.failed",
             effectId: job.effect.id,
-            detail: failureDetail(job.effect, ended.cause),
+            detail: yield* loggedFailureDetail(job.effect, ended.cause),
           });
         }
         const stored = yield* stepLocked(deliveryId, event);
@@ -1534,10 +1642,11 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * A run on a thread a cancelled family launched has ended: its branch is pushed and its worktree
-   * removed once its threads have stopped (see `removeEndedWorktree`), so it is tried again here.
+   * A run on a thread a cancelled or done family launched has ended: its branch is pushed and its
+   * worktree removed once its threads have stopped (see `removeEndedWorktree`), so it is tried
+   * again here.
    */
-  const removeAfterCancelledRun = Effect.fn("FactoryWorker.removeAfterCancelledRun")(function* (
+  const removeAfterEndedRun = Effect.fn("FactoryWorker.removeAfterEndedRun")(function* (
     threadId: ThreadId,
   ) {
     const launchedBy = FactoryThreadEffects.launchDeliveryId(threadId);
@@ -1548,7 +1657,9 @@ const make = Effect.gen(function* () {
       launcher.parentId === null
         ? launcher
         : Option.getOrUndefined(yield* deliveries.get(launcher.parentId));
-    if (root?.state.status === "cancelled") yield* queueEndPush(root);
+    if (root?.state.status === "cancelled" || root?.state.status === "done") {
+      yield* queueEndPush(root);
+    }
   });
 
   /**
@@ -1582,7 +1693,9 @@ const make = Effect.gen(function* () {
           : Effect.forEach(owners, (deliveryId) => step(deliveryId, event), { discard: true }),
       ),
       Effect.andThen(
-        event.type === "run.finished" ? removeAfterCancelledRun(event.threadId) : Effect.void,
+        event.type === "run.finished" || event.type === "run.limited"
+          ? removeAfterEndedRun(event.threadId)
+          : Effect.void,
       ),
     );
 
@@ -1604,10 +1717,10 @@ const make = Effect.gen(function* () {
         if (effect.type === "start_child") {
           const child = yield* deliveries.get(effect.child);
           if (Option.isSome(child) && child.value.state.status !== "queued") {
-            const failed = (tag: string): FactoryEvent => ({
+            const failed = (error: unknown): FactoryEvent => ({
               type: "effect.failed",
               effectId: effect.id,
-              detail: `Factory could not ${describeEffect(effect)} (${tag}).`,
+              detail: failureSentence(describeEffect(effect), error),
             });
             const taken = yield* unrecordedBranchStart(
               current.value,
@@ -1615,8 +1728,8 @@ const make = Effect.gen(function* () {
             ).pipe(
               Effect.map((branchStart) => childStarted(effect.id, branchStart)),
               Effect.catchTags({
-                FactoryChildStartError: (error) => Effect.succeed(failed(error._tag)),
-                FactoryBranchStartError: (error) => Effect.succeed(failed(error._tag)),
+                FactoryChildStartError: (error) => Effect.succeed(failed(error)),
+                FactoryBranchStartError: (error) => Effect.succeed(failed(error)),
               }),
             );
             yield* stepLocked(deliveryId, taken);
@@ -1646,6 +1759,15 @@ const make = Effect.gen(function* () {
             ));
         if (deferred) {
           return yield* stepLocked(deliveryId, { type: "admission.deferred", effectId: effect.id });
+        }
+        // Issued again as the same effect, so it counts once toward the delivery's limits.
+        if (isRepeatableEffect(effect)) {
+          yield* queueJob({
+            delivery: current.value,
+            effect,
+            release: yield* countJob(deliveryId),
+          });
+          return current;
         }
         return yield* stepLocked(deliveryId, {
           type: "effect.failed",
@@ -1798,6 +1920,9 @@ const make = Effect.gen(function* () {
           ? [parent, launcher]
           : [launcher];
       for (const delivery of owners) {
+        if (refusedWakes(delivery.state).includes(run.runId)) {
+          return yield* interruptCancelled(delivery, { ...run, reason: REFUSED_WAKE_REASON });
+        }
         if (delivery.state.status !== "cancelled") continue;
         const adopted = adoptedRuns(delivery.state);
         if (!(yield* threads.carriesFactoryTurn(run.threadId, run.runId, adopted))) continue;
@@ -1900,12 +2025,14 @@ const make = Effect.gen(function* () {
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)
           ? Effect.interrupt
-          : Effect.succeed<FactoryEvent>({
-              type: "effect.failed",
-              effectId: job.effect.id,
-              detail: failureDetail(job.effect, cause),
-              ...hostRefusalOf(cause),
-            }),
+          : loggedFailureDetail(job.effect, cause).pipe(
+              Effect.map((detail): FactoryEvent => ({
+                type: "effect.failed",
+                effectId: job.effect.id,
+                detail,
+                ...hostRefusalOf(cause),
+              })),
+            ),
       ),
       Effect.flatMap((event) => (event === undefined ? Effect.void : feed(job, event))),
       Effect.ensuring(job.release),

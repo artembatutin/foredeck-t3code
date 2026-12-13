@@ -1,3 +1,4 @@
+import { factoryStageStrip } from "@t3tools/client-runtime/fd/factory";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
 import { act, type ReactNode } from "react";
@@ -5,6 +6,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const SETTINGS = vi.hoisted(() => ({ value: null as unknown }));
+const PROVIDERS = vi.hoisted(() => ({ value: [] as unknown }));
+/** Each choice menu as last rendered, so a test can pick one of its actions. */
+const MENUS = vi.hoisted(
+  () =>
+    [] as Array<{
+      actions: ReadonlyArray<{ id: string; state: string }>;
+      onPressAction: (event: { nativeEvent: { event: string } }) => void;
+    }>,
+);
 /** Whether this connection may run command discovery, and what it answers. */
 const DISCOVER = vi.hoisted(() => ({ permitted: false, run: (() => undefined) as () => unknown }));
 
@@ -42,7 +52,11 @@ vi.mock("react-native-safe-area-context", () => ({
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: unknown) =>
-    atom === "providers" ? [] : atom === "discoverCommands:permission" ? DISCOVER.permitted : true,
+    atom === "providers"
+      ? PROVIDERS.value
+      : atom === "discoverCommands:permission"
+        ? DISCOVER.permitted
+        : true,
   useAtomSet: () => vi.fn(),
 }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: echo }));
@@ -56,7 +70,12 @@ vi.mock("../../components/ui/ListActionRow", () => ({ ListActionRow: echo }));
 vi.mock("../../components/ui/ListRowLayout", () => ({ ListRowLayout: echo }));
 vi.mock("../../components/ui/ListSection", () => ({ ListSection: echo }));
 vi.mock("../../components/ui/ListToggleRow", () => ({ ListToggleRow: echo }));
-vi.mock("../../components/ui/Menu", () => ({ Menu: echo }));
+vi.mock("../../components/ui/Menu", () => ({
+  Menu: (props: (typeof MENUS)[number] & { children?: ReactNode }) => {
+    MENUS.push(props);
+    return echo(props);
+  },
+}));
 vi.mock("../../components/ui/Notice", () => ({ Notice: echo }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: echo }));
 vi.mock("../../features/settings/components/SettingsScreen", () => ({ SettingsScreen: echo }));
@@ -113,6 +132,20 @@ const SAVED = Schema.decodeSync(FactoryProjectSettings)({
   pipeline: { planApproval: "automatic" },
 });
 SETTINGS.value = SAVED;
+
+/** The author on a model with two saved options. */
+const WITH_OPTIONS = Schema.decodeSync(FactoryProjectSettings)({
+  roles: {
+    author: {
+      instanceId: "codex",
+      model: "both",
+      options: [
+        { id: "reasoningEffort", value: "high" },
+        { id: "serviceTier", value: "priority" },
+      ],
+    },
+  },
+});
 
 const DISCOVERY = {
   scripts: "found",
@@ -185,6 +218,39 @@ describe("FactorySettingsScreen", () => {
     expect(text).not.toMatch(/approve plan/i);
   });
 
+  it("lists the queue choice, then the stage strip's steps under its names, and no Follow-through", () => {
+    act(() => root.render(screen));
+    // Each mocked row draws its label as its first line; the section draws its title first.
+    const firstLine = (node: Element) =>
+      node.firstChild?.nodeType === Node.TEXT_NODE
+        ? node.firstChild.textContent?.split("\n")[0]
+        : "";
+    const section = [...container.querySelectorAll("div")].find(
+      (node) => firstLine(node) === "Pipeline",
+    );
+    if (section === undefined) throw new Error("No Pipeline section.");
+    const rows = [...section.querySelectorAll("div")]
+      .map(firstLine)
+      .filter((row): row is string => Boolean(row));
+    const strip = factoryStageStrip({ status: "running", stageRuns: [], childIds: [] }).map(
+      (step) => step.label,
+    );
+    expect(strip).toStrictEqual(["Author", "Verify", "Review", "Pull request", "Merge"]);
+    expect(rows).toStrictEqual([
+      "Start queued items",
+      "Authorize the rater's proposals",
+      "Author",
+      "Verify",
+      "Review",
+      "Code review",
+      "Add reviewer",
+      "Pull request",
+      "Merge",
+    ]);
+    expect(rows.filter((row) => strip.includes(row))).toStrictEqual(strip);
+    expect(section.textContent).not.toMatch(/follow-through/i);
+  });
+
   it("names the project's own script an empty Verify field runs, else says it is required", async () => {
     SETTINGS.value = { ...SAVED, verifyCommand: null };
     DISCOVER.permitted = true;
@@ -204,6 +270,80 @@ describe("FactorySettingsScreen", () => {
     } finally {
       SETTINGS.value = SAVED;
       DISCOVER.permitted = false;
+    }
+  });
+
+  it("applies another author model at once and names only the options it dropped", () => {
+    const select = (id: string, label: string, value: string, valueLabel: string) => ({
+      id,
+      label,
+      type: "select",
+      options: [{ id: value, label: valueLabel }],
+    });
+    const effort = select("reasoningEffort", "Effort", "high", "High");
+    const tier = select("serviceTier", "Service tier", "priority", "Priority");
+    PROVIDERS.value = [
+      {
+        instanceId: "codex",
+        driver: "codex",
+        displayName: "Codex",
+        enabled: true,
+        installed: true,
+        version: null,
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt: "2026-12-10T09:00:00.000Z",
+        models: [
+          { slug: "both", optionDescriptors: [effort, tier] },
+          { slug: "effort-only", optionDescriptors: [effort] },
+        ].map(({ slug, optionDescriptors }) => ({
+          slug,
+          name: slug.toUpperCase(),
+          isCustom: false,
+          capabilities: { optionDescriptors },
+        })),
+        slashCommands: [],
+        skills: [],
+      },
+    ];
+    SETTINGS.value = WITH_OPTIONS;
+    const value = (model: string) => JSON.stringify(["codex", model]);
+    const authorModel = () => {
+      const menu = MENUS.findLast((entry) =>
+        entry.actions.some(
+          (action) =>
+            (action.id === value("both") || action.id === value("effort-only")) &&
+            action.state === "on",
+        ),
+      );
+      if (menu === undefined) throw new Error("No author model menu.");
+      return menu;
+    };
+    const noDecisionButtons = (text: string) => {
+      expect(text).not.toContain("Keep these options");
+      expect(text).not.toContain("Remove them");
+      expect(text).not.toContain("Keep the old model");
+    };
+    try {
+      act(() => root.render(screen));
+      noDecisionButtons(container.textContent ?? "");
+
+      act(() => authorModel().onPressAction({ nativeEvent: { event: value("effort-only") } }));
+      expect(authorModel().actions.find((action) => action.state === "on")?.id).toBe(
+        value("effort-only"),
+      );
+      const changed = container.textContent ?? "";
+      expect(changed).toContain(
+        "Dropped, as the new model does not offer them: Service tier: Priority.",
+      );
+      noDecisionButtons(changed);
+
+      act(() => authorModel().onPressAction({ nativeEvent: { event: value("both") } }));
+      expect(authorModel().actions.find((action) => action.state === "on")?.id).toBe(value("both"));
+      expect(container.textContent).not.toContain("Dropped,");
+    } finally {
+      PROVIDERS.value = [];
+      SETTINGS.value = SAVED;
     }
   });
 });

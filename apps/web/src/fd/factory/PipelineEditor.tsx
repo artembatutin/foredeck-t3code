@@ -5,6 +5,9 @@ import {
   type FactoryReviewerDraft,
   type FactorySettingsDraft,
   type FactorySettingsErrors,
+  FACTORY_STAGE_STEP_KEYS,
+  type FactoryStageStepKey,
+  factoryStepLabel,
   moveFactoryReviewer,
   removeFactoryReviewer,
   updateFactoryReviewer,
@@ -23,9 +26,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select";
-import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
+import { FdSwitchRow } from "../settings-rows";
 import { FactorySettingsHeading } from "./FactorySettingsHeading";
 import { factoryReviewerModelChoice } from "./settingsSection";
 
@@ -36,7 +39,22 @@ const STEP_RUNNERS: ReadonlyArray<{ readonly value: StepRunner; readonly label: 
   { value: "automatic", label: msg({ context: "who does a delivery pipeline step" })`Automatic` },
 ];
 
-/** The delivery stages a project decides, in run order; the ones that always run are one line. */
+/** The Pipeline block's name, which its heading and the Factory settings link to it share. */
+export const PIPELINE_LABEL = msg({ context: "the stages a delivery runs through" })`Pipeline`;
+
+/** What a step the project cannot change does, in one line. */
+const FIXED_STEP_DETAILS: Partial<Record<FactoryStageStepKey, string | Msg>> = {
+  author: msg`An agent writes the change on its own branch.`,
+  verify: msg`Runs the verify command; a failure goes back to the author.`,
+  pr: msg`Opens the pull request.`,
+};
+
+/** A project's steps, as a single item's stage strip names and orders them. */
+const PIPELINE_STEPS = FACTORY_STAGE_STEP_KEYS.filter(
+  (key) => key !== "plan" && key !== "approve_plan",
+);
+
+/** One row per stage-strip step, after the queue's choice; only the steps a project decides hold a control. */
 export function PipelineEditor({
   draft,
   errors,
@@ -56,25 +74,118 @@ export function PipelineEditor({
   onDraft: (draft: FactorySettingsDraft) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { pipeline } = draft;
   const setPipeline = (change: Partial<FactoryPipelineDraft>) =>
     onDraft({ ...draft, pipeline: { ...pipeline, ...change } });
   const addBlocked = factoryAddReviewerBlocked(draft);
   const last = pipeline.reviewers.length - 1;
+  const startLabel = gt({
+    context: "pipeline choice of who starts queued Work items",
+  })`Start queued items`;
+  const intakeLabel = gt({
+    context: "pipeline choice of who authorizes work the rater proposes",
+  })`Authorize the rater's proposals`;
+  const step = (key: FactoryStageStepKey) => {
+    const label = factoryStepLabel(key, messages);
+    switch (key) {
+      case "review":
+        return (
+          <Stage
+            key={key}
+            label={label}
+            detail={gt`Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.`}
+          >
+            <ol className="divide-y rounded-md border">
+              <li className="p-3">
+                <FdSwitchRow
+                  label={<span className="font-medium">{gt`Code review`}</span>}
+                  help={gt`The built-in review of the change.`}
+                  disabled={disabled}
+                  checked={pipeline.codeReview}
+                  onCheckedChange={(codeReview) => setPipeline({ codeReview })}
+                />
+              </li>
+              {pipeline.reviewers.map((reviewer, index) => (
+                <li key={reviewer.id} className="p-3">
+                  <ReviewerEditor
+                    reviewer={reviewer}
+                    position={index + 1}
+                    first={index === 0}
+                    last={index === last}
+                    errors={errors}
+                    providers={providers}
+                    disabled={disabled}
+                    onChange={(change) =>
+                      onDraft(updateFactoryReviewer(draft, reviewer.id, change))
+                    }
+                    onMove={(offset) => onDraft(moveFactoryReviewer(draft, reviewer.id, offset))}
+                    onRemove={() => onDraft(removeFactoryReviewer(draft, reviewer.id))}
+                  />
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={disabled || addBlocked !== undefined}
+                onClick={() => onDraft(addFactoryReviewer(draft))}
+              >
+                <T>Add reviewer</T>
+              </Button>
+              {addBlocked !== undefined ? (
+                <span className="text-muted-foreground">{addBlocked}</span>
+              ) : null}
+            </div>
+            {errors["pipeline.review"] ? (
+              <p className="text-destructive">{errors["pipeline.review"]}</p>
+            ) : null}
+          </Stage>
+        );
+      case "merge":
+        return (
+          <Stage
+            key={key}
+            label={label}
+            detail={
+              pipeline.merge === "automatic"
+                ? gt`Merges the pull request once its reviews pass, and marks the item done.`
+                : gt`Waits for you to merge the pull request.`
+            }
+            control={
+              <StepRunnerChoice
+                label={label}
+                value={pipeline.merge}
+                disabled={disabled}
+                onChange={(merge) => setPipeline({ merge })}
+              />
+            }
+          />
+        );
+      default: {
+        const detail = FIXED_STEP_DETAILS[key];
+        return (
+          <Stage
+            key={key}
+            label={label}
+            detail={detail === undefined ? undefined : messages(detail)}
+          />
+        );
+      }
+    }
+  };
   return (
     <div className="space-y-2">
       <FactorySettingsHeading id="factory-pipeline">
-        <T context="the stages a delivery runs through">Pipeline</T>
+        {messages(PIPELINE_LABEL)}
       </FactorySettingsHeading>
       <p className="text-muted-foreground text-xs">
-        <T>
-          Stages run in this order. Any reviewer's blocking finding goes back to the author, and
-          every reviewer then checks the fix.
-        </T>
+        <T>Steps run in this order, under the names an item's stage strip shows.</T>
       </p>
       <ol className="divide-y rounded-md border text-xs">
         <Stage
-          label={gt({ context: "delivery stage that starts an item" })`Start`}
+          label={startLabel}
           detail={
             pipeline.start === "automatic"
               ? gt`Starts queued items by itself, highest priority first.`
@@ -82,95 +193,40 @@ export function PipelineEditor({
           }
           control={
             <StepRunnerChoice
-              label={gt({ context: "delivery stage that starts an item" })`Start`}
+              label={startLabel}
               value={pipeline.start}
               disabled={disabled}
               onChange={(start) => setPipeline({ start })}
             />
           }
-          notice={
-            pipeline.start === "automatic" && scheduledStartNotice !== null ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-warning-foreground">{scheduledStartNotice}</p>
-                <Button size="xs" variant="outline" onClick={onOpenScheduledTasks}>
-                  <T>Open scheduled tasks</T>
-                </Button>
-              </div>
-            ) : undefined
-          }
-        />
-        <Stage
-          label={gt`Code review`}
-          detail={gt`The built-in review of the change.`}
-          control={
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground">
-                {pipeline.codeReview
-                  ? gt({ context: "state of an on/off switch" })`On`
-                  : gt({ context: "state of an on/off switch" })`Off`}
-              </span>
-              <Switch
-                size="sm"
-                aria-label={gt`Code review`}
-                disabled={disabled}
-                checked={pipeline.codeReview}
-                onCheckedChange={(checked) => setPipeline({ codeReview: Boolean(checked) })}
-              />
+        >
+          {pipeline.start === "automatic" && scheduledStartNotice !== null ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-warning-foreground">{scheduledStartNotice}</p>
+              <Button size="xs" variant="outline" onClick={onOpenScheduledTasks}>
+                <T>Open scheduled tasks</T>
+              </Button>
             </div>
-          }
-        />
-        {pipeline.reviewers.map((reviewer, index) => (
-          <li key={reviewer.id} className="p-3">
-            <ReviewerEditor
-              reviewer={reviewer}
-              position={index + 1}
-              first={index === 0}
-              last={index === last}
-              errors={errors}
-              providers={providers}
-              disabled={disabled}
-              onChange={(change) => onDraft(updateFactoryReviewer(draft, reviewer.id, change))}
-              onMove={(offset) => onDraft(moveFactoryReviewer(draft, reviewer.id, offset))}
-              onRemove={() => onDraft(removeFactoryReviewer(draft, reviewer.id))}
-            />
-          </li>
-        ))}
-        <li className="flex flex-wrap items-center gap-2 p-3">
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={disabled || addBlocked !== undefined}
-            onClick={() => onDraft(addFactoryReviewer(draft))}
-          >
-            <T>Add reviewer</T>
-          </Button>
-          {addBlocked !== undefined ? (
-            <span className="text-muted-foreground">{addBlocked}</span>
           ) : null}
-        </li>
+        </Stage>
         <Stage
-          label={gt({ context: "delivery stage that merges the pull request" })`Merge`}
+          label={intakeLabel}
           detail={
-            pipeline.merge === "automatic"
-              ? gt`Merges the pull request once its reviews pass, and marks the item done.`
-              : gt`Waits for you to merge the pull request.`
+            draft.intake === "automatic"
+              ? gt`The project assistant authorizes them within the project's limits. A proposal that changes Factory's own checks or settings still waits for you.`
+              : gt`Waits for you to authorize each proposal the rater makes.`
           }
           control={
             <StepRunnerChoice
-              label={gt({ context: "delivery stage that merges the pull request" })`Merge`}
-              value={pipeline.merge}
+              label={intakeLabel}
+              value={draft.intake}
               disabled={disabled}
-              onChange={(merge) => setPipeline({ merge })}
+              onChange={(intake) => onDraft({ ...draft, intake })}
             />
           }
         />
+        {PIPELINE_STEPS.map(step)}
       </ol>
-      <p className="text-muted-foreground text-xs">
-        <T>Author, verify, pull request and follow-through run by themselves in between.</T>
-      </p>
-      {errors["pipeline.review"] ? (
-        <p className="text-destructive text-xs">{errors["pipeline.review"]}</p>
-      ) : null}
     </div>
   );
 }
@@ -211,12 +267,12 @@ function Stage({
   label,
   detail,
   control,
-  notice,
+  children,
 }: {
   label: string;
   detail?: string | undefined;
   control?: ReactNode;
-  notice?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <li className="space-y-2 p-3">
@@ -227,7 +283,7 @@ function Stage({
         </div>
         {control !== undefined ? <div className="shrink-0">{control}</div> : null}
       </div>
-      {notice}
+      {children}
     </li>
   );
 }
@@ -286,7 +342,7 @@ function ReviewerEditor({
           </Button>
           <Button
             size="icon-xs"
-            variant="ghost"
+            variant="ghost-destructive"
             aria-label={gt`Remove ${{ title }}`}
             disabled={disabled}
             onClick={onRemove}

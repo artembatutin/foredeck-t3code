@@ -21,6 +21,7 @@ import {
   workProposalToCreate,
   workWriteOutcome,
   type WorkProposalDraft,
+  workSettingsLinkLabel,
 } from "@t3tools/client-runtime/fd/work-management";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -40,12 +41,8 @@ import type {
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CircleAlertIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
+import { CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
+import { FdCard, FdDisclosureChevron } from "../list-rows";
 import { useState } from "react";
 
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
@@ -239,9 +236,9 @@ function ProposalCard({
           aria-label={folded ? gt`Show proposed items` : gt`Fold proposed items`}
           onClick={() => setFolded(!folded)}
         >
-          {folded ? <ChevronRightIcon /> : <ChevronDownIcon />}
+          <FdDisclosureChevron open={!folded} />
         </Button>
-        <h3 className="shrink-0 font-medium">{heading}</h3>
+        <h3 className="shrink-0 font-medium text-sm">{heading}</h3>
         {proposal.parent !== undefined ? (
           <span className="shrink-0 font-mono text-muted-foreground text-xs">
             {proposal.parent}
@@ -402,11 +399,11 @@ function ProposalCard({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Keep the list</T>
+            <AlertDialogClose render={<Button size="sm" variant="outline" />}>
+              <T>Cancel</T>
             </AlertDialogClose>
-            <Button disabled={pending !== null} onClick={() => void close()}>
-              <T>Close</T>
+            <Button size="sm" disabled={pending !== null} onClick={() => void close()}>
+              <T>Close list</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -431,6 +428,7 @@ function ChangeRequestPanel({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { prompts, openSettings } = useSavedPrompts(project);
   const thread = useThreadShell(threadRef);
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
@@ -471,18 +469,14 @@ function ChangeRequestPanel({
   };
 
   return (
-    <div
-      className="space-y-2 rounded-md border border-border/60 p-2"
-      aria-label={gt`Ask for changes`}
-      role="group"
-    >
+    <FdCard aria-label={gt`Ask for changes`} role="group">
       {prompts.length === 0 ? (
         <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
           <span>
             <T>No saved prompts for this project yet.</T>
           </span>
           <Button size="xs" variant="link" onClick={openSettings}>
-            <T>Add them in project settings</T>
+            {workSettingsLinkLabel("project", messages)}
           </Button>
         </div>
       ) : (
@@ -525,7 +519,7 @@ function ChangeRequestPanel({
         >
           {sending ? gt`Sending…` : gt`Send`}
         </Button>
-        <Button size="xs" variant="ghost" disabled={sending} onClick={onClose}>
+        <Button size="xs" variant="outline" disabled={sending} onClick={onClose}>
           <T>Cancel</T>
         </Button>
         {working ? (
@@ -538,7 +532,7 @@ function ChangeRequestPanel({
           </span>
         ) : null}
       </div>
-    </div>
+    </FdCard>
   );
 }
 

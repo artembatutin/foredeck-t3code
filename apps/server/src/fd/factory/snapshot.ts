@@ -18,7 +18,13 @@ import * as Schema from "effect/Schema";
 import type { FactoryDeliveryWithRuns } from "./FactoryService.ts";
 import type { StoredFactoryStageRun } from "./persistence/FactoryStageRunStore.ts";
 import { standardStages } from "./pipeline/definitions.ts";
-import { acceptedPlan, FIX_COMMIT_TURNS, isAdvancing } from "./pipeline/state.ts";
+import {
+  acceptedPlan,
+  blockedOnConflict,
+  FIX_COMMIT_TURNS,
+  isAdvancing,
+  waitsOnLimit,
+} from "./pipeline/state.ts";
 import type {
   FactoryAcceptedPlan,
   FactoryAcceptedReview,
@@ -28,9 +34,12 @@ import type {
   FactoryRecordDifference,
 } from "./pipeline/state.ts";
 
-/** Repair is a turn on the author thread, so it runs as an agent stage. */
+/**
+ * Repair is a turn on the author thread, so it runs as an agent stage; a refresh runs the verify
+ * command on the base merged in.
+ */
 const stageKind = (stage: FactoryStageName): FactoryStageKind =>
-  stage === "repair" ? "agent" : standardStages[stage].kind;
+  stage === "repair" ? "agent" : stage === "refresh" ? "command" : standardStages[stage].kind;
 
 // `FactoryEvidence` names a numbered run's files `<prefix>-<n>.<extension>`: a receipt's log and
 // JSON share their verify run's number, and an accepted review's JSON has a number of its own.
@@ -162,6 +171,13 @@ const RECORD_DIFFERENCES: Readonly<Record<FactoryRecordDifference, string>> = {
 const listed = (parts: ReadonlyArray<string>) =>
   parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
+/** The conflicted files, the first few by name; empty when Factory could not read them. */
+const conflictedFiles = (files: ReadonlyArray<string>) => {
+  const shown = files.slice(0, 5);
+  const more = files.length - shown.length;
+  return listed([...shown, ...(more > 0 ? [`${more} more`] : [])]);
+};
+
 /** The first problem and how many more; each is a bounded description built from facts. */
 const firstProblem = (lead: string, problems: ReadonlyArray<string>) => {
   const [first] = problems;
@@ -229,7 +245,14 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
     case "thread_deleted":
       return `${threadLabel(state, block.threadId)} was deleted.`;
     case "effect_failed":
-      return block.detail;
+      // A merge refused for conflicts before conflict rounds: Resume no longer just retries it.
+      return blockedOnConflict(state)
+        ? `${block.detail.replace(/\s*Merge it yourself, or Resume to try again\.$/, "")} Merge it yourself, or Resume to have the pull request's thread merge its base and resolve the conflicts first.`
+        : block.detail;
+    case "merge_conflict": {
+      const files = conflictedFiles(block.files);
+      return `The pull request's branch conflicts with its base${files === "" ? "" : ` in ${files}`}, and its follow-through rounds are spent.`;
+    }
     case "unsettled":
       return firstProblem("The branch does not settle", block.problems);
     case "verify_failed":
@@ -258,6 +281,10 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
         ? `${review} of the whole branch requires changes ${counts}.`
         : `${review} requires changes with no review round left ${counts}.`;
     }
+    case "done_refused": {
+      const { high, medium, low } = block.summary.findings;
+      return `${theReview(block.summary)} refused the author's report that the item is already done, for the second time (${high} high, ${medium} medium, ${low} low).`;
+    }
     case "code_changed":
       return block.changes.length === 0
         ? "The code changed during review."
@@ -278,6 +305,8 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
       return `The worktree no longer holds the verified, reviewed commit: ${listed(block.differences.map((difference) => RECORD_DIFFERENCES[difference]))}.`;
     case "watch_ended":
       return "The pull request's watch ended, so Factory no longer follows its feedback.";
+    case "follow_through_exhausted":
+      return `Factory ran ${block.rounds} follow-through round${block.rounds === 1 ? "" : "s"} on the pull request, its limit for checks and bots${block.report === null ? "" : `; the latest feedback: ${block.report}`}.`;
     case "allowance_exhausted":
       return `This delivery used ${block.used} of the ${block.approved} ${ALLOWANCES[block.allowance]}${block.approved === 1 ? "" : "s"} its owner approved. Resuming adds none; more takes a fresh review.`;
     case "reviewed_refused":
@@ -373,6 +402,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
   const reviews = state.reviews.map(reviewSummary);
   const evidence = { receipts: numbersOf(receipts), reviews: numbersOf(reviews) };
   const verifyBlock = verifyBlockOf(delivery);
+  const limitWait = waitsOnLimit(state);
   return {
     deliveryId: delivery.deliveryId,
     projectId: delivery.projectId,
@@ -396,6 +426,15 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(reason === undefined ? {} : { needsYou: reason }),
     ...(code === undefined ? {} : { blockReason: code }),
     ...(awaitsCapacity(state) ? { capacityWait: true } : {}),
+    ...(limitWait === undefined
+      ? {}
+      : {
+          limitWait: {
+            resetAt: limitWait.resetAt,
+            instanceId: limitWait.instanceId,
+            model: limitWait.model,
+          },
+        }),
     allowance: allowanceOf(delivery),
     ...(pullRequest === undefined ? {} : { pullRequest }),
     proceeding: isAdvancing(state),

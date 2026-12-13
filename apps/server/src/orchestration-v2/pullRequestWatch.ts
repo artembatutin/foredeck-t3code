@@ -565,7 +565,12 @@ export function pullRequestWatchMessage(input: {
       change.kind === "needs-rebase" ||
       change.kind === "merge-queue-removed",
   );
-  const summary = changes.map((change) => SUMMARY[change.kind]);
+  // Factory reads comments only bots left apart from a person's (see `fd/factory/followThrough`).
+  const summary = changes.map((change) =>
+    change.kind === "remarks" && change.remarks.every((remark) => remark.author?.isBot === true)
+      ? "new bot comments"
+      : SUMMARY[change.kind],
+  );
   if (exhausted) summary.push("stopped watching");
   return {
     text,

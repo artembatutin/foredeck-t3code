@@ -7,20 +7,18 @@ import {
 } from "@t3tools/contracts";
 import {
   parseWorkItemRefString,
-  type WorkItemDetail,
   type WorkItemRef,
   type WorkItemSummary,
   type WorkJiraMoveMoment,
   type WorkListFilter,
   type WorkManagementSupport,
   type WorkPerson,
+  type WorkPriorityOption,
   type WorkSource,
   type WorkSourceKind,
   type WorkSourceSaveInput,
   type WorkStatus,
-  workItemHeld,
   workItemRefString,
-  workItemScopeChanged,
   workItemWaiting,
   workLinkWaiting,
   workManagementSupport,
@@ -35,6 +33,7 @@ import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { scopedProjectKey, scopeProjectRef } from "../../environment/scoped.ts";
+import { workPriorityPlace } from "./priority.ts";
 
 /**
  * Pure Work presentation rules shared by web and mobile, so both surfaces agree on what Ready
@@ -94,18 +93,6 @@ export const RUN_STATE_LABELS: Record<WorkRunState, string> = {
   missing: msg("Unavailable"),
 };
 
-const isOpen = (state: WorkRunState) =>
-  state === "working" || state === "needs-input" || state === "idle";
-
-export type WorkView = "ready" | "active" | "all" | "done";
-
-export const WORK_VIEWS: ReadonlyArray<{ readonly value: WorkView; readonly label: string }> = [
-  { value: "ready", label: msg("Ready") },
-  { value: "active", label: msg("Active") },
-  { value: "all", label: msg("All") },
-  { value: "done", label: msg("Done") },
-];
-
 export type WorkSort = "updated" | "created" | "priority";
 
 export const WORK_SORTS: ReadonlyArray<{ readonly value: WorkSort; readonly label: string }> = [
@@ -116,21 +103,23 @@ export const WORK_SORTS: ReadonlyArray<{ readonly value: WorkSort; readonly labe
 
 type WorkSortFields = Pick<WorkItemSummary, "updatedAt" | "priority"> & {
   readonly createdAt?: string | undefined;
+  readonly nativePriority?: WorkItemSummary["nativePriority"];
 };
 
-const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
-const priorityRank = (priority: string | null) =>
-  priority === null ? 3 : (PRIORITY_RANK[priority] ?? 3);
 const byUpdated = (left: WorkSortFields, right: WorkSortFields) =>
   (right.updatedAt ?? "").localeCompare(left.updatedAt ?? "");
 
 /**
  * How a sort orders two items. Updated and Created put the newest first, and an item with no
- * creation time comes after those with one; Priority goes high to none. Ties fall back to Updated.
+ * creation time comes after those with one; Priority goes most urgent to none, in the order of the
+ * item's own scheme where `schemeOf` names one. Ties fall back to Updated.
  */
 export const compareWorkItems =
-  (sort: WorkSort) =>
-  (left: WorkSortFields, right: WorkSortFields): number => {
+  <Item extends WorkSortFields>(
+    sort: WorkSort,
+    schemeOf?: (item: Item) => ReadonlyArray<WorkPriorityOption> | null | undefined,
+  ) =>
+  (left: Item, right: Item): number => {
     switch (sort) {
       case "updated":
         return byUpdated(left, right);
@@ -142,7 +131,10 @@ export const compareWorkItems =
         }
         return byUpdated(left, right);
       case "priority":
-        return priorityRank(left.priority) - priorityRank(right.priority) || byUpdated(left, right);
+        return (
+          workPriorityPlace(left, schemeOf?.(left)) - workPriorityPlace(right, schemeOf?.(right)) ||
+          byUpdated(left, right)
+        );
     }
   };
 
@@ -163,31 +155,6 @@ export const holdWorkOrder = <Entry>(
   return sorted.map((entry) => (rank.has(keyOf(entry)) ? held[next++]! : entry));
 };
 
-/**
- * Which views an item belongs to. Ready is an unblocked todo nobody is working on and with no
- * result waiting on its owner; Active is in progress, has an open linked thread or holds such a
- * result, unless it is finished or cancelled; Done is finished or cancelled.
- */
-export const itemInView = (
-  view: WorkView,
-  item: Pick<WorkItemSummary, "status" | "blocked" | "held">,
-  states: ReadonlyArray<WorkRunState>,
-): boolean => {
-  const open = states.some(isOpen);
-  const held = workItemHeld(item);
-  switch (view) {
-    case "all":
-      return true;
-    case "done":
-      return item.status === "done" || item.status === "cancelled";
-    case "active":
-      if (item.status === "done" || item.status === "cancelled") return false;
-      return open || held || item.status === "in_progress";
-    case "ready":
-      return item.status === "todo" && !item.blocked && !open && !held;
-  }
-};
-
 /** What a Work row says of an item: what it waits on its owner for, or that a thread is running. */
 export type WorkItemSignal = WorkWaitingKind | "working";
 
@@ -201,7 +168,7 @@ type WorkShellLookup = (threadId: ThreadId) => WorkThreadShell | null | undefine
  * an item with none. A string, so a row that compares it re-renders only when it changes.
  */
 export const workItemSignal = (
-  item: Pick<WorkItemSummary, "status" | "held">,
+  item: Pick<WorkItemSummary, "status" | "held" | "worked">,
   links: ReadonlyArray<WorkSignalLink> | null | undefined,
   shellOf: WorkShellLookup,
 ): WorkItemSignal | null => {
@@ -267,13 +234,11 @@ export const WORK_STATUS_LABELS: Record<WorkStatus, string | Msg> = {
 };
 
 /**
- * Whether a Work row shows its status badge. Group headers (`grouped`) and the Ready and Done tabs
- * already say it, so only a flat All or Active list does, unless the source names the status
- * itself in words the default name does not.
+ * Whether a Work row shows its status badge. Group headers (`grouped`) already say it, so only a
+ * flat list does, unless the source names the status itself in words the default name does not.
  */
 export const workRowShowsStatus = (
   input: {
-    readonly view: WorkView;
     readonly grouped: boolean;
     readonly item: Pick<WorkItemSummary, "status" | "nativeStatus">;
   },
@@ -285,7 +250,7 @@ export const workRowShowsStatus = (
     read(WORK_STATUS_LABELS[item.status]).toLowerCase(),
   );
   if (native !== "" && !defaults.includes(native)) return true;
-  return !input.grouped && (input.view === "all" || input.view === "active");
+  return !input.grouped;
 };
 
 /** An item's key, with its tracker's own type beside it where it has one: `PROJ-12 · Epic`. */
@@ -301,23 +266,80 @@ export const workShownLabels = (
 
 /**
  * A queued item's place in the order the feature driving it starts items: next, a number from 2,
- * or after the item blocking it, which leaves it unnumbered.
+ * or after the item blocking it, which leaves it unnumbered. `before` names the item waiting on it
+ * whose priority moved it up.
  */
 export type WorkQueuePlace =
-  | { readonly kind: "next" }
-  | { readonly kind: "number"; readonly place: number }
+  | { readonly kind: "next"; readonly before?: string }
+  | { readonly kind: "number"; readonly place: number; readonly before?: string }
   | { readonly kind: "after"; readonly key: string };
 
-export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallback): string =>
-  place.kind === "next"
-    ? resolve(msg({ context: "a queued work item's place: it starts next" })`Next`)
-    : place.kind === "number"
-      ? String(place.place)
-      : resolve(
-          msg({
-            context: "a queued work item waits for the item it names",
-          })`after ${{ key: place.key }}`,
-        );
+/** Why a queued item starts ahead of its own priority: `before fd-x`, the item waiting on it. */
+export const workQueueBeforeLabel = (key: string, resolve: M = mFallback): string =>
+  resolve(
+    msg({
+      context: "a queued work item starts early because the item it names waits on it",
+    })`before ${{ key }}`,
+  );
+
+export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallback): string => {
+  if (place.kind === "after") {
+    return resolve(
+      msg({
+        context: "a queued work item waits for the item it names",
+      })`after ${{ key: place.key }}`,
+    );
+  }
+  const shown =
+    place.kind === "next"
+      ? resolve(msg({ context: "a queued work item's place: it starts next" })`Next`)
+      : String(place.place);
+  return place.before === undefined
+    ? shown
+    : `${shown} · ${workQueueBeforeLabel(place.before, resolve)}`;
+};
+
+/**
+ * What a blocked item waits for: its first blocker `keyOf` names (the first by id when none is
+ * named) and how many others block it; null when nothing blocks it.
+ */
+export const workWaitingOn = (
+  item: Pick<WorkItemSummary, "ref" | "blockedBy">,
+  keyOf: (ref: WorkItemRef) => string | undefined,
+): { readonly ref: WorkItemRef; readonly key: string; readonly more: number } | null => {
+  const refs = item.blockedBy.map((itemId) => ({ sourceId: item.ref.sourceId, itemId }));
+  const named = refs.flatMap((ref) => {
+    const key = keyOf(ref);
+    return key === undefined ? [] : [{ ref, key }];
+  })[0];
+  const first =
+    named ?? (refs[0] === undefined ? undefined : { ref: refs[0], key: refs[0].itemId });
+  return first === undefined ? null : { ...first, more: refs.length - 1 };
+};
+
+/**
+ * What a held item's row and card say of its blockers, `waits on fd-x` or `waits on fd-x and 2
+ * more`; undefined while no open blocker holds it.
+ */
+export const workWaitsOnLabel = (
+  item: Pick<WorkItemSummary, "ref" | "blocked" | "blockedBy">,
+  keyOf: (ref: WorkItemRef) => string | undefined,
+  resolve: M = mFallback,
+): string | undefined => {
+  const waiting = item.blocked ? workWaitingOn(item, keyOf) : null;
+  if (waiting === null) return undefined;
+  return waiting.more === 0
+    ? resolve(
+        msg({ context: "a work item waits for the open item it names" })`waits on ${{
+          key: waiting.key,
+        }}`,
+      )
+    : resolve(
+        msg({
+          context: "a work item waits for the open item it names and a count of others",
+        })`waits on ${{ key: waiting.key }} and ${{ count: waiting.more }} more`,
+      );
+};
 
 /** One part of a Work row's meta line, in the order shown. */
 export type WorkRowMetaPart =
@@ -333,7 +355,12 @@ export type WorkRowMetaPart =
         | "sentry";
       readonly text: string;
     }
-  | { readonly kind: "priority"; readonly priority: NonNullable<WorkItemSummary["priority"]> };
+  | {
+      readonly kind: "priority";
+      readonly priority: NonNullable<WorkItemSummary["priority"]>;
+      /** The tracker's own name for it, such as Jira's Major. */
+      readonly name?: string;
+    };
 
 /**
  * A Work row's meta line: its queue place, the line its delivery shows while it waits on the
@@ -344,7 +371,7 @@ export const workRowMeta = (
   input: {
     readonly item: Pick<
       WorkItemSummary,
-      "priority" | "labels" | "fixVersions" | "assignee" | "sentry"
+      "priority" | "nativePriority" | "labels" | "fixVersions" | "assignee" | "sentry"
     >;
     readonly sourceLabel: string;
     readonly sourceCount: number;
@@ -361,7 +388,13 @@ export const workRowMeta = (
   if (input.place !== undefined) parts.push({ kind: "place", text: input.place });
   if (input.line !== undefined && input.line !== "") parts.push({ kind: "line", text: input.line });
   if (input.sourceCount > 1) parts.push({ kind: "source", text: input.sourceLabel });
-  if (item.priority !== null) parts.push({ kind: "priority", priority: item.priority });
+  if (item.priority !== null) {
+    parts.push(
+      item.nativePriority === undefined
+        ? { kind: "priority", priority: item.priority }
+        : { kind: "priority", priority: item.priority, name: item.nativePriority.name },
+    );
+  }
   const labels = workShownLabels(item.labels, input.ownedLabels);
   if (input.mention !== null && input.mention !== undefined) {
     parts.push({
@@ -397,13 +430,6 @@ export const WORK_LIST_GROUPS: ReadonlyArray<{
   { value: "done", label: msg({ context: "work list group header" })`Done` },
 ];
 
-/**
- * The views listed under group headers; Ready and Done stay one flat list. A search or filter
- * (`filtered`) shows every view flat, so nothing it finds sits in a folded group.
- */
-export const workViewGrouped = (view: WorkView, filtered: boolean): boolean =>
-  !filtered && (view === "all" || view === "active");
-
 /** The shape of a Markdown item key, the one key a search can name across sources. */
 const WORK_KEY_SEARCH = /^fd-[0-9a-hjkmnp-tv-z]{6}$/i;
 
@@ -437,28 +463,26 @@ export const workSearchMention = (
 };
 
 /**
- * Whose move an item is, for its header: a finished or cancelled item is Done whatever drives it;
- * else a result waiting on its owner or an item in progress with no open thread, then a running
- * thread or delivery, then Factory's queue. A cancelled delivery's held result asks nothing new of
- * its owner, so it is not theirs.
+ * Whose move an item is: Done once closed; Needs you only for a result waiting on its owner on an
+ * item not assigned to someone else; In progress for a running thread or delivery, any other wait,
+ * or an item in progress with nothing waiting; then Factory's queue, then Not started.
  */
 export const workListGroup = (
-  item: Pick<WorkItemSummary, "status" | "held">,
+  item: Pick<WorkItemSummary, "status" | "held" | "assignedToOther">,
   signal: WorkItemSignal | null,
   hint: WorkListGroupHint | null | undefined,
 ): WorkListGroup => {
   if (item.status === "done" || item.status === "cancelled") return "done";
-  if (
+  const waits =
     hint === "yours" ||
     signal === "needs-input" ||
     signal === "failed" ||
     signal === "finished" ||
-    signal === "unattended" ||
-    (signal === "stopped" && !workItemSignalCancelled(signal, item))
-  ) {
-    return "needs-you";
+    (signal === "stopped" && !workItemSignalCancelled(signal, item));
+  if (waits && item.assignedToOther !== true) return "needs-you";
+  if (waits || hint === "working" || signal === "working" || item.status === "in_progress") {
+    return "in-progress";
   }
-  if (hint === "working" || signal === "working") return "in-progress";
   if (hint === "queued") return "queued";
   return "not-started";
 };
@@ -627,14 +651,7 @@ export const workItemReferenceText = (
   return `Work item ${item.key}: ${item.title}${where === undefined || where === null ? "" : ` (${where})`}. Read it with work_read ${workItemRefString(item.ref)}`;
 };
 
-/**
- * Whether the requirements changed since the thread was started from the item, as every surface
- * and agent reads it: Factory's progress comments and a status change are not requirements.
- */
-export const changedSinceLink = (
-  link: Pick<WorkThreadLink, "snapshot" | "settledAt">,
-  item: Pick<WorkItemDetail, "scopeFingerprint">,
-): boolean => link.settledAt === undefined && workItemScopeChanged(link, item);
+export { changedSinceLink } from "@t3tools/contracts/fd/work-management";
 
 /** Factory drives a thread it launched; git actions from its rail would move the branch under it. */
 export const factoryOwnsThread = (links: ReadonlyArray<Pick<WorkThreadLink, "origin">>): boolean =>
@@ -708,10 +725,7 @@ export const workItemOwningProject = (
   ref: Pick<WorkItemRef, "sourceId">,
 ): ProjectId | undefined => sources.find((source) => source.sourceId === ref.sourceId)?.projectId;
 
-/**
- * Where a link to one Work item opens on the web: its exact project and the All view, the one view
- * every item belongs to. The view travels in the URL, so the owner's saved filter stays as it was.
- */
+/** Where a link to one Work item opens on the web: its exact project, with the item open. */
 export const workItemLinkTarget = (input: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
@@ -721,7 +735,6 @@ export const workItemLinkTarget = (input: {
   search: {
     project: scopedProjectKey(scopeProjectRef(input.environmentId, input.projectId)),
     item: workItemRefString(input.ref),
-    view: "all" as const,
   },
 });
 
@@ -793,29 +806,14 @@ export const workListPhase = (input: {
 export interface WorkEmptyState {
   readonly title: string;
   readonly detail: string;
-  readonly action: "clear-search" | "clear-filters" | "show-all" | null;
+  readonly action: "clear-search" | "clear-filters" | null;
 }
-
-const VIEW_MEANINGS: Record<WorkView, string> = {
-  ready: msg(
-    "Ready shows unblocked to-do items that nobody is working on and that have no result waiting on you.",
-  ),
-  active: msg(
-    "Active shows items in progress, with an open linked thread or with a result waiting on you.",
-  ),
-  done: msg("Done shows finished and cancelled items."),
-  all: msg("Items from this project's Work sources appear here."),
-};
 
 const shortened = (text: string) => (text.length > 48 ? `${text.slice(0, 48)}…` : text);
 
-/**
- * Why a list is empty, by what narrowed it: a label or assignee filter is named before the view, so
- * an owner is never sent to another view for items their own filter is hiding.
- */
+/** Why a list is empty, by what narrowed it: a filter is named before the search. */
 export const workEmptyState = (
   input: {
-    readonly view: WorkView;
     readonly term?: string | undefined;
     readonly labels: ReadonlyArray<string>;
     readonly assignedToMe: boolean;
@@ -825,12 +823,10 @@ export const workEmptyState = (
   resolve: M = mFallback,
 ): WorkEmptyState => {
   const term = input.term?.trim() ?? "";
-  const viewEntry = WORK_VIEWS.find((entry) => entry.value === input.view);
-  const viewLabel = viewEntry === undefined ? input.view : resolve(viewEntry.label);
   if (input.narrowed === true) {
     return {
       title: resolve(msg("No items match these filters")),
-      detail: resolve(msg`Nothing the applied filters match is in ${{ view: viewLabel }}.`),
+      detail: resolve(msg("Try removing a filter.")),
       action: "clear-filters",
     };
   }
@@ -853,7 +849,7 @@ export const workEmptyState = (
       detail: resolve(
         msg({
           context: "filters are clauses such as matching a term or assigned to you",
-        })`Nothing ${{ filters: narrowed }} is in ${{ view: viewLabel }}.`,
+        })`Nothing found ${{ filters: narrowed }}.`,
       ),
       action: "clear-filters",
     };
@@ -865,13 +861,11 @@ export const workEmptyState = (
       action: "clear-search",
     };
   }
-  return input.view === "all"
-    ? { title: resolve(msg("No items")), detail: resolve(VIEW_MEANINGS.all), action: null }
-    : {
-        title: resolve(msg`Nothing in ${{ view: viewLabel }}`),
-        detail: resolve(VIEW_MEANINGS[input.view]),
-        action: "show-all",
-      };
+  return {
+    title: resolve(msg("No items")),
+    detail: resolve(msg("Items from this project's Work sources appear here.")),
+    action: null,
+  };
 };
 
 /**
@@ -905,7 +899,6 @@ export type WorkLayout = (typeof WORK_LAYOUTS)[number];
 
 /** List controls a client remembers between visits. */
 export const WorkListPreferences = Schema.Struct({
-  view: Schema.Literals(["ready", "active", "all", "done"]),
   assignedToMe: Schema.Boolean,
   /** The scoped key of the project last picked, `<environmentId>:<projectId>`. */
   project: Schema.optionalKey(Schema.String),
@@ -916,13 +909,10 @@ export type WorkListPreferences = typeof WorkListPreferences.Type;
 
 const decodePreferences = Schema.decodeUnknownOption(Schema.fromJsonString(WorkListPreferences));
 
-/** Stored preferences, else `view` with no assignee filter. */
-export const readWorkListPreferences = (
-  stored: string | null,
-  view: WorkListPreferences["view"] = "ready",
-): WorkListPreferences => {
+/** Stored preferences, else none; a `view` an older client stored is ignored. */
+export const readWorkListPreferences = (stored: string | null): WorkListPreferences => {
   const decoded = stored === null ? undefined : decodePreferences(stored);
-  return decoded?._tag === "Some" ? decoded.value : { view, assignedToMe: false };
+  return decoded?._tag === "Some" ? decoded.value : { assignedToMe: false };
 };
 
 export const writeWorkListPreferences = (preferences: WorkListPreferences): string =>

@@ -47,6 +47,7 @@ import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import { advance } from "./pipeline/engine.ts";
 import { queuedDeliveryState } from "./pipeline/state.ts";
 import type {
+  FactoryCommandOutcome,
   FactoryDeliveryState,
   FactoryEvent,
   FactoryTerminalRunStatus,
@@ -78,8 +79,12 @@ interface World {
     }
   >;
   readonly events: Array<OrchestrationV2StoredEvent>;
-  /** Thread effects and verify runs the worker asked for; the sweep must re-run none. */
+  /** Thread effects and verify runs the worker asked for. */
   readonly calls: Array<string>;
+  /** Completed when the worker starts a verify run. */
+  readonly verifyStarted: Deferred.Deferred<void>;
+  /** How each verify run ends; by default it never does. */
+  verify: Effect.Effect<FactoryCommandOutcome>;
 }
 
 const at = "2026-10-24T08:00:00.000Z";
@@ -219,7 +224,11 @@ const fakeThreads = (world: World) =>
 
 const fakeVerify = (world: World) =>
   Layer.mock(FactoryVerifyRunner.FactoryVerifyRunner)({
-    run: () => Effect.sync(() => world.calls.push("verify")).pipe(Effect.andThen(Effect.never)),
+    run: () =>
+      Effect.sync(() => world.calls.push("verify")).pipe(
+        Effect.andThen(Deferred.succeed(world.verifyStarted, undefined)),
+        Effect.andThen(Effect.suspend(() => world.verify)),
+      ),
   });
 
 /** The event log: replays what was committed after `afterSequence`, then live events. */
@@ -271,7 +280,13 @@ const fakeProjections = (world: World) =>
 const setup = Effect.gen(function* () {
   const live = yield* PubSub.unbounded<OrchestrationV2StoredEvent>();
   const tailSubscribed = yield* Deferred.make<void>();
-  const world: World = { projections: new Map(), events: [], calls: [] };
+  const world: World = {
+    projections: new Map(),
+    events: [],
+    calls: [],
+    verifyStarted: yield* Deferred.make<void>(),
+    verify: Effect.never,
+  };
   const worker = FactoryWorker.layer.pipe(
     Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
@@ -610,40 +625,104 @@ describe("FactoryReactor restart continuations of stopping deliveries", () => {
 });
 
 describe("FactoryReactor boot sweep of lost effects", () => {
-  it.effect("blocks every delivery awaiting an effect the restart lost, re-running none", () =>
+  it.effect("runs a verify the restart lost again, leaving the delivery running", () =>
     withReactor((harness) =>
       Effect.gen(function* () {
         const { world } = harness;
-        const [settling, verifyingStopped, opened] = ["settling", "verifying", "opening"].map(
-          fixture,
-        ) as [Fixture, Fixture, Fixture];
-        yield* seed(
-          settling,
-          fold(authoring(settling), stop, finished(settling.author, settling.authorRun)),
+        const f = fixture("verifying");
+        const seeded = verifying(f);
+        assert.deepStrictEqual(seeded.awaiting, {
+          type: "effect",
+          effect: { id: 3, type: "run_command", stage: "verify" },
+        });
+        yield* seed(f, seeded);
+
+        const reactor = yield* FactoryReactor.FactoryReactor;
+        yield* reactor.start;
+        yield* Deferred.await(harness.tailSubscribed);
+        yield* reactor.drain;
+        yield* Deferred.await(world.verifyStarted);
+
+        assert.deepStrictEqual(world.calls, ["verify"]);
+        // Unchanged, as the same effect: it counts once, and another restart runs it again.
+        assert.deepStrictEqual(yield* stateOf(f), seeded);
+        const attempts = yield* attemptsOf(f);
+        assert.strictEqual(attempts.length, 1);
+        assert.strictEqual(attempts[0]?.outcome, null);
+      }),
+    ),
+  );
+
+  it.effect("takes the result of a verify it ran again and carries the delivery on", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const { world } = harness;
+        world.verify = Effect.succeed({ type: "receipt", receipt });
+        const f = fixture("verifying");
+        yield* seed(f, fold(verifying(f), stop));
+
+        yield* sweep(harness);
+
+        assert.deepStrictEqual(world.calls, ["verify"]);
+        const state = yield* stateOf(f);
+        assert.strictEqual(state.status, "stopped");
+        assert.strictEqual(state.block, null);
+        assert.strictEqual(state.effectsIssued, 3);
+        const attempts = yield* attemptsOf(f);
+        assert.strictEqual(attempts.length, 1);
+        assert.strictEqual(attempts[0]?.outcome, "passed");
+      }),
+    ),
+  );
+
+  it.effect("blocks a verify run again that fails by itself, with its own failure", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const { world } = harness;
+        world.verify = Effect.die(new Error("verify broke"));
+        const f = fixture("verifying");
+        yield* seed(f, verifying(f));
+
+        yield* sweep(harness);
+
+        assert.deepStrictEqual(world.calls, ["verify"]);
+        const state = yield* stateOf(f);
+        assert.strictEqual(state.status, "blocked");
+        assert.strictEqual(state.block?.reason, "effect_failed");
+        assert.notInclude(
+          state.block?.reason === "effect_failed" ? state.block.detail : "",
+          "a server restart interrupted it",
         );
-        yield* seed(verifyingStopped, fold(verifying(verifyingStopped), stop));
+      }),
+    ),
+  );
+
+  it.effect("blocks a delivery awaiting an effect not safe to repeat, re-running none", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const { world } = harness;
+        const [launching, opened] = ["launching", "opening"].map(fixture) as [Fixture, Fixture];
+        yield* seed(launching, fold(queued, { type: "start" }));
         yield* seed(opened, opening(opened));
 
         yield* sweep(harness);
 
         const expected = [
           [
-            settling,
-            "stopping",
-            { id: 2, type: "check_settle", threadId: settling.author, runId: settling.authorRun },
-            "check the branch",
+            launching,
+            {
+              id: 1,
+              type: "launch_thread",
+              role: "author",
+              workspace: { type: "worktree", branch, baseRef: "main" },
+            },
+            "launch the author thread",
           ],
-          [
-            verifyingStopped,
-            "stopping",
-            { id: 3, type: "run_command", stage: "verify" },
-            "run the verify command",
-          ],
-          [opened, "approved", { id: 6, type: "open_pr" }, "open the pull request"],
+          [opened, { id: 6, type: "open_pr" }, "open the pull request"],
         ] as const;
-        for (const [f, before, effect, what] of expected) {
+        for (const [f, effect, what] of expected) {
           const state = yield* stateOf(f);
-          assert.strictEqual(state.status, "blocked", `${before} ${f.id}`);
+          assert.strictEqual(state.status, "blocked", f.id);
           assert.deepStrictEqual(state.block, {
             reason: "effect_failed",
             effect,

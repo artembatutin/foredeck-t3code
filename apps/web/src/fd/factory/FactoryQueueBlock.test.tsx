@@ -74,9 +74,7 @@ describe("FactoryQueueBlock while Start is You", () => {
   it("says a queued item does not start and links to the Factory settings", () => {
     host.settings = decode({ pipeline: { start: "owner" } });
     const tree = render(["backend", FACTORY_AUTOPILOT_LABEL]);
-    expect(text(tree)).toContain(
-      "Queued for Factory, but automatic start is off, so it does not start.",
-    );
+    expect(text(tree)).toContain("Queued, but automatic start is off, so it does not start.");
     expect(text(tree)).toContain("Open Factory settings");
   });
 });

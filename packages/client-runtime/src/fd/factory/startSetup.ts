@@ -8,6 +8,7 @@ import type {
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+import { WORK_SETTINGS_LINK_TEXT } from "../work-management/index.ts";
 import { factoryCommandLine } from "./commandLine.ts";
 import {
   chooseFactoryCommandProposal,
@@ -62,7 +63,7 @@ export const factoryStartSetupText = (missing: FactoryStartSetupMissing) =>
 export const FACTORY_START_SETUP_TEXT = {
   save: msg("Save and deliver"),
   readOnly: msg("This connection cannot change Factory settings."),
-  openSettings: msg("Open Factory settings"),
+  openSettings: WORK_SETTINGS_LINK_TEXT.factory,
   verifyTitle: msg("Verify command"),
   verifyDescription: msg("Runs in the delivery's worktree after each change."),
 };

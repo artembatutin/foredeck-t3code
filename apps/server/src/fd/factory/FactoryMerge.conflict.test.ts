@@ -1,0 +1,257 @@
+import { assert, describe, it } from "@effect/vitest";
+import {
+  PullRequestOperationError,
+  SourceControlProviderKind,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
+import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+
+import {
+  drainFactory,
+  fakePullRequest,
+  git,
+  stateOf,
+  threadProjection,
+  verifyCommands,
+  withProject,
+} from "./testkit/deliveryHarness.ts";
+import {
+  authorAndReview,
+  awaitedRun,
+  itemStatus,
+  reviewPasses,
+  statusWrites,
+} from "./testkit/followThrough.ts";
+
+/**
+ * Factory's automatic merge on the server's real stack when the branch conflicts with its base:
+ * the delivery runs a conflict round on its author thread rather than blocking on the refusal.
+ */
+
+/** GitHub's answer to merging a pull request that conflicts with its base, as fd-he4qwg got it. */
+const conflictRefusal = new PullRequestOperationError({
+  operation: "runAction",
+  detail: "GitHub could not merge the pull request.",
+  cause: new PullRequestProviderError({
+    provider: SourceControlProviderKind.make("github"),
+    operation: "mergeChangeRequest",
+    reason: "failed",
+    detail: "GitHub could not merge the pull request.",
+    cause: new GitHubRequestPolicy.GitHubApiResponseError({
+      host: "github.com",
+      operation: "mergePullRequest",
+      status: 200,
+      githubErrors: ["Pull Request has merge conflicts"],
+    }),
+  }),
+});
+
+/** A refusal for any other reason: a required check has not passed. */
+const checksRefusal = new PullRequestOperationError({
+  operation: "runAction",
+  detail: "GitHub could not merge the pull request.",
+  cause: new PullRequestProviderError({
+    provider: SourceControlProviderKind.make("github"),
+    operation: "mergeChangeRequest",
+    reason: "failed",
+    detail: "GitHub could not merge the pull request.",
+    cause: new GitHubRequestPolicy.GitHubApiResponseError({
+      host: "github.com",
+      operation: "mergePullRequest",
+      status: 405,
+      githubErrors: ["Required status check is expected"],
+    }),
+  }),
+});
+
+const automatic = (writes: ReturnType<typeof statusWrites>) =>
+  ({ work: writes.work, closeOnMerge: false, autoStart: true, merge: "automatic" }) as const;
+
+/** Someone lands a change to `export.ts` on the base while the delivery works; its new tip. */
+const baseChangesExport = (root: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fileSystem.writeFileString(path.join(root, "export.ts"), "export const x = 2;\n");
+    yield* git(root, ["add", "-A"]);
+    yield* git(root, [
+      "-c",
+      "user.name=Grace Hopper",
+      "-c",
+      "user.email=grace@example.com",
+      "commit",
+      "--no-verify",
+      "-m",
+      "feat: export two",
+    ]);
+    yield* git(root, ["push", "origin", "main"]);
+    return (yield* git(root, ["rev-parse", "HEAD"])).trim();
+  });
+
+/** The author's conflict round: merges the base tip, keeps both sides, commits the merge. */
+const authorResolves = (worktreePath: string, baseTip: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    // Exits 1 with the conflict left in the worktree.
+    yield* git(worktreePath, ["merge", "--no-ff", "--no-commit", baseTip]).pipe(Effect.ignore);
+    yield* fileSystem.writeFileString(
+      path.join(worktreePath, "export.ts"),
+      "export const x = 1;\nexport const y = 2;\n",
+    );
+    yield* git(worktreePath, ["add", "-A"]);
+    yield* git(worktreePath, [
+      "-c",
+      "user.name=Ada Lovelace",
+      "-c",
+      "user.email=ada@example.com",
+      "commit",
+      "--no-verify",
+      "-m",
+      "chore(merge): bring main into the branch",
+    ]);
+    return (yield* git(worktreePath, ["rev-parse", "HEAD"])).trim();
+  });
+
+/** The last message Factory sent the thread. */
+const lastTurnText = (threadId: ThreadId) =>
+  threadProjection(threadId).pipe(
+    Effect.orDie,
+    Effect.map((thread) => thread.messages.findLast(({ role }) => role === "user")?.text ?? ""),
+  );
+
+/** A single item authored and reviewed on its base, published. */
+const deliverOnBase = (world: Parameters<Parameters<typeof withProject>[1]>[0]) =>
+  Effect.gen(function* () {
+    const author = yield* world.start;
+    yield* authorAndReview(
+      world,
+      author,
+      author.worktreePath,
+      "feat: add the export button",
+      "export const x = 1;\n",
+    );
+    yield* drainFactory;
+    return author;
+  }).pipe(Effect.orDie);
+
+/** A single item authored against a base that then changed the same file, reviewed, published. */
+const deliverAgainstMovedBase = (world: Parameters<Parameters<typeof withProject>[1]>[0]) =>
+  Effect.gen(function* () {
+    const author = yield* world.start;
+    const baseTip = yield* baseChangesExport(world.root);
+    yield* authorAndReview(
+      world,
+      author,
+      author.worktreePath,
+      "feat: add the export button",
+      "export const x = 1;\n",
+    );
+    yield* drainFactory;
+    return { author, baseTip };
+  }).pipe(Effect.orDie);
+
+describe("Factory's automatic merge of a branch that conflicts with its base", () => {
+  it.live("runs a conflict round on the author thread when the host refuses the merge", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          // The base takes a conflicting change after Factory read it, and the host refuses.
+          let baseTip = "";
+          const moveBaseThenRefuse = baseChangesExport(world.root).pipe(
+            Effect.orDie,
+            Effect.flatMap((tip) => {
+              baseTip = tip;
+              return Effect.fail(conflictRefusal);
+            }),
+          );
+          world.hostMergeAnswers.push(
+            Effect.provideContext(
+              moveBaseThenRefuse,
+              yield* Effect.context<Effect.Services<typeof moveBaseThenRefuse>>(),
+            ),
+          );
+          const author = yield* deliverOnBase(world);
+
+          assert.lengthOf(world.hostedMerges, 1);
+          const state = yield* stateOf(author.deliveryId);
+          assert.strictEqual(state.status, "running");
+          assert.isNull(state.block);
+          assert.strictEqual(state.stage, "follow_through");
+          assert.strictEqual(state.followThrough?.rounds, 1);
+          assert.strictEqual(
+            state.awaiting?.type === "run" && state.awaiting.threadId,
+            author.threadId,
+          );
+          // The branch's own commits are judged from the base it is asked to merge.
+          assert.strictEqual(state.baseline, baseTip);
+          const turn = yield* lastTurnText(author.threadId);
+          assert.include(turn, `\`${baseTip}\``);
+          assert.include(turn, "- `export.ts`");
+
+          // The round resolves, verify and review pass, and the PR stage merges again.
+          const round = yield* awaitedRun(author.deliveryId);
+          const resolved = yield* authorResolves(author.worktreePath, baseTip);
+          yield* world.endRun(round.runId, "completed");
+          yield* reviewPasses(world, author.deliveryId);
+          yield* drainFactory;
+
+          assert.deepStrictEqual(
+            world.hostedMerges.map(({ expectedHeadSha }) => expectedHeadSha),
+            [world.hostedMerges[0]?.expectedHeadSha, resolved],
+          );
+          const done = yield* stateOf(author.deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.strictEqual(done.pullRequest?.outcome, "merged");
+          assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+        }),
+      automatic(writes),
+    );
+  });
+
+  it.live("runs one without asking when the host reports the pull request as conflicting", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          world.setHostedMergeability(fakePullRequest.number, "conflicting");
+          const { author } = yield* deliverAgainstMovedBase(world);
+
+          assert.lengthOf(world.hostedMerges, 0);
+          const state = yield* stateOf(author.deliveryId);
+          assert.strictEqual(state.status, "running");
+          assert.strictEqual(state.stage, "follow_through");
+          assert.include(yield* lastTurnText(author.threadId), "- `export.ts`");
+        }),
+      automatic(writes),
+    );
+  });
+
+  it.live("still blocks on a merge refused for another reason", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          world.hostMergeAnswers.push(Effect.fail(checksRefusal));
+          const author = yield* deliverOnBase(world);
+
+          const state = yield* stateOf(author.deliveryId);
+          assert.strictEqual(state.status, "blocked");
+          assert.strictEqual(state.block?.reason, "effect_failed");
+          assert.include(
+            state.block?.reason === "effect_failed" ? state.block.detail : "",
+            "Required status check is expected",
+          );
+        }),
+      automatic(writes),
+    );
+  });
+});

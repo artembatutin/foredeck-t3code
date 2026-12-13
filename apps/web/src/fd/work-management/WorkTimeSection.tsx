@@ -2,6 +2,7 @@ import {
   workDurationLabel,
   workLocalDay,
   workTimeFigure,
+  workTimeOverEstimate,
   workTimeProgress,
   workTimeStartedAt,
   type WorkWriteOutcome,
@@ -11,11 +12,12 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import {
   workDurationProblem,
   workEstimateProblem,
+  workRemainingProblem,
   type WorkItemRef,
   type WorkTimeLog,
   type WorkTimeTracking,
 } from "@t3tools/contracts/fd/work-management";
-import { Trash2Icon } from "lucide-react";
+import { PencilIcon, Trash2Icon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
@@ -30,16 +32,37 @@ import {
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
-import { randomUUID } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdRelativeTime } from "../list-rows";
+import { FdCard, FdRelativeTime } from "../list-rows";
+import { consumeEditEscape, useEditOpener } from "./editEscape";
 import { useWorkWritable, workCommands } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 import { WorkPanelSection } from "./WorkPanelSection";
 
 /** What one click beside Log time logs for today. */
 const QUICK_DURATIONS = ["15m", "30m", "1h", "2h"] as const;
+
+/** A log's values as the form holds them; its own label stands in for the tracker's text. */
+const logValues = (log: WorkTimeLog) => ({
+  duration: workDurationLabel(log.seconds),
+  day: workLocalDay(new Date(log.startedAt)),
+  note: log.note,
+});
+
+const editChanged = (edit: {
+  readonly log: WorkTimeLog;
+  readonly duration: string;
+  readonly day: string;
+  readonly note: string;
+}) => {
+  const before = logValues(edit.log);
+  return (
+    edit.duration.trim() !== before.duration || edit.day !== before.day || edit.note !== before.note
+  );
+};
 
 /** The item panel's Time: its totals, a bar of what is logged, and its latest logs. */
 export function WorkTimeSection({
@@ -57,16 +80,30 @@ export function WorkTimeSection({
   const toasts = useWorkToasts();
   const logTime = useAtomCommand(workCommands.logTime);
   const deleteTimeLog = useAtomCommand(workCommands.deleteTimeLog);
+  const updateTimeLog = useAtomCommand(workCommands.updateTimeLog);
   const setEstimate = useAtomCommand(workCommands.setEstimate);
   const writable = useWorkWritable(environmentId, workCommands.logTime, "items.time");
   const [logging, setLogging] = useState(false);
+  const { attach: attachLogOpener, returnFocus: returnToLogOpener } = useEditOpener();
+  const { attach: attachEstimateOpener, returnFocus: returnToEstimateOpener } = useEditOpener();
   const [duration, setDuration] = useState("");
   const [day, setDay] = useState(() => workLocalDay(new Date()));
   const [note, setNote] = useState("");
-  const [estimateDraft, setEstimateDraft] = useState<string | null>(null);
+  const [estimateDraft, setEstimateDraft] = useState<{
+    readonly estimate: string;
+    readonly remaining: string;
+  } | null>(null);
   const [deleting, setDeleting] = useState<WorkTimeLog | null>(null);
-  const [pending, setPending] = useState(false);
+  const [editing, setEditing] = useState<{
+    readonly log: WorkTimeLog;
+    readonly duration: string;
+    readonly day: string;
+    readonly note: string;
+  } | null>(null);
+  // The control whose write is in flight, which shows it; any write disables every control.
+  const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const spent = workTimeFigure(time.timeSpentSeconds, time.timeSpent) ?? "0m";
   const remaining = workTimeFigure(time.remainingSeconds, time.remaining);
@@ -79,50 +116,72 @@ export function WorkTimeSection({
         ? gt`${{ spent }} logged, ${{ remaining }} left`
         : gt`${{ spent }} logged`;
 
-  const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>) => {
-    setPending(true);
+  const run = async <A,>(
+    write: () => Promise<WorkWriteOutcome<A>>,
+    control = "write",
+    showError: (message: string | null) => void = setError,
+  ) => {
+    setPending(control);
     const outcome = await write();
-    setPending(false);
-    setError(outcome._tag === "failed" ? outcome.message : null);
+    setPending(null);
+    showError(outcome._tag === "failed" ? outcome.message : null);
     return outcome;
   };
 
-  const removeLog = (logId: string, restoreRemaining?: string | null) =>
-    run(async () =>
-      workWriteOutcome(
-        await deleteTimeLog({
-          environmentId,
-          input: {
-            ref: itemRef,
-            logId,
-            ...(restoreRemaining === undefined ? {} : { restoreRemaining }),
-          },
-        }),
-      ),
+  const removeLog = (
+    logId: string,
+    restoreRemaining?: string | null,
+    showError?: (message: string | null) => void,
+  ) =>
+    run(
+      async () =>
+        workWriteOutcome(
+          await deleteTimeLog({
+            environmentId,
+            input: {
+              ref: itemRef,
+              logId,
+              ...(restoreRemaining === undefined ? {} : { restoreRemaining }),
+            },
+          }),
+        ),
+      "write",
+      showError,
     );
 
-  const logAmount = async (logged: string, loggedDay: string, loggedNote: string) => {
+  const logAmount = async (
+    logged: string,
+    loggedDay: string,
+    loggedNote: string,
+    control?: string,
+  ) => {
     const remainingBefore = time.remaining;
-    const outcome = await run(async () =>
-      workWriteOutcome(
-        await logTime({
-          environmentId,
-          input: {
-            ref: itemRef,
-            duration: logged,
-            startedAt: workTimeStartedAt(loggedDay, new Date()),
-            ...(loggedNote.trim().length === 0 ? {} : { note: loggedNote }),
-            clientRequestId: randomUUID(),
-          },
-        }),
-      ),
+    const outcome = await run(
+      async () =>
+        workWriteOutcome(
+          await logTime({
+            environmentId,
+            input: {
+              ref: itemRef,
+              duration: logged,
+              startedAt: workTimeStartedAt(loggedDay, new Date()),
+              ...(loggedNote.trim().length === 0 ? {} : { note: loggedNote }),
+              clientRequestId: randomUUID(),
+            },
+          }),
+        ),
+      control,
     );
     if (outcome._tag !== "success") return false;
     const { logId } = outcome.value;
     toasts.add({
       type: "success",
       title: gt`${{ duration: logged }} logged on ${{ key: itemKey }}`,
-      actionProps: { children: gt`Undo`, onClick: () => void removeLog(logId, remainingBefore) },
+      undo: {
+        label: gt`Undo`,
+        undone: gt`Undone. ${{ duration: logged }} is no longer logged on ${{ key: itemKey }}`,
+        run: async () => (await removeLog(logId, remainingBefore))._tag === "success",
+      },
     });
     return true;
   };
@@ -136,27 +195,109 @@ export function WorkTimeSection({
     setNote("");
   };
 
-  const saveEstimate = async (estimate: string | null) => {
+  const writeEstimate = (estimate: string | null, remaining?: string | null, control?: string) =>
+    run(
+      async () =>
+        workWriteOutcome(
+          await setEstimate({
+            environmentId,
+            input: { ref: itemRef, estimate, ...(remaining === undefined ? {} : { remaining }) },
+          }),
+        ),
+      control,
+    );
+
+  const saveEstimate = async (clear: boolean) => {
+    if (estimateDraft === null) return;
+    const estimateText = estimateDraft.estimate.trim();
+    const remainingText = estimateDraft.remaining.trim();
+    const estimate = clear || estimateText.length === 0 ? null : estimateText;
     if (estimate !== null) {
       const problem = workEstimateProblem(estimate, "The");
       if (problem !== null) return setError(problem);
     }
-    const outcome = await run(async () =>
+    // Left as it was, the remaining estimate is Jira's to move with the original.
+    const remainingChanged = remainingText !== (time.remaining ?? "");
+    if (remainingChanged && remainingText.length > 0) {
+      const problem = workRemainingProblem(remainingText);
+      if (problem !== null) return setError(problem);
+    }
+    const before = { estimate: time.originalEstimate, remaining: time.remaining };
+    const outcome = await writeEstimate(
+      estimate,
+      remainingChanged ? (remainingText.length === 0 ? null : remainingText) : undefined,
+      clear ? "clear-estimate" : "save-estimate",
+    );
+    if (outcome._tag !== "success") return;
+    setEstimateDraft(null);
+    toasts.add({
+      type: "success",
+      title:
+        estimate === null
+          ? gt`Estimate cleared on ${{ key: itemKey }}`
+          : gt`Estimate saved on ${{ key: itemKey }}`,
+      undo: {
+        label: gt`Undo`,
+        undone: gt`Undone. The estimate on ${{ key: itemKey }} is back`,
+        run: async () =>
+          (await writeEstimate(before.estimate, before.remaining))._tag === "success",
+      },
+    });
+  };
+
+  const writeLog = (
+    logId: string,
+    values: { readonly duration: string; readonly startedAt: string; readonly note: string },
+  ) =>
+    run(async () =>
       workWriteOutcome(
-        await setEstimate({
-          environmentId,
-          input: { ref: itemRef, estimate: estimate?.trim() ?? null },
-        }),
+        await updateTimeLog({ environmentId, input: { ref: itemRef, logId, ...values } }),
       ),
     );
-    if (outcome._tag === "success") setEstimateDraft(null);
+
+  const closeEdit = () => {
+    setEditing(null);
+    setError(null);
+  };
+
+  const saveEdit = async () => {
+    if (editing === null || !editChanged(editing)) return;
+    const { log } = editing;
+    const duration = editing.duration.trim();
+    const problem = workDurationProblem(duration, "The duration");
+    if (problem !== null) return setError(problem);
+    const before = logValues(log);
+    // An unchanged day keeps the log's own start; a new one keeps its time of day.
+    const startedAt =
+      editing.day === before.day
+        ? log.startedAt
+        : workTimeStartedAt(editing.day, new Date(log.startedAt));
+    const outcome = await writeLog(log.id, { duration, startedAt, note: editing.note });
+    if (outcome._tag !== "success") return;
+    setEditing(null);
+    toasts.add({
+      type: "success",
+      title: gt`Work log changed to ${{ duration }} on ${{ key: itemKey }}`,
+      undo: {
+        label: gt`Undo`,
+        undone: gt`Undone. The work log on ${{ key: itemKey }} is back to ${{ duration: before.duration }}`,
+        run: async () =>
+          (
+            await writeLog(log.id, {
+              duration: before.duration,
+              startedAt: log.startedAt,
+              note: log.note,
+            })
+          )._tag === "success",
+      },
+    });
   };
 
   const deletingDuration = deleting === null ? null : workDurationLabel(deleting.seconds);
 
   const confirmDelete = async () => {
     if (deleting === null) return;
-    const outcome = await removeLog(deleting.id);
+    const outcome = await removeLog(deleting.id, undefined, setDeleteError);
     if (outcome._tag === "success") setDeleting(null);
   };
 
@@ -172,14 +313,21 @@ export function WorkTimeSection({
                 key={amount}
                 size="xs"
                 variant="ghost"
-                disabled={pending}
+                disabled={pending !== null}
                 aria-label={gt`Log ${{ duration: amount }} for today`}
-                onClick={() => void logAmount(amount, workLocalDay(new Date()), "")}
+                aria-busy={pending === amount}
+                onClick={() => void logAmount(amount, workLocalDay(new Date()), "", amount)}
               >
+                {pending === amount ? <Spinner size="xs" /> : null}
                 {amount}
               </Button>
             ))}
-            <Button size="xs" variant="outline" onClick={() => setLogging(true)}>
+            <Button
+              ref={attachLogOpener}
+              size="xs"
+              variant="outline"
+              onClick={() => setLogging(true)}
+            >
               <T>Log time</T>
             </Button>
           </div>
@@ -196,7 +344,13 @@ export function WorkTimeSection({
           aria-valuemax={100}
           aria-valuenow={Math.round(progress * 100)}
         >
-          <div className="h-full rounded-full bg-primary" style={{ width: `${progress * 100}%` }} />
+          <div
+            className={cn(
+              "h-full rounded-full",
+              workTimeOverEstimate(time) ? "bg-warning" : "bg-primary",
+            )}
+            style={{ width: `${progress * 100}%` }}
+          />
         </div>
       )}
       {estimateDraft === null ? (
@@ -212,9 +366,15 @@ export function WorkTimeSection({
           </span>
           {writable ? (
             <Button
+              ref={attachEstimateOpener}
               size="xs"
               variant="ghost"
-              onClick={() => setEstimateDraft(time.originalEstimate ?? "")}
+              onClick={() =>
+                setEstimateDraft({
+                  estimate: time.originalEstimate ?? "",
+                  remaining: time.remaining ?? "",
+                })
+              }
             >
               {time.originalEstimate === null ? (
                 <T>Add estimate</T>
@@ -225,39 +385,82 @@ export function WorkTimeSection({
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            className="w-32"
-            size="sm"
-            aria-label={gt`Original estimate`}
-            placeholder="1d 4h"
-            value={estimateDraft}
-            onChange={(event) => setEstimateDraft(event.target.value)}
-          />
-          <Button
-            size="xs"
-            disabled={pending || estimateDraft.trim().length === 0}
-            onClick={() => void saveEstimate(estimateDraft)}
-          >
-            <T context="verb, saves the estimate">Save</T>
-          </Button>
-          {time.originalEstimate === null ? null : (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          onKeyDown={(event) => {
+            if (!consumeEditEscape(event)) return;
+            returnToEstimateOpener();
+            setEstimateDraft(null);
+          }}
+        >
+          <label className="flex items-center gap-1.5 text-muted-foreground text-xs">
+            <T context="the original estimate">Estimate</T>
+            <Input
+              className="w-28"
+              size="sm"
+              aria-label={gt`Original estimate`}
+              placeholder="1d 4h"
+              value={estimateDraft.estimate}
+              onChange={(event) =>
+                setEstimateDraft({ ...estimateDraft, estimate: event.target.value })
+              }
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-muted-foreground text-xs">
+            <T context="the remaining estimate">Remaining</T>
+            <Input
+              className="w-28"
+              size="sm"
+              aria-label={gt`Remaining estimate`}
+              placeholder="4h"
+              value={estimateDraft.remaining}
+              onChange={(event) =>
+                setEstimateDraft({ ...estimateDraft, remaining: event.target.value })
+              }
+            />
+          </label>
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               size="xs"
-              variant="outline"
-              disabled={pending}
-              onClick={() => void saveEstimate(null)}
+              disabled={
+                pending !== null ||
+                (estimateDraft.estimate.trim().length === 0 &&
+                  estimateDraft.remaining.trim().length === 0)
+              }
+              onClick={() => void saveEstimate(false)}
             >
-              <T context="verb, removes the estimate">Clear</T>
+              {pending === "save-estimate" ? (
+                <T context="saving the estimate">Saving…</T>
+              ) : (
+                <T context="verb, saves the estimate">Save</T>
+              )}
             </Button>
-          )}
-          <Button size="xs" variant="ghost" onClick={() => setEstimateDraft(null)}>
-            <T>Cancel</T>
-          </Button>
+            {time.originalEstimate === null ? null : (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={pending !== null}
+                onClick={() => void saveEstimate(true)}
+              >
+                <T context="verb, removes the estimate">Clear</T>
+              </Button>
+            )}
+            <Button size="xs" variant="outline" onClick={() => setEstimateDraft(null)}>
+              <T>Cancel</T>
+            </Button>
+          </div>
         </div>
       )}
       {logging ? (
-        <div className="space-y-2 rounded-md border p-2">
+        <FdCard
+          onKeyDown={(event) => {
+            // The typed amount, day and note stay for the next Log time.
+            if (!consumeEditEscape(event)) return;
+            returnToLogOpener();
+            setLogging(false);
+            setError(null);
+          }}
+        >
           <div className="flex flex-wrap gap-2">
             <Input
               className="w-32"
@@ -285,7 +488,7 @@ export function WorkTimeSection({
           <div className="flex justify-end gap-2">
             <Button
               size="xs"
-              variant="ghost"
+              variant="outline"
               onClick={() => {
                 setLogging(false);
                 setError(null);
@@ -295,13 +498,13 @@ export function WorkTimeSection({
             </Button>
             <Button
               size="xs"
-              disabled={pending || duration.trim().length === 0}
+              disabled={pending !== null || duration.trim().length === 0}
               onClick={() => void submitLog()}
             >
               <T context="verb, records the time">Log</T>
             </Button>
           </div>
-        </div>
+        </FdCard>
       ) : null}
       {error === null ? null : (
         <p role="alert" className="text-destructive text-xs">
@@ -310,32 +513,107 @@ export function WorkTimeSection({
       )}
       {time.logs.length === 0 ? null : (
         <ul className="space-y-1.5" aria-label={gt`Work logs`}>
-          {time.logs.map((log) => (
-            <li key={log.id} className="group flex items-start gap-2 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="text-muted-foreground text-xs">
-                  <span className="font-medium text-foreground">
-                    {workDurationLabel(log.seconds)}
-                  </span>{" "}
-                  · {log.author?.label ?? gt({ context: "unknown work log author" })`Unknown`} ·{" "}
-                  <FdRelativeTime at={log.startedAt} />
-                </p>
-                {log.note.length === 0 ? null : (
-                  <p className="whitespace-pre-wrap break-words">{log.note}</p>
-                )}
-              </div>
-              {writable && log.mine ? (
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={gt`Delete ${{ duration: workDurationLabel(log.seconds) }} work log`}
-                  onClick={() => setDeleting(log)}
-                >
-                  <Trash2Icon />
-                </Button>
-              ) : null}
-            </li>
-          ))}
+          {time.logs.map((log) =>
+            editing?.log.id === log.id ? (
+              <FdCard
+                as="li"
+                key={log.id}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeEdit();
+                }}
+              >
+                <div className="flex flex-wrap gap-2">
+                  <Input
+                    className="w-32"
+                    size="sm"
+                    aria-label={gt`Time spent`}
+                    placeholder="1h 30m"
+                    value={editing.duration}
+                    onChange={(event) => setEditing({ ...editing, duration: event.target.value })}
+                  />
+                  <Input
+                    className="w-40"
+                    size="sm"
+                    type="date"
+                    aria-label={gt`Day worked`}
+                    value={editing.day}
+                    onChange={(event) =>
+                      setEditing({
+                        ...editing,
+                        day: event.target.value || logValues(log).day,
+                      })
+                    }
+                  />
+                </div>
+                <Textarea
+                  aria-label={gt`Work log note`}
+                  placeholder={gt`What was done (optional)`}
+                  value={editing.note}
+                  onChange={(event) => setEditing({ ...editing, note: event.target.value })}
+                />
+                <div className="flex justify-end gap-2">
+                  <Button size="xs" variant="outline" onClick={closeEdit}>
+                    <T>Cancel</T>
+                  </Button>
+                  <Button
+                    size="xs"
+                    disabled={
+                      pending !== null ||
+                      editing.duration.trim().length === 0 ||
+                      !editChanged(editing)
+                    }
+                    onClick={() => void saveEdit()}
+                  >
+                    <T context="verb, saves the work log">Save</T>
+                  </Button>
+                </div>
+              </FdCard>
+            ) : (
+              <li key={log.id} className="group flex items-start gap-2 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="text-muted-foreground text-xs">
+                    <span className="font-medium text-foreground">
+                      {workDurationLabel(log.seconds)}
+                    </span>{" "}
+                    · {log.author?.label ?? gt({ context: "unknown work log author" })`Unknown`} ·{" "}
+                    <FdRelativeTime at={log.startedAt} />
+                  </p>
+                  {log.note.length === 0 ? null : (
+                    <p className="whitespace-pre-wrap break-words">{log.note}</p>
+                  )}
+                </div>
+                {writable && log.mine ? (
+                  <>
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      aria-label={gt`Edit ${{ duration: workDurationLabel(log.seconds) }} work log`}
+                      onClick={() => {
+                        setEditing({ log, ...logValues(log) });
+                        setError(null);
+                      }}
+                    >
+                      <PencilIcon />
+                    </Button>
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-destructive"
+                      aria-label={gt`Delete ${{ duration: workDurationLabel(log.seconds) }} work log`}
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleting(log);
+                      }}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </>
+                ) : null}
+              </li>
+            ),
+          )}
         </ul>
       )}
       {time.logsTruncated ? (
@@ -360,15 +638,27 @@ export function WorkTimeSection({
               <T>Its time goes back to the remaining estimate in Jira.</T>
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteError === null ? null : (
+            <p role="alert" className="px-6 pb-4 text-destructive text-xs">
+              {deleteError}
+            </p>
+          )}
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
-              <T>Keep it</T>
+            <AlertDialogClose
+              render={<Button size="sm" variant="outline" disabled={pending !== null} />}
+            >
+              <T>Cancel</T>
             </AlertDialogClose>
-            <Button variant="destructive" disabled={pending} onClick={() => void confirmDelete()}>
-              {pending ? (
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={pending !== null}
+              onClick={() => void confirmDelete()}
+            >
+              {pending !== null ? (
                 <T context="a work log delete is running">Deleting…</T>
               ) : (
-                <T context="verb, deletes the work log">Delete</T>
+                <T>Delete work log</T>
               )}
             </Button>
           </AlertDialogFooter>

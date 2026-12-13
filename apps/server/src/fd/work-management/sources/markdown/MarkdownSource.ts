@@ -880,6 +880,7 @@ export const make: Effect.Effect<
         scopeFingerprint: file.scopeFingerprint,
         comments: file.comments,
         commentsTruncated: file.commentsTruncated,
+        ...(file.commentsTruncated ? { commentsCursor: String(file.comments.length) } : {}),
         children: others
           .filter((other) => other.file.fields.parent === item.id)
           .map((child) => ({
@@ -1074,37 +1075,57 @@ export const make: Effect.Effect<
     }).pipe(Effect.map(() => ({ commentId })));
   };
 
+  /** Every note of the item as its file holds them now; the index keeps the newest only. */
+  const readNotes = Effect.fn("MarkdownSource.readNotes")(function* (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+  ) {
+    const source = yield* open(runtime);
+    const located = (yield* refresh(source)).byId.get(normalizeId(itemId));
+    if (located === undefined) return yield* new WorkItemNotFound({ itemId });
+    const { filename } = located.file;
+    const inspected = yield* inspect(
+      path.join(source.route.path, filename),
+      filename,
+      undefined,
+      source.extra,
+    );
+    if (Option.isNone(inspected)) return yield* new WorkItemNotFound({ itemId });
+    const { document } = inspected.value;
+    if (document === undefined) {
+      return yield* new WorkUnavailable({ detail: "The task file could not be read." });
+    }
+    // A file that does not decode as an item has no body to read notes from, which is no
+    // answer: its notes are still in the file, and come back once it is repaired.
+    if (document.item === undefined) {
+      return yield* new WorkUnsupported({
+        detail:
+          inspected.value.file.diagnostic?.message ?? "The task file does not read as an item.",
+      });
+    }
+    return parseNotes(document.item.body);
+  });
+
   const findComment: WorkSourceAdapter["findComment"] = Effect.fn("MarkdownSource.findComment")(
     function* (runtime, itemId, text) {
-      const source = yield* open(runtime);
-      const located = (yield* refresh(source)).byId.get(normalizeId(itemId));
-      if (located === undefined) return yield* new WorkItemNotFound({ itemId });
-      // The index keeps the first notes only; the file holds every one.
-      const { filename } = located.file;
-      const inspected = yield* inspect(
-        path.join(source.route.path, filename),
-        filename,
-        undefined,
-        source.extra,
-      );
-      if (Option.isNone(inspected)) return yield* new WorkItemNotFound({ itemId });
-      const { document } = inspected.value;
-      if (document === undefined) {
-        return yield* new WorkUnavailable({ detail: "The task file could not be read." });
-      }
-      // A file that does not decode as an item has no body to read notes from, which is no
-      // answer: its notes are still in the file, and come back once it is repaired.
-      if (document.item === undefined) {
-        return yield* new WorkUnsupported({
-          detail:
-            inspected.value.file.diagnostic?.message ?? "The task file does not read as an item.",
-        });
-      }
-      return Option.fromUndefinedOr(
-        parseNotes(document.item.body).find((note) => note.body.includes(text)),
-      );
+      const notes = yield* readNotes(runtime, itemId);
+      return Option.fromUndefinedOr(notes.find((note) => note.body.includes(text)));
     },
   );
+
+  /** A cursor counts the newer notes already shown, so it reads from the end of the file. */
+  const commentsPage: NonNullable<WorkSourceAdapter["commentsPage"]> = Effect.fn(
+    "MarkdownSource.commentsPage",
+  )(function* (runtime, itemId, cursor) {
+    if (!CURSOR.test(cursor)) {
+      return yield* new WorkInvalid({ detail: "The page cursor is not one this source issued." });
+    }
+    const notes = yield* readNotes(runtime, itemId);
+    const end = Math.max(0, notes.length - Number(cursor));
+    const start = Math.max(0, end - COMMENTS_MAX);
+    const comments = notes.slice(start, end);
+    return start === 0 ? { comments } : { comments, cursor: String(notes.length - start) };
+  });
 
   const snapshots: WorkSourceAdapter["snapshots"] = Effect.fn("MarkdownSource.snapshots")(
     function* (runtime, itemIds) {
@@ -1175,6 +1196,7 @@ export const make: Effect.Effect<
     setStatus,
     comment,
     findComment,
+    commentsPage,
     snapshots,
     watch,
   } satisfies WorkSourceAdapter;

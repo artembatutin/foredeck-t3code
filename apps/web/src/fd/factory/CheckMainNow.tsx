@@ -8,6 +8,7 @@ import { cn } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { factoryErrorText } from "./deliver";
 import { factoryEnvironment } from "./state";
+import { FdInlineError } from "../states";
 
 /**
  * A main check sentence with Check main now after it, which starts the project's saved main check,
@@ -54,7 +55,7 @@ export function CheckMainNow({
         </Button>
         {after}
       </div>
-      {error !== null ? <p className="text-destructive">{error}</p> : null}
+      {error !== null ? <FdInlineError>{error}</FdInlineError> : null}
     </div>
   );
 }

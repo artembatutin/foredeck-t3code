@@ -7,26 +7,37 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { mFallback, msg } from "gt-i18n";
+import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
   factoryAgoLabel,
-  FACTORY_STAGE_LABELS,
+  factoryStageStepLabel,
+  factoryStepInput,
   factoryCapacityNote,
+  factoryRunsOnAnotherModel,
+  type FactoryControls,
   factoryControls,
   type FactoryItemFact,
   factoryItemFacts,
   factoryNeedsYou,
   factoryNextAction,
   type FactoryNextAction,
+  factoryResumeMoves,
   factoryStatusPresentation,
   type FactoryStatusPresentation,
   factoryStatusWord,
   factoryThreadWait,
 } from "./model.ts";
-import type { WorkListGroupHint } from "../work-management/index.ts";
-import { factoryPullRequestLine, factoryQueueState } from "./section.ts";
+import type { WorkListGroup, WorkListGroupHint } from "../work-management/index.ts";
+import {
+  factoryDeliveryFamily,
+  type FactoryDeliveryFamily,
+  factoryPullRequestLine,
+  factoryQueueState,
+  factoryStageStrip,
+  type FactoryStageStep,
+} from "./section.ts";
 
 /**
  * What the fleet reads of each environment: only deliveries not done or cancelled, so ended ones
@@ -67,6 +78,10 @@ export interface FactoryFleetRow {
   readonly deliveryStatus: FactoryDelivery["status"];
   /** The current stage; undefined before the first stage starts. */
   readonly stage: string | undefined;
+  /** Its pipeline's stages, as its item's panel draws them; see `factoryStageStrip`. */
+  readonly stages: ReadonlyArray<FactoryStageStep>;
+  /** When its newest stage attempt started; undefined before the first one. */
+  readonly stageStartedAt: string | undefined;
   /**
    * Why it is blocked or waiting, the server's reason when it sent one, or what a decision asked on
    * one of its threads is; undefined otherwise.
@@ -76,6 +91,11 @@ export interface FactoryFleetRow {
   readonly waitsOnThreadId: ThreadId | undefined;
   /** That it waits for a project assistant slot, which asks nothing of its owner. */
   readonly capacityNote: string | undefined;
+  /**
+   * The model whose usage limit its stage waits for, while it offers "Run on another model";
+   * see `factoryRunsOnAnotherModel`.
+   */
+  readonly limitedModel: { readonly instanceId: string; readonly model: string } | undefined;
   /** A pull request waiting for its owner, as its item's card says it; see `factoryPullRequestLine`. */
   readonly pullRequestLine: string | undefined;
   /** The delivery's branch, once it has one. */
@@ -94,6 +114,10 @@ export interface FactoryFleetRow {
   readonly readOnly: boolean;
   /** The one move the row offers its owner, or null. */
   readonly action: FactoryFleetRowAction | null;
+  /** Stop, resume and cancel as its item's panel offers them; none while read-only. */
+  readonly controls: FactoryControls;
+  /** What cancelling it ends; see `FACTORY_CANCEL_TEXT`. */
+  readonly family: FactoryDeliveryFamily;
 }
 
 /**
@@ -110,6 +134,7 @@ const deliveryState = (delivery: FactoryDelivery) => ({
   pullRequest: delivery.pullRequest,
   proceeding: delivery.proceeding,
   capacityWait: delivery.capacityWait,
+  limitWait: delivery.limitWait,
   waitsOn: factoryThreadWait(delivery),
 });
 
@@ -119,10 +144,9 @@ const readOnly = (delivery: Pick<FactoryDelivery, "status" | "stage">) =>
   delivery.stage?.kind === "unknown";
 
 /**
- * The action a fleet row offers for its delivery, only when the next move is its owner's and this
- * build can read it: resume a blocked or stopped one, review the plan of one waiting at its gate,
- * merge a pull request ready for review, open the thread where a decision asked on it is made.
- * Null otherwise, a stopping delivery included.
+ * The owner's move a fleet row offers, when this build can read it: resume a blocked or stopped
+ * one that Resume can move, review a plan at its gate, merge a pull request ready for review, or
+ * open the thread where a decision is asked. Null otherwise, a stopping delivery included.
  */
 export const factoryFleetRowAction = (
   delivery: FactoryDelivery,
@@ -135,7 +159,7 @@ export const factoryFleetRowAction = (
     (delivery.status === "blocked" || delivery.status === "stopped") &&
     factoryControls(delivery).resume
   ) {
-    return "resume";
+    return factoryResumeMoves(delivery.blockReason) ? "resume" : null;
   }
   if (delivery.status === "waiting") return "review_plan";
   if (nextAction.readyForReview) return "merge";
@@ -183,7 +207,10 @@ const row =
           delivery: {
             status: delivery.status,
             stage: delivery.stage?.name,
+            stageRuns: delivery.stageRuns,
+            hasPullRequest: delivery.pullRequest !== undefined,
             capacityWait: delivery.capacityWait,
+            limitWait: delivery.limitWait,
           },
         },
         resolve,
@@ -191,10 +218,16 @@ const row =
       status: presentation.word,
       presentation,
       deliveryStatus: delivery.status,
-      stage: delivery.stage === undefined ? undefined : FACTORY_STAGE_LABELS[delivery.stage.name],
+      stage: factoryStageStepLabel(factoryStepInput(delivery), resolve),
+      stages: factoryStageStrip(delivery, resolve),
+      stageStartedAt: delivery.stageRuns.at(-1)?.startedAt,
       needsYou: factoryNeedsYou(delivery) ?? state.waitsOn?.label,
       waitsOnThreadId: state.waitsOn?.threadId ?? undefined,
-      capacityNote: factoryCapacityNote(delivery),
+      capacityNote: factoryCapacityNote(delivery, resolve),
+      limitedModel:
+        delivery.limitWait !== undefined && factoryRunsOnAnotherModel(delivery)
+          ? { instanceId: delivery.limitWait.instanceId, model: delivery.limitWait.model }
+          : undefined,
       pullRequestLine: factoryPullRequestLine(delivery, resolve),
       branch: delivery.branch,
       pullRequest: delivery.pullRequest,
@@ -209,6 +242,8 @@ const row =
       updatedAt: delivery.updatedAt,
       readOnly: readOnly(delivery),
       action: factoryFleetRowAction(delivery, resolve),
+      controls: factoryControls(delivery),
+      family: factoryDeliveryFamily(delivery),
     };
   };
 
@@ -238,6 +273,40 @@ export function factoryFleet(
   ];
 }
 
+/** The fleet as the Factory view heads it: whose move each delivery is. */
+export interface FactoryFleetGroups<Row> {
+  /** Deliveries whose next move is the owner's, the longest waiting first. */
+  readonly needsYou: ReadonlyArray<Row>;
+  /** Every other active delivery, the most recently started first. */
+  readonly running: ReadonlyArray<Row>;
+}
+
+const byKey = (left: { readonly key: string }, right: { readonly key: string }) =>
+  left.key < right.key ? -1 : left.key > right.key ? 1 : 0;
+
+/**
+ * Splits the fleet's rows by whose move they are. A delivery waiting on its owner last changed
+ * when it began to wait, so the oldest change leads; ties fall to the key, so the order never
+ * depends on the order rows arrive in.
+ */
+export function factoryFleetGroups<
+  Row extends Pick<FactoryFleetRow, "key" | "presentation" | "startedAt" | "updatedAt">,
+>(rows: ReadonlyArray<Row>): FactoryFleetGroups<Row> {
+  const needsYou = rows
+    .filter((row) => row.presentation.yours)
+    .sort((left, right) => {
+      const older = Date.parse(left.updatedAt) - Date.parse(right.updatedAt);
+      return older !== 0 ? older : byKey(left, right);
+    });
+  const running = rows
+    .filter((row) => !row.presentation.yours)
+    .sort((left, right) => {
+      const newer = Date.parse(right.startedAt) - Date.parse(left.startedAt);
+      return newer !== 0 ? newer : byKey(left, right);
+    });
+  return { needsYou, running };
+}
+
 /**
  * What a Work row says of an item's delivery: its status word when its next move is the owner's,
  * else null, so a delivery that moves on by itself adds nothing to the row. Reads the fleet's
@@ -261,10 +330,9 @@ export const factoryWorkRowSignal = (
 };
 
 /**
- * What a Work row says of its item's Factory state: the status of its delivery in progress, the
- * owner's move first and a running one followed by its stage; else, given the item's queue input,
- * `Queued` while it waits for Factory's automatic start; else null. The fleet holds deliveries in
- * progress only, so an item it does not list has none.
+ * A Work row's Factory badge: its delivery's status, a running one's with its stage, else Queued.
+ * Under a group header it drops what the header says, a running delivery showing its stage alone;
+ * `"header"` means the header says all of it, so the row shows no badge; null that Factory has none.
  */
 export const factoryWorkRowStatus = (
   rows: ReadonlyArray<
@@ -275,13 +343,22 @@ export const factoryWorkRowStatus = (
     readonly ref: WorkItemRef;
     /** The item and its project's settings; omitted where the row cannot read them. */
     readonly queue?: Omit<Parameters<typeof factoryQueueState>[0], "deliveryInProgress">;
+    /** The group header the row sits under; omitted in a flat list. */
+    readonly group?: WorkListGroup | undefined;
   },
   resolve: M = mFallback,
-): Pick<FactoryStatusPresentation, "word" | "tone"> | null => {
+): Pick<FactoryStatusPresentation, "word" | "tone"> | "header" | null => {
   const row = itemRow(rows, item);
   if (row !== undefined) {
     const { word, tone } = row.presentation;
-    return row.deliveryStatus === "running" && row.stage !== undefined
+    const status = row.deliveryStatus;
+    // A running delivery waiting for a slot or a limit says so in its own word, which stays.
+    const plain = status === "running" && word === factoryStatusWord("running", resolve);
+    if (plain && item.group === "in-progress") {
+      return row.stage === undefined ? "header" : { word: row.stage, tone };
+    }
+    if (status === "blocked" && item.group === "needs-you") return "header";
+    return status === "running" && row.stage !== undefined
       ? { word: `${word} · ${row.stage}`, tone }
       : { word, tone };
   }
@@ -289,7 +366,9 @@ export const factoryWorkRowStatus = (
     item.queue !== undefined &&
     factoryQueueState({ ...item.queue, deliveryInProgress: false }) === "queued"
   ) {
-    return { word: factoryStatusWord("queued", resolve), tone: "idle" };
+    return item.group === "queued"
+      ? "header"
+      : { word: factoryStatusWord("queued", resolve), tone: "idle" };
   }
   return null;
 };
@@ -376,6 +455,67 @@ export const factoryThreadStatus = (
 export const factoryNeedsYouCount = (rows: ReadonlyArray<Pick<FactoryFleetRow, "presentation">>) =>
   rows.filter((row) => row.presentation.yours).length;
 
+/** One part of the Factory screen's summary line; `needsYou` shows in the warning tone. */
+export interface FactorySummaryPart {
+  readonly kind: "running" | "needsYou" | "queued" | "merged";
+  readonly text: string;
+}
+
+/**
+ * The Factory screen's summary line, "3 running · 2 need you · 40 queued · 27 merged today", from
+ * what the screen shows: its active rows, its Up next lists and its merged count. A zero part is
+ * left out; a list whose source has a further page makes the queued count a floor.
+ */
+export const factorySummaryParts = (
+  shown: {
+    readonly rows: ReadonlyArray<Pick<FactoryFleetRow, "presentation">>;
+    readonly upNext: ReadonlyArray<{
+      readonly rows: ReadonlyArray<unknown>;
+      readonly more: boolean;
+    }>;
+    readonly merged: number;
+  },
+  resolve: M = mFallback,
+): ReadonlyArray<FactorySummaryPart> => {
+  const needsYou = factoryNeedsYouCount(shown.rows);
+  const running = shown.rows.length - needsYou;
+  const queued = shown.upNext.reduce((total, list) => total + list.rows.length, 0);
+  const queuedMore = shown.upNext.some((list) => list.more);
+  const { merged } = shown;
+  const parts: Array<FactorySummaryPart> = [];
+  if (running > 0) {
+    parts.push({
+      kind: "running",
+      text: resolve(msg({ context: "deliveries" })`${{ running }} running`),
+    });
+  }
+  if (needsYou > 0) {
+    parts.push({
+      kind: "needsYou",
+      text: resolve(
+        msg({
+          context: "deliveries waiting on the owner",
+        })`${plural({ count: needsYou }, { one: part`${{ needsYou }} needs you`, other: part`${{ needsYou }} need you` })}`,
+      ),
+    });
+  }
+  if (queued > 0) {
+    parts.push({
+      kind: "queued",
+      text: queuedMore
+        ? resolve(msg({ context: "work items" })`${{ queued }}+ queued`)
+        : resolve(msg({ context: "work items" })`${{ queued }} queued`),
+    });
+  }
+  if (merged > 0) {
+    parts.push({
+      kind: "merged",
+      text: resolve(msg({ context: "deliveries" })`${{ merged }} merged today`),
+    });
+  }
+  return parts;
+};
+
 /**
  * One environment's deliveries that ended in the window; null until they load. `done` and
  * `cancelled` are its server's uncapped counts, absent from a server older than them.
@@ -418,7 +558,15 @@ const finishedMeta = (delivery: FactoryFinishedDelivery, nowMs: number, resolve:
     const stage =
       delivery.stage === undefined || delivery.stage === "unknown"
         ? undefined
-        : FACTORY_STAGE_LABELS[delivery.stage];
+        : factoryStageStepLabel(
+            {
+              status: delivery.status,
+              stage: delivery.stage,
+              stageRuns: [],
+              hasPullRequest: delivery.pullRequest !== undefined,
+            },
+            resolve,
+          );
     return stage === undefined
       ? resolve(msg({ context: "a delivery" })`cancelled ${{ ago }} · after ${{ duration }}`)
       : resolve(
@@ -486,8 +634,8 @@ export interface FactoryFinished {
   readonly merged: ReadonlyArray<FactoryFinishedRow>;
   /** "53 merged · 1 cancelled", a zero part left out; empty when nothing finished. */
   readonly counts: string;
-  /** "49 merged · newest PR #9, 8m ago"; null without merged rows. */
-  readonly mergedSummary: string | null;
+  /** "newest PR #9, 8m ago"; null without a merged row that has a pull request. */
+  readonly newestMerged: string | null;
   /** "Showing the newest 50 of 61." when the server's cap cut the list; null otherwise. */
   readonly truncated: string | null;
 }
@@ -523,26 +671,22 @@ export function factoryFinished(
     .filter((part) => part !== null)
     .join(" · ");
   const newest = merged.find((row) => row.pullRequestNumber !== undefined);
-  const mergedCount =
-    merged.length === 0
+  const newestMerged =
+    newest?.pullRequestNumber === undefined
       ? null
-      : resolve(msg({ context: "deliveries" })`${{ done: merged.length }} merged`);
-  const mergedSummary =
-    mergedCount === null || newest?.pullRequestNumber === undefined
-      ? mergedCount
-      : `${mergedCount} · ${resolve(
+      : resolve(
           msg({
             context: "the newest merged pull request",
           })`newest PR #${{ number: newest.pullRequestNumber }}, ${{
             ago: factoryAgoLabel(Math.max(0, nowMs - Date.parse(newest.endedAt)), resolve),
           }}`,
-        )}`;
+        );
   const total = done + cancelled;
   return {
     notMerged,
     merged,
     counts,
-    mergedSummary,
+    newestMerged,
     truncated:
       rows.length < total
         ? resolve(msg`Showing the newest ${{ shown: rows.length }} of ${{ total }}.`)

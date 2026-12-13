@@ -7,6 +7,8 @@ import {
   workMentionsIn,
   workReplyDraft,
   workReplyQuote,
+  workReplyQuoted,
+  type WorkReplyQuoted,
   type WorkWriteOutcome,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -16,9 +18,9 @@ import type {
   WorkItemDetail as WorkItemDetailValue,
   WorkPerson,
 } from "@t3tools/contracts/fd/work-management";
-import { ExternalLinkIcon, Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -31,9 +33,10 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
-import { randomUUID } from "../../lib/utils";
+import { isMacPlatform, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdRelativeTime } from "../list-rows";
+import { FdExternalLinkIcon, FdFold, FdRelativeTime } from "../list-rows";
+import { EMPTY_DRAFT, useWorkCommentDraft } from "./commentDraft";
 import { SOURCE_KIND_LABELS } from "./shared";
 import { useWorkWritable, workCommands } from "./state";
 import { WorkMarkdown } from "./WorkMarkdown";
@@ -63,8 +66,9 @@ export function WorkCommentsSection({
   const deleteComment = useAtomCommand(workCommands.deleteComment);
   const canComment = useWorkWritable(environmentId, workCommands.comment, "comments");
   const canChange = useWorkWritable(environmentId, workCommands.editComment, "comments");
-  const [draft, setDraft] = useState("");
-  const [draftMentions, setDraftMentions] = useState<ReadonlyArray<WorkPerson>>([]);
+  const saved = useWorkCommentDraft(environmentId, item.ref);
+  const draft = saved.draft.body;
+  const draftMentions = saved.draft.mentions;
   const [focused, setFocused] = useState(false);
   // The page keys the panel by item, so older pages never carry over to another item.
   const [older, setOlder] = useState<{
@@ -78,8 +82,19 @@ export function WorkCommentsSection({
     readonly mentions: ReadonlyArray<WorkPerson>;
   } | null>(null);
   const [deleting, setDeleting] = useState<WorkComment | null>(null);
+  const [openQuotes, setOpenQuotes] = useState<ReadonlySet<string>>(() => new Set());
   const [pending, setPending] = useState(false);
+  /** Comments posted and not yet read back; `id` is the source's once the write answers. */
+  const [sending, setSending] = useState<
+    ReadonlyArray<{
+      readonly key: string;
+      readonly body: string;
+      readonly mentions: ReadonlyArray<WorkPerson>;
+      readonly id?: string;
+    }>
+  >([]);
   const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
@@ -95,41 +110,61 @@ export function WorkCommentsSection({
     if (scroller !== null) scroller.scrollTop += kept.anchor.getBoundingClientRect().top - kept.top;
   });
 
+  const mac = typeof navigator !== "undefined" && isMacPlatform(navigator.platform);
   const commentBox = canComment && item.invalid === null && item.capabilities.comments === "add";
   const commentEdits = item.capabilities.commentEdits === true && item.invalid === null;
   const shown = workCommentsShown(older?.comments ?? [], item.comments);
   const cursor = older === null ? item.commentsCursor : older.cursor;
   const olderLeft = older === null ? item.commentsTruncated : older.cursor !== undefined;
   const sourceName = SOURCE_KIND_LABELS[item.kind];
+  const shownIds = new Set(shown.map((entry) => entry.id));
+  const unsent = sending.filter((entry) => entry.id === undefined || !shownIds.has(entry.id));
+  const notified = workMentionsIn(draft, draftMentions);
+  const replies = new Map(
+    shown.map((entry, index) => [entry.id, workReplyQuoted(entry.body, shown.slice(0, index))]),
+  );
 
-  const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>) => {
+  const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>, showError = setError) => {
     setPending(true);
     const outcome = await write();
     setPending(false);
-    setError(outcome._tag === "failed" ? outcome.message : null);
+    showError(outcome._tag === "failed" ? outcome.message : null);
     return outcome;
   };
 
+  /** Shows the comment at once and empties the box; a failed write puts the text back. */
   const addComment = async () => {
     if (draft.trim().length === 0) return;
-    const mentions = workMentionsIn(draft, draftMentions);
+    const body = draft;
+    const mentions = workMentionsIn(body, draftMentions);
+    const key = randomUUID();
+    setSending((current) => [...current, { key, body, mentions }]);
+    saved.update(() => EMPTY_DRAFT);
     const outcome = await run(async () =>
       workWriteOutcome(
         await comment({
           environmentId,
           input: {
             ref: item.ref,
-            body: draft,
-            clientRequestId: randomUUID(),
+            body,
+            clientRequestId: key,
             ...(mentions.length === 0 ? {} : { mentions }),
           },
         }),
       ),
     );
-    if (outcome._tag === "success") {
-      setDraft("");
-      setDraftMentions([]);
-    }
+    const id = outcome._tag === "success" ? outcome.value.commentId : null;
+    // Kept under its id until the item's comments read it back, so it never blinks out.
+    setSending((current) =>
+      id === null
+        ? current.filter((entry) => entry.key !== key)
+        : current.map((entry) => (entry.key === key ? { ...entry, id } : entry)),
+    );
+    if (outcome._tag === "success") return;
+    saved.update((current) => ({
+      body: current.body.length === 0 ? body : `${body}\n\n${current.body}`,
+      mentions: [...mentions, ...current.mentions],
+    }));
   };
 
   /** Puts the comment's first lines into the box as a quote under its author, and focuses it. */
@@ -137,7 +172,7 @@ export function WorkCommentsSection({
     const author = entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
     const next = workReplyDraft(draft, workReplyQuote(entry, gt`${{ author }} wrote:`));
     flushSync(() => {
-      setDraft(next);
+      saved.update((current) => ({ ...current, body: next }));
       setFocused(true);
     });
     const box = boxRef.current?.querySelector("textarea");
@@ -210,17 +245,87 @@ export function WorkCommentsSection({
     );
   };
 
+  /** Cmd+Enter (Ctrl+Enter off Mac) sends; Escape runs `cancel` when there is one. */
+  const shortcuts =
+    (send: () => void, cancel?: () => void) => (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.nativeEvent.isComposing) return;
+      if (event.key === "Enter" && (mac ? event.metaKey : event.ctrlKey)) {
+        event.preventDefault();
+        if (!pending) send();
+        return;
+      }
+      if (event.key === "Escape" && cancel !== undefined) {
+        event.preventDefault();
+        event.stopPropagation();
+        cancel();
+      }
+    };
+
   const confirmDelete = async () => {
     if (deleting === null) return;
     const { id } = deleting;
-    const outcome = await run(async () =>
-      workWriteOutcome(
-        await deleteComment({ environmentId, input: { ref: item.ref, commentId: id } }),
-      ),
+    const outcome = await run(
+      async () =>
+        workWriteOutcome(
+          await deleteComment({ environmentId, input: { ref: item.ref, commentId: id } }),
+        ),
+      setDeleteError,
     );
     if (outcome._tag !== "success") return;
     setDeleting(null);
     changeOlder((comments) => comments.filter((each) => each.id !== id));
+  };
+
+  /** Opens or closes a reply's quote; opening it brings the comment it quotes into view. */
+  const toggleQuote = (key: string, quotedId: string | undefined) => {
+    const opening = !openQuotes.has(key);
+    setOpenQuotes((current) => {
+      const next = new Set(current);
+      if (opening) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+    if (!opening || quotedId === undefined) return;
+    const target = [
+      ...(listRef.current?.querySelectorAll<HTMLElement>("[data-comment-id]") ?? []),
+    ].find((element) => element.dataset.commentId === quotedId);
+    target?.scrollIntoView({ block: "nearest" });
+  };
+
+  /** A comment's text; a reply's quote folds to one line. */
+  const renderBody = (
+    key: string,
+    body: string,
+    mentions: WorkComment["mentions"],
+    replied: WorkReplyQuoted<WorkComment> | undefined,
+  ) => {
+    const markdown = (text: string, people = mentions) => (
+      <WorkMarkdown text={text} environmentId={environmentId} mentions={people} fold />
+    );
+    if (replied === undefined) return markdown(workCommentDisplayText(body));
+    const open = openQuotes.has(key);
+    const { quoted } = replied;
+    const author = quoted?.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
+    const line =
+      quoted === undefined
+        ? replied.opening
+        : `${author}: ${workReplyQuote(quoted, "").split("\n")[1]?.replace(/^> /, "") ?? ""}`;
+    // Opened, the quote's own header names the author, so it stands in for the folded line.
+    const [header = "", ...quotedLines] = replied.quote.split("\n");
+    return (
+      <>
+        <button
+          type="button"
+          aria-expanded={open}
+          className="block w-full cursor-pointer truncate text-left text-muted-foreground text-xs hover:text-foreground"
+          onClick={() => toggleQuote(key, quoted?.id)}
+        >
+          {open ? header.replace(/^\s*>\s?/, "") : line}
+        </button>
+        {open ? markdown(quotedLines.join("\n"), quoted?.mentions ?? mentions) : null}
+        {replied.rest.length === 0 ? null : markdown(replied.rest)}
+      </>
+    );
   };
 
   const renderComment = (entry: WorkComment) => {
@@ -261,7 +366,7 @@ export function WorkCommentsSection({
               variant="ghost"
               render={<a href={item.url} target="_blank" rel="noreferrer" />}
             >
-              <ExternalLinkIcon />
+              <FdExternalLinkIcon />
               <T>
                 Edit in <Var>{sourceName}</Var>
               </T>
@@ -270,9 +375,12 @@ export function WorkCommentsSection({
           {actions.delete ? (
             <Button
               size="icon-xs"
-              variant="ghost"
+              variant="ghost-destructive"
               aria-label={gt`Delete comment`}
-              onClick={() => setDeleting(entry)}
+              onClick={() => {
+                setDeleteError(null);
+                setDeleting(entry);
+              }}
             >
               <Trash2Icon />
             </Button>
@@ -286,6 +394,10 @@ export function WorkCommentsSection({
               aria-label={gt`Edit comment`}
               value={editing.value}
               onValueChange={(value) => setEditing({ ...editing, value })}
+              onKeyDown={shortcuts(
+                () => void saveEdit(),
+                () => setEditing(null),
+              )}
               onMention={(person) =>
                 setEditing((current) =>
                   current === null ? null : { ...current, mentions: [...current.mentions, person] },
@@ -300,17 +412,13 @@ export function WorkCommentsSection({
               >
                 <T context="verb, saves the comment">Save</T>
               </Button>
-              <Button size="xs" variant="ghost" onClick={() => setEditing(null)}>
+              <Button size="xs" variant="outline" onClick={() => setEditing(null)}>
                 <T>Cancel</T>
               </Button>
             </div>
           </div>
         ) : (
-          <WorkMarkdown
-            text={workCommentDisplayText(entry.body)}
-            environmentId={environmentId}
-            fold
-          />
+          renderBody(entry.id, entry.body, entry.mentions, replies.get(entry.id))
         )}
       </div>
     );
@@ -336,7 +444,7 @@ export function WorkCommentsSection({
       ) : null}
       <div ref={listRef} className="space-y-2">
         {shown.length === 0 ? (
-          commentBox ? null : (
+          commentBox || unsent.length > 0 ? null : (
             <p className="text-muted-foreground text-sm">
               <T>No comments yet.</T>
             </p>
@@ -348,15 +456,28 @@ export function WorkCommentsSection({
             if (!first || !last) return null;
             if (run.length === 1) return renderComment(first);
             return (
-              <details key={last.id}>
-                <summary className="cursor-pointer truncate text-muted-foreground text-xs">
-                  {workCommentDisplayText(last.body)} · <FdRelativeTime at={last.createdAt} />
-                </summary>
-                <div className="mt-2 space-y-2">{run.map(renderComment)}</div>
-              </details>
+              <FdFold
+                key={first.id}
+                summary={
+                  <span className="min-w-0 truncate">
+                    {workCommentDisplayText(last.body)} · <FdRelativeTime at={last.createdAt} />
+                  </span>
+                }
+              >
+                <div className="space-y-2 pt-2">{run.map(renderComment)}</div>
+              </FdFold>
             );
           })
         )}
+        {unsent.map((entry) => (
+          <div key={entry.key} aria-busy="true" className="space-y-0.5 opacity-60">
+            <p className="truncate text-muted-foreground text-xs">
+              {gt({ context: "the author of a comment being posted" })`You`} ·{" "}
+              {gt({ context: "a comment being posted" })`Sending…`}
+            </p>
+            {renderBody(entry.key, entry.body, entry.mentions, workReplyQuoted(entry.body, shown))}
+          </div>
+        ))}
       </div>
       {error === null ? null : (
         <p role="alert" className="text-destructive text-xs">
@@ -374,9 +495,21 @@ export function WorkCommentsSection({
             {...(focused || draft.length > 0 ? {} : { rows: 1 })}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            onValueChange={setDraft}
-            onMention={(person) => setDraftMentions((current) => [...current, person])}
+            onValueChange={(body) =>
+              saved.update((current) => (body.length === 0 ? EMPTY_DRAFT : { ...current, body }))
+            }
+            onMention={(person) =>
+              saved.update((current) => ({ ...current, mentions: [...current.mentions, person] }))
+            }
+            onKeyDown={shortcuts(() => void addComment())}
           />
+          {notified.length === 0 ? null : (
+            <p className="truncate text-muted-foreground text-xs">
+              <T context="followed by the names of the people a comment mentions">
+                Notifies: <Var>{notified.map((person) => person.label).join(", ")}</Var>
+              </T>
+            </p>
+          )}
           {draft.length === 0 ? null : (
             <div className="flex items-center gap-2">
               <Button
@@ -386,6 +519,11 @@ export function WorkCommentsSection({
               >
                 <T context="verb, posts the comment">Comment</T>
               </Button>
+              <span className="shrink-0 text-muted-foreground text-xs">
+                <T context="keyboard shortcut hint beside the Comment button">
+                  <Var>{mac ? "⌘ Enter" : "Ctrl Enter"}</Var> to send
+                </T>
+              </span>
               {commentEdits ? null : (
                 <span className="text-muted-foreground text-xs">
                   {item.url ? (
@@ -429,15 +567,25 @@ export function WorkCommentsSection({
               </T>
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteError === null ? null : (
+            <p role="alert" className="px-6 pb-4 text-destructive text-xs">
+              {deleteError}
+            </p>
+          )}
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
-              <T>Keep it</T>
+            <AlertDialogClose render={<Button size="sm" variant="outline" disabled={pending} />}>
+              <T>Cancel</T>
             </AlertDialogClose>
-            <Button variant="destructive" disabled={pending} onClick={() => void confirmDelete()}>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={pending}
+              onClick={() => void confirmDelete()}
+            >
               {pending ? (
                 <T context="a comment delete is running">Deleting…</T>
               ) : (
-                <T context="verb, deletes the comment">Delete</T>
+                <T>Delete comment</T>
               )}
             </Button>
           </AlertDialogFooter>

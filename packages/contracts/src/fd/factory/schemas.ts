@@ -19,6 +19,8 @@ import {
   WorkItemRef,
   WorkItemTitle,
   type WorkItemSummary,
+  workItemRefString,
+  type WorkPriority,
   WorkStatus,
 } from "../work-management/index.ts";
 
@@ -70,9 +72,12 @@ const FACTORY_BLOCK_REASONS = [
   "invalid_submission",
   "plan_empty",
   "watch_ended",
+  "follow_through_exhausted",
   "allowance_exhausted",
   "reviewed_refused",
   "record_mismatch",
+  "merge_conflict",
+  "done_refused",
 ] as const;
 const FACTORY_STAGE_NAMES = [
   "plan",
@@ -85,6 +90,7 @@ const FACTORY_STAGE_NAMES = [
   "integrate",
   "pr",
   "follow_through",
+  "refresh",
 ] as const;
 const FACTORY_STAGE_KINDS = ["agent", "command", "gate", "integrate", "pr"] as const;
 const FACTORY_STAGE_OUTCOMES = ["passed", "failed", "blocked", "cancelled"] as const;
@@ -273,12 +279,18 @@ export const FACTORY_AUTOPILOT_LABEL = "autopilot";
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 
 /**
+ * While a delivery is in progress, a next start compares this many of its first candidates with
+ * the files running deliveries touch, and tries those that touch none first.
+ */
+export const FACTORY_NEXT_OVERLAP_CANDIDATES = 20;
+
+/**
  * The order Factory starts queued items in: highest priority first, then created first, an item
- * without a creation time last; equals keep the order they were listed in.
+ * without a creation time last, then by item id, so the order sources list items in never counts.
  */
 export const factoryNextPickOrder = (
-  left: Pick<WorkItemSummary, "priority" | "createdAt">,
-  right: Pick<WorkItemSummary, "priority" | "createdAt">,
+  left: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
+  right: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
 ): number => {
   const rank = (item: Pick<WorkItemSummary, "priority">) =>
     item.priority === null ? 3 : PRIORITY_RANK[item.priority];
@@ -287,7 +299,74 @@ export const factoryNextPickOrder = (
     return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
   };
   const [a, b] = [created(left), created(right)];
-  return rank(left) - rank(right) || (a === b ? 0 : a < b ? -1 : 1);
+  const [x, y] = [left.ref.itemId, right.ref.itemId];
+  return (
+    rank(left) - rank(right) || (a === b ? 0 : a < b ? -1 : 1) || (x === y ? 0 : x < y ? -1 : 1)
+  );
+};
+
+type PickItem = Pick<WorkItemSummary, "ref" | "priority" | "blockedBy">;
+
+/**
+ * The queued items Factory starts before their own priority would place them: each that a queued
+ * item of higher priority waits on, directly or through other waiting items, with the highest
+ * such priority and the nearest item holding it, keyed by `workItemRefString`. `queued` is every
+ * queued item, those waiting on others too; a cycle of waits visits each item once.
+ */
+export const factoryPickLifts = <Item extends PickItem>(
+  queued: ReadonlyArray<Item>,
+): ReadonlyMap<string, { readonly priority: WorkPriority; readonly before: Item }> => {
+  const rank = (priority: WorkItemSummary["priority"]) =>
+    priority === null ? 3 : PRIORITY_RANK[priority];
+  const waiters = new Map<string, Array<Item>>();
+  for (const item of queued) {
+    for (const itemId of item.blockedBy) {
+      const blocker = workItemRefString({ sourceId: item.ref.sourceId, itemId });
+      const list = waiters.get(blocker);
+      if (list === undefined) waiters.set(blocker, [item]);
+      else list.push(item);
+    }
+  }
+  const lifts = new Map<string, { readonly priority: WorkPriority; readonly before: Item }>();
+  for (const item of queued) {
+    const key = workItemRefString(item.ref);
+    const seen = new Set([key]);
+    let best: Item | undefined;
+    // Breadth first, so of the waiting items with the highest priority the nearest is named.
+    const pending = [...(waiters.get(key) ?? [])];
+    for (let index = 0; index < pending.length; index++) {
+      const waiter = pending[index]!;
+      const waiterKey = workItemRefString(waiter.ref);
+      if (seen.has(waiterKey)) continue;
+      seen.add(waiterKey);
+      if (
+        waiter.priority !== null &&
+        (best === undefined || rank(waiter.priority) < rank(best.priority))
+      ) {
+        best = waiter;
+      }
+      pending.push(...(waiters.get(waiterKey) ?? []));
+    }
+    if (best !== undefined && best.priority !== null && rank(best.priority) < rank(item.priority)) {
+      lifts.set(key, { priority: best.priority, before: best });
+    }
+  }
+  return lifts;
+};
+
+/** `factoryNextPickOrder` over `queued`, each item at the priority `factoryPickLifts` gives it. */
+export const factoryLiftedPickOrder = <Item extends PickItem & Pick<WorkItemSummary, "createdAt">>(
+  queued: ReadonlyArray<Item>,
+) => {
+  const lifts = factoryPickLifts(queued);
+  const lifted = (item: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">) => ({
+    ...item,
+    priority: lifts.get(workItemRefString(item.ref))?.priority ?? item.priority,
+  });
+  return (
+    left: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
+    right: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
+  ): number => factoryNextPickOrder(lifted(left), lifted(right));
 };
 
 /**
@@ -362,6 +441,11 @@ export const FactoryProjectSettings = Schema.Struct({
   limits: Schema.Struct({
     maxFixRounds: RoundLimit.pipe(Schema.withDecodingDefault(Effect.succeed(2))),
     maxReviewRounds: RoundLimit.pipe(Schema.withDecodingDefault(Effect.succeed(2))),
+    /**
+     * The rounds checks' and bots' feedback may start on a delivery's open pull request before it
+     * blocks; a resume allows as many again. A person's comment always starts one.
+     */
+    maxFollowThroughRounds: RoundLimit.pipe(Schema.withDecodingDefault(Effect.succeed(3))),
     verifyTimeoutMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })).pipe(
       Schema.withDecodingDefault(Effect.succeed(30)),
     ),
@@ -383,6 +467,14 @@ export const FactoryProjectSettings = Schema.Struct({
   ),
   pipelineId: FactorySlug.pipe(Schema.withDecodingDefault(Effect.succeed("standard"))),
   pipeline: FactoryPipelineSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  /**
+   * `automatic` lets the project assistant authorize a brief the rater (a scheduled task's run)
+   * proposed, within the project's caps and unless it changes Factory's own checks. Every other
+   * brief, and every brief under `owner`, waits for the owner.
+   */
+  intake: Schema.Literals(["owner", "automatic"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("owner" as const)),
+  ),
 });
 export type FactoryProjectSettings = typeof FactoryProjectSettings.Type;
 
@@ -408,7 +500,7 @@ const FactoryReviewedPromptOverride = Schema.Union([
  * What an owner reviewed for one delivery: it runs on these, never on project settings, which it
  * cannot widen. Every field is required, so a partial review cannot start anything; a defaulted
  * role holds what it resolved to. `verifyTimeoutMinutes` is per command; no aggregate budget
- * exists.
+ * exists, though follow-through rounds stop at the project's default limit.
  */
 export const FactoryReviewedExecution = Schema.Struct({
   receiptId: FactorySlug,
@@ -889,6 +981,14 @@ export const FactoryDelivery = Schema.Struct({
    * It never means the owner has anything to do. Absent otherwise and from older servers.
    */
   capacityWait: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Set while the run its stage awaits failed on the model's usage limit: the stage continues by
+   * itself at `resetAt`, or on another model the owner picks. It never means the owner has anything
+   * to do. Absent otherwise and from older servers.
+   */
+  limitWait: Schema.optionalKey(
+    Schema.Struct({ resetAt: IsoDateTime, instanceId: Schema.String, model: Schema.String }),
+  ),
   /** Absent from older servers, which report `rounds` alone. */
   allowance: ForwardCompatibleOptional(FactoryDeliveryAllowance),
   /** Absent until it opens one, and from older servers. */
@@ -977,13 +1077,47 @@ export const FactoryNextAttempt = Schema.Union([
   }),
   Schema.Struct({ type: Schema.Literal("main_failing") }),
   Schema.Struct({ type: Schema.Literal("main_checking"), commit: Schema.NullOr(Schema.String) }),
+  /** A delivery of the project waits for the usage limit of the model a new one would start on. */
+  Schema.Struct({ type: Schema.Literal("usage_limited"), resetAt: IsoDateTime }),
 ]);
 export type FactoryNextAttempt = typeof FactoryNextAttempt.Type;
+
+/**
+ * Why starting an item failed for a reason of its own: `branch` no branch name could be taken for
+ * it, `task_folder` its worktree's task folder could not be made, `item_unreadable` Work could not
+ * read it.
+ */
+export const FactoryStartFailureReason = Schema.Literals([
+  "branch",
+  "task_folder",
+  "item_unreadable",
+]);
+export type FactoryStartFailureReason = typeof FactoryStartFailureReason.Type;
+
+/**
+ * A queued item Factory passes over because its last start failed for `reason`, `failures` times
+ * in a row. It is tried again when it changes, or once `retryAt` has passed.
+ */
+export const FactoryNotStarted = Schema.Struct({
+  itemRef: WorkItemRef,
+  key: Schema.String,
+  reason: FactoryStartFailureReason,
+  failures: NonNegativeInt,
+  retryAt: IsoDateTime,
+});
+export type FactoryNotStarted = typeof FactoryNotStarted.Type;
 
 /** The project's last automatic start attempt and when it ended, as the server holds it in memory. */
 export const FactoryNextStatus = Schema.Struct({
   attempt: FactoryNextAttempt,
   finishedAt: IsoDateTime,
+  /** The items passed over after a failed start; absent from servers that do not skip them. */
+  notStarted: Schema.optionalKey(Schema.Array(FactoryNotStarted)),
+  /**
+   * The Ready items the last attempt that read the queue put after the others, in its order,
+   * because they name files a delivery in progress changes; absent when none.
+   */
+  overlapping: Schema.optionalKey(Schema.Array(WorkItemRef)),
 });
 export type FactoryNextStatus = typeof FactoryNextStatus.Type;
 
@@ -1083,6 +1217,16 @@ export type FactoryDeliveryStartInput = typeof FactoryDeliveryStartInput.Type;
 /** Names one delivery, for stop, resume, cancel and get. */
 export const FactoryDeliveryRefInput = Schema.Struct({ deliveryId: FactoryDeliveryId });
 export type FactoryDeliveryRefInput = typeof FactoryDeliveryRefInput.Type;
+
+/**
+ * The owner's choice to run a delivery's stage that waits for its model's usage limit on another
+ * model now, for this delivery only.
+ */
+export const FactoryDeliveryRunOnModelInput = Schema.Struct({
+  deliveryId: FactoryDeliveryId,
+  modelSelection: ModelSelection,
+});
+export type FactoryDeliveryRunOnModelInput = typeof FactoryDeliveryRunOnModelInput.Type;
 
 /**
  * The owner's edit of the gated plan, as `FactoryPlan` encodes it. Only titles, summaries,

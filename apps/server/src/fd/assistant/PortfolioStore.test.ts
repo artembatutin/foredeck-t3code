@@ -219,6 +219,53 @@ describe("a brief's title and conversation notes", () => {
   );
 });
 
+describe("who proposed and who authorized a brief", () => {
+  it.effect("persist across a restart, and are forgotten with the authorization", () =>
+    Effect.gen(function* () {
+      const dbPath = yield* tempDatabase;
+      const authorized = yield* Effect.gen(function* () {
+        const store = yield* PortfolioStore.PortfolioStore;
+        yield* store.reviseBrief({
+          projectId: alpha,
+          ideaId: "proposal",
+          patch: { goal: "Show elapsed time", acceptanceCriteria: ["It shows"] },
+          actor: { kind: "rater", scheduledTaskId: "task-rater" },
+        });
+        yield* store.reviseBrief({
+          projectId: alpha,
+          ideaId: "own",
+          patch: { goal: "Mine", executionAuthorized: true },
+        });
+        return yield* store.reviseBrief({
+          projectId: alpha,
+          ideaId: "proposal",
+          patch: { executionAuthorized: true },
+          actor: { kind: "intake" },
+        });
+      }).pipe(Effect.provide(persistenceAt(dbPath)));
+
+      yield* Effect.gen(function* () {
+        const store = yield* PortfolioStore.PortfolioStore;
+        const proposal = Option.getOrThrow(yield* store.getBrief(alpha, "proposal"));
+        assert.deepStrictEqual(proposal, authorized);
+        assert.deepStrictEqual(proposal.proposedBy, { scheduledTaskId: "task-rater" });
+        assert.strictEqual(proposal.authorizedBy, "intake");
+        const own = Option.getOrThrow(yield* store.getBrief(alpha, "own"));
+        assert.isFalse("proposedBy" in own);
+        assert.strictEqual(own.authorizedBy, "owner");
+
+        const withdrawn = yield* store.reviseBrief({
+          projectId: alpha,
+          ideaId: "proposal",
+          patch: { executionAuthorized: false },
+        });
+        assert.isFalse("authorizedBy" in withdrawn);
+        assert.deepStrictEqual(yield* store.getBrief(alpha, "proposal"), Option.some(withdrawn));
+      }).pipe(Effect.provide(persistenceAt(dbPath)));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
+
 describe("a brief's priority changes", () => {
   const rank = (value: number, reason = "Ranked") => ({ rank: value, reason });
 

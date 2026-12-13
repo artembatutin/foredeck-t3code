@@ -377,6 +377,23 @@ describe("Undo of a move between a source's own statuses", () => {
     expect(workStatusUndo(backlog, { ...backlog, revision: "r2" }, "release-1")).toBeNull();
   });
 
+  it("offers an Undo for a move from a status without its own name to another of its kind", () => {
+    const review = summary({
+      status: "in_progress",
+      revision: "r2",
+      nativeStatus: { id: "review", name: "Review" },
+    });
+    const undo = workStatusUndo(summary({ status: "in_progress" }), review, "release-1");
+    expect(undo).toEqual({
+      ref,
+      status: { ref, status: "in_progress", expectedRevision: "r2", restoreRelease: "release-1" },
+      releaseId: "release-1",
+    });
+    expect(
+      workStatusUndo(summary({ status: "in_progress" }), summary({ status: "in_progress" }), "a"),
+    ).toBeNull();
+  });
+
   it("writes Work's status without reading transitions where the item had no own status", async () => {
     const undo = workStatusUndo(summary({ status: "in_progress" }), summary(), "release-1")!;
     const { writes, run: deps } = run([]);

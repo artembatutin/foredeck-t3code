@@ -190,6 +190,19 @@ vi.mock("./FactoryQueueBlock", () => ({
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
+// The card's … menu, flat: its items are buttons inside it, its trigger only names the menu.
+vi.mock("../../components/ui/menu", () => ({
+  Menu: ({ children }: { children: ReactNode }) => <div data-menu>{children}</div>,
+  MenuPopup: ({ children }: { children: ReactNode }) => <>{children}</>,
+  MenuTrigger: ({ render }: { render: ReactElement<{ "aria-label"?: string }> }) => (
+    <span data-menu-trigger={render.props["aria-label"]} />
+  ),
+  MenuItem: ({ children, ...props }: { children: ReactNode }) => (
+    <button data-menu-item {...props}>
+      {children}
+    </button>
+  ),
+}));
 vi.mock("../../components/ui/spinner", () => ({ Spinner: () => <svg /> }));
 vi.mock("../../components/ui/badge", () => ({
   Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
@@ -214,7 +227,8 @@ vi.mock("../../components/ui/alert-dialog", () => {
   };
 });
 
-import { FactoryItemSection } from "./FactoryItemSection";
+import { CancelDeliveryDialog } from "../list-rows";
+import { FACTORY_ITEM_SECTION_TEST_ID, FactoryItemSection } from "./FactoryItemSection";
 
 const environmentId = EnvironmentId.make("env-1");
 const projectId = ProjectId.make("p1");
@@ -331,6 +345,9 @@ const confirmCancel = () => {
   if (open === undefined) throw new Error("The confirmation is closed.");
   return press(buttons(open, "Cancel delivery")[0]);
 };
+const pipelineSettings = (start: "automatic" | "owner") => ({
+  pipeline: { start, codeReview: true, reviewers: [], planApproval: "owner", merge: "owner" },
+});
 const change = <A,>(atom: Atom.Writable<A>, value: A) => act(() => registry.set(atom, value));
 
 describe("Factory settings link", () => {
@@ -354,18 +371,50 @@ describe("Factory settings link", () => {
     expect(buttons(root(), "Open Factory settings")).toEqual([]);
   });
 
-  it("is on a blocked card", async () => {
+  it.each([undefined, "review_changes_required", "run_ended"] as const)(
+    "is absent from a card blocked by %s, which settings cannot change",
+    async (blockReason) => {
+      await mount("in_progress");
+      await change(
+        destination.get().deliveries,
+        AsyncResult.success({
+          deliveries: [
+            delivery("delivery-a", {
+              status: "blocked",
+              ...(blockReason === undefined ? {} : { blockReason }),
+            }),
+          ],
+        }),
+      );
+      expect(buttons(root(), "Resume")).toHaveLength(1);
+      expect(buttons(root(), "Open Factory settings")).toEqual([]);
+      expect(buttons(root(), "Open verify settings")).toEqual([]);
+    },
+  );
+
+  it("is on a card blocked at verify, opening its verify settings", async () => {
     await mount("in_progress");
-    await withDelivery("blocked");
-    expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({
+        deliveries: [
+          delivery("delivery-a", {
+            status: "blocked",
+            blockReason: "verify_failed",
+            stage: { name: "verify", kind: "command" },
+          }),
+        ],
+      }),
+    );
+    expect(buttons(root(), "Open verify settings")).toHaveLength(1);
   });
 
-  it("opens the project's Factory settings from the header once Deliver was refused for setup", async () => {
-    await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
+  it("opens the project's Factory settings from the header once Deliver again was refused for setup", async () => {
     await mount("todo");
+    await withDelivery("cancelled");
     expect(buttons(root(), "Open Factory settings")).toEqual([]);
     host.startNeedsSetup = true;
-    await press(buttons(root(), "Deliver")[0]);
+    await press(buttons(root(), "Deliver again")[0]);
     const link = buttons(header() as ReactTestInstance, "Open Factory settings");
     expect(link).toHaveLength(1);
     await press(link[0]);
@@ -374,15 +423,28 @@ describe("Factory settings link", () => {
 
   it("is absent when the project is not known", async () => {
     host.projects = [{ id: ProjectId.make("p2"), environmentId }];
-    await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
     await mount("todo");
+    await withDelivery("cancelled");
     host.startNeedsSetup = true;
-    await press(buttons(root(), "Deliver")[0]);
+    await press(buttons(root(), "Deliver again")[0]);
     expect(buttons(root(), "Open Factory settings")).toEqual([]);
   });
 });
 
 describe("cancel confirmation", () => {
+  it("is the shared cancel-delivery dialog, opened from the card's … menu", async () => {
+    await mount();
+    const cancel = buttons(root(), "Cancel delivery")[0]!;
+    expect(cancel.props["data-menu-item"]).toBe(true);
+    expect(
+      root().findAll((node) => node.props["data-menu-trigger"] === "More delivery actions"),
+    ).toHaveLength(1);
+    await openCancel();
+    const shared = root().findAllByType(CancelDeliveryDialog);
+    expect(shared).toHaveLength(1);
+    expect(shared[0]!.props).toMatchObject({ open: true, subject: "FD-12", family: "single" });
+  });
+
   it("cancels the delivery it was opened for", async () => {
     await mount();
     await openCancel();
@@ -497,7 +559,7 @@ describe("deliver again", () => {
     expect(buttons(root(), "Deliver again")).toHaveLength(1);
   });
 
-  it("reads Starting… and stays disabled while its start runs", async () => {
+  it("reads Delivering… and stays disabled while its start runs", async () => {
     await change(
       destination.get().deliveries,
       AsyncResult.success({ deliveries: [delivery("delivery-a", { status: "cancelled" })] }),
@@ -506,7 +568,7 @@ describe("deliver again", () => {
     host.startHangs = true;
     await press(buttons(root(), "Deliver again")[0]);
     expect(buttons(root(), "Deliver again")).toEqual([]);
-    const starting = buttons(root(), "Starting…");
+    const starting = buttons(root(), "Delivering…");
     expect(starting).toHaveLength(1);
     expect(starting[0]!.props.disabled).toBe(true);
     expect(destination.get().sent).toEqual([["start", { environmentId, input: { itemRef } }]]);
@@ -604,6 +666,16 @@ describe("running delivery's stages", () => {
   });
 });
 
+/** The delivery's Details fold, its folded record kept in the document. */
+const detailsFold = () =>
+  root().find(
+    (node) =>
+      node.props["data-fd-fold"] !== undefined &&
+      node.findAll(
+        (child) => child.props["aria-expanded"] !== undefined && textOf(child) === "Details",
+      ).length > 0,
+  );
+
 describe("queued after an ended delivery", () => {
   const cancelled = () =>
     change(
@@ -618,8 +690,7 @@ describe("queued after an ended delivery", () => {
     );
 
   const outsideDetails = () => {
-    const details = root().find((node) => node.type === "details");
-    return textOf(root()).replace(textOf(details), "");
+    return textOf(root()).replace(textOf(detailsFold()), "");
   };
 
   it("heads the card with the ended delivery's status, its sentence under Details", async () => {
@@ -628,7 +699,7 @@ describe("queued after an ended delivery", () => {
     expect(status()).toContain("Cancelled");
     expect(status()).not.toContain("Queued");
     expect(outsideDetails()).not.toContain(sentence);
-    expect(textOf(root().find((node) => node.type === "details"))).toContain(sentence);
+    expect(textOf(detailsFold())).toContain(sentence);
   });
 
   it("heads the card with Queued and drops the ended delivery's sentence once queued", async () => {
@@ -664,7 +735,7 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
         .children[0] as ReactTestInstance,
     );
 
-  it("says it is out of the queue and leads with Queue again, which releases the result", async () => {
+  it("says it is out of the queue and leads with Queue, which releases the result", async () => {
     host.settings = {
       pipeline: {
         start: "automatic",
@@ -686,7 +757,7 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
     expect(textOf(root())).toContain("Out of the queue until you queue or deliver it again.");
     expect(buttons(root(), "Deliver again")).toEqual([]);
     expect(buttons(root(), "Deliver now")).toHaveLength(1);
-    await press(buttons(root(), "Queue again")[0]);
+    await press(buttons(root(), "Queue")[0]);
     expect(released).toEqual(["FD-12 queued again"]);
     expect(destination.get().sent).toEqual([]);
   });
@@ -704,9 +775,72 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
     await mount("todo", { ...held, labels: [] }, { onReleaseResult: () => undefined });
     await cancelledInAuthor();
     expect(textOf(root())).toContain("Out of the queue until you queue or deliver it again.");
-    expect(buttons(root(), "Queue again")).toEqual([]);
+    expect(buttons(root(), "Queue")).toEqual([]);
     expect(buttons(root(), "Deliver now")).toEqual([]);
     expect(buttons(root(), "Deliver again")).toHaveLength(1);
+  });
+});
+
+describe("while the deliveries load", () => {
+  const byTestId = () =>
+    root().findAll(
+      (node) =>
+        typeof node.type === "string" && node.props["data-testid"] === FACTORY_ITEM_SECTION_TEST_ID,
+    );
+
+  const pending = () => change(destination.get().deliveries, AsyncResult.initial(true));
+  const skeletons = () =>
+    root().findAll((node) => node.props["data-fd-state"] === "section-loading");
+  const factoryLink = { threadId: ThreadId.make("thread-author"), origin: "factory" };
+
+  it("holds the section's place with a skeleton, then draws the section there", async () => {
+    host.settings = pipelineSettings("automatic");
+    await mount("todo", { links: [], labels: [] });
+    await change(destination.get().deliveries, AsyncResult.initial(true));
+    const [skeleton] = byTestId();
+    expect(skeleton?.props["data-fd-state"]).toBe("section-loading");
+
+    await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
+    const [section] = byTestId();
+    expect(section?.type).toBe("section");
+    expect(textOf(section!)).toContain("Queue block");
+  });
+
+  it("holds no place on a To do item with nothing to queue and no thread from Factory", async () => {
+    host.settings = pipelineSettings("owner");
+    await mount("todo", { links: [], labels: [] });
+    await pending();
+    expect(skeletons()).toEqual([]);
+  });
+
+  it("holds no place on an item that will show no section: not To do, no thread from Factory", async () => {
+    await mount("in_progress", {
+      links: [{ threadId: ThreadId.make("thread-own") }],
+    });
+    await pending();
+    expect(skeletons()).toEqual([]);
+  });
+
+  it("holds no place on a To do item without the start grant and no thread from Factory", async () => {
+    await mount("todo", { links: [] });
+    await change(destination.get().permitted.start, false);
+    await pending();
+    expect(skeletons()).toEqual([]);
+  });
+
+  it("holds the place of an item Factory linked a thread to, whatever its status", async () => {
+    await mount("in_progress", { links: [factoryLink] });
+    await pending();
+    expect(skeletons()).toHaveLength(1);
+  });
+
+  it("drops the skeleton once the read fails", async () => {
+    await mount("todo");
+    await change(
+      destination.get().deliveries,
+      AsyncResult.failure(Cause.die(new Error("offline"))),
+    );
+    expect(root().findAll((node) => node.props["data-fd-state"] === "section-loading")).toEqual([]);
   });
 });
 
@@ -714,12 +848,72 @@ describe("first delivery", () => {
   const undelivered = () =>
     change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
 
-  it("offers Deliver on a To do item never delivered, which sends one start", async () => {
-    await mount("todo");
+  const automatic = pipelineSettings("automatic");
+  const sections = () =>
+    root().findAll(
+      (node) =>
+        node.type === "section" && node.props["data-testid"] === FACTORY_ITEM_SECTION_TEST_ID,
+    );
+  // The button mock passes `variant` through; a button without one, or `default`, is filled.
+  const filled = () =>
+    root().findAll(
+      (node) =>
+        node.type === "button" &&
+        (node.props.variant === undefined || node.props.variant === "default"),
+    );
+  const holdOf = async () => {
+    let answer: unknown;
+    let holder: ReactTestRenderer | undefined;
+    await act(() => {
+      holder = create(
+        <RegistryContext.Provider value={registry}>
+          <FactoryItemSection.Hold
+            environmentId={environmentId}
+            projectId={projectId}
+            item={{ ref: itemRef, status: "todo", labels: [] }}
+          >
+            {(hold) => {
+              answer = hold;
+              return null;
+            }}
+          </FactoryItemSection.Hold>
+        </RegistryContext.Provider>,
+      );
+    });
+    await act(() => holder?.unmount());
+    return answer as { readonly offersStart: boolean } | null;
+  };
+
+  it("offers no Deliver and no filled button on a To do item never delivered, leaving Work's Start to lead", async () => {
+    host.settings = automatic;
+    await mount("todo", { labels: [] });
     await undelivered();
-    expect(textOf(root())).toContain("Queue block");
-    await press(buttons(root(), "Deliver")[0]);
-    expect(destination.get().sent).toEqual([["start", { environmentId, input: { itemRef } }]]);
+    expect(sections()).toHaveLength(1);
+    expect(buttons(root(), "Deliver")).toEqual([]);
+    expect(filled()).toEqual([]);
+    expect((await holdOf())?.offersStart).toBe(false);
+  });
+
+  it("shows the queue block while automatic start is on", async () => {
+    host.settings = automatic;
+    await mount("todo", { labels: [] });
+    await undelivered();
+    expect(textOf(sections()[0]!)).toContain("Queue block");
+  });
+
+  it("renders no section while automatic start is off and the item carries no queue label", async () => {
+    host.settings = pipelineSettings("owner");
+    await mount("todo", { labels: [] });
+    await undelivered();
+    expect(sections()).toEqual([]);
+    expect(textOf(root())).not.toContain("Factory");
+  });
+
+  it("still says a queued item will not start while automatic start is off", async () => {
+    host.settings = pipelineSettings("owner");
+    await mount("todo", { labels: ["autopilot"] });
+    await undelivered();
+    expect(textOf(sections()[0]!)).toContain("Queue block");
   });
 
   it("offers no Deliver on an item that is not To do", async () => {
@@ -877,12 +1071,13 @@ describe("merge", () => {
       await press(buttons(root(), "Merge")[0]);
       await press(buttons(dialog()!, "Merge")[0]);
       expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
+      // Through Work's toast helper, which adds its own layout data.
       expect(host.toasts).toEqual([
-        {
+        expect.objectContaining({
           type: "error",
           title: "FD-12 will not be marked done on merge",
           description: "Refused here.",
-        },
+        }),
       ]);
     });
 
@@ -928,19 +1123,20 @@ describe("blocked delivery", () => {
     };
   });
 
-  it("puts Open Factory settings in the card's button row, above the log, with Cancel last", async () => {
+  it("puts Open verify settings in the card's button row, above the log, with Cancel last", async () => {
+    blockedAtVerify({ blockReason: "verify_failed", needsYou: "Fix the check." });
     await mount();
     const card = root().findAll(
-      (node) => node.props["aria-label"] === "What this delivery needs next",
+      (node) => node.type === "div" && node.props["aria-label"] === "What this delivery needs next",
     )[0]!;
-    const settings = buttons(card, "Open Factory settings");
+    const settings = buttons(card, "Open verify settings");
     expect(settings).toHaveLength(1);
     let row = settings[0]!.parent!;
     while (row.type !== "div") row = row.parent!;
     expect(row.parent).toBe(card);
     const labels = row.findAll((node) => node.type === "button").map(textOf);
     expect(labels.indexOf("Resume")).toBeGreaterThanOrEqual(0);
-    expect(labels.indexOf("Resume")).toBeLessThan(labels.indexOf("Open Factory settings"));
+    expect(labels.indexOf("Resume")).toBeLessThan(labels.indexOf("Open verify settings"));
     expect(labels.at(-1)).toBe("Cancel delivery");
     const log = card.findAll((node) => node.type === "pre")[0]!;
     expect(textOf(log)).toBe("verify failed");
@@ -950,7 +1146,26 @@ describe("blocked delivery", () => {
     expect(card.findAll((node) => node.type === "button")).toEqual(
       row.findAll((node) => node.type === "button"),
     );
-    expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
+    expect(buttons(root(), "Open verify settings")).toHaveLength(1);
+  });
+
+  it("reads top-down: the stage strip, then the reason, then the buttons", async () => {
+    await mount();
+    const card = root().findAll(
+      (node) => node.props["aria-label"] === "What this delivery needs next",
+    )[0]!;
+    const strip = card.findAll(
+      (node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages",
+    )[0]!;
+    const reason = card.findAll(
+      (node) => node.type === "p" && textOf(node) === "Fix the check.",
+    )[0]!;
+    const resume = buttons(card, "Resume")[0]!;
+    expect(card.findAll((node) => node === strip || node === reason || node === resume)).toEqual([
+      strip,
+      reason,
+      resume,
+    ]);
   });
 
   const blockedAtVerify = (overrides: Partial<FactoryDelivery>) => {
@@ -1021,10 +1236,49 @@ describe("blocked delivery", () => {
     expect(textOf(root())).not.toContain("Resume would run the same command");
   });
 
-  it("opens the Factory section when another reason blocked it", async () => {
+  it.each(["unsupported_stage", "allowance_exhausted"] as const)(
+    "outlines Resume, which cannot move a delivery blocked by %s",
+    async (blockReason) => {
+      blockedAtVerify({ blockReason, stage: { name: "review", kind: "agent" } });
+      await mount();
+      expect(variantOf("Resume")).toBe("outline");
+      expect(buttons(root(), "Cancel delivery")).toHaveLength(1);
+      expect(buttons(root(), "Open Factory settings")).toEqual([]);
+    },
+  );
+
+  it("holds at most one filled button, outlining Open pull request beside a filled Resume", async () => {
+    blockedAtVerify({
+      blockReason: "run_ended",
+      stage: { name: "author", kind: "agent" },
+      pullRequest: { number: 42, url: "https://github.com/acme/app/pull/42" },
+    });
     await mount();
-    await press(buttons(root(), "Open Factory settings")[0]);
-    expect(host.openProjectSettings).toHaveBeenCalledWith(host.projects[0], "factory");
+    const card = root().findAll(
+      (node) => node.type === "div" && node.props["aria-label"] === "What this delivery needs next",
+    )[0]!;
+    const filled = card.findAll(
+      (node) =>
+        node.type === "button" &&
+        node.props.size !== undefined &&
+        (node.props.variant ?? "default") === "default",
+    );
+    expect(filled.map(textOf)).toEqual(["Resume"]);
+    const openPullRequest = card.find(
+      (node) => node.type === "button" && node.props["aria-label"] === "Open pull request",
+    );
+    expect(openPullRequest.props.variant).toBe("outline");
+  });
+
+  it("keeps Resume filled beside Cancel when its run ended", async () => {
+    blockedAtVerify({ blockReason: "run_ended", stage: { name: "author", kind: "agent" } });
+    await mount();
+    expect(variantOf("Resume")).toBe("default");
+    const labels = root()
+      .findAll((node) => node.props["aria-label"] === "What this delivery needs next")[0]!
+      .findAll((node) => node.type === "button")
+      .map(textOf);
+    expect(labels).toEqual(["Resume", "Cancel delivery"]);
   });
 });
 
@@ -1168,7 +1422,7 @@ describe("the card says each thing once", () => {
       destination.get().deliveries,
       AsyncResult.success({ deliveries: [delivery("delivery-a", overrides)] }),
     );
-  const details = () => root().find((node) => node.type === "details");
+  const details = detailsFold;
   const card = () =>
     root().find((node) => node.props["aria-label"] === "What this delivery needs next");
 
@@ -1182,7 +1436,8 @@ describe("the card says each thing once", () => {
   ])("starts Details closed for a delivery %s", async (_name, overrides) => {
     await mount();
     await showing(overrides);
-    expect(details().props.open).toBe(false);
+    const summary = details().findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
+    expect(summary.props["aria-expanded"]).toBe(false);
   });
 
   it("shows a running delivery's badge and strip with no sentence under them", async () => {

@@ -127,8 +127,7 @@ describe("Factory's Work comments on a single-item delivery", () => {
         assert.isDefined(approved);
         // Each ends with its reference, which a restart looks for on the item.
         const expected = [
-          `Factory approved commit ${approved?.slice(0, 7)} for this item after verify and review, and is opening its pull request. Factory delivery ${deliveryId}, update 1.`,
-          `Factory opened pull request #${fakePullRequest.number} ${fakePullRequest.url} for this item. Factory delivery ${deliveryId}, update 2.`,
+          `Factory approved commit ${approved?.slice(0, 7)} for this item after verify and review and opened pull request #${fakePullRequest.number} ${fakePullRequest.url}. Factory delivery ${deliveryId}, update 1.`,
         ];
         assert.deepStrictEqual(
           world.commentCalls.map(({ input }) => input.body),
@@ -138,11 +137,12 @@ describe("Factory's Work comments on a single-item delivery", () => {
           assert.strictEqual(actor.id, `factory:${deliveryId}`);
           assert.deepStrictEqual(input.ref, world.itemRef);
         }
-        const [approval, opened] = world.commentCalls.map(({ input }) => input.clientRequestId);
-        assert.isDefined(approval);
-        assert.notStrictEqual(approval, opened);
+        assert.deepStrictEqual(
+          world.commentCalls.map(({ input }) => input.clientRequestId),
+          [`factory:${deliveryId}:pr_open:1`],
+        );
 
-        // The item's Markdown source holds both, as written, under Factory's name.
+        // The item's Markdown source holds it, as written, under Factory's name.
         const item = yield* Effect.flatMap(WorkService.WorkService, (work) =>
           work.getItem(reader, { ref: world.itemRef }),
         ).pipe(Effect.orDie);

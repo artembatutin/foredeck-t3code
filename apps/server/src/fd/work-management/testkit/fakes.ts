@@ -253,7 +253,7 @@ export interface FakeAdapter {
   readonly adapter: WorkSourceAdapter;
   /**
    * Source calls in order: `list`, `get:<itemId>`, `create`, `update`, `setStatus`, `comment`,
-   * `logTime`, `deleteTimeLog`, `setEstimate`, `findComment`, `snapshots`.
+   * `logTime`, `deleteTimeLog`, `updateTimeLog`, `setEstimate`, `findComment`, `snapshots`.
    */
   readonly calls: ReadonlyArray<string>;
   readonly count: (call: string) => number;
@@ -275,7 +275,10 @@ export interface FakeAdapter {
     readonly body: string;
     readonly actorId: string;
   }>;
-  /** The time logged through `logTime` and not deleted; `setEstimate` writes `estimates`. */
+  /**
+   * The time logged through `logTime`, as `updateTimeLog` last left it, and not deleted;
+   * `setEstimate` writes `estimates`, and `remainingEstimates` when given a remaining estimate.
+   */
   readonly timeLogs: ReadonlyArray<{
     readonly logId: string;
     readonly itemId: WorkItemId;
@@ -284,6 +287,7 @@ export interface FakeAdapter {
     readonly note: string;
   }>;
   readonly estimates: ReadonlyMap<WorkItemId, string | null>;
+  readonly remainingEstimates: ReadonlyMap<WorkItemId, string | null>;
   /** The remaining estimate an undo of a log restored, by item; null for none. */
   readonly restoredRemaining: ReadonlyMap<WorkItemId, string | null>;
   readonly watchers: { readonly started: number; readonly stopped: number };
@@ -329,6 +333,7 @@ export const fakeAdapter = (
   }> = [];
   const timeLogs: Array<FakeAdapter["timeLogs"][number]> = [];
   const estimates = new Map<WorkItemId, string | null>();
+  const remainingEstimates = new Map<WorkItemId, string | null>();
   const restoredRemaining = new Map<WorkItemId, string | null>();
   let loggedCount = 0;
   const watchers = { started: 0, stopped: 0 };
@@ -529,11 +534,38 @@ export const fakeAdapter = (
           }),
         ),
       ),
-    setEstimate: (runtime, itemId, estimate) =>
+    // Totals other than the estimate need durations parsed; the fake reports none.
+    updateTimeLog: (runtime, itemId, logId, input) =>
+      call("updateTimeLog", () =>
+        find(runtime, itemId).pipe(
+          Effect.map(() => {
+            const index = timeLogs.findIndex((log) => log.logId === logId);
+            if (index !== -1) timeLogs[index] = { logId, itemId, ...input };
+            return {
+              originalEstimate: estimates.get(itemId) ?? null,
+              originalEstimateSeconds: null,
+              timeSpent: null,
+              timeSpentSeconds: null,
+              remaining: null,
+              remainingSeconds: null,
+            };
+          }),
+        ),
+      ),
+    setEstimate: (runtime, itemId, estimate, remaining) =>
       call("setEstimate", () =>
         find(runtime, itemId).pipe(
           Effect.map(() => {
             estimates.set(itemId, estimate);
+            if (remaining !== undefined) remainingEstimates.set(itemId, remaining);
+            return {
+              originalEstimate: estimate,
+              originalEstimateSeconds: null,
+              timeSpent: null,
+              timeSpentSeconds: null,
+              remaining: remainingEstimates.get(itemId) ?? null,
+              remainingSeconds: null,
+            };
           }),
         ),
       ),
@@ -615,6 +647,7 @@ export const fakeAdapter = (
     comments,
     timeLogs,
     estimates,
+    remainingEstimates,
     restoredRemaining,
     watchers,
     get fail() {

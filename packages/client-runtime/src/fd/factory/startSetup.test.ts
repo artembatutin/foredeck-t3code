@@ -154,14 +154,14 @@ describe("the in-place save", () => {
     // The model step is still empty, so nothing can be saved yet.
     expect(factoryStartSetupSave(missing, draft)).toEqual({ _tag: "Incomplete" });
 
-    const save = factoryStartSetupSave(missing, chooseFactoryRoleModel(draft, "author", model));
+    const save = factoryStartSetupSave(missing, chooseFactoryRoleModel(draft, "author", model, []));
     expect(save).toEqual({
       _tag: "Save",
       fix: { verifyCommand: { executable: "pnpm", args: ["run", "test"] }, authorModel: model },
     });
 
     // A model picked before discovery answered keeps the preselection; a cleared field stays clear.
-    const early = chooseFactoryRoleModel(factoryStartSetupDraft(read, null), "author", model);
+    const early = chooseFactoryRoleModel(factoryStartSetupDraft(read, null), "author", model, []);
     const late = factoryStartSetupDraft(read, discovery, { draft: early, verifyTouched: false });
     expect(factoryStartSetupSave(missing, late)).toEqual(save);
     expect(

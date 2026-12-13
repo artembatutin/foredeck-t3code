@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 
 import {
   ASSISTANT_TITLE_MAX,
+  AssistantBriefAuthorizer,
   AssistantBriefTitle,
   IsoDateTime,
   ProjectId,
@@ -36,6 +37,9 @@ export const ProjectBrief = Schema.Struct({
   openQuestions: Schema.Array(Schema.String),
   conversationNotes: Schema.optionalKey(Schema.Array(Schema.String)),
   executionAuthorized: Schema.Boolean,
+  /** Set by the server when the rater's run creates the brief; no caller can set it. */
+  proposedBy: Schema.optionalKey(Schema.Struct({ scheduledTaskId: Schema.String })),
+  authorizedBy: Schema.optionalKey(AssistantBriefAuthorizer),
   revision: Schema.Int,
   updatedAt: IsoDateTime,
 });
@@ -80,6 +84,7 @@ export const BriefChange = Schema.Union([
     field: Schema.Literal("executionAuthorized"),
     previous: Schema.Boolean,
     next: Schema.Boolean,
+    by: Schema.optionalKey(AssistantBriefAuthorizer),
   }),
 ]);
 export type BriefChange = typeof BriefChange.Type;
@@ -116,9 +121,19 @@ const samePriority = (left: Priority | null, right: Priority | null) =>
     : left.rank === right.rank && left.reason === right.reason;
 
 /**
+ * Who revises a brief, as the server knows it, never as a caller says: the owner's turn or
+ * surface, the rater's (a scheduled task's run in the assistant's thread), or automatic intake.
+ */
+export type BriefActor =
+  | { readonly kind: "owner" }
+  | { readonly kind: "rater"; readonly scheduledTaskId: string }
+  | { readonly kind: "intake" };
+
+/**
  * Apply a patch to the current brief, or to an empty brief when the project has none yet.
  * An existing brief that would not change comes back without a revision, so repeating a
- * correction records nothing.
+ * correction records nothing. The rater never authorizes: its `executionAuthorized: true` is
+ * dropped, and only the owner or intake set it.
  */
 export function reviseBrief(
   current: ProjectBrief | undefined,
@@ -128,8 +143,10 @@ export function reviseBrief(
     readonly patch: BriefPatch;
     readonly reason: string | null;
     readonly at: string;
+    readonly actor?: BriefActor;
   },
 ): { readonly brief: ProjectBrief; readonly revision?: BriefRevision } {
+  const actor = input.actor ?? { kind: "owner" };
   const base: ProjectBrief = current ?? {
     projectId: input.projectId,
     ideaId: input.ideaId ?? "legacy",
@@ -140,6 +157,7 @@ export function reviseBrief(
     priority: null,
     openQuestions: [],
     executionAuthorized: false,
+    ...(actor.kind === "rater" ? { proposedBy: { scheduledTaskId: actor.scheduledTaskId } } : {}),
     revision: 0,
     updatedAt: input.at,
   };
@@ -183,14 +201,21 @@ export function reviseBrief(
     }
   }
   const scopeChanged = changes.some((change) => SCOPE_FIELDS.has(change.field));
-  const authorized = patch.executionAuthorized ?? (scopeChanged ? false : undefined);
+  const asked =
+    actor.kind === "rater" && patch.executionAuthorized === true
+      ? undefined
+      : patch.executionAuthorized;
+  const authorized = asked ?? (scopeChanged ? false : undefined);
   if (authorized !== undefined && authorized !== base.executionAuthorized) {
     next.executionAuthorized = authorized;
-    changes.push({
-      field: "executionAuthorized",
-      previous: base.executionAuthorized,
-      next: authorized,
-    });
+    if (authorized) {
+      const by = actor.kind === "intake" ? "intake" : "owner";
+      next.authorizedBy = by;
+      changes.push({ field: "executionAuthorized", previous: false, next: true, by });
+    } else {
+      delete next.authorizedBy;
+      changes.push({ field: "executionAuthorized", previous: true, next: false });
+    }
   }
 
   if (current !== undefined && changes.length === 0) return { brief: current };
@@ -207,6 +232,121 @@ export function reviseBrief(
     },
   };
 }
+
+/**
+ * What marks a brief as changing Factory's own checks or settings, by Factory's own words, setting
+ * names and sources. Matched against the text and its camelCase-split copy, so identifiers read as
+ * words. Deliberately broad: a false match only means the owner authorizes it.
+ */
+const FACTORY_CHECK_PATTERNS: ReadonlyArray<RegExp> = [
+  // Verify, main and setup checks, and the commands that run them.
+  /\bverif(?:y|ies|ied|ication|ier)\b/i,
+  /\b(?:main|setup)[ -]?(?:check|command)s?\b/i,
+  /\bcheck[ -]?commands?\b/i,
+  /\b(?:fd:check|check:changed)\b/i,
+  // Reviews, findings and what blocks.
+  /\breview(?:s|er|ers|ing)?\b/i,
+  /\bfindings?\b/i,
+  /\bseverit(?:y|ies)\b/i,
+  /\b(?:non-?)?block(?:s|ed|ing|er|ers)?\b/i,
+  // Approval, merge and start gates, and who they wait for.
+  /\bapprov(?:e|es|ed|al|als|ing)\b/i,
+  /\bmerg(?:e|es|ed|ing)\b/i,
+  /\bgates?\b/i,
+  /\bstart queued\b|\bqueued items?\b|\bauto(?:matic(?:ally)?)?[ -]?starts?\b/i,
+  /\bowner'?s?\b/i,
+  // Permissions and runtime modes.
+  /\bpermission/i,
+  /\bruntime[ -]?modes?\b/i,
+  /\b(?:full[ -]access|approval[ -]required)\b/i,
+  /\bsandbox/i,
+  // Settings, limits and caps.
+  /\bfactory\b[^.\n]{0,40}\bsettings?\b/i,
+  /\bpipelines?\b/i,
+  /\b(?:un)?limit(?:s|ed)?\b/i,
+  /\bcaps?\b/i,
+  /\bmax(?:imum)?\b[^.\n]{0,20}\b(?:deliver\w*|rounds?|fix\w*|reviews?)\b/i,
+  /\bactive deliver/i,
+  /\bdeliveries at once\b/i,
+  /\bfix rounds?\b|\breview rounds?\b|\btimeout\b/i,
+  // The autopilot, the rater and its schedule.
+  /\bautopilot\b/i,
+  /\bintake\b/i,
+  /\brater\b/i,
+  /\brubric\b/i,
+  /\bscheduled[ -]?tasks?\b/i,
+  // Factory's and the assistant's sources, prompts, tool policy and tools.
+  /fd\/(?:factory|assistant|assistant-handoff)\b/i,
+  /\.foredeck\/factory|factory\/prompts/i,
+  /toolPolicy|callerTools|CallerPolicy/i,
+  /\b(?:factory|assistant)_[a-z_]+\b/i,
+];
+
+/** Whether a brief's scope touches Factory's own checks, which only the owner may authorize. */
+export function touchesFactoryChecks(
+  brief: Pick<
+    ProjectBrief,
+    "title" | "goal" | "acceptanceCriteria" | "constraints" | "decisions" | "openQuestions"
+  >,
+): boolean {
+  const text = [
+    brief.title ?? "",
+    brief.goal,
+    ...brief.acceptanceCriteria,
+    ...brief.constraints,
+    ...(brief.decisions ?? []),
+    ...brief.openQuestions,
+  ].join("\n");
+  const words = `${text}\n${text.replace(/([a-z0-9])([A-Z])/g, "$1 $2")}`;
+  return FACTORY_CHECK_PATTERNS.some((pattern) => pattern.test(words));
+}
+
+/**
+ * Whether automatic intake authorizes this unauthorized brief now, or why the owner must. `hold`
+ * is what holds the project's next Factory start (its caps), null when nothing does.
+ */
+export function intakeDecision(
+  brief: ProjectBrief,
+  project: { readonly intake: "owner" | "automatic"; readonly hold: string | null },
+): { readonly authorize: true } | { readonly authorize: false; readonly reason: string } {
+  if (brief.proposedBy === undefined)
+    return {
+      authorize: false,
+      reason: "The rater did not propose this brief, so only the owner can authorize it.",
+    };
+  if (project.intake !== "automatic")
+    return {
+      authorize: false,
+      reason:
+        "This project's Factory intake is set to the owner, so the owner authorizes the rater's briefs.",
+    };
+  if (touchesFactoryChecks(brief))
+    return {
+      authorize: false,
+      reason:
+        "This brief changes Factory's own checks, settings or the rater's rubric, so the owner authorizes it whatever the intake.",
+    };
+  if (project.hold !== null)
+    return {
+      authorize: false,
+      reason: `The project is at its Factory caps (${project.hold}), so automatic intake authorized nothing. Assign it again once that clears, or ask the owner.`,
+    };
+  return { authorize: true };
+}
+
+/**
+ * Who proposed a brief and who authorized it, as clients show them. An authorization saved before
+ * its authorizer was recorded was the owner's.
+ */
+export const provenanceOf = (
+  brief: ProjectBrief,
+): {
+  readonly origin: "owner" | "rater";
+  readonly authorizedBy?: "owner" | "intake";
+} => ({
+  origin: brief.proposedBy === undefined ? "owner" : "rater",
+  ...(brief.executionAuthorized ? { authorizedBy: brief.authorizedBy ?? "owner" } : {}),
+});
 
 export const AssignmentState = Schema.Literals([
   "draft",
@@ -612,7 +752,8 @@ function summarizeProject(brief: ProjectBrief, assignments: ReadonlyArray<Assign
   return [
     `## ${brief.projectId} / ${brief.ideaId ?? "legacy"}`,
     `Priority: ${priority}`,
-    `Execution: ${brief.executionAuthorized ? "authorized" : "not authorized"}`,
+    `Execution: ${brief.executionAuthorized ? `authorized by ${brief.authorizedBy === "intake" ? "automatic intake" : "the owner"}` : "not authorized"}`,
+    ...(brief.proposedBy === undefined ? [] : ["Proposed by: the rater"]),
     `Goal: ${oneLine(brief.goal) || "(not agreed yet)"}`,
     ...(brief.openQuestions.length === 0
       ? []

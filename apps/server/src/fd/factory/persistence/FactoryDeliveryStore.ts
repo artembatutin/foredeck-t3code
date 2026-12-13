@@ -144,6 +144,19 @@ const StoredEffect = Schema.Union([
   Schema.Struct({ id: PositiveInt, type: Schema.Literal("start_child"), child: FactoryDeliveryId }),
   // Added with automatic merge.
   Schema.Struct({ id: PositiveInt, type: Schema.Literal("merge_pr") }),
+  // Added with refresh rounds.
+  Schema.Struct({
+    id: PositiveInt,
+    type: Schema.Literal("refresh_base"),
+    base: Schema.String,
+    branch: Schema.String,
+  }),
+  // Added with conflict rounds.
+  Schema.Struct({
+    id: PositiveInt,
+    type: Schema.Literal("send_conflict_turn"),
+    threadId: ThreadId,
+  }),
 ]);
 
 const StoredCommit = { headSha: Schema.String, tree: Schema.String };
@@ -195,6 +208,12 @@ const StoredBlock = Schema.Union([
   Schema.Struct({ reason: Schema.Literal("invalid_submission"), problems: Problems }),
   Schema.Struct({ reason: Schema.Literal("plan_empty"), note: Schema.NullOr(Schema.String) }),
   Schema.Struct({ reason: Schema.Literal("watch_ended") }),
+  // Added with the follow-through limit.
+  Schema.Struct({
+    reason: Schema.Literal("follow_through_exhausted"),
+    rounds: NonNegativeInt,
+    report: Schema.NullOr(Schema.String),
+  }),
   // Added with reviewed deliveries.
   Schema.Struct({
     reason: Schema.Literal("allowance_exhausted"),
@@ -212,6 +231,10 @@ const StoredBlock = Schema.Union([
       Schema.Literals(["head_changed", "tree_changed", "not_reviewed", "tree_dirty"]),
     ),
   }),
+  // Added with conflict rounds.
+  Schema.Struct({ reason: Schema.Literal("merge_conflict"), files: Schema.Array(Schema.String) }),
+  // Added with already-done reports.
+  Schema.Struct({ reason: Schema.Literal("done_refused"), summary: FactoryReviewSummary }),
 ]);
 
 const StoredAcceptedReview = Schema.Struct({
@@ -268,6 +291,8 @@ const StoredDeliveryState = Schema.Struct({
   limits: Schema.Struct({
     maxFixRounds: StoredRoundLimit,
     maxReviewRounds: StoredRoundLimit,
+    // Added with the follow-through limit: absent rows run its default.
+    maxFollowThroughRounds: Schema.optionalKey(StoredRoundLimit),
   }).pipe(Schema.withDecodingDefault(Effect.succeed(defaultRoundLimits))),
   risk: FactoryTaskRisk.pipe(Schema.withDecodingDefault(Effect.succeed("normal" as const))),
   // Added with runtime ceilings: absent from rows stored before them and from deliveries started
@@ -294,6 +319,7 @@ const StoredDeliveryState = Schema.Struct({
   // the owner at the plan gate, and are in their first pass.
   pipeline: Schema.optionalKey(FactoryPipelineSettings),
   reviewPass: Schema.optionalKey(NonNegativeInt),
+  reviewRelaunched: Schema.optionalKey(NonNegativeInt),
   planRound: NonNegativeInt.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   plan: Schema.NullOr(StoredAcceptedPlan).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   // Added with plan approval: rows stored before it never had a plan approved.
@@ -334,6 +360,11 @@ const StoredDeliveryState = Schema.Struct({
       runs: Schema.Array(RunId),
       pending: Schema.Array(RunId).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
       watchEnded: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+      // Added with the follow-through limit: rows stored before it counted no rounds.
+      rounds: Schema.optionalKey(NonNegativeInt),
+      fromPeople: Schema.optionalKey(Schema.Array(RunId)),
+      latestReport: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      refused: Schema.optionalKey(Schema.Array(RunId)),
     }),
   ),
   // Set by a cancel while a watch Factory started may be on, until the worker ends it.
@@ -342,6 +373,31 @@ const StoredDeliveryState = Schema.Struct({
   // Added with admission: absent while no awaited effect waits for it, and from rows stored
   // before it.
   admissionWait: Schema.optionalKey(Schema.Struct({ effectId: PositiveInt })),
+  // Added with usage-limit waits: absent while the awaited run did not hit one, and from older rows.
+  limitWait: Schema.optionalKey(
+    Schema.Struct({
+      runId: RunId,
+      resetAt: Schema.String,
+      instanceId: Schema.String,
+      model: Schema.String,
+    }),
+  ),
+  // Added with refresh rounds: absent outside one, and from older rows.
+  refresh: Schema.optionalKey(Schema.Struct({ base: Schema.String, branch: Schema.String })),
+  // Added with already-done reports: absent while none stands, and from older rows.
+  doneClaim: Schema.optionalKey(
+    Schema.Struct({
+      threadId: ThreadId,
+      runId: RunId,
+      report: Schema.Struct({
+        commits: Schema.Array(Schema.String),
+        files: Schema.Array(Schema.String),
+        tests: Schema.Array(Schema.String),
+        summary: Schema.String,
+      }),
+    }),
+  ),
+  doneRefusals: Schema.optionalKey(NonNegativeInt),
   block: Schema.NullOr(StoredBlock),
   // Added with stop after step: rows stored before it name no checkpoint, even when stopped. The
   // stop request is the `stopping` status, which every stored row could already hold. A blocked

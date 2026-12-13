@@ -12,10 +12,12 @@ import {
   factoryExecutionView,
   type FactoryHistoryRow,
   factoryItemHold,
+  factoryMergeReference,
   type FactoryOutcomeTone,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
   type FactoryReviewLine,
+  factoryStageStrip,
   factoryStartRefusalText,
   type FactoryStartFailure,
   type FactoryThreadTarget,
@@ -24,7 +26,10 @@ import {
   factoryVerifyBlockCard,
   factoryThreadDeliveries,
 } from "@t3tools/client-runtime/fd/factory";
-import type { WorkItemHold } from "@t3tools/client-runtime/fd/work-management";
+import {
+  type WorkItemHold,
+  workSettingsLinkLabel,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
@@ -54,16 +59,19 @@ import { SectionTitle } from "./Control";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
 import { FactoryReviewBlockNotes, FactoryReviewNotesList } from "./FactoryReviewNotes";
+import { FactoryStageStrip } from "./FactoryStageStrip";
 import {
   factoryCommandError,
   type MobileCancelConfirmation,
   mobileCancelTarget,
   mobileFactoryItemSection,
+  mobileNextActionLead,
   mobilePendingActionRows,
 } from "./itemSection";
 import { mobilePlanGate } from "./planGate";
 import { factoryEnvironment } from "./state";
 import { useFactoryDeliverState, useFactoryStart } from "./useFactoryDeliver";
+import { type FactoryMerge, FactoryMergeButton, useFactoryMerge } from "./useFactoryMerge";
 
 interface FactoryItemSectionProps {
   readonly environmentId: EnvironmentId;
@@ -123,7 +131,7 @@ function FactoryItemHold({
       ...destination,
       item,
       settings: settings.data,
-      firstDeliver: false,
+      queueLeadsFirst: true,
     }),
   );
 }
@@ -265,6 +273,11 @@ function ItemSection({
           { verifyCommand: settings.data?.verifyCommand, nowMs },
           messages,
         );
+  const pipeline = settings.data?.pipeline;
+  const stageStrip =
+    listed === undefined || view?.ended !== false
+      ? []
+      : factoryStageStrip(pipeline === undefined ? listed : { ...listed, pipeline }, messages);
   const openSettings = () => navigation.navigate("FactorySettings", { environmentId, projectId });
   const fold = view === null ? null : factoryDetailsFold(view, detailsFold);
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
@@ -282,6 +295,25 @@ function ItemSection({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the committed view to an open native Alert's press callback
   useLayoutEffect(() => {
     latestView.current = view;
+  });
+  const merge = useFactoryMerge({
+    environmentId,
+    projectId,
+    reference: factoryMergeReference({
+      projectId,
+      readyForReview: view?.nextAction.readyForReview ?? false,
+      pullRequest: listed?.pullRequest,
+      thread: pullRequestThread,
+    }),
+    delivery:
+      view === null
+        ? null
+        : {
+            deliveryId: view.deliveryId,
+            itemRef: item.ref,
+            itemKey: item.key,
+            invalid: item.invalid !== undefined && item.invalid !== null,
+          },
   });
 
   if (!destination.supported) return null;
@@ -409,6 +441,7 @@ function ItemSection({
         </Text>
       ) : null}
       {view?.ended === true ? <DeliverySummary line={view.summary} /> : null}
+      <FactoryStageStrip steps={stageStrip} />
       {deliveriesQuery.error !== null ? (
         <ErrorBanner
           message={gt`Couldn't refresh Factory deliveries: ${{ error: deliveriesQuery.error }}`}
@@ -422,6 +455,7 @@ function ItemSection({
           delivery={listed}
           onOpenSettings={openSettings}
           pending={pending}
+          merge={merge}
           onResume={() => void run("resume", () => resume(control(view.deliveryId)))}
           onStop={() => void run("stop", () => stop(control(view.deliveryId)))}
           onCancel={() => confirmCancel({ deliveryId: view.deliveryId, family: view.family })}
@@ -470,7 +504,11 @@ function ItemSection({
         <>
           <ErrorBanner message={startFailure.message} />
           {startFailure.needsSetup ? (
-            <Button label={gt`Open Factory settings`} icon="gearshape" onPress={openSettings} />
+            <Button
+              label={workSettingsLinkLabel("factory", messages)}
+              icon="gearshape"
+              onPress={openSettings}
+            />
           ) : null}
         </>
       ) : null}
@@ -556,6 +594,7 @@ function NextAction({
   delivery,
   onOpenSettings,
   pending,
+  merge,
   onResume,
   onStop,
   onCancel,
@@ -570,6 +609,7 @@ function NextAction({
   readonly delivery: FactoryDelivery | undefined;
   readonly onOpenSettings: () => void;
   readonly pending: Action | null;
+  readonly merge: FactoryMerge;
   readonly onResume: () => void;
   readonly onStop: () => void;
   readonly onCancel: () => void;
@@ -582,11 +622,9 @@ function NextAction({
   const detailClassName = forYou
     ? "text-xs text-warning-foreground"
     : "text-xs text-foreground-muted";
-  // One primary action: the pull request once there is one, else the verify settings while Resume
-  // would run the verify that blocked it again, else resuming what waits on you.
-  const settingsIsPrimary = pullRequestUrl === null && verifyCard?.lead === "settings";
-  const resumeIsPrimary =
-    pullRequestUrl === null && controls.resume && forYou && !settingsIsPrimary;
+  const lead = mobileNextActionLead({ view, verifyCard, delivery });
+  const settingsIsPrimary = lead === "settings";
+  const resumeIsPrimary = lead === "resume";
   const secondary = [
     ...(nextAction.reviewThread !== null
       ? [
@@ -678,11 +716,12 @@ function NextAction({
           ) : null}
         </View>
       ) : null}
+      <FactoryMergeButton merge={merge} disabled={pending !== null} />
       {pullRequestUrl !== null ? (
         <Button
           fullWidth
-          // A pull request that merges by itself asks nothing of its owner.
-          tone={view.mergesAutomatically ? "secondary" : "primary"}
+          // A pull request that merges by itself, or that Merge above lands, asks nothing more of it.
+          tone={view.mergesAutomatically || merge.offered ? "secondary" : "primary"}
           icon="arrow.up.right"
           label={gt`Open pull request`}
           onPress={() => void tryOpenExternalUrl(pullRequestUrl, "pull-request")}

@@ -18,7 +18,6 @@ import { msg, useGT, useMessages } from "gt-react";
 import { BotIcon } from "lucide-react";
 import { SidebarHeaderIconButton } from "~/components/sidebar/SidebarThreadHeader";
 import { Button } from "~/components/ui/button";
-import { toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import type { MessageResolver } from "~/i18n/messages";
 import { useThreadActions } from "~/hooks/useThreadActions";
@@ -41,6 +40,7 @@ import {
   endAssistantOpen,
   useAssistantOpening,
 } from "./assistantOpening";
+import { useWorkToasts } from "../work-management";
 import { readArchivedThreads } from "./commands";
 
 const refusal = (failure: unknown, resolve: MessageResolver) => {
@@ -54,6 +54,7 @@ const refusal = (failure: unknown, resolve: MessageResolver) => {
 /** Opening one project's assistant: restores or creates its thread, then shows it. */
 function useAssistantOpen(projectRef: ScopedProjectRef | null) {
   const gt = useGT();
+  const toasts = useWorkToasts();
   const messages = useMessages();
   const environmentId = projectRef?.environmentId ?? null;
   const navigate = useNavigate();
@@ -145,7 +146,7 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
     };
     await attempt()
       .catch((error: unknown) => {
-        toastManager.add({
+        toasts.add({
           type: "error",
           title: gt`Could not open the assistant`,
           description: error instanceof Error ? error.message : gt`Please try again.`,

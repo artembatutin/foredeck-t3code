@@ -1,4 +1,9 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  PullRequestRef,
+  ThreadPullRequestLink,
+} from "@t3tools/contracts";
 import {
   FACTORY_AUTOPILOT_LABEL,
   type FactoryDelivery,
@@ -20,7 +25,13 @@ import {
 } from "./deliver.ts";
 import type { WorkItemHold } from "../work-management/index.ts";
 import { factoryPlanGate, type FactoryPlanGateInput } from "./planGate.ts";
-import { currentDelivery, factoryAgoLabel, factoryEnded, FACTORY_STAGE_LABELS } from "./model.ts";
+import {
+  currentDelivery,
+  factoryAgoLabel,
+  factoryEnded,
+  factoryStageStepLabel,
+  factoryStepInput,
+} from "./model.ts";
 import {
   type FactoryControlPermissions,
   factoryDeliveryView,
@@ -39,11 +50,11 @@ export interface FactoryItemPermissions extends FactoryControlPermissions {
 /** The copy of a cancelled delivery whose result holds its item out of the queue. */
 export const FACTORY_OUT_OF_QUEUE_TEXT = {
   line: msg("Out of the queue until you queue or deliver it again."),
-  queueAgain: msg("Queue again"),
+  queueAgain: msg({ context: "verb, puts the item in Factory's queue" })`Queue`,
   deliverNow: msg("Deliver now"),
 };
 
-/** The toast a Queue again answers with, beside its Undo. */
+/** The toast a Queue answers with, beside its Undo. */
 export const factoryQueuedAgainText = (key: string, resolve: M = mFallback) =>
   resolve(
     msg({
@@ -57,7 +68,7 @@ export interface FactoryOutOfQueueView {
   readonly when: string;
   readonly line: string;
   /**
-   * Whether Queue again leads, releasing the held result, with Deliver now beside it: the project
+   * Whether Queue leads, releasing the held result, with Deliver now beside it: the project
    * starts deliveries by itself and the item carries the queue label. Otherwise Deliver again alone.
    */
   readonly queueAgain: boolean;
@@ -100,7 +111,7 @@ export function factoryItemSection(
       Partial<Pick<WorkItemSummary, "held" | "labels">>;
     /** Whether the project starts deliveries by itself; undefined until its settings load. */
     readonly startsAutomatically?: boolean | undefined;
-    /** Whether this session may release the item's held result, which Queue again does. */
+    /** Whether this session may release the item's held result, which Queue does. */
     readonly queueAgainPermitted?: boolean;
     /** Now, for how long ago a cancel was; without it the section names only the stage. */
     readonly nowMs?: number;
@@ -143,7 +154,10 @@ function outOfQueue(
       ? undefined
       : factoryAgoLabel(Math.max(0, input.nowMs - Date.parse(item.held.at)), resolve);
   const name = current.stage?.name;
-  const stage = name === undefined || name === "unknown" ? undefined : FACTORY_STAGE_LABELS[name];
+  const stage =
+    name === undefined || name === "unknown"
+      ? undefined
+      : factoryStageStepLabel(factoryStepInput(current), resolve);
   return {
     when:
       stage === undefined
@@ -175,8 +189,8 @@ export const factoryItemPlanGate = (
 /**
  * What the item's Factory card tells Work of the item, or null until Factory can say: it holds
  * the item while a delivery is neither done nor cancelled, or while the item is queued. It offers
- * its own start where the card shows Deliver, Deliver again or Queue. `firstDeliver` says whether
- * the client's card offers Deliver for an item never delivered; without it the card offers Queue.
+ * its own start where the card shows Deliver again or Queue. `queueLeadsFirst` says whether the
+ * client's card leads with Queue for an item never delivered; otherwise Work's Start leads there.
  */
 export const factoryItemHold = (
   input: FactoryDeliverInput & {
@@ -184,7 +198,7 @@ export const factoryItemHold = (
       Partial<Pick<WorkItemSummary, "held">>;
     /** The project's settings; null or undefined until they load. */
     readonly settings: Pick<FactoryProjectSettings, "pipeline"> | null | undefined;
-    readonly firstDeliver: boolean;
+    readonly queueLeadsFirst: boolean;
   },
 ): WorkItemHold | null => {
   const deliveries = deliveriesWithStarted(input);
@@ -199,9 +213,7 @@ export const factoryItemHold = (
   const deliverable = factoryDeliverable(input);
   const offersStart =
     current === undefined
-      ? input.firstDeliver
-        ? input.item.status === "todo" && deliverable
-        : queue === "can_queue"
+      ? input.queueLeadsFirst && queue === "can_queue"
       : !inProgress && (queue === "can_queue" || (deliverable && current.status !== "done"));
   const launchedBy = factoryThreadDeliveries(deliveries, input.itemRef);
   return {
@@ -209,4 +221,33 @@ export const factoryItemHold = (
     offersStart,
     launched: (threadId) => launchedBy(threadId) !== null,
   };
+};
+
+/**
+ * The pull request a delivery ready for the owner's review can be merged through, or null: it is
+ * the thread link whose number and URL equal the delivery's, which carries the host and repository.
+ */
+export const factoryMergeReference = (input: {
+  readonly projectId: ProjectId;
+  readonly readyForReview: boolean;
+  readonly pullRequest: FactoryDelivery["pullRequest"];
+  readonly thread: {
+    readonly pullRequests?: ReadonlyArray<
+      Pick<ThreadPullRequestLink, "host" | "repository" | "number" | "url">
+    >;
+  } | null;
+}): PullRequestRef | null => {
+  const { pullRequest } = input;
+  if (!input.readyForReview || pullRequest === undefined) return null;
+  const link = input.thread?.pullRequests?.find(
+    (candidate) => candidate.number === pullRequest.number && candidate.url === pullRequest.url,
+  );
+  return link === undefined
+    ? null
+    : {
+        projectId: input.projectId,
+        host: link.host,
+        repository: link.repository,
+        number: link.number,
+      };
 };

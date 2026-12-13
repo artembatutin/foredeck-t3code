@@ -408,11 +408,33 @@ describe("a comment's menu", () => {
       string,
       Array<{ text: string; onPress?: () => Promise<void> }>,
     ];
-    await act(async () => buttons.find((button) => button.text === "Delete")!.onPress!());
+    await act(async () => buttons.find((button) => button.text === "Delete comment")!.onPress!());
     expect(world.commands.deleteComment).toHaveBeenCalledWith({
       environmentId,
       input: { ref, commentId: "c1" },
     });
+  });
+
+  it("asks before unlinking a thread, with Cancel beside Unlink", async () => {
+    world.features.add("links");
+    render(
+      jira({
+        links: [
+          {
+            ref,
+            threadId: "thread-a",
+            source: "agent",
+            linkedAt: "2026-10-31T00:00:00.000Z",
+            snapshot: { key: "PROJ-1", title: "T", status: "todo", url: null, revision: "r1" },
+            run: null,
+          },
+        ],
+      } as unknown as Partial<WorkItemDetail>),
+    );
+    await press("Unlink");
+    expect(world.alert).toHaveBeenCalledTimes(1);
+    const [, , buttons] = world.alert.mock.calls[0] as [string, string, Array<{ text: string }>];
+    expect(buttons.map((button) => button.text)).toEqual(["Cancel", "Unlink"]);
   });
 
   it("offers no Edit or Delete for a comment Work posted, nor any entry without write access", () => {
@@ -434,6 +456,64 @@ describe("a comment's menu", () => {
       }),
     );
     expect(menuItems()).toEqual(["Reply"]);
+  });
+});
+
+describe("Factory comments", () => {
+  const deliveryId = "0f1e2d3c-4b5a-4968-8776-655443322110";
+  const factory = (id: string, text: string, update: number) =>
+    comment({
+      id,
+      author: { id: "factory", label: "Factory" },
+      body: `${text} Factory delivery ${deliveryId}, update ${update}.`,
+    });
+  const shownComments = () =>
+    [...container.querySelectorAll("section[aria-label='Comments'] p")].map(
+      (node) => node.textContent,
+    );
+
+  it("fold one delivery's run into one line, never a person's comment, and open to the run", async () => {
+    render(
+      jira({
+        comments: [
+          factory("f1", "Started.", 1),
+          factory("f2", "Plan approved.", 2),
+          factory("f3", "Pull request opened.", 3),
+          comment({ id: "c9", body: "Looks good to me." }),
+        ],
+      }),
+    );
+
+    const fold = byLabel(container, "Pull request opened. · 1m ago");
+    expect(fold?.tagName).toBe("BUTTON");
+    expect(shownComments()).toEqual(["Looks good to me."]);
+
+    await press("Pull request opened. · 1m ago");
+    expect(shownComments()).toEqual([
+      "Started.",
+      "Plan approved.",
+      "Pull request opened.",
+      "Looks good to me.",
+    ]);
+  });
+
+  it("stay open, and stay closed, when another update joins the run", async () => {
+    const run = [factory("f1", "Started.", 1), factory("f2", "Plan approved.", 2)];
+    render(jira({ comments: run }));
+    await press("Plan approved. · 1m ago");
+
+    render(jira({ comments: [...run, factory("f3", "Pull request opened.", 3)] }));
+    expect(byLabel(container, "Pull request opened. · 1m ago")?.tagName).toBe("BUTTON");
+    expect(shownComments()).toEqual(["Started.", "Plan approved.", "Pull request opened."]);
+
+    await press("Pull request opened. · 1m ago");
+    render(
+      jira({
+        comments: [...run, factory("f3", "Pull request opened.", 3), factory("f4", "Merged.", 4)],
+      }),
+    );
+    expect(byLabel(container, "Merged. · 1m ago")?.tagName).toBe("BUTTON");
+    expect(shownComments()).toEqual([]);
   });
 });
 

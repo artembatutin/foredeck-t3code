@@ -6,8 +6,7 @@ import {
   type FactoryItemSectionView,
   type FactoryThreadTarget,
 } from "@t3tools/client-runtime/fd/factory";
-import type { ProjectId, PullRequestRef, ThreadPullRequestLink } from "@t3tools/contracts";
-import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -17,6 +16,7 @@ export type {
   FactoryItemSectionView,
 } from "@t3tools/client-runtime/fd/factory";
 export type { FactoryReviewLine } from "@t3tools/client-runtime/fd/factory";
+export { factoryMergeReference } from "@t3tools/client-runtime/fd/factory";
 
 /**
  * What a Work item's Factory section shows, or null when it shows nothing; see the shared
@@ -82,32 +82,3 @@ export const cancelConfirmationTarget = (
   openedFor === null || view?.delivery.family !== openedFor.family
     ? null
     : deliveryCancelTarget(view.delivery, openedFor.deliveryId);
-
-/**
- * The pull request a delivery ready for the owner's review can be merged through, or null: it is
- * the thread link whose number and URL equal the delivery's, which carries the host and repository.
- */
-export const factoryMergeReference = (input: {
-  readonly projectId: ProjectId;
-  readonly readyForReview: boolean;
-  readonly pullRequest: FactoryDelivery["pullRequest"];
-  readonly thread: {
-    readonly pullRequests?: ReadonlyArray<
-      Pick<ThreadPullRequestLink, "host" | "repository" | "number" | "url">
-    >;
-  } | null;
-}): PullRequestRef | null => {
-  const { pullRequest } = input;
-  if (!input.readyForReview || pullRequest === undefined) return null;
-  const link = input.thread?.pullRequests?.find(
-    (candidate) => candidate.number === pullRequest.number && candidate.url === pullRequest.url,
-  );
-  return link === undefined
-    ? null
-    : {
-        projectId: input.projectId,
-        host: link.host,
-        repository: link.repository,
-        number: link.number,
-      };
-};

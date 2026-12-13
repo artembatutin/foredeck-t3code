@@ -154,13 +154,12 @@ function LinkedWorkRow({
         }}
         className="min-w-0 flex-1"
       >
-        <ListChecksIcon aria-hidden className="size-4 shrink-0 self-start" />
+        <ListChecksIcon aria-hidden className="size-3.5 shrink-0 self-start" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1">
-            <span className="min-w-0 truncate text-muted-foreground text-xs">
-              {link.snapshot.key}
-            </span>
-            <span className="ml-auto shrink-0 text-muted-foreground text-xs">
+            <span className="shrink-0 text-muted-foreground text-xs">{link.snapshot.key}</span>
+            {/* Narrow, the badge clips to its tinted edge; the key always reads whole. */}
+            <span className="ml-auto flex min-w-0 overflow-hidden text-muted-foreground text-xs">
               {ItemSignal ? (
                 <ItemSignal environmentId={environmentId} item={link} fallback={statusText} />
               ) : (

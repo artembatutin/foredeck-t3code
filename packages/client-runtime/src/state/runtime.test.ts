@@ -118,8 +118,12 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
     rpcSession,
     isFinal,
     onAnswer,
+    refreshIntervalMs,
+    refreshIntervalWhile,
   }: {
     readonly refreshTrigger?: Atom.Atom<unknown>;
+    readonly refreshIntervalMs?: number;
+    readonly refreshIntervalWhile?: (value: A) => boolean;
     readonly onAnswer?: QueryAnswerHandler<undefined, A>;
     readonly isFinal?: (value: A) => boolean;
     readonly idleTtlMs?: number;
@@ -170,6 +174,8 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
     ...(idleTtlMs === undefined ? {} : { idleTtlMs }),
     ...(isFinal === undefined ? {} : { isFinal }),
     ...(onAnswer === undefined ? {} : { onAnswer }),
+    ...(refreshIntervalMs === undefined ? {} : { refreshIntervalMs }),
+    ...(refreshIntervalWhile === undefined ? {} : { refreshIntervalWhile }),
   });
 
   return {
@@ -1332,6 +1338,49 @@ describe("environment query lifecycle", () => {
       expect(executions).toBe(2);
 
       expect(yield* read).toBe(3);
+    }),
+  );
+
+  it.effect("runs its interval only while the last value asks for it, and its trigger always", () =>
+    Effect.gen(function* () {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+      let fixing: boolean | null = null;
+      let requests = 0;
+      const runActive = Atom.make(false).pipe(Atom.keepAlive);
+      const harness = yield* makeEnvironmentQueryHarness(
+        Effect.sync(() => {
+          requests += 1;
+          return { proposal: fixing === null ? null : { fixing } };
+        }),
+        {
+          refreshTrigger: runActive,
+          refreshIntervalMs: 30_000,
+          refreshIntervalWhile: (value) => value.proposal?.fixing === true,
+        },
+      );
+      const registry = AtomRegistry.make();
+      yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
+      const read = readEnvironmentQuery(registry, harness.atom);
+      const advance = (ms: number) => Effect.promise(() => vi.advanceTimersByTimeAsync(ms));
+      registry.mount(harness.atom);
+
+      expect(yield* read).toEqual({ proposal: null });
+      yield* advance(30_000);
+      expect(requests).toBe(1);
+
+      fixing = false;
+      registry.set(runActive, true);
+      expect(yield* read).toEqual({ proposal: { fixing: false } });
+      expect(requests).toBe(2);
+      yield* advance(30_000);
+      expect(requests).toBe(2);
+
+      fixing = true;
+      registry.set(runActive, false);
+      expect(yield* read).toEqual({ proposal: { fixing: true } });
+      yield* advance(30_000);
+      expect(requests).toBe(4);
     }),
   );
 

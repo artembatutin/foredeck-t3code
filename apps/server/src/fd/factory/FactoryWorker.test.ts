@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  GitCommandError,
   ProjectId,
   RunId,
   SourceControlProviderError,
@@ -25,6 +26,7 @@ import * as ServerConfig from "../../config.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import { withGitFailureDiagnostics } from "../../vcs/GitVcsDriverCore.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
@@ -48,6 +50,7 @@ import { requireRoleModel } from "./testkit/roleModel.ts";
 
 type Threads = FactoryThreadEffects.FactoryThreadEffects["Service"];
 type DeliveryStore = FactoryDeliveryStore.FactoryDeliveryStore["Service"];
+type PullRequests = FactoryPullRequest.FactoryPullRequest["Service"];
 
 /**
  * How the test answers the thread effects. Handlers receive the worker's delivery store, so a
@@ -64,6 +67,7 @@ interface ThreadScript {
     store: DeliveryStore,
     ...args: Parameters<Threads["sendFixCommitTurn"]>
   ) => ReturnType<Threads["sendFixCommitTurn"]>;
+  merge?: (...args: Parameters<PullRequests["merge"]>) => ReturnType<PullRequests["merge"]>;
 }
 
 const scriptedThreads = (script: ThreadScript) =>
@@ -73,6 +77,9 @@ const scriptedThreads = (script: ThreadScript) =>
       const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
       return FactoryThreadEffects.FactoryThreadEffects.of({
         requireRoleModel,
+        armLimitResume: () => Effect.die("not scripted"),
+        runUsageLimit: () => Effect.die("not scripted"),
+        continueOnModel: () => Effect.die("not scripted"),
         launchThread: (delivery, effect) =>
           script.launch?.(store, delivery, effect) ?? Effect.die("launch not scripted"),
         sendFixCommitTurn: (delivery, effect) =>
@@ -84,6 +91,7 @@ const scriptedThreads = (script: ThreadScript) =>
         // Repair rounds are driven in FactoryRepair.test.ts.
         sendRepairTurn: () => Effect.die("repair turn not scripted"),
         sendReviewFollowUpTurn: () => Effect.die("review follow-up turn not scripted"),
+        sendConflictTurn: () => Effect.die("conflict turn not scripted"),
         // Resumes are covered in FactoryResume.test.ts.
         launchState: () => Effect.die("launch read not scripted"),
         threadState: () => Effect.die("thread read not scripted"),
@@ -149,7 +157,12 @@ const makeLayer = (script: ThreadScript) =>
     Layer.provide(Layer.mock(FactoryChildren.FactoryChildren)({})),
     Layer.provide(Layer.mock(FactoryPlanning.FactoryPlanning)({})),
     Layer.provide(Layer.mock(FactoryRecord.FactoryRecord)({})),
-    Layer.provide(Layer.mock(FactoryPullRequest.FactoryPullRequest)({})),
+    Layer.provide(
+      Layer.mock(FactoryPullRequest.FactoryPullRequest)({
+        merge: (delivery, options) =>
+          script.merge?.(delivery, options) ?? Effect.die("merge not scripted"),
+      }),
+    ),
     Layer.provide(
       FactoryVerifyRunner.layer.pipe(
         Layer.provide(FactoryEvidence.layer),
@@ -821,7 +834,8 @@ describe("FactoryWorker verify", () => {
         assert.deepStrictEqual(state.block, {
           reason: "effect_failed",
           effect: { id: 3, type: "run_command", stage: "verify" },
-          detail: "Factory could not run the verify command (FactoryVerifyCommandMissingError).",
+          detail:
+            "Factory could not run the verify command. Set a verify command in the Factory settings of project project-alpha before starting a delivery.",
         });
         assert.deepStrictEqual(state.receipts, []);
         assert.isFalse(yield* fileSystem.exists(yield* evidenceDirectory));
@@ -838,8 +852,97 @@ describe("FactoryWorker verify", () => {
   );
 });
 
+/** A delivery whose pipeline merges by itself, opening its pull request. */
+const publishing: FactoryDeliveryState = {
+  ...queuedDeliveryState({
+    branch,
+    baseRef: "main",
+    worktreePath: "/nowhere",
+    pipeline: {
+      start: "owner",
+      codeReview: true,
+      planApproval: "owner",
+      reviewers: [],
+      merge: "automatic",
+    },
+  }),
+  status: "approved",
+  stage: "pr",
+  effectsIssued: 1,
+  awaiting: { type: "effect", effect: { id: 1, type: "open_pr" } },
+};
+const opened: FactoryEvent = {
+  type: "pr.opened",
+  effectId: 1,
+  pullRequest: { number: 7, url: "https://github.com/acme/alpha/pull/7", headBranch: branch },
+};
+
+describe("FactoryWorker merges", () => {
+  it.effect("merges one delivery of a project at a time, the next once the first merged", () =>
+    withWorker((script) =>
+      Effect.gen(function* () {
+        yield* useVerify("process.exit(0)");
+        const firstAsked = yield* Deferred.make<void>();
+        const firstHeld = yield* Deferred.make<void>();
+        script.merge = (delivery, options) =>
+          Effect.gen(function* () {
+            script.log.push(`merge ${delivery.deliveryId} on base ${options.verifiesOnBase}`);
+            if (delivery.deliveryId === deliveryId) {
+              yield* Deferred.succeed(firstAsked, undefined);
+              yield* Deferred.await(firstHeld);
+            }
+            script.log.push(`merged ${delivery.deliveryId}`);
+            return { type: "merged", merged: false } as const;
+          });
+        yield* insert(publishing);
+        yield* insert(publishing, otherId, otherItem);
+
+        yield* step(opened);
+        yield* Deferred.await(firstAsked);
+        // The second becomes ready to merge while the first is still merging.
+        yield* step(opened, otherId);
+        yield* Effect.forEach(Array.from({ length: 200 }), () => Effect.yieldNow, {
+          discard: true,
+        });
+        const merges = () => script.log.filter((line) => line.startsWith("merge"));
+        assert.deepStrictEqual(merges(), [`merge ${deliveryId} on base true`]);
+
+        yield* Deferred.succeed(firstHeld, undefined);
+        yield* drain;
+        assert.deepStrictEqual(merges(), [
+          `merge ${deliveryId} on base true`,
+          `merged ${deliveryId}`,
+          `merge ${otherId} on base true`,
+          `merged ${otherId}`,
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("merges without reading the base when the project has no verify command", () =>
+    withWorker((script) =>
+      Effect.gen(function* () {
+        yield* useVerify(null);
+        script.merge = (_delivery, options) =>
+          Effect.sync(() => {
+            script.log.push(`merge on base ${options.verifiesOnBase}`);
+            return { type: "merged", merged: false } as const;
+          });
+        yield* insert(publishing);
+        yield* step(opened);
+        yield* drain;
+        assert.deepStrictEqual(
+          script.log.filter((line) => line.startsWith("merge")),
+          ["merge on base false"],
+        );
+        assert.strictEqual((yield* stored).state.status, "pr_open");
+      }),
+    ),
+  );
+});
+
 describe("FactoryWorker failures and stale results", () => {
-  it.effect("blocks a failed launch with a detail that carries none of its message", () =>
+  it.effect("blocks a failed launch with its message, without its credentials or class", () =>
     withWorker((script) =>
       Effect.gen(function* () {
         const output = "npm ERR! token=hunter2 could not reach the registry";
@@ -859,10 +962,10 @@ describe("FactoryWorker failures and stale results", () => {
             role: "author",
             workspace: { type: "worktree", branch, baseRef: "main" },
           },
-          detail: "Factory could not launch the author thread (FakeLaunchError).",
+          detail:
+            "Factory hit an unexpected error while trying to launch the author thread: npm ERR! token=[redacted] could not reach the registry.",
         });
         assert.notInclude(JSON.stringify(state), "hunter2");
-        assert.notInclude(JSON.stringify(state), "registry");
         const runs = yield* attempts;
         assert.deepStrictEqual(
           runs.map(({ stage, threadId, outcome }) => ({ stage, threadId, outcome })),
@@ -872,7 +975,7 @@ describe("FactoryWorker failures and stale results", () => {
     ),
   );
 
-  it.effect("names what to check, not the host's output, when the source control host fails", () =>
+  it.effect("says what the host answered and what to check when it fails", () =>
     withWorker((script) =>
       Effect.gen(function* () {
         script.launch = () =>
@@ -891,9 +994,44 @@ describe("FactoryWorker failures and stale results", () => {
 
         const { state } = yield* stored;
         const detail = state.block?.reason === "effect_failed" ? state.block.detail : "";
-        assert.include(detail, "Factory could not launch the author thread: the branch's remote");
-        assert.include(detail, "Settings → Source control");
+        assert.strictEqual(
+          detail,
+          "Factory could not launch the author thread: GitHub failed: gh: token=[redacted] is not valid. Check that the remote is a repository on a host that pull requests can be opened on, such as GitHub, and that this environment is signed in to it under Settings → Source control.",
+        );
         assert.notInclude(JSON.stringify(state), "hunter2");
+      }),
+    ),
+  );
+
+  it.effect("blocks a rejected push with git's own line, never its class", () =>
+    withWorker((script) =>
+      Effect.gen(function* () {
+        script.launch = () =>
+          Effect.fail(
+            withGitFailureDiagnostics(
+              new GitCommandError({
+                operation: "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
+                command: "git",
+                cwd: "/repo",
+                reason: "push_rejected_by_remote",
+                detail: "The remote rejected the push.",
+              }),
+              {
+                subcommand: "push",
+                diagnostic: "! [remote rejected] main -> main (protected branch hook declined)",
+              },
+            ),
+          );
+        yield* insert();
+
+        yield* step({ type: "start" });
+        yield* drain;
+
+        const { state } = yield* stored;
+        assert.strictEqual(
+          state.block?.reason === "effect_failed" ? state.block.detail : undefined,
+          "Factory could not launch the author thread: git push failed: ! [remote rejected] main -> main (protected branch hook declined).",
+        );
       }),
     ),
   );
@@ -914,7 +1052,7 @@ describe("FactoryWorker failures and stale results", () => {
         assert.strictEqual(state.block?.reason, "effect_failed");
         assert.strictEqual(
           state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-          "Factory could not launch the author thread (unexpected error).",
+          "Factory hit an unexpected error while trying to launch the author thread.",
         );
         assert.notInclude(JSON.stringify(state), "hunter2");
       }),
@@ -934,8 +1072,9 @@ describe("FactoryWorker failures and stale results", () => {
         assert.strictEqual(state.block?.reason, "effect_failed");
         assert.strictEqual(
           state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-          "Factory could not launch the author thread (unexpected error).",
+          "Factory hit an unexpected error while trying to launch the author thread.",
         );
+        assert.notInclude(JSON.stringify(state), "secret-value");
       }),
     ),
   );

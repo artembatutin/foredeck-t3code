@@ -12,6 +12,7 @@ import type { ProjectRepositoryInputs, ServerConfig } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 import { connectionAtomRuntime } from "../../connection/runtime";
+import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../../components/settings/settingsLayout";
 import { Button } from "../../components/ui/button";
@@ -38,6 +39,7 @@ export function RepositorySettings({
   const repositories = draft ?? repositoryDraft(project);
   const disabled = !permitted || !supported || saving;
   const save = useAtomCommand(commands.setRepositories);
+  const namesEnvironment = useConnectedEnvironmentIds().length > 1;
   const update = (index: number, patch: { name?: string; rootPath?: string }) =>
     setDraft(
       repositories.map((repository, i) => (i === index ? { ...repository, ...patch } : repository)),
@@ -55,7 +57,13 @@ export function RepositorySettings({
       .finally(() => setSaving(false));
   };
   return (
-    <SettingsSection title={gt`Repositories · ${{ environment: environmentLabel }}`}>
+    <SettingsSection
+      title={
+        namesEnvironment
+          ? gt`Repositories · ${{ environment: environmentLabel }}`
+          : gt`Repositories`
+      }
+    >
       <div className="space-y-4 p-4">
         <p className="text-sm text-muted-foreground">{m(repositoryMembershipHelp)}</p>
         {!supported ? (
@@ -145,7 +153,7 @@ export function RepositorySettings({
             {saving ? gt`Saving…` : gt`Save repositories`}
           </Button>
           {draft !== null ? (
-            <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
+            <Button size="sm" variant="outline" disabled={saving} onClick={() => setDraft(null)}>
               <T>Cancel</T>
             </Button>
           ) : null}

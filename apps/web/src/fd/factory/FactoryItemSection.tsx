@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   currentDelivery,
-  FACTORY_CANCEL_TEXT,
   FACTORY_OUT_OF_QUEUE_TEXT,
   factoryBlockedAtVerify,
   factoryBlockedByReview,
@@ -19,10 +18,11 @@ import {
   type FactoryOutcomeTone,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
+  factoryQueueState,
+  factoryResumeMoves,
   factoryReviewNotes,
   type FactoryReviewNote,
   factoryStageStrip,
-  type FactoryStageStep,
   factoryStatusWord,
   type FactoryThreadTarget,
   factoryVerifyBlockCard,
@@ -32,29 +32,27 @@ import { type WorkItemHold, workItemLinkTarget } from "@t3tools/client-runtime/f
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
-import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemDetail, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
-import { ArrowUpRightIcon, ChevronRightIcon, FactoryIcon } from "lucide-react";
+import { EllipsisIcon, FactoryIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogPopup,
-  AlertDialogTitle,
-} from "../../components/ui/alert-dialog";
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useDiffPanelStore } from "../../diffPanelStore";
 import { cn } from "../../lib/utils";
 import { PendingActionsList } from "../approvals";
-import { FdRelativeTime } from "../list-rows";
+import {
+  CancelDeliveryDialog,
+  FdCard,
+  FdExternalLinkIcon,
+  FdFold,
+  FdRelativeTime,
+  FdToneBadge,
+} from "../list-rows";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -67,7 +65,8 @@ import { WorkPanelSection } from "../work-management";
 import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
-import { FactoryStatusBadge } from "./FactoryStatusBadge";
+import { FactoryStageStrip } from "./FactoryStageStrip";
+import { FACTORY_OUTCOME_TONE, FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
   FactoryQueueBlock,
   type FactoryQueueItem,
@@ -89,13 +88,17 @@ import {
 } from "./itemSection";
 import { factoryItemPlanGate } from "./planGate";
 import { factoryEnvironment } from "./state";
+import { FdInlineError, FdSectionLoading } from "../states";
+
+export const FACTORY_ITEM_SECTION_TEST_ID = "factory-item-section";
 
 interface FactoryItemSectionProps {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: FactoryQueueItem &
     Pick<WorkItemSummary, "key"> &
-    Partial<Pick<WorkItemSummary, "kind" | "nativeStatus" | "assignee">>;
+    Partial<Pick<WorkItemSummary, "kind" | "nativeStatus" | "assignee">> &
+    Partial<Pick<WorkItemDetail, "links">>;
   /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
   readonly onStart?: (() => void) | undefined;
   /** Whether a linked thread of the item is open, which Factory waits on before it starts it. */
@@ -106,9 +109,9 @@ interface FactoryItemSectionProps {
 
 /**
  * The Work item detail's Factory section: the current delivery, its record in a Details fold, and
- * Deliver again once it ended short of done. A To do item never delivered gets Deliver and `FactoryQueueBlock`;
- * otherwise an undelivered item shows nothing, and the section stays mounted, reporting its item to
- * the palette's Deliver commands.
+ * Deliver again once it ended short of done. An item never delivered starts from Work's Start, so
+ * it gets only a `FactoryQueueBlock` with something to say; the section stays mounted regardless,
+ * reporting its item to the palette's Deliver commands.
  */
 export function FactoryItemSection(props: FactoryItemSectionProps) {
   // A pending action, error or start belongs to one destination and item.
@@ -148,7 +151,7 @@ function FactoryItemHold({
       ...destination,
       item,
       settings: settings.data,
-      firstDeliver: true,
+      queueLeadsFirst: false,
     }),
   );
 }
@@ -156,14 +159,6 @@ function FactoryItemHold({
 FactoryItemSection.Hold = FactoryItemHold;
 
 type Action = "start" | "stop" | "resume" | "cancel";
-
-const OUTCOME_VARIANTS = {
-  success: "success",
-  error: "error",
-  warning: "warning",
-  active: "info",
-  neutral: "outline",
-} as const;
 
 function ItemSection({
   environmentId,
@@ -285,6 +280,15 @@ function ItemSection({
           },
   });
   const busy = pending !== null || merge.merging;
+  // What the queue block of an item never delivered says; it renders nothing while `none`.
+  const firstQueue =
+    item.status === undefined || item.labels === undefined
+      ? "none"
+      : factoryQueueState({
+          item: { ...item, status: item.status, labels: item.labels },
+          settings: settings.data,
+          deliveryInProgress: false,
+        });
   const firstDelivery =
     view === null &&
     item.status === "todo" &&
@@ -349,38 +353,44 @@ function ItemSection({
     stop: current?.controls.stop === true ? paletteStop : undefined,
     cancel: cancelOffered ? paletteCancel : undefined,
   });
-  const errorLine =
-    error !== null ? (
-      <p className="text-destructive text-sm" role="alert">
-        {error}
-      </p>
-    ) : null;
+  const errorLine = error !== null ? <FdInlineError>{error}</FdInlineError> : null;
   const sectionTitle = <T context="feature that delivers work items">Factory</T>;
   const sectionLabel = gt({ context: "feature that delivers work items" })`Factory`;
+
+  // The card would arrive above the item's threads and description and push them down. Only an
+  // item that can show it holds its place: one with a queue block to show, or one Factory linked a
+  // thread to; a placeholder that then closes would move them up instead.
+  const loading =
+    destination.supported &&
+    destination.connected &&
+    deliveriesQuery.data === null &&
+    deliveriesQuery.error === null &&
+    (item.status === undefined ||
+      item.links === undefined ||
+      (item.status === "todo" && destination.startPermitted && firstQueue !== "none") ||
+      item.links.some((link) => link.origin === "factory"));
+  if (loading) {
+    return (
+      <FdSectionLoading label={gt`Loading Factory…`} data-testid={FACTORY_ITEM_SECTION_TEST_ID} />
+    );
+  }
 
   if (view === null) {
     return (
       <>
-        {firstDelivery ? (
+        {firstDelivery && (firstQueue !== "none" || error !== null) ? (
           <WorkPanelSection
+            data-testid={FACTORY_ITEM_SECTION_TEST_ID}
             title={sectionTitle}
             label={sectionLabel}
-            actions={
-              <>
-                {queueLinks ? null : settingsLink}
-                <Button size="xs" disabled={busy} onClick={deliver}>
-                  <FactoryIcon />
-                  <T>Deliver</T>
-                </Button>
-              </>
-            }
+            actions={queueLinks || settingsLink === null ? undefined : settingsLink}
           >
             {queueBlock}
             {errorLine}
           </WorkPanelSection>
         ) : null}
         {deliveriesQuery.error === null ? null : (
-          <p className="text-destructive text-sm">{deliveriesQuery.error}</p>
+          <FdInlineError>{deliveriesQuery.error}</FdInlineError>
         )}
       </>
     );
@@ -416,11 +426,12 @@ function ItemSection({
           messages,
         );
   const settingsLeads = verifyCard?.lead === "settings";
-  const blockedSettingsLink = blocked ? (
+  // Settings can change the outcome only of a delivery blocked at its verify.
+  const blockedSettingsLink = atVerify ? (
     <FactorySettingsLink
       environmentId={environmentId}
       projectId={projectId}
-      section={atVerify ? "factory-verify" : "factory"}
+      section="factory-verify"
       leads={settingsLeads}
     />
   ) : null;
@@ -442,6 +453,39 @@ function ItemSection({
       ? "text-xs"
       : "text-muted-foreground text-xs";
   const pullRequestUrl = delivery.nextAction.pullRequestUrl;
+  // The one way on for a delivery at rest; taking a stop back is the lesser choice, and so is a
+  // Resume that would run the verify that blocked it again, or that cannot move it.
+  const resumeLeads =
+    delivery.controls.resume &&
+    delivery.nextAction.forYou &&
+    !settingsLeads &&
+    !merge.offered &&
+    factoryResumeMoves(listed?.blockReason);
+  // Filled when it is the one way on, so it leads its row; beside a filled move it is an outlined
+  // icon, as a card holds at most one filled button.
+  const pullRequestFilled =
+    pullRequestUrl !== null &&
+    !merge.offered &&
+    !delivery.mergesAutomatically &&
+    !resumeLeads &&
+    !settingsLeads;
+  const openPullRequest =
+    pullRequestUrl === null ? null : pullRequestFilled ? (
+      <Button size="xs" render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
+        <T>Open pull request</T>
+        <FdExternalLinkIcon />
+      </Button>
+    ) : (
+      <Button
+        size="icon-xs"
+        variant="outline"
+        aria-label={gt`Open pull request`}
+        title={gt`Open pull request`}
+        render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}
+      >
+        <FdExternalLinkIcon />
+      </Button>
+    );
   const actions =
     merge.offered ||
     pullRequestUrl !== null ||
@@ -452,15 +496,14 @@ function ItemSection({
     blocked ? (
       <div className={FACTORY_DELIVERY_ACTIONS_CLASS}>
         {settingsLeads ? blockedSettingsLink : null}
+        {pullRequestFilled ? openPullRequest : null}
         {merge.offered ? (
           <FactoryMergeButton merging={merge.merging} disabled={busy} onClick={merge.confirm} />
         ) : null}
         {delivery.controls.resume ? (
           <Button
             size="xs"
-            // The one way on for a delivery at rest; taking a stop back is the lesser choice, and
-            // so is a Resume that would run the verify that blocked it again.
-            variant={delivery.nextAction.forYou && !settingsLeads ? "default" : "outline"}
+            variant={resumeLeads ? "default" : "outline"}
             disabled={busy}
             onClick={() => control("resume")}
           >
@@ -485,29 +528,30 @@ function ItemSection({
             <T>Review changes</T>
           </Button>
         ) : null}
-        {pullRequestUrl === null ? null : merge.offered || delivery.mergesAutomatically ? (
-          <Button
-            size="icon-xs"
-            variant="outline"
-            aria-label={gt`Open pull request`}
-            title={gt`Open pull request`}
-            render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}
-          >
-            <ArrowUpRightIcon />
-          </Button>
-        ) : (
-          <Button size="xs" render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
-            <T>Open pull request</T>
-            <ArrowUpRightIcon />
-          </Button>
-        )}
+        {pullRequestFilled ? null : openPullRequest}
         {settingsLeads ? null : blockedSettingsLink}
         {cancelOffered ? (
           <>
             <div className="flex-1" />
-            <Button size="xs" variant="ghost" disabled={busy} onClick={confirmCancel}>
-              {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
-            </Button>
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={gt`More delivery actions`}
+                    disabled={busy}
+                  />
+                }
+              >
+                <EllipsisIcon />
+              </MenuTrigger>
+              <MenuPopup align="end">
+                <MenuItem variant="destructive" disabled={busy} onClick={confirmCancel}>
+                  {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
+                </MenuItem>
+              </MenuPopup>
+            </Menu>
           </>
         ) : null}
       </div>
@@ -515,6 +559,7 @@ function ItemSection({
 
   return (
     <WorkPanelSection
+      data-testid={FACTORY_ITEM_SECTION_TEST_ID}
       title={sectionTitle}
       label={sectionLabel}
       status={
@@ -562,7 +607,7 @@ function ItemSection({
               {pending === "start" ? (
                 <>
                   <Spinner />
-                  {gt({ context: "a start is in progress" })`Starting…`}
+                  {gt({ context: "a Factory delivery is starting" })`Delivering…`}
                 </>
               ) : (
                 <>
@@ -587,12 +632,10 @@ function ItemSection({
       ) : null}
       {delivery.ended ? <DeliverySummary parts={delivery.summaryParts} /> : null}
       {!delivery.ended ? (
-        <div
-          className="space-y-1 rounded-md border p-2 text-sm"
-          aria-label={gt`What this delivery needs next`}
-        >
-          {actions}
-          <DeliveryStages steps={stageStrip} />
+        <FdCard className="text-sm" aria-label={gt`What this delivery needs next`}>
+          {/* A card waiting on the owner says why and what to do before its buttons. */}
+          {delivery.nextAction.forYou ? null : actions}
+          <FactoryStageStrip steps={stageStrip} />
           {delivery.nextAction.titleRestatesStatus || title === undefined ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
               {title}
@@ -603,11 +646,6 @@ function ItemSection({
           ) : detail === undefined ? null : (
             <p className={detailClass}>{detail}</p>
           )}
-          <ReviewerNotesForYou notes={reviewerNotes} />
-          <DeliverySummary parts={delivery.summaryParts} />
-          {blocked ? (
-            <BlockedDeliveryLog environmentId={environmentId} deliveryId={delivery.deliveryId} />
-          ) : null}
           {!blocked ? null : verifyCard !== null ? (
             verifyCard.line === null ? null : (
               <p className="text-muted-foreground text-xs">{verifyCard.line}</p>
@@ -615,10 +653,16 @@ function ItemSection({
           ) : delivery.nextAction.step !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.nextAction.step}</p>
           ) : null}
+          {delivery.nextAction.forYou ? actions : null}
+          <ReviewerNotesForYou notes={reviewerNotes} />
+          <DeliverySummary parts={delivery.summaryParts} />
+          {blocked ? (
+            <BlockedDeliveryLog environmentId={environmentId} deliveryId={delivery.deliveryId} />
+          ) : null}
           {delivery.capacityNote !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.capacityNote}</p>
           ) : null}
-        </div>
+        </FdCard>
       ) : null}
       {delivery.ended ? queueBlock : null}
       {errorLine}
@@ -652,27 +696,17 @@ function ItemSection({
         }
       />
       {deliveriesQuery.error !== null ? (
-        <p className="text-destructive text-sm" role="alert">
-          {deliveriesQuery.error}
-        </p>
+        <FdInlineError>{deliveriesQuery.error}</FdInlineError>
       ) : null}
-      {/* Native, so the folded record stays in the document; a toggle is the person's only when
-          it differs from what was rendered. */}
-      <details
+      <FdFold
         key={delivery.deliveryId}
-        className="group/details text-xs"
+        className="text-xs"
+        summary={<T context="heading of a delivery's folded record">Details</T>}
         open={detailsOpen}
-        onToggle={(event) => {
-          const { open } = event.currentTarget;
-          if (open !== detailsOpen) {
-            setDetailsFold({ deliveryId: delivery.deliveryId, open, byPerson: true });
-          }
-        }}
+        onOpenChange={(open) =>
+          setDetailsFold({ deliveryId: delivery.deliveryId, open, byPerson: true })
+        }
       >
-        <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-          <ChevronRightIcon className="size-3.5 shrink-0 group-open/details:rotate-90" />
-          <T context="heading of a delivery's folded record">Details</T>
-        </summary>
         <div className="space-y-2 pt-2">
           {delivery.detailsNotes.map((note) => (
             <p key={note} className="text-muted-foreground">
@@ -692,7 +726,7 @@ function ItemSection({
               }
             >
               <T>Open pull request</T>
-              <ArrowUpRightIcon />
+              <FdExternalLinkIcon />
             </Button>
           ) : null}
           {delivery.counters === null ? null : (
@@ -752,10 +786,7 @@ function ItemSection({
             />
           ) : null}
           {delivery.receipts.length > 0 || delivery.reviews.length > 0 ? (
-            <div
-              className="space-y-0.5 rounded-md border p-2 text-xs"
-              aria-label={gt`Receipts and reviews`}
-            >
+            <FdCard className="text-xs" aria-label={gt`Receipts and reviews`}>
               <p className="text-muted-foreground">
                 <T>Receipts and reviews</T>
               </p>
@@ -769,7 +800,7 @@ function ItemSection({
               {delivery.reviews.map((review) => (
                 <ReviewEvidence key={review.key} review={review} />
               ))}
-            </div>
+            </FdCard>
           ) : null}
           {unshownFacts.length > 0 || delivery.branch !== undefined ? (
             <div className="space-y-1">
@@ -799,46 +830,25 @@ function ItemSection({
           ) : null}
           <DeliveryRoles environmentId={environmentId} deliveryId={delivery.deliveryId} />
         </div>
-      </details>
+      </FdFold>
       {merge.dialog}
-      <AlertDialog
+      <CancelDeliveryDialog
         open={cancelling !== null}
         onOpenChange={(open) => {
           if (!open) setConfirmingCancel(null);
         }}
-      >
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <T>
-                Cancel the delivery of <Var>{item.key}</Var>?
-              </T>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {messages(FACTORY_CANCEL_TEXT[confirmingCancel?.family ?? "single"])}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Keep it</T>
-            </AlertDialogClose>
-            <Button
-              variant="destructive"
-              disabled={cancelling === null || busy}
-              onClick={() => {
-                if (cancelling === null) return;
-                setConfirmingCancel(null);
-                void run(
-                  "cancel",
-                  command(() => cancel({ environmentId, input: { deliveryId: cancelling } })),
-                );
-              }}
-            >
-              <T>Cancel delivery</T>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
+        subject={item.key}
+        family={confirmingCancel?.family ?? "single"}
+        disabled={cancelling === null || busy}
+        onConfirm={() => {
+          if (cancelling === null) return;
+          setConfirmingCancel(null);
+          void run(
+            "cancel",
+            command(() => cancel({ environmentId, input: { deliveryId: cancelling } })),
+          );
+        }}
+      />
     </WorkPanelSection>
   );
 }
@@ -897,11 +907,7 @@ function DeliveryRoles({
   if (view === null) return null;
   return (
     // Reference detail, so it stays folded until asked for.
-    <details className="group/roles text-xs">
-      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        <ChevronRightIcon className="size-3.5 shrink-0 group-open/roles:rotate-90" />
-        <T>What each role runs on</T>
-      </summary>
+    <FdFold className="text-xs" summary={<T>What each role runs on</T>}>
       <div className="space-y-1 pt-1">
         <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere">
           {view.roles.map((role) => (
@@ -927,14 +933,11 @@ function DeliveryRoles({
         </dl>
         <p className="text-muted-foreground">{view.note}</p>
       </div>
-    </details>
+    </FdFold>
   );
 }
 
 type TimestampFormat = Parameters<typeof formatDateTimeTimestamp>[1];
-
-const SUMMARY_CLASS =
-  "flex cursor-pointer list-none items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden";
 
 /**
  * A delivery's stages, one line each: a review opens to its notes, and a run of verify attempts
@@ -959,23 +962,25 @@ function StageHistory({
         {rows.map((row) => (
           <li key={row.key} className="space-y-1 px-2 py-1.5">
             {row.kind === "verify" ? (
-              <details className="group/verify">
-                <summary className={SUMMARY_CLASS}>
-                  <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground group-open/verify:rotate-90" />
-                  <HistoryLine
-                    title={row.title}
-                    round={null}
-                    outcome={row.outcome}
-                    outcomeTone={row.outcomeTone}
-                    detail={row.detail}
-                    startedAt={row.startedAt}
-                    duration={row.duration}
-                    usage={row.usage}
-                    thread={null}
-                    timestampFormat={timestampFormat}
-                    onOpenThread={onOpenThread}
-                  />
-                </summary>
+              <FdFold
+                summary={
+                  <span className="flex min-w-0 flex-1 text-foreground">
+                    <HistoryLine
+                      title={row.title}
+                      round={null}
+                      outcome={row.outcome}
+                      outcomeTone={row.outcomeTone}
+                      detail={row.detail}
+                      startedAt={row.startedAt}
+                      duration={row.duration}
+                      usage={row.usage}
+                      thread={null}
+                      timestampFormat={timestampFormat}
+                      onOpenThread={onOpenThread}
+                    />
+                  </span>
+                }
+              >
                 <ol className="mt-1 space-y-1 border-s ps-3 ms-1.5">
                   {row.attempts.map((attempt) => (
                     <li key={attempt.key} className="space-y-0.5">
@@ -996,7 +1001,7 @@ function StageHistory({
                     </li>
                   ))}
                 </ol>
-              </details>
+              </FdFold>
             ) : (
               <>
                 <HistoryLine
@@ -1059,7 +1064,7 @@ function HistoryLine({
           </T>
         </span>
       ) : null}
-      <Badge variant={OUTCOME_VARIANTS[outcomeTone]}>{outcome}</Badge>
+      <FdToneBadge tone={FACTORY_OUTCOME_TONE[outcomeTone]}>{outcome}</FdToneBadge>
       {detail !== undefined ? (
         <span className="min-w-0 truncate text-muted-foreground">{detail}</span>
       ) : null}
@@ -1134,17 +1139,17 @@ function HistoryReviewNotes({ row }: { readonly row: FactoryHistoryRow }) {
     row.omitted !== undefined ? <p className="ps-3 text-muted-foreground">{row.omitted}</p> : null;
   if (count === 0) return omitted;
   return (
-    // Native and uncontrolled, so a reader's toggle stays until a newer review takes the open one.
-    <details className="group/notes" open={row.notesOpen}>
-      <summary className={cn(SUMMARY_CLASS, "text-muted-foreground")}>
-        <ChevronRightIcon className="size-3.5 shrink-0 group-open/notes:rotate-90" />
-        {gt`${plural({ count }, { one: part`${{ count }} note`, other: part`${{ count }} notes` })}`}
-      </summary>
+    // Keyed by where it starts, so a reader's toggle stays until a newer review takes the open one.
+    <FdFold
+      key={String(row.notesOpen)}
+      defaultOpen={row.notesOpen}
+      summary={gt`${plural({ count }, { one: part`${{ count }} note`, other: part`${{ count }} notes` })}`}
+    >
       <div className="space-y-1 pt-1">
         <ReviewNotesList notes={row.notes} />
         {omitted}
       </div>
-    </details>
+    </FdFold>
   );
 }
 
@@ -1242,47 +1247,9 @@ function ReviewerNotesForYou({ notes }: { readonly notes: ReadonlyArray<FactoryR
  * The delivery card's buttons, on one row while they fit, so a change of state changes what it
  * says, not where it is; a panel too narrow for them wraps them rather than scrolling sideways.
  */
+// Cancel delivery, the least used move, sits in the … menu so the row keeps to one line; wrapping
+// stays only as the fallback that spares a narrow panel a sideways scroll.
 export const FACTORY_DELIVERY_ACTIONS_CLASS = "flex flex-wrap items-center gap-2";
-
-const STAGE_TEXT_CLASS: Record<FactoryStageStep["state"], string> = {
-  done: "text-foreground",
-  current: "font-semibold text-foreground",
-  pending: "text-muted-foreground",
-  failed: "font-semibold text-destructive",
-};
-
-const STAGE_DOT_CLASS: Record<FactoryStageStep["state"], string> = {
-  done: "bg-muted-foreground",
-  current: "bg-foreground",
-  pending: "border border-muted-foreground",
-  failed: "bg-destructive",
-};
-
-/** A delivery's stages in one line; state reads from the text's weight, the dot only echoes it. */
-function DeliveryStages({ steps }: { steps: ReadonlyArray<FactoryStageStep> }) {
-  const gt = useGT();
-  if (steps.length === 0) return null;
-  return (
-    <ol aria-label={gt`Delivery stages`} className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-      {steps.map((step) => (
-        <li
-          key={step.key}
-          aria-current={step.state === "current" ? "step" : undefined}
-          className={cn("flex items-center gap-1", STAGE_TEXT_CLASS[step.state])}
-        >
-          <span
-            aria-hidden
-            className={cn("size-1.5 shrink-0 rounded-full", STAGE_DOT_CLASS[step.state])}
-          />
-          {step.label}
-          {step.note === undefined ? null : (
-            <span className="font-normal text-muted-foreground tabular-nums">· {step.note}</span>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 /** The delivery's one line of facts; see the view's `summary`. */
 function DeliverySummary({ parts }: { readonly parts: ReadonlyArray<FactoryChangePart> }) {

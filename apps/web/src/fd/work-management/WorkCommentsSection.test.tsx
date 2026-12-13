@@ -2,6 +2,7 @@ import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import {
   type WorkComment,
   type WorkItemDetail as WorkItemDetailValue,
@@ -37,11 +38,15 @@ vi.mock("../../components/ui/alert-dialog", () => {
 });
 vi.mock("../../lib/utils", () => ({
   cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
+  isMacPlatform: () => true,
   randomUUID: () => "uuid",
 }));
 const command = vi.hoisted(() => vi.fn());
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => command }));
-vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
+vi.mock("../list-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../list-rows")>()),
+  FdRelativeTime: () => null,
+}));
 vi.mock("./shared", () => ({ SOURCE_KIND_LABELS: { jira: "Jira", markdown: "Markdown" } }));
 vi.mock("./state", () => ({ useWorkWritable: () => true, workCommands: {} }));
 // The picker has its own tests; here it is the textarea, with the mention it reports.
@@ -62,9 +67,14 @@ vi.mock("./WorkMentionTextarea", () => ({
     />
   ),
 }));
-vi.mock("./WorkMarkdown", () => ({
-  WorkMarkdown: ({ text }: { text: string }) => <p data-markdown>{text}</p>,
-}));
+const WorkMarkdownMock = vi.hoisted(
+  () =>
+    function WorkMarkdown({ text }: { text: string }) {
+      return <p data-markdown>{text}</p>;
+    },
+);
+vi.mock("./WorkMarkdown", () => ({ WorkMarkdown: WorkMarkdownMock }));
+import { useWorkCommentDrafts } from "./commentDraft";
 import { WorkCommentsSection } from "./WorkCommentsSection";
 
 const ref = {
@@ -119,6 +129,7 @@ const rowMock = (id: string) => {
     dataset: { commentId: id },
     parentElement: scroller,
     getBoundingClientRect: () => ({ top: rowIds().indexOf(id) * 100 }),
+    scrollIntoView: () => {},
   };
   rows.set(id, row);
   return row;
@@ -154,9 +165,69 @@ beforeEach(() => {
   textarea.focus.mockClear();
   scroller.scrollTop = 0;
   rows.clear();
+  useWorkCommentDrafts.setState({ byKey: {} });
 });
 afterEach(async () => {
   await act(async () => view.unmount());
+});
+
+it("folds one delivery's run of Factory comments with the shared fold, not a native details", async () => {
+  const update = (n: number) =>
+    `Delivery ${n}. Factory delivery 0f8e7d6c-5b4a-4392-8170-6e5d4c3b2a19, update ${n}.`;
+  await render(
+    item({
+      comments: [
+        comment("c1", update(1), { author: { id: "factory", label: "Factory" } }),
+        comment("c2", update(2), { author: { id: "factory", label: "Factory" } }),
+      ],
+    }),
+  );
+  expect(view.root.findAll((node) => node.type === "details")).toEqual([]);
+  const folds = view.root.findAll(
+    (node) => node.type === "div" && node.props["data-fd-fold"] !== undefined,
+  );
+  expect(folds).toHaveLength(1);
+  const toggle = folds[0]!.children[0] as ReactTestInstance;
+  expect(toggle.props["aria-expanded"]).toBe(false);
+  await act(async () => toggle.props.onClick());
+  expect(toggle.props["aria-expanded"]).toBe(true);
+  expect(rowIds()).toEqual(["c1", "c2"]);
+});
+
+it("keeps a Factory fold open, or closed, when another update joins the delivery's run", async () => {
+  const factory = (n: number) =>
+    comment(
+      `c${n}`,
+      `Delivery ${n}. Factory delivery 0f8e7d6c-5b4a-4392-8170-6e5d4c3b2a19, update ${n}.`,
+      {
+        author: { id: "factory", label: "Factory" },
+        createdAt: `2026-12-10T10:0${n}:00.000Z`,
+      },
+    );
+  const rerender = (count: number) =>
+    act(async () =>
+      view.update(
+        <WorkCommentsSection
+          environmentId={EnvironmentId.make("env")}
+          item={item({ comments: Array.from({ length: count }, (_, i) => factory(i + 1)) })}
+        />,
+      ),
+    );
+  const toggle = () =>
+    view.root.find((node) => node.type === "div" && node.props["data-fd-fold"] !== undefined)
+      .children[0] as ReactTestInstance;
+  await render(item({ comments: [factory(1), factory(2)] }));
+  await act(async () => toggle().props.onClick());
+
+  await rerender(3);
+  expect(toggle().props["aria-expanded"]).toBe(true);
+  expect(textOf(toggle())).toContain("Delivery 3.");
+  expect(rowIds()).toEqual(["c1", "c2", "c3"]);
+
+  await act(async () => toggle().props.onClick());
+  await rerender(4);
+  expect(toggle().props["aria-expanded"]).toBe(false);
+  expect(textOf(toggle())).toContain("Delivery 4.");
 });
 
 it("replies by quoting the comment's first lines under its author, keeping what was typed", async () => {
@@ -259,8 +330,10 @@ it("offers Edit and Delete only on the account's own comment that Work did not p
   await act(async () => buttons(rowOf("mine"), "Delete comment")[0]!.props.onClick());
   const dialog = view.root.find((node) => node.props.role === "alertdialog");
   expect(textOf(dialog)).toContain("This cannot be undone.");
+  expect(buttons(dialog, "Delete comment")).toHaveLength(1);
+  expect(textOf(dialog)).toContain("Cancel");
   expect(command).not.toHaveBeenCalled();
-  await act(async () => buttons(dialog, "Delete")[0]!.props.onClick());
+  await act(async () => buttons(dialog, "Delete comment")[0]!.props.onClick());
   expect(command).toHaveBeenCalledWith({
     environmentId: "env",
     input: { ref, commentId: "mine" },
@@ -297,13 +370,30 @@ it("says a delete is running and lets neither button be pressed until it ends", 
   await render(item({ comments: [comment("mine", "Mine.", { mine: true })] }));
   await act(async () => buttons(rowOf("mine"), "Delete comment")[0]!.props.onClick());
   const dialog = () => view.root.find((node) => node.props.role === "alertdialog");
-  expect(buttons(dialog(), "Keep it")[0]!.props.disabled).toBe(false);
-  await act(async () => buttons(dialog(), "Delete")[0]!.props.onClick());
-  expect(buttons(dialog(), "Delete")).toHaveLength(0);
+  expect(buttons(dialog(), "Cancel")[0]!.props.disabled).toBe(false);
+  await act(async () => buttons(dialog(), "Delete comment")[0]!.props.onClick());
+  expect(buttons(dialog(), "Delete comment")).toHaveLength(0);
   expect(buttons(dialog(), "Deleting…")[0]!.props.disabled).toBe(true);
-  expect(buttons(dialog(), "Keep it")[0]!.props.disabled).toBe(true);
+  expect(buttons(dialog(), "Cancel")[0]!.props.disabled).toBe(true);
   await act(async () => finish({ _tag: "Success", value: undefined }));
   expect(view.root.findAll((node) => node.props.role === "alertdialog")).toHaveLength(0);
+});
+
+it("says inside the delete dialog why a comment delete failed, and lets it be tried again", async () => {
+  command.mockResolvedValue({ _tag: "Failure", cause: Cause.fail(new Error("Jira is down.")) });
+  await render(item({ comments: [comment("mine", "Mine.", { mine: true })] }));
+  const openDelete = () =>
+    act(async () => buttons(rowOf("mine"), "Delete comment")[0]!.props.onClick());
+  const dialog = () => view.root.find((node) => node.props.role === "alertdialog");
+  await openDelete();
+  await act(async () => buttons(dialog(), "Delete comment")[0]!.props.onClick());
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(textOf(dialog().find((node) => node.props.role === "alert"))).toBe("Jira is down.");
+  expect(view.root.findAll((node) => node.props.role === "alert")).toHaveLength(1);
+  expect(buttons(dialog(), "Delete comment")[0]!.props.disabled).toBe(false);
+
+  await openDelete();
+  expect(dialog().findAll((node) => node.props.role === "alert")).toHaveLength(0);
 });
 
 it("loads the page before the oldest comment once, and keeps that comment where it was", async () => {
@@ -374,4 +464,297 @@ it("keeps the comment box for a source that names no comment edits", async () =>
   expect(buttons(rowOf("c1"), "Delete comment")).toHaveLength(0);
   await act(async () => box().props.onChange({ target: { value: "Hi" } }));
   expect(textOf(view.root)).toContain("Comments are added only; edit them in Jira.");
+});
+
+const sendingRows = () =>
+  view.root
+    .findAll((node) => node.type === "div" && node.props["aria-busy"] === "true")
+    .map((node) => ({
+      text: textOf(node),
+      dimmed: String(node.props.className).includes("opacity-60"),
+    }));
+const post = async (text: string) => {
+  await act(async () => box().props.onChange({ target: { value: text } }));
+  await act(async () => void buttons(view.root, "Comment")[0]!.props.onClick());
+};
+
+it.each(["jira", "markdown"] as const)(
+  "shows a posted %s comment dimmed as Sending… until the item reads it back",
+  async (kind) => {
+    let answer!: (value: unknown) => void;
+    command.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const before = item({ kind, comments: [comment("c1", "First.")] });
+    await render(before);
+    await post("Looks good.");
+    expect(box().props.value).toBe("");
+    expect(sendingRows()).toEqual([{ text: "You · Sending…Looks good.", dimmed: true }]);
+    await act(async () => answer({ _tag: "Success", value: { commentId: "c2" } }));
+    // Still shown until the refreshed item carries it, so it never vanishes in between.
+    expect(sendingRows()).toHaveLength(1);
+    await act(async () =>
+      view.update(
+        <WorkCommentsSection
+          environmentId={EnvironmentId.make("env")}
+          item={{ ...before, comments: [...before.comments, comment("c2", "Looks good.")] }}
+        />,
+      ),
+    );
+    expect(sendingRows()).toEqual([]);
+    expect(rowIds()).toEqual(["c1", "c2"]);
+  },
+);
+
+it("puts a comment whose write fails back in the box and says why", async () => {
+  let answer!: (value: unknown) => void;
+  command.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await render(item());
+  await post("Looks good.");
+  expect(sendingRows()).toHaveLength(1);
+  await act(async () => answer({ _tag: "Failure", cause: Cause.fail(new Error("Jira is down.")) }));
+  expect(sendingRows()).toEqual([]);
+  expect(box().props.value).toBe("Looks good.");
+  expect(textOf(view.root.findByProps({ role: "alert" }))).toBe("Jira is down.");
+});
+
+it.each(["jira", "markdown"] as const)(
+  "hands a %s comment's mentions to the renderer, and none for the same text unmentioned",
+  async (kind) => {
+    const bo = { id: "acc-bo", label: "Bo Chen" };
+    await render(
+      item({
+        kind,
+        comments: [
+          comment("c1", "Over to @Bo Chen", { mentions: [bo] }),
+          comment("c2", "Over to @Bo Chen"),
+        ],
+      }),
+    );
+    const markdownOf = (id: string) => rowOf(id).find((node) => node.type === WorkMarkdownMock);
+    expect(markdownOf("c1").props.mentions).toEqual([bo]);
+    expect(markdownOf("c2").props.mentions).toBeUndefined();
+  },
+);
+
+it("says under the box who a draft notifies, until their name leaves the text", async () => {
+  const bo = { id: "acc-bo", label: "Bo Chen" };
+  await render(item());
+  const notifies = () =>
+    view.root
+      .findAll((node) => node.type === "p" && textOf(node).startsWith("Notifies:"))
+      .map(textOf);
+  await act(async () => box().props.onMention(bo));
+  await act(async () => box().props.onChange({ target: { value: "Over to @Bo Chen " } }));
+  expect(notifies()).toEqual(["Notifies: Bo Chen"]);
+
+  await act(async () => box().props.onChange({ target: { value: "Over to " } }));
+  expect(notifies()).toEqual([]);
+});
+
+const quotedLine = () =>
+  view.root.findAll((node) => node.type === "button" && node.props["aria-expanded"] !== undefined);
+const markdownTexts = (id: string) =>
+  rowOf(id)
+    .findAll((node) => node.props["data-markdown"] === true)
+    .map(textOf);
+
+it("folds a reply's quote of a shown comment to one line that opens it and goes to the comment", async () => {
+  const question = comment("c1", "Login fails on Safari.\nSteps below.");
+  const answer = comment(
+    "c2",
+    "> Ann wrote:\n> Login fails on Safari.\n> Steps below.\n\nFixed in 2.1.",
+    { author: { id: "bob", label: "Bob" } },
+  );
+  await render(item({ comments: [question, answer] }));
+  const [line] = quotedLine();
+  expect(line && textOf(line)).toBe("Ann: Login fails on Safari.");
+  expect(line?.props["aria-expanded"]).toBe(false);
+  expect(markdownTexts("c2")).toEqual(["Fixed in 2.1."]);
+  const target = rowMock("c1") as { scrollIntoView?: unknown };
+  target.scrollIntoView = vi.fn();
+  await act(async () => line!.props.onClick());
+  expect(quotedLine()[0]?.props["aria-expanded"]).toBe(true);
+  expect(markdownTexts("c2")).toEqual([
+    "> Login fails on Safari.\n> Steps below.",
+    "Fixed in 2.1.",
+  ]);
+  expect(target.scrollIntoView).toHaveBeenCalled();
+  expect(rowIds()).toEqual(["c1", "c2"]);
+});
+
+it("names the author of an opened quote once, in place of its folded line", async () => {
+  const question = comment("c1", "Agreed. The unit test covers it.");
+  const answer = comment("c2", "> Ann wrote:\n> Agreed. The unit test covers it.\n\nMerged.", {
+    author: { id: "bob", label: "Bob" },
+  });
+  await render(item({ comments: [question, answer] }));
+  await act(async () => quotedLine()[0]!.props.onClick());
+  const row = rowOf("c2");
+  const shownText = row.children.map((child) =>
+    typeof child === "string" ? child : textOf(child),
+  );
+  const authorCount = shownText.join("\n").split("Ann").length - 1;
+  expect(quotedLine().map(textOf)).toEqual(["Ann wrote:"]);
+  expect(authorCount).toBe(1);
+});
+
+it("shows a quoted mention as a mention, and replying notifies only who the reply names", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
+  const bo = { id: "acc-bo", label: "Bo Chen" };
+  const cy = { id: "acc-cy", label: "Cy" };
+  const question = comment("c1", "Over to @Bo Chen", { mentions: [bo] });
+  const answer = comment("c2", "> Ann wrote:\n> Over to @Bo Chen\n\nOn it, @Cy", {
+    author: { id: "bob", label: "Bob" },
+    mentions: [cy],
+  });
+  await render(item({ comments: [question, answer] }));
+  await act(async () => quotedLine()[0]!.props.onClick());
+  const quote = rowOf("c2").findAll((node) => node.type === WorkMarkdownMock)[0];
+  expect(quote?.props.text).toBe("> Over to @Bo Chen");
+  expect(quote?.props.mentions).toEqual([bo]);
+
+  // Bo was picked, then dropped from the text, before Reply quoted the comment naming them.
+  await act(async () => box().props.onMention(bo));
+  await act(async () => box().props.onChange({ target: { value: "Thanks" } }));
+  await act(async () => buttons(rowOf("c1"), "Reply")[0]!.props.onClick());
+  await act(async () =>
+    box().props.onChange({ target: { value: `${box().props.value as string}Done.` } }),
+  );
+  await act(async () => buttons(view.root, "Comment")[0]!.props.onClick());
+  expect(command).toHaveBeenLastCalledWith({
+    environmentId: "env",
+    input: {
+      ref,
+      body: "Thanks\n\n> Ann wrote:\n> Over to @Bo Chen\n\nDone.",
+      clientRequestId: "uuid",
+    },
+  });
+});
+
+it.each(["jira", "markdown"] as const)(
+  "folds a %s reply whose quote was edited, or quotes no shown comment, to its header and first line",
+  async (kind) => {
+    const question = comment("c1", "Over to @Bo Chen");
+    const trimmed = comment("c2", "> Ann wrote:\n> Over to @Bo\n\nOn it.", {
+      author: { id: "bob", label: "Bob" },
+    });
+    const unknown = comment("c3", "> Cy wrote:\n> Something no one here said.\n\nFixed in 2.1.");
+    await render(item({ kind, comments: [question, trimmed, unknown] }));
+    expect(quotedLine().map(textOf)).toEqual([
+      "Ann wrote: Over to @Bo",
+      "Cy wrote: Something no one here said.",
+    ]);
+    expect(markdownTexts("c2")).toEqual(["On it."]);
+    await act(async () => quotedLine()[0]!.props.onClick());
+    expect(quotedLine().map(textOf)).toEqual([
+      "Ann wrote:",
+      "Cy wrote: Something no one here said.",
+    ]);
+    expect(markdownTexts("c2")).toEqual(["> Over to @Bo", "On it."]);
+  },
+);
+
+it("shows a quote without a reply's header as an ordinary quote", async () => {
+  const body = "> Something no one here said.\n\nFixed in 2.1.";
+  await render(item({ comments: [comment("c1", "Login fails."), comment("c2", body)] }));
+  expect(quotedLine()).toEqual([]);
+  expect(markdownTexts("c2")).toEqual([body]);
+});
+
+it("folds a reply's edited quote while it is sending", async () => {
+  command.mockReturnValue(new Promise(() => {}));
+  await render(item({ comments: [comment("c1", "Over to @Bo Chen")] }));
+  await post("> Ann wrote:\n> Over to @Bo\n\nOn it.");
+  expect(sendingRows()).toEqual([
+    { text: "You · Sending…Ann wrote: Over to @BoOn it.", dimmed: true },
+  ]);
+  expect(quotedLine().map(textOf)).toEqual(["Ann wrote: Over to @Bo"]);
+});
+
+const key = (name: string, extra: { metaKey?: boolean; ctrlKey?: boolean } = {}) => ({
+  key: name,
+  metaKey: false,
+  ctrlKey: false,
+  ...extra,
+  nativeEvent: { isComposing: false },
+  preventDefault: vi.fn(),
+  stopPropagation: vi.fn(),
+});
+
+it("posts the comment with Cmd+Enter, and does nothing with an empty box", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
+  await render(item());
+  await act(async () => box().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).not.toHaveBeenCalled();
+
+  await act(async () => box().props.onChange({ target: { value: "Looks good" } }));
+  expect(textOf(view.root)).toContain("⌘ Enter to send");
+  await act(async () => box().props.onKeyDown(key("Enter")));
+  expect(command).not.toHaveBeenCalled();
+  await act(async () => box().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).toHaveBeenCalledWith({
+    environmentId: "env",
+    input: { ref, body: "Looks good", clientRequestId: "uuid" },
+  });
+  expect(box().props.value).toBe("");
+  expect(textOf(view.root)).not.toContain("to send");
+});
+
+it("saves an edit with Cmd+Enter, and Escape leaves the edit with the comment's text", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: undefined });
+  const mine = { author: { id: "me", label: "Me" }, mine: true };
+  await render(item({ comments: [comment("c1", "Shipped.", mine)] }));
+  const editor = () =>
+    view.root.find(
+      (node) => node.type === "textarea" && node.props["aria-label"] === "Edit comment",
+    );
+  await act(async () => buttons(rowOf("c1"), "Edit")[0]!.props.onClick());
+  await act(async () => editor().props.onChange({ target: { value: "Shipped today." } }));
+  const escape = key("Escape");
+  await act(async () => editor().props.onKeyDown(escape));
+  expect(escape.preventDefault).toHaveBeenCalled();
+  expect(view.root.findAll((node) => node.props["aria-label"] === "Edit comment")).toHaveLength(0);
+  expect(textOf(rowOf("c1"))).toContain("Shipped.");
+  expect(command).not.toHaveBeenCalled();
+
+  await act(async () => buttons(rowOf("c1"), "Edit")[0]!.props.onClick());
+  expect(editor().props.value).toBe("Shipped.");
+  await act(async () => editor().props.onChange({ target: { value: "Shipped today." } }));
+  await act(async () => editor().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).toHaveBeenCalledWith({
+    environmentId: "env",
+    input: { ref, commentId: "c1", body: "Shipped today." },
+  });
+});
+
+it("keeps an unsent comment per item when the item is closed and opened again", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
+  await render(item());
+  await act(async () => box().props.onChange({ target: { value: "Half a thou" } }));
+  await act(async () => view.unmount());
+
+  const other = { ...ref, itemId: WorkItemId.make("PROJ-5") };
+  await render(item({ ref: other }));
+  expect(box().props.value).toBe("");
+  await act(async () => view.unmount());
+
+  await render(item());
+  expect(box().props.value).toBe("Half a thou");
+  await act(async () => box().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).toHaveBeenCalledTimes(1);
+  await act(async () => view.unmount());
+
+  await render(item());
+  expect(box().props.value).toBe("");
+});
+
+it("forgets an unsent comment once its box is cleared", async () => {
+  await render(item());
+  await act(async () => box().props.onChange({ target: { value: "Never mind" } }));
+  await act(async () => view.unmount());
+  await render(item());
+  expect(box().props.value).toBe("Never mind");
+  await act(async () => box().props.onChange({ target: { value: "" } }));
+  await act(async () => view.unmount());
+  await render(item());
+  expect(box().props.value).toBe("");
 });

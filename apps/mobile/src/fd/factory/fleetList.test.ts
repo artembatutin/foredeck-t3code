@@ -1,12 +1,22 @@
 import * as NodeFS from "node:fs";
 
-import type { FactoryFleetEnvironment } from "@t3tools/client-runtime/fd/factory";
+import {
+  type FactoryFleetEnvironment,
+  factoryFleet,
+  factoryWorkRowStatus,
+} from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
-import { mobileFleetRows, mobileFleetRowTarget } from "./fleetList";
+import { m } from "../../i18n/messages";
+import {
+  mobileFleetCancelTarget,
+  mobileFleetRowMenu,
+  mobileFleetRows,
+  mobileFleetRowTarget,
+} from "./fleetList";
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
@@ -69,7 +79,39 @@ describe("mobileFleetRows", () => {
       ],
       LABELS,
     );
-    expect(row?.needsYou).toBe("PR #7");
+    expect(row).toMatchObject({ line: "PR #7", forYou: true });
+  });
+
+  it("says the pull request's line before why it needs you, in the web row's order", () => {
+    const threadId = ThreadId.make("thread-pr");
+    const [row] = mobileFleetRows(
+      [
+        env(envA, [
+          delivery("ready", "2026-10-26T08:00:00.000Z", {
+            status: "pr_open",
+            proceeding: false,
+            pullRequest: { number: 7, url: "https://github.com/acme/alpha/pull/7", threadId },
+            pendingActions: {
+              items: [
+                {
+                  kind: "command",
+                  runClass: "factory",
+                  runtimeMode: "approval-required",
+                  threadId,
+                  projectId: projectA,
+                  requestId: "request-1",
+                  capability: "live",
+                },
+              ],
+              omitted: 0,
+              complete: true,
+            },
+          }),
+        ]),
+      ],
+      LABELS,
+    );
+    expect(row).toMatchObject({ line: "PR #7", forYou: true });
   });
 
   it("lists a running delivery whose thread asks for an approval first, saying so", () => {
@@ -100,7 +142,7 @@ describe("mobileFleetRows", () => {
       ],
       LABELS,
     );
-    expect(rows.map((row) => [row.key, row.needsYou])).toEqual([
+    expect(rows.map((row) => [row.key, row.line])).toEqual([
       [`${envA}:asking`, "Provider or session permission"],
       [`${envA}:plain`, undefined],
     ]);
@@ -148,10 +190,14 @@ describe("mobileFleetRows", () => {
       ],
       LABELS,
     );
-    expect(rows.map(({ key, needsYou, capacityNote }) => [key, !!needsYou, capacityNote])).toEqual([
-      ["env-a:blocked", true, undefined],
-      ["env-a:newer", false, undefined],
-      ["env-a:waiting", false, "Waiting for a project assistant slot"],
+    expect(rows.map(({ key, forYou }) => [key, forYou])).toEqual([
+      ["env-a:blocked", true],
+      ["env-a:newer", false],
+      ["env-a:waiting", false],
+    ]);
+    expect(rows.map(({ line }) => line).slice(1)).toEqual([
+      undefined,
+      "Waiting for a project assistant slot",
     ]);
   });
 
@@ -173,6 +219,8 @@ describe("mobileFleetRows", () => {
         ]),
       ],
       LABELS,
+      m,
+      Date.parse("2026-10-26T11:00:00.000Z"),
     );
     expect(rows.map((row) => row.key)).toEqual(["env-a:blocked", "env-a:running", "env-a:unknown"]);
     expect(rows[0]).toEqual({
@@ -180,10 +228,15 @@ describe("mobileFleetRows", () => {
       key: "env-a:blocked",
       project: "Foredeck",
       item: "item-blocked",
-      nextAction: "Blocked",
+      nextAction: undefined,
       status: "Blocked",
       stage: "Verify",
-      needsYou: "Verify failed twice with the same failure.",
+      stages: expect.arrayContaining([
+        expect.objectContaining({ label: "Verify", state: "failed" }),
+      ]),
+      elapsed: "blocked 3h",
+      line: "Verify failed twice with the same failure.",
+      forYou: true,
       nextStep:
         "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
       target: {
@@ -195,10 +248,55 @@ describe("mobileFleetRows", () => {
           itemId: "item-blocked",
         },
       },
+      fleet: expect.objectContaining({ key: "env-a:blocked", action: "resume" }),
     });
-    expect(rows[1]).toMatchObject({ status: "Running", stage: "Author", needsYou: undefined });
+    expect(rows[1]).toMatchObject({
+      status: "Running",
+      stage: "Author",
+      elapsed: "1h",
+      line: undefined,
+      forYou: false,
+    });
     // A status this build does not know stays listed: the delivery may still be running.
-    expect(rows[2]).toMatchObject({ status: "Unknown", stage: undefined, needsYou: undefined });
+    expect(rows[2]).toMatchObject({ status: "Unknown", stage: undefined, line: undefined });
+  });
+
+  it("names a delivery's stage with the same word as its Work row on web", () => {
+    const environments = [
+      env(envA, [
+        delivery("record", "2026-10-26T10:00:00.000Z", {
+          stage: { name: "record", kind: "command" },
+          stageRuns: [
+            {
+              stage: "author",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:00:00.000Z",
+            },
+            {
+              stage: "verify",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:05:00.000Z",
+            },
+            {
+              stage: "review",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:10:00.000Z",
+            },
+            { stage: "record", attempt: 1, outcome: null, startedAt: "2026-10-26T10:15:00.000Z" },
+          ],
+        }),
+      ]),
+    ];
+    const [row] = mobileFleetRows(environments, LABELS, m, Date.parse("2026-10-26T11:00:00.000Z"));
+    const web = factoryWorkRowStatus(factoryFleet(environments), {
+      environmentId: envA,
+      ref: { sourceId, itemId: WorkItemId.make("item-record") },
+    });
+    expect(row?.stage).toBe("Review");
+    expect(web).toEqual({ word: `Running · ${row?.stage}`, tone: "working" });
   });
 
   it("orders environments' rows as the shared fleet does and names each environment", () => {
@@ -223,12 +321,12 @@ describe("mobileFleetRows", () => {
       LABELS,
     );
     expect(
-      rows.map(({ key, project, status, stage, needsYou }) => ({
+      rows.map(({ key, project, status, stage, line }) => ({
         key,
         project,
         status,
         stage,
-        needsYou,
+        line,
       })),
     ).toEqual([
       {
@@ -237,7 +335,7 @@ describe("mobileFleetRows", () => {
         status: "Waiting for you",
         stage: "Plan approval",
         // The server sent no reason, so the shared fallback stands.
-        needsYou: "Factory is waiting for your decision.",
+        line: "Factory is waiting for your decision.",
       },
       {
         // Its pull request waits for the owner's review, so it lists with the owner's moves.
@@ -246,14 +344,14 @@ describe("mobileFleetRows", () => {
         project: "project-b · Server",
         status: "PR open",
         stage: "Pull request",
-        needsYou: undefined,
+        line: undefined,
       },
       {
         key: "env-a:a-running",
         project: "Foredeck · Laptop",
         status: "Running",
         stage: undefined,
-        needsYou: undefined,
+        line: undefined,
       },
     ]);
   });
@@ -289,6 +387,96 @@ describe("mobileFleetRowTarget", () => {
         itemId: "fd-7k3qa2",
       },
     });
+  });
+});
+
+describe("mobileFleetRowMenu", () => {
+  const ALL = { stop: true, cancel: true, reject: true, runOnModel: true };
+  const rowOf = (overrides: Partial<FactoryDelivery>) =>
+    mobileFleetRows(
+      [env(envA, [delivery("one", "2026-12-12T08:00:00.000Z", overrides)])],
+      LABELS,
+    )[0]!.fleet;
+
+  it("offers a running delivery's Stop and Cancel around Open item, as web's menu orders them", () => {
+    expect(mobileFleetRowMenu(rowOf({}), ALL)).toEqual(["stop", "openItem", "cancel"]);
+  });
+
+  it("offers a blocked delivery no Stop, its Resume being the row's button", () => {
+    expect(mobileFleetRowMenu(rowOf({ status: "blocked" }), ALL)).toEqual(["openItem", "cancel"]);
+  });
+
+  it("offers Run on another model while its stage waits for a usage limit, and only then", () => {
+    const limitWait = { resetAt: "2026-12-12T10:00:00.000Z", instanceId: "claude", model: "m1" };
+    expect(mobileFleetRowMenu(rowOf({ limitWait }), ALL)).toEqual([
+      "stop",
+      "runOnModel",
+      "openItem",
+      "cancel",
+    ]);
+    expect(mobileFleetRowMenu(rowOf({ limitWait }), { ...ALL, runOnModel: false })).toEqual([
+      "stop",
+      "openItem",
+      "cancel",
+    ]);
+  });
+
+  it("adds the pull request and author thread once they exist", () => {
+    const row = rowOf({
+      pullRequest: { number: 7, url: "https://github.com/a/b/pull/7" },
+      threads: { author: ThreadId.make("thread-author") },
+    });
+    expect(mobileFleetRowMenu(row, ALL)).toEqual([
+      "stop",
+      "openPullRequest",
+      "openThread",
+      "openItem",
+      "cancel",
+    ]);
+  });
+
+  it("leaves out what this device may not do", () => {
+    expect(
+      mobileFleetRowMenu(rowOf({}), {
+        stop: false,
+        cancel: false,
+        reject: true,
+        runOnModel: false,
+      }),
+    ).toEqual(["openItem"]);
+  });
+
+  it("leaves Cancel to Reject for a plan waiting at its gate, as the item's panel does", () => {
+    const waiting = rowOf({ status: "waiting" });
+    expect(mobileFleetRowMenu(waiting, ALL)).toEqual(["openItem"]);
+    expect(mobileFleetRowMenu(waiting, { ...ALL, reject: false })).toEqual(["openItem", "cancel"]);
+  });
+
+  it("offers a delivery this build cannot read nothing but its links", () => {
+    expect(mobileFleetRowMenu(rowOf({ status: "unknown" }), ALL)).toEqual(["openItem"]);
+  });
+});
+
+describe("mobileFleetCancelTarget", () => {
+  const rowOf = (overrides: Partial<FactoryDelivery>) =>
+    mobileFleetRows(
+      [env(envA, [delivery("one", "2026-12-12T08:00:00.000Z", overrides)])],
+      LABELS,
+    )[0]!.fleet;
+  const openedFor = { deliveryId: FactoryDeliveryId.make("one"), family: "single" as const };
+
+  it("cancels the delivery the confirmation opened for while it still can be", () => {
+    expect(mobileFleetCancelTarget(rowOf({}), openedFor)).toBe("one");
+  });
+
+  it("cancels nothing once the row shows another delivery, another family, or no Cancel", () => {
+    expect(
+      mobileFleetCancelTarget(rowOf({}), { ...openedFor, deliveryId: FactoryDeliveryId.make("x") }),
+    ).toBeNull();
+    expect(
+      mobileFleetCancelTarget(rowOf({ childIds: [FactoryDeliveryId.make("child")] }), openedFor),
+    ).toBeNull();
+    expect(mobileFleetCancelTarget(rowOf({ status: "unknown" }), openedFor)).toBeNull();
   });
 });
 

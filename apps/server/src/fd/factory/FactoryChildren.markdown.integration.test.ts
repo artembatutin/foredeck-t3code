@@ -196,7 +196,8 @@ const failingDependencies = () => {
   };
 };
 
-const lookupFailed = "Factory could not create the child items (FactoryChildLookupError).";
+const lookupFailed = (deliveryId: string) =>
+  `Factory could not create the child items. Factory could not read every item of the parent's Work source, so it cannot tell whether task export-header of delivery ${deliveryId} has a child item.`;
 
 /** A task quoting a merge conflict, which Markdown would read as one if written as it is. */
 const conflicted: FactoryPlanTask = {
@@ -342,7 +343,7 @@ describe("approving a parent's plan in a Markdown source", () => {
           const unread = yield* stateOf(deliveryId);
           assert.strictEqual(
             unread.block?.reason === "effect_failed" && unread.block.detail,
-            lookupFailed,
+            lookupFailed(deliveryId),
           );
           assert.deepStrictEqual(yield* childItemIds(deliveryId), [first, null, null]);
           assert.strictEqual(yield* taskFileCount(world), 3);

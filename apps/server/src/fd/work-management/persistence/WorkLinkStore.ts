@@ -113,6 +113,10 @@ export class WorkLinkStore extends Context.Service<
       itemId: WorkItemId,
       options?: { readonly includeSettled?: boolean },
     ) => Effect.Effect<ReadonlyArray<StoredWorkLink>, WorkStoreError>;
+    /** The items of a source any link names, settled ones too: those a thread or delivery worked on. */
+    readonly listLinkedItems: (
+      sourceId: WorkSourceId,
+    ) => Effect.Effect<ReadonlyArray<WorkItemId>, WorkStoreError>;
     /** Links of every source in the project, live or disconnected. */
     readonly listByProject: (
       projectId: ProjectId,
@@ -289,6 +293,14 @@ const make = Effect.gen(function* () {
     `,
   });
 
+  const selectLinkedItems = SqlSchema.findAll({
+    Request: WorkSourceId,
+    Result: Schema.Struct({ itemId: WorkItemId }),
+    execute: (sourceId) => sql`
+      SELECT DISTINCT item_id AS "itemId" FROM fd_work_thread_links WHERE source_id = ${sourceId}
+    `,
+  });
+
   const deleteBySourceId = SqlSchema.findAll({
     Request: WorkSourceId,
     Result: DeletedRows,
@@ -427,6 +439,12 @@ const make = Effect.gen(function* () {
     ),
     listByItem: Effect.fn("WorkLinkStore.listByItem")((sourceId, itemId, options) =>
       list("listByItem", { sourceId, itemId, includeSettled: options?.includeSettled }),
+    ),
+    listLinkedItems: Effect.fn("WorkLinkStore.listLinkedItems")((sourceId) =>
+      selectLinkedItems(sourceId).pipe(
+        Effect.map((rows) => rows.map((row) => row.itemId)),
+        Effect.catchTags(storageFailure("listLinkedItems")),
+      ),
     ),
     listByProject: Effect.fn("WorkLinkStore.listByProject")((projectId) =>
       list("listByProject", { projectId }),

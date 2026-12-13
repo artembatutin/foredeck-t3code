@@ -1,5 +1,6 @@
 export {
   WorkRouteView,
+  newWorkItemSearch,
   validateWorkSearch,
   type WorkRowSignal,
   type WorkSearch,
@@ -7,13 +8,15 @@ export {
 export type { CreateWorkItemAction } from "./CreateWorkItemDialog";
 export { WorkSourcesSettings } from "./WorkSourcesSettings";
 export { LinkedWorkSection } from "./LinkedWorkSection";
-export { ThreadWorkBadge } from "./ThreadWorkBadge";
+export { ThreadWorkBadge, useThreadWorkLinked } from "./ThreadWorkBadge";
 export { LinkWorkItemDialogHost } from "./LinkWorkItemDialog";
 export { ThreadProposalCard } from "./ThreadProposalCard";
 /** A proposed item beside its thread, in the right panel's proposal tab. */
 export { ProposalItemPanel, proposalItemTabTitle } from "./ProposalItemPanel";
 export { WorkSidebarItem } from "./WorkSidebarItem";
 export { workPaletteActions } from "./commands";
+/** The palette's Work items group: items of Work's projects matching the typed key or title. */
+export { useWorkPaletteItems } from "./paletteItems";
 export { type ProjectSettingsSection, useOpenProjectSettings } from "./projectSettingsLink";
 
 /** Settings openers land on the open thread's project when it has one. */
@@ -23,8 +26,12 @@ export { settingsNavigationFor } from "./settingsProjectScope";
 export { useReadableWorkEnvironments, useWorkReadable, workEnvironment } from "./state";
 
 /** How Work draws an item's source and names its priority, for features listing Work items. */
-export { WorkSourceGlyph } from "./shared";
-export { PRIORITY_LABELS } from "./WorkItemFields";
+export { WorkPriorityMark, WorkSourceGlyph } from "./shared";
+export { workPriorityLabel } from "./WorkItemFields";
+
+/** A label removal that offers Undo in Work's toasts, for features taking a label off an item. */
+export { removeWorkLabel } from "./removeWorkLabel";
+export { useWorkToasts } from "./useWorkToasts";
 
 /** Work's guarded writes and whether this session may send one, for features acting on an item. */
 export { useWorkWritable, workCommands } from "./state";

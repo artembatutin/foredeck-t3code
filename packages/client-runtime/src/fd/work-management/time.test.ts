@@ -6,6 +6,7 @@ import {
   workDurationLabel,
   workLocalDay,
   workTimeFigure,
+  workTimeOverEstimate,
   workTimeProgress,
   workTimeStartedAt,
 } from "./time.ts";
@@ -23,21 +24,35 @@ const time = (overrides: Partial<WorkTimeTracking>): WorkTimeTracking => ({
 });
 
 describe("workTimeProgress", () => {
-  it("measures what was spent against what was spent and what is left", () => {
-    expect(workTimeProgress(time({ timeSpentSeconds: 3 * 3600, remainingSeconds: 5 * 3600 }))).toBe(
-      3 / 8,
-    );
+  it("measures what was logged against the original estimate, whatever is left", () => {
+    const logged = { timeSpentSeconds: 3600, originalEstimateSeconds: 4 * 3600 };
+    expect(workTimeProgress(time(logged))).toBe(0.25);
+    expect(workTimeProgress(time({ ...logged, remainingSeconds: 2 * 3600 }))).toBe(0.25);
+    expect(workTimeProgress(time({ ...logged, remainingSeconds: 0 }))).toBe(0.25);
   });
 
-  it("measures against the estimate when nothing tells what is left, and fills when over", () => {
+  it("fills when what was logged passes the estimate", () => {
     expect(
-      workTimeProgress(time({ timeSpentSeconds: 3600, originalEstimateSeconds: 4 * 3600 })),
-    ).toBe(0.25);
-    expect(workTimeProgress(time({ timeSpentSeconds: 3600, remainingSeconds: 0 }))).toBe(1);
+      workTimeProgress(time({ timeSpentSeconds: 5 * 3600, originalEstimateSeconds: 4 * 3600 })),
+    ).toBe(1);
   });
 
-  it("shows no bar for an item with no time at all", () => {
+  it("shows no bar without an original estimate", () => {
     expect(workTimeProgress(time({}))).toBeNull();
+    expect(workTimeProgress(time({ timeSpentSeconds: 3600 }))).toBeNull();
+    expect(workTimeProgress(time({ timeSpentSeconds: 3600, remainingSeconds: 3600 }))).toBeNull();
+    expect(
+      workTimeProgress(time({ timeSpentSeconds: 3600, originalEstimateSeconds: 0 })),
+    ).toBeNull();
+  });
+});
+
+describe("workTimeOverEstimate", () => {
+  it("holds only once what was logged exceeds the original estimate", () => {
+    const estimate = { originalEstimateSeconds: 4 * 3600 };
+    expect(workTimeOverEstimate(time({ ...estimate, timeSpentSeconds: 5 * 3600 }))).toBe(true);
+    expect(workTimeOverEstimate(time({ ...estimate, timeSpentSeconds: 4 * 3600 }))).toBe(false);
+    expect(workTimeOverEstimate(time({ timeSpentSeconds: 5 * 3600 }))).toBe(false);
   });
 });
 

@@ -111,6 +111,8 @@ describe("workManagementSupport", () => {
         "items.time",
         "items.filters",
         "versions.release",
+        "sources.types",
+        "sources.board-columns",
       ]),
     );
     expect(support?.closeOnMergeKinds).toEqual(new Set(["markdown", "github", "jira", "sentry"]));

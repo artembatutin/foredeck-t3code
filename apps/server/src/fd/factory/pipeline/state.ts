@@ -144,6 +144,11 @@ export type FactoryEffectRequest =
       readonly round: number;
     }
   /**
+   * A conflict round on the thread the pull request is linked to: bring the base branch, as
+   * fetched when the turn is sent, into the delivery branch and resolve its conflicts.
+   */
+  | { readonly type: "send_conflict_turn"; readonly threadId: ThreadId }
+  /**
    * The record gate: approve the delivery's task for the worktree's commit, which must be the one
    * its last receipt verified and its last accepted review judged, on a clean tree.
    */
@@ -158,6 +163,12 @@ export type FactoryEffectRequest =
    * task was approved for.
    */
   | { readonly type: "merge_pr" }
+  /**
+   * The base moved since the delivery's approved commit was verified: merge its tip `base`, as
+   * fetched from `branch`, into the delivery branch in its worktree with a merge commit, never
+   * rewriting it, and report the new HEAD.
+   */
+  | { readonly type: "refresh_base"; readonly base: string; readonly branch: string }
   /**
    * Follow-through after the delivery's pull request merged: set its Work item done, after every
    * child item for a parent, and remove its worktree when it is clean, keeping the branch.
@@ -198,7 +209,8 @@ export type FactoryTurnEffect = Extract<
       | "send_replan_turn"
       | "send_review_retry_turn"
       | "send_repair_turn"
-      | "send_review_follow_up_turn";
+      | "send_review_follow_up_turn"
+      | "send_conflict_turn";
   }
 >;
 
@@ -208,7 +220,37 @@ export const isTurnEffect = (effect: FactoryEffect): effect is FactoryTurnEffect
   effect.type === "send_replan_turn" ||
   effect.type === "send_review_retry_turn" ||
   effect.type === "send_repair_turn" ||
-  effect.type === "send_review_follow_up_turn";
+  effect.type === "send_review_follow_up_turn" ||
+  effect.type === "send_conflict_turn";
+
+/**
+ * Whether an effect changes nothing outside Factory and so may simply run again when a restart
+ * lost its job. Every other effect launches, sends, records or publishes something a second run
+ * could duplicate, so a lost one blocks for the owner.
+ */
+const REPEATABLE: Readonly<Record<FactoryEffect["type"], boolean>> = {
+  check_settle: true,
+  run_command: true,
+  read_fallback_plan: true,
+  read_fallback_review: true,
+  launch_thread: false,
+  send_fix_commit_turn: false,
+  send_plan_retry_turn: false,
+  send_replan_turn: false,
+  send_review_retry_turn: false,
+  send_repair_turn: false,
+  send_review_follow_up_turn: false,
+  send_conflict_turn: false,
+  record_approval: false,
+  open_pr: false,
+  merge_pr: false,
+  refresh_base: false,
+  close_out: false,
+  create_children: false,
+  start_child: false,
+};
+
+export const isRepeatableEffect = (effect: FactoryEffect) => REPEATABLE[effect.type];
 
 /**
  * What the delivery waits for: the worker's result for one issued effect, the end of one run, or,
@@ -306,6 +348,28 @@ export type FactoryPlanJudgment =
   | { readonly type: "accepted"; readonly plan: Omit<FactoryAcceptedPlan, "round"> }
   | { readonly type: "invalid"; readonly problems: ReadonlyArray<string> };
 
+/**
+ * An author's report that its item is already done on the base branch, with no change of its own:
+ * where the work is and the tests that show it. Verify and review judge it on the untouched branch.
+ */
+export interface FactoryDoneReport {
+  /** Commits on the base branch that do the work. */
+  readonly commits: ReadonlyArray<string>;
+  /** Repository-relative files that hold the work. */
+  readonly files: ReadonlyArray<string>;
+  /** Repository-relative test files that show it. */
+  readonly tests: ReadonlyArray<string>;
+  /** Where the work is, in a sentence or two. */
+  readonly summary: string;
+}
+
+/** The report the author's run made; only that run's end acts on it. */
+export interface FactoryDoneClaim {
+  readonly threadId: ThreadId;
+  readonly runId: RunId;
+  readonly report: FactoryDoneReport;
+}
+
 /** A commit and its tree. */
 export interface FactoryCommit {
   readonly headSha: string;
@@ -395,6 +459,17 @@ export interface FactoryFollowThrough {
    * so it blocks where it would wait on its pull request, and only a resume starts a watch again.
    */
   readonly watchEnded: boolean;
+  /** The rounds it adopted since it started or was last resumed; absent counts none. */
+  readonly rounds?: number;
+  /** Of `runs`, the feedback carrying a comment a person left, which the limit never refuses. */
+  readonly fromPeople?: ReadonlyArray<RunId>;
+  /** What the latest feedback reported, as core summarized it (`checks failed`). */
+  readonly latestReport?: string | null;
+  /**
+   * Of `runs`, the feedback the follow-through limit refused: no round answers it, and the worker
+   * stops what it runs on the followed thread.
+   */
+  readonly refused?: ReadonlyArray<RunId>;
 }
 
 /**
@@ -586,10 +661,16 @@ export type FactoryEvent =
     }
   /**
    * A `send_fix_commit_turn`, `send_plan_retry_turn`, `send_replan_turn`,
-   * `send_review_retry_turn`, `send_repair_turn` or `send_review_follow_up_turn` result: the run
-   * that turn started on the effect's thread.
+   * `send_review_retry_turn`, `send_repair_turn`, `send_review_follow_up_turn` or
+   * `send_conflict_turn` result: the run that turn started on the effect's thread. A conflict
+   * turn's `baseline` is the base tip it asked the thread to merge, the task's baseline from then.
    */
-  | { readonly type: "turn.started"; readonly effectId: number; readonly runId: RunId }
+  | {
+      readonly type: "turn.started";
+      readonly effectId: number;
+      readonly runId: RunId;
+      readonly baseline?: string;
+    }
   | {
       readonly type: "run.finished";
       readonly threadId: ThreadId;
@@ -597,6 +678,17 @@ export type FactoryEvent =
       readonly status: FactoryTerminalRunStatus;
     }
   | { readonly type: "thread.deleted"; readonly threadId: ThreadId }
+  /**
+   * The run failed on its provider's usage limit, which resets at `limit.resetAt`: core's recovery
+   * continues it then. A delivery awaiting it waits instead of blocking, and one blocked on its
+   * failure before Factory knew the limit waits again.
+   */
+  | {
+      readonly type: "run.limited";
+      readonly threadId: ThreadId;
+      readonly runId: RunId;
+      readonly limit: FactoryUsageLimit;
+    }
   /**
    * Core's restart continuation `runId` carries on the run `continues` on the same thread, which
    * a shutdown cut: a delivery running its stages and awaiting `continues` awaits it instead.
@@ -651,6 +743,16 @@ export type FactoryEvent =
       readonly threadId: ThreadId;
       readonly runId: RunId;
       readonly judgment: FactoryReviewJudgment;
+    }
+  /**
+   * A single item's author's `factory_submit_done` call, taken while its run is going: the item is
+   * already done, with nothing for it to change.
+   */
+  | {
+      readonly type: "done.reported";
+      readonly threadId: ThreadId;
+      readonly runId: RunId;
+      readonly report: FactoryDoneReport;
     }
   /** A `read_fallback_review` result. */
   | {
@@ -717,6 +819,13 @@ export type FactoryEvent =
   | {
       readonly type: "pr.feedback";
       readonly kind: FactoryWakeKind;
+      /**
+       * Whether it carries a comment a person left, which a round answers past the follow-through
+       * limit; absent counts as checks' or bots'.
+       */
+      readonly fromPerson?: boolean;
+      /** What core summarized it reports of the pull request (`checks failed`); null when none. */
+      readonly report?: string | null;
       readonly threadId: ThreadId;
       readonly runId: RunId;
       readonly number: number;
@@ -739,6 +848,29 @@ export type FactoryEvent =
    * merge in, as a merge queue does, for the watch to report.
    */
   | { readonly type: "pr.merge_requested"; readonly effectId: number; readonly merged: boolean }
+  /**
+   * A `merge_pr` result: the host refused the merge because the branch conflicts with its base,
+   * or reported it as not mergeable, so Factory did not ask. `files` are the conflicted paths, as
+   * far as Factory could read them.
+   */
+  | {
+      readonly type: "pr.merge_conflicted";
+      readonly effectId: number;
+      readonly files: ReadonlyArray<string>;
+    }
+  /**
+   * A `merge_pr` result for a delivery with a verify command: its base `branch` moved to `base`,
+   * which its approved commit does not hold and which merges into it cleanly, so Factory asked the
+   * host for nothing; it brings the base in and verifies again first.
+   */
+  | {
+      readonly type: "pr.base_moved";
+      readonly effectId: number;
+      readonly base: string;
+      readonly branch: string;
+    }
+  /** A `refresh_base` result: the base is merged in, and `headSha` is the merge commit. */
+  | { readonly type: "base.refreshed"; readonly effectId: number; readonly headSha: string }
   /** A `close_out` result: the items are done and the worktree is removed, or kept. */
   | { readonly type: "closed_out"; readonly effectId: number }
   /** A merged parent's close-out finished: its approved child is done with it. */
@@ -818,8 +950,15 @@ export interface FactoryHostRefusal {
 /** The events the reactor observes on a thread; they name the thread, not the delivery. */
 export type FactoryThreadEvent = Extract<
   FactoryEvent,
-  { readonly type: "run.finished" | "run.continued" | "thread.deleted" }
+  { readonly type: "run.finished" | "run.continued" | "run.limited" | "thread.deleted" }
 >;
+
+/** A run's usage limit: when it resets, and the provider instance and model that hit it. */
+export interface FactoryUsageLimit {
+  readonly resetAt: string;
+  readonly instanceId: string;
+  readonly model: string;
+}
 
 export type FactoryBlock =
   /** The awaited run ended without completing. */
@@ -852,6 +991,11 @@ export type FactoryBlock =
    * integrate review blocks its branch, which has none; its full text is in its evidence.
    */
   | { readonly reason: "review_changes_required"; readonly summary: FactoryReviewSummary }
+  /**
+   * A review refused the author's report that the item is already done for the second time; the
+   * summary is that review's.
+   */
+  | { readonly reason: "done_refused"; readonly summary: FactoryReviewSummary }
   /** A review was submitted after HEAD moved from the verified receipt or the tree got dirty. */
   | { readonly reason: "code_changed"; readonly changes: ReadonlyArray<FactoryReceiptRefusal> }
   /**
@@ -863,6 +1007,15 @@ export type FactoryBlock =
   | { readonly reason: "plan_empty"; readonly note: string | null }
   /** Core's watch of the open pull request ended, so its feedback no longer reaches Factory. */
   | { readonly reason: "watch_ended" }
+  /**
+   * Feedback from checks or bots came after the delivery ran `rounds` follow-through rounds, its
+   * limit; `report` is what the latest reported. A person's comment still starts a round.
+   */
+  | {
+      readonly reason: "follow_through_exhausted";
+      readonly rounds: number;
+      readonly report: string | null;
+    }
   /**
    * A reviewed delivery spent a count its owner approved, across every stop, resume and restart:
    * `problems` are a fix-commit turn's settle problems; a round's failure is its last receipt or
@@ -877,6 +1030,11 @@ export type FactoryBlock =
     }
   /** See the `reviewed.refused` event; `detail` is fixed text. */
   | { readonly reason: "reviewed_refused"; readonly detail: string }
+  /**
+   * The pull request's branch conflicts with its base, and the follow-through rounds that resolve
+   * conflicts are spent; `files` are the conflicted paths Factory could read.
+   */
+  | { readonly reason: "merge_conflict"; readonly files: ReadonlyArray<string> }
   /** At record, the worktree no longer held the verified, reviewed commit on a clean tree. */
   | {
       readonly reason: "record_mismatch";
@@ -889,7 +1047,29 @@ export type FactoryBlock =
 export interface FactoryRoundLimits {
   readonly maxFixRounds: number;
   readonly maxReviewRounds: number;
+  /**
+   * The follow-through rounds that checks' and bots' feedback may start on the open pull request
+   * before it blocks; `FOLLOW_THROUGH_ROUNDS` when absent, as for a reviewed delivery.
+   */
+  readonly maxFollowThroughRounds?: number;
 }
+
+/** The follow-through rounds a delivery stored or reviewed without its own limit may run. */
+export const FOLLOW_THROUGH_ROUNDS = 3;
+
+/** How a host words a merge it refuses because the branch conflicts with its base. */
+export const MERGE_CONFLICT_TEXT = /merge conflict|not mergeable/i;
+
+/**
+ * Whether the delivery blocked on a merge its branch's conflicts refused: its conflict rounds
+ * spent, or a merge refused for conflicts before Factory ran conflict rounds, which a resume
+ * answers with one rather than the same refusal.
+ */
+export const blockedOnConflict = ({ block }: FactoryDeliveryState) =>
+  block?.reason === "merge_conflict" ||
+  (block?.reason === "effect_failed" &&
+    block.effect.type === "merge_pr" &&
+    MERGE_CONFLICT_TEXT.test(block.detail));
 
 /** A count a review approves for a delivery as a whole. */
 export type FactoryReviewedAllowance = "fix" | "review" | "fix_commit";
@@ -1011,6 +1191,11 @@ export interface FactoryDeliveryState {
   readonly pipeline?: FactoryPipelineSettings;
   /** Which of `reviewPasses` the current review round runs, from 0; absent means 0. */
   readonly reviewPass?: number;
+  /**
+   * The review round whose reviewer run ended without a review and was launched once more; a
+   * second such end in that round blocks. Absent until a round's run is relaunched.
+   */
+  readonly reviewRelaunched?: number;
   /** A parent's current (or last) plan round, from 1; 0 before planning, and for a single item. */
   readonly planRound: number;
   /**
@@ -1060,6 +1245,25 @@ export interface FactoryDeliveryState {
    * cancelled. Absent from rows stored before admission existed.
    */
   readonly admissionWait?: { readonly effectId: number };
+  /**
+   * Set while the awaited run failed on its usage limit, until core's recovery or the owner's
+   * choice of another model continues it (see `waitsOnLimit`). Absent from older rows.
+   */
+  readonly limitWait?: FactoryUsageLimit & { readonly runId: RunId };
+  /**
+   * Set while a `refresh` round brings the base tip `base` of `branch` into an approved commit and
+   * verifies it, until the merge commit is approved or the round fails. The review passed the
+   * delivery's own change, so record approves that merge commit without a new review.
+   */
+  readonly refresh?: { readonly base: string; readonly branch: string };
+  /**
+   * Set while the author's report that the item is already done stands: from the run that made it
+   * until a repair turn. Its verify and review judge the untouched branch, and a passing review
+   * ends the delivery done without a pull request.
+   */
+  readonly doneClaim?: FactoryDoneClaim;
+  /** Reviews that refused such a report since the delivery started or last resumed. */
+  readonly doneRefusals?: number;
   /** Set while the delivery is blocked. */
   readonly block: FactoryBlock | null;
   /**
@@ -1077,6 +1281,14 @@ export interface FactoryDeliveryState {
  */
 export const runsStages = (delivery: FactoryDeliveryState) =>
   delivery.status === "running" || delivery.status === "stopping";
+
+/** The usage limit the delivery waits on, while its awaited run is the one that hit it. */
+export const waitsOnLimit = (delivery: FactoryDeliveryState) =>
+  runsStages(delivery) &&
+  delivery.awaiting?.type === "run" &&
+  delivery.limitWait?.runId === delivery.awaiting.runId
+    ? delivery.limitWait
+    : undefined;
 
 /**
  * Whether the server moves the delivery on by itself: running stages, approved, opening its pull

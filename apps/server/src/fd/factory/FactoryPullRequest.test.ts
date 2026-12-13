@@ -11,11 +11,16 @@ import {
   type OrchestrationV2ThreadShell,
   ProjectId,
   type PullRequestDetail,
+  PullRequestOperationError,
   PullRequestUnavailableError,
   RunId,
+  SourceControlProviderError,
+  SourceControlProviderKind,
   ThreadId,
 } from "@t3tools/contracts";
 import { FactoryDeliveryId, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
+import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
 import {
   type WorkItemDetail,
   WorkItemId,
@@ -29,7 +34,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type { ChildProcess } from "effect/process";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import { explicitBare } from "./testkit/gitCommand.ts";
 
 import * as ServerConfig from "../../config.ts";
@@ -662,6 +669,50 @@ describe("the PR stage", () => {
     ),
   );
 
+  const createdUnnumbered = stackedResult({
+    status: "created",
+    baseBranch: "main",
+    headBranch: branch,
+    title: "t",
+  });
+  let createAnswers = 0;
+
+  it.effect("opens with the pull request found when the host created it without its number", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        world.respond = () =>
+          Effect.succeed(
+            world.calls.length === 1
+              ? createdUnnumbered
+              : stackedResult({
+                  status: "opened_existing",
+                  url: prUrl,
+                  number: 7,
+                  baseBranch: "main",
+                  headBranch: branch,
+                  title: "feat: fd-aaaaaa Add the export button",
+                }),
+          );
+        const { deliveryId } = yield* reviewAccepted(world);
+
+        yield* runEnds(deliveryId, reviewer, reviewRun);
+
+        const state = yield* stateOf(deliveryId);
+        assert.strictEqual(state.status, "pr_open");
+        assert.isNull(state.block);
+        assert.deepStrictEqual(state.pullRequest, { number: 7, url: prUrl, headBranch: branch });
+        assert.deepStrictEqual(
+          world.calls.map((call) => call.action),
+          ["create_pr", "create_pr"],
+        );
+        assert.deepStrictEqual(
+          world.dispatched.map((command) => command.type),
+          ["thread.pull-request.link", "thread.pull-request.watch"],
+        );
+      }),
+    ),
+  );
+
   it.effect.each([
     {
       name: "the stacked action fails",
@@ -673,19 +724,44 @@ describe("the PR stage", () => {
             detail: "remote: Permission to acme/alpha.git denied to ada (token ghp_secret).",
           }),
         ),
-      tag: "GitManagerError",
+      detail: () =>
+        "Factory hit an unexpected error while trying to open the pull request: Git manager failed in runPrStep: remote: Permission to acme/alpha.git denied to ada (token [redacted]).",
+      calls: 1,
     },
     {
-      name: "the action reports a pull request without its number and URL",
-      respond: () =>
-        Effect.succeed(
-          stackedResult({ status: "created", baseBranch: "main", headBranch: branch, title: "t" }),
-        ),
-      tag: "FactoryPullRequestNotOpenedError",
+      name: "the action twice reports a pull request without its number and URL",
+      respond: () => Effect.succeed(createdUnnumbered),
+      detail: (deliveryId: string) =>
+        `Factory could not open the pull request. The pull request step for delivery ${deliveryId} ended created without a number and URL.`,
+      calls: 2,
     },
-  ] as const)("blocks with a fixed detail when $name", (testCase) =>
+    {
+      name: "the action reports a created pull request, then fails to find it",
+      respond: (input: GitRunStackedActionInput) =>
+        input.action === "create_pr" && createAnswers++ === 0
+          ? Effect.succeed(createdUnnumbered)
+          : Effect.fail(
+              new GitManagerError({
+                operation: "runPrStep",
+                cwd: "/worktrees/item",
+                detail: "lookup failed",
+              }),
+            ),
+      detail: (deliveryId: string) =>
+        `Factory could not open the pull request. The pull request step for delivery ${deliveryId} ended created without a number and URL.`,
+      calls: 2,
+    },
+    {
+      name: "the action skips the pull request",
+      respond: () => Effect.succeed(stackedResult({ status: "skipped_not_requested" })),
+      detail: (deliveryId: string) =>
+        `Factory could not open the pull request. The pull request step for delivery ${deliveryId} ended skipped_not_requested without a number and URL.`,
+      calls: 1,
+    },
+  ] as const)("blocks with a sentence naming the cause when $name", (testCase) =>
     withWorld((world) =>
       Effect.gen(function* () {
+        createAnswers = 0;
         world.respond = testCase.respond;
         const { deliveryId } = yield* reviewAccepted(world);
 
@@ -697,13 +773,12 @@ describe("the PR stage", () => {
         assert.deepStrictEqual(state.block, {
           reason: "effect_failed",
           effect: { id: 6, type: "open_pr" },
-          detail: `Factory could not open the pull request (${testCase.tag}).`,
+          detail: testCase.detail(deliveryId),
         });
-        // No command output reaches the stored state.
+        // No credential reaches the stored state.
         assert.notInclude(JSON.stringify(state), "ghp_secret");
-        assert.notInclude(JSON.stringify(state), "Permission");
         assert.isNull(state.pullRequest);
-        assert.strictEqual(world.calls.length, 1);
+        assert.strictEqual(world.calls.length, testCase.calls);
         assert.deepStrictEqual(world.dispatched, []);
         assert.deepStrictEqual((yield* attemptsOf(deliveryId)).slice(-1), [
           { stage: "pr", outcome: "blocked" },
@@ -711,6 +786,147 @@ describe("the PR stage", () => {
       }),
     ),
   );
+
+  describe("a host that answers create_pr with an error", () => {
+    /** GitHub's provider error for `createChangeRequest`, its client's error under its own. */
+    const hostError = (cause: unknown) =>
+      new SourceControlProviderError({
+        provider: SourceControlProviderKind.make("github"),
+        operation: "createChangeRequest",
+        cwd: "/worktrees/item",
+        detail: "GitHub returned HTTP 500.",
+        cause: { _tag: "GitHubFailure", detail: "GitHub returned HTTP 500.", cause },
+      });
+    const answered = (status: number) =>
+      hostError(
+        new GitHubRequestPolicy.GitHubApiResponseError({
+          host: "github.com",
+          operation: "createChangeRequest",
+          status,
+          githubErrors: ["token ghp_secret leaked in the body"],
+        }),
+      );
+
+    /** Answers each create_pr with the next of `answers`, then `created`, and signals each failure. */
+    const answering = (
+      world: World,
+      failed: Queue.Queue<number>,
+      answers: ReadonlyArray<SourceControlProviderError>,
+    ) => {
+      world.respond = (input) => {
+        if (input.action !== "create_pr") return Effect.succeed(created);
+        const answer = answers[world.calls.length - 1];
+        return answer === undefined
+          ? Effect.succeed(created)
+          : Queue.offer(failed, world.calls.length).pipe(Effect.andThen(Effect.fail(answer)));
+      };
+    };
+
+    /** The next failed attempt's number, or "ended" when the delivery stopped trying first. */
+    const nextFailure = (failed: Queue.Queue<number>, ended: Fiber.Fiber<unknown, unknown>) =>
+      Effect.raceFirst(Queue.take(failed), Fiber.await(ended).pipe(Effect.as("ended" as const)));
+
+    it.effect("tries again after a server error, then records the pull request", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const failed = yield* Queue.unbounded<number>();
+          answering(world, failed, [answered(500), answered(500)]);
+          const { deliveryId } = yield* reviewAccepted(world);
+
+          const ended = yield* Effect.forkChild(runEnds(deliveryId, reviewer, reviewRun));
+          assert.strictEqual(yield* nextFailure(failed, ended), 1);
+          yield* TestClock.adjust("4 seconds");
+          assert.strictEqual(world.calls.length, 1);
+          yield* TestClock.adjust("1 second");
+          assert.strictEqual(yield* nextFailure(failed, ended), 2);
+          yield* TestClock.adjust("20 seconds");
+          yield* Fiber.join(ended);
+
+          assert.strictEqual(world.calls.length, 3);
+          assert.isTrue(world.calls.every(({ action }) => action === "create_pr"));
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.status, "pr_open");
+          assert.isNull(state.block);
+          assert.deepStrictEqual(state.pullRequest, { number: 7, url: prUrl, headBranch: branch });
+          assert.deepStrictEqual((yield* attemptsOf(deliveryId)).slice(-1), [
+            { stage: "pr", outcome: "passed" },
+          ]);
+        }),
+      ),
+    );
+
+    it.effect("blocks naming the host and status after four server errors", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const failed = yield* Queue.unbounded<number>();
+          answering(world, failed, [answered(500), answered(500), answered(500), answered(500)]);
+          const { deliveryId } = yield* reviewAccepted(world);
+
+          const ended = yield* Effect.forkChild(runEnds(deliveryId, reviewer, reviewRun));
+          for (const [index, delay] of (
+            ["5 seconds", "20 seconds", "60 seconds"] as const
+          ).entries()) {
+            assert.strictEqual(yield* nextFailure(failed, ended), index + 1);
+            yield* TestClock.adjust(delay);
+          }
+          assert.strictEqual(yield* nextFailure(failed, ended), 4);
+          yield* Fiber.join(ended);
+
+          assert.strictEqual(world.calls.length, 4);
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.status, "blocked");
+          assert.deepStrictEqual(state.block, {
+            reason: "effect_failed",
+            effect: { id: 6, type: "open_pr" },
+            detail:
+              "Factory could not open the pull request. GitHub answered HTTP 500 four times; resume to try again.",
+          });
+          assert.notInclude(JSON.stringify(state), "ghp_secret");
+          assert.isNull(state.pullRequest);
+        }),
+      ),
+    );
+
+    it.effect.each([
+      {
+        name: "a 422",
+        error: answered(422),
+        detail:
+          "Factory could not open the pull request: GitHub refused the request with HTTP 422: token [redacted] leaked in the body. Fix what it names, then Resume.",
+      },
+      {
+        name: "a missing sign-in",
+        error: hostError(
+          new GitHubRequestPolicy.GitHubApiAuthenticationError({
+            host: "github.com",
+            operation: "createChangeRequest",
+          }),
+        ),
+        detail:
+          "Factory could not open the pull request: GitHub refused the request: GitHub refused the credential for github.com. Run `gh auth login --hostname github.com` and retry. Check that the remote is a repository on a host that pull requests can be opened on, such as GitHub, and that this environment is signed in to it under Settings → Source control.",
+      },
+    ])("blocks after one attempt on $name, saying what the host answered", ({ error, detail }) =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const failed = yield* Queue.unbounded<number>();
+          answering(world, failed, [error]);
+          const { deliveryId } = yield* reviewAccepted(world);
+
+          yield* runEnds(deliveryId, reviewer, reviewRun);
+
+          assert.strictEqual(world.calls.length, 1);
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.status, "blocked");
+          assert.deepStrictEqual(state.block, {
+            reason: "effect_failed",
+            effect: { id: 6, type: "open_pr" },
+            detail,
+          });
+          assert.notInclude(JSON.stringify(state), "ghp_secret");
+        }),
+      ),
+    );
+  });
 
   it.effect("ignores a repeated PR result once the pull request is open", () =>
     withWorld((world) =>
@@ -990,7 +1206,7 @@ describe("the PR stage", () => {
           assert.include(refusal.message, "from before this delivery and not yet on its remote");
           assert.include(
             refusal.message,
-            "Factory changes no commit: correct it on the branch this delivery started from, or put the project's checkout on a commit its remote already holds, then cancel this delivery and deliver the item again.",
+            "Correct it on the branch this delivery started from, or put the project's checkout on a commit its remote already holds, then cancel this delivery and deliver the item again.",
           );
           // Never a way past the gate: publishing the refused commit by hand, or resuming over it.
           assert.notInclude(refusal.message, "yourself");
@@ -1569,7 +1785,7 @@ describe("the PR stage", () => {
           assert.deepStrictEqual(state.block, refusedBlock(refusal.message));
           assert.include(
             refusal.message,
-            "Check that its branch has a remote and that Factory can reach it, then Resume.",
+            "Check that its branch has a remote that can be reached, then Resume.",
           );
         }),
       ),
@@ -1855,7 +2071,7 @@ describe("the PR stage", () => {
           const detail =
             state.block?.reason === "effect_failed" ? state.block.detail : assert.fail("No block.");
           assert.include(detail, `commit ${earlier.slice(0, 12)} `);
-          assert.include(detail, "Factory changes no commit");
+          assert.include(detail, "Correct them on the branch, then Resume");
           // The refusal does not quote the message that broke the rule.
           assert.notInclude(detail, trailer);
           // No commit was modified.
@@ -2091,7 +2307,10 @@ describe("the PR stage", () => {
               refusal.message,
               `a push of its branch would land on "${remote}"'s branch "${head}", which has no feature/, bugfix/, chore/ or docs/ prefix`,
             );
-            assert.include(refusal.message, "Factory changes no remote, upstream or branch");
+            assert.include(
+              refusal.message,
+              "Set up the repository so a push of its branch lands on a branch of the same name",
+            );
             assert.notInclude(refusal.message, "yourself");
             // Nothing went out anywhere, and no ref, setting or commit here moved.
             assert.deepStrictEqual(yield* everything(cwd, other), before);
@@ -2254,7 +2473,7 @@ describe("the PR stage", () => {
             assert.deepStrictEqual(state.block, refusedBlock(refusal.message));
             assert.strictEqual(
               refusal.message,
-              "Factory published nothing it had not judged: where a push of its branch goes, its remote, upstream or push URLs, changed after Factory judged what the push would add there. Factory pushes only where it judged, and goes no further once that changes: keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.",
+              "Nothing was published beyond what was judged: where a push of its branch goes, its remote, upstream or push URLs, changed after what the push would add there was judged. Keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.",
             );
             // Nothing went out, to either repository, and no ref here moved.
             assert.strictEqual(yield* git(other, ["for-each-ref"]), "");
@@ -2353,7 +2572,7 @@ describe("the PR stage", () => {
             ]);
             const refusal = changedRefusal(deliveryId);
             assert.deepStrictEqual(state.block, refusedBlock(refusal.message));
-            assert.include(refusal.message, "Factory published nothing it had not judged");
+            assert.include(refusal.message, "Nothing was published beyond what was judged");
             // No pull request was asked for, nothing reached where the push would now go, and the
             // approved commit went only where the gate judged.
             assert.strictEqual(answered, 0);
@@ -2466,36 +2685,40 @@ describe("the PR stage", () => {
       ),
     );
 
-    it.effect("still shows no Git text when the push fails for another reason", () =>
-      withWorld((world) =>
-        Effect.gen(function* () {
-          world.pushesThroughDriver = true;
-          const { cwd, deliveryId } = yield* reviewAccepted(world);
-          const origin = yield* git(cwd, ["remote", "get-url", "origin"]);
-          const fileSystem = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const hooks = path.join(cwd, ".git", "hooks");
-          yield* fileSystem.makeDirectory(hooks, { recursive: true });
-          yield* fileSystem.writeFileString(
-            path.join(hooks, "pre-push"),
-            "#!/bin/sh\necho 'error: token ghp_example refused' >&2\nexit 1\n",
-          );
-          yield* fileSystem.chmod(path.join(hooks, "pre-push"), 0o755);
-          yield* git(cwd, ["config", "core.hooksPath", hooks]);
+    it.effect(
+      "shows Git's first error line, without its token, when the push fails for another reason",
+      () =>
+        withWorld((world) =>
+          Effect.gen(function* () {
+            world.pushesThroughDriver = true;
+            const { cwd, deliveryId } = yield* reviewAccepted(world);
+            const origin = yield* git(cwd, ["remote", "get-url", "origin"]);
+            const fileSystem = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            const hooks = path.join(cwd, ".git", "hooks");
+            yield* fileSystem.makeDirectory(hooks, { recursive: true });
+            yield* fileSystem.writeFileString(
+              path.join(hooks, "pre-push"),
+              "#!/bin/sh\necho 'error: token ghp_example refused' >&2\nexit 1\n",
+            );
+            yield* fileSystem.chmod(path.join(hooks, "pre-push"), 0o755);
+            yield* git(cwd, ["config", "core.hooksPath", hooks]);
 
-          yield* runEnds(deliveryId, reviewer, reviewRun);
+            yield* runEnds(deliveryId, reviewer, reviewRun);
 
-          const state = yield* stateOf(deliveryId);
-          assert.strictEqual(state.status, "blocked");
-          assert.isNull(state.pullRequest);
-          assert.deepStrictEqual(state.block, {
-            reason: "effect_failed",
-            effect: { id: 6, type: "open_pr" },
-            detail: "Factory could not open the pull request (GitCommandError).",
-          });
-          assert.strictEqual(yield* git(origin, ["for-each-ref", "--format=%(refname)"]), "");
-        }),
-      ),
+            const state = yield* stateOf(deliveryId);
+            assert.strictEqual(state.status, "blocked");
+            assert.isNull(state.pullRequest);
+            assert.deepStrictEqual(state.block, {
+              reason: "effect_failed",
+              effect: { id: 6, type: "open_pr" },
+              detail:
+                "Factory could not open the pull request: git push failed: error: token [redacted] refused.",
+            });
+            assert.notInclude(JSON.stringify(state), "ghp_example");
+            assert.strictEqual(yield* git(origin, ["for-each-ref", "--format=%(refname)"]), "");
+          }),
+        ),
     );
   });
 
@@ -2540,7 +2763,7 @@ describe("the PR stage", () => {
           );
           assert.strictEqual(
             error.message,
-            `Factory published nothing: its branch "${legacy}" has no feature/, bugfix/, chore/ or docs/ prefix. Factory renames nothing, and any branch, pull request and commits it published stay as they are: cancel this delivery and deliver the item again, which publishes from a compliant branch.`,
+            `Nothing was published: its branch "${legacy}" has no feature/, bugfix/, chore/ or docs/ prefix. Cancel this delivery and deliver the item again, which publishes from a compliant branch; any branch, pull request and commits already published stay as they are.`,
           );
           // No push, no pull request, and no read of a host: the branch alone refuses it.
           assert.strictEqual(world.calls.length, 1);
@@ -2591,6 +2814,106 @@ describe("the PR stage", () => {
       ),
     );
 
+    it.effect("reads the saved pull request again after a server error, then pushes", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const { cwd, deliveryId, reviewed } = yield* reviewAccepted(world);
+          yield* runEnds(deliveryId, reviewer, reviewRun);
+          const failed = yield* Queue.unbounded<void>();
+          let failures = 1;
+          world.saved = (sent) =>
+            failures-- > 0
+              ? Queue.offer(failed, undefined).pipe(
+                  Effect.andThen(
+                    Effect.fail(
+                      new PullRequestOperationError({
+                        operation: "detail",
+                        detail: "GitHub returned HTTP 502.",
+                        cause: new PullRequestProviderError({
+                          provider: SourceControlProviderKind.make("github"),
+                          operation: "getChangeRequest",
+                          reason: "failed",
+                          detail: "GitHub returned HTTP 502.",
+                          cause: new GitHubRequestPolicy.GitHubApiResponseError({
+                            host: "github.com",
+                            operation: "getChangeRequest",
+                            status: 502,
+                          }),
+                        }),
+                      }),
+                    ),
+                  ),
+                )
+              : Effect.succeed(sent);
+
+          const pullRequests = yield* FactoryPullRequest.FactoryPullRequest;
+          const publishing = yield* Effect.forkChild(
+            pullRequests.open(yield* storedOf(deliveryId), { id: 6, type: "open_pr" }),
+          );
+          yield* Queue.take(failed);
+          yield* TestClock.adjust("5 seconds");
+          const published = yield* Fiber.join(publishing);
+
+          assert.isUndefined(published.publicationFailure);
+          assert.deepStrictEqual(
+            world.calls.map(({ action }) => action),
+            ["create_pr", "push"],
+          );
+          assert.strictEqual(yield* publishedOf(cwd), reviewed);
+          assert.deepStrictEqual(world.savedReads.slice(2), [
+            "invalidated",
+            "read",
+            "invalidated",
+            "read",
+          ]);
+        }),
+      ),
+    );
+
+    it.effect(
+      "reads a settled pull request's outcome once, leaving its retry to the next sweep",
+      () =>
+        withWorld((world) =>
+          Effect.gen(function* () {
+            const { deliveryId } = yield* reviewAccepted(world);
+            yield* runEnds(deliveryId, reviewer, reviewRun);
+            const reads = world.savedReads.length;
+            let failures = 1;
+            // A 502 first, then the pull request merged: only a retry would see the merge.
+            world.saved = (sent) =>
+              failures-- > 0
+                ? Effect.fail(
+                    new PullRequestOperationError({
+                      operation: "detail",
+                      detail: "GitHub returned HTTP 502.",
+                      cause: new PullRequestProviderError({
+                        provider: SourceControlProviderKind.make("github"),
+                        operation: "getChangeRequest",
+                        reason: "failed",
+                        detail: "GitHub returned HTTP 502.",
+                        cause: new GitHubRequestPolicy.GitHubApiResponseError({
+                          host: "github.com",
+                          operation: "getChangeRequest",
+                          status: 502,
+                        }),
+                      }),
+                    }),
+                  )
+                : Effect.succeed({ ...sent, state: "merged" } as Saved);
+
+            const pullRequests = yield* FactoryPullRequest.FactoryPullRequest;
+            const reading = yield* Effect.forkChild(
+              pullRequests.readOutcome(yield* storedOf(deliveryId), author),
+            );
+            yield* TestClock.adjust("5 seconds");
+            const outcome = yield* Fiber.join(reading);
+
+            assert.isUndefined(outcome);
+            assert.deepStrictEqual(world.savedReads.slice(reads), ["invalidated", "read"]);
+          }),
+        ),
+    );
+
     it.effect.each([
       { name: "a space before the colon", credit: "Co-authored-by : Ada Cursor <ada@example.com>" },
       {
@@ -2633,26 +2956,26 @@ describe("the PR stage", () => {
         name: "a saved title from before the rules",
         saved: (sent: Saved) => Effect.succeed({ ...sent, title: "fd-aaaaaa: a raw title" }),
         problems: [{ target: "saved_title", rule: "malformed_title" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved title that lost the item's key",
         saved: (sent: Saved) => Effect.succeed({ ...sent, title: "feat: unrelated change" }),
         problems: [{ target: "saved_title", rule: "malformed_title" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body naming a tool",
         saved: (sent: Saved) => Effect.succeed({ ...sent, body: "Written by Claude." }),
         problems: [{ target: "saved_body", rule: "ai_name" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body crediting the editor on a folded line",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: "Co-authored-by:\r\n Cursor <editor@example.com>" }),
         problems: [{ target: "saved_body", rule: "ai_name" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body crediting an assistant on a folded line",
@@ -2662,7 +2985,7 @@ describe("the PR stage", () => {
             body: "Signed-off-by:\n AI Assistant <assistant@example.com>",
           }),
         problems: [{ target: "saved_body", rule: "ai_attribution" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body crediting the editor after a person's address",
@@ -2672,7 +2995,7 @@ describe("the PR stage", () => {
             body: "Co-authored-by: Ada Lovelace <ada@example.com>, Cursor <cursor@example.com>",
           }),
         problems: [{ target: "saved_body", rule: "ai_name" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body crediting an assistant after a person's address",
@@ -2682,21 +3005,21 @@ describe("the PR stage", () => {
             body: "Co-authored-by: Ada Lovelace <ada@example.com> and AI Assistant",
           }),
         problems: [{ target: "saved_body", rule: "ai_attribution" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body crediting the editor with a space before the colon",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: "Co-authored-by : Cursor <editor@example.com>" }),
         problems: [{ target: "saved_body", rule: "ai_name" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body with an assistant's sign-off spaced before the colon",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: "Signed-off-by : AI Assistant <helper@example.com>" }),
         problems: [{ target: "saved_body", rule: "ai_attribution" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body with the editor's credit folded into a sign-off",
@@ -2706,7 +3029,7 @@ describe("the PR stage", () => {
             body: "Signed-off-by: Ada Lovelace <ada@example.com>\n Co-authored-by: Cursor <editor@example.com>",
           }),
         problems: [{ target: "saved_body", rule: "ai_name" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body with an assistant's credit after a sign-off",
@@ -2716,35 +3039,35 @@ describe("the PR stage", () => {
             body: "Signed-off-by: Ada Lovelace <ada@example.com> Co-authored-by: AI Assistant <helper@example.com>",
           }),
         problems: [{ target: "saved_body", rule: "ai_attribution" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body crediting the editor's help",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: "Helped-by: Cursor <e@example.com>" }),
         problems: [{ target: "saved_body", rule: "ai_name" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body crediting the editor after a person's bare address",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: "Co-authored-by: ada+cursor@example.com and Cursor" }),
         problems: [{ target: "saved_body", rule: "ai_name" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body crediting the editor's suggestion",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: `${sent.body}\n\nSuggested-by: Cursor <e@example.com>` }),
         problems: [{ target: "saved_body", rule: "ai_name" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body crediting the editor's report spaced before the colon",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: `${sent.body}\n\nReported-by : Cursor <e@example.com>` }),
         problems: [{ target: "saved_body", rule: "ai_name" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a saved body with an assistant's report folded into a sign-off",
@@ -2754,13 +3077,13 @@ describe("the PR stage", () => {
             body: `${sent.body}\n\nSigned-off-by: Ada Lovelace <ada@example.com>\r\n Reported-by: AI Assistant <helper@example.com>`,
           }),
         problems: [{ target: "saved_body", rule: "ai_attribution" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a head branch that moved",
         saved: (sent: Saved) => Effect.succeed({ ...sent, headBranch: "feature/other" }),
         problems: [{ target: "saved_head", rule: "differs" }],
-        action: "Factory edits nothing on the host: correct the pull request there, then Resume.",
+        action: "Correct the pull request on the host, then Resume.",
       },
       {
         name: "a read that fails",
@@ -2768,7 +3091,7 @@ describe("the PR stage", () => {
           Effect.fail(new PullRequestUnavailableError({ reason: "provider-unsupported" })),
         problems: [{ target: "saved_pull_request", rule: "unreadable" }],
         action:
-          "Check its title, body and head branch on the host and that Factory can reach it, then Resume to read it again.",
+          "Check its title, body and head branch on the host and that the host can be reached, then Resume to read it again.",
       },
     ] as const)("pushes nothing when the host shows $name", (testCase) =>
       withWorld((world) =>
@@ -2821,27 +3144,26 @@ describe("the PR stage", () => {
   );
 
   describe("what the host saved after create_pr", () => {
-    const editsNothing =
-      "Factory edits nothing on the host: correct the pull request there, then Resume.";
+    const editsNothing = "Correct the pull request on the host, then Resume.";
 
     it.effect.each([
       {
         name: "an altered title",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, title: "feat: fd-aaaaaa something else" }),
-        detail: `Factory opened pull request #7, but its saved title is not what Factory sent. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved title is not what was sent. ${editsNothing}`,
       },
       {
         name: "an altered body",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: `${sent.body}\n\nA host's footer.` }),
-        detail: `Factory opened pull request #7, but its saved body is not what Factory sent. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved body is not what was sent. ${editsNothing}`,
       },
       {
         name: "attribution a host's automation added",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: `${sent.body}\n\nGenerated-by: a bot` }),
-        detail: `Factory opened pull request #7, but its saved body is not what Factory sent; its saved body carries generated or assisted attribution. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved body is not what was sent; its saved body carries generated or assisted attribution. ${editsNothing}`,
       },
       {
         name: "a folded credit a host's automation added",
@@ -2850,7 +3172,7 @@ describe("the PR stage", () => {
             ...sent,
             body: `${sent.body}\n\nCo-authored-by:\n Cursor <editor@example.com>`,
           }),
-        detail: `Factory opened pull request #7, but its saved body is not what Factory sent; its saved body names an AI agent, model or provider. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved body is not what was sent; its saved body names an AI agent, model or provider. ${editsNothing}`,
       },
       {
         name: "an assistant credited after a person's address by a host's automation",
@@ -2859,7 +3181,7 @@ describe("the PR stage", () => {
             ...sent,
             body: `${sent.body}\n\nCo-authored-by: Ada Lovelace <ada@example.com> and AI Assistant`,
           }),
-        detail: `Factory opened pull request #7, but its saved body is not what Factory sent; its saved body carries generated or assisted attribution. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved body is not what was sent; its saved body carries generated or assisted attribution. ${editsNothing}`,
       },
       {
         name: "a spaced credit a host's automation added",
@@ -2868,7 +3190,7 @@ describe("the PR stage", () => {
             ...sent,
             body: `${sent.body}\n\nCo-authored-by : Cursor <editor@example.com>`,
           }),
-        detail: `Factory opened pull request #7, but its saved body is not what Factory sent; its saved body names an AI agent, model or provider. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved body is not what was sent; its saved body names an AI agent, model or provider. ${editsNothing}`,
       },
       {
         name: "an assistant's credit folded into a sign-off by a host's automation",
@@ -2877,19 +3199,19 @@ describe("the PR stage", () => {
             ...sent,
             body: `${sent.body}\n\nSigned-off-by: Ada Lovelace <ada@example.com>\n Co-authored-by: AI Assistant <helper@example.com>`,
           }),
-        detail: `Factory opened pull request #7, but its saved body is not what Factory sent; its saved body carries generated or assisted attribution. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved body is not what was sent; its saved body carries generated or assisted attribution. ${editsNothing}`,
       },
       {
         name: "the editor's help a host's automation added",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: `${sent.body}\n\nHelped-by: Cursor <e@example.com>` }),
-        detail: `Factory opened pull request #7, but its saved body is not what Factory sent; its saved body names an AI agent, model or provider. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved body is not what was sent; its saved body names an AI agent, model or provider. ${editsNothing}`,
       },
       {
         name: "the editor's suggestion a host's automation added",
         saved: (sent: Saved) =>
           Effect.succeed({ ...sent, body: `${sent.body}\n\nSuggested-by: Cursor <e@example.com>` }),
-        detail: `Factory opened pull request #7, but its saved body is not what Factory sent; its saved body names an AI agent, model or provider. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved body is not what was sent; its saved body names an AI agent, model or provider. ${editsNothing}`,
       },
       {
         name: "an assistant's report a host's automation added",
@@ -2898,7 +3220,7 @@ describe("the PR stage", () => {
             ...sent,
             body: `${sent.body}\n\nReported-by:\n AI Assistant <helper@example.com>`,
           }),
-        detail: `Factory opened pull request #7, but its saved body is not what Factory sent; its saved body carries generated or assisted attribution. ${editsNothing}`,
+        detail: `Factory opened pull request #7, but its saved body is not what was sent; its saved body carries generated or assisted attribution. ${editsNothing}`,
       },
       {
         name: "an altered head",
@@ -2910,7 +3232,7 @@ describe("the PR stage", () => {
         saved: () =>
           Effect.fail(new PullRequestUnavailableError({ reason: "provider-unsupported" })),
         detail:
-          "Factory opened pull request #7, but Factory could not read its saved title, body and head branch from the host. Check its title, body and head branch on the host and that Factory can reach it, then Resume to read it again.",
+          "Factory opened pull request #7, but its saved title, body and head branch could not be read from the host. Check its title, body and head branch on the host and that the host can be reached, then Resume to read it again.",
       },
     ] as const)("records the pull request and blocks on $name, editing nothing", (testCase) =>
       withWorld((world) =>
@@ -3021,7 +3343,7 @@ describe("the PR stage", () => {
           assert.deepStrictEqual(refused.block, {
             reason: "effect_failed",
             effect: { id: refused.effectsIssued, type: "open_pr" },
-            detail: `Factory could not open the pull request. Factory published nothing: its saved title is not one short Conventional line keeping the item's key. ${editsNothing}`,
+            detail: `Factory could not open the pull request. Nothing was published: its saved title is not one short Conventional line keeping the item's key. ${editsNothing}`,
           });
           assert.deepStrictEqual(
             world.calls.map(({ action }) => action),
@@ -3059,7 +3381,7 @@ describe("the PR stage", () => {
         assert.deepStrictEqual(state.block, {
           reason: "effect_failed",
           effect: { id: 6, type: "open_pr" },
-          detail: "Factory could not open the pull request (FactoryPullRequestUnapprovedError).",
+          detail: `Factory could not open the pull request. Delivery ${deliveryId} was approved for ${reviewed}, but its worktree holds ${yield* git(cwd, ["rev-parse", "HEAD"])}.`,
         });
         assert.isNull(state.pullRequest);
         // Nothing ran, so nothing was published.
@@ -3111,8 +3433,7 @@ describe("the PR stage", () => {
         assert.deepStrictEqual(state.block, {
           reason: "effect_failed",
           effect: { id: 6, type: "open_pr" },
-          detail:
-            "Factory could not open the pull request (FactoryPullRequestPublishedUnapprovedError).",
+          detail: `Factory could not open the pull request. The pull request for delivery ${deliveryId} was published from ${moved}, not the approved ${reviewed}.`,
         });
         assert.isNull(state.pullRequest);
         assert.deepStrictEqual(

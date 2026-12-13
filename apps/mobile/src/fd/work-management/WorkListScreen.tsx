@@ -3,36 +3,39 @@ import { LegendList } from "@legendapp/list/react-native";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   compareWorkItems,
-  itemInView,
   linksByItem,
   normalizeWorkLabels,
   parseWorkLabelFilter,
   workFilterSources,
   refreshWork,
-  runStateOf,
   selectWorkProject,
+  shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
   WORK_DEFAULT_MARKDOWN_SOURCE,
-  WORK_ITEM_SIGNAL_LABELS,
-  WORK_VIEWS,
+  WORK_LIST_GROUPS,
   workEmptyState,
+  workGroupedReads,
   type WorkItemSignal,
   workItemSignal,
+  workItemSignalLabel,
+  type WorkListGroup,
+  type WorkListGroupHint,
   workItemKeyLabel,
   type WorkPagedSource,
-  type WorkRunState,
   workSentryFactsText,
   workShownLabels,
   workListsUnknownStatus,
-  workViewStatuses,
   type WorkBreakdownProposal,
   workBreakdownProposalOf,
   workBreakdownThread,
   workRowSignal,
   workWaitingLink,
+  workSettingsLinkLabel,
+  workWaitsOnLabel,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
+  type WorkItemRef,
   type WorkItemSummary,
   type WorkSource,
   workItemRefString,
@@ -68,6 +71,7 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { loadWorkListPreferences, saveWorkListPreferences } from "./preferences";
+import { type WorkListEntry, type WorkListHeader, workListEntries } from "./listEntries";
 import { STATUS_LABELS, STATUS_SYMBOLS, WorkRepairNotice, workCommandError } from "./shared";
 import {
   useReadableWorkEnvironments,
@@ -94,6 +98,13 @@ export type WorkRowSignal = ComponentType<{
 }> & {
   /** Labels the same feature shows as its own state, which the row leaves out. */
   readonly ownedLabels?: ReadonlyArray<string>;
+  /** What the same feature says of whose move each item is, for the list's group headers. */
+  readonly GroupHints?: ComponentType<{
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+    readonly items: ReadonlyArray<WorkItemSummary>;
+    readonly children: (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => ReactNode;
+  }>;
 };
 
 interface Row {
@@ -102,13 +113,25 @@ interface Row {
   readonly showSource: boolean;
   readonly item: WorkItemSummary;
   readonly signal: WorkItemSignal | null;
+  /** What a held item waits on, as `waits on fd-x`. */
+  readonly waitsOn: string | undefined;
 }
+
+const sameEntry = (left: WorkListEntry<Row>, right: WorkListEntry<Row>) =>
+  left.kind === "header" || right.kind === "header"
+    ? left.kind === right.kind &&
+      left.key === right.key &&
+      (left as WorkListHeader).count === (right as WorkListHeader).count &&
+      (left as WorkListHeader).more === (right as WorkListHeader).more &&
+      (left as WorkListHeader).open === (right as WorkListHeader).open
+    : sameRow(left, right);
 
 const sameRow = (left: Row, right: Row) =>
   left.key === right.key &&
   left.item.revision === right.item.revision &&
   left.signal === right.signal &&
-  left.showSource === right.showSource;
+  left.showSource === right.showSource &&
+  left.waitsOn === right.waitsOn;
 
 const EMPTY_LISTS = Atom.make([] as ReadonlyArray<WorkPagedSource>);
 const EMPTY_BREAKDOWN_PROPOSALS = Atom.make(
@@ -117,6 +140,7 @@ const EMPTY_BREAKDOWN_PROPOSALS = Atom.make(
 const OTHER_LABEL = "\u0000other";
 const CLEAR_LABELS = "\u0000clear";
 const ALL_SOURCES = "\u0000all";
+const noGroupHint = () => null;
 
 /** One project's Work items from every source, with filters, search and pull to refresh. */
 export function WorkListScreen({
@@ -149,7 +173,6 @@ export function WorkListScreen({
     selected ?? undefined,
     preferences.project,
   );
-  const view = preferences.view;
   const assignedToMe = preferences.assignedToMe;
   const remember = (next: typeof preferences) => {
     setPreferences(next);
@@ -191,40 +214,76 @@ export function WorkListScreen({
     project?.environmentId,
     project?.id,
     shownSources.map((source) => source.sourceId),
-    view,
     term,
     labels,
     filterAssignedToMe,
   ]);
-  const [paging, setPaging] = useState({ key: listKey, pageCount: 1 });
+  const [paging, setPaging] = useState({ key: listKey, pageCount: 1, closedPageCount: 1 });
   const pageCount = paging.key === listKey ? paging.pageCount : 1;
+  const closedPageCount = paging.key === listKey ? paging.closedPageCount : 1;
   const loadMore = useCallback(
-    () => setPaging({ key: listKey, pageCount: pageCount + 1 }),
-    [listKey, pageCount],
+    () => setPaging({ key: listKey, pageCount: pageCount + 1, closedPageCount }),
+    [closedPageCount, listKey, pageCount],
   );
-  const listsAtom = useMemo(
-    () =>
-      project === undefined || shownSources.length === 0
-        ? null
-        : workEnvironment.pagedList({
-            environmentId: project.environmentId,
-            sources: shownSources.map((source) => ({
-              sourceId: source.sourceId,
-              kind: source.kind,
-            })),
-            search: term.length === 0 ? undefined : term,
-            statuses: workViewStatuses(
-              view,
-              workListsUnknownStatus(support.get(project.environmentId)),
-            ),
-            labels,
-            assignee: filterAssignedToMe ? "me" : undefined,
-            pageCount,
-          }),
-    [filterAssignedToMe, labels, pageCount, project, shownSources, support, term, view],
+  const loadMoreDone = useCallback(
+    () => setPaging({ key: listKey, pageCount, closedPageCount: closedPageCount + 1 }),
+    [closedPageCount, listKey, pageCount],
   );
-  const lists = useAtomValue(listsAtom ?? EMPTY_LISTS);
-  const refreshLists = useAtomRefresh(listsAtom ?? EMPTY_LISTS);
+  // Filtered, the list is flat, so nothing found sits in a folded group, as on web.
+  const grouped = !(term.length > 0 || labels.length > 0 || filterAssignedToMe);
+  const [groupOpen, setGroupOpen] = useState<Partial<Record<WorkListGroup, boolean>>>({});
+  const doneOpen = groupOpen.done ?? false;
+  // Grouped, the open items are read first and to their end; done ones wait for Done to open.
+  const reads = useMemo(() => {
+    if (project === undefined || shownSources.length === 0) return { open: null, closed: null };
+    const listsUnknown = workListsUnknownStatus(support.get(project.environmentId));
+    const base = {
+      environmentId: project.environmentId,
+      sources: shownSources.map((source) => ({ sourceId: source.sourceId, kind: source.kind })),
+      search: term.length === 0 ? undefined : term,
+      labels,
+      assignee: filterAssignedToMe ? ("me" as const) : undefined,
+    };
+    return grouped
+      ? workGroupedReads(base, {
+          openPages: pageCount,
+          closedPages: doneOpen ? closedPageCount : 0,
+          listsUnknown,
+        })
+      : {
+          open: { ...base, pageCount },
+          closed: null,
+        };
+  }, [
+    closedPageCount,
+    doneOpen,
+    filterAssignedToMe,
+    grouped,
+    labels,
+    pageCount,
+    project,
+    shownSources,
+    support,
+    term,
+  ]);
+  const openAtom = useMemo(
+    () => (reads.open === null ? null : workEnvironment.pagedList(reads.open)),
+    [reads.open],
+  );
+  const closedAtom = useMemo(
+    () => (reads.closed === null ? null : workEnvironment.pagedList(reads.closed)),
+    [reads.closed],
+  );
+  const openLists = useAtomValue(openAtom ?? EMPTY_LISTS);
+  const closedLists = useAtomValue(closedAtom ?? EMPTY_LISTS);
+  const refreshOpen = useAtomRefresh(openAtom ?? EMPTY_LISTS);
+  const refreshClosed = useAtomRefresh(closedAtom ?? EMPTY_LISTS);
+  const lists = useMemo(
+    () => (closedAtom === null ? openLists : [...openLists, ...closedLists]),
+    [closedAtom, closedLists, openLists],
+  );
+  const openItems = useMemo(() => openLists.flatMap(({ pages }) => pages.items), [openLists]);
+  const GroupHints = grouped ? rowSignal?.GroupHints : undefined;
   const linksQuery = useEnvironmentQuery(
     project === undefined
       ? null
@@ -237,7 +296,7 @@ export function WorkListScreen({
   const shellsKnown = useWorkShellsKnown(project?.environmentId);
 
   const signalRows = useMemo((): ReadonlyArray<
-    Row & { readonly breakdownThread: ThreadId | null }
+    Omit<Row, "waitsOn"> & { readonly breakdownThread: ThreadId | null }
   > => {
     if (project === undefined) return [];
     const byThread = new Map(
@@ -250,20 +309,12 @@ export function WorkListScreen({
     // unattended meanwhile.
     const signalLinks = shellsKnown ? linksOf : null;
     const shellOf = (threadId: ThreadId) => byThread.get(threadId);
-    const states = new Map<string, ReadonlyArray<WorkRunState>>();
-    for (const [key, links] of linksOf ?? []) {
-      states.set(
-        key,
-        links.map((link) => runStateOf(byThread.get(link.threadId))),
-      );
-    }
     const sourceById = new Map(sources.map((source) => [source.sourceId, source] as const));
     return lists
       .flatMap(({ sourceId, pages }) => {
         const source = sourceById.get(sourceId);
         return source === undefined ? [] : pages.items.map((item) => ({ source, item }));
       })
-      .filter(({ item }) => itemInView(view, item, states.get(workItemRefString(item.ref)) ?? []))
       .sort((left, right) => compareWorkItems("updated")(left.item, right.item))
       .map(({ source, item }) => {
         const key = workItemRefString(item.ref);
@@ -282,7 +333,7 @@ export function WorkListScreen({
           ),
         };
       });
-  }, [linksQuery.data, lists, project, shells, shellsKnown, sources, view]);
+  }, [linksQuery.data, lists, project, shells, shellsKnown, sources]);
   const breakdownProposals = useAtomValue(
     project === undefined
       ? EMPTY_BREAKDOWN_PROPOSALS
@@ -293,26 +344,46 @@ export function WorkListScreen({
           ),
         }),
   );
-  const rows = useMemo(
-    (): ReadonlyArray<Row> =>
-      signalRows.map(({ breakdownThread, ...row }) => ({
-        ...row,
-        signal: workRowSignal(
-          row.signal,
-          workBreakdownProposalOf(breakdownProposals, breakdownThread),
-        ),
-      })),
-    [breakdownProposals, signalRows],
-  );
+  const rows = useMemo((): ReadonlyArray<Row> => {
+    const keys = new Map(signalRows.map(({ key, item }) => [key, item.key]));
+    const keyOf = (ref: WorkItemRef) => keys.get(workItemRefString(ref));
+    return signalRows.map(({ breakdownThread, ...row }) => ({
+      ...row,
+      signal: workRowSignal(
+        row.signal,
+        workBreakdownProposalOf(breakdownProposals, breakdownThread),
+      ),
+      waitsOn: workWaitsOnLabel(row.item, keyOf, m),
+    }));
+  }, [breakdownProposals, m, signalRows]);
   const pending = lists.some(({ pages }) => pages.waiting);
-  const hasMore = lists.some(({ pages }) => pages.nextCursor !== null);
+  const openPending = openLists.some(({ pages }) => pages.waiting);
+  const hasMore = openLists.some(({ pages }) => pages.nextCursor !== null);
+  const closedPending = closedLists.some(({ pages }) => pages.waiting);
+  const closedMore =
+    closedAtom !== null && closedLists.some(({ pages }) => pages.nextCursor !== null);
+  // Done counts nothing until each source's first closed page has come back.
+  const closedLoaded =
+    closedAtom !== null &&
+    closedLists.length > 0 &&
+    closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
+  const toggleGroup = useCallback(
+    (group: WorkListGroup, open: boolean) =>
+      setGroupOpen((shown) => ({ ...shown, [group]: !open })),
+    [],
+  );
   const failures = lists.flatMap(({ sourceId, pages }) =>
     pages.failed ? [sources.find((source) => source.sourceId === sourceId)?.label ?? sourceId] : [],
   );
-  // A filtered view that came up short reads further pages by itself, within a small budget.
-  // Adjusted during render: each step raises the page count, so it settles within the budget.
-  if (shouldAutoLoadWorkPage({ visible: rows.length, hasMore, waiting: pending, pageCount })) {
-    setPaging({ key: listKey, pageCount: pageCount + 1 });
+  // The grouped list reads its open items to their end, and a filtered list that came up short
+  // reads further pages, both by themselves within a small budget. Adjusted during render: each
+  // step raises the page count, so it settles within the budget.
+  if (
+    grouped
+      ? shouldAutoLoadOpenWorkPage({ hasMore, waiting: openPending, pageCount })
+      : shouldAutoLoadWorkPage({ visible: rows.length, hasMore, waiting: pending, pageCount })
+  ) {
+    setPaging({ key: listKey, pageCount: pageCount + 1, closedPageCount });
   }
   // The labels the menu offers: those applied, then those on the items loaded so far.
   const knownLabels = useMemo(
@@ -330,8 +401,9 @@ export function WorkListScreen({
   const refreshQueries = useCallback(() => {
     refreshSources();
     refreshLinks();
-    refreshLists();
-  }, [refreshLinks, refreshLists, refreshSources]);
+    refreshOpen();
+    refreshClosed();
+  }, [refreshClosed, refreshLinks, refreshOpen, refreshSources]);
   // Pull to refresh drops the server's caches; every client then refetches through the refresh
   // subscription.
   const refresh = useCallback(() => {
@@ -444,10 +516,9 @@ export function WorkListScreen({
     );
   }
 
-  const viewLabel = m(WORK_VIEWS.find((entry) => entry.value === view)?.label ?? "Ready");
   const filtered =
     labels.length > 0 || filterAssignedToMe || query.length > 0 || chosenSource !== undefined;
-  const empty = workEmptyState({ view, term, labels, assignedToMe: filterAssignedToMe }, m);
+  const empty = workEmptyState({ term, labels, assignedToMe: filterAssignedToMe }, m);
   const addLabels = () => {
     const added = parseWorkLabelFilter(labelText ?? "");
     setLabelText(null);
@@ -462,6 +533,123 @@ export function WorkListScreen({
     if (assignedToMe) remember({ ...preferences, assignedToMe: false });
   };
   const unhealthy = sources.filter((source) => source.health.status !== "ok");
+  // Headers are rows of the one recycled list, so a long list scrolls as it did flat.
+  const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
+    <LegendList
+      renderScrollComponent={NativeScrollView}
+      className="flex-1"
+      contentContainerStyle={{ paddingBottom: 32 }}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="on-drag"
+      data={workListEntries(rows, {
+        grouped,
+        hintOf,
+        open: (group) => (group === "done" ? doneOpen : (groupOpen[group] ?? true)),
+        doneUnread: grouped && !closedLoaded,
+        reads: { openMore: hasMore, closedRead: closedLoaded, closedMore },
+      })}
+      // One title line measures about 66pt, two about 86pt.
+      estimatedItemSize={76}
+      keyExtractor={(entry) => entry.key}
+      getItemType={(entry) => entry.kind}
+      recycleItems
+      itemsAreEqual={sameEntry}
+      ListHeaderComponent={
+        unhealthy.length > 0 || failures.length > 0 ? (
+          <View className="gap-2 px-4 pb-2">
+            {unhealthy.map((source) => (
+              <Notice
+                key={source.sourceId}
+                icon="exclamationmark.triangle"
+                message={`${source.label}: ${source.health.message ?? source.health.status.replaceAll("_", " ")}`}
+              />
+            ))}
+            {failures.length > 0 ? (
+              <>
+                <ErrorBanner message={gt`Couldn't read ${{ sources: failures.join(", ") }}.`} />
+                <Button
+                  size="compact"
+                  label={gt`Retry`}
+                  accessibilityLabel={gt`Retry reading Work`}
+                  disabled={pending}
+                  onPress={refresh}
+                />
+              </>
+            ) : null}
+          </View>
+        ) : null
+      }
+      ListEmptyComponent={
+        pending || sourcesQuery.data === null ? (
+          <View className="items-center py-12">
+            <AppActivityIndicator
+              colorClassName="accent-icon"
+              accessibilityLabel={gt`Loading work`}
+            />
+          </View>
+        ) : (
+          <EmptyState
+            variant="plain"
+            title={empty.title}
+            detail={
+              hasMore
+                ? gt`Nothing matched in the items loaded so far. Scroll to load more.`
+                : empty.detail
+            }
+            {...(empty.action === null
+              ? {}
+              : {
+                  actionLabel:
+                    empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`,
+                  onAction: clearFilters,
+                })}
+          />
+        )
+      }
+      onEndReached={() => {
+        if (hasMore) {
+          if (!openPending) loadMore();
+        } else if (doneOpen && closedMore && !closedPending) loadMoreDone();
+      }}
+      onEndReachedThreshold={0.5}
+      ListFooterComponent={
+        (hasMore || (doneOpen && closedMore)) && rows.length > 0 ? (
+          pending ? (
+            <View className="items-center py-5">
+              <AppActivityIndicator
+                colorClassName="accent-icon"
+                accessibilityLabel={gt`Loading more work`}
+              />
+            </View>
+          ) : (
+            <View className="items-center py-3">
+              <Button
+                size="compact"
+                tone="text"
+                label={gt`Load more`}
+                onPress={hasMore ? loadMore : loadMoreDone}
+              />
+            </View>
+          )
+        ) : null
+      }
+      refreshControl={
+        <RefreshControl refreshing={pending && rows.length > 0} onRefresh={refresh} />
+      }
+      renderItem={({ item: entry }) =>
+        entry.kind === "header" ? (
+          <WorkListGroupHeader header={entry} onToggle={toggleGroup} />
+        ) : (
+          <WorkListRow
+            row={entry}
+            environmentId={project.environmentId}
+            rowSignal={rowSignal}
+            onPress={openItem}
+          />
+        )
+      }
+    />
+  );
   return (
     <View className="flex-1 bg-screen">
       {bar}
@@ -489,20 +677,6 @@ export function WorkListScreen({
                 }}
               />
             ) : null}
-            <ListFilterMenu
-              label={viewLabel}
-              accessibilityLabel={gt`Choose a view`}
-              active={view !== "ready"}
-              actions={WORK_VIEWS.map((entry) => ({
-                id: entry.value,
-                title: m(entry.label),
-                state: entry.value === view ? ("on" as const) : ("off" as const),
-              }))}
-              onSelect={(event) => {
-                const next = WORK_VIEWS.find((entry) => entry.value === event);
-                if (next) remember({ ...preferences, view: next.value });
-              }}
-            />
             {sources.length > 1 ? (
               <ListFilterMenu
                 label={chosenSource?.label ?? gt`All sources`}
@@ -617,110 +791,16 @@ export function WorkListScreen({
               onAdded={refreshSources}
             />
           </View>
+        ) : GroupHints === undefined ? (
+          renderList(noGroupHint)
         ) : (
-          <LegendList
-            renderScrollComponent={NativeScrollView}
-            className="flex-1"
-            contentContainerStyle={{ paddingBottom: 32 }}
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardDismissMode="on-drag"
-            data={rows}
-            // One title line measures about 66pt, two about 86pt.
-            estimatedItemSize={76}
-            keyExtractor={(row) => row.key}
-            recycleItems
-            itemsAreEqual={sameRow}
-            ListHeaderComponent={
-              unhealthy.length > 0 || failures.length > 0 ? (
-                <View className="gap-2 px-4 pb-2">
-                  {unhealthy.map((source) => (
-                    <Notice
-                      key={source.sourceId}
-                      icon="exclamationmark.triangle"
-                      message={`${source.label}: ${source.health.message ?? source.health.status.replaceAll("_", " ")}`}
-                    />
-                  ))}
-                  {failures.length > 0 ? (
-                    <>
-                      <ErrorBanner
-                        message={gt`Couldn't read ${{ sources: failures.join(", ") }}.`}
-                      />
-                      <Button
-                        size="compact"
-                        label={gt`Retry`}
-                        accessibilityLabel={gt`Retry reading Work`}
-                        disabled={pending}
-                        onPress={refresh}
-                      />
-                    </>
-                  ) : null}
-                </View>
-              ) : null
-            }
-            ListEmptyComponent={
-              pending || sourcesQuery.data === null ? (
-                <View className="items-center py-12">
-                  <AppActivityIndicator
-                    colorClassName="accent-icon"
-                    accessibilityLabel={gt`Loading work`}
-                  />
-                </View>
-              ) : (
-                <EmptyState
-                  variant="plain"
-                  title={empty.title}
-                  detail={
-                    hasMore
-                      ? gt`Nothing matched in the items loaded so far. Scroll to load more.`
-                      : empty.detail
-                  }
-                  {...(empty.action === null
-                    ? {}
-                    : empty.action === "show-all"
-                      ? {
-                          actionLabel: gt`Show all items`,
-                          onAction: () => remember({ ...preferences, view: "all" }),
-                        }
-                      : {
-                          actionLabel:
-                            empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`,
-                          onAction: clearFilters,
-                        })}
-                />
-              )
-            }
-            onEndReached={() => {
-              if (hasMore && !pending) loadMore();
-            }}
-            onEndReachedThreshold={0.5}
-            ListFooterComponent={
-              hasMore && rows.length > 0 ? (
-                pending ? (
-                  <View className="items-center py-5">
-                    <AppActivityIndicator
-                      colorClassName="accent-icon"
-                      accessibilityLabel={gt`Loading more work`}
-                    />
-                  </View>
-                ) : (
-                  <View className="items-center py-3">
-                    <Button size="compact" tone="text" label={gt`Load more`} onPress={loadMore} />
-                  </View>
-                )
-              ) : null
-            }
-            refreshControl={
-              <RefreshControl refreshing={pending && rows.length > 0} onRefresh={refresh} />
-            }
-            renderItem={({ item: row }) => (
-              <WorkListRow
-                row={row}
-                environmentId={project.environmentId}
-                rowSignal={rowSignal}
-                onPress={openItem}
-              />
-            )}
-          />
+          <GroupHints
+            environmentId={project.environmentId}
+            projectId={project.id}
+            items={openItems}
+          >
+            {renderList}
+          </GroupHints>
         )}
       </ScreenContent>
     </View>
@@ -745,6 +825,7 @@ function NoSourcesState({
   readonly onAdded: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const support = useWorkSupport();
   const offered =
     useWorkWritable(project.environmentId, workCommands.saveSource, "sources") &&
@@ -792,10 +873,44 @@ function NoSourcesState({
             disabled={adding}
             onPress={() => void add()}
           />
-          <Button label={gt`Open project settings`} onPress={onOpenSettings} />
+          <Button label={workSettingsLinkLabel("project", messages)} onPress={onOpenSettings} />
         </View>
       }
     />
+  );
+}
+
+/** A group header of the All and Active lists: whose move it is and how many, folding on a tap. */
+function WorkListGroupHeader({
+  header,
+  onToggle,
+}: {
+  header: WorkListHeader;
+  onToggle: (group: WorkListGroup, open: boolean) => void;
+}) {
+  const m = useMessages();
+  const label = m(WORK_LIST_GROUPS.find((entry) => entry.value === header.group)!.label);
+  const count = header.count === null ? null : `${header.count}${header.more ? "+" : ""}`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count === null ? label : `${label}, ${count}`}
+      accessibilityState={{ expanded: header.open }}
+      className="min-h-10 flex-row items-center gap-1.5 px-4 pt-3 pb-1 active:bg-row-hover"
+      onPress={() => onToggle(header.group, header.open)}
+    >
+      <SymbolView
+        name="chevron.right"
+        size={10}
+        tintColorClassName="accent-foreground-muted"
+        type="monochrome"
+        style={{ transform: [{ rotate: header.open ? "90deg" : "0deg" }] }}
+      />
+      <Text className="text-xs font-t3-semibold text-foreground-muted">{label}</Text>
+      {count === null ? null : (
+        <Text className="text-xs tabular-nums text-foreground-tertiary">{count}</Text>
+      )}
+    </Pressable>
   );
 }
 
@@ -824,8 +939,8 @@ function WorkListRow({
         workItemKeyLabel(item),
         item.title,
         status,
-        item.blocked ? gt({ context: "work item state" })`blocked` : null,
-        row.signal ? m(WORK_ITEM_SIGNAL_LABELS[row.signal]) : null,
+        row.waitsOn ?? null,
+        row.signal ? m(workItemSignalLabel(row.signal, item)) : null,
         item.priority === "high" ? gt({ context: "work item priority" })`high priority` : null,
         item.assignee ? gt`assigned to ${{ name: item.assignee.label }}` : null,
         row.showSource ? row.source.label : null,
@@ -845,12 +960,7 @@ function WorkListRow({
           </Text>
           {item.priority === "high" ? (
             <Text className="text-2xs font-t3-medium text-danger-foreground">
-              <T context="work item priority">High</T>
-            </Text>
-          ) : null}
-          {item.blocked ? (
-            <Text className="text-2xs font-t3-medium text-warning-foreground">
-              <T context="work item state">Blocked</T>
+              {item.nativePriority?.name ?? <T context="work item priority">High</T>}
             </Text>
           ) : null}
           {row.signal ? (
@@ -861,7 +971,7 @@ function WorkListRow({
                   : "text-2xs font-t3-medium text-adaptive-amber-700-300"
               }
             >
-              {m(WORK_ITEM_SIGNAL_LABELS[row.signal])}
+              {m(workItemSignalLabel(row.signal, item))}
             </Text>
           ) : null}
           {RowSignal ? <RowSignal environmentId={environmentId} item={row.item} /> : null}
@@ -878,9 +988,10 @@ function WorkListRow({
         >
           {item.title}
         </Text>
-        {item.assignee || row.showSource || item.sentry ? (
+        {row.waitsOn || item.assignee || row.showSource || item.sentry ? (
           <Text className="text-xs text-foreground-muted" numberOfLines={1}>
             {[
+              row.waitsOn,
               item.assignee?.label,
               row.showSource ? row.source.label : null,
               workSentryFactsText(item, {}, m),

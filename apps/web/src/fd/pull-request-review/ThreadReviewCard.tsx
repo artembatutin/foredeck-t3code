@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { workSettingsLinkLabel } from "@t3tools/client-runtime/fd/work-management";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   type AtomCommandResult,
@@ -17,15 +18,9 @@ import type {
   AgentReviewProposal,
   AgentReviewWriteResult,
 } from "@t3tools/contracts/fd/agent-review";
-import { select, T, useGT } from "gt-react";
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CircleAlertIcon,
-  TriangleAlertIcon,
-  Undo2Icon,
-  XIcon,
-} from "lucide-react";
+import { select, T, useGT, useMessages } from "gt-react";
+import { CircleAlertIcon, TriangleAlertIcon, Undo2Icon, XIcon } from "lucide-react";
+import { FdCard, FdDisclosureChevron } from "../list-rows";
 import { Atom } from "effect/reactivity";
 import { useState } from "react";
 
@@ -239,9 +234,9 @@ function ReviewCard({
           aria-label={folded ? gt`Show the review` : gt`Fold the review`}
           onClick={() => setFolded(!folded)}
         >
-          {folded ? <ChevronRightIcon /> : <ChevronDownIcon />}
+          <FdDisclosureChevron open={!folded} />
         </Button>
-        <h3 className="shrink-0 font-medium">
+        <h3 className="shrink-0 font-medium text-sm">
           {gt`Agent review · ${{ count: proposal.concerns.length }}`}
         </h3>
         <Badge variant={proposal.verdict === "request-changes" ? "error" : "outline"}>
@@ -309,7 +304,7 @@ function ReviewCard({
                 >
                   {pending === "summary" ? gt`Saving…` : gt`Save`}
                 </Button>
-                <Button size="xs" variant="ghost" onClick={() => setEditingSummary(false)}>
+                <Button size="xs" variant="outline" onClick={() => setEditingSummary(false)}>
                   <T>Cancel</T>
                 </Button>
               </div>
@@ -463,10 +458,10 @@ function ReviewCard({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogClose render={<Button variant="outline" />}>
+                <AlertDialogClose render={<Button size="sm" variant="outline" />}>
                   <T>Cancel</T>
                 </AlertDialogClose>
-                <Button disabled={busy} onClick={() => void postTicked()}>
+                <Button size="sm" disabled={busy} onClick={() => void postTicked()}>
                   <T>Post</T>
                 </Button>
               </AlertDialogFooter>
@@ -482,10 +477,10 @@ function ReviewCard({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogClose render={<Button variant="outline" />}>
+                <AlertDialogClose render={<Button size="sm" variant="outline" />}>
                   <T>Cancel</T>
                 </AlertDialogClose>
-                <Button disabled={busy} onClick={() => void fixTicked()}>
+                <Button size="sm" disabled={busy} onClick={() => void fixTicked()}>
                   <T>Fix anyway</T>
                 </Button>
               </AlertDialogFooter>
@@ -504,10 +499,10 @@ function ReviewCard({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogClose render={<Button variant="outline" />}>
+                <AlertDialogClose render={<Button size="sm" variant="outline" />}>
                   <T>Keep the review</T>
                 </AlertDialogClose>
-                <Button disabled={busy} onClick={() => void closeReview()}>
+                <Button size="sm" disabled={busy} onClick={() => void closeReview()}>
                   <T>Close</T>
                 </Button>
               </AlertDialogFooter>
@@ -615,6 +610,7 @@ function ChangeRequestPanel({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { prompts, openSettings } = useSavedPrompts(project);
   const thread = useThreadShell(threadRef);
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
@@ -654,18 +650,14 @@ function ChangeRequestPanel({
   };
 
   return (
-    <div
-      className="space-y-2 rounded-md border border-border/60 p-2"
-      aria-label={gt`Ask for changes`}
-      role="group"
-    >
+    <FdCard aria-label={gt`Ask for changes`} role="group">
       {prompts.length === 0 ? (
         <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
           <span>
             <T>No saved prompts for this project yet.</T>
           </span>
           <Button size="xs" variant="link" onClick={openSettings}>
-            <T>Add them in project settings</T>
+            {workSettingsLinkLabel("project", messages)}
           </Button>
         </div>
       ) : (
@@ -712,7 +704,7 @@ function ChangeRequestPanel({
         >
           {sending ? gt`Sending…` : gt`Send`}
         </Button>
-        <Button size="xs" variant="ghost" disabled={sending} onClick={onClose}>
+        <Button size="xs" variant="outline" disabled={sending} onClick={onClose}>
           <T>Cancel</T>
         </Button>
         {working ? (
@@ -725,6 +717,6 @@ function ChangeRequestPanel({
           </span>
         ) : null}
       </div>
-    </div>
+    </FdCard>
   );
 }

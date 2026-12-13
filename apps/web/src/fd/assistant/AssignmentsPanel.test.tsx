@@ -28,7 +28,11 @@ vi.mock("gt-react", async (importOriginal) => {
 });
 vi.mock("~/components/ui/button", () => ({ Button: (props: object) => <button {...props} /> }));
 vi.mock("~/components/ui/badge", () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span data-badge>{children}</span>,
+  Badge: ({ children, ...props }: { children: ReactNode; variant?: string; size?: string }) => (
+    <span data-badge data-variant={props.variant} data-size={props.size}>
+      {children}
+    </span>
+  ),
 }));
 vi.mock("~/components/ui/popover", () => ({
   Popover: mocks.passthrough,
@@ -80,6 +84,7 @@ vi.mock("~/state/use-atom-command", () => ({
   useAtomCommand: (command: unknown) => (command === "read-overview" ? mocks.read : mocks.control),
 }));
 import { FACTORY_CANCEL_TEXT } from "@t3tools/client-runtime/fd/factory";
+import { CancelDeliveryDialog, FD_TONE_BADGE_VARIANT } from "../list-rows";
 import { AssignmentsPanel, OVERVIEW_CHANGE_SETTLE_MS } from "./AssignmentsPanel";
 
 beforeEach(() => {
@@ -125,6 +130,18 @@ const menuItem = (view: ReactTestRenderer, label: string) =>
   view.root.findAll(
     (node) => node.props["data-menu-item"] === true && node.props.children === label,
   )[0]!;
+
+it("draws a neutral assignment state in the shared neutral badge, at the one badge size", async () => {
+  mocks.read.mockResolvedValue(overview("running"));
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(<AssignmentsPanel threadRef={threadRef} />);
+  });
+  const shown = view.root.findAll((node) => node.props["data-badge"] === true)[0]!;
+  expect(shown.props["data-variant"]).toBe(FD_TONE_BADGE_VARIANT.neutral);
+  expect(shown.props["data-size"]).toBeUndefined();
+  await act(async () => view.unmount());
+});
 
 it("shows an assignment's new state right after a control action succeeds", async () => {
   mocks.read.mockResolvedValue(overview("running"));
@@ -240,6 +257,40 @@ it("offers a Factory row only what the server accepts, and refreshes after it", 
   await act(async () => view.unmount());
 });
 
+it("says who proposed and who authorized an idea and its delivery", async () => {
+  const success = factoryOverview("running", "running");
+  mocks.read.mockResolvedValue({
+    ...success,
+    value: {
+      ideas: [
+        {
+          projectId: ProjectId.make("p"),
+          ideaId: "i-2",
+          goal: "Show elapsed time",
+          brief: "",
+          authorized: false,
+          priority: null,
+          priorityReason: "",
+          origin: "rater",
+        },
+      ],
+      assignments: success.value.assignments.map((item) => ({
+        ...item,
+        origin: "rater",
+        authorizedBy: "intake",
+      })),
+    },
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(<AssignmentsPanel threadRef={threadRef} />);
+  });
+  const lines = view.root.findAllByType("p").map((node) => node.props.children);
+  expect(lines).toContain("Proposed by the rater, authorized by automatic intake.");
+  expect(lines).toContain("Proposed by the rater, not authorized yet.");
+  await act(async () => view.unmount());
+});
+
 it("opens a Factory row's Work item from the row", async () => {
   mocks.read.mockResolvedValue(factoryOverview("running", "running"));
   let view!: ReactTestRenderer;
@@ -255,7 +306,6 @@ it("opens a Factory row's Work item from the row", async () => {
     search: {
       project: "env:p",
       item: "7e2aa85e-9347-44ce-b019-cb8dfd365b20:fd-aaaaaa",
-      view: "all",
     },
   });
   await act(async () => view.unmount());
@@ -273,6 +323,9 @@ it("asks before cancelling a Factory delivery, saying what its family loses", as
   });
   expect(mocks.control).not.toHaveBeenCalled();
   expect(dialogText(view)).toBe(FACTORY_CANCEL_TEXT.child);
+  const shared = view.root.findAllByType(CancelDeliveryDialog);
+  expect(shared).toHaveLength(1);
+  expect(shared[0]!.props).toMatchObject({ open: true, family: "child" });
 
   // Keeping it closes the confirmation and changes nothing.
   await act(async () => {

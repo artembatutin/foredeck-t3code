@@ -12,6 +12,7 @@ import {
   concernsWithChangedLines,
   fixLandsOnAnotherAuthor,
   newerProposal,
+  proposalFixRunning,
   reviewChangeMessage,
   reviewHeadMoved,
   tickedConcernIds,
@@ -63,6 +64,17 @@ describe("tickedConcernIds", () => {
     ]);
     expect(tickedConcernIds(review, new Set())).toEqual(["a", "b"]);
     expect(tickedConcernIds(review, new Set(["a"]))).toEqual(["b"]);
+  });
+});
+
+describe("proposalFixRunning", () => {
+  const fixing = concern("b", { state: { type: "fixing", threadId: ThreadId.make("fix-1") } });
+
+  it("polls only an open review with a concern a fix thread is still on", () => {
+    expect(proposalFixRunning({ proposal: null })).toBe(false);
+    expect(proposalFixRunning({ proposal: proposal([fixing], { state: "closed" }) })).toBe(false);
+    expect(proposalFixRunning({ proposal: proposal([concern("a")]) })).toBe(false);
+    expect(proposalFixRunning({ proposal: proposal([concern("a"), fixing]) })).toBe(true);
   });
 });
 

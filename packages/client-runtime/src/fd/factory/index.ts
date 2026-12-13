@@ -5,7 +5,10 @@ export {
   FACTORY_FLEET_INPUT,
   factoryFinished,
   factoryFleet,
+  factoryFleetGroups,
   factoryNeedsYouCount,
+  factorySummaryParts,
+  type FactorySummaryPart,
   factoryThreadStatus,
   factoryWorkListGroupHint,
   factoryWorkRowLine,
@@ -15,8 +18,18 @@ export {
   type FactoryFinishedEnvironment,
   type FactoryFinishedRow,
   type FactoryFleetEnvironment,
+  type FactoryFleetGroups,
   type FactoryFleetRow,
 } from "./fleet.ts";
+export {
+  type FactoryFleetMetaPart,
+  factoryFleetRowElapsed,
+  factoryFleetRowLine,
+  factoryFleetRowMeta,
+  factoryFleetRowPresentation,
+  factoryFleetRowSince,
+  factoryFleetRowStage,
+} from "./fleetRow.ts";
 export {
   createFactoryFleetAtom,
   factoryFleetNotices,
@@ -29,6 +42,7 @@ export {
   factoryBlockedAtVerify,
   factoryBlockedByReview,
   factoryBlockedOnVerifyText,
+  factoryResumeMoves,
   FACTORY_VERIFY_SETTINGS_TEXT,
   factoryVerifyBlockCard,
   type FactoryVerifyBlockCard,
@@ -52,8 +66,12 @@ export {
   type FactoryStatusPresentation,
   type FactoryStatusTone,
   factoryStatusWord,
+  factoryTitleRestatesStatus,
   type FactoryTimeline,
   type FactoryTimelineEntry,
+  type FactoryStageStepKey,
+  FACTORY_STAGE_STEP_KEYS,
+  factoryStepLabel,
 } from "./model.ts";
 export {
   addFactoryPlanCriterion,
@@ -111,6 +129,7 @@ export {
   factoryNextStatusFromMainCheck,
   factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
+  factoryQueueHeldText,
   factoryUpNextReason,
 } from "./nextStatus.ts";
 export {
@@ -145,7 +164,6 @@ export {
   type FactoryReviewLine,
   type FactoryRoleExecutionLine,
   type FactoryStageStep,
-  type FactoryStageStepKey,
   type FactoryStageStepState,
   type FactoryStageStripDelivery,
   type FactoryThreadTarget,
@@ -160,7 +178,6 @@ export {
   factoryRoleOptionControls,
   factorySettingsDraft,
   factorySettingsDraftAdvanced,
-  factorySettingsDraftAfterSave,
   factorySettingsDraftChangeKeys,
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
@@ -169,18 +186,15 @@ export {
   rebaseFactorySettingsDraft,
   removeFactoryReviewer,
   setFactoryRoleOption,
-  settleFactoryRoleModel,
   updateFactoryReviewer,
   type FactoryCommandDraft,
   type FactoryCommandName,
   type FactoryLimitName,
   type FactoryPipelineDraft,
   type FactoryReviewerDraft,
-  type FactoryRoleModelDecision,
   type FactoryRoleName,
   type FactoryRoleOptionChoice,
   type FactoryRoleOptionControl,
-  type FactoryRolePendingModel,
   type FactorySettingsDraft,
   type FactorySettingKey,
   type FactorySettingsDraftResult,
@@ -209,6 +223,7 @@ export {
   factoryItemPlanGate,
   factoryItemHold,
   factoryItemSection,
+  factoryMergeReference,
   factoryQueuedAgainText,
   type FactoryItemPermissions,
   type FactoryItemSectionView,
@@ -219,9 +234,10 @@ export {
   factoryFieldProposals,
   factoryMainCheckOnHold,
   factoryMainCheckText,
-  factoryPendingModelView,
+  factoryRoleDroppedOptionsText,
   factoryProjectProviders,
   factoryRoleChoice,
+  factoryOtherModelChoices,
   factoryReviewerModelChoice,
   factoryRoleDescriptors,
   factorySettingsMode,
@@ -251,7 +267,12 @@ export {
 } from "./startSetup.ts";
 export { factoryCommandFromLine, factoryCommandLine } from "./commandLine.ts";
 export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
-export { factoryQueuedPlaces, factoryUpNext } from "./upNext.ts";
+export { factoryQueuedPlaces, factoryWaitingOn } from "./upNext.ts";
+export {
+  createFactoryUpNextAtoms,
+  type FactoryUpNextList,
+  type FactoryUpNextProject,
+} from "./upNextList.ts";
 export { factoryThreadDeliveries, type FactoryThreadDelivery } from "./threadDeliveries.ts";
 export {
   createFactoryThreadGroupsAtom,

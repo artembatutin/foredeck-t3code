@@ -1,12 +1,14 @@
 import {
   type FactoryDelivery,
   type FactoryNextStatus,
+  type FactoryNotStarted,
   factoryCountsAgainstLimit,
 } from "@t3tools/contracts/fd/factory";
-import { mFallback, msg } from "gt-i18n";
+import { type WorkItemRef, workItemRefString } from "@t3tools/contracts/fd/work-management";
+import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-import { FACTORY_STAGE_LABELS, factoryNextAction, shortCommit } from "./model.ts";
+import { FACTORY_STAGE_LABELS, factoryLocalTime, factoryNextAction, shortCommit } from "./model.ts";
 
 /**
  * What Factory's last automatic start in a project is waiting for, as one sentence; null when it
@@ -17,6 +19,7 @@ export const factoryNextStatusText = (
   status: FactoryNextStatus | null | undefined,
   resolve: M = mFallback,
   ownersMove = false,
+  formatTime: (iso: string) => string = factoryLocalTime,
 ): string | null => {
   if (status === null || status === undefined) return null;
   const { attempt } = status;
@@ -57,6 +60,48 @@ export const factoryNextStatusText = (
       const commit = shortCommit(attempt.commit);
       return resolve(msg`Waiting for the main check on ${{ commit }} to finish.`);
     }
+    case "usage_limited": {
+      const time = formatTime(attempt.resetAt);
+      return resolve(
+        msg`Waiting for the model's usage limit: nothing starts on it until it resets at ${{ time }}.`,
+      );
+    }
+  }
+};
+
+/** Why a queued item did not start, as one sentence on the item. */
+const notStartedText = (reason: FactoryNotStarted["reason"], resolve: M): string => {
+  switch (reason) {
+    case "branch":
+      return resolve(
+        msg(
+          "Did not start: no branch name is free for it. Factory tries again later, or when the item changes.",
+        ),
+      );
+    case "task_folder":
+      return resolve(
+        msg(
+          "Did not start: its task folder could not be made. Factory tries again later, or when the item changes.",
+        ),
+      );
+    case "item_unreadable":
+      return resolve(
+        msg(
+          "Did not start: Work could not read it. Factory tries again later, or when the item changes.",
+        ),
+      );
+  }
+};
+
+/** Why the one item passed over did not start, as the second half of the Up next heading. */
+const notStartedReason = ({ key, reason }: FactoryNotStarted, resolve: M): string => {
+  switch (reason) {
+    case "branch":
+      return resolve(msg`${{ key }} did not start: no branch name is free for it`);
+    case "task_folder":
+      return resolve(msg`${{ key }} did not start: its task folder could not be made`);
+    case "item_unreadable":
+      return resolve(msg`${{ key }} did not start: Work could not read it`);
   }
 };
 
@@ -76,18 +121,21 @@ export const factoryDeliveriesInProgress = (
 /**
  * The last start attempt's sentence on a queued item, null once it can no longer be true of it: a
  * whole listing that found nothing Ready, an attempt made before the item last changed (the change
- * starts the next one), or a wait for the limit after a delivery finished.
+ * starts the next one), or a wait for the limit after a delivery finished. An item the attempt
+ * passed over after its own start failed says why instead.
  */
 export const factoryQueuedItemStatusText = (
   status: FactoryNextStatus | null | undefined,
-  item: { readonly updatedAt?: string | null | undefined },
+  item: {
+    readonly ref?: WorkItemRef | undefined;
+    readonly updatedAt?: string | null | undefined;
+  },
   inProgress: number | null,
   resolve: M = mFallback,
   ownersMove = false,
 ): string | null => {
   if (status === null || status === undefined) return null;
   const { attempt } = status;
-  if (attempt.type === "nothing_ready" && !attempt.incomplete) return null;
   if (
     item.updatedAt !== null &&
     item.updatedAt !== undefined &&
@@ -95,6 +143,15 @@ export const factoryQueuedItemStatusText = (
   ) {
     return null;
   }
+  const { ref } = item;
+  const skipped =
+    ref === undefined
+      ? undefined
+      : status.notStarted?.find(
+          ({ itemRef }) => workItemRefString(itemRef) === workItemRefString(ref),
+        );
+  if (skipped !== undefined) return notStartedText(skipped.reason, resolve);
+  if (attempt.type === "nothing_ready" && !attempt.incomplete) return null;
   if (attempt.type === "at_limit" && inProgress !== null && inProgress < attempt.limit) return null;
   return factoryNextStatusText(status, resolve, ownersMove);
 };
@@ -126,17 +183,37 @@ export const factoryOwnersMoveInProgress = (
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
 /**
- * What a project's queue waits for, as the second half of its Up next heading ("Up next · …"),
- * from the last start attempt and the project's deliveries (null while they load); null when there
- * is nothing to say. A wait for the limit names the one delivery that holds the place, by the rule
- * `factoryOwnersMoveInProgress` uses: a blocked delivery holds none.
+ * What a project's queue waits for, as the second half of its Up next heading ("Up next · …"); null
+ * when there is nothing to say. With no hold to name, it names the items passed over because their
+ * own start failed.
  */
 export const factoryUpNextReason = (
+  status: FactoryNextStatus | null | undefined,
+  deliveries: Parameters<typeof attemptReason>[1],
+  resolve: M = mFallback,
+): string | null => {
+  const reason = attemptReason(status, deliveries, resolve);
+  const notStarted = status?.notStarted ?? [];
+  if (reason !== null || notStarted.length === 0) return reason;
+  const [only] = notStarted;
+  if (notStarted.length === 1 && only !== undefined) return notStartedReason(only, resolve);
+  return resolve(
+    msg`${{ n: notStarted.length }} items did not start; Factory tries them again later`,
+  );
+};
+
+/**
+ * What the last start attempt holds the queue for, from it and the project's deliveries (null while
+ * they load). A wait for the limit names the one delivery that holds the place, by the rule
+ * `factoryOwnersMoveInProgress` uses: a blocked delivery holds none.
+ */
+const attemptReason = (
   status: FactoryNextStatus | null | undefined,
   deliveries: ReadonlyArray<
     OwnersMoveFields & Pick<FactoryDelivery, "itemRef" | "source" | "stage">
   > | null,
   resolve: M = mFallback,
+  formatTime: (iso: string) => string = factoryLocalTime,
 ): string | null => {
   if (status === null || status === undefined) return null;
   const { attempt } = status;
@@ -182,5 +259,59 @@ export const factoryUpNextReason = (
       const commit = shortCommit(attempt.commit);
       return resolve(msg`starts when the main check on ${{ commit }} passes`);
     }
+    case "usage_limited": {
+      const time = formatTime(attempt.resetAt);
+      return resolve(msg`starts when the model's usage limit resets at ${{ time }}`);
+    }
   }
+};
+
+/**
+ * Why a project's queued items do not start by themselves, as one sentence naming the project;
+ * null when they do. Its start is set to You, its limit is reached, or deliveries blocked the same
+ * way hold the queue. A failed main check has its own notice, so it is left to that one.
+ */
+export const factoryQueueHeldText = (
+  project: {
+    readonly title: string;
+    readonly start: "owner" | "automatic";
+    readonly status: FactoryNextStatus | null | undefined;
+    /** The project's deliveries; null while they load. */
+    readonly deliveries: ReadonlyArray<Pick<FactoryDelivery, "status" | "parentId">> | null;
+  },
+  resolve: M = mFallback,
+  formatTime: (iso: string) => string = factoryLocalTime,
+): string | null => {
+  const { title } = project;
+  if (project.start === "owner") {
+    return resolve(msg`${{ title }}: Start queued items waits for you to start each item.`);
+  }
+  const attempt = project.status?.attempt;
+  if (attempt?.type === "at_limit") {
+    const counted = factoryDeliveriesInProgress(project.deliveries);
+    if (counted === null || counted === 0 || counted < attempt.limit) return null;
+    const { limit } = attempt;
+    return resolve(
+      msg`${plural(
+        { count: limit },
+        {
+          one: part`${{ title }}: the queue waits because its limit of ${{ limit }} delivery at once is reached.`,
+          other: part`${{ title }}: the queue waits because its limit of ${{ limit }} deliveries at once is reached.`,
+        },
+      )}`,
+    );
+  }
+  if (attempt?.type === "paused") {
+    const stage = FACTORY_STAGE_LABELS[attempt.stage ?? "unknown"];
+    return resolve(
+      msg`${{ title }}: the queue is on hold because deliveries are blocked the same way at ${{ stage }}.`,
+    );
+  }
+  if (attempt?.type === "usage_limited") {
+    const time = formatTime(attempt.resetAt);
+    return resolve(
+      msg`${{ title }}: the queue waits for its model's usage limit, which resets at ${{ time }}.`,
+    );
+  }
+  return null;
 };

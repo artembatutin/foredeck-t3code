@@ -164,7 +164,7 @@ function IssueCard({
               ? gt({ context: "verb, accepts a SonarQube issue as won't fix" })`Accept`
               : gt`Mark false positive`}
           </Button>
-          <Button type="button" size="xs" variant="ghost" onClick={() => setAsking(null)}>
+          <Button type="button" size="xs" variant="outline" onClick={() => setAsking(null)}>
             <T>Cancel</T>
           </Button>
         </form>

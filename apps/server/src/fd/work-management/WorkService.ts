@@ -55,6 +55,8 @@ import {
   type WorkSourceWorkflowInput,
   type WorkSourceVersions,
   type WorkSourceVersionsInput,
+  type WorkSourceTypes,
+  type WorkSourceTypesInput,
   type WorkVersion,
   type WorkVersionCreateInput,
   type WorkVersionProgress,
@@ -72,7 +74,10 @@ import {
   workSourceClosesOnMerge,
   workDurationProblem,
   workEstimateProblem,
+  workRemainingProblem,
   type WorkDeleteTimeLogInput,
+  type WorkUpdateTimeLogInput,
+  type WorkTimeTotals,
   type WorkLogTimeInput,
   type WorkLogTimeResult,
   type WorkSetEstimateInput,
@@ -351,11 +356,17 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkItemGetInput & { readonly withParent: boolean },
     ) => Effect.Effect<ReadonlyArray<WorkSourceDocument>, WorkDomainError>;
-    /** The type names a child of the item can be created as; undefined when the source cannot tell. */
+    /**
+     * The type names a child of the item can be created as, and whether the first that answers
+     * takes an estimate; undefined when the source cannot tell.
+     */
     readonly listChildTypes: (
       actor: WorkActor,
       input: WorkItemGetInput & { readonly type: { readonly id: string; readonly name: string } },
-    ) => Effect.Effect<ReadonlyArray<string> | undefined, WorkDomainError>;
+    ) => Effect.Effect<
+      { readonly types: ReadonlyArray<string>; readonly takesEstimate: boolean } | undefined,
+      WorkDomainError
+    >;
     /**
      * Whether an item created in the source as `type` (its default when omitted) takes an
      * estimate; undefined when the source has no estimates.
@@ -387,6 +398,11 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkSourceVersionsInput,
     ) => Effect.Effect<WorkSourceVersions, WorkDomainError>;
+    /** The issue types an item can be created as in a source, for a person choosing one. */
+    readonly creatableTypes: (
+      actor: WorkActor,
+      input: WorkSourceTypesInput,
+    ) => Effect.Effect<WorkSourceTypes, WorkDomainError>;
     /** Creates a version in a source's project. No agent tool calls it. */
     readonly createVersion: (
       actor: WorkActor,
@@ -451,10 +467,16 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkDeleteTimeLogInput,
     ) => Effect.Effect<void, WorkDomainError>;
+    /** Replaces one of the account's own logs' time, start and note; returns the new totals. */
+    readonly updateTimeLog: (
+      actor: WorkActor,
+      input: WorkUpdateTimeLogInput,
+    ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
+    /** Sets the original estimate, and the remaining one when given; returns the new totals. */
     readonly setEstimate: (
       actor: WorkActor,
       input: WorkSetEstimateInput,
-    ) => Effect.Effect<void, WorkDomainError>;
+    ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
     /**
      * A comment of the item whose text contains `text`, looked for through its whole comment
      * history rather than the bounded list `getItem` returns; none when no comment does. For a
@@ -1121,6 +1143,11 @@ const make = Effect.gen(function* () {
         !("statuses" in request.config)
           ? { statuses: previousConfig.statuses }
           : {}),
+        ...(previousConfig !== undefined &&
+        "boardColumns" in previousConfig &&
+        !("boardColumns" in request.config)
+          ? { boardColumns: previousConfig.boardColumns }
+          : {}),
       } as WorkSourceConfig;
       // An empty label or item template is how a save clears it.
       const unlabelled: WorkSourceConfig =
@@ -1358,6 +1385,25 @@ const make = Effect.gen(function* () {
   const liveFor = (ttl: Duration.Input) => (exit: Exit.Exit<unknown, unknown>) =>
     Exit.isFailure(exit) ? Duration.zero : ttl;
 
+  // A source that cannot say who it signs in as leaves its items unmarked, as an older server would.
+  const markAssignedToOther = <Item extends Pick<WorkItemSummary, "assignee">>(
+    adapter: WorkSourceAdapter,
+    runtime: WorkSourceRuntime,
+    items: ReadonlyArray<Item>,
+  ): Effect.Effect<ReadonlyArray<Item>> =>
+    adapter.me === undefined || !items.some((item) => item.assignee !== null)
+      ? Effect.succeed(items)
+      : adapter.me(runtime).pipe(
+          Effect.map((me) =>
+            items.map((item) =>
+              item.assignee !== null && item.assignee.id !== me
+                ? { ...item, assignedToOther: true }
+                : item,
+            ),
+          ),
+          Effect.orElseSucceed(() => items),
+        );
+
   const listCache = yield* Cache.makeWith(
     (key: string): Effect.Effect<WorkListResult, WorkDomainError> => {
       const [sourceId, query] = decodeListKey(key);
@@ -1377,7 +1423,13 @@ const make = Effect.gen(function* () {
                   detail: `This source cannot narrow a list by ${refused.map((filter) => LIST_FILTER_NAMES[filter]).join(" or ")}.`,
                 }),
               )
-            : observed(sourceId, adapter.list(runtime, query));
+            : observed(sourceId, adapter.list(runtime, query)).pipe(
+                Effect.flatMap((listed) =>
+                  markAssignedToOther(adapter, runtime, listed.items).pipe(
+                    Effect.map((items) => (items === listed.items ? listed : { ...listed, items })),
+                  ),
+                ),
+              );
         }),
       );
     },
@@ -1398,8 +1450,28 @@ const make = Effect.gen(function* () {
     (key: string): Effect.Effect<WorkSourceWorkflow, WorkDomainError> => {
       const [sourceId] = decodeWorkflowKey(key);
       return resolveSource(sourceId, { interactive: false }).pipe(
-        Effect.flatMap(({ adapter, runtime }) => observed(sourceId, adapter.workflow(runtime))),
-        Effect.map((statuses) => ({ statuses })),
+        Effect.flatMap(({ adapter, runtime }) => {
+          const priorities = adapter.priorities;
+          return Effect.all(
+            {
+              statuses: observed(sourceId, adapter.workflow(runtime)),
+              // Without its scheme a source still has a board; its items keep their own names.
+              priorities:
+                priorities === undefined
+                  ? Effect.undefined
+                  : priorities(runtime).pipe(
+                      Effect.tapError((error) =>
+                        Effect.logWarning("work could not read a source's priorities", error),
+                      ),
+                      Effect.orElseSucceed(() => undefined),
+                    ),
+            },
+            { concurrency: "unbounded" },
+          );
+        }),
+        Effect.map(({ statuses, priorities }) =>
+          priorities === undefined ? { statuses } : { statuses, priorities },
+        ),
       );
     },
     { capacity: CACHE_CAPACITY, timeToLive: liveFor(LIST_TTL) },
@@ -1429,6 +1501,17 @@ const make = Effect.gen(function* () {
       return { versions: yield* observed(input.sourceId, source.read(source.runtime)) };
     },
   );
+
+  const creatableTypes: WorkService["Service"]["creatableTypes"] = Effect.fn(
+    "WorkService.creatableTypes",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkReadScope]);
+    const { adapter, runtime } = yield* resolveSource(input.sourceId, { interactive: true });
+    if (adapter.creatableTypes === undefined) {
+      return yield* new WorkUnsupported({ detail: "This source has no issue types to choose." });
+    }
+    return yield* observed(input.sourceId, adapter.creatableTypes(runtime));
+  });
 
   const createVersion: WorkService["Service"]["createVersion"] = Effect.fn(
     "WorkService.createVersion",
@@ -1490,19 +1573,27 @@ const make = Effect.gen(function* () {
     return yield* observed(input.sourceId, adapter.versionProgress(runtime, input.versionId));
   });
 
-  /** Merged after a cache, so a result recorded or dismissed shows on the next read. */
-  const withHeld = <Item extends Pick<WorkItemSummary, "ref" | "status" | "held">>(
+  /**
+   * Merged after a cache, so a result recorded or dismissed, or a first link, shows on the next
+   * read. `worked` comes from every stored link, settled ones too, which the project's link list
+   * leaves out.
+   */
+  const withHeld = <Item extends Pick<WorkItemSummary, "ref" | "status" | "held" | "worked">>(
     sourceId: WorkSourceId,
     items: ReadonlyArray<Item>,
   ) =>
-    results.listBySource(sourceId).pipe(
+    Effect.all([results.listBySource(sourceId), links.listLinkedItems(sourceId)]).pipe(
       Effect.mapError(storeFailure),
-      Effect.map((rows) => {
-        if (rows.length === 0) return items;
+      Effect.map(([rows, linked]) => {
+        if (rows.length === 0 && linked.length === 0) return items;
         const held = new Map(rows.map((row) => [row.itemId, row]));
+        const worked = new Set(linked);
         return items.map((item) => {
           const row = held.get(item.ref.itemId);
-          return row === undefined || isClosed(item.status) ? item : { ...item, held: toHeld(row) };
+          const withWorked = worked.has(item.ref.itemId) ? { ...item, worked: true } : item;
+          return row === undefined || isClosed(item.status)
+            ? withWorked
+            : { ...withWorked, held: toHeld(row) };
         });
       }),
     );
@@ -1547,6 +1638,12 @@ const make = Effect.gen(function* () {
               }
               return { items, more: true };
             }),
+          ).pipe(
+            Effect.flatMap(({ items, more }) =>
+              markAssignedToOther(adapter, runtime, items).pipe(
+                Effect.map((marked) => ({ items: marked, more })),
+              ),
+            ),
           ),
         ),
         Effect.map(({ items, more }) => ({
@@ -1555,6 +1652,7 @@ const make = Effect.gen(function* () {
             status: item.status,
             labels: item.labels,
             ...(item.held === undefined ? {} : { held: item.held }),
+            ...(item.assignedToOther === true ? { assignedToOther: true } : {}),
           })),
           more,
         })),
@@ -1600,14 +1698,12 @@ const make = Effect.gen(function* () {
       const ref = yield* canonicalRef(input.ref);
       const at = yield* cacheGeneration(ref.sourceId);
       const detail = yield* Cache.get(itemCache, encodeItemKey([ref.sourceId, ref.itemId, at]));
-      const itemLinks = yield* links
+      const storedLinks = yield* links
         .listByItem(ref.sourceId, ref.itemId, { includeSettled: true })
-        .pipe(
-          Effect.mapError(storeFailure),
-          Effect.flatMap((rows) =>
-            Effect.filter(rows, keptLink, { concurrency: OPEN_LINK_READ_CONCURRENCY }),
-          ),
-        );
+        .pipe(Effect.mapError(storeFailure));
+      const itemLinks = yield* Effect.filter(storedLinks, keptLink, {
+        concurrency: OPEN_LINK_READ_CONCURRENCY,
+      });
       const held = Option.getOrUndefined(
         yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure)),
       );
@@ -1616,6 +1712,7 @@ const make = Effect.gen(function* () {
         ...read,
         comments: markWorkPostedComments(read.comments),
         links: itemLinks.map(toLink),
+        ...(storedLinks.length === 0 ? {} : { worked: true }),
         capabilities: adapter.capabilitiesFor?.(runtime.config) ?? adapter.capabilities,
         ...workItemLinkScope(detail),
         ...(held === undefined || isClosed(detail.status) ? {} : { held: toHeld(held) }),
@@ -1666,7 +1763,16 @@ const make = Effect.gen(function* () {
     yield* requireGrants(actor, [AuthWorkReadScope]);
     const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
     if (adapter.childTypes === undefined) return undefined;
-    return yield* observed(input.ref.sourceId, adapter.childTypes(runtime, input.type));
+    const listed = yield* observed(
+      input.ref.sourceId,
+      adapter.childTypes(runtime, input.type, input.ref.itemId),
+    );
+    if (listed === undefined) return undefined;
+    // A failed estimate check says no and keeps the types.
+    const takesEstimate = yield* observed(input.ref.sourceId, listed.takesEstimate).pipe(
+      Effect.orElseSucceed(() => false),
+    );
+    return { types: listed.types, takesEstimate };
   });
 
   const takesEstimate: WorkService["Service"]["takesEstimate"] = Effect.fn(
@@ -1759,10 +1865,27 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /** A tracker's own priority is written only where the source has a scheme, and alone. */
+  const requireNativePriority = (
+    adapter: WorkSourceAdapter,
+    input: { readonly priority?: unknown; readonly nativePriority?: unknown },
+  ) => {
+    if (input.nativePriority === undefined) return Effect.void;
+    if (adapter.priorities === undefined) {
+      return Effect.fail(
+        new WorkUnsupported({ detail: "This source has no priorities of its own." }),
+      );
+    }
+    return input.priority === undefined
+      ? Effect.void
+      : Effect.fail(new WorkInvalid({ detail: "Give a priority or a native priority, not both." }));
+  };
+
   const createItem: WorkService["Service"]["createItem"] = Effect.fn("WorkService.createItem")(
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkWriteScope]);
       const { adapter, runtime } = yield* resolveSource(input.sourceId, { interactive: true });
+      yield* requireNativePriority(adapter, input);
       if (input.type !== undefined && adapter.types !== true) {
         return yield* new WorkUnsupported({ detail: "This source has no issue types to choose." });
       }
@@ -1773,11 +1896,28 @@ const make = Effect.gen(function* () {
           return yield* new WorkUnsupported({ detail: "This source takes no estimates." });
         }
       }
+      const { assignToMe, ...fields } = input;
+      if (assignToMe === true) {
+        if (fields.assignee !== undefined) {
+          return yield* new WorkInvalid({ detail: "Assign the item to you or to a person." });
+        }
+        if (adapter.me === undefined) {
+          return yield* new WorkUnsupported({ detail: "This source cannot assign items to you." });
+        }
+      }
+      const me = adapter.me;
+      const request =
+        assignToMe === true && me !== undefined
+          ? Effect.map(me(runtime), (assignee) => ({ ...fields, assignee }))
+          : Effect.succeed(fields);
       const created = yield* replayed(
         actor,
         "create",
         input.clientRequestId,
-        observed(input.sourceId, adapter.create(runtime, input, actor)),
+        observed(
+          input.sourceId,
+          Effect.flatMap(request, (create) => adapter.create(runtime, create, actor)),
+        ),
       );
       yield* sourceChanged(input.sourceId);
       return created;
@@ -1796,6 +1936,7 @@ const make = Effect.gen(function* () {
         });
       }
       const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+      yield* requireNativePriority(adapter, input);
       if (input.fixVersions !== undefined && !adapter.capabilities.fields.includes("fixVersions")) {
         return yield* new WorkUnsupported({ detail: "This source has no versions." });
       }
@@ -1819,8 +1960,20 @@ const make = Effect.gen(function* () {
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkWriteScope]);
       const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
-      const { releaseId, restoreRelease, ...change } = input;
-      const request = { ...change, ref: yield* canonicalRef(input.ref) };
+      const { releaseId, restoreRelease, comment, ...change } = input;
+      if (comment !== undefined && (adapter.kind !== "jira" || comment.trim().length === 0)) {
+        return yield* new WorkInvalid({
+          detail:
+            adapter.kind === "jira"
+              ? "A comment needs some text."
+              : "Only a Jira transition carries a comment.",
+        });
+      }
+      const request = {
+        ...change,
+        ref: yield* canonicalRef(input.ref),
+        ...(comment === undefined ? {} : { comment: attributeComment(comment, actor) }),
+      };
       // An Undo puts the status and the result back together, or neither.
       if (restoreRelease !== undefined) yield* requireRestorable(request.ref, restoreRelease);
       const updated = yield* observed(
@@ -2300,8 +2453,13 @@ const make = Effect.gen(function* () {
   ) {
     yield* requireGrants(actor, [AuthWorkWriteScope]);
     const { adapter, runtime } = yield* resolveSource(ref.sourceId, { interactive: true });
-    const { logTime, deleteTimeLog, setEstimate } = adapter;
-    if (logTime === undefined || deleteTimeLog === undefined || setEstimate === undefined) {
+    const { logTime, deleteTimeLog, updateTimeLog, setEstimate } = adapter;
+    if (
+      logTime === undefined ||
+      deleteTimeLog === undefined ||
+      updateTimeLog === undefined ||
+      setEstimate === undefined
+    ) {
       return yield* new WorkUnsupported({ detail: "This source keeps no time." });
     }
     return {
@@ -2309,6 +2467,7 @@ const make = Effect.gen(function* () {
       ref: yield* canonicalRef(ref),
       logTime,
       deleteTimeLog,
+      updateTimeLog,
       setEstimate,
     };
   });
@@ -2348,6 +2507,25 @@ const make = Effect.gen(function* () {
     yield* sourceChanged(source.ref.sourceId);
   });
 
+  const updateTimeLog: WorkService["Service"]["updateTimeLog"] = Effect.fn(
+    "WorkService.updateTimeLog",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkWriteScope]);
+    const problem = workDurationProblem(input.duration, "The duration");
+    if (problem !== null) return yield* new WorkInvalid({ detail: problem });
+    const source = yield* timeSource(actor, input.ref);
+    const totals = yield* observed(
+      source.ref.sourceId,
+      source.updateTimeLog(source.runtime, source.ref.itemId, input.logId, {
+        duration: input.duration,
+        startedAt: input.startedAt,
+        note: input.note,
+      }),
+    );
+    yield* sourceChanged(source.ref.sourceId);
+    return totals;
+  });
+
   const setEstimate: WorkService["Service"]["setEstimate"] = Effect.fn("WorkService.setEstimate")(
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkWriteScope]);
@@ -2355,12 +2533,17 @@ const make = Effect.gen(function* () {
         const problem = workEstimateProblem(input.estimate, "The");
         if (problem !== null) return yield* new WorkInvalid({ detail: problem });
       }
+      if (input.remaining !== undefined && input.remaining !== null) {
+        const problem = workRemainingProblem(input.remaining);
+        if (problem !== null) return yield* new WorkInvalid({ detail: problem });
+      }
       const source = yield* timeSource(actor, input.ref);
-      yield* observed(
+      const totals = yield* observed(
         source.ref.sourceId,
-        source.setEstimate(source.runtime, source.ref.itemId, input.estimate),
+        source.setEstimate(source.runtime, source.ref.itemId, input.estimate, input.remaining),
       );
       yield* sourceChanged(source.ref.sourceId);
+      return totals;
     },
   );
 
@@ -3029,6 +3212,7 @@ const make = Effect.gen(function* () {
     listPeople,
     workflow,
     versions,
+    creatableTypes,
     createVersion,
     updateVersion,
     versionProgress,
@@ -3042,6 +3226,7 @@ const make = Effect.gen(function* () {
     deleteComment,
     logTime,
     deleteTimeLog,
+    updateTimeLog,
     setEstimate,
     findComment,
     postThreadResults,

@@ -449,6 +449,93 @@ describe("JiraSource", () => {
     }),
   );
 
+  it.effect("sends a transition and its comment in one request", () =>
+    Effect.gen(function* () {
+      let transitions: ReadonlyArray<unknown> = [
+        {
+          id: "61",
+          name: "Hold",
+          to: { name: "On Hold", statusCategory: { key: "indeterminate" } },
+        },
+      ];
+      const fake = fakeJira((seen) => {
+        if (seen.path.endsWith("/transitions") && seen.method === "GET") {
+          return { body: { transitions } };
+        }
+        if (seen.path.endsWith("/transitions")) return { status: 204 };
+        return { body: issueJson("PROJ-3") };
+      });
+      const adapter = yield* adapterWith(fake);
+      const ref = { sourceId, itemId: WorkItemId.make("proj-3") };
+      const posts = () =>
+        fake.seen.filter((seen) => seen.method === "POST" && seen.path.endsWith("/transitions"));
+
+      yield* adapter.setStatus(
+        runtime(),
+        { ref, transitionId: "61", comment: "Waiting on the vendor." },
+        owner,
+      );
+      assert.deepStrictEqual(
+        posts().map((seen) => seen.body),
+        [
+          {
+            transition: { id: "61" },
+            update: {
+              comment: [
+                {
+                  add: {
+                    body: {
+                      type: "doc",
+                      version: 1,
+                      content: [
+                        {
+                          type: "paragraph",
+                          content: [{ type: "text", text: "Waiting on the vendor." }],
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      );
+
+      // A transition whose only required field is the comment is made once a comment is given.
+      transitions = [
+        {
+          id: "62",
+          name: "Hold",
+          to: { name: "On Hold", statusCategory: { key: "indeterminate" } },
+          fields: { comment: { required: true } },
+        },
+      ];
+      const refused = yield* Effect.flip(
+        adapter.setStatus(runtime(), { ref, transitionId: "62" }, owner),
+      );
+      assert.strictEqual(refused._tag, "WorkUnsupported");
+      yield* adapter.setStatus(runtime(), { ref, transitionId: "62", comment: "Why." }, owner);
+      assert.strictEqual(posts().length, 2);
+      assert.deepStrictEqual(posts()[1]?.body, {
+        transition: { id: "62" },
+        update: {
+          comment: [
+            {
+              add: {
+                body: {
+                  type: "doc",
+                  version: 1,
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "Why." }] }],
+                },
+              },
+            },
+          ],
+        },
+      });
+    }),
+  );
+
   describe("the scope fingerprint", () => {
     const paragraph = (text: string) => ({
       type: "paragraph",
@@ -641,6 +728,15 @@ describe("JiraSource", () => {
       }),
     );
 
+    it.effect("offers the project's creatable types a create without a parent takes", () =>
+      Effect.gen(function* () {
+        const { fake } = creating();
+        const adapter = yield* adapterWith(fake);
+        const types = yield* adapter.creatableTypes!(runtime());
+        assert.deepStrictEqual(types, { types: ["Epic", "Bug", "Task"], defaultType: "Task" });
+      }),
+    );
+
     it.effect("refuses an unknown type with the creatable names and posts nothing", () =>
       Effect.gen(function* () {
         const { fake, posted } = creating();
@@ -684,6 +780,20 @@ describe("JiraSource", () => {
         const [estimated, plain] = posted();
         assert.deepStrictEqual(estimated?.timetracking, { originalEstimate: "1d 4h" });
         assert.notProperty(plain, "timetracking");
+      }),
+    );
+
+    it.effect("creates assigned to an account, unassigned, or with the project's default", () =>
+      Effect.gen(function* () {
+        const { fake, posted } = creating();
+        const adapter = yield* adapterWith(fake);
+        yield* adapter.create(runtime(), { sourceId, title: "Mine", assignee: "acc-1" }, owner);
+        yield* adapter.create(runtime(), { sourceId, title: "Nobody's", assignee: null }, owner);
+        yield* adapter.create(runtime(), { sourceId, title: "Default" }, owner);
+        const [assigned, unassigned, plain] = posted();
+        assert.deepStrictEqual(assigned?.assignee, { accountId: "acc-1" });
+        assert.propertyVal(unassigned, "assignee", null);
+        assert.notProperty(plain, "assignee");
       }),
     );
 
@@ -2042,6 +2152,92 @@ describe("JiraSource", () => {
       }),
     );
 
+    it.effect("updates the log named and returns the totals Jira reads after it", () =>
+      Effect.gen(function* () {
+        let updated = false;
+        const fake = fakeJira((seen) => {
+          if (seen.method === "PUT") {
+            updated = true;
+            return { body: { id: "300" } };
+          }
+          return {
+            body: issueJson(
+              "PROJ-4",
+              updated
+                ? {
+                    timetracking: {
+                      originalEstimate: "1d",
+                      remainingEstimate: "4h 45m",
+                      timeSpent: "3h 15m",
+                      originalEstimateSeconds: 28_800,
+                      remainingEstimateSeconds: 17_100,
+                      timeSpentSeconds: 11_700,
+                    },
+                  }
+                : tracked,
+            ),
+          };
+        });
+        const adapter = yield* adapterWith(fake);
+        const totals = yield* adapter.updateTimeLog!(runtime(), WorkItemId.make("PROJ-4"), "300", {
+          duration: " 45m ",
+          startedAt: "2026-12-10T14:00:00.000Z",
+          note: "Pairing on login",
+        });
+        const put = fake.seen.filter((seen) => seen.method !== "GET");
+        assert.deepStrictEqual(
+          put.map((seen) => [seen.method, seen.path, seen.query, seen.body]),
+          [
+            [
+              "PUT",
+              "/rest/api/3/issue/PROJ-4/worklog/300",
+              {},
+              {
+                timeSpent: "45m",
+                started: "2026-12-10T14:00:00.000+0000",
+                comment: {
+                  type: "doc",
+                  version: 1,
+                  content: [
+                    { type: "paragraph", content: [{ type: "text", text: "Pairing on login" }] },
+                  ],
+                },
+              },
+            ],
+          ],
+        );
+        assert.deepStrictEqual(totals, {
+          originalEstimate: "1d",
+          originalEstimateSeconds: 28_800,
+          timeSpent: "3h 15m",
+          timeSpentSeconds: 11_700,
+          remaining: "4h 45m",
+          remainingSeconds: 17_100,
+        });
+      }),
+    );
+
+    it.effect("clears a log's note and leaves the remaining estimate of an unestimated issue", () =>
+      Effect.gen(function* () {
+        const fake = writing({ timetracking: { timeSpent: "1h", timeSpentSeconds: 3_600 } });
+        const adapter = yield* adapterWith(fake);
+        const totals = yield* adapter.updateTimeLog!(runtime(), WorkItemId.make("PROJ-4"), "300", {
+          duration: "1h",
+          startedAt: "2026-12-10T14:00:00.000Z",
+          note: "  ",
+        });
+        const put = fake.seen.find((seen) => seen.method === "PUT");
+        assert.deepStrictEqual(put?.query, { adjustEstimate: "leave" });
+        assert.deepStrictEqual((put?.body as { comment?: unknown } | undefined)?.comment, {
+          type: "doc",
+          version: 1,
+          content: [],
+        });
+        assert.strictEqual(totals.timeSpentSeconds, 3_600);
+        assert.isNull(totals.remaining);
+      }),
+    );
+
     it.effect("deletes exactly the log named, and edits the estimate keeping the remaining", () =>
       Effect.gen(function* () {
         const fake = writing();
@@ -2066,6 +2262,63 @@ describe("JiraSource", () => {
             ],
           ],
         );
+      }),
+    );
+
+    it.effect("sets the remaining estimate with the original and returns the totals after it", () =>
+      Effect.gen(function* () {
+        let edited = false;
+        const fake = fakeJira((seen) => {
+          if (seen.method === "PUT") {
+            edited = true;
+            return { status: 204 };
+          }
+          return {
+            body: issueJson("PROJ-4", {
+              timetracking: edited
+                ? {
+                    originalEstimate: "1d",
+                    remainingEstimate: "2h",
+                    timeSpent: "3h",
+                    originalEstimateSeconds: 28_800,
+                    remainingEstimateSeconds: 7_200,
+                    timeSpentSeconds: 10_800,
+                  }
+                : { originalEstimate: "1d", remainingEstimate: "4h", timeSpent: "3h" },
+            }),
+          };
+        });
+        const adapter = yield* adapterWith(fake);
+        const totals = yield* adapter.setEstimate!(
+          runtime(),
+          WorkItemId.make("PROJ-4"),
+          "1d",
+          " 2h ",
+        );
+        yield* adapter.setEstimate!(runtime(), WorkItemId.make("PROJ-4"), "1d", null);
+        assert.deepStrictEqual(
+          fake.seen.filter((seen) => seen.method === "PUT").map((seen) => seen.body),
+          [
+            {
+              update: {
+                timetracking: [{ edit: { originalEstimate: "1d", remainingEstimate: "2h" } }],
+              },
+            },
+            {
+              update: {
+                timetracking: [{ edit: { originalEstimate: "1d", remainingEstimate: "" } }],
+              },
+            },
+          ],
+        );
+        assert.deepStrictEqual(totals, {
+          originalEstimate: "1d",
+          originalEstimateSeconds: 28_800,
+          timeSpent: "3h",
+          timeSpentSeconds: 10_800,
+          remaining: "2h",
+          remainingSeconds: 7_200,
+        });
       }),
     );
   });

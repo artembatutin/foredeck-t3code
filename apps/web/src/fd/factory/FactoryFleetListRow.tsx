@@ -11,21 +11,30 @@ import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListRow } from "../list-rows";
 import { factoryErrorText } from "./deliver";
+import { FactoryFleetRowMenu } from "./FactoryFleetRowMenu";
+import type { FactoryFleetSection } from "./FactoryFleetSections";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
+import { FactoryStatusBadge } from "./FactoryStatusBadge";
+import { factoryFleetRowBadge } from "./fleetView";
 import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
+import { FdInlineError } from "../states";
 
 /**
- * A Factory view row with the one move its delivery needs from its owner beside it: Resume, Review
- * plan (which opens the item, where the plan is decided), Merge, or opening the thread where what it
- * asks is decided. Stop and Cancel stay on the item.
+ * A Factory view row with its status and the one move its delivery needs from its owner together at
+ * its right: Resume, Review plan (which opens the item, where the plan is decided), Merge, or
+ * opening the thread where what it asks is decided. Its other moves, Stop and Cancel among them, are
+ * in `FactoryFleetRowMenu`, last. In an `FdListRowGrid` these line up down the list.
  */
 export function FactoryFleetListRow({
   row,
+  section,
   onOpen,
   ...rowProps
-}: Omit<ComponentProps<typeof FdListRow>, "onSelect" | "actions"> & {
+}: Omit<ComponentProps<typeof FdListRow>, "onSelect" | "actions" | "aside" | "status"> & {
   row: FactoryFleetRow;
+  /** The heading the row is under, whose word its badge does not repeat. */
+  section: FactoryFleetSection;
   onOpen: () => void;
 }) {
   const gt = useGT();
@@ -33,6 +42,7 @@ export function FactoryFleetListRow({
   const { environmentId, waitsOnThreadId } = row;
   const connected = useConnectedEnvironmentIds().includes(environmentId);
   const resumePermitted = useAtomValue(factoryEnvironment.resume.permissionAtom(environmentId));
+  const cancelPermitted = useAtomValue(factoryEnvironment.cancel.permissionAtom(environmentId));
   const resume = useAtomCommand(factoryEnvironment.resume);
   const [resuming, setResuming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +61,8 @@ export function FactoryFleetListRow({
     }),
     delivery: { deliveryId: row.deliveryId, itemRef: row.itemRef, itemKey: row.itemKey },
   });
+
+  const badge = factoryFleetRowBadge(row, section);
 
   const runResume = async () => {
     setResuming(true);
@@ -95,12 +107,26 @@ export function FactoryFleetListRow({
 
   return (
     <>
-      <FdListRow {...rowProps} onSelect={onOpen} actions={action} />
+      <FdListRow
+        {...rowProps}
+        onSelect={onOpen}
+        aside={{
+          status: badge === null ? undefined : <FactoryStatusBadge presentation={badge} />,
+          move: action,
+          menu:
+            row.readOnly || !cancelPermitted ? undefined : (
+              <FactoryFleetRowMenu
+                row={row}
+                connected={connected}
+                onOpen={onOpen}
+                onError={setError}
+              />
+            ),
+        }}
+      />
       {row.action === "merge" ? merge.dialog : null}
       {error !== null ? (
-        <p className="px-3 text-destructive text-sm" role="alert">
-          {error}
-        </p>
+        <FdInlineError className="col-span-full px-3">{error}</FdInlineError>
       ) : null}
     </>
   );

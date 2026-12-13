@@ -8,6 +8,7 @@ import {
   factoryNextStatusText,
   factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
+  factoryQueueHeldText,
   factoryUpNextReason,
 } from "./nextStatus.ts";
 
@@ -102,6 +103,13 @@ describe("factoryNextStatusText", () => {
     expect(factoryNextStatusFromMainCheck(after({ type: "started" }))).toBe(false);
     expect(factoryNextStatusFromMainCheck(null)).toBe(false);
     expect(factoryNextStatusFromMainCheck(undefined)).toBe(false);
+  });
+
+  it("says a usage limit holds its model's starts, and when it resets", () => {
+    const limited = after({ type: "usage_limited", resetAt: "2026-12-12T15:30:00.000Z" });
+    expect(factoryNextStatusText(limited, undefined, false, (iso) => `<${iso}>`)).toBe(
+      "Waiting for the model's usage limit: nothing starts on it until it resets at <2026-12-12T15:30:00.000Z>.",
+    );
   });
 
   it("waits for a running main check, on its short commit once known", () => {
@@ -327,5 +335,117 @@ describe("factoryUpNextReason", () => {
     expect(factoryUpNextReason(null, [])).toBeNull();
     expect(factoryUpNextReason(after({ type: "started" }), [])).toBeNull();
     expect(factoryUpNextReason(after({ type: "nothing_ready", incomplete: false }), [])).toBeNull();
+  });
+});
+
+describe("factoryQueueHeldText", () => {
+  const running = { status: "running" as const };
+  const held = (fields: Partial<Parameters<typeof factoryQueueHeldText>[0]>) =>
+    factoryQueueHeldText({
+      title: "Shop",
+      start: "automatic",
+      status: null,
+      deliveries: [],
+      ...fields,
+    });
+
+  it("says why and until when a usage limit holds the queue", () => {
+    expect(
+      factoryQueueHeldText(
+        {
+          title: "Shop",
+          start: "automatic",
+          status: after({ type: "usage_limited", resetAt: "2026-12-12T15:30:00.000Z" }),
+          deliveries: [running],
+        },
+        undefined,
+        () => "Sat 3:30 PM",
+      ),
+    ).toBe("Shop: the queue waits for its model's usage limit, which resets at Sat 3:30 PM.");
+  });
+
+  it("names the project and its limit when the limit holds the queue", () => {
+    expect(
+      held({ status: after({ type: "at_limit", active: 1, limit: 1 }), deliveries: [running] }),
+    ).toBe("Shop: the queue waits because its limit of 1 delivery at once is reached.");
+    expect(
+      held({
+        status: after({ type: "at_limit", active: 2, limit: 2 }),
+        deliveries: [running, { status: "waiting" }, { status: "blocked" }],
+      }),
+    ).toBe("Shop: the queue waits because its limit of 2 deliveries at once is reached.");
+  });
+
+  it("says nothing of the limit once a place is free, or while deliveries load", () => {
+    const atLimit = after({ type: "at_limit", active: 1, limit: 1 });
+    expect(held({ status: atLimit, deliveries: [{ status: "blocked" }] })).toBeNull();
+    expect(held({ status: atLimit, deliveries: null })).toBeNull();
+  });
+
+  it("names a start set to You", () => {
+    expect(held({ start: "owner" })).toBe(
+      "Shop: Start queued items waits for you to start each item.",
+    );
+  });
+
+  it("names deliveries blocked the same way", () => {
+    expect(
+      held({ status: after({ type: "paused", reason: "verify_failed", stage: "verify" }) }),
+    ).toBe("Shop: the queue is on hold because deliveries are blocked the same way at Verify.");
+  });
+
+  it("leaves a failed main check to its own notice and says nothing when the queue moves", () => {
+    expect(held({ status: after({ type: "main_failing" }) })).toBeNull();
+    expect(held({ status: after({ type: "started" }) })).toBeNull();
+    expect(held({ status: null })).toBeNull();
+  });
+});
+
+describe("an item whose own start failed", () => {
+  const ref = (itemId: string) => ({
+    sourceId: "local" as WorkSourceId,
+    itemId: itemId as WorkItemId,
+  });
+  const skipped = (itemId: string, reason: "branch" | "task_folder" | "item_unreadable") => ({
+    itemRef: ref(itemId),
+    key: itemId,
+    reason,
+    failures: 1,
+    retryAt: "2026-12-05T10:01:00.000Z",
+  });
+  const passedOver = (...notStarted: ReadonlyArray<ReturnType<typeof skipped>>) => ({
+    ...after({ type: "nothing_ready", incomplete: false }),
+    notStarted,
+  });
+
+  it("says why it did not start in its Factory section", () => {
+    const status = passedOver(skipped("fd-a", "branch"));
+    const item = { ref: ref("fd-a"), updatedAt: "2026-12-05T09:59:55.000Z" };
+    expect(factoryQueuedItemStatusText(status, item, 0)).toBe(
+      "Did not start: no branch name is free for it. Factory tries again later, or when the item changes.",
+    );
+    expect(factoryQueuedItemStatusText(passedOver(skipped("fd-a", "task_folder")), item, 0)).toBe(
+      "Did not start: its task folder could not be made. Factory tries again later, or when the item changes.",
+    );
+    // Another queued item, and this one once it changed, say nothing of it.
+    expect(factoryQueuedItemStatusText(status, { ...item, ref: ref("fd-b") }, 0)).toBeNull();
+    expect(
+      factoryQueuedItemStatusText(status, { ...item, updatedAt: "2026-12-05T10:00:05.000Z" }, 0),
+    ).toBeNull();
+  });
+
+  it("names it on the Up next line when nothing else holds the queue", () => {
+    expect(factoryUpNextReason(passedOver(skipped("fd-a", "item_unreadable")), [])).toBe(
+      "fd-a did not start: Work could not read it",
+    );
+    expect(
+      factoryUpNextReason(passedOver(skipped("fd-a", "branch"), skipped("fd-b", "branch")), []),
+    ).toBe("2 items did not start; Factory tries them again later");
+    expect(
+      factoryUpNextReason(
+        { ...after({ type: "main_failing" }), notStarted: [skipped("fd-a", "branch")] },
+        [],
+      ),
+    ).toBe("on hold because the last main check failed");
   });
 });

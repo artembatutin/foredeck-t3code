@@ -328,6 +328,7 @@ describe("a managed root's new-worktree launches", () => {
               item: yield* readItem(world.itemRef),
               branch: state.branch,
               verifyCommand: commandLine({ command: verifyCommands.passes }),
+              offerAlreadyDone: true,
             });
             const thread = yield* threadProjection(threadId).pipe(Effect.orDie);
             assert.deepStrictEqual(
@@ -446,7 +447,7 @@ describe("a manager that cannot be read", () => {
 
             assert.strictEqual(
               failedEffect(yield* stateOf(deliveryId)).detail,
-              "Factory could not launch the author thread (FactoryAdmissionReadError).",
+              `Factory could not launch the author thread. Factory could not read whether delivery ${deliveryId} is managed.`,
             );
             assert.deepStrictEqual(world.provider.started, []);
             const shell = yield* shellOf(launchThreadId(deliveryId, 1));

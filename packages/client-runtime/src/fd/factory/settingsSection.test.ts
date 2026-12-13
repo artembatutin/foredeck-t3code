@@ -3,7 +3,6 @@ import {
   chooseFactoryRoleModel,
   factorySettingsDraft,
   factorySettingsFromDraft,
-  settleFactoryRoleModel,
 } from "./settingsDraft.ts";
 import {
   EnvironmentId,
@@ -23,9 +22,10 @@ import {
   factoryFieldProposals,
   factoryMainCheckOnHold,
   factoryMainCheckText,
-  factoryPendingModelView,
+  factoryOtherModelChoices,
   factoryRoleChoice,
   factoryRoleDescriptors,
+  factoryRoleDroppedOptionsText,
   factorySettingsMode,
   factorySettingsSave,
   factorySetupHelp,
@@ -60,6 +60,18 @@ const provider = (
 });
 
 const DESTINATION = [provider("codex", ["gpt-5.5", "gpt-5.5-mini"])];
+
+describe("factoryOtherModelChoices", () => {
+  it("offers every model the role picker offers but the limited one, and no default", () => {
+    const choices = factoryOtherModelChoices(DESTINATION, {
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-5.5",
+    });
+    expect(choices.map((option) => [option.label, option.selection])).toStrictEqual([
+      ["Codex · GPT-5.5-MINI", { instanceId: "codex", model: "gpt-5.5-mini" }],
+    ]);
+  });
+});
 
 describe("factoryRoleChoice", () => {
   it("offers the default and only the destination's own providers and models", () => {
@@ -209,7 +221,14 @@ describe("a role's options against what the destination offers", () => {
       })),
       ...overrides,
     });
-  const providers = [offering({ both: [effort, tier], "effort-only": [effort], none: [] })];
+  const providers = [
+    offering({
+      both: [effort, tier],
+      "both-again": [effort, tier],
+      "effort-only": [effort],
+      none: [],
+    }),
+  ];
   const stored = {
     instanceId: ProviderInstanceId.make("codex"),
     model: "both",
@@ -236,66 +255,59 @@ describe("a role's options against what the destination offers", () => {
     ).toEqual([]);
   });
 
-  it("offers another model bare, and choosing it loses nothing without the owner's say", () => {
-    const initial = factorySettingsDraft(settings);
-    const choice = factoryRoleChoice(providers, stored);
-    const next = choice.options.find((option) => option.label === "Codex · EFFORT-ONLY");
-    expect(next?.selection).toEqual({ instanceId: "codex", model: "effort-only" });
+  const effortOnly = { instanceId: ProviderInstanceId.make("codex"), model: "effort-only" };
+  const pick = (draft: ReturnType<typeof factorySettingsDraft>, next: typeof effortOnly | null) =>
+    chooseFactoryRoleModel(draft, "reviewer", next, factoryRoleDescriptors(providers, next));
 
-    const draft = chooseFactoryRoleModel(initial, "reviewer", next?.selection ?? null);
-    // What the control shows is the owner's pick; what the role holds and saves is unchanged.
-    const shown = factoryRoleChoice(providers, draft.roles.reviewer, draft.pendingRoles.reviewer);
-    expect(shown.value).toBe(next?.value);
-    expect(draft.roles.reviewer).toStrictEqual(stored);
-    const edited = { ...draft, limits: { ...draft.limits, maxFixRounds: "5" } };
-    const save = factorySettingsSave(TARGET, HELD, { target: TARGET, draft: edited });
-    expect(save._tag).toBe("Save");
-    expect(save._tag === "Save" ? save.request.input.settings.roles.reviewer : null).toStrictEqual(
-      stored,
+  it("applies another model at once, keeping the option it offers and dropping the other", () => {
+    const initial = factorySettingsDraft(settings);
+    const next = factoryRoleChoice(providers, stored).options.find(
+      (option) => option.label === "Codex · EFFORT-ONLY",
+    );
+    expect(next?.selection).toEqual(effortOnly);
+
+    const draft = pick(initial, effortOnly);
+    expect(draft.roles.reviewer).toEqual({
+      ...effortOnly,
+      options: [{ id: "reasoningEffort", value: "high" }],
+    });
+    expect(factoryRoleChoice(providers, draft.roles.reviewer).value).toBe(next?.value);
+    const save = factorySettingsSave(TARGET, HELD, { target: TARGET, draft });
+    expect(save._tag === "Save" ? save.request.input.settings.roles.reviewer : null).toEqual(
+      draft.roles.reviewer,
     );
   });
 
-  it("offers nothing to save while a pending choice is all the draft holds", () => {
-    const draft = chooseFactoryRoleModel(factorySettingsDraft(settings), "reviewer", null);
-    expect(factorySettingsSave(TARGET, HELD, { target: TARGET, draft })._tag).toBe("Unavailable");
-  });
-
-  it("saves the new model only once the owner has chosen", () => {
-    const pending = chooseFactoryRoleModel(factorySettingsDraft(settings), "reviewer", {
-      instanceId: ProviderInstanceId.make("codex"),
-      model: "effort-only",
-    });
-    const draft = settleFactoryRoleModel(pending, "reviewer", "keep_options");
-    const save = factorySettingsSave(TARGET, HELD, { target: TARGET, draft });
-    expect(save._tag === "Save" ? save.request.input.settings.roles.reviewer : null).toEqual({
-      instanceId: "codex",
-      model: "effort-only",
-      options: stored.options,
-    });
-  });
-
-  it("says which saved options the pending model offers", () => {
-    const draft = chooseFactoryRoleModel(factorySettingsDraft(settings), "reviewer", {
-      instanceId: ProviderInstanceId.make("codex"),
-      model: "effort-only",
-    });
-    expect(factoryPendingModelView(providers, draft, "reviewer")).toEqual({
-      currentLabel: "Codex · BOTH",
-      nextLabel: "Codex · EFFORT-ONLY",
-      options: [
-        { id: "reasoningEffort", value: "high", offered: true },
-        { id: "serviceTier", value: "priority", offered: false },
-      ],
-      canKeepOptions: true,
-    });
+  it("names the dropped options in one line, and shows none when nothing was dropped", () => {
+    const draft = pick(factorySettingsDraft(settings), effortOnly);
+    expect(factoryRoleDroppedOptionsText(providers, draft, "reviewer")).toBe(
+      "Dropped, as the new model does not offer them: Tier: Priority.",
+    );
     expect(
-      factoryPendingModelView(providers, factorySettingsDraft(settings), "reviewer"),
-    ).toBeNull();
-    const toDefault = chooseFactoryRoleModel(factorySettingsDraft(settings), "reviewer", null);
-    expect(factoryPendingModelView(providers, toDefault, "reviewer")).toMatchObject({
-      nextLabel: "Default",
-      canKeepOptions: false,
+      factoryRoleDroppedOptionsText(providers, factorySettingsDraft(settings), "reviewer"),
+    ).toBeUndefined();
+    const lossless = pick(factorySettingsDraft(settings), {
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "both-again",
     });
+    expect(lossless.roles.reviewer?.options).toEqual(stored.options);
+    expect(factoryRoleDroppedOptionsText(providers, lossless, "reviewer")).toBeUndefined();
+    const toDefault = pick(factorySettingsDraft(settings), null);
+    expect(toDefault.roles.reviewer).toBeNull();
+    expect(factoryRoleDroppedOptionsText(providers, toDefault, "reviewer")).toBe(
+      "Dropped, as the new model does not offer them: Effort: High, Tier: Priority.",
+    );
+  });
+
+  it("brings the saved options back when the saved model is picked again before saving", () => {
+    const initial = factorySettingsDraft(settings);
+    const away = pick(pick(initial, effortOnly), null);
+    const back = pick(away, { instanceId: stored.instanceId, model: stored.model });
+    expect(back.roles.reviewer).toStrictEqual(stored);
+    expect(factoryRoleDroppedOptionsText(providers, back, "reviewer")).toBeUndefined();
+    expect(factorySettingsSave(TARGET, HELD, { target: TARGET, draft: back })._tag).toBe(
+      "Unavailable",
+    );
   });
 });
 

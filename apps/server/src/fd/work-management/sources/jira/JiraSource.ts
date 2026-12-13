@@ -61,6 +61,8 @@ import {
   IssueTypesResponse,
   MyselfResponse,
   PRIORITY_NAMES,
+  PrioritySearchResponse,
+  jiraPriorityLevel,
   ProjectResponse,
   ProjectStatusesResponse,
   SEARCH_FIELDS,
@@ -72,12 +74,13 @@ import {
   toDetail,
   toParentBody,
   toSummary,
+  toTimeTotals,
   toTimeTracking,
   toTransition,
   toVersion,
   TransitionsResponse,
   UsersResponse,
-  VersionCountsResponse,
+  IssueCountResponse,
   VersionResponse,
   VersionsResponse,
   WorklogCreatedResponse,
@@ -91,6 +94,7 @@ import {
   keysJql,
   listJql,
   normalizeIssueKey,
+  versionJql,
 } from "./jql.ts";
 
 type JiraConfig = Extract<WorkSourceConfig, { readonly kind: "jira" }>;
@@ -105,6 +109,8 @@ const COMMENT_WALKS = 3;
 const PREFERRED_TYPES = ["task", "story"];
 const CHILDREN_MAX = 50;
 const CHILD_TYPES_MAX = 12;
+/** `WorkSourceTypes` carries at most this many. */
+const CREATABLE_TYPES_MAX = 100;
 /** A work log write that leaves the remaining estimate as it is. */
 const LEAVE_ESTIMATE = { adjustEstimate: "leave" };
 /** Fields one create-metadata page lists; Jira's own cap. */
@@ -126,6 +132,7 @@ const decodeCreateFields = Schema.decodeEffect(CreateFieldsResponse);
 const decodeIssueLinkTypes = Schema.decodeEffect(IssueLinkTypesResponse);
 const decodeMyself = Schema.decodeEffect(MyselfResponse);
 const decodeProject = Schema.decodeEffect(ProjectResponse);
+const decodePrioritySearch = Schema.decodeEffect(PrioritySearchResponse);
 const decodeProjectStatuses = Schema.decodeEffect(ProjectStatusesResponse);
 const decodeServerInfo = Schema.decodeEffect(ServerInfoResponse);
 const decodeRemoteLinks = Schema.decodeEffect(RemoteLinksResponse);
@@ -134,7 +141,7 @@ const decodeWorklogs = Schema.decodeEffect(WorklogsResponse);
 const decodeWorklogCreated = Schema.decodeEffect(WorklogCreatedResponse);
 const decodeVersions = Schema.decodeEffect(VersionsResponse);
 const decodeVersion = Schema.decodeEffect(VersionResponse);
-const decodeVersionCounts = Schema.decodeEffect(VersionCountsResponse);
+const decodeIssueCount = Schema.decodeEffect(IssueCountResponse);
 /** Version names a refusal lists, so an agent can pick one without another call. */
 const VERSION_NAMES_SHOWN = 50;
 const decodeAdf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -701,10 +708,16 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       },
     });
     const users = yield* decodeUsers(response.body).pipe(Effect.mapError(unexpected));
-    return users.map((user) => ({
-      id: user.accountId,
-      label: user.displayName ?? user.accountId,
-    }));
+    return users.map((user) => {
+      const detail = user.emailAddress?.trim();
+      const avatarUrl = user.avatarUrls?.["24x24"];
+      return {
+        id: user.accountId,
+        label: user.displayName ?? user.accountId,
+        ...(detail ? { detail } : {}),
+        ...(avatarUrl ? { avatarUrl } : {}),
+      };
+    });
   });
 
   /** The issue types the source's project creates, from its create metadata. */
@@ -722,11 +735,14 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
 
   /**
    * The creatable types one level below `type`: an epic's standard types, a standard issue's
-   * sub-task types. Undefined when the project does not create `type` itself.
+   * sub-task types. Undefined when the project does not create `type` itself. The estimate check
+   * asks for each type's create fields in turn, without reading the list again, and stops at the
+   * first type that takes time tracking.
    */
   const childTypes = Effect.fn("JiraSource.childTypes")(function* (
     runtime: WorkSourceRuntime,
     type: { readonly id: string; readonly name: string },
+    parent: string,
   ) {
     const creatable = yield* creatableTypes(runtime);
     const level = (entry: (typeof creatable)[number]) =>
@@ -736,21 +752,44 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       creatable.find((entry) => entry.name.toLowerCase() === type.name.toLowerCase());
     if (own === undefined) return undefined;
     const below = level(own) - 1;
-    return creatable
+    const types = creatable
       .filter((entry) => level(entry) === below)
       .map((entry) => entry.name)
       .slice(0, CHILD_TYPES_MAX);
+    const takesEstimate = Effect.gen(function* () {
+      for (const name of types) {
+        const issueType = yield* issueTypeIn(creatable, { type: name, parent });
+        if (yield* tracksTime(runtime, issueType)) return true;
+      }
+      return false;
+    });
+    return { types, takesEstimate };
   });
+
+  /** The project's Task, else Story, else its first type that is not a sub-task. */
+  const defaultType = <T extends { readonly name: string; readonly subtask?: boolean | undefined }>(
+    creatable: ReadonlyArray<T>,
+  ) => {
+    const all = creatable.filter((type) => type.subtask !== true);
+    return (
+      PREFERRED_TYPES.map((name) => all.find((type) => type.name.toLowerCase() === name)).find(
+        (type) => type !== undefined,
+      ) ?? all[0]
+    );
+  };
 
   /**
    * The type a create posts: the creatable type named, compared without case, else the project's
    * Task, else Story, else its first type that is not a sub-task. A sub-task type needs a parent.
    */
-  const issueTypeFor = Effect.fn("JiraSource.issueTypeFor")(function* (
-    runtime: WorkSourceRuntime,
+  const issueTypeIn = Effect.fn("JiraSource.issueTypeIn")(function* (
+    creatable: ReadonlyArray<{
+      readonly id: string;
+      readonly name: string;
+      readonly subtask?: boolean | undefined;
+    }>,
     input: { readonly type?: string | undefined; readonly parent?: string | undefined },
   ) {
-    const creatable = yield* creatableTypes(runtime);
     if (input.type !== undefined) {
       const wanted = input.type.trim().toLowerCase();
       const named = creatable.find((type) => type.name.toLowerCase() === wanted);
@@ -770,11 +809,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       }
       return named.id;
     }
-    const all = creatable.filter((type) => type.subtask !== true);
-    const preferred =
-      PREFERRED_TYPES.map((name) => all.find((type) => type.name.toLowerCase() === name)).find(
-        (type) => type !== undefined,
-      ) ?? all[0];
+    const preferred = defaultType(creatable);
     if (preferred === undefined) {
       return yield* new WorkUnsupported({
         detail: "This Jira project offers no issue type to create.",
@@ -783,12 +818,18 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     return preferred.id;
   });
 
-  /** Whether a create of the type the input names, or of the default one, takes time tracking. */
-  const estimates = Effect.fn("JiraSource.estimates")(function* (
+  const issueTypeFor = Effect.fn("JiraSource.issueTypeFor")(function* (
     runtime: WorkSourceRuntime,
     input: { readonly type?: string | undefined; readonly parent?: string | undefined },
   ) {
-    const issueType = yield* issueTypeFor(runtime, input);
+    return yield* issueTypeIn(yield* creatableTypes(runtime), input);
+  });
+
+  /** Whether a create of the issue type takes time tracking, from its create fields. */
+  const tracksTime = Effect.fn("JiraSource.tracksTime")(function* (
+    runtime: WorkSourceRuntime,
+    issueType: string,
+  ) {
     const response = yield* call(runtime, {
       operation: "jira.createmeta.fields",
       kind: "read",
@@ -799,11 +840,19 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     return (fields.fields ?? fields.values ?? []).some((field) => field.fieldId === "timetracking");
   });
 
+  /** Whether a create of the type the input names, or of the default one, takes time tracking. */
+  const estimates = Effect.fn("JiraSource.estimates")(function* (
+    runtime: WorkSourceRuntime,
+    input: { readonly type?: string | undefined; readonly parent?: string | undefined },
+  ) {
+    return yield* tracksTime(runtime, yield* issueTypeFor(runtime, input));
+  });
+
   /** Applies the unique transition reaching a status, or answers with the choices. */
   const transitionTo = Effect.fn("JiraSource.transitionTo")(function* (
     runtime: WorkSourceRuntime,
     key: string,
-    input: { status?: string; transitionId?: string },
+    input: { status?: string; transitionId?: string; comment?: string },
   ) {
     const response = yield* call(runtime, {
       operation: "jira.transitions",
@@ -846,7 +895,8 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       }
       transition = candidates[0]!;
     }
-    if (toTransition(transition).requiresFields) {
+    const offered = toTransition(transition);
+    if (offered.requiresFields && !(offered.needsComment === true && input.comment !== undefined)) {
       return yield* new WorkUnsupported({
         detail: `The ${transition.name} transition needs fields Work cannot fill; use Jira.`,
       });
@@ -864,6 +914,9 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       path: `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`,
       body: {
         transition: { id: transition.id },
+        ...(input.comment === undefined
+          ? {}
+          : { update: { comment: [{ add: { body: markdownToAdf(input.comment) } }] } }),
         ...(resolution === undefined
           ? {}
           : {
@@ -1128,6 +1181,34 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       }
       return workflowOrder([...statuses.values()]);
     }),
+    priorities: Effect.fn("JiraSource.priorities")(function* (runtime) {
+      const project = yield* call(runtime, {
+        operation: "jira.project",
+        kind: "read",
+        path: projectPath(runtime),
+      }).pipe(
+        Effect.flatMap((response) =>
+          decodeProject(response.body).pipe(Effect.mapError(unexpected)),
+        ),
+      );
+      if (project.id === undefined) return yield* unexpected();
+      const read = yield* call(runtime, {
+        operation: "jira.priorities",
+        kind: "read",
+        path: "/rest/api/3/priority/search",
+        query: { projectId: project.id, maxResults: "100" },
+      }).pipe(
+        Effect.flatMap((response) =>
+          decodePrioritySearch(response.body).pipe(Effect.mapError(unexpected)),
+        ),
+      );
+      const values = read.values ?? [];
+      return values.map((priority, index) => ({
+        id: priority.id,
+        name: priority.name,
+        level: jiraPriorityLevel(priority.name, { index, count: values.length }),
+      }));
+    }),
     prepare: () => Effect.void,
     list: Effect.fn("JiraSource.list")(function* (runtime, query) {
       const config = configOf(runtime);
@@ -1177,6 +1258,20 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     readDocument,
     childTypes,
     estimates,
+    creatableTypes: (runtime) =>
+      creatableTypes(runtime).pipe(
+        Effect.map((types) => {
+          const fallback = defaultType(types);
+          return {
+            types: types
+              .filter((type) => type.subtask !== true)
+              .map((type) => type.name)
+              .slice(0, CREATABLE_TYPES_MAX),
+            ...(fallback === undefined ? {} : { defaultType: fallback.name }),
+          };
+        }),
+      ),
+    me: myAccountId,
     people: (runtime, query) => people(runtime, query.query, query.itemId),
     create: Effect.fn("JiraSource.create")(function* (runtime, input) {
       const config = configOf(runtime);
@@ -1198,10 +1293,15 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
             ...(input.priority === undefined
               ? {}
               : { priority: { name: PRIORITY_NAMES[input.priority] } }),
+            ...(input.nativePriority === undefined
+              ? {}
+              : { priority: { id: input.nativePriority } }),
             ...(input.parent === undefined
               ? {}
               : { parent: { key: normalizeIssueKey(input.parent) } }),
-            ...(input.assignee === undefined ? {} : { assignee: { accountId: input.assignee } }),
+            ...(input.assignee === undefined
+              ? {}
+              : { assignee: input.assignee === null ? null : { accountId: input.assignee } }),
             // Jira starts the remaining estimate from the original one.
             ...(input.estimate === undefined
               ? {}
@@ -1268,6 +1368,9 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
                   priority:
                     patch.priority === null ? null : { name: PRIORITY_NAMES[patch.priority] },
                 }),
+            ...(patch.nativePriority === undefined
+              ? {}
+              : { priority: patch.nativePriority === null ? null : { id: patch.nativePriority } }),
             ...(patch.parent === undefined
               ? {}
               : {
@@ -1329,6 +1432,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
           yield* transitionTo(runtime, key, {
             ...(input.status === undefined ? {} : { status: input.status }),
             ...(input.transitionId === undefined ? {} : { transitionId: input.transitionId }),
+            ...(input.comment === undefined ? {} : { comment: input.comment }),
           });
           return yield* after(runtime, key);
         }),
@@ -1503,7 +1607,35 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         ),
       );
     },
-    setEstimate: (runtime, itemId, estimate) => {
+    updateTimeLog: (runtime, itemId, logId, input) => {
+      const key = normalizeIssueKey(itemId);
+      return issueWrite(
+        runtime,
+        key,
+        projectIssueKey(runtime, key).pipe(
+          Effect.andThen(estimateAdjustment(runtime, key)),
+          Effect.flatMap((query) =>
+            call(runtime, {
+              operation: "jira.worklog.update",
+              kind: "write",
+              method: "PUT",
+              path: `/rest/api/3/issue/${encodeURIComponent(key)}/worklog/${encodeURIComponent(logId)}`,
+              query,
+              body: {
+                timeSpent: input.duration.trim(),
+                started: jiraStarted(input.startedAt),
+                // An empty document clears the note, which leaving the field out would keep.
+                comment: markdownToAdf(input.note.trim()),
+              },
+              itemId: key,
+            }),
+          ),
+          Effect.andThen(readIssue(runtime, key, undefined, ",timetracking")),
+          Effect.map((issue) => toTimeTotals(issue.fields.timetracking)),
+        ),
+      );
+    },
+    setEstimate: (runtime, itemId, estimate, remaining) => {
       const key = normalizeIssueKey(itemId);
       return issueWrite(
         runtime,
@@ -1515,16 +1647,26 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
               kind: "write",
               method: "PUT",
               path: `/rest/api/3/issue/${encodeURIComponent(key)}`,
-              // An edit keeps the remaining estimate, which a set of the field would drop.
+              // An edit keeps the remaining estimate unless given, which a set of the field drops.
               body: {
                 update: {
-                  timetracking: [{ edit: { originalEstimate: estimate?.trim() ?? "" } }],
+                  timetracking: [
+                    {
+                      edit: {
+                        originalEstimate: estimate?.trim() ?? "",
+                        ...(remaining === undefined
+                          ? {}
+                          : { remainingEstimate: remaining?.trim() ?? "" }),
+                      },
+                    },
+                  ],
                 },
               },
               itemId: key,
             }),
           ),
-          Effect.asVoid,
+          Effect.andThen(readIssue(runtime, key, undefined, ",timetracking")),
+          Effect.map((issue) => toTimeTotals(issue.fields.timetracking)),
         ),
       );
     },
@@ -1575,13 +1717,28 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       return toVersion(yield* decodeVersion(response.body).pipe(Effect.mapError(unexpected)));
     }),
     versionProgress: Effect.fn("JiraSource.versionProgress")(function* (runtime, versionId) {
-      const response = yield* call(runtime, {
-        operation: "jira.version.counts",
-        kind: "read",
-        path: `/rest/api/3/version/${encodeURIComponent(versionId)}/unresolvedIssueCount`,
+      // Jira's own version counts follow the Resolution field, while the list marks an issue done
+      // by its status category; counting with a search also keeps to the source's label.
+      if (!/^\d+$/.test(versionId)) {
+        return yield* new WorkInvalid({ detail: `"${versionId}" is not a Jira version id.` });
+      }
+      const config = configOf(runtime);
+      const count = (done: boolean) =>
+        call(runtime, {
+          operation: "jira.version.counts",
+          kind: "read",
+          method: "POST",
+          path: "/rest/api/3/search/approximate-count",
+          body: { jql: versionJql(config.projectKey.toUpperCase(), versionId, config.label, done) },
+        }).pipe(
+          Effect.flatMap((response) =>
+            decodeIssueCount(response.body).pipe(Effect.mapError(unexpected)),
+          ),
+        );
+      const [total, done] = yield* Effect.all([count(false), count(true)], {
+        concurrency: "unbounded",
       });
-      const counts = yield* decodeVersionCounts(response.body).pipe(Effect.mapError(unexpected));
-      return { total: counts.issuesCount, open: counts.issuesUnresolvedCount };
+      return { total: total.count, open: Math.max(0, total.count - done.count) };
     }),
     findComment: Effect.fn("JiraSource.findComment")(function* (runtime, itemId, text) {
       const key = yield* projectIssueKey(runtime, itemId);

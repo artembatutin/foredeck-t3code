@@ -126,6 +126,17 @@ const mainFailingMessage = (commit: string, logPath?: string) =>
 const mainCheckingMessage = (commit: string | null) =>
   `Nothing was started: the project's main check is still running${commit === null ? "" : ` on commit ${commit}`} after a merge. Nothing starts until it has finished; if it passes, call next again.`;
 
+const usageLimitedMessage = (resetAt: string) =>
+  `Nothing was started: a delivery of the project waits for the usage limit of the model a new delivery would start on, which resets at ${resetAt}. Nothing starts on that model until then; Factory starts the next item by itself once the limit resets.`;
+
+/** What a next call answers when it started nothing because its model's usage limit is reached. */
+const usageLimited = (result: Hold<"usage_limited">) => ({
+  waiting: true,
+  reason: "usage_limited",
+  resetAt: result.resetAt,
+  message: usageLimitedMessage(result.resetAt),
+});
+
 const atLimitMessage = (active: number, limit: number) =>
   `Nothing was started: the project has ${active} ${active === 1 ? "delivery" : "deliveries"} in progress and allows ${limit} at once. Factory starts the next item once one is done, cancelled or blocked.`;
 
@@ -202,6 +213,12 @@ const holdingOf = (hold: FactoryService.FactoryStartHold) => {
         limit: hold.limit,
         message: atLimitMessage(hold.active, hold.limit),
       } as const;
+    case "usage_limited":
+      return {
+        type: "usage_limited",
+        resetAt: hold.resetAt,
+        message: usageLimitedMessage(hold.resetAt),
+      } as const;
   }
 };
 
@@ -225,6 +242,13 @@ const skipReasonOf = (skip: FactoryService.FactoryQueueSkip) => {
       return { reason: skip.reason, deliveryId: skip.deliveryId };
     case "open_thread":
       return { reason: skip.reason, threadId: skip.threadId };
+    case "start_failed":
+      return {
+        reason: skip.reason,
+        failure: skip.failure.reason,
+        failures: skip.failure.failures,
+        retryAt: skip.failure.retryAt,
+      };
   }
 };
 
@@ -354,7 +378,7 @@ interface QueueWritten {
 
 /**
  * Puts one item in the queue or takes it out: the label alone, written only when it changes,
- * and for add the held result released as the item panel's Queue again does. Its status stays.
+ * and for add the held result released as the item panel's Queue does. Its status stays.
  */
 const queueOne = Effect.fn("handlers.queueOne")(function* (input: {
   readonly item: string;
@@ -631,6 +655,29 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
       };
     }),
   ),
+  // The author's own report, taken only from the registered author's live run.
+  factory_submit_done: McpToolAccess.actsAsCaller(({ summary, commits, files, tests }) =>
+    Effect.gen(function* () {
+      const { thread } = yield* requireThreadScope((yield* loadCaller()).scope, "This tool");
+      const service = yield* FactoryService.FactoryService;
+      const accepted = yield* service
+        .submitDone({ threadId: thread.threadId, report: { summary, commits, files, tests } })
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "FactoryDoneRefusedError"
+              ? new FactoryMcpFailure({ code: error.reason, message: error.message })
+              : new FactoryMcpFailure({
+                  code: "unavailable",
+                  message: "Factory could not take the report; nothing was recorded.",
+                }),
+          ),
+        );
+      return {
+        deliveryId: accepted.deliveryId,
+        next: "End your turn. Factory verifies the branch and a reviewer checks your report.",
+      };
+    }),
+  ),
   // Acts as the calling thread while its run is live, under the submit tools' rule: a reviewer or
   // planner asks from plan mode, and the question it sends runs read-only.
   factory_ask: McpToolAccess.actsAsCaller(({ to, question }) =>
@@ -764,6 +811,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
               return mainFailing(result);
             case "main_checking":
               return mainChecking(result);
+            case "usage_limited":
+              return usageLimited(result);
             case "at_limit":
               return atLimit(result.active, result.limit);
             case "nothing_ready":

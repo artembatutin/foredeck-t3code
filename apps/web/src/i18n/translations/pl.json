@@ -5789,6 +5789,11 @@
   "e46de584ba28c44d": "Wznów",
   "9640ca8cf3556d4e": "Ponów",
   "a4736566754a0e48": "Anuluj",
+  "70928f189efd671b": "Zaproponowane przez oceniającego, zatwierdzone przez automatyczne przyjmowanie.",
+  "e6f023dbf5d6b50d": "Zaproponowane przez oceniającego, zatwierdzone przez Ciebie.",
+  "c1e600799155eb74": "Zaproponowane i zatwierdzone przez Ciebie.",
+  "1ef6c001908b483d": "Zaproponowane przez oceniającego, jeszcze niezatwierdzone.",
+  "f80d9f5212724986": "Zaproponowane przez Ciebie.",
   "8319f3c4807a2d52": "To połączenie wymaga uprawnień do zapisu elementów Pracy i uruchamiania agentów w tym środowisku.",
   "d0e2ee135b18f7c8": "Najpierw zapisz lub odrzuć zmiany: uruchomienie używa tego, co zapisane.",
   "d422dc92c63d8bcb": "Przejrzyj i wznów",
@@ -5935,6 +5940,22 @@
   "acaf3d2a854437ca": "Nie udało się potwierdzić, czy to zapisano. Poproś asystenta o sprawdzenie.",
   "1445fc2b094a68da": "Albo przekaż to do Factory",
   "5e801e280704d1fa": "Factory samodzielnie pisze, weryfikuje i recenzuje zmianę na własnej gałęzi, a potem otwiera pull request.",
+  "3b7ba027c166ba54": [["running"], " w toku"],
+  "83395089806753db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["needsYou"], " czeka na ciebie"],
+        "other": [["needsYou"], " czekają na ciebie"],
+        "few": [["needsYou"], " czekają na ciebie"],
+        "many": [["needsYou"], " czeka na ciebie"]
+      }
+    ]
+  ],
+  "1e41b37556e41994": [["queued"], "+ w kolejce"],
+  "db7be459d73ced40": [["queued"], " w kolejce"],
+  "568c1503188ff6eb": [["merged"], " scalonych dziś"],
   "e9c5f6d3e1b3d979": ["anulowano ", ["ago"], " · po ", ["duration"]],
   "9a985a285cd2e10f": ["anulowano ", ["ago"], " na etapie ", ["stage"], " · po ", ["duration"]],
   "4e79345ed8b8b2f2": ["ukończono ", ["ago"], " · trwało ", ["duration"]],
@@ -5955,12 +5976,19 @@
     ]
   ],
   "0b5d4e1ad54f6fba": "Brak aktywnych dostarczeń",
+  "17d9589233b722e2": "Krok się nie powiódł. Otwórz element, aby zobaczyć szczegóły.",
+  "6c6450c18e285b4d": [["stage"], " — niepowodzenie. Otwórz element, aby zobaczyć szczegóły."],
+  "b14f3ea04823081f": "właśnie teraz",
+  "8f8ba5038bf094fa": [["count"], "s"],
+  "a97d902d2ae15d65": [["count"], "m"],
+  "0cb3ef0a31d378bd": [["count"], "h"],
+  "1c5bbc27975de5fd": [["count"], "d"],
+  "c43bf503e3b39e97": ["zablokowane od ", ["elapsed"]],
   "533a8dfdd44cd3b7": "Poza kolejką, dopóki nie dodasz go ponownie do kolejki lub nie dostarczysz ponownie.",
-  "589c24a8766383b3": "Dodaj ponownie do kolejki",
+  "be96ae9e6127946b": "Dodaj do kolejki",
   "8696f5b4541ae22f": "Dostarcz teraz",
   "dfe1ca604b1b2764": [["key"], " ponownie w kolejce"],
   "09fb5121811eb64e": [["ago"], ", na etapie ", ["stage"]],
-  "b14f3ea04823081f": "właśnie teraz",
   "e8218ab1e3f848fe": [["count"], "m temu"],
   "2ca22ce96f00d9a1": [["count"], "h temu"],
   "fa500368c74b6c98": [["count"], "d temu"],
@@ -5975,7 +6003,10 @@
   "de76305c84bc36e1": "Gotowe",
   "ba7e1a5aeba6a483": "Anulowano",
   "2d74d407cd2fd25a": "Nieznany",
+  "7f0b06c366e6383b": "Czeka na limit użycia",
   "99391faa81375b01": "Czeka na wolne miejsce",
+  "0c039e50e9088fcc": "Scalenie",
+  "4b15dad4e858851f": ["Czeka na limit użycia modelu · wznowienie ", ["time"]],
   "a3d961dec91e9e67": "Obsługa pull requesta",
   "f53497a730f44493": "Factory pracuje nad jego uwagami i wypycha tylko to, co przechodzi weryfikację i recenzję. Nic nie jest od Ciebie potrzebne.",
   "b589f59031fb46de": "Wznów, gdy to zostanie naprawione (nowa recenzja wznowi je za Ciebie), albo je anuluj.",
@@ -5988,10 +6019,13 @@
   "d214d16d112f4268": "Wznowienie pomija powtórzenie i zaczyna od nowa od weryfikacji na gałęzi w obecnym stanie z zapisanym teraz poleceniem weryfikacji. Zachowuje recenzentów i limity rund, z którymi się zaczęło; aby użyć zmienionych, anuluj je i dostarcz element ponownie.",
   "20ffa7b1694cc0c4": "Zatwierdź commitem lub odrzuć wszystko, co niezacommitowane w worktree, i nie ruszaj go podczas weryfikacji. Wznowienie zweryfikuje wtedy ponownie; jeśli zmiany nadal nie są zacommitowane, najpierw poprosi swój wątek o ich zacommitowanie, o ile została na to tura. Możesz też je anulować.",
   "d0e0839549f18f1f": "Wznowienie zaczyna od nowa od weryfikacji, a potem recenzuje gałąź w obecnym stanie. Zachowuje recenzentów i limity rund, z którymi się zaczęło; aby użyć zmienionych, anuluj je i dostarcz element ponownie.",
+  "d00ea5c95b54d161": "Wznowienie ponownie weryfikuje i recenzuje zgłoszenie autora, że element jest już gotowy; jeśli recenzja je odrzuci, autor dostaje rundę na wykonanie pracy. Albo ją anuluj.",
   "fbbd8cc95514edb9": "Zatwierdź commitem lub odrzuć wszystko, co niezacommitowane w worktree, i nie ruszaj go podczas recenzji. Wznowienie zweryfikuje i zrecenzuje wtedy ponownie; jeśli zmiany nadal nie są zacommitowane, najpierw poprosi swój wątek o ich zacommitowanie, o ile została na to tura. Możesz też je anulować.",
   "aecffd31da23e58a": "Wznowienie prosi o nowy, w razie potrzeby po ponownej weryfikacji gałęzi; możesz też je anulować.",
   "c7250921952f5239": "Wznowienie ponownie prosi planistę o plan; anuluj je, jeśli element nie wymaga pracy.",
   "6b1ab8f23fbd5e89": "Zatwierdź commitem lub odrzuć wszystko, co niezacommitowane w worktree. Wznowienie zacznie wtedy od nowa od weryfikacji, chyba że gałąź znów zawiera zweryfikowany i zrecenzowany commit; jeśli zmiany nadal nie są zacommitowane, najpierw poprosi swój wątek o ich zacommitowanie, o ile została na to tura. Możesz też je anulować.",
+  "00fe7ab0ebe100f9": "Wznowienie ponownie pozwala na tyle samo rund obsługi, albo anuluj je. Nowy komentarz osoby w pull requeście nadal rozpoczyna rundę.",
+  "ce00be29f1db55de": "Wznowienie ponownie pozwala na tyle samo rund obsługi: wątek pull requesta scala swoją bazę i rozwiązuje konflikty, a Factory weryfikuje i recenzuje branch przed scaleniem. Albo scal go samodzielnie, albo anuluj.",
   "60c1191444486f4b": "Wznowienie sprawia, że Factory znów śledzi pull request, w razie potrzeby najpierw weryfikując i recenzując gałąź; możesz też je anulować.",
   "a2bd0aca6c38aab7": "W razie potrzeby napraw to, co wskazuje, a potem wznów lub anuluj.",
   "293f1af684b5212f": [
@@ -6022,7 +6056,6 @@
       }
     ]
   ],
-  "7587587f2dc9c0cb": "Otwórz ustawienia weryfikacji",
   "0dee2fa2b0f7d4a6": "Wznowienie uruchomiłoby to samo polecenie na tym samym commicie.",
   "25d24992946c7c5a": [
     "Polecenie weryfikacji zmieniono ",
@@ -6117,6 +6150,21 @@
   "5996d6f4684f8381": "Automatyczne i zaplanowane starty są wstrzymane, bo ostatnie sprawdzenie main się nie powiodło.",
   "69042e98bc2e1e8e": "Czekam na zakończenie sprawdzenia main.",
   "450203f1b6d100bf": ["Czekam na zakończenie sprawdzenia main na ", ["commit"], "."],
+  "9eac2ea5f5db29b1": [
+    "Czeka na limit użycia modelu: nic na nim nie wystartuje, dopóki nie zresetuje się o ",
+    ["time"],
+    "."
+  ],
+  "f6497aa5fabc0b0b": "Nie uruchomiono: żadna nazwa gałęzi nie jest dla niego wolna. Factory spróbuje ponownie później lub gdy element się zmieni.",
+  "b464b103418818a1": "Nie uruchomiono: nie udało się utworzyć jego folderu zadania. Factory spróbuje ponownie później lub gdy element się zmieni.",
+  "7cafecc9aef7e988": "Nie uruchomiono: Praca nie mogła go odczytać. Factory spróbuje ponownie później lub gdy element się zmieni.",
+  "20791ebbdb7b59e9": [["key"], " nie uruchomiono: żadna nazwa gałęzi nie jest dla niego wolna"],
+  "5f6be902f885d961": [["key"], " nie uruchomiono: nie udało się utworzyć jego folderu zadania"],
+  "5e718958df11e31d": [["key"], " nie uruchomiono: Praca nie mogła go odczytać"],
+  "7fd2cef5e929abb4": [
+    ["n"],
+    " elementy nie zostały uruchomione; Factory spróbuje ponownie później"
+  ],
   "4ae3a23433444681": ["startuje, gdy skończy się jedna z ", ["n"], " dostaw"],
   "65ccf9df80a686e4": ["startuje po scaleniu ", ["key"]],
   "b5ec81b19e3fcb55": ["startuje, gdy skończy się ", ["key"]],
@@ -6130,6 +6178,55 @@
   "31a0403818cf61dd": "wstrzymane, bo ostatnie sprawdzenie main nie powiodło się",
   "e7f4608bd3e458f2": "startuje, gdy przejdzie sprawdzenie main",
   "433293bded5a2f8f": ["startuje, gdy przejdzie sprawdzenie main na ", ["commit"]],
+  "e966f480d583252d": ["rusza, gdy limit użycia modelu zresetuje się o ", ["time"]],
+  "268eff7ae7e09878": [
+    ["title"],
+    ": „Uruchamiaj elementy z kolejki” czeka, aż uruchomisz każdy element."
+  ],
+  "303170c3f76c97b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["title"],
+          ": kolejka czeka, bo osiągnięto limit ",
+          ["limit"],
+          " dostarczenia naraz."
+        ],
+        "other": [
+          ["title"],
+          ": kolejka czeka, bo osiągnięto limit ",
+          ["limit"],
+          " dostarczenia naraz."
+        ],
+        "few": [
+          ["title"],
+          ": kolejka czeka, bo osiągnięto limit ",
+          ["limit"],
+          " dostarczeń naraz."
+        ],
+        "many": [
+          ["title"],
+          ": kolejka czeka, bo osiągnięto limit ",
+          ["limit"],
+          " dostarczeń naraz."
+        ]
+      }
+    ]
+  ],
+  "aa74107fe45e1f42": [
+    ["title"],
+    ": kolejka jest wstrzymana, bo dostarczenia są zablokowane w ten sam sposób na etapie ",
+    ["stage"],
+    "."
+  ],
+  "25adeda07694af45": [
+    ["title"],
+    ": kolejka czeka na limit użycia swojego modelu, który resetuje się o ",
+    ["time"],
+    "."
+  ],
   "01a08e0bf9a44090": "Nie powstają żadne elementy podrzędne.",
   "3a2416df1b8d514c": "Napisz, co planista powinien zmienić.",
   "8f3a63af6e304780": ["Użyj maksymalnie ", ["max"], " znaków."],
@@ -6325,6 +6422,8 @@
   ],
   "be0c161c8a8fa711": "Bieżący etap",
   "cd87684b53d5a27b": "W toku",
+  "27b2ed33946205c9": "Pobrano najnowsze zmiany z gałęzi bazowej i ponownie zweryfikowano",
+  "e9477f1340a02f76": "Pobrano najnowsze zmiany z gałęzi bazowej, a weryfikacja na nich się nie powiodła",
   "eb01ee4b288f9003": "Scalanie",
   "2f0a515ff26a7f6a": "Wymagane zmiany",
   "c1c6f639c6d69495": "Zastąpiona",
@@ -6346,7 +6445,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Scalenie",
   "86a52e8462fecb8a": "ty",
   "d7db054b9152e5aa": "automatycznie",
   "b282dd6940e2503b": [
@@ -6361,6 +6459,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "pobrano najnowszą bazę i ponownie zweryfikowano",
   "637545e91220e31e": ["trwało ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planista",
   "b2fbb1396b639e33": "Autor",
@@ -6374,22 +6473,22 @@
   "08ee43d0baf2c769": "domyślne ustawienia dostawcy",
   "8813870c22d38c3f": "Zrecenzowane wartości pozostają takie, jakie zrecenzowano, niezależnie od późniejszych ustawień projektu. Zadanie wysokiego ryzyka lub późniejsza runda może poprosić o zrecenzowany nakład dla wysokiego ryzyka, a tura commita z poprawkami prosi o średni nakład tylko dla tej tury, więc żądanie może się od nich różnić. To są żądania: dostawca decyduje, co uruchamia i jak nalicza opłaty.",
   "6635eb236ccdb98c": "Zostało uruchomione bez recenzji, więc są to wartości, o które prosiła jego ostatnia tura, lub te, które jego uruchomienie odczytałoby teraz, a zmiana ustawień może zmienić jego następny krok. To są żądania: dostawca decyduje, co uruchamia i jak nalicza opłaty.",
-  "b781b96f55122ee7": "Dodaj do kolejki Factory",
   "2858efc6b08d62ef": "Factory uruchomi to, gdy zwolni się miejsce na dostarczanie, najpierw najwyższy priorytet.",
-  "dc0985926a88d4da": "W kolejce Factory.",
+  "c9f8587415510ffc": "W kolejce.",
   "fbb5e090bb57c3c9": "W kolejce. Wystartuje, gdy jego otwarty wątek zostanie zamknięty.",
   "2068c5a6ecc5eb0a": "Dodawanie do kolejki…",
   "c868b348e6b2f4b0": "Usuń z kolejki",
   "f0d321812ac7d718": "Usuwanie…",
   "2362b407329a3358": "Uruchomi się, gdy elementy, które je blokują, zostaną ukończone.",
   "1fc0701c013bf711": "To źródło nie pozwala Foredeck zmieniać etykiet.",
-  "27363553cd8c8b1e": "W kolejce Factory, ale automatyczne rozpoczynanie jest wyłączone, więc się nie rozpocznie.",
+  "b4314f884ef8b688": "W kolejce, ale automatyczne rozpoczynanie jest wyłączone, więc się nie rozpocznie.",
   "9e587f71b046ef83": "Model planisty",
   "3319e8b3f7dfc9cc": "Model autora",
   "7183c9128b366d76": "Model recenzenta",
   "c8c2dbd62b3bd0c6": "Dostarczenia jednocześnie",
   "825520337bcfdb8f": "Sprawdzenie main",
   "648fefa4920f9d84": "Rozpoczęcie",
+  "0c19acb08e1e899d": "Przyjmowanie",
   "a677482890c3c918": "Zatwierdź plan",
   "71bd2e95345758b0": "Recenzenci",
   "6a3eb16b2c49b761": "Scalanie",
@@ -6402,6 +6501,7 @@
   "0b999b063d8c6d73": "Domyślne",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (niedostępny)"],
   "3ee773fb0fc10131": "Domyślny (model recenzenta)",
+  "2d40e763f16c867c": ["Usunięte, bo nowy model ich nie oferuje: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · z ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Uruchamiane, zanim każdy autor zacznie pracę.",
   "fa896de62a181e0c": "Uruchamiane, zanim każdy autor zacznie pracę. Zostaw puste, aby użyć polecenia instalacji z lockfile.",
@@ -6463,7 +6563,6 @@
   "181e4f87f7b044de": "Factory potrzebuje modelu dla autora, zanim będzie mogło dostarczać.",
   "48d5008ad8dbea27": "Zapisz i dostarcz",
   "cc9b8da8f26cb298": "To połączenie nie może zmieniać ustawień Factory.",
-  "06669f3e10e8ad3e": "Otwórz ustawienia Factory",
   "44faca1620404c24": "Uruchamiane w worktree dostarczenia po każdej zmianie.",
   "036dd66cc5001142": "Wymagane przed dostarczaniem.",
   "668fc69e1c299549": ["Pozostaw puste, aby uruchomić ", ["command"], ", własny skrypt projektu."],
@@ -6542,9 +6641,6 @@
   "8e4718c779c60cce": "Rozstrzygnięte",
   "512c0fd8ae5f4b68": "Zarchiwizowane",
   "15166c1be00d83be": "Niedostępne",
-  "5d91deb6e6c5cb88": "Do podjęcia",
-  "0325345a208bc875": "Aktywne",
-  "cc61c0e08d01bcfe": "Wszystkie",
   "4beca993956cc147": "Aktualizacja",
   "e99415bce01b1962": "Utworzenie",
   "a4627c1533e29c7d": "Priorytet",
@@ -6558,8 +6654,11 @@
   "983d22678415b068": "Gotowe",
   "c7eee0dc6ca34974": "Anulowano",
   "b677f985b6935ff9": "Nieznane",
-  "d09e51ec3cc7ad40": "Następne",
+  "59abfaf45647c146": ["przed ", ["key"]],
   "134892abcf853ebb": ["po ", ["key"]],
+  "d09e51ec3cc7ad40": "Następne",
+  "316c51f5ae60085f": ["czeka na ", ["key"]],
+  "7b316e4cbec18d27": ["czeka na ", ["key"], " i ", ["count"], " innych"],
   "5b60366a9699f49c": ["wspomina ", ["query"]],
   "8802b83a58a6a0a3": "Potrzebuje Ciebie",
   "92bfa4be5c9fcb58": "W toku",
@@ -6585,20 +6684,16 @@
   "c83c1e7761368381": "anulowane",
   "65bacbb1d09d7ce0": "przerwane",
   "8e636cfe7f688c5f": "wycofane",
-  "1a96b4b6caf9ef2b": "Do podjęcia pokazuje odblokowane elementy do zrobienia, nad którymi nikt nie pracuje i które nie mają wyniku czekającego na Ciebie.",
-  "98a6342ccd11fecd": "Aktywne pokazuje elementy w toku, z otwartym powiązanym wątkiem lub z wynikiem czekającym na Ciebie.",
-  "c8867cd476564ff2": "Gotowe pokazuje zakończone i anulowane elementy.",
-  "e0f1b1d2cb702801": "Tutaj pojawiają się elementy ze źródeł Pracy tego projektu.",
   "b2614b923815c984": "Żadne elementy nie pasują do tych filtrów",
-  "71aaf52395ac73c0": ["W widoku ", ["view"], " nie ma nic, co pasuje do zastosowanych filtrów."],
+  "93275e331c43a7d3": "Spróbuj usunąć filtr.",
   "8a4d89cf4dbd0c3e": ["pasujących do „", ["term"], "”"],
   "fac84facec2a3c0b": ["z etykietami ", ["labels"]],
   "eff39ce3fbcdaef6": "przypisanych do Ciebie",
-  "49e62d94c2524370": ["Brak elementów ", ["filters"], " w widoku ", ["view"], "."],
+  "b0952a44ffadcd63": ["Brak elementów ", ["filters"], "."],
   "9658a65fd40f75c6": ["Nic nie pasuje do „", ["term"], "”"],
   "9a83191ebe2889ea": "Użyj mniejszej liczby słów albo wyszukaj po kluczu lub etykiecie.",
   "174c61f6995c288c": "Brak elementów",
-  "c99f26cd7c405d85": ["Brak elementów w widoku ", ["view"]],
+  "e0f1b1d2cb702801": "Tutaj pojawiają się elementy ze źródeł Pracy tego projektu.",
   "736e2f7d0ade0ff1": [
     [
       "count",
@@ -6656,6 +6751,10 @@
     ]
   ],
   "c5cea9a757454a19": ["Nie podjęto próby: element ", ["dependency"], " nie został utworzony."],
+  "b7910ed88559f1bb": "Otwórz ustawienia projektu",
+  "59265a95361e094f": "Otwórz ustawienia źródeł Pracy",
+  "06669f3e10e8ad3e": "Otwórz ustawienia Factory",
+  "7587587f2dc9c0cb": "Otwórz ustawienia weryfikacji",
   "0ebb35826b8e0d77": "Pracuj nad tym w wątku",
   "1c4b01aa9d72854d": "Agent pracuje nad elementem w wątku, który możesz śledzić i kierować nim.",
   "5ba2a2cea2146d45": "Podziel",
@@ -7228,10 +7327,6 @@
   "62c207851d05f9f0": [["date"], ", ", ["time"]],
   "c93553a31cf568c7": ["wczoraj o ", ["time"]],
   "268dae0b09025f0b": ["jutro o ", ["time"]],
-  "8f8ba5038bf094fa": [["count"], "s"],
-  "a97d902d2ae15d65": [["count"], "m"],
-  "0cb3ef0a31d378bd": [["count"], "h"],
-  "1c5bbc27975de5fd": [["count"], "d"],
   "72cd46bcad05b934": "temu",
   "3b920b9d4a91546f": "Wygasło",
   "8cdd7f00d12998d9": "Wygasa za chwilę",
@@ -18783,6 +18878,7 @@
   "f2d73578c953931c": "Pull request: Kopiuj numer",
   "343d4d1d8c8839fb": "Pull request: Przejrzyj z agentem",
   "0f1aae7f689893d8": "Praca: Otwórz",
+  "000f7461797ab305": "Praca: Cofnij ostatnią zmianę",
   "b6385207c2b414a7": "Factory: Otwórz",
   "d12fb55031575b0c": "Diff: Przełącz",
   "b7b65f4451c1812c": "Podgląd: Przełącz",
@@ -22872,17 +22968,6 @@
   ],
   "5b43574dce682f85": "Wystąpił błąd",
   "f923e3ed6cf7fd31": "Uśpij wątek",
-  "9440a93941cd8f94": "Konfigurowanie",
-  "9d97a7f9e1151ede": "Cel",
-  "a64bf8a49e0b84ca": "Pracuje",
-  "9842880493c5d4b3": "Czeka",
-  "4e36ecfa529e06a6": "Zatwierdzenie",
-  "853f8ef3cf7eddc8": "Wejście",
-  "6a2627f2d443b9d1": "Żądanie",
-  "4e2cda7e59c8b279": "Ograniczone",
-  "f2c2d92538d121a6": "Niepowodzenie",
-  "615d2fdc0a93bb24": "Obudzony",
-  "3289313a9cc92802": "Gotowe",
   "915c92ecde05b381": "Oczekujące",
   "5d951bbad16901a1": "Przypięty",
   "c44f94c59e5d5430": [
@@ -24094,9 +24179,7 @@
   "b1a53ebd421cb75e": "Zlecenia",
   "487c2f76789f0fc7": ["Otwórz pracę: ", ["title"]],
   "ad81fda97a9457cd": ["Zarządzaj pracą: ", ["title"]],
-  "1ff5ef2916ad2008": ["Anulować dostarczenie: ", ["title"], "?"],
   "d57c057648d5481b": ["Anulować: ", ["title"], "?"],
-  "7dfddc44ebc6addf": "Sprawdzanie, co zakończy anulowanie…",
   "cf543f93f1e70b53": "Recenzja",
   "e5a5d324c6449fa3": [
     "Kolejka P",
@@ -24111,7 +24194,6 @@
   "ecb840de2fc249ba": "Pull request",
   "185997e28760f6d2": "Rozmowa wykonawcy niedostępna.",
   "be3a82583ff1cbfb": "Zachowaj",
-  "3060426f9f2a2610": "Anuluj dostarczenie",
   "6f6d1f6089dbb4bf": "Anuluj zlecenie",
   "1b7494da22e37c28": "Status niedostępny",
   "1a6d9a8948094775": "Połącz się ponownie, aby odświeżyć status pracy. Zapisane zlecenia się nie zmieniły.",
@@ -24274,15 +24356,24 @@
   "fe189f61f2d786c9": ["Nie udało się dostarczyć: ", ["item"]],
   "ca1255eda618245b": "Utwórz i dodaj do kolejki",
   "5048e5d9d8b405f3": "Utwórz i dostarcz",
+  "ad0c466d56e1c35c": "Ukończone w ciągu ostatnich 24 godzin",
+  "edd2a3751f0880f9": "Co scalono",
   "108445da994290ce": "Wznawianie…",
   "fefdf312fff9e9f3": "Wznów",
   "c473aaf93dfb864c": "Przejrzyj plan",
-  "55cb8763f39ee9f5": "Factory",
   "62fb42b638eaedc1": "Zatrzymaj po tym etapie",
-  "babcd4b974e6ebd8": "Otwórz pull request",
   "5d4b16777d8d0444": "Anulowanie…",
   "9d45feac917175fa": "Anuluj dostarczenie",
-  "8d2a8bd11f25c050": "Uruchamianie…",
+  "91a6590cc81a1912": "Uruchom na innym modelu",
+  "30e5685f395a35b8": "Otwórz pull request",
+  "196fdbad371c6631": "Otwórz element",
+  "1b7c524fccf06537": "Czeka na ciebie",
+  "622a159ad0eabdcb": "W toku",
+  "55cb8763f39ee9f5": "Factory",
+  "6daa3c9d7835052a": "Wczytywanie Factory…",
+  "babcd4b974e6ebd8": "Otwórz pull request",
+  "ec7ea4b11b2d8383": "Więcej działań dostarczenia",
+  "309b41cb75948fe6": "Dostarczanie…",
   "aa9bd35439d94b81": "Czego to dostarczenie potrzebuje dalej",
   "80bf071a846679dd": "Liczniki dostarczenia",
   "2ca32e16a77907b8": "Użycie tokenów",
@@ -24317,10 +24408,7 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " więcej w Szczegółach"],
-  "f4d9737c582d5afc": "Etapy dostarczenia",
   "b5bae6f8a3d35226": "Factory",
-  "54009b362769d59f": "Dostarcz",
-  "30e5685f395a35b8": "Otwórz pull request",
   "dea2d1f52298fbc7": "Dostarcz ponownie",
   "d2676480cdc88d77": "Szczegóły",
   "dfa95006a455f527": "Wykorzystane rundy",
@@ -24336,14 +24424,6 @@
     }
   ],
   "1153c3f590afbb8b": "Element i dostarczenie",
-  "ebcec93a4d919b01": [
-    "Anulować dostarczenie: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
   "766951b0e92aae33": "Pokazano tylko koniec wyjścia.",
   "50fe0c663fac729a": "Na czym działa każda rola",
   "2959a8e15e4e825b": "Żądane",
@@ -24463,7 +24543,6 @@
     },
     "?"
   ],
-  "5795cf0d69970712": "Czekaj dalej",
   "c28d4e1b3d6ac0ad": [
     "Zadanie ",
     {
@@ -24490,6 +24569,60 @@
     }
   ],
   "af2c6bd3f18c418b": "Dodaj ścieżkę dowodu",
+  "7b6e51c2d3825063": "Projekty",
+  "3e18c56e9652931a": [
+    "Wszystkie, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dostawa"],
+        "few": [["count"], " dostawy"],
+        "many": [["count"], " dostaw"],
+        "other": [["count"], " dostawy"]
+      }
+    ]
+  ],
+  "73336a63180e357d": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dostawa"],
+        "few": [["count"], " dostawy"],
+        "many": [["count"], " dostaw"],
+        "other": [["count"], " dostawy"]
+      }
+    ],
+    ", ",
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " czeka na Ciebie"],
+        "few": [["waiting"], " czekają na Ciebie"],
+        "many": [["waiting"], " czeka na Ciebie"],
+        "other": [["waiting"], " czeka na Ciebie"]
+      }
+    ]
+  ],
+  "c48f93758f89a23b": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dostawa"],
+        "few": [["count"], " dostawy"],
+        "many": [["count"], " dostaw"],
+        "other": [["count"], " dostawy"]
+      }
+    ]
+  ],
+  "b06efae1e6ac160c": "Wszystkie",
   "399998f7ef2e4730": "Pokaż recenzję",
   "4bf7edf61602629b": "Pokaż JSON",
   "4337f1828110da57": ["Wysoka waga (", ["count"], ")"],
@@ -24502,9 +24635,9 @@
   "da71c5d7f336c657": "Zaliczone",
   "270f17cdcab2a354": "Wymagane zmiany",
   "9b9821869a1432e6": "Akceptacja",
-  "ea7d90463b05ea0c": "Aktywne dostarczenia",
+  "8ef0fae8e374c375": "Ładowanie dostaw…",
   "1b351acea405d1d5": "Ścieżka nawigacji Factory",
-  "30d0d8a5d9453748": ["Usuń ", ["key"], " z kolejki"],
+  "8700463ce147b077": "Odśwież dostawy",
   "04fa13268b1e6bd1": "Factory jest niedostępne",
   "a8176b7646549478": "Połącz się z serwerem, który oferuje Factory.",
   "7dccce45019811f5": "Dostarcz element z Pracy albo przejrzyj i uruchom pomysł z asystentem, a jego postęp pojawi się tutaj.",
@@ -24518,13 +24651,22 @@
   ],
   "a6e1d478878588a5": "Następne w kolejce",
   "91335fa292c762a8": "W kolejce czeka więcej elementów.",
-  "ad0c466d56e1c35c": "Ukończone w ciągu ostatnich 24 godzin",
+  "ec8f247bfb866ccd": "Uruchom na tym modelu",
+  "130615d244375440": [
+    "Uruchomić ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " na innym modelu?"
+  ],
+  "fbb3116daa1e3169": "Jego etap uruchomi się teraz ponownie na wybranym modelu, tylko dla tej dostawy. Ustawienia projektu pozostaną bez zmian.",
+  "fc2f4a0c25cd9950": "To środowisko nie oferuje innego modelu.",
   "cc84de5aae856d4e": "Bez limitu",
   "29a0c5ba98134495": "Limit czasu weryfikacji (minuty)",
   "14828fa28b150e1f": "Zaawansowane",
   "77c70b2da4a8b9c6": "Polecenia",
-  "b1cc3a49923bb122": "Modele",
-  "2379b305ed4cc424": "Potok",
+  "90264c02ec14c189": "Modele ról",
   "a3601fb989a2cba9": "Wysoka",
   "9d1d4dddf374e2a7": "wysoka waga blokuje recenzję",
   "fe4ffb4db6e8e173": "Średnia",
@@ -24532,14 +24674,14 @@
   "8acc890cb5d40c5d": "Niska",
   "bd7913b2f1da9dfc": "niska waga blokuje recenzję",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
+  "a2e0d0b91adfee11": "Factory",
+  "d21248b0078d8620": "Wczytywanie ustawień Factory…",
   "59a83eee6c220ad7": "Ustawienia Factory",
   "49f06b31f1f162ae": "Weryfikacja",
   "3f548c2636dc96c5": "Konfiguracja",
   "428c610aa6c254a6": ["Niezapisane: ", ["settings"]],
   "5b5582adcd183dad": ["Zapisano: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Model: ", ["role"]],
-  "6e4eb80265881c6d": ["Zapisane opcje: ", ["role"]],
-  "1305dd60249b695e": "(nowy model tego nie oferuje)",
   "ada561ef9f57da03": [["role"], ": ", ["option"]],
   "bcaa54c44bc84fa7": ["Na przykład ", ["example"]],
   "8fe2382242e7cc7b": "Sprawdź",
@@ -24551,11 +24693,8 @@
     },
     ". Zainstaluj ją ponownie, aby ich użyć."
   ],
-  "76c0e414a4a14beb": "Wczytywanie ustawień Factory…",
   "476f2c64188894cf": "To są wartości domyślne dla przyszłych dostarczeń. Zrecenzowane przez Ciebie dostarczenie zachowuje to, co zrecenzowano. Każde inne dostarczenie odczytuje je ponownie w trakcie działania, z wyjątkiem limitów rund i potoku.",
-  "81d1d462953f8254": "Modele ról",
   "f064d6e755fbeca0": "Modele od dostawców tego środowiska. Domyślny używa modelu projektu; domyślnym modelem recenzenta jest model autora. Opcje każdego modelu są w sekcji Zaawansowane.",
-  "25adc12314cdb81f": "Limity",
   "39e9287a863ff4e5": "Dostarczenie zachowuje limity rund, z którymi się rozpoczęło.",
   "630b9b6c8666cdbe": "Dopóki w projekcie trwa tyle dostarczeń, ile wynosi Dostarczenia jednocześnie, ani automatyczne, ani zaplanowane uruchomienie nie rozpoczyna kolejnego elementu. Dostarczenie rozpoczęte przez Ciebie nigdy nie jest ograniczane.",
   "a3e88b6093d7196f": "Zablokowane dostarczenie się nie liczy.",
@@ -24569,22 +24708,6 @@
   "b94f623bd6f87373": "Trwające dostawy używają pozostałych ustawień od swojego następnego kroku i zachowują potok oraz limity rund, z którymi się rozpoczęły.",
   "567d5003ab534eea": "Zmiana ustawień Factory wymaga aktywnego połączenia z uprawnieniem do ustawień.",
   "7f2d0b4bac21ef98": "To środowisko nie oferuje już tego modelu; pozostaje zapisany, dopóki go nie zmienisz.",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " nie został jeszcze zastosowany. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "pozostaje, dopóki nie zdecydujesz, co stanie się z jego zapisanymi opcjami:"
-  ],
-  "ae83ab1ff174e1b6": "Zachowaj te opcje",
-  "3c0356a444580db7": "Usuń je",
-  "a85c510959ca5d2c": "Zachowaj stary model",
   "43cc3f7a1466784b": "Ten model nie oferuje tej wartości. Pozostaje zapisana, dopóki jej nie zmienisz, a zrecenzowane dostarczenie się z nią nie uruchomi.",
   "640c521647959c95": "Jeden program i jego argumenty. Potoki, &&, zmienne i symbole wieloznaczne nie są wykonywane; umieść kilka kroków w skrypcie.",
   "20651c75821dc51a": "Bez pliku wykonywalnego zapisanie usuwa to polecenie i jego argumenty.",
@@ -24603,6 +24726,8 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
+  "f4d9737c582d5afc": "Etapy dostarczenia",
+  "54009b362769d59f": "Dostarcz",
   "098babab93964418": [
     ["count"],
     " tego dostarczenia, otwarte, dopóki jeden z nich jest otwarty lub czeka na Ciebie"
@@ -24611,16 +24736,60 @@
   "f256b358d2fca114": ["Pokaż ", ["count"], " tego dostarczenia"],
   "1cdd3218f6473ff6": "Wątki tego dostarczenia",
   "a069b8e067b76254": "Czeka na Ciebie",
+  "4922bb99b6524009": [["key"], " usunięto z kolejki"],
+  "d30b3f20bc399347": ["Cofnięto. ", ["key"], " znów jest w kolejce"],
+  "f1e482bf8bf162c4": "Dostarczanie…",
+  "bd3386b20bcef1b8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " więcej"
+  ],
+  "fb6385f868e7fcc5": [
+    "Czekające na inne elementy: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "69961bb44d534f58": [
+    "po ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb6f256a0499a54f": [
+    "po ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " i ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " innych"
+  ],
   "a124061a83d46f7b": ["Scal pull request ", ["key"]],
   "b77abfc5df4e6a2c": "Ty",
   "5b9452d8167d0e4b": "Automatycznie",
-  "7d2b827acb82f132": "Sam uruchamia elementy z kolejki, zaczynając od najwyższego priorytetu.",
-  "6edade769f9f5e9c": "Czeka, aż rozpoczniesz każdy element.",
+  "2379b305ed4cc424": "Potok",
+  "723bdcb878ed76ee": "Agent pisze zmianę na własnej gałęzi.",
+  "5a244dffde6364f3": "Uruchamia polecenie weryfikacji; niepowodzenie wraca do autora.",
+  "fed23b0337b1b4f9": "Otwiera pull request.",
+  "e9849eca3d0efdbf": "Uruchamiaj elementy z kolejki",
+  "516ad24662d6ae8b": "Zatwierdzanie propozycji oceniającego",
+  "7efe29a2e362f39e": "Blokujące ustalenie dowolnego recenzenta wraca do autora, a potem każdy recenzent sprawdza poprawkę.",
   "ef3ed534739dc33f": "Wbudowana recenzja zmiany.",
-  "fbd4635eaf7e3b53": "Wł.",
-  "067ae63ae98144e9": "Wył.",
   "5510039c82510cb5": "Scala pull request, gdy przejdzie recenzje, i oznacza element jako ukończony.",
   "71581fbb39618f43": "Czeka, aż scalisz pull request.",
+  "7d2b827acb82f132": "Sam uruchamia elementy z kolejki, zaczynając od najwyższego priorytetu.",
+  "6edade769f9f5e9c": "Czeka, aż rozpoczniesz każdy element.",
+  "91c4e1d79568c0b1": "Asystent projektu zatwierdza je w granicach limitów projektu. Propozycja, która zmienia własne kontrole lub ustawienia Factory, nadal czeka na Ciebie.",
+  "8b53ef388cb44af5": "Czeka, aż zatwierdzisz każdą propozycję oceniającego.",
   "eb605b38a0fb61ea": ["Recenzent ", ["position"]],
   "916287535ebfd8bc": ["Przenieś ", ["title"], " wcześniej"],
   "b30804b640cf193a": ["Przenieś ", ["title"], " później"],
@@ -24630,11 +24799,9 @@
   "22691c65966d3d45": ["Instrukcje: ", ["title"]],
   "af567b93b6641665": "Co sprawdza ten recenzent",
   "73c208c494de6616": ["Model: ", ["title"]],
-  "eb4bf13cf679da03": "Potok",
-  "467836165cdbbba8": "Etapy działają w tej kolejności. Blokujące ustalenie dowolnego recenzenta wraca do autora, a potem każdy recenzent sprawdza poprawkę.",
-  "df91c0394c6d91d3": "Otwórz zaplanowane zadania",
   "913291e4422c96ee": "Dodaj recenzenta",
-  "40de93756f6708e6": "Autor, weryfikacja, pull request i doprowadzenie do końca odbywają się pomiędzy nimi samoczynnie.",
+  "d4298490be7f5d6b": "Kroki działają w tej kolejności, pod nazwami z paska etapów elementu.",
+  "df91c0394c6d91d3": "Otwórz zaplanowane zadania",
   "c877e0082b29071d": "Nazwa",
   "b8c6dc406b2dfb75": "Instrukcje",
   "2d80fc749bfd5cf7": "Model",
@@ -24642,6 +24809,16 @@
   "6817c805eeb5398e": "Otwórz Factory",
   "8a590279df9fe1ee": "Zatrzymaj dostarczanie po tym etapie",
   "f1043493ec1eab15": "Dostarcz element Pracy",
+  "7dfddc44ebc6addf": "Sprawdzanie, co zakończy anulowanie…",
+  "ebcec93a4d919b01": [
+    "Anulować dostarczenie: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "3060426f9f2a2610": "Anuluj dostarczenie",
   "7c277a8e814ddfc6": "Migawki rozmowy · wybierz repozytorium, aby odczytać jego diff",
   "86f77ff50bf1662e": [
     "Migawki tury ",
@@ -24785,7 +24962,6 @@
   "7c6c7436da35b2ca": "Niektóre zaznaczone uwagi nie zostały ani opublikowane, ani naprawione. Zamknięcie je pominie; możesz ponownie przejrzeć pull request.",
   "ab692d734351f15e": "Zachowaj przegląd",
   "bf50856dec356007": "Ten projekt nie ma jeszcze zapisanych promptów.",
-  "64d66182378132f9": "Dodaj je w ustawieniach projektu",
   "243c27cd6093cbf4": "Agent pracuje. Wyślij, gdy skończy.",
   "a73196bdf6b1cf0b": "Wybierz zapisany prompt lub napisz, co zmienić.",
   "7b7374a7218acc7f": ["Naprawiono w ", ["commit"]],
@@ -24834,16 +25010,39 @@
   "558fb39f7069331a": "Treść zapisanego promptu",
   "512c5f1a156a62d8": "Zapisz prompt",
   "ddce0f47e9f13224": "Konfigurowanie",
-  "f6a43bc42835c997": "Wymaga zatwierdzenia",
-  "e43506eb6b18bd46": "Wymaga odpowiedzi",
-  "2e7188cc61a95e9d": "Żądanie",
-  "26f94c3c2542785f": "Ograniczone",
+  "a64bf8a49e0b84ca": "Pracuje",
+  "9842880493c5d4b3": "Czeka",
+  "4e36ecfa529e06a6": "Zatwierdzenie",
+  "853f8ef3cf7eddc8": "Wejście",
+  "6a2627f2d443b9d1": "Żądanie",
+  "4e2cda7e59c8b279": "Ograniczone",
+  "f2c2d92538d121a6": "Niepowodzenie",
+  "615d2fdc0a93bb24": "Obudzony",
+  "3289313a9cc92802": "Gotowe",
+  "9d97a7f9e1151ede": "Cel",
+  "57152dffccb36b85": [["type"], " (domyślny)"],
+  "4cad3fe64a0ae4f8": [["key"], " utworzono bez wersji poprawki"],
+  "904a10f8f27540d4": [["key"], " utworzono bez szacunku"],
+  "7f8344fceab1e951": "Wpisz szacunek jako czas trwania, np. 4h, 1d 4h lub 30m.",
   "72b46c3364cff50b": "Utwórz",
   "7367c5808a497904": "Tytuł",
   "8bfee49b1cf6e379": "Opis (Markdown)",
+  "4ca6604763ab9ec4": "Osoba przypisana",
+  "f63db6072fadd9e4": "Ja",
+  "94f30cda78790706": "Domyślnie",
+  "2b17177093deed15": "Szacunek",
+  "4a3f5271a75de59d": "1d 4h",
+  "dc98bebe3be7e5f7": "Wersje poprawki",
+  "fa6d441c0f93f084": ["Usuń wersję poprawki ", ["version"]],
   "08913452bb275c1b": "Etykiety",
-  "d9d84136c957def9": "Rozdzielone przecinkami",
-  "700b83e0de90853f": "Nowy element Pracy",
+  "84b9d13a2c2e73a6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", aby utworzyć"
+  ],
+  "484ae57d4c6f76e8": "Nowy element",
   "a2bdbaac4b12ba4e": [
     "W ",
     {
@@ -24852,22 +25051,24 @@
     },
     "."
   ],
+  "5b30fcc09d40c358": "Typ",
   "b52701816e85273c": "Priorytet",
+  "1540ffbf659dfe1f": "Brak pasujących wątków.",
   "43763e6efb86b3fb": "Powiąż z wątkiem",
   "b24df399bb35a2b3": "Wybierz wątek w tym projekcie.",
-  "d6bab59aa40ea0f1": "Brak pasujących wątków.",
   "bc3c91075ef2434b": "Wczytywanie źródeł…",
-  "9ef28edb04035341": "Ten projekt nie ma źródeł Pracy.",
   "af3679eaa9caad80": "Szukaj elementów",
+  "60e674ce0e1faddd": "Żaden element nie pasuje.",
+  "87b40c8f2a466830": "Wczytywanie elementów…",
   "cba624c6eeed682f": "Powiąż element Pracy",
   "89f1f5d4e27a2ceb": "Dołącz element Pracy tego projektu do wątku.",
+  "0a2023551d0bcec5": "Dodaj źródło",
   "58565ef37a513c6d": "To połączenie nie może teraz powiązywać elementów Pracy.",
   "7699d66a7dd669e0": "Praca",
   "1b7c419184fef3b6": "Powiąż element Pracy",
   "8291edd601f8134e": "Projekt niedostępny",
   "b56b588c7cfa2085": "Brak powiązanych elementów Pracy.",
   "0873c92c97f73f56": "Odłącz",
-  "9bd836962df8fce4": "Zapisano.",
   "fb7e24a540256d04": ["Przenieś ", ["status"], " w górę"],
   "936e97ca6c2a0976": ["Przenieś ", ["status"], " w dół"],
   "09fbb7e0736ca840": "Nazwa statusu",
@@ -24878,9 +25079,10 @@
   "d658afad76f2a9b6": ["Źródło może mieć najwyżej ", ["count"], " własnych statusów."],
   "807f6383eeca7ee9": "Statusy",
   "521a42edce7dd1f1": "Tablica pokazuje kolumnę dla każdego z nich, w tej kolejności. Pole status pliku zadania zawiera id. To, co Work robi sam, na przykład uruchomienie wątku, korzysta tylko z jego czterech statusów.",
+  "d55a8cce9d451af6": "ID w pliku",
+  "c683aee152979a41": "Liczy się jako",
   "d35cd8f775837aaa": "Nadaj każdemu statusowi nazwę i własne id z małych liter, cyfr i podkreśleń.",
   "537e049f6042c967": "Dodaj status",
-  "bf753cf736d8c272": "Zapisz",
   "f16a7127a5b3a293": "Proposed item",
   "862baa0fb0309910": "Tytuł",
   "4b4344120b8ea401": "Typ",
@@ -24897,6 +25099,7 @@
   "8ef2c320a3350495": "Działa w głównym checkoucie projektu.",
   "75c31febdd7180d7": "Dodatkowe instrukcje",
   "8698f8f9a498e3ac": "Dodatkowe instrukcje (opcjonalne)",
+  "8d2a8bd11f25c050": "Uruchamianie…",
   "9271f6464e102e5a": "Rozpocznij wątek",
   "44bced00786bf337": "Sposób rozpoczęcia",
   "69e3c06e8954a323": "Checkout projektu",
@@ -24921,10 +25124,13 @@
   "0906fdbfcdecf100": "Weź nową listę",
   "e0b5ba233bd9c732": "Zamknąć proponowane elementy?",
   "4a46a50d9f40dcc3": "Niektóre wybrane elementy nie zostały utworzone. Zamknięcie pozostawi je nieutworzone; agent może zaproponować ponownie.",
-  "0fd40505582c058b": "Zachowaj listę",
+  "89abf8bb7d1a52d5": "Zamknij listę",
   "998dee76b7d39f15": ["Powiązana praca: ", ["keys"]],
+  "18575c359aa5a19e": "Inne statusy",
   "9404a4c69078a7fd": ["Otwórz w ", ["source"]],
+  "a243f51213b9d777": "Przenieś z komentarzem",
   "ee00e34b5e48cc06": "Nie zastosowano cofnięcia",
+  "a6a1278510c46f76": ["Cofnięto. ", ["key"], " wrócił do ", ["status"]],
   "ed0e83be5c4c238b": "Pokaż",
   "953d1eee5a67f79b": [
     ["key"],
@@ -24940,23 +25146,26 @@
     ["kind"],
     "."
   ],
-  "4e322400ee8a30d2": "Aby przenieść kartę, naciśnij Spację lub Enter. Wybierz kolumnę strzałkami w lewo i w prawo, a potem naciśnij Spację lub Enter, aby ją tam upuścić, albo Escape, aby anulować.",
+  "e2eadb3350d2b193": "Aby przenieść kartę, naciśnij Spację. Wybierz kolumnę strzałkami w lewo i w prawo, a potem naciśnij Spację lub Enter, aby ją tam upuścić, albo Escape, aby anulować.",
   "ceea98a554dee7cf": ["Podniesiono ", ["key"], "."],
   "6ea07e0835c7506f": [["key"], " jest nad ", ["status"], "."],
   "e35e6deabdb6b9c6": [["key"], " wrócił na miejsce."],
   "af8c95c605abe829": [["key"], " upuszczono na ", ["status"], "."],
   "363e07fb0ca739c1": "Tablica Pracy",
+  "971634d0b094ea11": ["Przenieś ", ["key"], " z komentarzem"],
+  "d2b707bd1333454b": ["Przenieś ", ["key"], " do ", ["status"]],
+  "30f6db03422ec848": "Komentarz",
+  "13dc953c1d4e5acd": "Dlaczego jest przenoszone",
+  "75f57882b4a2d09e": ["Przenieś do ", ["status"]],
   "7edf8eedc40ef361": ["Przenieś ", ["key"], " do"],
-  "c7267ce97d79852e": ["Przeciągnij ", ["key"]],
   "7d24cbf09561f075": "Wybierz przejście",
-  "002a0c74b90ee6ef": "Zablokowane",
-  "5ed5109733fc0550": "Stąd",
-  "78253300f9f94d2b": "Przenieś do",
-  "c9bc7d6407e185a1": "Inne statusy",
+  "2e4d6b4a9143d2da": "Przenieś",
   "f04888aec7922205": "Nieznane",
   "fb76e91f79908d64": [["author"], " napisał(a):"],
   "99336c2af1808c7a": "edytowano",
   "9fee73fef652b246": "Komentarze",
+  "24858da624453b7a": "Ty",
+  "cd6c4a3969c5e33a": "Wysyłanie…",
   "c6647b252e11c842": "Nowy komentarz",
   "687d9e0b04e5d23e": "Dodaj komentarz",
   "21df4b50a569f459": "Odpowiedz",
@@ -24972,7 +25181,21 @@
   "d31dc412ebd02566": "Komentarze",
   "8c6f3d00a8ff614f": "Starsze komentarze nie są pokazywane.",
   "60d8af00836c11bc": "Pokaż starsze komentarze",
+  "6b2f81654fdbc9c7": [
+    "Powiadamia: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "617679140b91f14e": "Skomentuj",
+  "10064c29c1d1c1a7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", aby wysłać"
+  ],
   "9873e3077679010f": [
     "Komentarze można tylko dodawać; edytuj je w ",
     {
@@ -24992,57 +25215,127 @@
     ". Tej operacji nie można cofnąć."
   ],
   "bd8c053752b95ccc": "Usuwanie…",
-  "2b9ad43b118cf566": "Usuń",
-  "4ca6604763ab9ec4": "Osoba przypisana",
-  "f63db6072fadd9e4": "Ja",
+  "56e8a277184dade8": "Usuń komentarz",
+  "6182834e8e56266f": "Znajdź osobę przypisaną…",
+  "8fd789dbe3c5fc20": "Znajdź osobę…",
+  "7b210f09c66df950": "Znajdź typ…",
+  "f779e6ba458d3fcf": "Znajdź status…",
+  "eee82151bf6416b2": "Znajdź wersję…",
+  "ef610c9b2fe578ba": "Znajdź etykietę…",
+  "56378d6e799b7226": "Znajdź filtr…",
+  "11f36e8394d22b8a": "Wróć do filtrów",
+  "4cf51b277703300c": "Znajdź filtr",
+  "c6b09c0391941c14": ["Nic nie pasuje do „", ["query"], "”"],
   "8b5eb182f844148b": "Typ",
-  "29e7930e8c30a0e0": "Wersja poprawki",
   "28406b260dd27b2b": "Status",
+  "29e7930e8c30a0e0": "Wersja poprawki",
   "88e0ecb9c41a9081": ["Wydane (", ["count"], ")"],
-  "5f6e88f64d12d182": "Znajdź osobę",
-  "e540b0f0eb39a298": "Filtruj według etykiet",
-  "c58e1d905061509b": "Dodaj kolejną etykietę",
-  "2ed828f101ee52bf": "Filtruj według etykiety",
-  "187f4938f1626b5b": "Osoba przypisana: Ja",
-  "6d89389bb7adc827": "Osoba przypisana: Nieprzypisany",
-  "d624dcbaadf15e3f": ["Osoba przypisana: ", ["person"]],
-  "dd09b639446b18e3": ["Typ: ", ["type"]],
-  "95fc595274fe6740": ["Status: ", ["status"]],
-  "5ab2bec4a49c1b32": ["Wersja poprawki: ", ["version"]],
-  "d2a2d2df9577a60e": ["Etykieta: ", ["label"]],
+  "c0b7b015b5eabe29": ["Etykieta: ", ["value"]],
+  "2e388bd6c8a6e169": [["field"], ": ", ["value"]],
   "c4ae99ea865868c5": "Zastosowane filtry",
   "c298f16f40f8eff0": ["Usuń filtr ", ["filter"]],
+  "06112259dacac7e6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " typ"],
+        "few": [["count"], " typy"],
+        "many": [["count"], " typów"],
+        "other": [["count"], " typu"]
+      }
+    ]
+  ],
+  "bf2714a9ea6a81c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " status"],
+        "few": [["count"], " statusy"],
+        "many": [["count"], " statusów"],
+        "other": [["count"], " statusu"]
+      }
+    ]
+  ],
+  "760a34f922f7aea0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wersja"],
+        "few": [["count"], " wersje"],
+        "many": [["count"], " wersji"],
+        "other": [["count"], " wersji"]
+      }
+    ]
+  ],
+  "2b234896c0ffea22": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " etykieta"],
+        "few": [["count"], " etykiety"],
+        "many": [["count"], " etykiet"],
+        "other": [["count"], " etykiety"]
+      }
+    ]
+  ],
   "09e409a914e00842": "Filtruj",
+  "623e08a9336bbcbc": "Żaden element na liście nie ma etykiety.",
   "fd5eddd00ef5ee0c": [["key"], ": usunięto wersję poprawki ", ["version"]],
-  "dc98bebe3be7e5f7": "Wersje poprawki",
+  "fb65d7ca5bae35af": ["Cofnięto. ", ["key"], " znów ma wersję poprawki ", ["version"]],
   "15261b8971f453d4": "Brak",
-  "fa6d441c0f93f084": ["Usuń wersję poprawki ", ["version"]],
+  "e7461528b15c74e3": ["Utwórz wersję ", ["version"]],
   "00172b255bb9bfc8": "Dodaj wersję",
+  "ad13dea3c973ace6": "Znajdź wersję",
+  "6fe22af185ae4161": "Żadna wersja nie pasuje.",
+  "a2b39cc330e30399": "Wczytywanie wersji…",
   "532b10b58936adb0": "Nazwa wersji",
   "f6d39be7d5f3f044": "Data wydania (opcjonalnie)",
   "04a98383317ce7eb": "Data wydania",
   "f7c6e6fa82e4d0c9": "Utwórz",
-  "ad13dea3c973ace6": "Znajdź wersję",
-  "fefe5bd600e764f5": ["Utwórz ", ["version"]],
+  "75071b1658bcd618": "Wczytywanie elementu…",
   "886cfb00dc1d677a": "Zamknij element",
   "780d89c2a0537a7b": [["key"], ": usunięto etykietę ", ["label"]],
-  "c326e521506cc126": [["key"], " wrócił do Do zrobienia"],
+  "1757370ee123c14c": ["Cofnięto. ", ["key"], " znów ma etykietę ", ["label"]],
+  "1fe14190112874fd": "Dodaj element nadrzędny lub blokujący",
+  "f6654d0f2898de78": "Przenieś z powrotem…",
+  "f7962fb1650138e8": ["Przenieś z powrotem do ", ["status"]],
+  "2e5a4ae243861624": [["key"], " jest z powrotem w ", ["status"]],
   "050c432ae2938f6a": [["key"], " oznaczono jako gotowy"],
   "881c988160be0cba": [["key"], ": wynik odrzucony"],
+  "dd3028169e8c189e": ["Cofnięto. Wynik ", ["key"], " wrócił"],
+  "8341428fe131d0d8": "Wątek",
   "08ba96589368cf87": "Rozpocznij",
   "50d3203aa7b9d6fb": ["Wcześniejsze dostarczenia (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Szczegóły ", ["key"]],
   "6cf2f95db0ac7fd8": "Odśwież element",
-  "7a7c7a9db94dbeda": ["Nie przeniesiono w Jira: ", ["reason"]],
-  "609247215b298007": ["Scalono, ale nie udało się oznaczyć jako ukończone: ", ["reason"]],
   "4667eb75abe6288e": "Powód akceptacji tych problemów",
   "ca8fdc74c01fbe82": "Powód, zapisywany w SonarQube",
-  "23acdb49fab652e5": "Dodaj etykietę",
+  "7a7c7a9db94dbeda": ["Nie przeniesiono w Jira: ", ["reason"]],
+  "609247215b298007": ["Scalono, ale nie udało się oznaczyć jako ukończone: ", ["reason"]],
   "b441aa403089099b": "Opis",
   "20d49aa2edfbeecd": "Brak opisu.",
   "94d8bea7a63ef1db": "Relacje",
-  "1fe14190112874fd": "Dodaj element nadrzędny lub blokujący",
   "7f1c1de6a74fa8d5": "Element nadrzędny",
+  "485f41b907cd0ad0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ostatnie uruchomienie ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "d3aa56d5c1665e79": [
     "Ostatnie uruchomienie ",
     {
@@ -25058,10 +25351,11 @@
   "d33c29c97c98738e": "Wymagania zmieniły się od rozpoczęcia wątku.",
   "8027a0b493e9fc6b": "Wyślij aktualizację do wątku",
   "8ed82f9a20e1dd21": "Uruchomienie zostało zatrzymane.",
-  "50b89d48f3f4e8a9": "Przywróć do Do zrobienia",
   "8be4debb097c0297": "Uruchomienie zostało ukończone.",
   "d196bbded33998b4": "Oznacz jako gotowe",
   "0df4a1f090a5350b": "Dodaj do promptu",
+  "f1cddc4b1acedee7": "Akceptuj",
+  "002a0c74b90ee6ef": "Zablokowane",
   "836ababc3e59b888": [
     "Tylko do odczytu: ",
     {
@@ -25069,7 +25363,6 @@
       "v": "v"
     }
   ],
-  "f1cddc4b1acedee7": "Akceptuj",
   "ef990d5741bab1eb": "Opis",
   "6db5c6f25d76f933": "Części treści nie można tu pokazać; edytuj opis w Jira.",
   "0aac5f3ef8d468d3": "Części treści nie można tu pokazać; edytuj opis w źródle.",
@@ -25146,43 +25439,71 @@
   "f839f261fea78a65": "Niski",
   "50c8d16fe223e3a2": "Brak priorytetu",
   "f986111a10bb401e": ["Priorytet: ", ["priority"]],
+  "34b85e3823f24748": "Usuń przypisanie",
   "423f1bdfd13190db": ["Przypisz do: ", ["person"]],
+  "d624dcbaadf15e3f": ["Osoba przypisana: ", ["person"]],
+  "5f6e88f64d12d182": "Znajdź osobę",
+  "f7558958dfbda740": "Żadna osoba nie pasuje.",
   "7cc0cd9b89a2ce75": "Zablokowane przez",
   "3fc41083c16ce00e": "Id elementu",
   "c211df8c802463fb": "Id elementów, rozdzielone przecinkami",
   "2360613aa6a353cf": [["key"], " zmienił się podczas edycji. Teraz: ", ["current"]],
   "324ae7e861a529e7": "brak",
   "6ecc3c2b987f2773": [["key"], " zmienił się podczas edycji. Wczytywanie…"],
-  "007f49ad71b4c885": "Usuń przypisanie",
   "b71e01b97c676b71": "Brak",
-  "a4d2309216fa210f": "Wspomnij osobę",
-  "28a68977176234c3": "Ścieżka nawigacji Pracy",
-  "879ee89a91d4ecbf": "Praca",
-  "8a7c410410603e66": "Brak źródeł Pracy",
-  "882d52a269915273": [
+  "4e06c8be662543f6": "Zmień rozmiar panelu elementu",
+  "3a1646f73f97acd5": ["Utwórz „", ["label"], "”"],
+  "0b7551b828c7aa3a": ["Dodaj „", ["labels"], "”"],
+  "23acdb49fab652e5": "Dodaj etykietę",
+  "2306d0b5d9280c4c": "Znajdź etykietę",
+  "c3ba223fbd262ba3": "Znajdź lub utwórz etykietę…",
+  "eff0199e7eb07877": "Żaden element nie ma jeszcze etykiety.",
+  "f6df9fb5e46ca92b": "Żadna etykieta nie pasuje.",
+  "0c4aae3a17d57ed8": [
+    "Nie udało się odczytać: ",
     {
       "i": 1,
       "v": "v"
     },
-    " wymaga tokenu"
+    "."
   ],
+  "a4d2309216fa210f": "Wspomnij osobę",
+  "1883c04df12c752a": "Wczytywanie statusów…",
+  "0dc0bbfc1bd94935": "Nieosiągalny stąd",
+  "5ed5109733fc0550": "Stąd",
+  "78253300f9f94d2b": "Przenieś do",
+  "c9bc7d6407e185a1": "Inne statusy",
+  "b688f58410c13d79": "Brak źródeł Pracy. Dodaj źródło w ustawieniach projektu.",
+  "28a68977176234c3": "Ścieżka nawigacji Pracy",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt bez źródeł Pracy"],
+        "few": [["count"], " projekty bez źródeł Pracy"],
+        "many": [["count"], " projektów bez źródeł Pracy"],
+        "other": [["count"], " projektu bez źródeł Pracy"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Projekty bez źródeł Pracy",
+  "879ee89a91d4ecbf": "Praca",
+  "cc90c83fc96a6415": "Odświeżanie",
+  "25ba554fbc8a2732": "Odśwież Pracę",
   "8bf6e089fb51b05d": "Elementy Pracy",
   "7396d44bd1e6a2d7": "Wyczyść wyszukiwanie",
   "edbf20fd9c940163": "Wyczyść filtry",
-  "25ba554fbc8a2732": "Odśwież Pracę",
   "305c6d9be41b94f6": ["Odświeżono ", ["time"]],
+  "a79fcdffa7d74d5d": "Otwórz wyszukiwanie",
   "e0cd72282aadea88": "Szukaj w Pracy",
   "91856fb9cdf4773e": "Szukaj po tytule, kluczu lub etykiecie",
   "91f16894fc129731": "Układ",
   "8542eed2eb4b7c54": "Lista",
   "8bd7c4a230951341": "Tablica",
-  "be8a5c175bcc4950": "Źródło",
-  "68f616beb44f7d1b": "Wszystkie źródła",
-  "faf5218da72cbf75": "Widok",
-  "2f7e809fecf21eed": "Sortowanie",
-  "664b04158c62d1d9": "Wczytywanie elementów Pracy",
+  "ce1ae6a9e82ca951": "Wczytywanie elementów Pracy…",
   "d601aeaab79c7d2e": ["Oznacz ", ["key"], " jako ukończone"],
-  "63af6e5452a58db3": "Wczytywanie kolejnych",
+  "612aa299a2b444bd": "Wczytywanie kolejnych…",
   "4cdfa41a626d2add": "Posortowano wśród dotąd wczytanych elementów.",
   "a89550fe8fc02d2f": "Wczytaj więcej otwartych elementów",
   "f0264ca188bb786d": "Wczytaj więcej ukończonych elementów",
@@ -25193,56 +25514,23 @@
   "3e8c76289c9b95cb": "Otwórz inny projekt",
   "56a35a99f908382f": "Brak projektów",
   "a85af1aef729f35a": "Dodaj projekt, aby śledzić jego pracę.",
-  "0c4aae3a17d57ed8": [
-    "Nie udało się odczytać: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "3d4a62aca07f0fd2": [
+  "dfed176740027824": [
     "Filtr ukrywa ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Pozostanie na liście do odświeżenia."
+    ". Pozostanie na liście, dopóki lista się nie zmieni."
   ],
-  "78ecbaa429a6444e": "Pokaż wszystkie elementy",
   "0b1034cba43f1eb3": "Wczytaj więcej elementów",
-  "484ae57d4c6f76e8": "Nowy element",
-  "5caaa9815067ed10": "Wszystkie źródła",
   "3fe9728594a7340c": "Wyczyść filtry",
+  "8a7c410410603e66": "Brak źródeł Pracy",
   "9dc61c4d451ce179": "Dodaj do tego projektu folder zadań Markdown, repozytorium GitHub, projekt Jira lub zgłoszenia Sentry.",
-  "0a2023551d0bcec5": "Dodaj źródło",
   "2253352adc39d2b0": "Śledź pracę tego projektu",
   "1d16f116211ddf94": "Zadania to pliki Markdown w folderze repozytorium. Factory je dostarcza.",
   "844d0b58acce190d": "Dodawanie…",
-  "da6a8592f464822e": "Inne źródła",
   "a992ae5f423f73cb": "Praca",
   "4af59d8ba9c897f2": "Praca",
-  "8bf83a9230636f6d": ["Źródła Pracy · ", ["environment"]],
-  "7ccb2609b77adc21": "Śledź folder zadań Markdown, repozytorium GitHub, projekt Jira lub zgłoszenia Sentry.",
-  "9e56bb50d49b6319": "Śledź folder zadań Markdown, repozytorium GitHub lub projekt Jira.",
-  "af9294e061666a28": "Śledź folder zadań Markdown, repozytorium GitHub lub zgłoszenia Sentry.",
-  "408dfb02efd350bd": "Śledź folder zadań Markdown, repozytorium GitHub.",
-  "29267cdd53922245": "Śledź folder zadań Markdown, projekt Jira lub zgłoszenia Sentry.",
-  "f4321ba811f2c9c3": "Śledź folder zadań Markdown lub projekt Jira.",
-  "d1fd02236b19c3b6": "Śledź folder zadań Markdown lub zgłoszenia Sentry.",
-  "980753b212574437": "Śledź folder zadań Markdown.",
-  "9b3230138223118b": "Połączenie działa.",
-  "3b9152e79bc6e201": "Nie udało się odczytać źródła.",
-  "e2125c2924d9f007": "Usunięto token dla każdego źródła w tej witrynie i na tym koncie.",
-  "554c237daec521f0": "Rozłącz",
-  "418a18c4c6811060": "Przywróć",
-  "89fb2537fe4e6e13": ["Więcej akcji dla ", ["source"]],
-  "84f1464620c28d14": "Zastąp token",
-  "8ace37834037cc5d": "Ustaw token",
-  "882f8707f396f0bc": "Dodaj źródło",
-  "cd31ebcb15054d4a": "Etykieta",
-  "7bfca900fff42465": "Brak",
-  "fc2f4346b076637f": "Tutaj widoczne są tylko zgłoszenia z tą etykietą, a zgłoszenia utworzone tutaj ją otrzymują. Projekt Jira obejmujący kilka repozytoriów używa jednej etykiety na repozytorium.",
   "583524f59e05bf41": "Wyszukiwanie zgłoszeń",
   "94e2a703bf3145cc": "Środowisko",
   "da54d92d55d5ca65": "Opcjonalne.",
@@ -25256,14 +25544,6 @@
   "0570ab1e75a341bd": "Opcjonalne. Tylko te reguły, rozdzielone przecinkami.",
   "05404bceaea33cee": "Filtr ścieżek",
   "1013d6360e189d81": ["Opcjonalne. Folder albo wzorzec glob, np. ", ["example"], "."],
-  "2d2b1ef7ced3f492": "Szablon elementu",
-  "d75ae67c210c7e52": "„Podziel” zapisuje każdy proponowany element w tym formacie, a „Nowy element” zaczyna od niego opis.",
-  "ff58f7b47f2574b0": "Brak",
-  "8418019d2aeb6359": ["Ten projekt Jira nie ma statusu o nazwie ", ["names"], "."],
-  "f4bef19616b3269a": "Brak",
-  "60bfeb2def22e526": "Backlog SonarQube",
-  "5d7da082b1c6cb82": "Rodzaj",
-  "01eef8b6889f9399": "Rodzaj źródła",
   "4a5c2207f259592c": "Folder zadań",
   "b0667b9d0d316c60": "Folder w głównym checkoucie projektu. Zostanie utworzony, jeśli nie istnieje; commituj pliki zadań jak każdą inną zmianę.",
   "9e470f094ba2cb3d": "Właściciel",
@@ -25272,6 +25552,9 @@
   "7798a9000529d8f7": "Używa tokenu GitHub z ustawień kontroli źródła; wymaga uprawnień do odczytu i zapisu Issues.",
   "8ba079c73186d89b": "Witryna Jira",
   "38c127a7096313a5": "E-mail Atlassian",
+  "cd31ebcb15054d4a": "Etykieta",
+  "fc2f4346b076637f": "Tutaj widoczne są tylko zgłoszenia z tą etykietą, a zgłoszenia utworzone tutaj ją otrzymują. Projekt Jira obejmujący kilka repozytoriów używa jednej etykiety na repozytorium.",
+  "7bfca900fff42465": "Brak",
   "09420953b03feff9": "Token API Atlassian bez zakresów. Pozostaje na serwerze i jest współdzielony przez każde źródło w tej witrynie i na tym koncie.",
   "88f7e5584d3c9f63": "Witryna Sentry",
   "f1c4a6b1e838ed4c": "Organizacja regionalna używa adresu URL swojego regionu, np. https://de.sentry.io; witryna self-hosted używa własnego.",
@@ -25280,13 +25563,74 @@
   "6d10f27cdba72209": "Jeden lub więcej, rozdzielone przecinkami.",
   "be513bc60ef2f033": "Token uwierzytelniający",
   "7b9a017d1f8fb58f": "Osobisty token z uprawnieniami org:read, project:read i event:read oraz event:write, aby rozwiązywać zgłoszenia i dodawać notatki. Pozostaje na serwerze i jest współdzielony przez każde źródło w tej witrynie i organizacji.",
+  "5d7da082b1c6cb82": "Rodzaj",
+  "01eef8b6889f9399": "Rodzaj źródła",
+  "60bfeb2def22e526": "Backlog SonarQube",
   "025d5fcc1a524acf": "Dodaj źródło",
+  "3b9152e79bc6e201": "Nie udało się odczytać źródła.",
+  "8418019d2aeb6359": ["Ten projekt Jira nie ma statusu o nazwie ", ["names"], "."],
+  "f4bef19616b3269a": "Brak",
+  "2d2b1ef7ced3f492": "Szablon elementu",
+  "d75ae67c210c7e52": "„Podziel” zapisuje każdy proponowany element w tym formacie, a „Nowy element” zaczyna od niego opis.",
+  "ff58f7b47f2574b0": "Brak",
+  "c5eebe9ce0e391be": "Zapisano",
+  "ff60e68a70257c92": "Zapisz",
+  "5d673c0929cc4e7a": "Oznacz jako w toku przy rozpoczęciu",
+  "dd7528f727693b5a": "Wyświetla problemy gałęzi głównej, jeden element na regułę i plik, przez połączenie z SonarQube w ustawieniach tego projektu. Element jest gotowy, gdy analiza przestaje znajdować jego problemy.",
+  "d61af2fb77e8120e": "Zgłoszenie przechodzi do każdego podanego statusu przez jedyne przejście. Status po scaleniu działa, gdy zamykanie po scaleniu jest włączone.",
+  "c0a1e67adee38e3e": "Kolumny tablicy",
+  "7ee8983b37f65722": "Tablica pokazuje kolumnę dla każdego zaznaczonego statusu. Element w innym statusie pojawia się w najbliższej kolumnie tego samego rodzaju albo w Innych statusach.",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wymaga tokenu"
+  ],
+  "036cf8fa25438c71": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ma limit zapytań"
+  ],
+  "3bef55d25fa5edd8": [
+    "Nie można odczytać ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5e346c7030914a92": [
+    "Następna próba: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8bf83a9230636f6d": ["Źródła Pracy · ", ["environment"]],
+  "7ccb2609b77adc21": "Śledź folder zadań Markdown, repozytorium GitHub, projekt Jira lub zgłoszenia Sentry.",
+  "9e56bb50d49b6319": "Śledź folder zadań Markdown, repozytorium GitHub lub projekt Jira.",
+  "af9294e061666a28": "Śledź folder zadań Markdown, repozytorium GitHub lub zgłoszenia Sentry.",
+  "408dfb02efd350bd": "Śledź folder zadań Markdown, repozytorium GitHub.",
+  "29267cdd53922245": "Śledź folder zadań Markdown, projekt Jira lub zgłoszenia Sentry.",
+  "f4321ba811f2c9c3": "Śledź folder zadań Markdown lub projekt Jira.",
+  "d1fd02236b19c3b6": "Śledź folder zadań Markdown lub zgłoszenia Sentry.",
+  "980753b212574437": "Śledź folder zadań Markdown.",
+  "9b3230138223118b": "Połączenie działa.",
+  "e2125c2924d9f007": "Usunięto token dla każdego źródła w tej witrynie i na tym koncie.",
+  "554c237daec521f0": "Rozłącz",
+  "418a18c4c6811060": "Przywróć",
+  "89fb2537fe4e6e13": ["Więcej akcji dla ", ["source"]],
+  "84f1464620c28d14": "Zastąp token",
+  "8ace37834037cc5d": "Ustaw token",
+  "882f8707f396f0bc": "Dodaj źródło",
   "0327177a9e3711e0": "Zastąpiono token dla każdego źródła w tej witrynie i na tym koncie.",
   "e9f38255d398bed0": "Nowy token API",
   "ecea0195303bda42": "Testowanie…",
   "d3c30d5c145b89d4": "Zapisz token",
-  "41e043d8dd38ef24": "Brak źródeł Pracy.",
   "28e802cd83d7d54b": "Rozłączono",
+  "7ad92b769b047c2e": "Wymaga uwagi",
   "1c79bc1ed2f2285d": [
     "Token jest współdzielony przez każde źródło Jira dla",
     " ",
@@ -25319,13 +25663,6 @@
   "772ea4c521b80401": "Testuj",
   "cf8255ceae97f664": "Usuń token",
   "84f2b5312966e3a2": "Zmiana źródeł Pracy wymaga aktywnego połączenia z uprawnieniem do ustawień.",
-  "f1f162ade56a8330": "Zapisz",
-  "86500834de7734a7": "Zapisz filtry",
-  "8c2c6d12c50c209e": "Zapisz",
-  "d61af2fb77e8120e": "Zgłoszenie przechodzi do każdego podanego statusu przez jedyne przejście. Status po scaleniu działa, gdy zamykanie po scaleniu jest włączone.",
-  "077e91044a8cd592": "Zapisz",
-  "5d673c0929cc4e7a": "Oznacz jako w toku przy rozpoczęciu",
-  "dd7528f727693b5a": "Wyświetla problemy gałęzi głównej, jeden element na regułę i plik, przez połączenie z SonarQube w ustawieniach tego projektu. Element jest gotowy, gdy analiza przestaje znajdować jego problemy.",
   "15ad1f7a4b465921": [
     "Zalogowano ",
     ["spent"],
@@ -25337,24 +25674,36 @@
   "67745c9d462b4b87": ["Zalogowano ", ["spent"], ", pozostało ", ["remaining"]],
   "608618cd36e1bf36": ["Zalogowano ", ["spent"]],
   "e82c6d36c1be00ef": ["Zalogowano ", ["duration"], " w ", ["key"]],
+  "4d68511101620485": ["Cofnięto. ", ["duration"], " nie jest już zalogowane w ", ["key"]],
+  "e5f28a1d43b8bfe8": ["Wyczyszczono oszacowanie w ", ["key"]],
+  "7328a93d011fe790": ["Zapisano oszacowanie w ", ["key"]],
+  "37bdcd50e62680e0": ["Cofnięto. Oszacowanie w ", ["key"], " wróciło"],
+  "e6fbb604d1e905f0": ["Wpis pracy zmieniony na ", ["duration"], " w ", ["key"]],
+  "c5fd241e2f903e5d": ["Cofnięto. Wpis pracy w ", ["key"], " wrócił do ", ["duration"]],
   "9af30506fb3e6f7c": "Czas",
   "2b3a9cc471cab582": ["Zaloguj ", ["duration"], " na dziś"],
   "c8b22b121609b702": "Zalogowany czas",
   "a232a5c9bff77b5c": "Pierwotne oszacowanie",
+  "0f1ed9e5a9a90380": "Pozostałe oszacowanie",
   "25e7c02cf250de03": "Poświęcony czas",
   "17ba6ed7c75413a2": "Dzień pracy",
   "151f1e3ccfe9d513": "Notatka do wpisu pracy",
   "8bac4d5e7934ce47": "Co zostało zrobione (opcjonalnie)",
   "70ed64672fa8c140": "Wpisy pracy",
   "e74296a8fb2785b1": "Nieznany",
+  "a30bcf7211c51dec": ["Edytuj wpis pracy ", ["duration"]],
   "b9882f22a24d0292": ["Usuń wpis pracy ", ["duration"]],
   "cb665894d6e12505": "Zaloguj czas",
   "834d8a7a9736c552": "Brak oszacowania",
   "b8a0fc592b4b869f": "Dodaj oszacowanie",
   "c30398059dff80ce": "Zmień",
+  "23e91a5cee395469": "Oszacowanie",
+  "55ec1179e7147648": "Pozostało",
+  "96f3483609aad37c": "Zapisywanie…",
   "6346ed62e1e6e9b4": "Zapisz",
   "aa33273b1d18f56d": "Wyczyść",
   "e5db0789d159823b": "Zaloguj",
+  "6c5f15315ee79554": "Zapisz",
   "4b180ca8bb829e74": "Starsze wpisy pracy nie są wyświetlane.",
   "fe4e36f770912d86": [
     "Usunąć wpis pracy ",
@@ -25366,7 +25715,10 @@
   ],
   "920768a9bf1db71a": "Jego czas wraca do pozostałego oszacowania w Jira.",
   "a02c50ca38335a9d": "Usuwanie…",
-  "84eda2652a95d8f1": "Usuń",
+  "713f6763d092dfe5": "Usuń wpis czasu pracy",
+  "03a411092bacbaf3": ["Sortowanie: ", ["sort"]],
+  "68f616beb44f7d1b": "Wszystkie źródła",
+  "81acfed961085694": ["Źródło: ", ["source"]],
   "08f9e15d328ad1e3": "Do tego statusu prowadzi kilka przejść:",
   "2fc24c1acdfb8a4d": [
     "Do ",
@@ -25376,20 +25728,33 @@
     },
     " prowadzi kilka przejść:"
   ],
+  "62fbd933efc29074": "Niewysłany komentarz",
+  "44f92c7cd9d5e62a": ["Wydano ", ["version"]],
+  "735993eb91af175b": ["Wydano ", ["version"], ", ", ["date"]],
+  "aa1854e89e70615f": ["Cofnięto wydanie ", ["version"]],
+  "06b4a67015f56386": ["Przeniesiono 1 element do ", ["target"]],
+  "98af67817753b36c": ["Przeniesiono elementy (", ["count"], ") do ", ["target"]],
+  "66d526a1426e9332": ["Cofnięto. ", ["version"], " znów jest wydana"],
+  "242dcb54e580cf50": ["Cofnięto. ", ["version"], " znów jest niewydana"],
   "382aebc8a84c0e42": ["Wersja poprawki ", ["version"]],
   "0fffdb73d513d796": "Wydana",
   "41c6e10c2a814a77": ["Wydana ", ["date"]],
   "d32f75d9bd6940a3": "Brak daty wydania",
   "6517cd41ae53acd1": ["Data wydania ", ["date"]],
   "c748d716efa74c00": [["done"], " z ", ["total"], " gotowe"],
+  "3d16681c8cee96d4": "Wyczyść jej datę wydania",
   "028e1b6b00bd4442": "Liczenie otwartych elementów…",
   "fc9e6ec156e846cb": "Wszystkie jej elementy są gotowe.",
   "4b89f876449ca182": "1 element jest nadal otwarty.",
   "b77dc6d2dd5d854c": ["Otwarte elementy: ", ["count"], "."],
-  "d10d899ddd8b99f7": "Datą wydania zostanie dzisiejsza data.",
   "38d09b98b7327326": "Co stanie się z otwartymi elementami",
-  "a6ff02e0482fb932": ["Przenieś je do ", ["version"]],
-  "8741eb135b936975": ["Zostaw je w ", ["version"]],
+  "bf91dce475777a8e": "Zostaw je w tej wersji",
+  "e94b605a2a1481ec": "Przenieś je do",
+  "b98d0609db8de913": "Wersja, do której je przenieść",
+  "e1848fe20c31e30c": "Brak innej wersji",
+  "221109df69212a5e": [["count"], " wersji poprawek"],
+  "77f3b8ce220a6313": [["count"], " wersji poprawek, ", ["date"]],
+  "0ba2a0541c19f7e9": [["count"], " wersji poprawek, ", ["from"], " do ", ["to"]],
   "86a6bd3c2bb7440b": "Edytuj",
   "8b52135bfad37d89": "Cofnij wydanie",
   "b9933bd394c7f7b6": "Wydaj",
@@ -25401,7 +25766,8 @@
     },
     "?"
   ],
-  "221aea2ea08c85f1": "Wraca do niewydanych wersji; jej data wydania zostaje.",
+  "83217106a821a967": "Wraca do niewydanych wersji.",
+  "e8876ad16ac3198e": "Cofanie wydania…",
   "a77b1a65b33887df": [
     "Wydać ",
     {
@@ -25410,6 +25776,7 @@
     },
     "?"
   ],
+  "42bff92f0e52b6a0": "Wydawanie…",
   "9e1f9180053f5ccd": [
     "Edytuj ",
     {

@@ -8,7 +8,7 @@ const fields = (overrides: Partial<CreateWorkItemFields> = {}): CreateWorkItemFi
   sourceId,
   title: "  Fix the login page  ",
   body: "",
-  labels: "",
+  labels: [],
   priority: "none",
   clientRequestId: "request-1",
   ...overrides,
@@ -24,6 +24,15 @@ describe("createWorkItemInput", () => {
     });
   });
 
+  it("sends a priority of the source's own scheme by its id, in place of a level", () => {
+    expect(createWorkItemInput(fields({ priority: "high", nativePriority: "3" }))).toStrictEqual({
+      sourceId,
+      title: "Fix the login page",
+      nativePriority: "3",
+      clientRequestId: "request-1",
+    });
+  });
+
   it("sends no priority key for No priority", () => {
     const input = createWorkItemInput(fields());
     expect(Object.hasOwn(input, "priority")).toBe(false);
@@ -34,17 +43,23 @@ describe("createWorkItemInput", () => {
     });
   });
 
-  it("splits and trims labels, dropping empty entries", () => {
-    expect(createWorkItemInput(fields({ labels: " bug,  ui ,, " })).labels).toStrictEqual([
+  it("sends a chosen type and no type key for the source's default", () => {
+    expect(createWorkItemInput(fields({ type: "Bug" })).type).toBe("Bug");
+    expect(Object.hasOwn(createWorkItemInput(fields({ type: "" })), "type")).toBe(false);
+  });
+
+  it("trims labels, dropping empty entries", () => {
+    expect(createWorkItemInput(fields({ labels: [" bug", "ui ", ""] })).labels).toStrictEqual([
       "bug",
       "ui",
     ]);
-    expect(Object.hasOwn(createWorkItemInput(fields({ labels: " , " })), "labels")).toBe(false);
+    expect(Object.hasOwn(createWorkItemInput(fields({ labels: [" "] })), "labels")).toBe(false);
   });
 
   it("adds another feature's labels to the typed ones, each once", () => {
     expect(
-      createWorkItemInput(fields({ labels: "bug, autopilot", addedLabels: ["autopilot"] })).labels,
+      createWorkItemInput(fields({ labels: ["bug", "autopilot"], addedLabels: ["autopilot"] }))
+        .labels,
     ).toStrictEqual(["bug", "autopilot"]);
     expect(createWorkItemInput(fields({ addedLabels: ["autopilot"] })).labels).toStrictEqual([
       "autopilot",

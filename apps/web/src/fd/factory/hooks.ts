@@ -1,4 +1,4 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
   createFactoryFleetAtom,
   FACTORY_FLEET_INPUT,
@@ -8,15 +8,12 @@ import {
   factoryThreadStatus,
   factoryStartSetupSettings,
   type FactoryStatusPresentation,
-  factoryUpNext,
+  createFactoryUpNextAtoms,
+  type FactoryUpNextList,
+  type FactoryUpNextProject,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
-import {
-  type WorkItemSummary,
-  type WorkSource,
-  type WorkSourceId,
-} from "@t3tools/contracts/fd/work-management";
+import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
@@ -24,14 +21,18 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
 
-import { toastManager } from "../../components/ui/toast";
 import { m } from "../../i18n/messages";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentSummaries } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useReadableWorkEnvironments, useWorkReadable, workEnvironment } from "../work-management";
+import {
+  useReadableWorkEnvironments,
+  useWorkReadable,
+  useWorkToasts,
+  workEnvironment,
+} from "../work-management";
 import {
   type FactoryDeliverTarget,
   factoryErrorText,
@@ -69,6 +70,17 @@ const setupRefusalAtom = Atom.make<FactorySetupRefusal | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("factory:setup-refusal"),
 );
+
+/** A created item whose Start dialog opens once its detail shows it, set by Create and deliver. */
+const startRequestAtom = Atom.make<FactoryDeliverTarget | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("factory:start-request"),
+);
+
+/** Asks the item's detail, now or once it shows, to open its Start dialog. */
+export function useRequestFactoryStartDialog(): (target: FactoryDeliverTarget) => void {
+  return useAtomSet(startRequestAtom);
+}
 
 /** What the server said when it last refused this target's start for setup; null otherwise. */
 export function useFactorySetupRefusal(target: FactoryDeliverTarget): string | null {
@@ -109,7 +121,7 @@ const fleetStateAtom = createFactoryFleetAtom({
 
 // Refreshing it refreshes the deliveries it last read.
 let fleetEnvironments: ReadonlyArray<EnvironmentId> = [];
-const fleetAtom = Atom.readable(
+export const fleetAtom = Atom.readable(
   (get) => {
     const fleet = get(fleetStateAtom);
     fleetEnvironments = fleet.environments.map(({ environmentId }) => environmentId);
@@ -207,89 +219,28 @@ export function useWorkSourceTakesDone(
   return source == null ? null : source.capabilities.statuses.includes("done");
 }
 
-/** A project's queued items in the order Factory starts them, each with its Work source. */
-export interface FactoryUpNextList {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly rows: ReadonlyArray<{ readonly item: WorkItemSummary; readonly source: WorkSource }>;
-  /** A source has a further page, so more items are queued than listed. */
-  readonly more: boolean;
-}
+export type { FactoryUpNextList } from "@t3tools/client-runtime/fd/factory";
 
-interface UpNextProject {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-}
-
-// Keyed by a canonical string so every render of the same projects shares one atom. It reads the
-// queries the Work page and the fleet read, which refetch on their epochs, so it never polls.
-const upNextFamily = Atom.family((key: string) => {
-  const projects = JSON.parse(key) as ReadonlyArray<UpNextProject>;
-  return Atom.make((get): ReadonlyArray<FactoryUpNextList> =>
-    projects.flatMap(({ environmentId, projectId }) => {
-      const settings = AsyncResult.value(
-        get(factoryEnvironment.settings({ environmentId, input: { projectId } })),
-      );
-      if (Option.isNone(settings) || settings.value.pipeline.start !== "automatic") return [];
-      const sourceList = AsyncResult.value(
-        get(
-          workEnvironment.sources({
-            environmentId,
-            input: { projectId, includeDisconnected: false },
-          }),
-        ),
-      );
-      const deliveries = AsyncResult.value(
-        get(factoryEnvironment.deliveries({ environmentId, input: FACTORY_FLEET_INPUT })),
-      );
-      if (Option.isNone(sourceList) || Option.isNone(deliveries)) return [];
-      const { sources } = sourceList.value;
-      const lists = get(
-        workEnvironment.pagedList({
-          environmentId,
-          sources: sources.map(({ sourceId, kind }) => ({ sourceId, kind })),
-          statuses: ["todo"],
-          labels: [FACTORY_AUTOPILOT_LABEL],
-          pageCount: 1,
-        }),
-      );
-      // Pages keep their items while they refetch, so the list stays put on every Work change.
-      if (lists.some(({ pages }) => pages.failed)) return [];
-      const bySource = new Map(sources.map((source) => [source.sourceId, source]));
-      const rows = factoryUpNext(
-        lists.flatMap(({ pages }) => pages.items),
-        deliveries.value.deliveries.filter((delivery) => delivery.projectId === projectId),
-      ).flatMap((item) => {
-        const source = bySource.get(item.ref.sourceId);
-        return source === undefined ? [] : [{ item, source }];
-      });
-      if (rows.length === 0) return [];
-      return [
-        {
-          environmentId,
-          projectId,
-          rows,
-          more: lists.some(({ pages }) => pages.nextCursor !== null),
-        },
-      ];
-    }),
-  ).pipe(Atom.withLabel("factory:up-next"));
+const upNextAtom = createFactoryUpNextAtoms({
+  settings: (query) => factoryEnvironment.settings(query),
+  sources: (query) => workEnvironment.sources(query),
+  deliveries: (query) => factoryEnvironment.deliveries(query),
+  pagedList: (input) => workEnvironment.pagedList(input),
+  nextStatus: (query) => factoryEnvironment.nextStatus(query),
 });
 
 /**
- * The queued items of each project that starts deliveries by itself, in Factory's start order,
- * for the projects whose Work this session may read; a project with none is left out.
+ * The queued items of each project, in Factory's start order, for the projects whose Work this
+ * session may read; a project with none is left out. A project whose start is set to You is kept,
+ * so the screen can say its queue waits for its owner.
  */
 export function useFactoryUpNext(
-  projects: ReadonlyArray<UpNextProject>,
+  projects: ReadonlyArray<FactoryUpNextProject>,
 ): ReadonlyArray<FactoryUpNextList> {
   const readable = new Set(useReadableWorkEnvironments());
-  const key = JSON.stringify(
-    projects
-      .filter(({ environmentId }) => readable.has(environmentId))
-      .map(({ environmentId, projectId }) => ({ environmentId, projectId })),
+  return useAtomValue(
+    upNextAtom(projects.filter(({ environmentId }) => readable.has(environmentId))),
   );
-  return useAtomValue(upNextFamily(key));
 }
 
 /** What the shared Deliver rule reads of a target's destination; idle without a target. */
@@ -376,8 +327,21 @@ export function useFactorySetupStart(): (
 /** Reports the item the Work page's detail shows, for the palette, while the caller is mounted. */
 export function useReportOpenWorkItem(item: FactoryOpenItem) {
   const setOpenItem = useAtomSet(openItemAtom);
+  const [startRequest, setStartRequest] = useAtom(startRequestAtom);
   const { environmentId, projectId, itemRef, key, openStart, resume, stop, cancel } = item;
   const { sourceId, itemId } = itemRef;
+  const startRequested =
+    startRequest !== null &&
+    startRequest.environmentId === environmentId &&
+    startRequest.projectId === projectId &&
+    startRequest.itemRef.sourceId === sourceId &&
+    startRequest.itemRef.itemId === itemId;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the Start dialog once for a request set outside this detail, which may arrive before or after it mounts
+  useEffect(() => {
+    if (!startRequested || openStart === undefined) return;
+    setStartRequest(null);
+    openStart();
+  }, [startRequested, openStart, setStartRequest]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Holds this item's entry in the palette's open-item atom while mounted and withdraws it on unmount.
   useEffect(() => {
     const reported: FactoryOpenItem = {
@@ -415,6 +379,7 @@ export function useFactoryPaletteActions() {
   const openItem = useAtomValue(openItemAtom);
   const { destination } = useFactoryDeliverState(openItem);
   const start = useFactoryStart();
+  const toasts = useWorkToasts();
   const open = factoryOpenPaletteAction(
     {
       supported,
@@ -430,7 +395,7 @@ export function useFactoryPaletteActions() {
       destination,
       deliver: start,
       report: (failure) => {
-        toastManager.add({
+        toasts.add({
           type: "error",
           title:
             openItem === null

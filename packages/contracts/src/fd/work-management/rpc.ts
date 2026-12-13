@@ -17,6 +17,8 @@ import {
   WorkCommentsPage,
   WorkCommentsPageInput,
   WorkDeleteTimeLogInput,
+  WorkUpdateTimeLogInput,
+  WorkTimeTotals,
   WorkLogTimeInput,
   WorkLogTimeResult,
   WorkSetEstimateInput,
@@ -49,6 +51,8 @@ import {
   WorkSourceWorkflowInput,
   WorkSourceVersions,
   WorkSourceVersionsInput,
+  WorkSourceTypes,
+  WorkSourceTypesInput,
   WorkVersion,
   WorkVersionCreateInput,
   WorkVersionProgress,
@@ -82,6 +86,7 @@ export const WORK_WS_METHODS = {
   workSourcesTest: "work.sources.test",
   workSourcesWorkflow: "work.sources.workflow",
   workSourcesVersions: "work.sources.versions",
+  workSourcesTypes: "work.sources.types",
   workSourcesCreateVersion: "work.sources.createVersion",
   workSourcesUpdateVersion: "work.sources.updateVersion",
   workSourcesVersionProgress: "work.sources.versionProgress",
@@ -98,6 +103,7 @@ export const WORK_WS_METHODS = {
   workItemsDeleteComment: "work.items.deleteComment",
   workItemsLogTime: "work.items.logTime",
   workItemsDeleteTimeLog: "work.items.deleteTimeLog",
+  workItemsUpdateTimeLog: "work.items.updateTimeLog",
   workItemsSetEstimate: "work.items.setEstimate",
   workItemsDismissResult: "work.items.dismissResult",
   workItemsRestoreResult: "work.items.restoreResult",
@@ -147,6 +153,11 @@ const WsWorkSourcesWorkflowRpc = Rpc.make(WORK_WS_METHODS.workSourcesWorkflow, {
 const WsWorkSourcesVersionsRpc = Rpc.make(WORK_WS_METHODS.workSourcesVersions, {
   payload: WorkSourceVersionsInput,
   success: WorkSourceVersions,
+  error: WorkRpcError,
+});
+const WsWorkSourcesTypesRpc = Rpc.make(WORK_WS_METHODS.workSourcesTypes, {
+  payload: WorkSourceTypesInput,
+  success: WorkSourceTypes,
   error: WorkRpcError,
 });
 const WsWorkSourcesCreateVersionRpc = Rpc.make(WORK_WS_METHODS.workSourcesCreateVersion, {
@@ -229,9 +240,14 @@ const WsWorkItemsDeleteTimeLogRpc = Rpc.make(WORK_WS_METHODS.workItemsDeleteTime
   success: Schema.Void,
   error: WorkRpcError,
 });
+const WsWorkItemsUpdateTimeLogRpc = Rpc.make(WORK_WS_METHODS.workItemsUpdateTimeLog, {
+  payload: WorkUpdateTimeLogInput,
+  success: WorkTimeTotals,
+  error: WorkRpcError,
+});
 const WsWorkItemsSetEstimateRpc = Rpc.make(WORK_WS_METHODS.workItemsSetEstimate, {
   payload: WorkSetEstimateInput,
-  success: Schema.Void,
+  success: WorkTimeTotals,
   error: WorkRpcError,
 });
 const WsWorkItemsDismissResultRpc = Rpc.make(WORK_WS_METHODS.workItemsDismissResult, {
@@ -301,6 +317,7 @@ export const WorkRpcs = [
   WsWorkSourcesTestRpc,
   WsWorkSourcesWorkflowRpc,
   WsWorkSourcesVersionsRpc,
+  WsWorkSourcesTypesRpc,
   WsWorkSourcesCreateVersionRpc,
   WsWorkSourcesUpdateVersionRpc,
   WsWorkSourcesVersionProgressRpc,
@@ -317,6 +334,7 @@ export const WorkRpcs = [
   WsWorkItemsDeleteCommentRpc,
   WsWorkItemsLogTimeRpc,
   WsWorkItemsDeleteTimeLogRpc,
+  WsWorkItemsUpdateTimeLogRpc,
   WsWorkItemsSetEstimateRpc,
   WsWorkItemsDismissResultRpc,
   WsWorkItemsRestoreResultRpc,
@@ -339,6 +357,7 @@ export const WORK_RPC_READ_SCOPES = {
   [WORK_WS_METHODS.workSourcesList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSourcesWorkflow]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSourcesVersions]: AuthWorkReadScope,
+  [WORK_WS_METHODS.workSourcesTypes]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSourcesVersionProgress]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsOpen]: AuthWorkReadScope,
@@ -367,6 +386,7 @@ export const WORK_CLIENT_GUARDED_RPC_SCOPES = {
   [WORK_WS_METHODS.workItemsDeleteComment]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsLogTime]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsDeleteTimeLog]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workItemsUpdateTimeLog]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsSetEstimate]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsDismissResult]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsRestoreResult]: AuthWorkWriteScope,

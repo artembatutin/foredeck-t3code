@@ -1,8 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { workItemStatus } from "@t3tools/client-runtime/fd/work-management";
+import type { ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { Atom } from "effect/reactivity";
 import { T, useGT } from "gt-react";
+import { PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -15,7 +18,6 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { Input } from "../../components/ui/input";
 import {
   Select,
   SelectItem,
@@ -24,10 +26,13 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { useThreadShell } from "../../state/entities";
+import { useProject, useThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useOpenProjectSettings } from "./projectSettingsLink";
 import { WorkStatusBadge, workCommandError } from "./shared";
+import { WorkNoSourcesText } from "./WorkNoSources";
+import { WorkSearchList } from "./WorkSearchPicker";
 import { useWorkReadable, useWorkWritable, workCommands, workEnvironment } from "./state";
 
 /**
@@ -58,21 +63,23 @@ export function LinkWorkItemDialogHost() {
   );
 }
 
-function LinkWorkItemDialog({
+export function LinkWorkItemDialog({
   threadRef,
   projectId,
   onClose,
 }: {
   threadRef: ScopedThreadRef;
-  projectId: string;
+  projectId: ProjectId;
   onClose: () => void;
 }) {
   const gt = useGT();
   const environmentId = threadRef.environmentId;
+  const project = useProject(scopeProjectRef(environmentId, projectId));
+  const openProjectSettings = useOpenProjectSettings();
   const sources = useEnvironmentQuery(
     workEnvironment.sources({
       environmentId,
-      input: { projectId: projectId as never, includeDisconnected: false },
+      input: { projectId, includeDisconnected: false },
     }),
   );
   const available = sources.data?.sources ?? [];
@@ -129,59 +136,71 @@ function LinkWorkItemDialog({
         <DialogPanel>
           <div className="space-y-2">
             {available.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                {sources.isPending ? gt`Loading sources…` : gt`This project has no Work sources.`}
-              </p>
-            ) : (
-              <div className="flex gap-2">
-                {available.length > 1 ? (
-                  <Select
-                    value={selected}
-                    onValueChange={(value) => setSourceId(value as WorkSourceId)}
-                  >
-                    <SelectTrigger aria-label={gt`Work source`} className="w-44" size="sm">
-                      <SelectValue>
-                        {available.find((source) => source.sourceId === selected)?.label}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectPopup>
-                      {available.map((source) => (
-                        <SelectItem key={source.sourceId} value={source.sourceId}>
-                          {source.label}
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-                ) : null}
-                <div className="min-w-0 flex-1">
-                  <Input
-                    aria-label={gt`Search items`}
-                    placeholder={gt`Search items`}
-                    value={search}
-                    autoFocus
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
+              sources.isPending ? (
+                <p className="text-muted-foreground text-sm">{gt`Loading sources…`}</p>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground text-sm">
+                    <WorkNoSourcesText />
+                  </p>
+                  {project === null ? null : (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => {
+                        onClose();
+                        openProjectSettings(project, "work-sources");
+                      }}
+                    >
+                      <PlusIcon />
+                      <T>Add a source</T>
+                    </Button>
+                  )}
                 </div>
-              </div>
-            )}
-            <ul className="max-h-72 space-y-0.5 overflow-y-auto">
-              {(list.data?.items ?? []).map((item) => (
-                <li key={item.ref.itemId}>
-                  <button
-                    type="button"
-                    disabled={pending || !canLink}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-64"
-                    onClick={() => void link(item)}
-                  >
+              )
+            ) : (
+              <WorkSearchList
+                beside={
+                  available.length > 1 ? (
+                    <Select
+                      value={selected}
+                      onValueChange={(value) => setSourceId(value as WorkSourceId)}
+                    >
+                      <SelectTrigger aria-label={gt`Work source`} className="w-44" size="sm">
+                        <SelectValue>
+                          {available.find((source) => source.sourceId === selected)?.label}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectPopup>
+                        {available.map((source) => (
+                          <SelectItem key={source.sourceId} value={source.sourceId}>
+                            {source.label}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                  ) : undefined
+                }
+                rows={(list.data?.items ?? []).map((item) => ({
+                  key: item.ref.itemId,
+                  label: item.title,
+                  disabled: pending || !canLink,
+                  lead: (
                     <span className="shrink-0 font-mono text-muted-foreground text-xs">
                       {item.key}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                    <WorkStatusBadge status={item.status} />
-                  </button>
-                </li>
-              ))}
-            </ul>
+                  ),
+                  detail: <WorkStatusBadge status={workItemStatus(item)} />,
+                  item,
+                }))}
+                query={search}
+                onQueryChange={setSearch}
+                onPick={(row) => void link(row.item)}
+                inputLabel={gt`Search items`}
+                placeholder={gt`Search items`}
+                empty={list.data ? gt`No item matches.` : gt`Loading items…`}
+              />
+            )}
             {!canLink ? (
               <p className="text-muted-foreground text-xs">
                 <T>This connection cannot link Work items right now.</T>

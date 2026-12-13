@@ -15,14 +15,17 @@ import {
   factoryFinishedRows,
   factoryFleet,
   type FactoryFleetEnvironment,
+  factoryFleetGroups,
   factoryFleetRowAction,
   factoryNeedsYouCount,
+  factorySummaryParts,
   factoryThreadStatus,
   factoryWorkListGroupHint,
   factoryWorkRowLine,
   factoryWorkRowSignal,
   factoryWorkRowStatus,
 } from "./fleet.ts";
+import { factoryFleetRowStage } from "./fleetRow.ts";
 
 const decodeSettings = Schema.decodeSync(FactoryProjectSettings);
 const envA = EnvironmentId.make("env-a");
@@ -112,6 +115,16 @@ describe("factoryFleet", () => {
       presentation: { word: "Waiting for you", tone: "yours", yours: true },
       deliveryStatus: "waiting",
       stage: "Plan approval",
+      stages: [
+        { key: "plan", label: "Plan", state: "done", note: undefined },
+        { key: "approve_plan", label: "Plan approval", state: "current", note: undefined },
+        { key: "author", label: "Author", state: "pending", note: undefined },
+        { key: "verify", label: "Verify", state: "pending", note: undefined },
+        { key: "review", label: "Review", state: "pending", note: undefined },
+        { key: "pr", label: "Pull request", state: "pending", note: undefined },
+        { key: "merge", label: "Merge", state: "pending", note: undefined },
+      ],
+      stageStartedAt: undefined,
       // The server sent no reason, so the shared fallback stands.
       needsYou: "Factory is waiting for your decision.",
       branch: undefined,
@@ -120,6 +133,8 @@ describe("factoryFleet", () => {
       updatedAt: "2026-10-26T09:00:00.000Z",
       readOnly: false,
       action: "review_plan",
+      controls: { stop: false, resume: false, cancel: true },
+      family: "single",
     });
     expect(rows[1]!.needsYou).toBe("Verify failed twice with the same failure.");
     expect(rows[1]!.nextAction.step).toBe(
@@ -131,6 +146,12 @@ describe("factoryFleet", () => {
       needsYou: undefined,
     });
     expect(rows[3]).toMatchObject({ status: "Running", stage: "Author", needsYou: undefined });
+    expect(rows.map((row) => row.controls)).toEqual([
+      { stop: false, resume: false, cancel: true },
+      { stop: false, resume: true, cancel: true },
+      { stop: false, resume: false, cancel: true },
+      { stop: true, resume: false, cancel: true },
+    ]);
   });
 
   it("names an item by what its source says, beside what its delivery says", () => {
@@ -277,6 +298,95 @@ describe("factoryFleet", () => {
   });
 });
 
+describe("factoryFleetGroups", () => {
+  it("heads two blocked deliveries as needing you, longest wait first, and three running ones newest first", () => {
+    const blocked = (id: string, createdAt: string, updatedAt: string) =>
+      delivery(id, createdAt, {
+        status: "blocked",
+        needsYou: "Verify failed.",
+        blockReason: "repeated_failure",
+        updatedAt,
+      });
+    const { needsYou, running } = factoryFleetGroups(
+      factoryFleet([
+        env(envA, [
+          // Started last but blocked most recently: waits the shorter time.
+          blocked("blocked-recent", "2026-12-10T12:00:00.000Z", "2026-12-10T20:00:00.000Z"),
+          delivery("run-middle", "2026-12-11T09:40:00.000Z", {
+            stage: { name: "author", kind: "agent" },
+          }),
+        ]),
+        env(envB, [
+          delivery("run-newest", "2026-12-11T09:55:00.000Z", { projectId: projectB }),
+          blocked("blocked-oldest", "2026-12-09T06:00:00.000Z", "2026-12-10T08:00:00.000Z"),
+          delivery("run-oldest", "2026-12-11T09:30:00.000Z"),
+        ]),
+      ]),
+    );
+    expect(needsYou.map((row) => row.key)).toEqual([
+      "env-b:blocked-oldest",
+      "env-a:blocked-recent",
+    ]);
+    expect(running.map((row) => row.key)).toEqual([
+      "env-b:run-newest",
+      "env-a:run-middle",
+      "env-b:run-oldest",
+    ]);
+  });
+
+  it("leaves a group empty when nothing belongs in it, and orders ties by key", () => {
+    const rows = factoryFleet([
+      env(envB, [delivery("b", "2026-12-11T09:00:00.000Z")]),
+      env(envA, [delivery("a", "2026-12-11T09:00:00.000Z")]),
+    ]);
+    const groups = factoryFleetGroups(rows);
+    expect(groups.needsYou).toEqual([]);
+    expect(groups.running.map((row) => row.key)).toEqual(["env-a:a", "env-b:b"]);
+    expect(factoryFleetGroups([...rows].reverse()).running.map((row) => row.key)).toEqual([
+      "env-a:a",
+      "env-b:b",
+    ]);
+  });
+});
+
+describe("a Factory view row's stage", () => {
+  it("names follow-through by the strip's Merge step", () => {
+    const [row] = factoryFleet([
+      env(envA, [
+        delivery("follow", "2026-10-26T10:00:00.000Z", {
+          stage: { name: "follow_through", kind: "agent" },
+          stageRuns: [
+            { stage: "pr", attempt: 1, outcome: "passed", startedAt: "2026-10-26T10:00:00.000Z" },
+            {
+              stage: "follow_through",
+              attempt: 1,
+              outcome: null,
+              startedAt: "2026-10-26T10:05:00.000Z",
+            },
+          ],
+        }),
+      ]),
+    ]);
+    expect(row?.stage).toBe("Merge");
+    expect(row === undefined ? undefined : factoryFleetRowStage(row)).toBe("Merge");
+  });
+
+  it("names an open pull request by the strip's Merge step, in its row and facts", () => {
+    const [row] = factoryFleet([
+      env(envA, [
+        delivery("open", "2026-10-26T10:00:00.000Z", {
+          status: "pr_open",
+          proceeding: false,
+          stage: { name: "pr", kind: "pr" },
+          pullRequest: { number: 7, url: "https://example.test/pull/7" },
+        }),
+      ]),
+    ]);
+    expect(row?.stage).toBe("Merge");
+    expect(row?.facts.find((fact) => fact.key === "delivery")?.value).toBe("PR open · Merge");
+  });
+});
+
 describe("factoryWorkRowSignal", () => {
   const item = (id: string) => ({ sourceId, itemId: WorkItemId.make(`item-${id}`) });
   const rows = factoryFleet([
@@ -351,6 +461,87 @@ describe("factoryWorkRowStatus", () => {
       word: "Running · Author",
       tone: "working",
     });
+  });
+
+  it("leaves out what the group header the row sits under already says", () => {
+    const blocked = factoryFleet([
+      env(envA, [
+        delivery("blocked", "2026-10-26T07:00:00.000Z", {
+          status: "blocked",
+          needsYou: "Tests fail on main.",
+          stage: { name: "author", kind: "agent" },
+        }),
+        delivery("running", "2026-10-26T10:00:00.000Z", {
+          stage: { name: "author", kind: "agent" },
+        }),
+        delivery("starting", "2026-10-26T09:30:00.000Z"),
+        delivery("review", "2026-10-26T08:00:00.000Z", {
+          status: "pr_open",
+          proceeding: false,
+          stage: { name: "pr", kind: "pr" },
+        }),
+      ]),
+    ]);
+    const under = (
+      id: string,
+      group: "needs-you" | "in-progress" | "queued",
+      labels?: ReadonlyArray<string>,
+    ) =>
+      factoryWorkRowStatus(blocked, {
+        environmentId: envA,
+        ref: item(id),
+        group,
+        ...(labels === undefined ? {} : { queue: queue(labels) }),
+      });
+    expect(under("waiting", "queued", [FACTORY_AUTOPILOT_LABEL])).toBe("header");
+    expect(under("blocked", "needs-you")).toBe("header");
+    expect(under("running", "in-progress")).toEqual({ word: "Author", tone: "working" });
+    expect(under("starting", "in-progress")).toBe("header");
+    // A badge that says more than its header keeps it.
+    expect(under("review", "needs-you")).toEqual({ word: "PR open", tone: "yours" });
+    // A flat list has no header, so the badge says it all.
+    expect(factoryWorkRowStatus(blocked, { environmentId: envA, ref: item("blocked") })).toEqual({
+      word: "Blocked",
+      tone: "yours",
+    });
+  });
+
+  it("names a running stage by its strip's step, as the item's card does", () => {
+    const recording = factoryFleet([
+      env(envA, [
+        delivery("record", "2026-10-26T10:00:00.000Z", {
+          stage: { name: "record", kind: "command" },
+          stageRuns: [
+            {
+              stage: "author",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:00:00.000Z",
+            },
+            {
+              stage: "verify",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:05:00.000Z",
+            },
+            {
+              stage: "review",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:10:00.000Z",
+            },
+            { stage: "record", attempt: 1, outcome: null, startedAt: "2026-10-26T10:15:00.000Z" },
+          ],
+        }),
+      ]),
+    ]);
+    expect(factoryWorkRowStatus(recording, { environmentId: envA, ref: item("record") })).toEqual({
+      word: "Running · Review",
+      tone: "working",
+    });
+    expect(recording[0]?.facts.find((fact) => fact.key === "delivery")?.value).toBe(
+      "Running · Review",
+    );
   });
 
   it("says nothing of an item neither delivered nor queued", () => {
@@ -487,6 +678,17 @@ describe("factoryFleetRowAction", () => {
     );
   });
 
+  it.each(["unsupported_stage", "allowance_exhausted"] as const)(
+    "offers nothing for a delivery blocked by %s, which Resume cannot move",
+    (blockReason) => {
+      expect(action({ status: "blocked", blockReason })).toBeNull();
+    },
+  );
+
+  it("offers resume for a delivery blocked by run_ended", () => {
+    expect(action({ status: "blocked", blockReason: "run_ended" })).toBe("resume");
+  });
+
   it("offers review_plan for a delivery waiting at its plan gate", () => {
     expect(action({ status: "waiting", stage: { name: "approve_plan", kind: "gate" } })).toBe(
       "review_plan",
@@ -605,6 +807,14 @@ describe("factoryFinishedRows", () => {
     });
   });
 
+  it("names the stage a delivery was cancelled in by its strip's step", () => {
+    const [row] = factoryFinishedRows(
+      [{ environmentId: envB, deliveries: [{ ...cancelled, stage: "integrate" }] }],
+      nowMs,
+    );
+    expect(row?.meta).toBe("cancelled 12m ago in Review · after 8m 0s");
+  });
+
   it("says how long a cancelled delivery ran, with or without its stage", () => {
     const [row] = factoryFinishedRows(
       [
@@ -681,7 +891,7 @@ describe("factoryFinished", () => {
     expect(finished.notMerged.map((row) => row.deliveryId)).toEqual(["fd-cancel"]);
     expect(finished.merged.map((row) => row.deliveryId)).toEqual(["fd-new", "fd-old"]);
     expect(finished.counts).toBe("60 merged · 1 cancelled");
-    expect(finished.mergedSummary).toBe("2 merged · newest PR #9, 8m ago");
+    expect(finished.newestMerged).toBe("newest PR #9, 8m ago");
     expect(finished.truncated).toBe("Showing the newest 3 of 61.");
   });
 
@@ -702,7 +912,7 @@ describe("factoryFinished", () => {
     expect(merged.counts).toBe("2 merged");
     expect(merged.notMerged).toEqual([]);
     // The newest merged pull request, past a newer delivery that has none.
-    expect(merged.mergedSummary).toBe("2 merged · newest PR #4, 2h ago");
+    expect(merged.newestMerged).toBe("newest PR #4, 2h ago");
     expect(merged.truncated).toBeNull();
 
     const onlyCancelled = factoryFinished(
@@ -710,7 +920,7 @@ describe("factoryFinished", () => {
       nowMs,
     );
     expect(onlyCancelled.counts).toBe("1 cancelled");
-    expect(onlyCancelled.mergedSummary).toBeNull();
+    expect(onlyCancelled.newestMerged).toBeNull();
     expect(factoryFinished([], nowMs).counts).toBe("");
   });
 });
@@ -846,5 +1056,43 @@ describe("a delivery whose thread waits on its owner", () => {
         running([approval()], { status: "blocked", blockReason: "repeated_failure" }),
       ),
     ).toBe("resume");
+  });
+});
+
+describe("factorySummaryParts", () => {
+  const at = "2026-12-11T10:00:00.000Z";
+  const texts = (parts: ReturnType<typeof factorySummaryParts>) => parts.map((part) => part.text);
+
+  it("reads running, need you, queued and merged, in that order", () => {
+    const rows = factoryFleet([
+      env(envA, [
+        delivery("one", at),
+        delivery("two", at, { status: "approved" }),
+        delivery("blocked", at, { status: "blocked", blockReason: "repeated_failure" }),
+      ]),
+    ]);
+    const parts = factorySummaryParts({
+      rows,
+      upNext: [
+        { rows: [1, 2, 3], more: false },
+        { rows: [4], more: false },
+      ],
+      merged: 3,
+    });
+    expect(texts(parts)).toEqual(["2 running", "1 needs you", "4 queued", "3 merged today"]);
+    expect(parts.map((part) => part.kind)).toEqual(["running", "needsYou", "queued", "merged"]);
+  });
+
+  it("leaves out a part that is zero and marks a queue with more to list", () => {
+    const rows = factoryFleet([
+      env(envA, [
+        delivery("blocked", at, { status: "blocked", blockReason: "repeated_failure" }),
+        delivery("stopped", at, { status: "stopped" }),
+      ]),
+    ]);
+    expect(
+      texts(factorySummaryParts({ rows, upNext: [{ rows: [1], more: true }], merged: 0 })),
+    ).toEqual(["2 need you", "1+ queued"]);
+    expect(factorySummaryParts({ rows: [], upNext: [], merged: 0 })).toEqual([]);
   });
 });

@@ -15,21 +15,21 @@ import {
   factoryMainCheckOnHold,
   factoryMainCheckText,
   type FactoryLimitName,
-  factoryPendingModelView,
   factoryProjectProviders,
   type FactoryPipelineDraft,
   type FactoryReviewerDraft,
   factoryReviewerModelChoice,
   factoryRoleChoice,
   factoryRoleDescriptors,
+  factoryRoleDroppedOptionsText,
   type FactoryRoleName,
   factoryRoleOptionControls,
   type FactorySettingsAccess,
   factorySettingsDraft,
   factoryScheduledStartNotice,
+  factoryStepLabel,
   factoryStartingScheduledTasks,
   type FactorySettingsDraft,
-  factorySettingsDraftAfterSave,
   factorySettingsDraftEdited,
   type FactorySettingsErrors,
   factorySettingsMode,
@@ -42,7 +42,6 @@ import {
   rebaseFactorySettingsDraft,
   removeFactoryReviewer,
   setFactoryRoleOption,
-  settleFactoryRoleModel,
   updateFactoryReviewer,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId, ServerProvider } from "@t3tools/contracts";
@@ -53,7 +52,7 @@ import type {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { msg, T, useGT, useLocale, useMessages, Var, type Msg } from "gt-react-native";
+import { msg, T, useGT, useLocale, useMessages, type Msg } from "gt-react-native";
 import { type ReactNode, useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -461,7 +460,7 @@ function SettingsEditor({
       setSetupRefusal((current) =>
         clearSetupRefusal(current, target.environmentId, target.projectId),
       );
-      setDraft(factorySettingsDraftAfterSave(draft, result.value));
+      setDraft(factorySettingsDraft(result.value));
       setSaved(JSON.stringify(result.value));
     }
   };
@@ -654,8 +653,8 @@ function SettingsEditor({
 
 /**
  * One role's model and the options that model describes. A value the model does not offer stays
- * listed and flagged until the owner changes it, and a model change on a role with saved options
- * waits here for their choice, so nothing saved disappears.
+ * listed and flagged until the owner changes it. A model change applies at once, keeping the
+ * options the new model offers, and names any it dropped.
  */
 export function RoleEditor({
   role,
@@ -677,9 +676,9 @@ export function RoleEditor({
   const gt = useGT();
   const messages = useMessages();
   const stored = draft.roles[role];
-  const choice = factoryRoleChoice(providers, stored, draft.pendingRoles[role], messages);
+  const choice = factoryRoleChoice(providers, stored, messages);
   const selected = choice.options.find((option) => option.value === choice.value);
-  const pending = factoryPendingModelView(providers, draft, role, messages);
+  const dropped = factoryRoleDroppedOptionsText(providers, draft, role, messages);
   const controls = factoryRoleOptionControls(
     stored,
     factoryRoleDescriptors(providers, stored),
@@ -693,7 +692,7 @@ export function RoleEditor({
         description={
           selected?.unavailable
             ? gt`This environment no longer offers that model; it stays saved until you change it.`
-            : undefined
+            : dropped
         }
         disabled={disabled}
         choices={choice.options.map((option) => ({
@@ -704,53 +703,17 @@ export function RoleEditor({
         }))}
         onChoose={(value) => {
           const option = choice.options.find((entry) => entry.value === value);
-          if (option !== undefined) onDraft(chooseFactoryRoleModel(draft, role, option.selection));
+          if (option === undefined) return;
+          onDraft(
+            chooseFactoryRoleModel(
+              draft,
+              role,
+              option.selection,
+              factoryRoleDescriptors(providers, option.selection),
+            ),
+          );
         }}
       />
-      {pending !== null ? (
-        <View
-          className="border-t border-border-subtle"
-          accessibilityLabel={gt`${{ role: label }} saved options`}
-        >
-          <View className="gap-1 px-4 py-3">
-            <Text className="text-sm text-foreground">
-              <T>
-                <Var>{pending.nextLabel}</Var> is not applied yet. <Var>{pending.currentLabel}</Var>{" "}
-                stays until you choose what happens to its saved options:
-              </T>
-            </Text>
-            {pending.options.map((option) => (
-              <Text key={option.id} className="text-sm text-foreground-muted">
-                {option.id}: {option.value}
-                {option.offered ? "" : ` ${gt`(the new model does not offer this)`}`}
-              </Text>
-            ))}
-          </View>
-          {pending.canKeepOptions ? (
-            <View className="border-t border-border-subtle">
-              <ListActionRow
-                label={gt`Keep these options`}
-                disabled={disabled}
-                onPress={() => onDraft(settleFactoryRoleModel(draft, role, "keep_options"))}
-              />
-            </View>
-          ) : null}
-          <View className="border-t border-border-subtle">
-            <ListActionRow
-              label={gt`Remove them`}
-              disabled={disabled}
-              onPress={() => onDraft(settleFactoryRoleModel(draft, role, "clear_options"))}
-            />
-          </View>
-          <View className="border-t border-border-subtle">
-            <ListActionRow
-              label={gt`Keep the old model`}
-              disabled={disabled}
-              onPress={() => onDraft(settleFactoryRoleModel(draft, role, "keep_model"))}
-            />
-          </View>
-        </View>
-      ) : null}
       {controls.map((control) => (
         <View key={control.id} className="border-t border-border-subtle">
           <ChoiceRow
@@ -782,7 +745,7 @@ export function RoleEditor({
   );
 }
 
-/** The delivery's stages in run order, with the ones a project can change editable in place. */
+/** The queue's choice, then each stage-strip step under the strip's name; only the steps a project decides hold a control. */
 function PipelineSection({
   draft,
   errors,
@@ -801,6 +764,7 @@ function PipelineSection({
   readonly onDraft: (draft: FactorySettingsDraft) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { pipeline } = draft;
   const setPipeline = (change: Partial<FactoryPipelineDraft>) =>
     onDraft({ ...draft, pipeline: { ...pipeline, ...change } });
@@ -811,10 +775,12 @@ function PipelineSection({
     <View className="gap-3">
       <ListSection
         title={gt({ context: "the ordered stages of a Factory delivery" })`Pipeline`}
-        footer={gt`Stages run in this order. Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.`}
+        footer={gt`Steps run in this order, under the names an item's stage strip shows.`}
       >
         <ListToggleRow
-          label={gt({ context: "Factory pipeline stage" })`Start automatically`}
+          label={gt({
+            context: "pipeline choice of who starts queued Work items",
+          })`Start queued items`}
           description={
             pipeline.start === "automatic"
               ? gt`Starts queued items by itself, highest priority first.`
@@ -835,20 +801,43 @@ function PipelineSection({
           </View>
         ) : null}
         <View className="border-t border-border-subtle">
+          <ListToggleRow
+            label={gt({
+              context: "pipeline choice of who authorizes work the rater proposes",
+            })`Authorize the rater's proposals`}
+            description={
+              draft.intake === "automatic"
+                ? gt`The project assistant authorizes them within the project's limits. A proposal that changes Factory's own checks or settings still waits for you.`
+                : gt`Waits for you to authorize each proposal the rater makes.`
+            }
+            disabled={disabled}
+            value={draft.intake === "automatic"}
+            onValueChange={(automatic) =>
+              onDraft({ ...draft, intake: automatic ? "automatic" : "owner" })
+            }
+          />
+        </View>
+        <View className="border-t border-border-subtle">
           <ListRowLayout
-            label={gt({ context: "Factory pipeline stage" })`Author`}
+            label={factoryStepLabel("author", messages)}
             description={gt`Makes the change.`}
           />
         </View>
         <View className="border-t border-border-subtle">
           <ListRowLayout
-            label={gt({ context: "Factory pipeline stage" })`Verify`}
+            label={factoryStepLabel("verify", messages)}
             description={gt`Runs the verify command.`}
           />
         </View>
         <View className="border-t border-border-subtle">
+          <ListRowLayout
+            label={factoryStepLabel("review", messages)}
+            description={gt`Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.`}
+          />
+        </View>
+        <View className="border-t border-border-subtle">
           <ListToggleRow
-            label={gt({ context: "Factory pipeline stage" })`Code review`}
+            label={gt`Code review`}
             description={gt`The built-in review of the change.`}
             disabled={disabled}
             value={pipeline.codeReview}
@@ -882,13 +871,13 @@ function PipelineSection({
         </View>
         <View className="border-t border-border-subtle">
           <ListRowLayout
-            label={gt({ context: "Factory pipeline stage" })`Pull request`}
+            label={factoryStepLabel("pr", messages)}
             description={gt`Opens a pull request with the change.`}
           />
         </View>
         <View className="border-t border-border-subtle">
           <ListToggleRow
-            label={gt({ context: "Factory pipeline stage" })`Merge automatically`}
+            label={factoryStepLabel("merge", messages)}
             description={
               pipeline.merge === "automatic"
                 ? gt`Merges the pull request once its reviews pass, and marks the item done.`
@@ -897,12 +886,6 @@ function PipelineSection({
             disabled={disabled}
             value={pipeline.merge === "automatic"}
             onValueChange={(automatic) => setPipeline({ merge: automatic ? "automatic" : "owner" })}
-          />
-        </View>
-        <View className="border-t border-border-subtle">
-          <ListRowLayout
-            label={gt({ context: "Factory pipeline stage" })`Follow-through`}
-            description={gt`Watches the pull request until it is merged or closed.`}
           />
         </View>
       </ListSection>

@@ -104,6 +104,7 @@ describe("Factory canonical project prompt overrides", () => {
             item,
             branch: initial.branch,
             verifyCommand: commandLine({ command: verifyCommands.passes }),
+            offerAlreadyDone: true,
           }),
         );
         yield* authorCommits(author.worktreePath, "feat: export rows");

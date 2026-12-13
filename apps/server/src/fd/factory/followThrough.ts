@@ -52,6 +52,25 @@ export type FactoryWakeEvent = Extract<FactoryEvent, { readonly type: "pr.feedba
 const noChecksSummary = (number: number) => `#${number}: no checks reported`;
 
 /**
+ * What a wake's notification reports of `number`, as core summarizes it (`#12: checks failed, new
+ * comments`); a wake covering several pull requests joins theirs with `; `. Undefined when none.
+ */
+const reportOn = (summary: string | undefined, number: number) => {
+  const prefix = `#${number}: `;
+  return summary
+    ?.split("; ")
+    .find((part) => part.startsWith(prefix))
+    ?.slice(prefix.length);
+};
+
+/**
+ * Whether the report carries a comment a person left: core summarizes comments only bots left as
+ * `new bot comments`, and those count toward the follow-through limit like checks.
+ */
+const fromPerson = (report: string | undefined) =>
+  report?.split(", ").includes("new comments") === true;
+
+/**
  * The wake a run starts, read from the command that created it (a watch's sync storing the wake as
  * the run's message) and what it committed: a watch it ended is the watch's end, a notification of
  * completed work or of no checks alone asks nothing, and anything else is feedback. None for any other
@@ -86,9 +105,12 @@ export const wakeOf = (
           wake.notification?.summary === noChecksSummary(link.payload.number)
         ? "notice"
         : "feedback";
+  const report = reportOn(wake.notification?.summary, link.payload.number);
   return {
     type: "pr.feedback",
     kind,
+    fromPerson: fromPerson(report),
+    report: report ?? null,
     threadId: run.threadId,
     runId: run.runId,
     number: link.payload.number,

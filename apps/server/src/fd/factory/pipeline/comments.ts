@@ -57,9 +57,44 @@ const withoutFreeText = (block: FactoryBlock): FactoryBlock => {
       return { ...block, detail: "Factory could not complete a step." };
     case "plan_empty":
       return { ...block, note: null };
+    case "follow_through_exhausted":
+      return { ...block, report: null };
+    case "merge_conflict":
+      return { ...block, files: [] };
     default:
       return block;
   }
+};
+
+const listed = (label: string, values: ReadonlyArray<string>) =>
+  values.length === 0 ? [] : [`${label}: ${values.join(", ")}.`];
+
+/**
+ * The item was already done, so no pull request carries the work: the comment says where it is,
+ * as the author reported and the review accepted it.
+ */
+const alreadyDone = (
+  after: FactoryDeliveryState,
+  { report }: NonNullable<FactoryDeliveryState["doneClaim"]>,
+): FactoryTransitionComment => {
+  const commit = after.receipts.at(-1)?.headSha;
+  const closing = `Verify and review passed${commit === undefined ? "" : ` on commit ${commit.slice(0, 7)}`}, so Factory opened no pull request and is done with it.`;
+  const where = [
+    ...listed("Commits", report.commits),
+    ...listed("Files", report.files),
+    ...listed("Tests", report.tests),
+  ];
+  const lead = "Factory found the work for this item already done on its base branch.";
+  return {
+    status: "done",
+    body: firstPublishable(
+      [
+        [lead, report.summary.trim(), ...where, closing].filter((part) => part !== "").join(" "),
+        [lead, ...where, closing].join(" "),
+      ],
+      `${lead} ${closing}`,
+    ),
+  };
 };
 
 const BLOCKED = "Factory is blocked on this item and needs you.";
@@ -68,9 +103,9 @@ const blockedBody = (reason: string | undefined) =>
   reason === undefined ? `${BLOCKED} ${BLOCKED_ACTION}` : `${BLOCKED} ${reason} ${BLOCKED_ACTION}`;
 
 /**
- * The comment for moving from `before` to `after`: one for entering blocked, waiting, approved,
- * pr_open, cancelled or done from another status; none otherwise. A blocked comment keeps the reason's fixed text when it drops the facts. A child's
- * approval opens no pull request: its parent's carries it.
+ * The comment for moving from `before` to `after`: one for entering a commented status from another,
+ * except approved for a delivery that is not a child, whose pull request comment carries it. A
+ * blocked comment keeps the reason's fixed text when it drops the facts.
  */
 export const transitionComment = (
   before: FactoryDeliveryState,
@@ -99,14 +134,11 @@ export const transitionComment = (
         body: "Factory is waiting for your decision on this item in Foredeck.",
       };
     case "approved": {
+      // Only a child announces its approval: any other delivery opens or updates its pull
+      // request next, and that comment carries the approval.
+      if (after.kind !== "child") return undefined;
       const commit = after.receipts.at(-1)?.headSha;
-      const next =
-        after.kind === "child"
-          ? ""
-          : after.pullRequest === null
-            ? ", and is opening its pull request"
-            : ", and is updating its pull request";
-      const fixed = `Factory approved this item after verify and review${next}.`;
+      const fixed = "Factory approved this item after verify and review.";
       return {
         status: "approved",
         body:
@@ -114,7 +146,7 @@ export const transitionComment = (
             ? fixed
             : firstPublishable(
                 [
-                  `Factory approved commit ${commit.slice(0, 7)} for this item after verify and review${next}.`,
+                  `Factory approved commit ${commit.slice(0, 7)} for this item after verify and review.`,
                 ],
                 fixed,
               ),
@@ -122,16 +154,21 @@ export const transitionComment = (
     }
     case "pr_open": {
       const { pullRequest } = after;
+      const commit = after.receipts.at(-1)?.headSha;
+      const approved =
+        commit === undefined
+          ? "Factory approved this item after verify and review"
+          : `Factory approved commit ${commit.slice(0, 7)} for this item after verify and review`;
       if (pullRequest === null) {
-        return { status: "pr_open", body: "Factory opened a pull request for this item." };
+        return { status: "pr_open", body: `${approved} and opened a pull request.` };
       }
       // A follow-through round publishes to the pull request the delivery recorded before.
       const verb = before.pullRequest === null ? "opened" : "updated";
-      const opened = (url: string) =>
-        `Factory ${verb} pull request #${pullRequest.number}${url} for this item.`;
+      const published = (url: string) =>
+        `${approved} and ${verb} pull request #${pullRequest.number}${url}.`;
       return {
         status: "pr_open",
-        body: firstPublishable([opened(` ${pullRequest.url}`)], opened("")),
+        body: firstPublishable([published(` ${pullRequest.url}`)], published("")),
       };
     }
     case "cancelled": {
@@ -147,7 +184,8 @@ export const transitionComment = (
       };
     }
     case "done": {
-      const { pullRequest } = after;
+      const { pullRequest, doneClaim } = after;
+      if (pullRequest === null && doneClaim !== undefined) return alreadyDone(after, doneClaim);
       // A child's work merged with its parent's pull request.
       if (pullRequest === null) {
         return {

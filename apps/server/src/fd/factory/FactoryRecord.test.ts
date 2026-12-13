@@ -401,7 +401,7 @@ describe("the record gate", () => {
         assert.deepStrictEqual(state.block, {
           reason: "effect_failed",
           effect: { id: 5, type: "record_approval" },
-          detail: "Factory could not record the approval (FactoryRecordTaskError).",
+          detail: `Factory could not record the approval. Factory delivery ${deliveryId} has 0 tasks; record approves a delivery with one.`,
         });
         const fileSystem = yield* FileSystem.FileSystem;
         const directory = yield* evidenceDirectory(deliveryId);

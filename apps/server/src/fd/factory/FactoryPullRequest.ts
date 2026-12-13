@@ -59,11 +59,23 @@ import {
   evaluateSavedPullRequest,
   FactoryPublicationProblem,
 } from "./git/settle.ts";
+import { type FactoryBaseConflict, readBaseConflict } from "./git/baseConflict.ts";
+import { describeHostFailure } from "./git/hostFailure.ts";
+import {
+  type FactoryHostServerError,
+  retryingHostFailures,
+  retryingHostRequest,
+} from "./git/hostRetry.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
-import { acceptedReview, followedThread, receiptFailed } from "./pipeline/state.ts";
+import {
+  acceptedReview,
+  followedThread,
+  MERGE_CONFLICT_TEXT,
+  receiptFailed,
+} from "./pipeline/state.ts";
 import type {
   FactoryDeliveryState,
   FactoryEffect,
@@ -89,7 +101,7 @@ export class FactoryPullRequestBasisMissingError extends Schema.TaggedError<Fact
   { deliveryId: FactoryDeliveryId },
 ) {
   override get message(): string {
-    return `Factory delivery ${this.deliveryId} records no approved commit to open a pull request for.`;
+    return `Delivery ${this.deliveryId} records no approved commit to open a pull request for.`;
   }
 }
 
@@ -104,7 +116,7 @@ export class FactoryPullRequestUnapprovedError extends Schema.TaggedError<Factor
   },
 ) {
   override get message(): string {
-    return `Factory delivery ${this.deliveryId} was approved for ${this.approvedSha}, but its worktree holds ${this.headSha}${this.clean ? "" : " with uncommitted changes"}.`;
+    return `Delivery ${this.deliveryId} was approved for ${this.approvedSha}, but its worktree holds ${this.headSha}${this.clean ? "" : " with uncommitted changes"}.`;
   }
 }
 
@@ -156,23 +168,23 @@ const describeProblem = (problem: FactoryPublicationProblem, branch: string) => 
     case "destination":
       return {
         unreadable:
-          "Factory could not read what its remote holds, so it cannot tell which commits a push would add",
+          "what its remote holds could not be read, so which commits a push would add is unknown",
         changed:
-          "where a push of its branch goes, its remote, upstream or push URLs, changed after Factory judged what the push would add there",
+          "where a push of its branch goes, its remote, upstream or push URLs, changed after what the push would add there was judged",
         unpinnable:
-          "the Git that runs this project cannot hold a push to only the push URLs Factory judged",
+          "the Git that runs this project cannot hold a push to only the push URLs that were judged",
       }[problem.rule];
     case "saved_head":
       return "its head branch on the host is not the remote branch its pushes land on";
     case "saved_pull_request":
-      return "Factory could not read its saved title, body and head branch from the host";
+      return "its saved title, body and head branch could not be read from the host";
     default: {
       const part = problem.target.replace("_", " ");
       return {
         malformed_title: `its ${part} is not one short Conventional line keeping the item's key`,
         ai_name: `its ${part} names an AI agent, model or provider`,
         ai_attribution: `its ${part} carries generated or assisted attribution`,
-        differs: `its ${part} is not what Factory sent`,
+        differs: `its ${part} is not what was sent`,
       }[problem.rule];
     }
   }
@@ -193,34 +205,34 @@ const nextAction = (problems: ReadonlyArray<FactoryPublicationProblem>) => {
   const has = (...targets: ReadonlyArray<FactoryPublicationProblem["target"]>) =>
     problems.some(({ target, rule }) => targets.includes(target) && rule !== "wrong_branch");
   if (has("branch")) {
-    return "Factory renames nothing, and any branch, pull request and commits it published stay as they are: cancel this delivery and deliver the item again, which publishes from a compliant branch.";
+    return "Cancel this delivery and deliver the item again, which publishes from a compliant branch; any branch, pull request and commits already published stay as they are.";
   }
   if (has("ancestor")) {
-    return "Factory changes no commit: correct it on the branch this delivery started from, or put the project's checkout on a commit its remote already holds, then cancel this delivery and deliver the item again.";
+    return "Correct it on the branch this delivery started from, or put the project's checkout on a commit its remote already holds, then cancel this delivery and deliver the item again.";
   }
   if (has("commit", "commits")) {
-    return "Factory changes no commit: correct them on the branch or cancel and deliver the item again, then Resume.";
+    return "Correct them on the branch, then Resume, or cancel this delivery and deliver the item again.";
   }
   if (has("remote_branch")) {
-    return "Factory changes no remote, upstream or branch: set up the repository so a push of its branch lands on a branch of the same name, such as by renaming a remote whose name starts the branch's or removing an upstream that renames it, then Resume.";
+    return "Set up the repository so a push of its branch lands on a branch of the same name, such as by renaming a remote whose name starts the branch's or removing an upstream that renames it, then Resume.";
   }
   if (problems.some(isChangedDestination)) {
-    return "Factory pushes only where it judged, and goes no further once that changes: keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.";
+    return "Keep or restore the remote, upstream and push URLs its branch should publish to, then Resume, which judges that destination again before pushing.";
   }
   if (problems.some(({ target, rule }) => target === "destination" && rule === "unpinnable")) {
-    return "Factory pushes only where it can hold Git to what it judged: update Git on the environment that runs this project to 2.46 or later, then Resume, which judges the destination again before pushing.";
+    return "Update Git on the environment that runs this project to 2.46 or later, then Resume, which judges the destination again before pushing.";
   }
   if (has("destination")) {
-    return "Check that its branch has a remote and that Factory can reach it, then Resume.";
+    return "Check that its branch has a remote that can be reached, then Resume.";
   }
   if (has("saved_title", "saved_body", "saved_head")) {
-    return "Factory edits nothing on the host: correct the pull request there, then Resume.";
+    return "Correct the pull request on the host, then Resume.";
   }
   if (has("saved_pull_request")) {
-    return "Check its title, body and head branch on the host and that Factory can reach it, then Resume to read it again.";
+    return "Check its title, body and head branch on the host and that the host can be reached, then Resume to read it again.";
   }
   if (problems.some(({ target, rule }) => target === "title" && rule === "malformed_title")) {
-    return "Factory cuts a title only between words: change the item so its key and the first word of its title fit on one short line, then Resume.";
+    return "Change the item so its key and the first word of its title fit on one short line, then Resume; a title is cut only between words.";
   }
   if (has("title", "body")) return "Change the item or the verify command, then Resume.";
   return "Put the worktree back on its branch, then Resume.";
@@ -242,8 +254,8 @@ export class FactoryPublicationRefusedError extends Schema.TaggedError<FactoryPu
 ) {
   override get message(): string {
     const published = this.problems.some(isChangedDestination)
-      ? "Factory published nothing it had not judged"
-      : "Factory published nothing";
+      ? "Nothing was published beyond what was judged"
+      : "Nothing was published";
     return `${published}: ${describeProblems(this.problems, this.branch)}. ${nextAction(this.problems)}`;
   }
 }
@@ -263,7 +275,7 @@ export class FactoryPullRequestPublishedUnapprovedError extends Schema.TaggedErr
   },
 ) {
   override get message(): string {
-    return `The pull request for Factory delivery ${this.deliveryId} was published from ${this.publishedSha ?? "an unreadable commit"}, not the approved ${this.approvedSha}.`;
+    return `The pull request for delivery ${this.deliveryId} was published from ${this.publishedSha ?? "an unreadable commit"}, not the approved ${this.approvedSha}.`;
   }
 }
 
@@ -276,7 +288,7 @@ export class FactoryPullRequestNotOpenedError extends Schema.TaggedError<Factory
   },
 ) {
   override get message(): string {
-    return `The pull request step for Factory delivery ${this.deliveryId} ended ${this.status} without a number and URL.`;
+    return `The pull request step for delivery ${this.deliveryId} ended ${this.status} without a number and URL.`;
   }
 }
 
@@ -294,19 +306,79 @@ export class FactoryPullRequestUnwatchableError extends Schema.TaggedError<Facto
 }
 
 /**
- * The host refused to merge, or could not be asked to. Its message is fixed text, safe to show,
- * since a host's own reason may quote anything.
+ * The thread the pull request is watched on cannot watch it: archived, which Factory leaves to the
+ * owner, or settled again after Factory reopened it. Its message is fixed text, safe to show.
+ */
+export class FactoryPullRequestThreadClosedError extends Schema.TaggedError<FactoryPullRequestThreadClosedError>()(
+  "FactoryPullRequestThreadClosedError",
+  {
+    deliveryId: FactoryDeliveryId,
+    state: Schema.Literals(["settled", "archived"]),
+    author: Schema.Boolean,
+  },
+) {
+  override get message(): string {
+    const thread = this.author ? "its author thread" : "its thread";
+    return this.state === "archived"
+      ? `${thread} is archived. Bring the thread back from Settings → Archive, then Resume.`
+      : `${thread} is settled; resume to reopen it.`;
+  }
+}
+
+/**
+ * The host refused to merge, or could not be asked to. Its message says which, with the host's
+ * own reason cut to a line and stripped of credentials.
  */
 export class FactoryPullRequestMergeError extends Schema.TaggedError<FactoryPullRequestMergeError>()(
   "FactoryPullRequestMergeError",
   { deliveryId: FactoryDeliveryId, number: Schema.Number, cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return `The host did not merge pull request #${this.number}, for example over a conflict or a required check. Merge it yourself, or Resume to try again.`;
+    return `Pull request #${this.number} was not merged: ${describeHostFailure(this.cause)}. Merge it yourself, or Resume to try again.`;
   }
 }
 
-export const isFactoryPullRequestMergeError = Schema.is(FactoryPullRequestMergeError);
+/**
+ * The host refused to merge because the branch conflicts with its base, or reported the pull
+ * request as not mergeable, so Factory did not ask. `files` are the conflicted paths it could read.
+ */
+export class FactoryPullRequestConflictError extends Schema.TaggedError<FactoryPullRequestConflictError>()(
+  "FactoryPullRequestConflictError",
+  {
+    deliveryId: FactoryDeliveryId,
+    number: Schema.Number,
+    files: Schema.Array(Schema.String),
+  },
+) {
+  override get message(): string {
+    return `Pull request #${this.number} conflicts with its base branch.`;
+  }
+}
+
+/** Factory could not fetch or read the base branch the delivery's pull request merges into. */
+export class FactoryPullRequestBaseUnreadableError extends Schema.TaggedError<FactoryPullRequestBaseUnreadableError>()(
+  "FactoryPullRequestBaseUnreadableError",
+  { deliveryId: FactoryDeliveryId, number: Schema.Number },
+) {
+  override get message(): string {
+    return `Factory could not read the base branch of pull request #${this.number}. Check that its worktree can fetch from its remote, then Resume.`;
+  }
+}
+
+/**
+ * Factory could not merge the base into the delivery's branch, or found the merge conflicting;
+ * the merge was aborted, so the worktree holds the approved commit as before.
+ */
+export class FactoryPullRequestBaseMergeError extends Schema.TaggedError<FactoryPullRequestBaseMergeError>()(
+  "FactoryPullRequestBaseMergeError",
+  { deliveryId: FactoryDeliveryId, baseBranch: Schema.String, conflicted: Schema.Boolean },
+) {
+  override get message(): string {
+    return this.conflicted
+      ? `Bringing ${this.baseBranch}'s latest changes into the branch conflicts. Resume to try again.`
+      : `Factory could not bring ${this.baseBranch}'s latest changes into the branch. Resume to try again.`;
+  }
+}
 
 /** A parent's child delivery is not stored, so its Work item is unknown; no item was set done. */
 export class FactoryCloseOutChildMissingError extends Schema.TaggedError<FactoryCloseOutChildMissingError>()(
@@ -351,6 +423,7 @@ export class FactoryCloseOutPatience extends Context.Reference<{
 
 export type FactoryPullRequestWatchError =
   | FactoryPullRequestUnwatchableError
+  | FactoryPullRequestThreadClosedError
   | Orchestrator.OrchestratorV2Error
   | CommandReceiptStore.CommandReceiptStoreV2Error
   | EventStore.EventStoreV2Error
@@ -377,6 +450,9 @@ export type FactoryPullRequestRecovery =
 export type FactoryPullRequestError =
   | FactoryPullRequestBasisMissingError
   | FactoryPullRequestMergeError
+  | FactoryPullRequestConflictError
+  | FactoryPullRequestBaseUnreadableError
+  | FactoryPullRequestBaseMergeError
   | FactoryPullRequestUnwatchableError
   | FactoryPullRequestUnapprovedError
   | FactoryPullRequestNotOpenedError
@@ -384,10 +460,20 @@ export type FactoryPullRequestError =
   | FactoryPullRequestPublishedUnapprovedError
   | FactoryWorktreeMissingError
   | FactoryBranchReadError
+  | FactoryHostServerError
   | FactoryEvidence.FactoryEvidenceError
   | FactoryStoreError
   | WorkDomainError
   | GitManagerServiceError;
+
+/**
+ * What a merge came to: the host merged the pull request, or took the merge in (`merged` false),
+ * or, asked to verify on its base first, Factory found the base `branch` moved to `base`, which the
+ * approved commit does not hold and which merges into it cleanly, and asked the host for nothing.
+ */
+export type FactoryMergeResult =
+  | { readonly type: "merged"; readonly merged: boolean }
+  | { readonly type: "base_moved"; readonly base: string; readonly branch: string };
 
 /**
  * The delivery's published pull request and the thread core's watch wakes (a parent's last
@@ -457,13 +543,30 @@ export class FactoryPullRequest extends Context.Service<
       threadId: ThreadId,
     ) => Effect.Effect<FactoryPullRequestOutcome | undefined>;
     /**
-     * Merges the delivery's open pull request, refused by the host unless its head is still the
-     * commit the delivery was approved for. Reports whether the host now holds it merged: a merge
-     * queue may only take it in, and the watch reports that merge later.
+     * Merges the open pull request only at the approved commit; `merged` is false when a merge
+     * queue only took it in. With `verifiesOnBase`, a fetched base the approved commit does not
+     * hold is reported moved, or fails as a conflict, instead of merged.
      */
     readonly merge: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
-    ) => Effect.Effect<boolean, FactoryPullRequestError>;
+      options: { readonly verifiesOnBase: boolean },
+    ) => Effect.Effect<FactoryMergeResult, FactoryPullRequestError>;
+    /**
+     * Merges the base tip the effect names into the approved commit in the delivery's worktree,
+     * as a merge commit with a Conventional Commits subject under the identity that committed the
+     * approved commit, and returns it. Rewrites nothing; a merge that fails is aborted.
+     */
+    readonly refreshBase: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+      effect: Extract<FactoryEffect, { readonly type: "refresh_base" }>,
+    ) => Effect.Effect<string, FactoryPullRequestError>;
+    /**
+     * The base branch the delivery's open pull request merges into, fetched now into its worktree,
+     * with the paths a merge of its tip would leave conflicted, for a conflict round to resolve.
+     */
+    readonly readBase: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    ) => Effect.Effect<FactoryBaseConflict, FactoryPullRequestError>;
     readonly release: (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => Effect.Effect<
       Option.Option<{
         readonly threadId: ThreadId;
@@ -596,6 +699,10 @@ const isFactorys = (
 /** The watch command a PR stage's effect sends; derived, so its record can be found again. */
 const watchCommandId = (deliveryId: FactoryDeliveryId, effectId: number) =>
   CommandId.make(`factory-pr-watch:${deliveryId}:${effectId}`);
+
+/** The command a PR stage's effect reopens a settled thread with; derived, like `watchCommandId`. */
+const unsettleCommandId = (deliveryId: FactoryDeliveryId, effectId: number) =>
+  CommandId.make(`factory-pr-unsettle:${deliveryId}:${effectId}`);
 
 /** The command a PR stage's effect links its pull request with; derived, like `watchCommandId`. */
 const linkCommandId = (deliveryId: FactoryDeliveryId, effectId: number) =>
@@ -876,35 +983,43 @@ const make = Effect.gen(function* () {
           }),
         );
 
+  const unreadAsNull = (cause: Cause.Cause<unknown>) =>
+    Cause.hasInterruptsOnly(cause)
+      ? Effect.interrupt
+      : Effect.logWarning("factory could not read a saved pull request", cause).pipe(
+          Effect.as(null),
+        );
+
+  /** One read of the pull request as its host holds it now, past the client's cache. */
+  const readSavedOnce = Effect.fn("FactoryPullRequest.readSavedOnce")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    pullRequest: FactoryOpenedPullRequest,
+    threadId: ThreadId,
+  ) {
+    const key = yield* pullRequestKey(threadId, pullRequest);
+    if (key === null) return null;
+    const reference = {
+      projectId: delivery.projectId,
+      host: key.host,
+      repository: key.repository,
+      number: pullRequest.number,
+    };
+    yield* pullRequestDetails.invalidate({ reference });
+    return yield* pullRequestDetails.detail(reference);
+  });
+
   /**
-   * The pull request as its host holds it now, not as a client's read left it in the cache. Null
-   * when it cannot be read, whatever the reason: a host Factory cannot read, or a pull request that
-   * cannot be named, has not been shown to comply.
+   * The pull request as its host holds it now, read again after a server error or silence as
+   * opening it is. Null when it cannot be read, whatever the reason: a host Factory cannot read, or
+   * a pull request that cannot be named, has not been shown to comply.
    */
   const readSaved = Effect.fn("FactoryPullRequest.readSaved")(
-    function* (
+    (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
       pullRequest: FactoryOpenedPullRequest,
       threadId: ThreadId,
-    ) {
-      const key = yield* pullRequestKey(threadId, pullRequest);
-      if (key === null) return null;
-      const reference = {
-        projectId: delivery.projectId,
-        host: key.host,
-        repository: key.repository,
-        number: pullRequest.number,
-      };
-      yield* pullRequestDetails.invalidate({ reference });
-      return yield* pullRequestDetails.detail(reference);
-    },
-    Effect.catchCause((cause) =>
-      Cause.hasInterruptsOnly(cause)
-        ? Effect.interrupt
-        : Effect.logWarning("factory could not read a saved pull request", cause).pipe(
-            Effect.as(null),
-          ),
-    ),
+    ) => retryingHostRequest(readSavedOnce(delivery, pullRequest, threadId)),
+    Effect.catchCause(unreadAsNull),
   );
 
   const open: FactoryPullRequest["Service"]["open"] = Effect.fn("FactoryPullRequest.open")(
@@ -1002,24 +1117,46 @@ const make = Effect.gen(function* () {
       // Read last, so an action that would fail on a moved HEAD never starts.
       yield* requireApproved(deliveryId, basis);
 
-      const result = yield* refusedOffTarget(
-        delivery,
-        gitWorkflow.runStackedAction(
-          {
-            actionId,
-            cwd: basis.worktreePath,
-            action: "create_pr",
-            threadId: basis.author,
-            projectId,
-            prTitle,
-            prBody,
-            // Pushed by its id, whatever HEAD becomes while the action runs.
-            expectedHeadSha: basis.approvedSha,
-          },
-          // And only to the remote branch and URLs the gate judged.
-          { actionId, expectedPushTarget: target },
+      // A host's server error or dropped request is tried again; `create_pr` takes a pull request
+      // already open for the branch first, so one the host did open is not asked for twice.
+      const createPr = retryingHostFailures(
+        refusedOffTarget(
+          delivery,
+          gitWorkflow.runStackedAction(
+            {
+              actionId,
+              cwd: basis.worktreePath,
+              action: "create_pr",
+              threadId: basis.author,
+              projectId,
+              prTitle,
+              prBody,
+              // Pushed by its id, whatever HEAD becomes while the action runs.
+              expectedHeadSha: basis.approvedSha,
+            },
+            // And only to the remote branch and URLs the gate judged.
+            { actionId, expectedPushTarget: target },
+          ),
         ),
       );
+      const first = yield* createPr;
+      const sentByFactory = first.pr.status === "created";
+      // The host created it, but core's lookup of its number failed or found nothing yet. Asked
+      // again, `create_pr` returns the pull request now open on the branch; a second ask that
+      // fails leaves the first answer, which blocks below.
+      const result =
+        sentByFactory && openedPullRequest(first) === undefined
+          ? yield* createPr.pipe(
+              Effect.catchCause((cause) =>
+                Cause.hasInterruptsOnly(cause)
+                  ? Effect.interrupt
+                  : Effect.logWarning(
+                      "factory could not look up the pull request it created",
+                      cause,
+                    ).pipe(Effect.as(first)),
+              ),
+            )
+          : first;
       const opened = openedPullRequest(result);
       if (opened === undefined) {
         return yield* new FactoryPullRequestNotOpenedError({
@@ -1052,7 +1189,7 @@ const make = Effect.gen(function* () {
               saved,
               expectedHead: target.branch,
               key: item.key,
-              ...(result.pr.status === "created" ? { sent: { title: prTitle, body: prBody } } : {}),
+              ...(sentByFactory ? { sent: { title: prTitle, body: prBody } } : {}),
             });
       return {
         pullRequest: opened,
@@ -1249,15 +1386,53 @@ const make = Effect.gen(function* () {
           wakes,
         });
       }
+      const closed = (closedState: "settled" | "archived") =>
+        new FactoryPullRequestThreadClosedError({
+          deliveryId,
+          state: closedState,
+          author: state.threads.author === threadId,
+        });
+      // Core refuses a watch on a settled thread: the delivery's own thread is reopened for it,
+      // and one archived is left for the owner to bring back.
+      const shell = yield* orchestrator.getThreadShell(threadId);
+      if (shell != null && shell.deletedAt == null) {
+        if (shell.archivedAt != null) return yield* closed("archived");
+        if (shell.settledAt != null || shell.settledOverride === "settled") {
+          yield* orchestrator.dispatch({
+            type: "thread.unsettle",
+            commandId: unsettleCommandId(deliveryId, effect.id),
+            threadId,
+            reason: "user",
+          });
+        }
+      }
       const { url, ...identity } = key;
-      const armed = yield* orchestrator.dispatch({
-        type: "thread.pull-request.watch",
-        commandId: watchCommandId(deliveryId, effect.id),
-        threadId,
-        ...identity,
-        watching: true,
-        link: { url, source: "created" },
-      });
+      const armed = yield* orchestrator
+        .dispatch({
+          type: "thread.pull-request.watch",
+          commandId: watchCommandId(deliveryId, effect.id),
+          threadId,
+          ...identity,
+          watching: true,
+          link: { url, source: "created" },
+        })
+        .pipe(
+          Effect.catchTags({
+            OrchestratorDispatchError: Effect.fn("FactoryPullRequest.watchRefused")(
+              function* (error) {
+                // Closed again between the read and the watch: say so in words, not the tag.
+                const now = yield* orchestrator.getThreadShell(threadId);
+                if (now != null && now.deletedAt == null) {
+                  if (now.archivedAt != null) return yield* closed("archived");
+                  if (now.settledAt != null || now.settledOverride === "settled") {
+                    return yield* closed("settled");
+                  }
+                }
+                return yield* error;
+              },
+            ),
+          }),
+        );
       const now = (yield* linkOf(threadId, pullRequest))?.watch?.startedAt ?? null;
       return Option.some({
         watch: {
@@ -1772,12 +1947,34 @@ const make = Effect.gen(function* () {
   )(function* (delivery, threadId) {
     const { pullRequest } = delivery.state;
     if (pullRequest === null || pullRequest.outcome !== undefined) return undefined;
-    const state = (yield* readSaved(delivery, pullRequest, threadId))?.state;
+    // One attempt: the reactor's serial sweep runs this and is its retry, so a pause here would
+    // hold every other Factory job behind it.
+    const state = (yield* readSavedOnce(delivery, pullRequest, threadId).pipe(
+      Effect.catchCause(unreadAsNull),
+    ))?.state;
     return state === "merged" || state === "closed" ? state : undefined;
   });
 
+  /**
+   * Whether the approved commit holds `base`: exit 0 says it does, 1 that it does not. Null when
+   * that cannot be read.
+   */
+  const holdsCommit = (worktreePath: string, commit: string, base: string) =>
+    git
+      .execute({
+        operation: "FactoryPullRequest.holdsBase",
+        cwd: worktreePath,
+        args: ["merge-base", "--is-ancestor", base, commit],
+        allowNonZeroExit: true,
+        timeoutMs: 30_000,
+      })
+      .pipe(
+        Effect.map(({ exitCode }) => (exitCode === 0 ? true : exitCode === 1 ? false : null)),
+        Effect.catchTags({ GitCommandError: () => Effect.succeed(null) }),
+      );
+
   const merge: FactoryPullRequest["Service"]["merge"] = Effect.fn("FactoryPullRequest.merge")(
-    function* (delivery) {
+    function* (delivery, options) {
       const { deliveryId, state } = delivery;
       const { pullRequest } = state;
       if (pullRequest === null)
@@ -1785,33 +1982,210 @@ const make = Effect.gen(function* () {
       const basis =
         state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
       // A merge a restart cut short before its result was stored is not asked for again.
-      if ((yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged") return true;
+      const saved = yield* readSaved(delivery, pullRequest, basis.author);
+      if (saved?.state === "merged") return { type: "merged", merged: true } as const;
+      const conflicted: Effect.Effect<never, FactoryPullRequestConflictError> = Effect.gen(
+        function* () {
+          const base =
+            saved === null
+              ? null
+              : yield* readBaseConflict({
+                  worktreePath: basis.worktreePath,
+                  branch: state.branch,
+                  baseBranch: saved.baseBranch,
+                }).pipe(Effect.provideContext(context));
+          return yield* new FactoryPullRequestConflictError({
+            deliveryId,
+            number: pullRequest.number,
+            files: [...(base?.files ?? [])],
+          });
+        },
+      );
+      // The host would refuse it: the branch has to take in its base first.
+      if (saved?.mergeability === "conflicting") return yield* conflicted;
+      // Verified alone, the approved commit is merged only on top of everything the base holds.
+      if (options.verifiesOnBase) {
+        const base =
+          saved === null
+            ? null
+            : yield* readBaseConflict({
+                worktreePath: basis.worktreePath,
+                branch: state.branch,
+                baseBranch: saved.baseBranch,
+              }).pipe(Effect.provideContext(context));
+        const held =
+          base === null
+            ? null
+            : yield* holdsCommit(basis.worktreePath, basis.approvedSha, base.sha);
+        if (base === null || held === null) {
+          return yield* new FactoryPullRequestBaseUnreadableError({
+            deliveryId,
+            number: pullRequest.number,
+          });
+        }
+        if (!held) {
+          if (base.files.length > 0) {
+            return yield* new FactoryPullRequestConflictError({
+              deliveryId,
+              number: pullRequest.number,
+              files: [...base.files],
+            });
+          }
+          return { type: "base_moved", base: base.sha, branch: base.branch } as const;
+        }
+      }
       const key = yield* pullRequestKey(basis.author, pullRequest).pipe(
         Effect.orElseSucceed(() => null),
       );
       if (key === null) return yield* new FactoryPullRequestUnwatchableError({ deliveryId });
-      yield* pullRequestDetails
-        .runAction({
+      // Asked again only once a read shows it did not merge, so a merge whose answer was lost
+      // is not sent twice; a read that fails ends the retries.
+      const mergedAlready = readSavedOnce(delivery, pullRequest, basis.author).pipe(
+        Effect.flatMap((saved) =>
+          saved === null
+            ? Effect.fail(new FactoryPullRequestUnwatchableError({ deliveryId }))
+            : Effect.succeed(saved.state === "merged" ? Option.some(undefined) : Option.none()),
+        ),
+      );
+      yield* retryingHostRequest(
+        pullRequestDetails.runAction({
           projectId: delivery.projectId,
           host: key.host,
           repository: key.repository,
           number: pullRequest.number,
           action: "merge",
           expectedHeadSha: basis.approvedSha,
-        })
-        .pipe(
-          Effect.mapError(
-            (cause) =>
-              new FactoryPullRequestMergeError({ deliveryId, number: pullRequest.number, cause }),
-          ),
-        );
-      return (yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged";
+        }),
+        mergedAlready,
+      ).pipe(
+        Effect.catch(
+          (
+            cause,
+          ): Effect.Effect<never, FactoryPullRequestConflictError | FactoryPullRequestMergeError> =>
+            MERGE_CONFLICT_TEXT.test(describeHostFailure(cause))
+              ? conflicted
+              : Effect.fail(
+                  new FactoryPullRequestMergeError({
+                    deliveryId,
+                    number: pullRequest.number,
+                    cause,
+                  }),
+                ),
+        ),
+      );
+      const merged = (yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged";
+      return { type: "merged", merged } as const;
     },
   );
+
+  const refreshBase: FactoryPullRequest["Service"]["refreshBase"] = Effect.fn(
+    "FactoryPullRequest.refreshBase",
+  )(
+    function* (delivery, effect) {
+      const { deliveryId, state } = delivery;
+      const basis =
+        state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
+      yield* requireApproved(deliveryId, basis);
+      const cwd = basis.worktreePath;
+      const run = (operation: string, args: ReadonlyArray<string>) =>
+        git.execute({
+          operation: `FactoryPullRequest.refreshBase.${operation}`,
+          cwd,
+          args,
+          allowNonZeroExit: true,
+          timeoutMs: 300_000,
+          maxOutputBytes: 1_000_000,
+        });
+      const failed = (conflicted: boolean) =>
+        new FactoryPullRequestBaseMergeError({
+          deliveryId,
+          baseBranch: effect.branch,
+          conflicted,
+        });
+      // The approved commit's committer makes the merge, as the branch's commits are made.
+      const committer = (yield* run("committer", [
+        "log",
+        "-1",
+        "--format=%cn%x00%ce",
+        "HEAD",
+      ])).stdout
+        .trim()
+        .split("\0");
+      const [name, email] = committer;
+      if (committer.length !== 2 || !name || !email) return yield* failed(false);
+      const merged = yield* run("merge", [
+        "-c",
+        `user.name=${name}`,
+        "-c",
+        `user.email=${email}`,
+        "merge",
+        "--no-ff",
+        "--no-edit",
+        "-m",
+        `chore: bring in ${effect.branch}'s latest changes`,
+        effect.base,
+      ]);
+      if (merged.exitCode !== 0) {
+        const unmerged = yield* run("unmerged", ["diff", "--name-only", "--diff-filter=U"]);
+        yield* run("abort", ["merge", "--abort"]);
+        return yield* failed(unmerged.stdout.trim().length > 0);
+      }
+      const head = (yield* run("head", ["rev-parse", "--verify", "HEAD^{commit}"])).stdout.trim();
+      if (head.length === 0) return yield* failed(false);
+      yield* Effect.logInfo("Brought in the base branch's latest changes; verifying again", {
+        deliveryId,
+        baseBranch: effect.branch,
+        base: effect.base,
+        headSha: head,
+      });
+      return head;
+    },
+    (self, delivery, effect) =>
+      self.pipe(
+        Effect.catchTags({
+          GitCommandError: () =>
+            Effect.fail(
+              new FactoryPullRequestBaseMergeError({
+                deliveryId: delivery.deliveryId,
+                baseBranch: effect.branch,
+                conflicted: false,
+              }),
+            ),
+        }),
+      ),
+  );
+
+  const readBase: FactoryPullRequest["Service"]["readBase"] = Effect.fn(
+    "FactoryPullRequest.readBase",
+  )(function* (delivery) {
+    const { deliveryId, state } = delivery;
+    const { pullRequest } = state;
+    if (pullRequest === null) return yield* new FactoryPullRequestBasisMissingError({ deliveryId });
+    const basis =
+      state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
+    const saved = yield* readSaved(delivery, pullRequest, basis.author);
+    const base =
+      saved === null || basis.worktreePath === null
+        ? null
+        : yield* readBaseConflict({
+            worktreePath: basis.worktreePath,
+            branch: state.branch,
+            baseBranch: saved.baseBranch,
+          }).pipe(Effect.provideContext(context));
+    if (base === null) {
+      return yield* new FactoryPullRequestBaseUnreadableError({
+        deliveryId,
+        number: pullRequest.number,
+      });
+    }
+    return base;
+  });
 
   return FactoryPullRequest.of({
     open,
     merge,
+    refreshBase,
+    readBase,
     readOutcome,
     watch,
     recover,

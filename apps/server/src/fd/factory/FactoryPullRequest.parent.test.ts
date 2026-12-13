@@ -858,7 +858,7 @@ describe("a parent's pull request", () => {
             problems: [{ target: "branch", rule: "branch_prefix" }],
           }),
         );
-        assert.include(error.message, "cancel this delivery and deliver the item again");
+        assert.include(error.message, "Cancel this delivery and deliver the item again");
         // No push and no pull request; its refs, link and children are as they were.
         assert.strictEqual(world.calls.length, 1);
         assert.strictEqual(yield* publishedOf(cwd), receipt.headSha);

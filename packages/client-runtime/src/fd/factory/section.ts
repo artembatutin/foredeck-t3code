@@ -28,8 +28,14 @@ import {
   currentDelivery,
   factoryAgoLabel,
   FACTORY_STAGE_LABELS,
+  FACTORY_STAGE_STEP_KEYS,
+  factoryStageStepLabel,
+  factoryStepInput,
+  factoryCurrentStep,
+  type FactoryStageStepKey,
+  factoryStepLabel,
+  factoryStripStepOf,
   factoryCapacityNote,
-  type FactoryStage,
   type FactoryControls,
   factoryControls,
   factoryEnded,
@@ -832,6 +838,7 @@ export function factoryDeliveryView(
       pullRequest: current.pullRequest,
       proceeding: current.proceeding,
       capacityWait: current.capacityWait,
+      limitWait: current.limitWait,
       waitsOn: factoryThreadWait(current),
     },
     resolve,
@@ -886,7 +893,10 @@ export function factoryDeliveryView(
         delivery: {
           status: current.status,
           stage: current.stage?.name,
+          stageRuns: current.stageRuns,
+          hasPullRequest: current.pullRequest !== undefined,
           capacityWait: current.capacityWait,
+          limitWait: current.limitWait,
         },
       },
       resolve,
@@ -895,9 +905,8 @@ export function factoryDeliveryView(
     usage: factoryUsageView(current.stageRuns, resolve),
     controlsNote,
     needsYou: factoryNeedsYou(current),
-    capacityNote: factoryCapacityNote(current),
-    stage:
-      ended || current.stage === undefined ? undefined : FACTORY_STAGE_LABELS[current.stage.name],
+    capacityNote: factoryCapacityNote(current, resolve),
+    stage: ended ? undefined : factoryStageStepLabel(factoryStepInput(current), resolve),
     rounds: current.rounds,
     branch: current.branch,
     controls: {
@@ -914,7 +923,7 @@ export function factoryDeliveryView(
 
 /** When a cancelled delivery stopped and the stage it was in: "8m ago, in Author". */
 const cancelledWhen = (
-  delivery: Pick<FactoryDelivery, "stage" | "updatedAt">,
+  delivery: Pick<FactoryDelivery, "status" | "stage" | "stageRuns" | "pullRequest" | "updatedAt">,
   nowMs: number | undefined,
   resolve: M,
 ): string | undefined => {
@@ -923,7 +932,10 @@ const cancelledWhen = (
       ? undefined
       : factoryAgoLabel(Math.max(0, nowMs - Date.parse(delivery.updatedAt)), resolve);
   const name = delivery.stage?.name;
-  const stage = name === undefined || name === "unknown" ? undefined : FACTORY_STAGE_LABELS[name];
+  const stage =
+    name === undefined || name === "unknown"
+      ? undefined
+      : factoryStageStepLabel(factoryStepInput(delivery), resolve);
   if (stage === undefined) return ago;
   return ago === undefined
     ? stage
@@ -1019,10 +1031,28 @@ const plainLine = (row: FactoryTimelineRow) => ({
   attempts: [],
 });
 
+const REFRESHED = msg({
+  context: "a delivery's base branch moved before its merge, and Factory merged it in",
+})`Brought in the base branch's latest changes and verified again`;
+
+/** What a refresh attempt did, in the owner's words; undefined for any other attempt. */
+const refreshDetail = (entry: FactoryTimelineEntry, resolve: M): string | undefined => {
+  if (entry.stage !== "refresh") return undefined;
+  if (entry.outcome === "passed") return resolve(REFRESHED);
+  return entry.outcome === "failed"
+    ? resolve(
+        msg({
+          context: "a delivery's base branch moved before its merge, and verify failed on it",
+        })`Brought in the base branch's latest changes, and verify failed on them`,
+      )
+    : undefined;
+};
+
 const stageLine = ({ entry, row }: TimelineAttempt, resolve: M): FactoryHistoryRow => ({
   ...plainLine(row),
   key: row.key,
   kind: "stage",
+  detail: refreshDetail(entry, resolve),
   title:
     entry.stage === "follow_through"
       ? resolve(msg({ context: "the Follow-through stage in a delivery's stage history" })`Merge`)
@@ -1200,16 +1230,6 @@ const stageHistory = (
   });
 };
 
-/** A step of a delivery's stage strip; see `factoryStageStrip`. */
-export type FactoryStageStepKey =
-  | "plan"
-  | "approve_plan"
-  | "author"
-  | "verify"
-  | "review"
-  | "pr"
-  | "merge";
-
 export type FactoryStageStepState = "done" | "current" | "pending" | "failed";
 
 export interface FactoryStageStep {
@@ -1231,8 +1251,6 @@ export type FactoryStageStripDelivery = Pick<
   >;
 };
 
-const MERGE_LABEL = msg({ context: "a delivery's last stage" })`Merge`;
-
 const DECIDER_LABELS: Record<FactoryPipelineSettings["merge"], string | Msg> = {
   owner: msg({ context: "who decides a delivery's stage: its owner" })`you`,
   automatic: msg({
@@ -1241,44 +1259,15 @@ const DECIDER_LABELS: Record<FactoryPipelineSettings["merge"], string | Msg> = {
 };
 
 /**
- * The strip step a stage belongs to. A repair is an author turn answering the verify or review
- * before it, record and integrate settle what review admitted, and follow-through waits on the merge.
- */
-const stripStepOf = (
-  stage: FactoryStage,
-  previous: FactoryStageStepKey | undefined,
-): FactoryStageStepKey | undefined => {
-  switch (stage) {
-    case "plan":
-    case "approve_plan":
-    case "author":
-    case "verify":
-    case "review":
-    case "pr":
-      return stage;
-    case "repair":
-      return previous === "review" ? "review" : "verify";
-    case "record":
-      return previous === "verify" ? "verify" : "review";
-    case "integrate":
-      return "review";
-    case "follow_through":
-      return "merge";
-    case "unknown":
-      return previous;
-  }
-};
-
-/**
  * What each strip step's attempts add up to: how long they took and, for Verify, how many repairs
- * answered it; and the step the newest attempt belongs to.
+ * answered it.
  */
 const stripRuns = (delivery: Pick<FactoryDelivery, "stage" | "stageRuns">) => {
   const { entries } = factoryTimeline({ ...delivery, receipts: [], reviews: [] });
   const ran = new Map<FactoryStageStepKey, { ms: number; timed: boolean; fixes: number }>();
   let previous: FactoryStageStepKey | undefined;
   for (const entry of entries) {
-    const key = stripStepOf(entry.stage, previous);
+    const key = factoryStripStepOf(entry.stage, previous);
     if (key === undefined) continue;
     const step = ran.get(key) ?? { ms: 0, timed: false, fixes: 0 };
     const ms = attemptMs(entry);
@@ -1289,7 +1278,7 @@ const stripRuns = (delivery: Pick<FactoryDelivery, "stage" | "stageRuns">) => {
     });
     previous = key;
   }
-  return { ran, previous };
+  return { ran };
 };
 
 /** How many repairs answered a failed verify, as the strip's Verify step counts them. */
@@ -1305,7 +1294,7 @@ export const factoryStageStrip = (
   delivery: FactoryStageStripDelivery,
   resolve: M = mFallback,
 ): ReadonlyArray<FactoryStageStep> => {
-  const { ran, previous } = stripRuns(delivery);
+  const { ran } = stripRuns(delivery);
   const { pipeline, pullRequest } = delivery;
   const parent =
     delivery.childIds.length > 0 ||
@@ -1319,21 +1308,16 @@ export const factoryStageStrip = (
     pipeline.codeReview ||
     pipeline.reviewers.length > 0 ||
     ran.has("review");
-  const keys: ReadonlyArray<FactoryStageStepKey> = [
-    ...(parent ? (["plan", "approve_plan"] as const) : []),
-    "author",
-    "verify",
-    ...(reviews ? (["review"] as const) : []),
-    ...(delivery.parentId === undefined ? (["pr", "merge"] as const) : []),
-  ];
-  const stage = delivery.stage?.name;
-  // An open pull request waits on its merge, whatever stage last ran.
-  const current =
-    (delivery.status === "pr_open" && pullRequest !== undefined) || stage === undefined
-      ? pullRequest === undefined
-        ? undefined
-        : "merge"
-      : stripStepOf(stage, previous);
+  const keys = FACTORY_STAGE_STEP_KEYS.filter((key) =>
+    key === "plan" || key === "approve_plan"
+      ? parent
+      : key === "review"
+        ? reviews
+        : key === "pr" || key === "merge"
+          ? delivery.parentId === undefined
+          : true,
+  );
+  const current = factoryCurrentStep(factoryStepInput(delivery));
   const finished =
     delivery.status === "done" ||
     delivery.status === "approved" ||
@@ -1363,11 +1347,23 @@ export const factoryStageStrip = (
         : key === "approve_plan"
           ? pipeline?.planApproval
           : undefined;
+    const decided = decider === undefined ? undefined : resolve(DECIDER_LABELS[decider]);
+    const refreshed =
+      key === "merge" &&
+      delivery.stageRuns.some((run) => run.stage === "refresh" && run.outcome === "passed")
+        ? resolve(
+            msg({
+              context: "the Merge step's note once Factory merged the moved base in",
+            })`brought in the latest base and verified again`,
+          )
+        : undefined;
     const note =
       key === "merge" || key === "approve_plan"
-        ? decider === undefined
-          ? undefined
-          : resolve(DECIDER_LABELS[decider])
+        ? refreshed === undefined
+          ? decided
+          : decided === undefined
+            ? refreshed
+            : `${decided} · ${refreshed}`
         : key === "pr" && pullRequest !== undefined
           ? `#${pullRequest.number}`
           : repaired === undefined
@@ -1377,7 +1373,7 @@ export const factoryStageStrip = (
               : `${duration} · ${repaired}`;
     return {
       key,
-      label: key === "merge" ? resolve(MERGE_LABEL) : FACTORY_STAGE_LABELS[key],
+      label: factoryStepLabel(key, resolve),
       state,
       note,
     };
@@ -1564,16 +1560,16 @@ export const factoryDeliveryInProgress = (
 
 /** The copy of an item's place in Factory's queue, shared by every client. */
 export const FACTORY_QUEUE_TEXT = {
-  queue: msg("Queue for Factory"),
+  queue: msg({ context: "verb, puts the item in Factory's queue" })`Queue`,
   queueNote: msg("Factory starts it when a delivery slot is free, highest priority first."),
-  queued: msg("Queued for Factory."),
+  queued: msg("Queued."),
   queuedOpenThread: msg("Queued. It starts once its open thread is settled."),
   queuing: msg("Queuing…"),
   remove: msg("Remove from queue"),
   removing: msg("Removing…"),
   blocked: msg("It starts after the items it is blocked by are done."),
   labelsUnsupported: msg("This source does not let Foredeck change labels."),
-  queuedOff: msg("Queued for Factory, but automatic start is off, so it does not start."),
+  queuedOff: msg("Queued, but automatic start is off, so it does not start."),
 };
 
 /**

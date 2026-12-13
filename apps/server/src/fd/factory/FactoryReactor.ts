@@ -7,9 +7,13 @@ import type {
 } from "@t3tools/contracts";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { type DrainableWorker, makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
@@ -22,7 +26,6 @@ import * as EffectOutbox from "../../orchestration-v2/EffectOutbox.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
-import { latestRestartContinuation } from "../../orchestration-v2/RestartBackgroundNote.ts";
 import { forkParked } from "../../serverActivation.ts";
 import * as FactoryActivity from "./FactoryActivity.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
@@ -30,6 +33,7 @@ import * as FactoryOwnership from "./FactoryOwnership.ts";
 import { isPendingApproval, launchDeliveryId } from "./FactoryThreadEffects.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import { type RunCreated, runCreated, wakeOf } from "./followThrough.ts";
+import { usageLimitOf } from "./usageLimit.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import {
@@ -102,6 +106,10 @@ const SETTLED_PULL_REQUEST_INTERVAL = "5 minutes";
 /** How often Factory archives the settled threads of deliveries that ended a while ago. */
 const ARCHIVE_ENDED_INTERVAL = "1 day";
 
+/** The wait before the tail subscribes again after a failure, doubling while none gets through. */
+const TAIL_RETRY_FIRST = Duration.seconds(1);
+const TAIL_RETRY_MAX = Duration.minutes(1);
+
 /** A runtime request opened or closed on a thread, which a delivery's listing may show. */
 interface RequestChanged {
   readonly type: "request.changed";
@@ -128,6 +136,20 @@ const pullRequestEnded = (link: ThreadPullRequestLink): PullRequestEnded["event"
  * interrupted once its launch reports (see `FactoryWorker`).
  */
 const LIVE_RUN_STATUSES: ReadonlySet<string> = new Set(["starting", "running"]);
+
+/**
+ * The run a run carries on: core's restart continuation, its usage-limit resume, or a manual
+ * continuation such as "Run on another model".
+ */
+const continuationOf = (
+  run: Pick<
+    OrchestrationV2Run,
+    "restartContinuationOfRunId" | "usageLimitContinuationOfRunId" | "manualContinuationOfRunId"
+  >,
+) =>
+  run.restartContinuationOfRunId ??
+  run.usageLimitContinuationOfRunId ??
+  run.manualContinuationOfRunId;
 
 const make = Effect.gen(function* () {
   const eventSink = yield* EventSink.EventSinkV2;
@@ -308,8 +330,8 @@ const make = Effect.gen(function* () {
 
   /**
    * Catches one delivery up with what happened while no server ran it: family repair, then pull
-   * request end and wakes, then a run's end or thread deletion. An awaited effect was lost and
-   * blocks unless stored or awaiting admission (`failInterruptedEffect`, `recoverPullRequest`).
+   * request end and wakes, then a run's end or thread deletion. A lost awaited effect runs
+   * again or blocks (`failInterruptedEffect`, `recoverPullRequest`).
    * Each step rereads the delivery, so one cancelled here takes nothing more.
    */
   const reconcile = Effect.fn("FactoryReactor.reconcile")(
@@ -330,6 +352,14 @@ const make = Effect.gen(function* () {
         yield* takeRunEnd(awaiting.threadId, awaiting.runId, (event) =>
           worker.step(deliveryId, event),
         );
+      } else {
+        // Blocked on a failed run before Factory knew a usage limit for a wait: it waits now.
+        const block = (yield* read)?.state.block;
+        if (block?.reason === "run_ended" && block.runStatus === "failed") {
+          yield* takeRunEnd(block.threadId, block.runId, (event) =>
+            event.type === "run.limited" ? worker.step(deliveryId, event) : Effect.void,
+          );
+        }
       }
       // Blocked on a PR stage whose result the restart lost, as the step above may have just
       // stored or an earlier server did, it records what that stage's watch command proves. A
@@ -454,22 +484,13 @@ const make = Effect.gen(function* () {
     const { runs } = records.value;
     const first = runs.find((candidate) => candidate.id === runId);
     if (first === undefined) return;
-    const last = latestRestartContinuation(runs, first);
-    const hops: Array<OrchestrationV2Run> = [];
-    for (let run = last; run.id !== first.id && hops.length < runs.length;) {
-      hops.unshift(run);
-      const continues = runs.find((candidate) => candidate.id === run.restartContinuationOfRunId);
-      if (continues === undefined) break;
-      run = continues;
-    }
-    for (const run of hops) {
-      if (run.restartContinuationOfRunId === undefined) continue;
-      yield* deliver({
-        type: "run.continued",
-        threadId,
-        runId: run.id,
-        continues: run.restartContinuationOfRunId,
-      });
+    // Each run that carried the last one on, in order: a restart's, a usage limit's or the owner's.
+    let last = first;
+    for (let hops = 0; hops < runs.length; hops++) {
+      const next = runs.find((candidate) => continuationOf(candidate) === last.id);
+      if (next === undefined) break;
+      yield* deliver({ type: "run.continued", threadId, runId: next.id, continues: last.id });
+      last = next;
     }
     const { status } = last;
     if (!isTerminalRunStatus(status)) return;
@@ -481,7 +502,23 @@ const make = Effect.gen(function* () {
       if (status !== "completed") yield* hold(threadId, last);
       return;
     }
+    const limit = status === "failed" ? yield* limitOf(threadId, last) : undefined;
+    if (limit !== undefined) {
+      return yield* deliver({ type: "run.limited", threadId, runId: last.id, limit });
+    }
     yield* deliver({ type: "run.finished", threadId, runId: last.id, status });
+  });
+
+  /** The usage limit the failed run hit, read from its error items. */
+  const limitOf = Effect.fn("FactoryReactor.limitOf")(function* (
+    threadId: ThreadId,
+    run: OrchestrationV2Run,
+  ) {
+    const { turnItems } = yield* projections.getThreadRecords(threadId, ["turnItems"], {
+      turnItemRunIds: [run.id],
+      turnItemTypes: ["error"],
+    });
+    return usageLimitOf(run, turnItems, DateTime.toEpochMillis(yield* DateTime.now));
   });
 
   // Annotated: `hold` enqueues jobs, so inferring it would be circular.
@@ -524,7 +561,7 @@ const make = Effect.gen(function* () {
         const { id: runId, threadId, status } = event.payload;
         const launched = launchDeliveryId(threadId) !== undefined;
         const created = launched ? runCreated(stored) : undefined;
-        const continues = event.payload.restartContinuationOfRunId;
+        const continues = continuationOf(event.payload);
         const wake = (
           launched && event.type === "run.created" && continues !== undefined
             ? jobs.enqueue({ type: "run.continued", threadId, runId, continues })
@@ -560,6 +597,34 @@ const make = Effect.gen(function* () {
     }
   };
 
+  /**
+   * Hands on every logged event after the last one handled. A failed subscription is logged and
+   * started again from there, so no event is lost or handled twice for as long as the server runs.
+   */
+  const follow = Effect.gen(function* () {
+    let failures = 0;
+    while (true) {
+      const from = yield* TxRef.get(handled);
+      const exit = yield* Effect.exit(
+        Stream.runForEach(eventSink.stream({ afterSequence: from }), (stored) =>
+          TxRef.get(handled).pipe(
+            Effect.flatMap((last) =>
+              stored.sequence <= last
+                ? Effect.void
+                : onDomainEvent(stored).pipe(Effect.andThen(TxRef.set(handled, stored.sequence))),
+            ),
+          ),
+        ),
+      );
+      if (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)) return yield* exit;
+      yield* logSkipped("factory thread event stream failed")(exit.cause);
+      failures = (yield* TxRef.get(handled)) > from ? 1 : failures + 1;
+      yield* Effect.sleep(
+        Duration.min(Duration.times(TAIL_RETRY_FIRST, 2 ** (failures - 1)), TAIL_RETRY_MAX),
+      );
+    }
+  });
+
   // The log position is read before the sweep, so the sweep reads every event up to it in the
   // projections and the tail replays every later one from the log, however long the sweep takes.
   // Their jobs queue behind the sweep. All of it waits for activation, so no Factory work runs
@@ -579,11 +644,9 @@ const make = Effect.gen(function* () {
         jobs.enqueue("archive-ended").pipe(Effect.repeat(Schedule.spaced(ARCHIVE_ENDED_INTERVAL))),
       );
       yield* Deferred.succeed(ready, undefined);
-      yield* Stream.runForEach(eventSink.stream({ afterSequence: position }), (stored) =>
-        onDomainEvent(stored).pipe(Effect.andThen(TxRef.set(handled, stored.sequence))),
-      );
+      yield* follow;
     }).pipe(
-      Effect.catchCause(logSkipped("factory thread event stream failed")),
+      Effect.catchCause(logSkipped("factory thread event tail failed")),
       // A tail that stopped hands on nothing more; drain must not wait for it.
       Effect.ensuring(
         TxRef.set(handled, Number.POSITIVE_INFINITY).pipe(

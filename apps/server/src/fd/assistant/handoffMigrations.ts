@@ -392,6 +392,15 @@ const AssistantKeptItems = Effect.gen(function* () {
     ADD COLUMN item_kept INTEGER NOT NULL DEFAULT 0 CHECK (item_kept IN (0, 1))`;
 });
 
+const AssistantBriefProvenance = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  // The scheduled task whose run (the rater's) created a brief, and who authorized it while it is
+  // authorized. Null for the owner's briefs and for an authorization saved before this.
+  yield* sql`ALTER TABLE fd_assistant_brief_details ADD COLUMN proposed_by_task_id TEXT`;
+  yield* sql`ALTER TABLE fd_assistant_brief_details
+    ADD COLUMN authorized_by TEXT CHECK (authorized_by IN ('owner', 'intake'))`;
+});
+
 export const assistantMigrationEntries = [
   [1, "AssistantWorkCaptures", AssistantWorkCaptures],
   [2, "AssistantFactoryHandoff", AssistantFactoryHandoff],
@@ -400,6 +409,7 @@ export const assistantMigrationEntries = [
   [5, "AssistantReviewResumeTarget", AssistantReviewResumeTarget],
   [6, "AssistantAuthorizationHolds", AssistantAuthorizationHolds],
   [7, "AssistantKeptItems", AssistantKeptItems],
+  [8, "AssistantBriefProvenance", AssistantBriefProvenance],
 ] as const;
 
 const run = Migrator.make({});

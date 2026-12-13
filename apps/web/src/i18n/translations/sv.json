@@ -5099,6 +5099,11 @@
   "e46de584ba28c44d": "Återuppta",
   "9640ca8cf3556d4e": "Försök igen",
   "a4736566754a0e48": "Avbryt",
+  "70928f189efd671b": "Föreslaget av bedömaren, godkänt av automatiskt mottagande.",
+  "e6f023dbf5d6b50d": "Föreslaget av bedömaren, godkänt av dig.",
+  "c1e600799155eb74": "Föreslaget och godkänt av dig.",
+  "1ef6c001908b483d": "Föreslaget av bedömaren, inte godkänt ännu.",
+  "f80d9f5212724986": "Föreslaget av dig.",
   "8319f3c4807a2d52": "Den här anslutningen behöver behörighet att skriva arbetsobjekt och köra agenter i den här miljön.",
   "d0e2ee135b18f7c8": "Spara eller förkasta dina ändringar först: en start använder det som är sparat.",
   "d422dc92c63d8bcb": "Granska och återuppta",
@@ -5218,6 +5223,20 @@
   "acaf3d2a854437ca": "Det gick inte att bekräfta om detta registrerades. Be assistenten kontrollera.",
   "1445fc2b094a68da": "Eller lämna över den till Factory",
   "5e801e280704d1fa": "Factory skriver, verifierar och granskar ändringen på en egen gren och öppnar sedan en pull request.",
+  "3b7ba027c166ba54": [["running"], " pågår"],
+  "83395089806753db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["needsYou"], " behöver dig"],
+        "other": [["needsYou"], " behöver dig"]
+      }
+    ]
+  ],
+  "1e41b37556e41994": [["queued"], "+ i kö"],
+  "db7be459d73ced40": [["queued"], " i kö"],
+  "568c1503188ff6eb": [["merged"], " sammanfogade i dag"],
   "e9c5f6d3e1b3d979": ["avbruten ", ["ago"], " · efter ", ["duration"]],
   "9a985a285cd2e10f": ["avbruten ", ["ago"], " i ", ["stage"], " · efter ", ["duration"]],
   "4e79345ed8b8b2f2": ["klar ", ["ago"], " · tog ", ["duration"]],
@@ -5238,12 +5257,19 @@
     ]
   ],
   "0b5d4e1ad54f6fba": "Inga aktiva leveranser",
+  "17d9589233b722e2": "Ett steg misslyckades. Öppna objektet för detaljer.",
+  "6c6450c18e285b4d": [["stage"], " misslyckades. Öppna objektet för detaljer."],
+  "b14f3ea04823081f": "nyss",
+  "8f8ba5038bf094fa": [["count"], " s"],
+  "a97d902d2ae15d65": [["count"], " min"],
+  "0cb3ef0a31d378bd": [["count"], " h"],
+  "1c5bbc27975de5fd": [["count"], " d"],
+  "c43bf503e3b39e97": ["blockerad i ", ["elapsed"]],
   "533a8dfdd44cd3b7": "Utanför kön tills du köar eller levererar det igen.",
-  "589c24a8766383b3": "Köa igen",
+  "be96ae9e6127946b": "Köa",
   "8696f5b4541ae22f": "Leverera nu",
   "dfe1ca604b1b2764": [["key"], " köad igen"],
   "09fb5121811eb64e": [["ago"], ", i ", ["stage"]],
-  "b14f3ea04823081f": "nyss",
   "e8218ab1e3f848fe": [["count"], " min sedan"],
   "2ca22ce96f00d9a1": [["count"], " h sedan"],
   "fa500368c74b6c98": [["count"], " d sedan"],
@@ -5258,7 +5284,10 @@
   "de76305c84bc36e1": "Klar",
   "ba7e1a5aeba6a483": "Avbruten",
   "2d74d407cd2fd25a": "Okänd",
+  "7f0b06c366e6383b": "Väntar på användningsgräns",
   "99391faa81375b01": "Väntar på en plats",
+  "0c039e50e9088fcc": "Sammanslagning",
+  "4b15dad4e858851f": ["Väntar på modellens användningsgräns · fortsätter ", ["time"]],
   "a3d961dec91e9e67": "Följer upp pull requesten",
   "f53497a730f44493": "Factory arbetar med återkopplingen och pushar bara det som klarar verifiering och granskning. Du behöver inte göra något.",
   "b589f59031fb46de": "Återuppta när det är åtgärdat (en ny granskning återupptar den åt dig), eller avbryt den.",
@@ -5271,10 +5300,13 @@
   "d214d16d112f4268": "Återuppta glömmer upprepningen och börjar om från verifiering på grenen som den ser ut nu med verifieringskommandot som är sparat nu. Den behåller de granskare och rundgränser den startade med; för att använda ändrade, avbryt den och leverera objektet igen.",
   "20ffa7b1694cc0c4": "Committa eller förkasta allt som inte är committat i worktree:n och låt den vara medan verifieringen körs. Återuppta verifierar sedan igen; om ändringar fortfarande inte är committade ber den först sin tråd att committa dem, om det finns en omgång kvar för det. Eller avbryt den.",
   "d0e0839549f18f1f": "Återuppta börjar om från verifiering och granskar sedan grenen som den ser ut nu. Den behåller de granskare och rundgränser den startade med; för att använda ändrade, avbryt den och leverera objektet igen.",
+  "d00ea5c95b54d161": "Återuppta verifierar och granskar författarens rapport om att objektet redan är klart igen; om granskningen avvisar den får författaren en runda för att göra arbetet. Eller avbryt den.",
   "fbbd8cc95514edb9": "Committa eller förkasta allt som inte är committat i worktree:n och låt den vara medan den granskas. Återuppta verifierar och granskar sedan igen; om ändringar fortfarande inte är committade ber den först sin tråd att committa dem, om det finns en omgång kvar för det. Eller avbryt den.",
   "aecffd31da23e58a": "Återuppta ber om en ny, efter att ha verifierat grenen igen där det behövs, eller avbryt den.",
   "c7250921952f5239": "Återuppta ber planeraren om en ny plan; avbryt den om objektet inte behöver något arbete.",
   "6b1ab8f23fbd5e89": "Committa eller förkasta allt som inte är committat i worktree:n. Återuppta börjar sedan om från verifiering om inte grenen åter innehåller den verifierade, granskade commiten; om ändringar fortfarande inte är committade ber den först sin tråd att committa dem, om det finns en omgång kvar för det. Eller avbryt den.",
+  "00fe7ab0ebe100f9": "Återuppta tillåter lika många uppföljningsrundor igen, eller avbryt den. En ny kommentar från en person på pull requesten startar ändå en runda.",
+  "ce00be29f1db55de": "Återuppta tillåter lika många uppföljningsrundor igen: pull requestens tråd slår ihop sin bas och löser konflikterna, och Factory verifierar och granskar branchen innan den slås ihop. Eller slå ihop den själv, eller avbryt den.",
   "60c1191444486f4b": "Återuppta låter Factory följa pull requesten igen och verifierar och granskar först grenen där det behövs, eller avbryt den.",
   "a2bd0aca6c38aab7": "Åtgärda det som anges vid behov, och återuppta eller avbryt den sedan.",
   "293f1af684b5212f": [
@@ -5293,7 +5325,6 @@
       }
     ]
   ],
-  "7587587f2dc9c0cb": "Öppna verifieringsinställningar",
   "0dee2fa2b0f7d4a6": "Återuppta skulle köra samma kommando på samma commit.",
   "25d24992946c7c5a": [
     "Verifieringskommandot ändrades ",
@@ -5379,6 +5410,18 @@
   "5996d6f4684f8381": "Automatiska och schemalagda starter är pausade eftersom den senaste main-kontrollen misslyckades.",
   "69042e98bc2e1e8e": "Väntar på att main-kontrollen ska bli klar.",
   "450203f1b6d100bf": ["Väntar på att main-kontrollen på ", ["commit"], " ska bli klar."],
+  "9eac2ea5f5db29b1": [
+    "Väntar på modellens användningsgräns: inget startar på den förrän den återställs ",
+    ["time"],
+    "."
+  ],
+  "f6497aa5fabc0b0b": "Startade inte: inget grennamn är ledigt för den. Factory försöker igen senare, eller när objektet ändras.",
+  "b464b103418818a1": "Startade inte: dess uppgiftsmapp kunde inte skapas. Factory försöker igen senare, eller när objektet ändras.",
+  "7cafecc9aef7e988": "Startade inte: Arbete kunde inte läsa den. Factory försöker igen senare, eller när objektet ändras.",
+  "20791ebbdb7b59e9": [["key"], " startade inte: inget grennamn är ledigt för den"],
+  "5f6be902f885d961": [["key"], " startade inte: dess uppgiftsmapp kunde inte skapas"],
+  "5e718958df11e31d": [["key"], " startade inte: Arbete kunde inte läsa den"],
+  "7fd2cef5e929abb4": [["n"], " objekt startade inte; Factory försöker igen senare"],
   "4ae3a23433444681": ["startar när en av ", ["n"], " leveranser är klar"],
   "65ccf9df80a686e4": ["startar när du har sammanfogat ", ["key"]],
   "b5ec81b19e3fcb55": ["startar när ", ["key"], " är klar"],
@@ -5392,6 +5435,40 @@
   "31a0403818cf61dd": "pausad eftersom den senaste main-kontrollen misslyckades",
   "e7f4608bd3e458f2": "startar när main-kontrollen går igenom",
   "433293bded5a2f8f": ["startar när main-kontrollen på ", ["commit"], " går igenom"],
+  "e966f480d583252d": ["startar när modellens användningsgräns återställs ", ["time"]],
+  "268eff7ae7e09878": [["title"], ": ”Starta köade objekt” väntar på att du startar varje objekt."],
+  "303170c3f76c97b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["title"],
+          ": kön väntar eftersom dess gräns på ",
+          ["limit"],
+          " leverans åt gången är nådd."
+        ],
+        "other": [
+          ["title"],
+          ": kön väntar eftersom dess gräns på ",
+          ["limit"],
+          " leveranser åt gången är nådd."
+        ]
+      }
+    ]
+  ],
+  "aa74107fe45e1f42": [
+    ["title"],
+    ": kön är pausad eftersom leveranser är blockerade på samma sätt vid ",
+    ["stage"],
+    "."
+  ],
+  "25adeda07694af45": [
+    ["title"],
+    ": kön väntar på sin modells användningsgräns, som återställs ",
+    ["time"],
+    "."
+  ],
   "01a08e0bf9a44090": "Inga underobjekt skapas.",
   "3a2416df1b8d514c": "Skriv vad planeraren ska ändra.",
   "8f3a63af6e304780": ["Använd högst ", ["max"], " tecken."],
@@ -5585,6 +5662,8 @@
   ],
   "be0c161c8a8fa711": "Aktuell fas",
   "cd87684b53d5a27b": "Pågår",
+  "27b2ed33946205c9": "Hämtade in basgrenens senaste ändringar och verifierade igen",
+  "e9477f1340a02f76": "Hämtade in basgrenens senaste ändringar, och verifieringen misslyckades på dem",
   "eb01ee4b288f9003": "Sammanslagning",
   "2f0a515ff26a7f6a": "Ändringar begärda",
   "c1c6f639c6d69495": "Ersatt",
@@ -5604,7 +5683,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Sammanslagning",
   "86a52e8462fecb8a": "du",
   "d7db054b9152e5aa": "automatiskt",
   "b282dd6940e2503b": [
@@ -5617,6 +5695,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "hämtade in den senaste basen och verifierade igen",
   "637545e91220e31e": ["tog ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planerare",
   "b2fbb1396b639e33": "Författare",
@@ -5630,22 +5709,22 @@
   "08ee43d0baf2c769": "leverantörens standardvärden",
   "8813870c22d38c3f": "Granskade värden förblir det du granskade, oavsett vad projektets inställningar säger senare. En högriskuppgift eller en senare runda kan begära den ansträngning vid hög risk som du granskade, och en omgång för en åtgärdscommit begär medel för just den omgången, så en begäran kan skilja sig från dem. Det här är önskemål: leverantören avgör vad den kör och hur den debiterar.",
   "6635eb236ccdb98c": "Den startades utan granskning, så det här är vad dess senaste omgång begärde eller vad dess start skulle läsa nu, och en ändrad inställning kan ändra dess nästa steg. Det här är önskemål: leverantören avgör vad den kör och hur den debiterar.",
-  "b781b96f55122ee7": "Köa för Factory",
   "2858efc6b08d62ef": "Factory startar det när en leveransplats blir ledig, högsta prioritet först.",
-  "dc0985926a88d4da": "Köad för Factory.",
+  "c9f8587415510ffc": "Köad.",
   "fbb5e090bb57c3c9": "Köad. Den startar när dess öppna tråd är avklarad.",
   "2068c5a6ecc5eb0a": "Köar…",
   "c868b348e6b2f4b0": "Ta bort från kön",
   "f0d321812ac7d718": "Tar bort…",
   "2362b407329a3358": "Det startar när objekten som blockerar det är klara.",
   "1fc0701c013bf711": "Den här källan låter inte Foredeck ändra etiketter.",
-  "27363553cd8c8b1e": "Köad för Factory, men automatisk start är av, så den startar inte.",
+  "b4314f884ef8b688": "Köad, men automatisk start är av, så den startar inte.",
   "9e587f71b046ef83": "Planerarens modell",
   "3319e8b3f7dfc9cc": "Författarens modell",
   "7183c9128b366d76": "Granskarens modell",
   "c8c2dbd62b3bd0c6": "Leveranser samtidigt",
   "825520337bcfdb8f": "Main-kontroll",
   "648fefa4920f9d84": "Uppstart",
+  "0c19acb08e1e899d": "Mottagande",
   "a677482890c3c918": "Godkänn planen",
   "71bd2e95345758b0": "Granskare",
   "6a3eb16b2c49b761": "Sammanfogning",
@@ -5658,6 +5737,11 @@
   "0b999b063d8c6d73": "Standard",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (inte tillgänglig)"],
   "3ee773fb0fc10131": "Standard (granskarens modell)",
+  "2d40e763f16c867c": [
+    "Borttagna, eftersom den nya modellen inte erbjuder dem: ",
+    ["options"],
+    "."
+  ],
   "0a9cdf03f263d364": [["command"], " · från ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Körs innan varje författare startar.",
   "fa896de62a181e0c": "Körs innan varje författare startar. Lämna tomt för att använda lockfilens installationskommando.",
@@ -5713,7 +5797,6 @@
   "181e4f87f7b044de": "Factory behöver en modell för författaren innan den kan leverera.",
   "48d5008ad8dbea27": "Spara och leverera",
   "cc9b8da8f26cb298": "Den här anslutningen kan inte ändra Factory-inställningar.",
-  "06669f3e10e8ad3e": "Öppna Factory-inställningar",
   "44faca1620404c24": "Körs i leveransens worktree efter varje ändring.",
   "036dd66cc5001142": "Krävs innan leverans.",
   "668fc69e1c299549": ["Lämna tomt för att köra ", ["command"], ", projektets eget skript."],
@@ -5781,9 +5864,6 @@
   "8e4718c779c60cce": "Klara",
   "512c0fd8ae5f4b68": "Arkiverade",
   "15166c1be00d83be": "Inte tillgänglig",
-  "5d91deb6e6c5cb88": "Redo",
-  "0325345a208bc875": "Aktiva",
-  "cc61c0e08d01bcfe": "Alla",
   "4beca993956cc147": "Uppdaterad",
   "e99415bce01b1962": "Skapad",
   "a4627c1533e29c7d": "Prioritet",
@@ -5797,8 +5877,11 @@
   "983d22678415b068": "Klar",
   "c7eee0dc6ca34974": "Avbruten",
   "b677f985b6935ff9": "Okänd",
-  "d09e51ec3cc7ad40": "Nästa",
+  "59abfaf45647c146": ["före ", ["key"]],
   "134892abcf853ebb": ["efter ", ["key"]],
+  "d09e51ec3cc7ad40": "Nästa",
+  "316c51f5ae60085f": ["väntar på ", ["key"]],
+  "7b316e4cbec18d27": ["väntar på ", ["key"], " och ", ["count"], " till"],
   "5b60366a9699f49c": ["nämner ", ["query"]],
   "8802b83a58a6a0a3": "Behöver dig",
   "92bfa4be5c9fcb58": "Pågår",
@@ -5824,20 +5907,16 @@
   "c83c1e7761368381": "avbruten",
   "65bacbb1d09d7ce0": "avbruten i förtid",
   "8e636cfe7f688c5f": "återställd",
-  "1a96b4b6caf9ef2b": "Redo visar oblockerade att göra-objekt som ingen arbetar med och som inte har något resultat som väntar på dig.",
-  "98a6342ccd11fecd": "Aktiva visar objekt som pågår, med en öppen länkad tråd eller med ett resultat som väntar på dig.",
-  "c8867cd476564ff2": "Klara visar slutförda och avbrutna objekt.",
-  "e0f1b1d2cb702801": "Objekt från projektets arbetskällor visas här.",
   "b2614b923815c984": "Inga objekt matchar de här filtren",
-  "71aaf52395ac73c0": ["Inget som matchar de använda filtren finns i ", ["view"], "."],
+  "93275e331c43a7d3": "Prova att ta bort ett filter.",
   "8a4d89cf4dbd0c3e": ["som matchar ”", ["term"], "”"],
   "fac84facec2a3c0b": ["med etiketten ", ["labels"]],
   "eff39ce3fbcdaef6": "tilldelade dig",
-  "49e62d94c2524370": ["Inget ", ["filters"], " finns i ", ["view"], "."],
+  "b0952a44ffadcd63": ["Inget hittades ", ["filters"], "."],
   "9658a65fd40f75c6": ["Inget matchar ”", ["term"], "”"],
   "9a83191ebe2889ea": "Prova färre ord, eller sök på nyckel eller etikett.",
   "174c61f6995c288c": "Inga objekt",
-  "c99f26cd7c405d85": ["Inget i ", ["view"]],
+  "e0f1b1d2cb702801": "Objekt från projektets arbetskällor visas här.",
   "736e2f7d0ade0ff1": [
     [
       "count",
@@ -5893,6 +5972,10 @@
     ]
   ],
   "c5cea9a757454a19": ["Inte försökt: objekt ", ["dependency"], " skapades inte."],
+  "b7910ed88559f1bb": "Öppna projektinställningar",
+  "59265a95361e094f": "Öppna inställningar för arbetskällor",
+  "06669f3e10e8ad3e": "Öppna Factory-inställningar",
+  "7587587f2dc9c0cb": "Öppna verifieringsinställningar",
   "0ebb35826b8e0d77": "Arbeta med det i en tråd",
   "1c4b01aa9d72854d": "En agent arbetar med objektet i en tråd som du kan följa och styra.",
   "5ba2a2cea2146d45": "Dela upp",
@@ -6438,10 +6521,6 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "c93553a31cf568c7": ["i går kl. ", ["time"]],
   "268dae0b09025f0b": ["i morgon kl. ", ["time"]],
-  "8f8ba5038bf094fa": [["count"], " s"],
-  "a97d902d2ae15d65": [["count"], " min"],
-  "0cb3ef0a31d378bd": [["count"], " h"],
-  "1c5bbc27975de5fd": [["count"], " d"],
   "72cd46bcad05b934": "sedan",
   "3b920b9d4a91546f": "Utgången",
   "8cdd7f00d12998d9": "Går ut om ett ögonblick",
@@ -17279,6 +17358,7 @@
   "f2d73578c953931c": "Pull request: kopiera nummer",
   "343d4d1d8c8839fb": "Pull request: Granska med agent",
   "0f1aae7f689893d8": "Arbete: öppna",
+  "000f7461797ab305": "Arbete: ångra senaste ändringen",
   "b6385207c2b414a7": "Factory: öppna",
   "d12fb55031575b0c": "Diff: växla",
   "b7b65f4451c1812c": "Förhandsvisning: växla",
@@ -21203,17 +21283,6 @@
   ],
   "5b43574dce682f85": "Ett fel uppstod",
   "f923e3ed6cf7fd31": "Snooza tråd",
-  "9440a93941cd8f94": "Konfigurerar",
-  "9d97a7f9e1151ede": "Mål",
-  "a64bf8a49e0b84ca": "Arbetar",
-  "9842880493c5d4b3": "Väntar",
-  "4e36ecfa529e06a6": "Godkännande",
-  "853f8ef3cf7eddc8": "Indata",
-  "6a2627f2d443b9d1": "Förfrågan",
-  "4e2cda7e59c8b279": "Begränsad",
-  "f2c2d92538d121a6": "Misslyckades",
-  "615d2fdc0a93bb24": "Väckt",
-  "3289313a9cc92802": "Klar",
   "915c92ecde05b381": "Väntar",
   "5d951bbad16901a1": "Fäst",
   "c44f94c59e5d5430": [
@@ -22329,9 +22398,7 @@
   "b1a53ebd421cb75e": "Uppdrag",
   "487c2f76789f0fc7": ["Öppna arbete: ", ["title"]],
   "ad81fda97a9457cd": ["Hantera arbete: ", ["title"]],
-  "1ff5ef2916ad2008": ["Avbryta leveransen av ", ["title"], "?"],
   "d57c057648d5481b": ["Avbryta ", ["title"], "?"],
-  "7dfddc44ebc6addf": "Kontrollerar vad som avslutas om du avbryter…",
   "cf543f93f1e70b53": "Granska",
   "e5a5d324c6449fa3": [
     "Kö P",
@@ -22346,7 +22413,6 @@
   "ecb840de2fc249ba": "Pull request",
   "185997e28760f6d2": "Arbetarens konversation är inte tillgänglig.",
   "be3a82583ff1cbfb": "Behåll den",
-  "3060426f9f2a2610": "Avbryt leverans",
   "6f6d1f6089dbb4bf": "Avbryt uppdrag",
   "1b7494da22e37c28": "Statusen är inte tillgänglig",
   "1a6d9a8948094775": "Anslut igen för att uppdatera arbetsstatusen. Sparade uppdrag är oförändrade.",
@@ -22508,15 +22574,24 @@
   "fe189f61f2d786c9": ["Kunde inte leverera ", ["item"]],
   "ca1255eda618245b": "Skapa och köa",
   "5048e5d9d8b405f3": "Skapa och leverera",
+  "ad0c466d56e1c35c": "Klara de senaste 24 timmarna",
+  "edd2a3751f0880f9": "Det som slogs ihop",
   "108445da994290ce": "Återupptar…",
   "fefdf312fff9e9f3": "Återuppta",
   "c473aaf93dfb864c": "Granska plan",
-  "55cb8763f39ee9f5": "Factory",
   "62fb42b638eaedc1": "Stoppa efter den här fasen",
-  "babcd4b974e6ebd8": "Öppna pull request",
   "5d4b16777d8d0444": "Avbryter…",
   "9d45feac917175fa": "Avbryt leverans",
-  "8d2a8bd11f25c050": "Startar…",
+  "91a6590cc81a1912": "Kör på en annan modell",
+  "30e5685f395a35b8": "Öppna pull request",
+  "196fdbad371c6631": "Öppna objekt",
+  "1b7c524fccf06537": "Väntar på dig",
+  "622a159ad0eabdcb": "Pågår",
+  "55cb8763f39ee9f5": "Factory",
+  "6daa3c9d7835052a": "Läser in Factory…",
+  "babcd4b974e6ebd8": "Öppna pull request",
+  "ec7ea4b11b2d8383": "Fler åtgärder för leveransen",
+  "309b41cb75948fe6": "Levererar…",
   "aa9bd35439d94b81": "Vad leveransen behöver härnäst",
   "80bf071a846679dd": "Leveransräknare",
   "2ca32e16a77907b8": "Tokenanvändning",
@@ -22547,10 +22622,7 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " till under Detaljer"],
-  "f4d9737c582d5afc": "Leveransens faser",
   "b5bae6f8a3d35226": "Factory",
-  "54009b362769d59f": "Leverera",
-  "30e5685f395a35b8": "Öppna pull request",
   "dea2d1f52298fbc7": "Leverera igen",
   "d2676480cdc88d77": "Detaljer",
   "dfa95006a455f527": "Använda rundor",
@@ -22566,14 +22638,6 @@
     }
   ],
   "1153c3f590afbb8b": "Objekt och leverans",
-  "ebcec93a4d919b01": [
-    "Avbryta leveransen av ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
   "766951b0e92aae33": "Bara slutet av utdata visas.",
   "50fe0c663fac729a": "Vad varje roll körs på",
   "2959a8e15e4e825b": "Begärt",
@@ -22693,7 +22757,6 @@
     },
     "?"
   ],
-  "5795cf0d69970712": "Fortsätt vänta",
   "c28d4e1b3d6ac0ad": [
     "Uppgift ",
     {
@@ -22720,6 +22783,52 @@
     }
   ],
   "af2c6bd3f18c418b": "Lägg till en beläggsökväg",
+  "7b6e51c2d3825063": "Projekt",
+  "3e18c56e9652931a": [
+    "Alla, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " leverans"],
+        "other": [["count"], " leveranser"]
+      }
+    ]
+  ],
+  "73336a63180e357d": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " leverans"],
+        "other": [["count"], " leveranser"]
+      }
+    ],
+    ", ",
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " behöver dig"],
+        "other": [["waiting"], " behöver dig"]
+      }
+    ]
+  ],
+  "c48f93758f89a23b": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " leverans"],
+        "other": [["count"], " leveranser"]
+      }
+    ]
+  ],
+  "b06efae1e6ac160c": "Alla",
   "399998f7ef2e4730": "Visa granskning",
   "4bf7edf61602629b": "Visa JSON",
   "4337f1828110da57": ["Hög allvarlighetsgrad (", ["count"], ")"],
@@ -22732,9 +22841,9 @@
   "da71c5d7f336c657": "Godkänd",
   "270f17cdcab2a354": "Ändringar krävs",
   "9b9821869a1432e6": "Acceptans",
-  "ea7d90463b05ea0c": "Aktiva leveranser",
+  "8ef0fae8e374c375": "Läser in leveranser…",
   "1b351acea405d1d5": "Sökväg i Factory",
-  "30d0d8a5d9453748": ["Ta bort ", ["key"], " från kön"],
+  "8700463ce147b077": "Uppdatera leveranser",
   "04fa13268b1e6bd1": "Factory är inte tillgänglig",
   "a8176b7646549478": "Anslut till en server som erbjuder Factory.",
   "7dccce45019811f5": "Leverera ett objekt från Arbete, eller granska och starta en idé med assistenten, så visas dess förlopp här.",
@@ -22748,13 +22857,22 @@
   ],
   "a6e1d478878588a5": "Näst på tur",
   "91335fa292c762a8": "Fler objekt står i kö.",
-  "ad0c466d56e1c35c": "Klara de senaste 24 timmarna",
+  "ec8f247bfb866ccd": "Kör på den här modellen",
+  "130615d244375440": [
+    "Kör ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " på en annan modell?"
+  ],
+  "fbb3116daa1e3169": "Steget startar om nu på modellen du väljer, bara för den här leveransen. Projektets inställningar förblir oförändrade.",
+  "fc2f4a0c25cd9950": "Den här miljön erbjuder ingen annan modell.",
   "cc84de5aae856d4e": "Ingen gräns",
   "29a0c5ba98134495": "Tidsgräns för verifiering (minuter)",
   "14828fa28b150e1f": "Avancerat",
   "77c70b2da4a8b9c6": "Kommandon",
-  "b1cc3a49923bb122": "Modeller",
-  "2379b305ed4cc424": "Pipeline",
+  "90264c02ec14c189": "Rollmodeller",
   "a3601fb989a2cba9": "Hög",
   "9d1d4dddf374e2a7": "hög blockerar granskningen",
   "fe4ffb4db6e8e173": "Medel",
@@ -22762,14 +22880,14 @@
   "8acc890cb5d40c5d": "Låg",
   "bd7913b2f1da9dfc": "låg blockerar granskningen",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
+  "a2e0d0b91adfee11": "Factory",
+  "d21248b0078d8620": "Läser in Factory-inställningar…",
   "59a83eee6c220ad7": "Factory-inställningar",
   "49f06b31f1f162ae": "Verifiering",
   "3f548c2636dc96c5": "Konfiguration",
   "428c610aa6c254a6": ["Inte sparat: ", ["settings"]],
   "5b5582adcd183dad": ["Sparat: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modell för ", ["role"]],
-  "6e4eb80265881c6d": ["Sparade alternativ för ", ["role"]],
-  "1305dd60249b695e": "(den nya modellen erbjuder inte detta)",
   "ada561ef9f57da03": [["role"], " ", ["option"]],
   "bcaa54c44bc84fa7": ["Till exempel ", ["example"]],
   "8fe2382242e7cc7b": "Kontrollera",
@@ -22781,11 +22899,8 @@
     },
     " Factory-ändringar efter main. Installera om den för att använda dem."
   ],
-  "76c0e414a4a14beb": "Läser in Factory-inställningar…",
   "476f2c64188894cf": "Det här är standardvärden för framtida leveranser. En leverans som du har granskat behåller det du granskade. Andra leveranser läser dem igen medan de körs, förutom deras rundgränser och pipeline.",
-  "81d1d462953f8254": "Rollmodeller",
   "f064d6e755fbeca0": "Modeller från den här miljöns leverantörer. Standard använder projektets modell; granskarens standard är författarens. Varje modells alternativ finns under Avancerat.",
-  "25adc12314cdb81f": "Gränser",
   "39e9287a863ff4e5": "En leverans behåller de rundgränser den startade med.",
   "630b9b6c8666cdbe": "Medan projektet har så många leveranser pågående som Leveranser samtidigt anger påbörjar ingen automatisk eller schemalagd start ett nästa objekt. En leverans du startar själv begränsas aldrig.",
   "a3e88b6093d7196f": "En blockerad leverans räknas inte.",
@@ -22799,22 +22914,6 @@
   "b94f623bd6f87373": "Leveranser som körs använder resten från sitt nästa steg och behåller pipelinen och rundgränserna de startade med.",
   "567d5003ab534eea": "För att ändra Factory-inställningar krävs en aktiv anslutning med inställningsbehörighet.",
   "7f2d0b4bac21ef98": "Den här miljön erbjuder inte längre den modellen; den förblir sparad tills du ändrar den.",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " har inte tillämpats än. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "finns kvar tills du väljer vad som händer med dess sparade alternativ:"
-  ],
-  "ae83ab1ff174e1b6": "Behåll de här alternativen",
-  "3c0356a444580db7": "Ta bort dem",
-  "a85c510959ca5d2c": "Behåll den gamla modellen",
   "43cc3f7a1466784b": "Den här modellen erbjuder inte det värdet. Det förblir sparat tills du ändrar det, och en granskad leverans startar inte med det.",
   "640c521647959c95": "Ett program och dess argument. Pipes, &&, variabler och jokertecken körs inte; lägg flera steg i ett skript.",
   "20651c75821dc51a": "Utan körbar fil tar sparandet bort det här kommandot och dess argument.",
@@ -22831,6 +22930,8 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
+  "f4d9737c582d5afc": "Leveransens faser",
+  "54009b362769d59f": "Leverera",
   "098babab93964418": [
     ["count"],
     " under den här leveransen, öppen medan en av dem är öppen eller väntar på dig"
@@ -22839,16 +22940,60 @@
   "f256b358d2fca114": ["Visa ", ["count"], " under den här leveransen"],
   "1cdd3218f6473ff6": "Trådar under den här leveransen",
   "a069b8e067b76254": "Väntar på dig",
+  "4922bb99b6524009": [["key"], " togs bort från kön"],
+  "d30b3f20bc399347": ["Ångrat. ", ["key"], " står i kön igen"],
+  "f1e482bf8bf162c4": "Levererar…",
+  "bd3386b20bcef1b8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " till"
+  ],
+  "fb6385f868e7fcc5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " väntar på andra objekt"
+  ],
+  "69961bb44d534f58": [
+    "efter ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb6f256a0499a54f": [
+    "efter ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " och ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " till"
+  ],
   "a124061a83d46f7b": ["Merga pull requesten för ", ["key"]],
   "b77abfc5df4e6a2c": "Du",
   "5b9452d8167d0e4b": "Automatiskt",
-  "7d2b827acb82f132": "Startar köade objekt av sig själv, högsta prioritet först.",
-  "6edade769f9f5e9c": "Väntar på att du startar varje objekt.",
+  "2379b305ed4cc424": "Pipeline",
+  "723bdcb878ed76ee": "En agent skriver ändringen på en egen gren.",
+  "5a244dffde6364f3": "Kör verifieringskommandot; ett misslyckande går tillbaka till författaren.",
+  "fed23b0337b1b4f9": "Öppnar pull-requesten.",
+  "e9849eca3d0efdbf": "Starta köade objekt",
+  "516ad24662d6ae8b": "Godkänn bedömarens förslag",
+  "7efe29a2e362f39e": "En granskares blockerande fynd går tillbaka till författaren, och sedan kontrollerar varje granskare rättelsen.",
   "ef3ed534739dc33f": "Den inbyggda granskningen av ändringen.",
-  "fbd4635eaf7e3b53": "På",
-  "067ae63ae98144e9": "Av",
   "5510039c82510cb5": "Mergar pull requesten när dess granskningar har gått igenom och markerar objektet som klart.",
   "71581fbb39618f43": "Väntar på att du sammanfogar pull requesten.",
+  "7d2b827acb82f132": "Startar köade objekt av sig själv, högsta prioritet först.",
+  "6edade769f9f5e9c": "Väntar på att du startar varje objekt.",
+  "91c4e1d79568c0b1": "Projektassistenten godkänner dem inom projektets gränser. Ett förslag som ändrar Factorys egna kontroller eller inställningar väntar fortfarande på dig.",
+  "8b53ef388cb44af5": "Väntar på att du godkänner varje förslag från bedömaren.",
   "eb605b38a0fb61ea": ["Granskare ", ["position"]],
   "916287535ebfd8bc": ["Flytta ", ["title"], " tidigare"],
   "b30804b640cf193a": ["Flytta ", ["title"], " senare"],
@@ -22858,11 +23003,9 @@
   "22691c65966d3d45": ["Instruktioner för ", ["title"]],
   "af567b93b6641665": "Vad den här granskaren kontrollerar",
   "73c208c494de6616": ["Modell för ", ["title"]],
-  "eb4bf13cf679da03": "Pipeline",
-  "467836165cdbbba8": "Faserna körs i den här ordningen. Ett blockerande fynd från en granskare går tillbaka till författaren, och sedan kontrollerar varje granskare åtgärden.",
-  "df91c0394c6d91d3": "Öppna schemalagda uppgifter",
   "913291e4422c96ee": "Lägg till granskare",
-  "40de93756f6708e6": "Författare, verifiera, pull request och uppföljning körs av sig själva däremellan.",
+  "d4298490be7f5d6b": "Stegen körs i den här ordningen, med de namn som ett objekts stegfält visar.",
+  "df91c0394c6d91d3": "Öppna schemalagda uppgifter",
   "c877e0082b29071d": "Namn",
   "b8c6dc406b2dfb75": "Instruktioner",
   "2d80fc749bfd5cf7": "Modell",
@@ -22870,6 +23013,16 @@
   "6817c805eeb5398e": "Öppna Factory",
   "8a590279df9fe1ee": "Stoppa leveransen efter detta steg",
   "f1043493ec1eab15": "Leverera arbetsobjekt",
+  "7dfddc44ebc6addf": "Kontrollerar vad som avslutas om du avbryter…",
+  "ebcec93a4d919b01": [
+    "Avbryta leveransen av ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "3060426f9f2a2610": "Avbryt leverans",
   "7c277a8e814ddfc6": "Ögonblicksbilder av konversationen · välj ett repo för att läsa dess diff",
   "86f77ff50bf1662e": [
     "Ögonblicksbilder för omgång ",
@@ -23013,7 +23166,6 @@
   "7c6c7436da35b2ca": "Några markerade anmärkningar har varken publicerats eller åtgärdats. Om du stänger lämnas de kvar; du kan granska pull requesten igen.",
   "ab692d734351f15e": "Behåll granskningen",
   "bf50856dec356007": "Det här projektet har inga sparade promptar än.",
-  "64d66182378132f9": "Lägg till dem i projektinställningarna",
   "243c27cd6093cbf4": "Agenten arbetar. Skicka när den är klar.",
   "a73196bdf6b1cf0b": "Välj en sparad prompt eller skriv vad som ska ändras.",
   "7b7374a7218acc7f": ["Åtgärdat i ", ["commit"]],
@@ -23062,16 +23214,39 @@
   "558fb39f7069331a": "Text för sparad prompt",
   "512c5f1a156a62d8": "Spara prompt",
   "ddce0f47e9f13224": "Konfigurerar",
-  "f6a43bc42835c997": "Behöver godkännande",
-  "e43506eb6b18bd46": "Behöver indata",
-  "2e7188cc61a95e9d": "Begäran",
-  "26f94c3c2542785f": "Begränsad",
+  "a64bf8a49e0b84ca": "Arbetar",
+  "9842880493c5d4b3": "Väntar",
+  "4e36ecfa529e06a6": "Godkännande",
+  "853f8ef3cf7eddc8": "Indata",
+  "6a2627f2d443b9d1": "Förfrågan",
+  "4e2cda7e59c8b279": "Begränsad",
+  "f2c2d92538d121a6": "Misslyckades",
+  "615d2fdc0a93bb24": "Väckt",
+  "3289313a9cc92802": "Klar",
+  "9d97a7f9e1151ede": "Mål",
+  "57152dffccb36b85": [["type"], " (standard)"],
+  "4cad3fe64a0ae4f8": [["key"], " skapades utan sin korrigeringsversion"],
+  "904a10f8f27540d4": [["key"], " skapades utan sin uppskattning"],
+  "7f8344fceab1e951": "Skriv uppskattningen som en varaktighet, till exempel 4h, 1d 4h eller 30m.",
   "72b46c3364cff50b": "Skapa",
   "7367c5808a497904": "Titel",
   "8bfee49b1cf6e379": "Beskrivning (Markdown)",
+  "4ca6604763ab9ec4": "Ansvarig",
+  "f63db6072fadd9e4": "Jag",
+  "94f30cda78790706": "Standard",
+  "2b17177093deed15": "Uppskattning",
+  "4a3f5271a75de59d": "1d 4h",
+  "dc98bebe3be7e5f7": "Korrigeringsversioner",
+  "fa6d441c0f93f084": ["Ta bort korrigeringsversion ", ["version"]],
   "08913452bb275c1b": "Etiketter",
-  "d9d84136c957def9": "Kommaseparerade",
-  "700b83e0de90853f": "Nytt arbetsobjekt",
+  "84b9d13a2c2e73a6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " för att skapa"
+  ],
+  "484ae57d4c6f76e8": "Nytt objekt",
   "a2bdbaac4b12ba4e": [
     "I ",
     {
@@ -23080,22 +23255,24 @@
     },
     "."
   ],
+  "5b30fcc09d40c358": "Typ",
   "b52701816e85273c": "Prioritet",
+  "1540ffbf659dfe1f": "Inga matchande trådar.",
   "43763e6efb86b3fb": "Länka till en tråd",
   "b24df399bb35a2b3": "Välj en tråd i det här projektet.",
-  "d6bab59aa40ea0f1": "Inga matchande trådar.",
   "bc3c91075ef2434b": "Läser in källor…",
-  "9ef28edb04035341": "Det här projektet har inga arbetskällor.",
   "af3679eaa9caad80": "Sök objekt",
+  "60e674ce0e1faddd": "Inget objekt matchar.",
+  "87b40c8f2a466830": "Läser in objekt…",
   "cba624c6eeed682f": "Länka arbetsobjekt",
   "89f1f5d4e27a2ceb": "Bifoga ett arbetsobjekt från det här projektet till tråden.",
+  "0a2023551d0bcec5": "Lägg till en källa",
   "58565ef37a513c6d": "Den här anslutningen kan inte länka arbetsobjekt just nu.",
   "7699d66a7dd669e0": "Arbete",
   "1b7c419184fef3b6": "Länka arbetsobjekt",
   "8291edd601f8134e": "Projektet är inte tillgängligt",
   "b56b588c7cfa2085": "Inga länkade arbetsobjekt.",
   "0873c92c97f73f56": "Ta bort länk",
-  "9bd836962df8fce4": "Sparat.",
   "fb7e24a540256d04": ["Flytta upp ", ["status"]],
   "936e97ca6c2a0976": ["Flytta ned ", ["status"]],
   "09fbb7e0736ca840": "Statusnamn",
@@ -23106,9 +23283,10 @@
   "d658afad76f2a9b6": ["En källa kan ha högst ", ["count"], " egna statusar."],
   "807f6383eeca7ee9": "Statusar",
   "521a42edce7dd1f1": "Tavlan visar en kolumn för varje, i den här ordningen. En uppgiftsfils statusfält innehåller id:t. Det Work gör av sig självt, som att starta en tråd, håller sig till dess egna fyra.",
+  "d55a8cce9d451af6": "ID i filen",
+  "c683aee152979a41": "Räknas som",
   "d35cd8f775837aaa": "Ge varje status ett namn och ett eget id av gemener, siffror och understreck.",
   "537e049f6042c967": "Lägg till status",
-  "bf753cf736d8c272": "Spara",
   "f16a7127a5b3a293": "Proposed item",
   "862baa0fb0309910": "Rubrik",
   "4b4344120b8ea401": "Typ",
@@ -23125,6 +23303,7 @@
   "8ef2c320a3350495": "Arbetar i projektets huvudutcheckning.",
   "75c31febdd7180d7": "Extra instruktioner",
   "8698f8f9a498e3ac": "Extra instruktioner (valfritt)",
+  "8d2a8bd11f25c050": "Startar…",
   "9271f6464e102e5a": "Starta tråd",
   "44bced00786bf337": "Sätt att starta",
   "69e3c06e8954a323": "Projektets utcheckning",
@@ -23149,10 +23328,13 @@
   "0906fdbfcdecf100": "Ta den nya listan",
   "e0b5ba233bd9c732": "Stänga de föreslagna objekten?",
   "4a46a50d9f40dcc3": "Några valda objekt har inte skapats. Om du stänger förblir de oskapade; agenten kan föreslå igen.",
-  "0fd40505582c058b": "Behåll listan",
+  "89abf8bb7d1a52d5": "Stäng listan",
   "998dee76b7d39f15": ["Länkat arbete: ", ["keys"]],
+  "18575c359aa5a19e": "Andra statusar",
   "9404a4c69078a7fd": ["Öppna i ", ["source"]],
+  "a243f51213b9d777": "Flytta med en kommentar",
   "ee00e34b5e48cc06": "Ångra tillämpades inte",
+  "a6a1278510c46f76": ["Ångrat. ", ["key"], " är tillbaka i ", ["status"]],
   "ed0e83be5c4c238b": "Visa",
   "953d1eee5a67f79b": [
     ["key"],
@@ -23168,23 +23350,26 @@
     ["kind"],
     "."
   ],
-  "4e322400ee8a30d2": "Tryck på Blanksteg eller Retur för att flytta ett kort. Välj en kolumn med vänster- och högerpilarna och tryck sedan på Blanksteg eller Retur för att släppa det där, eller Escape för att avbryta.",
+  "e2eadb3350d2b193": "Tryck på Blanksteg för att flytta ett kort. Välj en kolumn med vänster- och högerpilarna och tryck sedan på Blanksteg eller Retur för att släppa det där, eller Escape för att avbryta.",
   "ceea98a554dee7cf": [["key"], " har plockats upp."],
   "6ea07e0835c7506f": [["key"], " är över ", ["status"], "."],
   "e35e6deabdb6b9c6": [["key"], " lades tillbaka."],
   "af8c95c605abe829": [["key"], " släpptes på ", ["status"], "."],
   "363e07fb0ca739c1": "Arbetstavla",
+  "971634d0b094ea11": ["Flytta ", ["key"], " med en kommentar"],
+  "d2b707bd1333454b": ["Flytta ", ["key"], " till ", ["status"]],
+  "30f6db03422ec848": "Kommentar",
+  "13dc953c1d4e5acd": "Varför den flyttas",
+  "75f57882b4a2d09e": ["Flytta till ", ["status"]],
   "7edf8eedc40ef361": ["Flytta ", ["key"], " till"],
-  "c7267ce97d79852e": ["Dra ", ["key"]],
   "7d24cbf09561f075": "Välj en övergång",
-  "002a0c74b90ee6ef": "Blockerad",
-  "5ed5109733fc0550": "Härifrån",
-  "78253300f9f94d2b": "Flytta till",
-  "c9bc7d6407e185a1": "Andra statusar",
+  "2e4d6b4a9143d2da": "Flytta",
   "f04888aec7922205": "Okänd",
   "fb76e91f79908d64": [["author"], " skrev:"],
   "99336c2af1808c7a": "redigerad",
   "9fee73fef652b246": "Kommentarer",
+  "24858da624453b7a": "Du",
+  "cd6c4a3969c5e33a": "Skickar…",
   "c6647b252e11c842": "Ny kommentar",
   "687d9e0b04e5d23e": "Lägg till en kommentar",
   "21df4b50a569f459": "Svara",
@@ -23200,7 +23385,21 @@
   "d31dc412ebd02566": "Kommentarer",
   "8c6f3d00a8ff614f": "Äldre kommentarer visas inte.",
   "60d8af00836c11bc": "Visa äldre kommentarer",
+  "6b2f81654fdbc9c7": [
+    "Meddelar: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "617679140b91f14e": "Kommentera",
+  "10064c29c1d1c1a7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " för att skicka"
+  ],
   "9873e3077679010f": [
     "Kommentarer kan bara läggas till; redigera dem i ",
     {
@@ -23220,57 +23419,119 @@
     " också. Det går inte att ångra."
   ],
   "bd8c053752b95ccc": "Tar bort…",
-  "2b9ad43b118cf566": "Ta bort",
-  "4ca6604763ab9ec4": "Ansvarig",
-  "f63db6072fadd9e4": "Jag",
+  "56e8a277184dade8": "Ta bort kommentar",
+  "6182834e8e56266f": "Hitta en tilldelad…",
+  "8fd789dbe3c5fc20": "Hitta en person…",
+  "7b210f09c66df950": "Hitta en typ…",
+  "f779e6ba458d3fcf": "Hitta en status…",
+  "eee82151bf6416b2": "Hitta en version…",
+  "ef610c9b2fe578ba": "Hitta en etikett…",
+  "56378d6e799b7226": "Hitta ett filter…",
+  "11f36e8394d22b8a": "Tillbaka till filtren",
+  "4cf51b277703300c": "Hitta ett filter",
+  "c6b09c0391941c14": ["Inget matchar ”", ["query"], "”"],
   "8b5eb182f844148b": "Typ",
-  "29e7930e8c30a0e0": "Korrigeringsversion",
   "28406b260dd27b2b": "Status",
+  "29e7930e8c30a0e0": "Korrigeringsversion",
   "88e0ecb9c41a9081": ["Släppta (", ["count"], ")"],
-  "5f6e88f64d12d182": "Hitta en person",
-  "e540b0f0eb39a298": "Filtrera efter etiketter",
-  "c58e1d905061509b": "Lägg till en etikett till",
-  "2ed828f101ee52bf": "Filtrera efter etikett",
-  "187f4938f1626b5b": "Ansvarig: Jag",
-  "6d89389bb7adc827": "Ansvarig: Inte tilldelat",
-  "d624dcbaadf15e3f": ["Ansvarig: ", ["person"]],
-  "dd09b639446b18e3": ["Typ: ", ["type"]],
-  "95fc595274fe6740": ["Status: ", ["status"]],
-  "5ab2bec4a49c1b32": ["Korrigeringsversion: ", ["version"]],
-  "d2a2d2df9577a60e": ["Etikett: ", ["label"]],
+  "c0b7b015b5eabe29": ["Etikett: ", ["value"]],
+  "2e388bd6c8a6e169": [["field"], ": ", ["value"]],
   "c4ae99ea865868c5": "Använda filter",
   "c298f16f40f8eff0": ["Ta bort filtret ", ["filter"]],
+  "06112259dacac7e6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " typ"],
+        "other": [["count"], " typer"]
+      }
+    ]
+  ],
+  "bf2714a9ea6a81c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " status"],
+        "other": [["count"], " statusar"]
+      }
+    ]
+  ],
+  "760a34f922f7aea0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " version"],
+        "other": [["count"], " versioner"]
+      }
+    ]
+  ],
+  "2b234896c0ffea22": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " etikett"],
+        "other": [["count"], " etiketter"]
+      }
+    ]
+  ],
   "09e409a914e00842": "Filtrera",
+  "623e08a9336bbcbc": "Inget listat objekt har en etikett.",
   "fd5eddd00ef5ee0c": [["key"], ": korrigeringsversion ", ["version"], " borttagen"],
-  "dc98bebe3be7e5f7": "Korrigeringsversioner",
+  "fb65d7ca5bae35af": ["Ångrat. ", ["key"], " har korrigeringsversionen ", ["version"], " igen"],
   "15261b8971f453d4": "Inga",
-  "fa6d441c0f93f084": ["Ta bort korrigeringsversion ", ["version"]],
+  "e7461528b15c74e3": ["Skapa version ", ["version"]],
   "00172b255bb9bfc8": "Lägg till version",
+  "ad13dea3c973ace6": "Hitta en version",
+  "6fe22af185ae4161": "Ingen version matchar.",
+  "a2b39cc330e30399": "Läser in versioner…",
   "532b10b58936adb0": "Versionsnamn",
   "f6d39be7d5f3f044": "Releasedatum (valfritt)",
   "04a98383317ce7eb": "Släppdatum",
   "f7c6e6fa82e4d0c9": "Skapa",
-  "ad13dea3c973ace6": "Hitta en version",
-  "fefe5bd600e764f5": ["Skapa ", ["version"]],
+  "75071b1658bcd618": "Läser in objektet…",
   "886cfb00dc1d677a": "Stäng objekt",
   "780d89c2a0537a7b": [["key"], ": etiketten ", ["label"], " togs bort"],
-  "c326e521506cc126": [["key"], " är tillbaka i Att göra"],
+  "1757370ee123c14c": ["Ångrat. ", ["key"], " har etiketten ", ["label"], " igen"],
+  "1fe14190112874fd": "Lägg till överordnat objekt eller blockerare",
+  "f6654d0f2898de78": "Flytta tillbaka…",
+  "f7962fb1650138e8": ["Flytta tillbaka till ", ["status"]],
+  "2e5a4ae243861624": [["key"], " är tillbaka i ", ["status"]],
   "050c432ae2938f6a": [["key"], " markerat som klart"],
   "881c988160be0cba": [["key"], ": resultatet stängdes"],
+  "dd3028169e8c189e": ["Ångrat. Resultatet för ", ["key"], " är tillbaka"],
+  "8341428fe131d0d8": "Tråd",
   "08ba96589368cf87": "Starta",
   "50d3203aa7b9d6fb": ["Tidigare leveranser (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detaljer för ", ["key"]],
   "6cf2f95db0ac7fd8": "Uppdatera objekt",
-  "7a7c7a9db94dbeda": ["Inte flyttad i Jira: ", ["reason"]],
-  "609247215b298007": ["Sammanfogad, men kunde inte markeras som klar: ", ["reason"]],
   "4667eb75abe6288e": "Anledning till att acceptera de här problemen",
   "ca8fdc74c01fbe82": "Anledning, registreras i SonarQube",
-  "23acdb49fab652e5": "Lägg till etikett",
+  "7a7c7a9db94dbeda": ["Inte flyttad i Jira: ", ["reason"]],
+  "609247215b298007": ["Sammanfogad, men kunde inte markeras som klar: ", ["reason"]],
   "b441aa403089099b": "Beskrivning",
   "20d49aa2edfbeecd": "Ingen beskrivning.",
   "94d8bea7a63ef1db": "Relationer",
-  "1fe14190112874fd": "Lägg till överordnat objekt eller blockerare",
   "7f1c1de6a74fa8d5": "Överordnat",
+  "485f41b907cd0ad0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · senaste körning ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "d3aa56d5c1665e79": [
     "Senaste körning ",
     {
@@ -23286,10 +23547,11 @@
   "d33c29c97c98738e": "Kraven har ändrats sedan tråden startade.",
   "8027a0b493e9fc6b": "Skicka uppdatering till tråden",
   "8ed82f9a20e1dd21": "Körningen stoppades.",
-  "50b89d48f3f4e8a9": "Flytta tillbaka till Att göra",
   "8be4debb097c0297": "Körningen slutfördes.",
   "d196bbded33998b4": "Markera som klar",
   "0df4a1f090a5350b": "Lägg till i prompten",
+  "f1cddc4b1acedee7": "Acceptera",
+  "002a0c74b90ee6ef": "Blockerad",
   "836ababc3e59b888": [
     "Skrivskyddat: ",
     {
@@ -23297,7 +23559,6 @@
       "v": "v"
     }
   ],
-  "f1cddc4b1acedee7": "Acceptera",
   "ef990d5741bab1eb": "Beskrivning",
   "6db5c6f25d76f933": "En del innehåll kunde inte visas här; redigera beskrivningen i Jira.",
   "0aac5f3ef8d468d3": "En del innehåll kunde inte visas här; redigera beskrivningen i källan.",
@@ -23374,43 +23635,69 @@
   "f839f261fea78a65": "Låg",
   "50c8d16fe223e3a2": "Ingen prioritet",
   "f986111a10bb401e": ["Prioritet: ", ["priority"]],
+  "34b85e3823f24748": "Ta bort tilldelning",
   "423f1bdfd13190db": ["Tilldela ", ["person"]],
+  "d624dcbaadf15e3f": ["Ansvarig: ", ["person"]],
+  "5f6e88f64d12d182": "Hitta en person",
+  "f7558958dfbda740": "Ingen person matchar.",
   "7cc0cd9b89a2ce75": "Blockeras av",
   "3fc41083c16ce00e": "Objekt-id",
   "c211df8c802463fb": "Objekt-id:n, kommaseparerade",
   "2360613aa6a353cf": [["key"], " ändrades medan du redigerade. Nu: ", ["current"]],
   "324ae7e861a529e7": "ingen",
   "6ecc3c2b987f2773": [["key"], " ändrades medan du redigerade. Läser in det…"],
-  "007f49ad71b4c885": "Ta bort tilldelning",
   "b71e01b97c676b71": "Ingen",
-  "a4d2309216fa210f": "Nämn en person",
-  "28a68977176234c3": "Sökväg i Arbete",
-  "879ee89a91d4ecbf": "Arbete",
-  "8a7c410410603e66": "Inga arbetskällor",
-  "882d52a269915273": [
+  "4e06c8be662543f6": "Ändra storlek på objektpanelen",
+  "3a1646f73f97acd5": ["Skapa ”", ["label"], "”"],
+  "0b7551b828c7aa3a": ["Lägg till ”", ["labels"], "”"],
+  "23acdb49fab652e5": "Lägg till etikett",
+  "2306d0b5d9280c4c": "Hitta en etikett",
+  "c3ba223fbd262ba3": "Hitta eller skapa en etikett…",
+  "eff0199e7eb07877": "Inget objekt har en etikett än.",
+  "f6df9fb5e46ca92b": "Ingen etikett matchar.",
+  "0c4aae3a17d57ed8": [
+    "Kunde inte läsa ",
     {
       "i": 1,
       "v": "v"
     },
-    " behöver en token"
+    "."
   ],
+  "a4d2309216fa210f": "Nämn en person",
+  "1883c04df12c752a": "Läser in statusar…",
+  "0dc0bbfc1bd94935": "Går inte att nå härifrån",
+  "5ed5109733fc0550": "Härifrån",
+  "78253300f9f94d2b": "Flytta till",
+  "c9bc7d6407e185a1": "Andra statusar",
+  "b688f58410c13d79": "Inga arbetskällor. Lägg till en i projektets inställningar.",
+  "28a68977176234c3": "Sökväg i Arbete",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt utan arbetskällor"],
+        "other": [["count"], " projekt utan arbetskällor"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Projekt utan arbetskällor",
+  "879ee89a91d4ecbf": "Arbete",
+  "cc90c83fc96a6415": "Uppdaterar",
+  "25ba554fbc8a2732": "Uppdatera arbete",
   "8bf6e089fb51b05d": "Arbetsobjekt",
   "7396d44bd1e6a2d7": "Rensa sökningen",
   "edbf20fd9c940163": "Rensa filter",
-  "25ba554fbc8a2732": "Uppdatera arbete",
   "305c6d9be41b94f6": ["Uppdaterades ", ["time"]],
+  "a79fcdffa7d74d5d": "Öppna sökning",
   "e0cd72282aadea88": "Sök arbete",
   "91856fb9cdf4773e": "Sök på titel, nyckel eller etikett",
   "91f16894fc129731": "Layout",
   "8542eed2eb4b7c54": "Lista",
   "8bd7c4a230951341": "Tavla",
-  "be8a5c175bcc4950": "Källa",
-  "68f616beb44f7d1b": "Alla källor",
-  "faf5218da72cbf75": "Vy",
-  "2f7e809fecf21eed": "Sortering",
-  "664b04158c62d1d9": "Läser in arbetsobjekt",
+  "ce1ae6a9e82ca951": "Läser in arbetsobjekt…",
   "d601aeaab79c7d2e": ["Markera ", ["key"], " som klar"],
-  "63af6e5452a58db3": "Läser in fler",
+  "612aa299a2b444bd": "Läser in fler…",
   "4cdfa41a626d2add": "Sorterat bland de objekt som har lästs in hittills.",
   "a89550fe8fc02d2f": "Läs in fler öppna objekt",
   "f0264ca188bb786d": "Läs in fler klara objekt",
@@ -23421,56 +23708,23 @@
   "3e8c76289c9b95cb": "Öppna ett annat projekt",
   "56a35a99f908382f": "Inga projekt",
   "a85af1aef729f35a": "Lägg till ett projekt för att följa dess arbete.",
-  "0c4aae3a17d57ed8": [
-    "Kunde inte läsa ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "3d4a62aca07f0fd2": [
+  "dfed176740027824": [
     "Ett filter döljer ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Den visas i listan tills du uppdaterar."
+    ". Den visas i listan tills listan ändras."
   ],
-  "78ecbaa429a6444e": "Visa alla objekt",
   "0b1034cba43f1eb3": "Läs in fler objekt",
-  "484ae57d4c6f76e8": "Nytt objekt",
-  "5caaa9815067ed10": "Alla källor",
   "3fe9728594a7340c": "Rensa filter",
+  "8a7c410410603e66": "Inga arbetskällor",
   "9dc61c4d451ce179": "Lägg till en mapp med Markdown-uppgifter, ett GitHub-repo, ett Jira-projekt eller Sentry-ärenden i det här projektet.",
-  "0a2023551d0bcec5": "Lägg till en källa",
   "2253352adc39d2b0": "Följ projektets arbete",
   "1d16f116211ddf94": "Uppgifter är Markdown-filer i en mapp i repositoryt. Factory levererar dem.",
   "844d0b58acce190d": "Lägger till…",
-  "da6a8592f464822e": "Andra källor",
   "a992ae5f423f73cb": "Arbete",
   "4af59d8ba9c897f2": "Arbete",
-  "8bf83a9230636f6d": ["Arbetskällor · ", ["environment"]],
-  "7ccb2609b77adc21": "Följ en mapp med Markdown-uppgifter, ett GitHub-repo, ett Jira-projekt eller Sentry-ärenden.",
-  "9e56bb50d49b6319": "Följ en mapp med Markdown-uppgifter, ett GitHub-repo eller ett Jira-projekt.",
-  "af9294e061666a28": "Följ en mapp med Markdown-uppgifter, ett GitHub-repo eller Sentry-ärenden.",
-  "408dfb02efd350bd": "Följ en mapp med Markdown-uppgifter eller ett GitHub-repo.",
-  "29267cdd53922245": "Följ en mapp med Markdown-uppgifter, ett Jira-projekt eller Sentry-ärenden.",
-  "f4321ba811f2c9c3": "Följ en mapp med Markdown-uppgifter eller ett Jira-projekt.",
-  "d1fd02236b19c3b6": "Följ en mapp med Markdown-uppgifter eller Sentry-ärenden.",
-  "980753b212574437": "Följ en mapp med Markdown-uppgifter.",
-  "9b3230138223118b": "Anslutningen fungerar.",
-  "3b9152e79bc6e201": "Källan kunde inte läsas.",
-  "e2125c2924d9f007": "Token borttagen för alla källor på den här webbplatsen och det här kontot.",
-  "554c237daec521f0": "Koppla från",
-  "418a18c4c6811060": "Återställ",
-  "89fb2537fe4e6e13": ["Fler åtgärder för ", ["source"]],
-  "84f1464620c28d14": "Ersätt token",
-  "8ace37834037cc5d": "Ange token",
-  "882f8707f396f0bc": "Lägg till en källa",
-  "cd31ebcb15054d4a": "Etikett",
-  "7bfca900fff42465": "Ingen",
-  "fc2f4346b076637f": "Bara ärenden med den här etiketten listas här, och ärenden som skapas här får den. Ett Jira-projekt som spänner över flera repon använder en etikett per repo.",
   "583524f59e05bf41": "Ärendesökning",
   "94e2a703bf3145cc": "Miljö",
   "da54d92d55d5ca65": "Valfritt.",
@@ -23484,14 +23738,6 @@
   "0570ab1e75a341bd": "Valfritt. Bara de här reglerna, kommaseparerade.",
   "05404bceaea33cee": "Sökvägsfilter",
   "1013d6360e189d81": ["Valfritt. En mapp, eller ett glob-mönster som ", ["example"], "."],
-  "2d2b1ef7ced3f492": "Objektmall",
-  "d75ae67c210c7e52": "”Dela upp” skriver varje föreslaget objekt i det här formatet, och ”Nytt objekt” börjar sin beskrivning med det.",
-  "ff58f7b47f2574b0": "Ingen",
-  "8418019d2aeb6359": ["Det här Jira-projektet har ingen status som heter ", ["names"], "."],
-  "f4bef19616b3269a": "Ingen",
-  "60bfeb2def22e526": "SonarQube-backlogg",
-  "5d7da082b1c6cb82": "Typ",
-  "01eef8b6889f9399": "Källtyp",
   "4a5c2207f259592c": "Uppgiftsmapp",
   "b0667b9d0d316c60": "En mapp i projektets huvudutcheckning. Den skapas om den saknas; committa uppgiftsfiler som vilken annan ändring som helst.",
   "9e470f094ba2cb3d": "Ägare",
@@ -23500,6 +23746,9 @@
   "7798a9000529d8f7": "Använder GitHub-token från inställningarna för versionshantering; den behöver läs- och skrivbehörighet för Issues.",
   "8ba079c73186d89b": "Jira-webbplats",
   "38c127a7096313a5": "Atlassian-e-post",
+  "cd31ebcb15054d4a": "Etikett",
+  "fc2f4346b076637f": "Bara ärenden med den här etiketten listas här, och ärenden som skapas här får den. Ett Jira-projekt som spänner över flera repon använder en etikett per repo.",
+  "7bfca900fff42465": "Ingen",
   "09420953b03feff9": "En Atlassian-API-token utan omfång. Den stannar på servern och delas av alla källor på den här webbplatsen och det här kontot.",
   "88f7e5584d3c9f63": "Sentry-webbplats",
   "f1c4a6b1e838ed4c": "En regional organisation använder sin regions URL, till exempel https://de.sentry.io; en egen installation använder sin egen.",
@@ -23508,13 +23757,74 @@
   "6d10f27cdba72209": "En eller flera, kommaseparerade.",
   "be513bc60ef2f033": "Autentiseringstoken",
   "7b9a017d1f8fb58f": "En personlig token med org:read, project:read och event:read, plus event:write för att lösa ärenden och lägga till anteckningar. Den stannar på servern och delas av alla källor på den här webbplatsen och i den här organisationen.",
+  "5d7da082b1c6cb82": "Typ",
+  "01eef8b6889f9399": "Källtyp",
+  "60bfeb2def22e526": "SonarQube-backlogg",
   "025d5fcc1a524acf": "Lägg till källa",
+  "3b9152e79bc6e201": "Källan kunde inte läsas.",
+  "8418019d2aeb6359": ["Det här Jira-projektet har ingen status som heter ", ["names"], "."],
+  "f4bef19616b3269a": "Ingen",
+  "2d2b1ef7ced3f492": "Objektmall",
+  "d75ae67c210c7e52": "”Dela upp” skriver varje föreslaget objekt i det här formatet, och ”Nytt objekt” börjar sin beskrivning med det.",
+  "ff58f7b47f2574b0": "Ingen",
+  "c5eebe9ce0e391be": "Sparat",
+  "ff60e68a70257c92": "Spara",
+  "5d673c0929cc4e7a": "Markera som pågående vid start",
+  "dd7528f727693b5a": "Listar huvudgrenens problem, ett objekt per regel och fil, via SonarQube-anslutningen i projektets inställningar. Ett objekt är klart när en analys inte längre hittar dess problem.",
+  "d61af2fb77e8120e": "Ärendet flyttas till varje angiven status genom sin enda övergång. Statusen vid sammanslagning gäller medan stängning vid sammanslagning är på.",
+  "c0a1e67adee38e3e": "Tavlans kolumner",
+  "7ee8983b37f65722": "Tavlan visar en kolumn för varje markerad status. Ett objekt med en annan status visas i närmaste kolumn av samma slag, eller under Andra statusar.",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " behöver en token"
+  ],
+  "036cf8fa25438c71": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är hastighetsbegränsad"
+  ],
+  "3bef55d25fa5edd8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kunde inte läsas"
+  ],
+  "5e346c7030914a92": [
+    "Nästa försök: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8bf83a9230636f6d": ["Arbetskällor · ", ["environment"]],
+  "7ccb2609b77adc21": "Följ en mapp med Markdown-uppgifter, ett GitHub-repo, ett Jira-projekt eller Sentry-ärenden.",
+  "9e56bb50d49b6319": "Följ en mapp med Markdown-uppgifter, ett GitHub-repo eller ett Jira-projekt.",
+  "af9294e061666a28": "Följ en mapp med Markdown-uppgifter, ett GitHub-repo eller Sentry-ärenden.",
+  "408dfb02efd350bd": "Följ en mapp med Markdown-uppgifter eller ett GitHub-repo.",
+  "29267cdd53922245": "Följ en mapp med Markdown-uppgifter, ett Jira-projekt eller Sentry-ärenden.",
+  "f4321ba811f2c9c3": "Följ en mapp med Markdown-uppgifter eller ett Jira-projekt.",
+  "d1fd02236b19c3b6": "Följ en mapp med Markdown-uppgifter eller Sentry-ärenden.",
+  "980753b212574437": "Följ en mapp med Markdown-uppgifter.",
+  "9b3230138223118b": "Anslutningen fungerar.",
+  "e2125c2924d9f007": "Token borttagen för alla källor på den här webbplatsen och det här kontot.",
+  "554c237daec521f0": "Koppla från",
+  "418a18c4c6811060": "Återställ",
+  "89fb2537fe4e6e13": ["Fler åtgärder för ", ["source"]],
+  "84f1464620c28d14": "Ersätt token",
+  "8ace37834037cc5d": "Ange token",
+  "882f8707f396f0bc": "Lägg till en källa",
   "0327177a9e3711e0": "Token ersatt för alla källor på den här webbplatsen och det här kontot.",
   "e9f38255d398bed0": "Ny API-token",
   "ecea0195303bda42": "Testar…",
   "d3c30d5c145b89d4": "Spara token",
-  "41e043d8dd38ef24": "Inga arbetskällor än.",
   "28e802cd83d7d54b": "Frånkopplad",
+  "7ad92b769b047c2e": "Behöver åtgärdas",
   "1c79bc1ed2f2285d": [
     "Token delas av alla Jira-källor för",
     " ",
@@ -23547,35 +23857,40 @@
   "772ea4c521b80401": "Testa",
   "cf8255ceae97f664": "Ta bort token",
   "84f2b5312966e3a2": "För att ändra arbetskällor krävs en aktiv anslutning med inställningsbehörighet.",
-  "f1f162ade56a8330": "Spara",
-  "86500834de7734a7": "Spara filter",
-  "8c2c6d12c50c209e": "Spara",
-  "d61af2fb77e8120e": "Ärendet flyttas till varje angiven status genom sin enda övergång. Statusen vid sammanslagning gäller medan stängning vid sammanslagning är på.",
-  "077e91044a8cd592": "Spara",
-  "5d673c0929cc4e7a": "Markera som pågående vid start",
-  "dd7528f727693b5a": "Listar huvudgrenens problem, ett objekt per regel och fil, via SonarQube-anslutningen i projektets inställningar. Ett objekt är klart när en analys inte längre hittar dess problem.",
   "15ad1f7a4b465921": [["spent"], " loggat av ", ["estimate"], ", ", ["remaining"], " kvar"],
   "67745c9d462b4b87": [["spent"], " loggat, ", ["remaining"], " kvar"],
   "608618cd36e1bf36": [["spent"], " loggat"],
   "e82c6d36c1be00ef": [["duration"], " loggat på ", ["key"]],
+  "4d68511101620485": ["Ångrat. ", ["duration"], " är inte längre loggat på ", ["key"]],
+  "e5f28a1d43b8bfe8": ["Uppskattningen rensad på ", ["key"]],
+  "7328a93d011fe790": ["Uppskattningen sparad på ", ["key"]],
+  "37bdcd50e62680e0": ["Ångrat. Uppskattningen på ", ["key"], " är tillbaka"],
+  "e6fbb604d1e905f0": ["Arbetsloggen ändrad till ", ["duration"], " på ", ["key"]],
+  "c5fd241e2f903e5d": ["Ångrat. Arbetsloggen på ", ["key"], " är tillbaka på ", ["duration"]],
   "9af30506fb3e6f7c": "Tid",
   "2b3a9cc471cab582": ["Logga ", ["duration"], " för i dag"],
   "c8b22b121609b702": "Loggad tid",
   "a232a5c9bff77b5c": "Ursprunglig uppskattning",
+  "0f1ed9e5a9a90380": "Återstående uppskattning",
   "25e7c02cf250de03": "Lagd tid",
   "17ba6ed7c75413a2": "Arbetsdag",
   "151f1e3ccfe9d513": "Anteckning till arbetslogg",
   "8bac4d5e7934ce47": "Vad som gjordes (valfritt)",
   "70ed64672fa8c140": "Arbetsloggar",
   "e74296a8fb2785b1": "Okänd",
+  "a30bcf7211c51dec": ["Redigera arbetsloggen på ", ["duration"]],
   "b9882f22a24d0292": ["Ta bort arbetsloggen på ", ["duration"]],
   "cb665894d6e12505": "Logga tid",
   "834d8a7a9736c552": "Ingen uppskattning",
   "b8a0fc592b4b869f": "Lägg till uppskattning",
   "c30398059dff80ce": "Ändra",
+  "23e91a5cee395469": "Uppskattning",
+  "55ec1179e7147648": "Kvar",
+  "96f3483609aad37c": "Sparar…",
   "6346ed62e1e6e9b4": "Spara",
   "aa33273b1d18f56d": "Rensa",
   "e5db0789d159823b": "Logga",
+  "6c5f15315ee79554": "Spara",
   "4b180ca8bb829e74": "Äldre arbetsloggar visas inte.",
   "fe4e36f770912d86": [
     "Ta bort arbetsloggen på ",
@@ -23587,7 +23902,10 @@
   ],
   "920768a9bf1db71a": "Tiden går tillbaka till den återstående uppskattningen i Jira.",
   "a02c50ca38335a9d": "Tar bort…",
-  "84eda2652a95d8f1": "Ta bort",
+  "713f6763d092dfe5": "Ta bort arbetslogg",
+  "03a411092bacbaf3": ["Sortering: ", ["sort"]],
+  "68f616beb44f7d1b": "Alla källor",
+  "81acfed961085694": ["Källa: ", ["source"]],
   "08f9e15d328ad1e3": "Flera övergångar leder till den statusen:",
   "2fc24c1acdfb8a4d": [
     "Flera övergångar leder till ",
@@ -23597,20 +23915,33 @@
     },
     ":"
   ],
+  "62fbd933efc29074": "Oskickad kommentar",
+  "44f92c7cd9d5e62a": ["Släppte ", ["version"]],
+  "735993eb91af175b": ["Släppte ", ["version"], ", ", ["date"]],
+  "aa1854e89e70615f": ["Ångrade släppet av ", ["version"]],
+  "06b4a67015f56386": ["1 objekt flyttades till ", ["target"]],
+  "98af67817753b36c": [["count"], " objekt flyttades till ", ["target"]],
+  "66d526a1426e9332": ["Ångrat. ", ["version"], " är släppt igen"],
+  "242dcb54e580cf50": ["Ångrat. ", ["version"], " är osläppt igen"],
   "382aebc8a84c0e42": ["Korrigeringsversion ", ["version"]],
   "0fffdb73d513d796": "Släppt",
   "41c6e10c2a814a77": ["Släppt ", ["date"]],
   "d32f75d9bd6940a3": "Inget släppdatum",
   "6517cd41ae53acd1": ["Släppdatum ", ["date"]],
   "c748d716efa74c00": [["done"], " av ", ["total"], " klara"],
+  "3d16681c8cee96d4": "Rensa dess släppdatum",
   "028e1b6b00bd4442": "Räknar öppna objekt…",
   "fc9e6ec156e846cb": "Alla dess objekt är klara.",
   "4b89f876449ca182": "1 objekt är fortfarande öppet.",
   "b77dc6d2dd5d854c": [["count"], " objekt är fortfarande öppna."],
-  "d10d899ddd8b99f7": "Släppdatumet blir i dag.",
   "38d09b98b7327326": "Vad som händer med de öppna objekten",
-  "a6ff02e0482fb932": ["Flytta dem till ", ["version"]],
-  "8741eb135b936975": ["Lämna dem i ", ["version"]],
+  "bf91dce475777a8e": "Lämna dem i den här versionen",
+  "e94b605a2a1481ec": "Flytta dem till",
+  "b98d0609db8de913": "Version att flytta dem till",
+  "e1848fe20c31e30c": "Ingen annan version",
+  "221109df69212a5e": [["count"], " korrigeringsversioner"],
+  "77f3b8ce220a6313": [["count"], " korrigeringsversioner, ", ["date"]],
+  "0ba2a0541c19f7e9": [["count"], " korrigeringsversioner, ", ["from"], " till ", ["to"]],
   "86a6bd3c2bb7440b": "Redigera",
   "8b52135bfad37d89": "Ångra släpp",
   "b9933bd394c7f7b6": "Släpp",
@@ -23622,7 +23953,8 @@
     },
     "?"
   ],
-  "221aea2ea08c85f1": "Den går tillbaka till de osläppta versionerna; dess släppdatum finns kvar.",
+  "83217106a821a967": "Den går tillbaka till de osläppta versionerna.",
+  "e8876ad16ac3198e": "Ångrar släpp…",
   "a77b1a65b33887df": [
     "Släpp ",
     {
@@ -23631,6 +23963,7 @@
     },
     "?"
   ],
+  "42bff92f0e52b6a0": "Släpper…",
   "9e1f9180053f5ccd": [
     "Redigera ",
     {

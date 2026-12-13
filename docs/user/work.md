@@ -20,15 +20,12 @@ Choose a project to see its items from every source, in the layout you used last
 the top, or Escape when no item is open, takes you back. With only one project, Work opens it
 directly, and a link to a project or an item opens that project. The mobile app picks the project
 from a menu instead.
-On web and desktop, Work opens on **All**, with what waits on you first, until you pick another
-view; it then keeps the view you picked.
-**Ready** shows unblocked `todo` items nobody is working on and that have no
-result waiting on you, **Active** items that are in progress, have an open
-linked thread or have a result waiting on you, unless they are done or
-cancelled, **Done** finished or cancelled items, and **All** everything. All lists every open item
-first and reads done items only when you unfold **Done**. A row is marked when its item waits on you: a
+A project's items are one list, grouped by whose move it is: **Needs you**, **In progress**,
+**Queued**, **Not started** and **Done**, each header with its count. Done starts folded and reads
+its items only when you unfold it. A search or filter shows one flat list of what it finds, and
+clearing it brings the groups back. A row is marked when its item waits on you: a
 linked thread needs your input, its last run or delivery finished, failed or
-stopped, or the item is in progress with no open thread. Select an item to read, edit, comment, change its status, start
+stopped, or a thread or delivery worked on the item and none is open while it is in progress. Select an item to read, edit, comment, change its status, start
 work on it or link a thread. **Add to prompt** opens a new thread in the item's project
 with a reference to the item in the composer. If an item changes while you edit
 its title or description, Work keeps your edit and shows the current version so
@@ -65,8 +62,8 @@ from **Start**. While Factory is delivering the item, or the item is queued for 
 under one **Settled** line that says whether it was delivered or cancelled. A project's first delivery is set up there too: Start asks for a
 missing verify command or author model and saves it as it delivers. Where the project's Factory
 [starts items automatically](./factory.md#deliver-automatically), the item's Factory section
-offers **Queue for Factory** on a `todo` item and says what a queued item is waiting for.
-All and Active list queued items under **Queued** in the order Factory will start them, the
+offers **Queue** on a `todo` item and says what a queued item is waiting for.
+The list shows queued items under **Queued** in the order Factory will start them, the
 first marked **Next**; an item another item blocks comes last, after that item.
 
 Search by title, label or key. Typing an item's key, such as `PROJ-12` or `12` in a Jira project,
@@ -79,18 +76,32 @@ whatever its status and whatever filters are on.
   GitHub or Jira account, or the Sentry token's; Markdown sources have free-text assignees, so they
   offer only **Unassigned**. A person is found in one source, so with several sources pick the one
   to search first.
-- **Type**: a Jira project's issue types, as the listed items carry them.
-- **Status**: a Jira project's own statuses, such as In Review.
+- **Type**: every issue type of the Jira project, whatever else is filtered. A type with no item in
+  the list is greyed out.
+- **Status**: a Jira project's own statuses, such as In Review. The statuses the listed items have
+  come first; the others are under **All statuses**.
 - **Fix version**: a Jira project's versions, unreleased ones first and released ones under
   **Released**. See [Releasing a version](#releasing-a-version).
 - **Labels**: items carrying every label you add.
 
 Each applied filter shows as a chip under the toolbar and can be removed on its own. A source that
 cannot apply a filter is left out of the list while that filter is on, and Filter offers only what
-the project's sources can apply. Mobile keeps its label and **Assigned to me** filters.
+the project's sources can apply. Once the whole list is read, Type and Status show how many of its
+items have each. Mobile keeps its label and **Assigned to me** filters.
+
+Type in the field at the top of Filter to find a status, version, type or assignee: every section
+keeps only what contains the text, folded ones included. The arrow keys and Enter pick a row;
+Escape clears the text, and a second Escape closes the menu.
+
+A project keeps its filters, search and sort while the app is open: go to **Projects** and back,
+and they are as you left them. **Clear filters** clears its filters and search.
 
 Sort the list by last update, creation or priority. It keeps its order while you edit items,
 until you refresh or change a filter.
+
+A Jira item shows and sets its project's own priorities, such as Blocker, Major or Trivial, in
+the order the project lists them, and sorting by priority follows that order. Markdown and GitHub
+items use High, Medium and Low.
 
 ### Board
 
@@ -100,13 +111,15 @@ board has one column per status of the project's sources, in the order of their 
 project's own statuses, a Markdown source's [own statuses](#statuses-of-your-own) beside Work's, or
 To do, In progress, Done and Cancelled for sources without names of their own. A status two sources share, by name and meaning, is one column. Done and cancelled columns start
 folded and read their items when you open them. Search and **Filter** narrow the board as they
-narrow the list, except by status: the board shows every status, so it has no views and no status
-filter.
+narrow the list, except by status: the board shows every status, so it has no status filter. While a search or filter is on, a done or cancelled column that holds a match opens by
+itself, and folds again when you clear it unless you had opened it.
 
 Drag a card to another column to change its status, or use the card's **Move to** menu. From the
 keyboard, focus a card's handle, press Space, move between columns with the arrow keys and press
 Space again. A Jira card, or a Markdown card of a source with statuses of its own, moves by the transition that leads to that status; when none does, or that
-transition needs fields Work cannot fill, the card goes back and Work says why. When several
+transition needs fields Work cannot fill, the card goes back and Work says why. A move can carry a
+comment when the workflow asks for one: when Jira refuses a move for a missing comment, choose
+**Move with a comment**, type it and choose **Move**; the comment is added with the transition. When several
 transitions lead there, you pick one. While you drag, columns the card's source does not have are
 dimmed. Every move offers **Undo**, as a status change in the item's panel does; it puts the card
 back in the exact status it left, and asks you to pick only when several transitions lead there. A connection
@@ -119,7 +132,7 @@ Factory by labelling it on the host.
 
 A project without sources starts with **Use .foredeck/work**, which adds a
 Markdown source on the `.foredeck/work` folder of its repository in one press;
-**New item** then writes the first task there. **Other sources** (on mobile,
+**New item** then writes the first task there. **Open Work sources settings** (on mobile,
 **Open project settings**) opens the project's settings at **Work sources**,
 where you add a GitHub repository, a Jira project, Sentry issues or another
 folder. Each source there also has **Close the item when its pull request
@@ -128,7 +141,7 @@ thread, the details panel lists the thread's linked items; use **Link work item*
 there or in the command palette.
 
 On mobile, open **Work** from the **Foredeck** menu in the threads header (iOS) or
-toolbar (Android). The view and **Assigned to me** choices are remembered on the device. An item's **Details** rows change its status,
+toolbar (Android). It shows the same groups, and the **Assigned to me** choice is remembered on the device. An item's **Details** rows change its status,
 priority, assignee, labels, fix versions and relationships, and a Jira item that tracks time has
 a **Time** row (see [Time](#time)). A comment's **⋯** menu has **Reply**, which opens the comment
 box with the comment quoted, and **Edit** and **Delete** for your own, by the same rules as on
@@ -181,9 +194,9 @@ Free Markdown. Checkboxes are just Markdown.
   comma-separated.
 - A task is **blocked** while any task in `blocked_by` is not done or cancelled.
   Blocked is shown, never stored.
-- Comments are lines under `## Notes`. Work appends them; it never edits or
-  removes old notes, and saving a body keeps the file's notes. Change a note in
-  your editor.
+- Comments are lines under `## Notes`; a comment's later lines are indented
+  four spaces under its first. Work appends them; it never edits or removes old
+  notes, and saving a body keeps the file's notes. Change a note in your editor.
 - A file that cannot be read cleanly (broken frontmatter, a duplicate id, an
   unknown status) is shown as read-only and never rewritten. Fix it in your
   editor.
@@ -257,9 +270,13 @@ are done in Jira. Descriptions are shown as Markdown; content Work cannot show,
 such as tables, appears as a placeholder, and such a description is edited in
 Jira so nothing is lost. **Blocked by** lists the issues that block an issue
 through Jira's "Blocks" links; changing it adds or removes those links, and other
-links are left alone. Blockers must be issues of the same project. Each issue shows its type, such as Epic or Bug, beside its key; an
-agent can create an issue of a named type, while a new item from the app is a Task
-where the project has one.
+links are left alone. Blockers must be issues of the same project. Each issue shows its type, such as Epic or Bug, beside its key.
+
+On web and desktop, **New item** on a Jira source also offers **Type**, **Estimate** (written
+like `1d 4h`) and **Fix versions**, all optional. Left at **Project default**, the issue is a Task
+where the project has one. With the list filtered by one type or one fix version, the dialog
+starts with it chosen. The fix versions and estimate are set just after the issue is created; if
+either cannot be set, the issue is still created and a notice says which one is missing.
 
 A Jira source can also move its issues on your board by itself. Under **Close the
 item when its pull request merges** on its row in **Work sources**, name a status
@@ -286,13 +303,20 @@ was logged against the original estimate and what is left, such as `3h logged of
 records a duration written like `1h 30m` for a day, today unless you pick another,
 with an optional note, and Jira takes it off the remaining estimate; an item with
 no estimate stays without one. Its toast offers **Undo**, which deletes that log and
-puts the remaining estimate back as it was. A log your account wrote can be deleted
-from the list after you confirm, giving its time back to the remaining estimate. **Add estimate** or **Change** sets the original
-estimate in the same form, and **Clear** removes it. Agents see the three totals
+puts the remaining estimate back as it was. The **15m**, **30m**, **1h** and **2h** chips log
+that amount for today in one click, with the same **Undo**; open **Log time** for another day or
+to add a note. A log your account wrote has **Edit** and
+**Delete** in the list. Edit turns the row into its time, day and note; on **Save** Jira
+moves the remaining estimate by the difference, and the toast's **Undo** puts the old values
+back. Delete asks first, then gives the log's time back to the remaining estimate. Logs by
+other people are read-only. **Add estimate** or **Change** sets the original
+estimate in the same form, and **Clear** removes it. Beside it, **Remaining** holds the time
+left; change it after a re-plan and Save sets Jira's remaining estimate to it. Either change
+offers **Undo**, which puts both back as they were. Agents see the three totals
 when they read an item but never log time: work logs are your own record. On
 mobile, the item's **Time** row shows the three totals and opens a sheet with the work logs,
 where you log time for today or one of the six days before it, with the same **Undo** and
-deleting of your own logs; set the estimate on desktop or web.
+deleting of your own logs; edit a log or set the estimate on desktop or web.
 
 ### Fix versions
 
@@ -314,10 +338,12 @@ Filter by one fix version and a line above the list or board names it, its relea
 and how many of its items are done. Sources without versions list nothing while the filter
 is on.
 
-**Release** asks first and says how many items are still open; you choose to move them to
-another unreleased version or to leave them in the released one. A version without a release
-date is dated today. **Unrelease** puts a released version back among the unreleased ones,
-and **Edit** renames a version or changes its release date. These buttons show only where you
+**Release** asks first and says how many items are still open. Its **Release date** starts at the
+version's own date, or today when it has none, and you can change it. Open items stay in the
+released version unless you choose **Move them to** and pick another unreleased version.
+**Unrelease** puts a released version back among the unreleased ones; tick **Clear its release
+date** to remove the date as well. The box starts ticked when Work dated the version as you
+released it in this session. **Edit** renames a version or changes its release date. These buttons show only where you
 may change Work items; agents cannot release, rename or create versions.
 
 ## Sentry
@@ -335,7 +361,7 @@ token** and **Remove token** apply to all of them.
 **Issue search** is a Sentry search and starts as `is:unresolved`; **Environment**
 narrows the list and the event shown to one environment. Change these and the stack
 frame path prefix later on the source's row in **Work sources**, in the web client:
-**Save filters** applies them, and items and their linked threads stay as they are.
+**Save** applies them, and items and their linked threads stay as they are.
 
 Each issue shows its short ID, level, event and user counts and culprit. Its
 description is built from the latest event: the exception, the frames in your own
@@ -363,7 +389,7 @@ the project first; the source itself has no address or token. Add it from the we
 Filter by **Severities** (`BLOCKER`, `HIGH`, `MEDIUM`, `LOW`, `INFO`), **Software qualities**
 (`SECURITY`, `RELIABILITY`, `MAINTAINABILITY`), **Rule keys** and a **Path filter**: a folder, or
 a glob such as `src/**/*.ts`. An empty filter matches everything. Change a filter later on the
-source's row, with **Save filters**; a project keeps one backlog per set of filters.
+source's row, with **Save**; a project keeps one backlog per set of filters.
 
 Each item is one rule in one file, however many times the rule fires there, and lists every
 issue's line and message with the rule's guidance. Work reads at most 2,000 issues per list; a
@@ -399,11 +425,11 @@ on the item saying how the run ended, with the thread's pull request when it has
 one. The comment stays on the item after the link is gone. It is posted once per
 linked thread, not after every turn; a pull request that appears later gets one
 more comment. SonarQube items and **Break down** threads get no such comment, and
-deliveries are [commented on by Factory](./factory.md#when-a-delivery-needs-you)
+deliveries are [commented on by Factory](./factory.md#what-factory-will-publish)
 instead.
 
 When **Mark as in progress on start** is on for a Markdown source (the
-default), a `todo` task moves to `in_progress` when an **Implement** thread or
+default; change it on the source's row in **Work sources**), a `todo` task moves to `in_progress` when an **Implement** thread or
 its Factory delivery starts, unless someone changed the task while it was
 starting. A **Scope**, **Plan** or **Break down** thread changes no file, so it
 leaves the task `todo`. A cancelled delivery moves the task it started back to `todo` if it is
@@ -434,20 +460,24 @@ waited, so the item is held again. A status change undoes only while nobody else
 has changed the item since; otherwise Work tells you and changes nothing. Once a
 thread or delivery started on the item, Undo restores only the status.
 Removing a label offers Undo too, which adds back just that label. Undo shows
-at the bottom of the item's panel and goes away when you open another item.
+at the bottom of the item's panel and goes away when you open another item. A
+toast with Undo stays at least ten seconds, and stays while the pointer is on it
+or it has focus; on the board, its time starts once the board has scrolled to the
+card. For thirty seconds after your latest change, even once its toast has gone, `mod+z` in Work
+undoes it when no text field has focus; rebind it as **Work: Undo last change** in Keybindings.
 
-Until you act, the item is held: it shows under **Active**, not **Ready**, and
-nothing delivers it again by itself, neither a
-[scheduled delivery](./factory.md#deliver-on-a-schedule) nor the project
+Until you act, the item is held: it does not show under **Not started**, and
+nothing delivers it again by itself, neither
+[automatic or scheduled start](./factory.md#deliver-automatically) nor the project
 assistant. This holds whether or not its thread is still open; settling or
 deleting the thread does not free the item. Any of these ends the hold:
 
 - changing the item's status yourself, or anyone setting it done or cancelled;
 - starting a thread on it, or **Deliver**, **Deliver again** and **Deliver now**;
-- **Queue again** in the Factory section of an item whose delivery was cancelled,
+- **Queue** in the Factory section of an item whose delivery was cancelled,
   which works like **Dismiss**;
 - **Dismiss**, offered once no open thread carries the result, which leaves the
-  status alone and returns a `todo` item to **Ready**. A SonarQube item, which
+  status alone and returns a `todo` item to **Not started**. A SonarQube item, which
   cannot be marked done by hand, offers only this, so settle its thread first.
 
 An agent you ask to start or deliver a named item does so as you would; only

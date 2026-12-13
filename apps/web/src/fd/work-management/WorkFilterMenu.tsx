@@ -1,21 +1,23 @@
 import {
   normalizeWorkLabels,
-  parseWorkLabelFilter,
-  type WorkBoardWorkflowsInput,
+  type WorkStatusMark as WorkStatusMarkKind,
   workVersionFilterChoices,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId } from "@t3tools/contracts";
-import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
-import { useAtomValue } from "@effect/atom-react";
-import { T, useGT } from "gt-react";
-import { CheckIcon, ChevronRightIcon, ListFilterIcon, XIcon } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import type { WorkSourceId, WorkVersion } from "@t3tools/contracts/fd/work-management";
+import { part, plural, T, useGT } from "gt-react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ListFilterIcon, XIcon } from "lucide-react";
+import { FdDisclosureChevron } from "../list-rows";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
+import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
+import { workLabelChoices } from "./labelChoices";
+import { WorkStatusMark } from "./shared";
 import { workEnvironment } from "./state";
 
 /** Whose items a list shows: the signed-in account's, one person's or nobody's. */
@@ -24,7 +26,7 @@ export type WorkAssigneeFilter =
   | { readonly kind: "unassigned" }
   | { readonly kind: "person"; readonly id: string; readonly label: string };
 
-/** What the Filter menu narrows a list to; each applied value shows as its own chip. */
+/** What the Filter menu narrows a list to; each filtered field shows as its own chip. */
 export interface WorkListFilters {
   readonly assignee: WorkAssigneeFilter | null;
   readonly types: ReadonlyArray<string>;
@@ -42,10 +44,23 @@ export interface WorkFilterOffers {
     readonly environmentId: EnvironmentId;
     readonly sourceId: WorkSourceId;
   } | null;
-  /** The type names to offer; null where no shown source filters by type. */
+  /** Its items' and the applied type names; null where no shown source filters by type. */
   readonly types: ReadonlyArray<string> | null;
-  /** The sources whose workflows name the statuses to offer; null where none is offered. */
-  readonly statuses: WorkBoardWorkflowsInput | null;
+  /** The sources that list their own types, offered whatever the list shows; null where none can. */
+  readonly typeSources: {
+    readonly environmentId: EnvironmentId;
+    readonly sourceIds: ReadonlyArray<WorkSourceId>;
+  } | null;
+  /** Per type and status, the list's whole result or the board's loaded cards; null until read. */
+  readonly counts: WorkFilterCounts | null;
+  /** The statuses the listed items carry; null while the list reads. */
+  readonly listedStatuses: ReadonlyArray<string> | null;
+  /** The labels the listed items carry; null while the list reads. */
+  readonly listedLabels: ReadonlyArray<string> | null;
+  /** The mark of each listed status, by name. */
+  readonly statusMarks?: ReadonlyMap<string, WorkStatusMarkKind> | undefined;
+  /** Whether a shown source filters by status. */
+  readonly statuses: boolean;
   /** The sources whose versions to offer; null where no shown source has versions. */
   readonly versions: {
     readonly environmentId: EnvironmentId;
@@ -53,23 +68,204 @@ export interface WorkFilterOffers {
   } | null;
 }
 
+export interface WorkFilterCounts {
+  readonly types: ReadonlyMap<string, number>;
+  readonly statuses: ReadonlyMap<string, number>;
+  readonly labels: ReadonlyMap<string, number>;
+}
+
+type WorkFilterField = "assignee" | "type" | "status" | "version" | "labels";
+
+/** What the Filter menu shows: closed (null), its fields (`field: null`) or one field's values. */
+export type WorkFilterMenuView = { readonly field: WorkFilterField | null } | null;
+
+/** Whether an option is offered for the find field's text: every one while it is empty. */
+const matches = (query: string, label: string) =>
+  label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+
+const OPTION_SELECTOR = "[data-filter-option]";
+
 const toggled = (values: ReadonlyArray<string>, value: string) =>
   values.includes(value) ? values.filter((other) => other !== value) : [...values, value];
 
+/** Applied values first, in the order they were applied, then the rest as given. */
+const appliedFirst = (names: ReadonlyArray<string>, applied: ReadonlyArray<string>) => [
+  ...new Set([...applied, ...names.filter((name) => !applied.includes(name))]),
+];
+
+type Gt = ReturnType<typeof useGT>;
+
+const fieldTitle = (gt: Gt, field: WorkFilterField) =>
+  field === "assignee"
+    ? gt`Assignee`
+    : field === "type"
+      ? gt({ context: "work item type" })`Type`
+      : field === "status"
+        ? gt({ context: "work item status" })`Status`
+        : field === "version"
+          ? gt`Fix version`
+          : gt`Labels`;
+
+/** A field's applied values in a few words, as its menu row and its chip show them; null if none. */
+const appliedSummary = (
+  gt: Gt,
+  filters: WorkListFilters,
+  field: WorkFilterField,
+): string | null => {
+  if (field === "assignee") {
+    const assignee = filters.assignee;
+    return assignee === null
+      ? null
+      : assignee.kind === "me"
+        ? gt`Me`
+        : assignee.kind === "unassigned"
+          ? gt`Unassigned`
+          : assignee.label;
+  }
+  const values =
+    field === "type"
+      ? filters.types
+      : field === "status"
+        ? filters.statusNames
+        : field === "version"
+          ? filters.fixVersions
+          : filters.labels;
+  if (values.length === 0) return null;
+  if (values.length === 1) return values[0]!;
+  const count = values.length;
+  return field === "type"
+    ? gt`${plural({ count }, { one: part`${{ count }} type`, other: part`${{ count }} types` })}`
+    : field === "status"
+      ? gt`${plural({ count }, { one: part`${{ count }} status`, other: part`${{ count }} statuses` })}`
+      : field === "version"
+        ? gt`${plural({ count }, { one: part`${{ count }} version`, other: part`${{ count }} versions` })}`
+        : gt`${plural({ count }, { one: part`${{ count }} label`, other: part`${{ count }} labels` })}`;
+};
+
+const withoutField = (filters: WorkListFilters, field: WorkFilterField): WorkListFilters =>
+  field === "assignee"
+    ? { ...filters, assignee: null }
+    : field === "type"
+      ? { ...filters, types: [] }
+      : field === "status"
+        ? { ...filters, statusNames: [] }
+        : field === "version"
+          ? { ...filters, fixVersions: [] }
+          : { ...filters, labels: [] };
+
+/** The fields the shown sources offer, in the menu's order; labels are always offered. */
+const offeredFields = (offers: WorkFilterOffers): ReadonlyArray<WorkFilterField> => [
+  ...(offers.me || offers.assignee ? (["assignee"] as const) : []),
+  ...(offers.types === null ? [] : (["type"] as const)),
+  ...(offers.statuses ? (["status"] as const) : []),
+  ...(offers.versions === null ? [] : (["version"] as const)),
+  "labels",
+];
+
 /**
- * The one Filter menu of the Work list: assignee, type, status, fix version and labels. A choice
- * applies at once and the menu stays open, so several can be made in a row.
+ * The one Filter menu of the Work list and board. Its first level is a row per field with what is
+ * applied to it; a field opens its values alone, with Back to the fields. A choice applies at once
+ * and the menu stays open. One find field finds values across every field at the first level and
+ * narrows the open field inside one; the arrow keys and Enter pick, and Escape goes back a level.
  */
 export function WorkFilterMenu({
   filters,
   offers,
   onChange,
+  view,
+  onViewChange,
 }: {
   filters: WorkListFilters;
   offers: WorkFilterOffers;
   onChange: (next: WorkListFilters) => void;
+  view: WorkFilterMenuView;
+  onViewChange: (next: WorkFilterMenuView) => void;
 }) {
   const gt = useGT();
+  // Types, statuses and labels once offered stay offered, so a reload or a narrower result that
+  // drops them moves nothing in the menu.
+  const [seenTypes, setSeenTypes] = useState<ReadonlyArray<string>>([]);
+  const newTypes = (offers.types ?? []).filter((type) => !seenTypes.includes(type));
+  if (newTypes.length > 0) setSeenTypes([...seenTypes, ...newTypes]);
+  const [seenStatuses, setSeenStatuses] = useState<ReadonlyArray<string>>([]);
+  const newStatuses = (offers.listedStatuses ?? []).filter(
+    (status) => !seenStatuses.includes(status),
+  );
+  if (newStatuses.length > 0) setSeenStatuses([...seenStatuses, ...newStatuses]);
+  const [seenLabels, setSeenLabels] = useState<ReadonlyArray<string>>([]);
+  const newLabels = (offers.listedLabels ?? []).filter((label) => !seenLabels.includes(label));
+  if (newLabels.length > 0) setSeenLabels([...seenLabels, ...newLabels]);
+  const field = view?.field ?? null;
+  // The text belongs to the level it was typed at, so moving between levels starts empty.
+  const [typed, setTyped] = useState<{ field: WorkFilterField | null; text: string }>({
+    field: null,
+    text: "",
+  });
+  const query = typed.field === field ? typed.text : "";
+  const finding = query.trim() !== "";
+  const inputRef = useRef<HTMLInputElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  // The active row is marked on its own element, so it follows the row when a pick reorders the
+  // list, and is read back on each key press.
+  const options = () => [
+    ...(scrollerRef.current?.querySelectorAll<HTMLButtonElement>(OPTION_SELECTOR) ?? []),
+  ];
+  const setActive = (index: number) => {
+    options().forEach((option, at) => {
+      if (at === index) {
+        option.setAttribute("data-active", "");
+        option.scrollIntoView({ block: "nearest" });
+      } else option.removeAttribute("data-active");
+    });
+  };
+  const changeQuery = (next: string) => {
+    setActive(-1);
+    setTyped({ field, text: next });
+  };
+  const openField = (next: WorkFilterField | null) => {
+    setActive(-1);
+    setTyped({ field: next, text: "" });
+    onViewChange({ field: next });
+    inputRef.current?.focus();
+  };
+  const onFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") {
+      if (query === "" && field === null) return;
+      // Clearing the text, or going back a level, is the whole of this Escape: the menu stays open.
+      event.preventDefault();
+      event.stopPropagation();
+      if (query === "") openField(null);
+      else changeQuery("");
+      return;
+    }
+    const rows = options();
+    const count = rows.length;
+    if (count === 0) return;
+    const current = rows.findIndex((row) => row.hasAttribute("data-active"));
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive(current === -1 ? (step === 1 ? 0 : count - 1) : (current + step + count) % count);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      rows[Math.max(0, current)]?.click();
+    }
+  };
+  const findPlaceholder =
+    field === "assignee"
+      ? offers.people === null
+        ? gt`Find an assignee…`
+        : gt`Find a person…`
+      : field === "type"
+        ? gt`Find a type…`
+        : field === "status"
+          ? gt`Find a status…`
+          : field === "version"
+            ? gt`Find a version…`
+            : field === "labels"
+              ? gt`Find a label…`
+              : gt`Find a filter…`;
   const assignee = filters.assignee;
   const setAssignee = (next: WorkAssigneeFilter) =>
     onChange({
@@ -81,97 +277,184 @@ export function WorkFilterMenu({
           ? null
           : next,
     });
+  // At the first level every field's matches are listed under its title; inside one, only its own.
+  const grouped = field === null;
+  const shows = (shown: WorkFilterField) => (grouped ? finding : field === shown);
+  const fields = offeredFields(offers);
   return (
-    <Popover>
+    <Popover
+      open={view !== null}
+      onOpenChange={(open) => {
+        setTyped({ field: null, text: "" });
+        onViewChange(open ? { field: null } : null);
+      }}
+    >
       <PopoverTrigger render={<Button size="sm" variant="outline" />}>
         <ListFilterIcon aria-hidden />
         <T>Filter</T>
       </PopoverTrigger>
-      <PopoverPopup width="sm" align="start" padding="compact">
-        <div className="max-h-[min(32rem,var(--available-height))] space-y-3 overflow-y-auto">
-          {offers.me || offers.assignee ? (
-            <FilterSection title={gt`Assignee`}>
-              {offers.me ? (
-                <FilterOption
-                  label={gt`Me`}
-                  selected={assignee?.kind === "me"}
-                  onSelect={() => setAssignee({ kind: "me" })}
-                />
-              ) : null}
-              {offers.assignee ? (
-                <FilterOption
-                  label={gt`Unassigned`}
-                  selected={assignee?.kind === "unassigned"}
-                  onSelect={() => setAssignee({ kind: "unassigned" })}
-                />
-              ) : null}
-              {assignee?.kind === "person" ? (
-                <FilterOption
-                  label={assignee.label}
-                  selected
-                  onSelect={() => setAssignee(assignee)}
-                />
-              ) : null}
-              {offers.people === null ? null : (
-                <PersonSearch
-                  source={offers.people}
-                  onSelect={(person) => setAssignee({ kind: "person", ...person })}
-                />
-              )}
-            </FilterSection>
-          ) : null}
-          {offers.types === null || offers.types.length === 0 ? null : (
-            <FilterSection title={gt({ context: "work item type" })`Type`}>
-              {offers.types.map((type) => (
-                <FilterOption
-                  key={type}
-                  label={type}
-                  selected={filters.types.includes(type)}
-                  onSelect={() => onChange({ ...filters, types: toggled(filters.types, type) })}
+      {/* Beside the button, not under it, so the chips and the release line below stay in view. */}
+      <PopoverPopup width="sm" side="left" align="start" padding="compact" initialFocus={inputRef}>
+        {field === null ? null : (
+          <div className="flex items-center gap-1 pb-1">
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={gt`Back to filters`}
+              onClick={() => openField(null)}
+            >
+              <ChevronLeftIcon aria-hidden />
+            </Button>
+            <h3 className="font-medium text-sm">{fieldTitle(gt, field)}</h3>
+          </div>
+        )}
+        <div className="px-1 pb-2">
+          <Input
+            ref={inputRef}
+            aria-label={gt`Find a filter`}
+            placeholder={findPlaceholder}
+            size="sm"
+            value={query}
+            onChange={(event) => changeQuery(event.target.value)}
+            onKeyDown={onFindKeyDown}
+          />
+        </div>
+        {/* 4rem holds the find field and the popup's padding, so the list alone scrolls. */}
+        <div
+          ref={scrollerRef}
+          className="max-h-[calc(var(--available-height)-4rem)] space-y-3 overflow-y-auto [&:has([data-filter-option])>[data-filter-empty]]:hidden"
+        >
+          {grouped && !finding ? (
+            <div className="space-y-0.5">
+              {fields.map((each) => (
+                <FieldRow
+                  key={each}
+                  field={each}
+                  title={fieldTitle(gt, each)}
+                  applied={appliedSummary(gt, filters, each)}
+                  onOpen={() => openField(each)}
                 />
               ))}
-            </FilterSection>
-          )}
-          {offers.statuses === null ? null : (
+            </div>
+          ) : null}
+          {fields.includes("assignee") && shows("assignee") ? (
+            <AssigneeOptions
+              offers={offers}
+              assignee={assignee}
+              query={query}
+              heading={grouped}
+              onSelect={setAssignee}
+            />
+          ) : null}
+          {offers.types !== null && shows("type") ? (
+            <TypeOptions
+              sourceIds={offers.typeSources?.sourceIds ?? []}
+              environmentId={offers.typeSources?.environmentId ?? null}
+              names={[...seenTypes, ...newTypes]}
+              query={query}
+              heading={grouped}
+              counts={offers.counts?.types ?? null}
+              selected={filters.types}
+              onToggle={(type) => onChange({ ...filters, types: toggled(filters.types, type) })}
+            />
+          ) : null}
+          {offers.statuses && shows("status") ? (
             <StatusOptions
-              input={offers.statuses}
+              names={[...seenStatuses, ...newStatuses]}
+              query={query}
+              heading={grouped}
+              counts={offers.counts?.statuses ?? null}
+              marks={offers.statusMarks ?? NO_MARKS}
               selected={filters.statusNames}
               onToggle={(name) =>
                 onChange({ ...filters, statusNames: toggled(filters.statusNames, name) })
               }
             />
-          )}
-          {offers.versions === null ? null : (
-            <FilterSection title={gt`Fix version`}>
-              {offers.versions.sourceIds.map((sourceId) => (
-                <VersionOptions
-                  key={sourceId}
-                  environmentId={offers.versions!.environmentId}
-                  sourceId={sourceId}
-                  selected={filters.fixVersions}
-                  onToggle={(name) =>
-                    onChange({ ...filters, fixVersions: toggled(filters.fixVersions, name) })
-                  }
-                />
-              ))}
-            </FilterSection>
-          )}
-          <FilterSection title={gt`Labels`}>
-            <LabelInput
-              labels={filters.labels}
-              onApply={(labels) => onChange({ ...filters, labels })}
+          ) : null}
+          {offers.versions !== null && shows("version") ? (
+            <VersionOptions
+              environmentId={offers.versions.environmentId}
+              sourceIds={offers.versions.sourceIds}
+              versions={[]}
+              errors={[]}
+              query={query}
+              heading={grouped}
+              selected={filters.fixVersions}
+              onToggle={(name) =>
+                onChange({ ...filters, fixVersions: toggled(filters.fixVersions, name) })
+              }
             />
-          </FilterSection>
+          ) : null}
+          {shows("labels") ? (
+            <LabelOptions
+              names={[...seenLabels, ...newLabels]}
+              query={query}
+              heading={grouped}
+              counts={offers.counts?.labels ?? null}
+              selected={filters.labels}
+              onToggle={(label) =>
+                onChange({
+                  ...filters,
+                  labels: normalizeWorkLabels(toggled(filters.labels, label)),
+                })
+              }
+            />
+          ) : null}
+          {/* Rows load inside each section, so their absence is read from the rendered rows. */}
+          {finding ? (
+            <p data-filter-empty className="px-2 py-1.5 text-muted-foreground text-sm">
+              {gt`Nothing matches “${{ query: query.trim() }}”`}
+            </p>
+          ) : null}
         </div>
       </PopoverPopup>
     </Popover>
   );
 }
 
-function FilterSection({ title, children }: { title: string; children: ReactNode }) {
+function FieldRow({
+  field,
+  title,
+  applied,
+  onOpen,
+}: {
+  field: WorkFilterField;
+  title: string;
+  applied: string | null;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-filter-option
+      data-filter-field={field}
+      className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent data-active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      onClick={onOpen}
+    >
+      <span className="shrink-0">{title}</span>
+      {/* The space keeps the title and what is applied apart in the button's accessible name. */}
+      {applied === null ? null : " "}
+      <span className="min-w-0 flex-1 truncate text-right text-muted-foreground text-xs">
+        {applied}
+      </span>
+      <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+    </button>
+  );
+}
+
+function FilterSection({
+  title,
+  heading,
+  children,
+}: {
+  title: string;
+  /** Shown where several fields are listed together; a field opened alone has its title above. */
+  heading: boolean;
+  children: ReactNode;
+}) {
   return (
     <section className="space-y-1" aria-label={title}>
-      <h3 className="px-2 font-medium text-muted-foreground text-xs">{title}</h3>
+      {heading ? <h3 className="px-2 font-medium text-muted-foreground text-xs">{title}</h3> : null}
       {children}
     </section>
   );
@@ -179,53 +462,229 @@ function FilterSection({ title, children }: { title: string; children: ReactNode
 
 function FilterOption({
   label,
+  mark,
   selected,
   onSelect,
+  count,
+  detail,
 }: {
   label: string;
+  /** A status's mark, drawn before its name. */
+  mark?: WorkStatusMarkKind | undefined;
   selected: boolean;
   onSelect: () => void;
+  /** Items of the current result with this value; absent where unknown. */
+  count?: number | undefined;
+  /** A short note beside the label, such as a version's release date. */
+  detail?: string | undefined;
 }) {
+  const muted = count === 0;
   return (
     <button
       type="button"
       aria-pressed={selected}
-      className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+      data-filter-option
+      data-muted={muted ? true : undefined}
+      className={cn(
+        "flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent data-active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        muted && "text-muted-foreground",
+      )}
       onClick={onSelect}
     >
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {mark === undefined ? null : (
+          <WorkStatusMark mark={mark} className="me-2 inline-block align-[-0.125em]" />
+        )}
+        {label}
+      </span>
+      {/* The space keeps the label and the detail apart in the button's accessible name. */}
+      {detail === undefined ? null : " "}
+      {detail === undefined ? null : (
+        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{detail}</span>
+      )}
+      {count === undefined ? null : (
+        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{count}</span>
+      )}
       {selected ? <CheckIcon aria-hidden className="size-4 shrink-0" /> : null}
     </button>
   );
 }
 
-/** The statuses of the shown sources' workflows, read only once the menu opens. */
-function StatusOptions({
-  input,
+/** The people a source finds for the typed text, read a moment after typing stops. */
+function usePeopleSearch(source: WorkFilterOffers["people"], query: string) {
+  const [debounced, setDebounced] = useState("");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounce timer for the people search
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(query.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  return useEnvironmentQuery(
+    source === null || debounced === "" || query.trim() === ""
+      ? null
+      : workEnvironment.people({
+          environmentId: source.environmentId,
+          input: { sourceId: source.sourceId, query: debounced },
+        }),
+  );
+}
+
+/** The applied assignee first, then Me and Unassigned, then the people found for the text. */
+function AssigneeOptions({
+  offers,
+  assignee,
+  query,
+  heading,
+  onSelect,
+}: {
+  offers: WorkFilterOffers;
+  assignee: WorkAssigneeFilter | null;
+  query: string;
+  heading: boolean;
+  onSelect: (next: WorkAssigneeFilter) => void;
+}) {
+  const gt = useGT();
+  const people = usePeopleSearch(offers.people, query);
+  const labelOf = (choice: WorkAssigneeFilter) =>
+    choice.kind === "me" ? gt`Me` : choice.kind === "unassigned" ? gt`Unassigned` : choice.label;
+  const keyOf = (choice: WorkAssigneeFilter) =>
+    choice.kind === "person" ? `person:${choice.id}` : choice.kind;
+  const choices: Array<WorkAssigneeFilter> = [
+    ...(assignee === null ? [] : [assignee]),
+    ...(offers.me && assignee?.kind !== "me" ? [{ kind: "me" } as const] : []),
+    ...(offers.assignee && assignee?.kind !== "unassigned"
+      ? [{ kind: "unassigned" } as const]
+      : []),
+  ].filter((choice) => matches(query, labelOf(choice)));
+  const found = (people.data?.people ?? []).filter(
+    (person) => !(assignee?.kind === "person" && assignee.id === person.id),
+  );
+  if (heading && choices.length === 0 && found.length === 0 && !people.error) return null;
+  return (
+    <FilterSection title={gt`Assignee`} heading={heading}>
+      {choices.map((choice) => (
+        <FilterOption
+          key={keyOf(choice)}
+          label={labelOf(choice)}
+          selected={choice === assignee}
+          onSelect={() => onSelect(choice)}
+        />
+      ))}
+      {found.map((person) => (
+        <FilterOption
+          key={person.id}
+          label={person.label}
+          selected={false}
+          onSelect={() => onSelect({ kind: "person", id: person.id, label: person.label })}
+        />
+      ))}
+      {people.error ? <p className="px-2 text-destructive text-xs">{people.error}</p> : null}
+    </FilterSection>
+  );
+}
+
+/** The order the menu lists types in; other type pickers follow it. */
+export const byTypeName = (left: string, right: string) => left.localeCompare(right);
+
+/**
+ * Every type of the sources that list theirs, read only once the field is shown, with the names
+ * the page knows of; applied ones first. Each level reads one source's types, so the hooks stay
+ * in order.
+ */
+function TypeOptions({
+  environmentId,
+  sourceIds,
+  names,
+  query,
+  heading,
+  counts,
   selected,
   onToggle,
 }: {
-  input: WorkBoardWorkflowsInput;
+  environmentId: EnvironmentId | null;
+  sourceIds: ReadonlyArray<WorkSourceId>;
+  names: ReadonlyArray<string>;
+  query: string;
+  heading: boolean;
+  counts: ReadonlyMap<string, number> | null;
+  selected: ReadonlyArray<string>;
+  onToggle: (type: string) => void;
+}) {
+  const gt = useGT();
+  const [sourceId, ...rest] = sourceIds;
+  const types = useEnvironmentQuery(
+    environmentId === null || sourceId === undefined
+      ? null
+      : workEnvironment.types({ environmentId, input: { sourceId } }),
+  );
+  if (sourceId !== undefined) {
+    return (
+      <TypeOptions
+        environmentId={environmentId}
+        sourceIds={rest}
+        names={[...names, ...(types.data?.types ?? [])]}
+        query={query}
+        heading={heading}
+        counts={counts}
+        selected={selected}
+        onToggle={onToggle}
+      />
+    );
+  }
+  const offered = appliedFirst([...new Set(names)].toSorted(byTypeName), selected).filter((type) =>
+    matches(query, type),
+  );
+  if (heading && offered.length === 0) return null;
+  return (
+    <FilterSection title={gt({ context: "work item type" })`Type`} heading={heading}>
+      {offered.map((type) => (
+        <FilterOption
+          key={type}
+          label={type}
+          count={counts === null ? undefined : (counts.get(type) ?? 0)}
+          selected={selected.includes(type)}
+          onSelect={() => onToggle(type)}
+        />
+      ))}
+    </FilterSection>
+  );
+}
+
+const NO_MARKS: ReadonlyMap<string, WorkStatusMarkKind> = new Map();
+
+/**
+ * The statuses the listed items carry, applied ones first. A status no item has is not offered,
+ * however long the source's workflow, unless it is applied.
+ */
+function StatusOptions({
+  names,
+  query,
+  heading,
+  counts,
+  marks,
+  selected,
+  onToggle,
+}: {
+  names: ReadonlyArray<string>;
+  query: string;
+  heading: boolean;
+  counts: ReadonlyMap<string, number> | null;
+  marks: ReadonlyMap<string, WorkStatusMarkKind>;
   selected: ReadonlyArray<string>;
   onToggle: (name: string) => void;
 }) {
   const gt = useGT();
-  const workflows = useAtomValue(workEnvironment.workflows(input));
-  const names = [
-    ...new Set([
-      ...[...workflows.statuses.values()].flatMap((statuses) =>
-        (statuses ?? []).map((status) => status.name),
-      ),
-      ...selected,
-    ]),
-  ];
-  if (names.length === 0) return null;
+  const offered = appliedFirst(names.toSorted(byTypeName), selected).filter((name) =>
+    matches(query, name),
+  );
+  if (heading && offered.length === 0) return null;
   return (
-    <FilterSection title={gt({ context: "work item status" })`Status`}>
-      {names.map((name) => (
+    <FilterSection title={gt({ context: "work item status" })`Status`} heading={heading}>
+      {offered.map((name) => (
         <FilterOption
           key={name}
           label={name}
+          mark={marks.get(name)}
+          count={counts === null ? undefined : (counts.get(name) ?? 0)}
           selected={selected.includes(name)}
           onSelect={() => onToggle(name)}
         />
@@ -234,207 +693,231 @@ function StatusOptions({
   );
 }
 
-/** A source's versions, read only once the menu opens: unreleased first, released folded. */
+function FoldToggle({
+  open,
+  onToggle,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      className="flex min-h-6 w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-muted-foreground text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      onClick={onToggle}
+    >
+      <FdDisclosureChevron open={open} className="text-current" />
+      {children}
+    </button>
+  );
+}
+
+/**
+ * The shown sources' versions, read only once the field is shown: selected first, then unreleased
+ * by date, released folded. Each level reads one source's versions, so the hooks stay in order.
+ * Finding, every match is listed, released ones included.
+ */
 function VersionOptions({
   environmentId,
-  sourceId,
+  sourceIds,
+  versions,
+  errors,
+  query,
+  heading,
   selected,
   onToggle,
 }: {
   environmentId: EnvironmentId;
-  sourceId: WorkSourceId;
+  sourceIds: ReadonlyArray<WorkSourceId>;
+  versions: ReadonlyArray<WorkVersion>;
+  errors: ReadonlyArray<string>;
+  query: string;
+  heading: boolean;
   selected: ReadonlyArray<string>;
   onToggle: (name: string) => void;
 }) {
   const gt = useGT();
-  const versions = useEnvironmentQuery(
-    workEnvironment.versions({ environmentId, input: { sourceId } }),
+  const [sourceId, ...rest] = sourceIds;
+  const read = useEnvironmentQuery(
+    sourceId === undefined
+      ? null
+      : workEnvironment.versions({ environmentId, input: { sourceId } }),
   );
-  const { unreleased, released } = workVersionFilterChoices(versions.data?.versions ?? []);
-  const [foldOpen, setFoldOpen] = useState(() =>
-    released.some((version) => selected.includes(version.name)),
+  const [foldOpen, setFoldOpen] = useState(false);
+  if (sourceId !== undefined) {
+    return (
+      <VersionOptions
+        environmentId={environmentId}
+        sourceIds={rest}
+        versions={[...versions, ...(read.data?.versions ?? [])]}
+        errors={read.error ? [...errors, read.error] : errors}
+        query={query}
+        heading={heading}
+        selected={selected}
+        onToggle={onToggle}
+      />
+    );
+  }
+  const names = new Set<string>();
+  const choices = workVersionFilterChoices(
+    versions.filter((version) => !names.has(version.name) && names.add(version.name)),
+    selected,
   );
-  const option = (version: { readonly id: string; readonly name: string }) => (
+  const { released } = choices;
+  const top = [...choices.selected, ...choices.unreleased];
+  const finding = query.trim() !== "";
+  const found = [...top, ...released].filter((version) => matches(query, version.name));
+  if (heading && finding && found.length === 0) return null;
+  const option = (version: WorkVersion) => (
     <FilterOption
-      key={version.id}
+      key={version.name}
       label={version.name}
+      detail={version.releaseDate ?? undefined}
       selected={selected.includes(version.name)}
       onSelect={() => onToggle(version.name)}
     />
   );
   return (
-    <>
-      {unreleased.map(option)}
-      {released.length === 0 ? null : (
-        <button
-          type="button"
-          aria-expanded={foldOpen}
-          className="flex min-h-6 w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-muted-foreground text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-          onClick={() => setFoldOpen(!foldOpen)}
-        >
-          <ChevronRightIcon aria-hidden className={foldOpen ? "size-3.5 rotate-90" : "size-3.5"} />
-          {gt`Released (${{ count: released.length }})`}
-        </button>
+    <FilterSection title={gt`Fix version`} heading={heading}>
+      {finding ? (
+        found.map(option)
+      ) : (
+        <>
+          {top.map(option)}
+          {released.length === 0 ? null : (
+            <FoldToggle open={foldOpen} onToggle={() => setFoldOpen(!foldOpen)}>
+              {gt`Released (${{ count: released.length }})`}
+            </FoldToggle>
+          )}
+          {foldOpen ? released.map(option) : null}
+        </>
       )}
-      {foldOpen ? released.map(option) : null}
-      {versions.error ? <p className="px-2 text-destructive text-xs">{versions.error}</p> : null}
-    </>
+      {errors.map((error) => (
+        <p key={error} className="px-2 text-destructive text-xs">
+          {error}
+        </p>
+      ))}
+    </FilterSection>
   );
 }
 
-function PersonSearch({
-  source,
-  onSelect,
+/**
+ * The labels the listed items carry, applied ones first, as the label picker lists them. Only a
+ * carried label is offered, so a typo cannot filter the list to nothing.
+ */
+function LabelOptions({
+  names,
+  query,
+  heading,
+  counts,
+  selected,
+  onToggle,
 }: {
-  source: NonNullable<WorkFilterOffers["people"]>;
-  onSelect: (person: { readonly id: string; readonly label: string }) => void;
+  names: ReadonlyArray<string>;
+  query: string;
+  heading: boolean;
+  counts: ReadonlyMap<string, number> | null;
+  selected: ReadonlyArray<string>;
+  onToggle: (label: string) => void;
 }) {
   const gt = useGT();
-  const [search, setSearch] = useState("");
-  const [debounced, setDebounced] = useState("");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounce timer for the people search
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(search.trim()), 250);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-  const people = useEnvironmentQuery(
-    debounced === ""
-      ? null
-      : workEnvironment.people({
-          environmentId: source.environmentId,
-          input: { sourceId: source.sourceId, query: debounced },
-        }),
-  );
+  const offered = workLabelChoices({
+    carried: names,
+    counts,
+    applied: selected,
+    query,
+    create: false,
+  }).flatMap((choice) => (choice.kind === "label" ? [choice] : []));
+  if (heading && offered.length === 0) return null;
   return (
-    <div className="space-y-1 px-1">
-      <Input
-        aria-label={gt`Find a person`}
-        placeholder={gt`Find a person`}
-        size="sm"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      {(people.data?.people ?? []).map((person) => (
+    <FilterSection title={gt`Labels`} heading={heading}>
+      {offered.map((choice) => (
         <FilterOption
-          key={person.id}
-          label={person.label}
-          selected={false}
-          onSelect={() => {
-            setSearch("");
-            onSelect(person);
-          }}
+          key={choice.label}
+          label={choice.label}
+          count={choice.count}
+          selected={choice.applied}
+          onSelect={() => onToggle(choice.label)}
         />
       ))}
-      {people.error ? <p className="px-2 text-destructive text-xs">{people.error}</p> : null}
-    </div>
+      {offered.length === 0 && query.trim() === "" ? (
+        <p className="px-2 py-1.5 text-muted-foreground text-xs">
+          <T>No listed item has a label.</T>
+        </p>
+      ) : null}
+    </FilterSection>
   );
 }
 
-/** Only adds: each applied label is a chip that removes itself, as every other filter is. */
-function LabelInput({
-  labels,
-  onApply,
-}: {
-  labels: ReadonlyArray<string>;
-  onApply: (labels: ReadonlyArray<string>) => void;
-}) {
-  const gt = useGT();
-  const [text, setText] = useState("");
-  return (
-    <form
-      className="flex items-center gap-2 px-1"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const added = parseWorkLabelFilter(text);
-        if (added.length === 0) return;
-        setText("");
-        onApply(normalizeWorkLabels([...labels, ...added]));
-      }}
-    >
-      <Input
-        aria-label={gt`Filter by labels`}
-        placeholder={labels.length > 0 ? gt`Add another label` : gt`Filter by label`}
-        size="sm"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <Button type="submit" size="sm" variant="outline" disabled={text.trim() === ""}>
-        <T>Add</T>
-      </Button>
-    </form>
-  );
-}
-
-/** The applied filters, each a chip that removes itself alone, kept out of the controls row. */
+/**
+ * One chip per filtered field. Its text opens the menu at that field, so a filter is changed where
+ * it is shown; its × removes the field's filter.
+ */
 export function WorkFilterChips({
   filters,
+  statusMarks,
   onChange,
+  onOpen,
 }: {
   filters: WorkListFilters;
+  statusMarks?: ReadonlyMap<string, WorkStatusMarkKind> | undefined;
   onChange: (next: WorkListFilters) => void;
+  onOpen: (field: WorkFilterField) => void;
 }) {
   const gt = useGT();
-  const assignee = filters.assignee;
-  const chips: Array<{ key: string; text: string; remove: () => WorkListFilters }> = [
-    ...(assignee === null
+  const fields: ReadonlyArray<WorkFilterField> = [
+    "assignee",
+    "type",
+    "status",
+    "version",
+    "labels",
+  ];
+  const chips = fields.flatMap((field) => {
+    const value = appliedSummary(gt, filters, field);
+    return value === null
       ? []
       : [
           {
-            key: "assignee",
+            field,
             text:
-              assignee.kind === "me"
-                ? gt`Assignee: Me`
-                : assignee.kind === "unassigned"
-                  ? gt`Assignee: Unassigned`
-                  : gt`Assignee: ${{ person: assignee.label }}`,
-            remove: () => ({ ...filters, assignee: null }),
+              field === "labels"
+                ? gt`Label: ${{ value }}`
+                : gt`${{ field: fieldTitle(gt, field) }}: ${{ value }}`,
           },
-        ]),
-    ...filters.types.map((type) => ({
-      key: `type:${type}`,
-      text: gt`Type: ${{ type }}`,
-      remove: () => ({ ...filters, types: filters.types.filter((other) => other !== type) }),
-    })),
-    ...filters.statusNames.map((status) => ({
-      key: `status:${status}`,
-      text: gt`Status: ${{ status }}`,
-      remove: () => ({
-        ...filters,
-        statusNames: filters.statusNames.filter((other) => other !== status),
-      }),
-    })),
-    ...filters.fixVersions.map((version) => ({
-      key: `version:${version}`,
-      text: gt`Fix version: ${{ version }}`,
-      remove: () => ({
-        ...filters,
-        fixVersions: filters.fixVersions.filter((other) => other !== version),
-      }),
-    })),
-    ...filters.labels.map((label) => ({
-      key: `label:${label}`,
-      text: gt`Label: ${{ label }}`,
-      remove: () => ({ ...filters, labels: filters.labels.filter((other) => other !== label) }),
-    })),
-  ];
+        ];
+  });
   if (chips.length === 0) return null;
+  const [onlyStatus] = filters.statusNames;
+  const statusMark =
+    filters.statusNames.length === 1 && onlyStatus !== undefined
+      ? statusMarks?.get(onlyStatus)
+      : undefined;
   return (
     <ul className="flex flex-wrap items-center gap-1" aria-label={gt`Applied filters`}>
       {chips.map((chip) => (
-        <li key={chip.key}>
-          <Badge
-            variant="secondary"
-            size="control"
-            render={
-              <button
-                type="button"
-                aria-label={gt`Remove filter ${{ filter: chip.text }}`}
-                onClick={() => onChange(chip.remove())}
-              />
-            }
-          >
-            {chip.text}
-            <XIcon aria-hidden />
+        <li key={chip.field}>
+          <Badge variant="secondary" size="control">
+            {chip.field === "status" && statusMark !== undefined ? (
+              <WorkStatusMark mark={statusMark} className="size-3" />
+            ) : null}
+            <button
+              type="button"
+              className="cursor-pointer rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              onClick={() => onOpen(chip.field)}
+            >
+              {chip.text}
+            </button>
+            <button
+              type="button"
+              aria-label={gt`Remove filter ${{ filter: chip.text }}`}
+              className="flex cursor-pointer items-center rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              onClick={() => onChange(withoutField(filters, chip.field))}
+            >
+              <XIcon aria-hidden />
+            </button>
           </Badge>
         </li>
       ))}

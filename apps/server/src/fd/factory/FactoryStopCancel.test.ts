@@ -77,6 +77,7 @@ import {
   openSingle,
   syncPullRequest,
   threadShell,
+  wakeThread,
 } from "./testkit/followThrough.ts";
 import { requireRoleModel } from "./testkit/roleModel.ts";
 
@@ -1525,6 +1526,86 @@ describe("stop and cancel on the server's real stack", () => {
           yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
           later,
         );
+      }),
+    ).pipe(Effect.orDie),
+  );
+});
+
+describe("a done delivery's kept worktree on the server's real stack", () => {
+  /** A done delivery whose reviewer thread was working in its worktree at the close-out. */
+  const doneWhileReviewerWorks = (world: HarnessWorld) =>
+    Effect.gen(function* () {
+      const opened = yield* openSingle(world);
+      const own = yield* world.ownerTurn(opened.reviewer, "Check the export once more.");
+      yield* syncPullRequest(
+        opened.threadId,
+        yield* linkOf(opened.threadId, fakePullRequest.number),
+        "merged",
+      );
+      const done = yield* harnessStateOf(opened.deliveryId);
+      assert.strictEqual(done.status, "done");
+      // The reviewer's turn keeps the worktree at the close-out.
+      assert.deepStrictEqual(world.worktreeRemovals, []);
+      assert.isTrue(yield* world.exists(opened.worktreePath));
+      const approved = opened.state.receipts.at(-1)?.headSha ?? assert.fail("No receipt.");
+      return { ...opened, own, done, approved };
+    });
+
+  it.live("removes the worktree once the reviewer's run that kept it has ended", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { deliveryId, worktreePath, state, own, done, approved } =
+          yield* doneWhileReviewerWorks(world);
+
+        assert.strictEqual(yield* world.endRun(own, "completed"), "completed");
+        assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
+        assert.isFalse(yield* world.exists(worktreePath));
+        assert.strictEqual(
+          yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
+          approved,
+        );
+        assert.deepStrictEqual(yield* harnessStateOf(deliveryId), done);
+      }),
+    ).pipe(Effect.orDie),
+  );
+
+  it.live("keeps the worktree when the run left an uncommitted change in it", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { worktreePath, own } = yield* doneWhileReviewerWorks(world);
+        const notes = path.join(worktreePath, "notes.txt");
+        yield* fileSystem.writeFileString(notes, "not committed\n");
+
+        assert.strictEqual(yield* world.endRun(own, "completed"), "completed");
+        assert.deepStrictEqual(world.worktreeRemovals, []);
+        assert.strictEqual(yield* fileSystem.readFileString(notes), "not committed\n");
+      }),
+    ).pipe(Effect.orDie),
+  );
+
+  it.live("removes nothing when a run ends on a thread of a blocked delivery", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { deliveryId, threadId: author, reviewer, worktreePath } = yield* openSingle(world);
+        // Its worktree is clean and its head on origin: only the status keeps it.
+        const wakeRun = yield* wakeThread(
+          author,
+          yield* linkOf(author, fakePullRequest.number),
+          "checks-failed",
+        );
+        assert.strictEqual(yield* runReached(wakeRun, ["starting", ...ended]), "starting");
+        yield* drainOrchestration;
+        yield* world.endRun(wakeRun, "failed");
+        const blocked = yield* harnessStateOf(deliveryId);
+        assert.strictEqual(blocked.status, "blocked");
+
+        const own = yield* world.ownerTurn(reviewer, "Why did the checks fail?");
+        assert.strictEqual(yield* world.endRun(own, "completed"), "completed");
+        assert.deepStrictEqual(world.worktreeRemovals, []);
+        assert.isTrue(yield* world.exists(worktreePath));
+        assert.deepStrictEqual(yield* harnessStateOf(deliveryId), blocked);
       }),
     ).pipe(Effect.orDie),
   );

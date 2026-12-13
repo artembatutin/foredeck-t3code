@@ -280,7 +280,12 @@ import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { useFactoryPaletteActions } from "../fd/factory";
 import { useAgentReviewPaletteActions } from "../fd/pull-request-review";
-import { settingsNavigationFor, workPaletteActions } from "../fd/work-management";
+import {
+  newWorkItemSearch,
+  settingsNavigationFor,
+  useWorkPaletteItems,
+  workPaletteActions,
+} from "../fd/work-management";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/UseInAnotherAppDialog";
@@ -599,6 +604,11 @@ function OpenCommandPaletteDialog(props: {
   });
   const currentView = viewStack.at(-1)?.view ?? null;
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
+  const workItemGroup = useWorkPaletteItems(
+    deferredQuery,
+    currentView === null && !isActionsOnly,
+    messages,
+  );
   const [browseGeneration, setBrowseGeneration] = useState(0);
   const [browseNavigation] = useState(createBrowseNavigationCoordinator);
   const [addProjectEnvironmentId, setAddProjectEnvironmentId] = useState<EnvironmentId | null>(
@@ -1839,7 +1849,7 @@ function OpenCommandPaletteDialog(props: {
         await navigate({ to: "/work" });
       },
       newWorkItem: async () => {
-        await navigate({ to: "/work", search: { new: true } });
+        await navigate({ to: "/work", search: newWorkItemSearch(router.latestLocation) });
       },
     }),
   );
@@ -2073,6 +2083,8 @@ function OpenCommandPaletteDialog(props: {
     );
     return { ...group, items: group.items.map((item) => jumpItems.get(item.value) ?? item) };
   });
+  // Work matches on the server, so its items join after the palette's own ranking.
+  if (workItemGroup !== null) filteredGroups.push(workItemGroup);
 
   function captureProjectViewClose(): () => void {
     const palette = useCommandPaletteStore.getState();

@@ -50,6 +50,7 @@ describe("Factory entry", () => {
       "integrate",
       "pr",
       "follow_through",
+      "refresh",
     ]);
     expect(FactoryStageKind.literals).toEqual(["agent", "command", "gate", "integrate", "pr"]);
   });
@@ -132,6 +133,7 @@ describe("FactoryProjectSettings", () => {
       limits: {
         maxFixRounds: 2,
         maxReviewRounds: 2,
+        maxFollowThroughRounds: 3,
         verifyTimeoutMinutes: 30,
         maxActiveDeliveries: null,
       },
@@ -145,6 +147,7 @@ describe("FactoryProjectSettings", () => {
         reviewers: [],
         merge: "owner",
       },
+      intake: "owner",
     });
   });
 
@@ -178,6 +181,7 @@ describe("FactoryProjectSettings", () => {
     expect(settings.limits).toEqual({
       maxFixRounds: 2,
       maxReviewRounds: 4,
+      maxFollowThroughRounds: 3,
       verifyTimeoutMinutes: 30,
       maxActiveDeliveries: 3,
     });

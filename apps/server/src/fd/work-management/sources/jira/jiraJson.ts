@@ -7,6 +7,7 @@ import {
   type WorkPriority,
   type WorkSourceId,
   type WorkTimeLog,
+  type WorkTimeTotals,
   type WorkTimeTracking,
   type WorkTransition,
   type WorkVersion,
@@ -80,7 +81,11 @@ export const IssueFieldsJson = Schema.Struct({
       Schema.Struct({ accountId: Schema.String, displayName: Schema.optional(Schema.String) }),
     ),
   ),
-  priority: Schema.optional(Schema.NullOr(Schema.Struct({ name: Schema.optional(Schema.String) }))),
+  priority: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({ id: Schema.optional(Schema.String), name: Schema.optional(Schema.String) }),
+    ),
+  ),
   issuetype: Schema.optional(
     Schema.NullOr(
       Schema.Struct({ id: Schema.optional(Schema.String), name: Schema.optional(Schema.String) }),
@@ -207,7 +212,13 @@ export const TransitionsResponse = Schema.fromJsonString(
 );
 export const UsersResponse = Schema.fromJsonString(
   Schema.Array(
-    Schema.Struct({ accountId: Schema.String, displayName: Schema.optional(Schema.String) }),
+    Schema.Struct({
+      accountId: Schema.String,
+      displayName: Schema.optional(Schema.String),
+      /** Hidden unless the account's privacy settings show it. */
+      emailAddress: Schema.optional(Schema.String),
+      avatarUrls: Schema.optional(Schema.Struct({ "24x24": Schema.optional(Schema.String) })),
+    }),
   ),
 );
 export const CreatedResponse = Schema.fromJsonString(
@@ -265,10 +276,8 @@ const VersionJson = Schema.Struct({
 /** `GET /project/{key}/versions`: every version of the project, in its own order. */
 export const VersionsResponse = Schema.fromJsonString(Schema.Array(VersionJson));
 export const VersionResponse = Schema.fromJsonString(VersionJson);
-/** `GET /version/{id}/unresolvedIssueCount`: the version's issues, and those still unresolved. */
-export const VersionCountsResponse = Schema.fromJsonString(
-  Schema.Struct({ issuesCount: Schema.Number, issuesUnresolvedCount: Schema.Number }),
-);
+/** `POST /search/approximate-count`: how many issues a search matches. */
+export const IssueCountResponse = Schema.fromJsonString(Schema.Struct({ count: Schema.Number }));
 
 export const toVersion = (version: typeof VersionJson.Type): WorkVersion => ({
   id: version.id,
@@ -313,13 +322,44 @@ export const SEARCH_FIELDS = [
   "issuelinks",
 ] as const;
 
+// Jira's default names and the common Bugzilla-style ones a scheme takes them from.
 const PRIORITY_BY_NAME: Readonly<Record<string, WorkPriority>> = {
+  blocker: "high",
+  critical: "high",
   highest: "high",
   high: "high",
+  major: "high",
   medium: "medium",
+  normal: "medium",
   low: "low",
+  minor: "low",
   lowest: "low",
+  trivial: "low",
 };
+
+/**
+ * The Work level a Jira priority reads as: by its name, else by its third of the scheme it sits
+ * in. A name Work does not know, read without its scheme, reads as medium, never as none.
+ */
+export const jiraPriorityLevel = (
+  name: string,
+  place?: { readonly index: number; readonly count: number },
+): WorkPriority => {
+  const named = PRIORITY_BY_NAME[name.trim().toLowerCase()];
+  if (named !== undefined) return named;
+  if (place === undefined || place.count < 2) return "medium";
+  const third = Math.min(2, Math.floor((place.index * 3) / place.count));
+  return third === 0 ? "high" : third === 1 ? "medium" : "low";
+};
+
+/** `GET /priority/search?projectId=`: the priorities of the project's scheme, in its order. */
+export const PrioritySearchResponse = Schema.fromJsonString(
+  Schema.Struct({
+    values: Schema.optional(
+      Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
+    ),
+  }),
+);
 
 export const PRIORITY_NAMES: Readonly<Record<WorkPriority, string>> = {
   high: "High",
@@ -393,7 +433,15 @@ export const toSummary = (
           },
         }),
     blocked: blockers.length > 0,
-    priority: PRIORITY_BY_NAME[(fields.priority?.name ?? "").toLowerCase()] ?? null,
+    priority: fields.priority?.name === undefined ? null : jiraPriorityLevel(fields.priority.name),
+    ...(fields.priority?.name === undefined
+      ? {}
+      : {
+          nativePriority: {
+            id: fields.priority.id ?? fields.priority.name,
+            name: fields.priority.name,
+          },
+        }),
     labels: (fields.labels ?? []).slice(0, 32),
     fixVersions: (fields.fixVersions ?? [])
       .flatMap((version) => (version.name === undefined ? [] : [version.name]))
@@ -434,6 +482,7 @@ export const toTransition = (transition: TransitionJson): WorkTransition => {
     to: statusOf(transition.to, undefined),
     toName: transition.to?.name ?? transition.name,
     requiresFields: required.length > 0,
+    ...(required.length === 1 && required[0]![0] === "comment" ? { needsComment: true } : {}),
   };
 };
 
@@ -490,6 +539,18 @@ export const toCommentsPage = (
 const seconds = (value: number | undefined): number | null =>
   value === undefined || !Number.isFinite(value) ? null : Math.max(0, Math.round(value));
 
+/** An issue's three time totals; all null for an issue that reads no time tracking. */
+export const toTimeTotals = (
+  tracking: typeof TimeTrackingJson.Type | null | undefined,
+): WorkTimeTotals => ({
+  originalEstimate: tracking?.originalEstimate ?? null,
+  originalEstimateSeconds: seconds(tracking?.originalEstimateSeconds),
+  timeSpent: tracking?.timeSpent ?? null,
+  timeSpentSeconds: seconds(tracking?.timeSpentSeconds),
+  remaining: tracking?.remainingEstimate ?? null,
+  remainingSeconds: seconds(tracking?.remainingEstimateSeconds),
+});
+
 /**
  * An issue's time: its three totals and the latest of `page`'s logs, newest first. `me` is the
  * account the source signs in as, whose logs are its own to delete.
@@ -523,12 +584,7 @@ export const toTimeTracking = (
     .slice(0, WORK_TIME_LOGS_MAX)
     .map(({ at: _at, ...log }) => log);
   return {
-    originalEstimate: tracking.originalEstimate ?? null,
-    originalEstimateSeconds: seconds(tracking.originalEstimateSeconds),
-    timeSpent: tracking.timeSpent ?? null,
-    timeSpentSeconds: seconds(tracking.timeSpentSeconds),
-    remaining: tracking.remainingEstimate ?? null,
-    remainingSeconds: seconds(tracking.remainingEstimateSeconds),
+    ...toTimeTotals(tracking),
     logs,
     logsTruncated: (page.total ?? page.worklogs.length) > logs.length,
   };

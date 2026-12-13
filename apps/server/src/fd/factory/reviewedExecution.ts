@@ -244,6 +244,7 @@ export const reviewedRoleOf = (effect: FactoryEffect): FactoryRole | undefined =
       return effect.role;
     case "send_fix_commit_turn":
     case "send_repair_turn":
+    case "send_conflict_turn":
       return "author";
     case "send_plan_retry_turn":
     case "send_replan_turn":

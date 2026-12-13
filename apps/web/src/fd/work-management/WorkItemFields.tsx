@@ -1,5 +1,7 @@
 import {
   beginWorkRelationshipDraft,
+  workItemPriority,
+  type WorkShownPriority,
   type WorkRelationshipDraft,
   type WorkRelationshipField,
   workRelationshipPatch,
@@ -10,9 +12,12 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type {
   WorkItemDetail,
   WorkItemField,
+  WorkItemId,
   WorkItemPatch,
   WorkPerson,
   WorkPriority,
+  WorkPriorityOption,
+  WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { type ReactNode, useEffect, useState } from "react";
@@ -27,22 +32,56 @@ import {
   MenuRadioItemIndicator,
   MenuTrigger,
 } from "../../components/ui/menu";
-import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { useEnvironmentQuery } from "../../state/query";
+import { consumeEditEscape, useEditOpener } from "./editEscape";
+import { WorkPriorityMark } from "./shared";
 import { workEnvironment } from "./state";
+import { type WorkPickerRow, WorkSearchPicker } from "./WorkSearchPicker";
 
 /** The one wording of each priority, shared by the menu, its button, the read-only badge and rows. */
-export const PRIORITY_LABELS: Record<WorkPriority | "none", string | Msg> = {
+const PRIORITY_LABELS: Record<WorkPriority | "none", string | Msg> = {
   high: msg({ context: "work item priority" })`High`,
   medium: msg({ context: "work item priority" })`Medium`,
   low: msg({ context: "work item priority" })`Low`,
   none: msg("No priority"),
 };
 
+/** A priority's name as it shows: the tracker's own, else Work's wording of its level. */
+export const workPriorityLabel = (
+  priority: WorkShownPriority,
+  messages: (label: string | Msg) => string,
+): string => priority.name ?? messages(PRIORITY_LABELS[priority.level ?? "none"]);
+
 const PRIORITIES = (["high", "medium", "low", "none"] as const).map((value) => ({
   value,
   label: PRIORITY_LABELS[value],
 }));
+
+/**
+ * The picker's choices: the source's own priorities in its scheme's order where it has one, each
+ * written by its id, else Work's levels. No priority comes last either way.
+ */
+export const workPriorityChoices = (
+  scheme: ReadonlyArray<WorkPriorityOption> | null | undefined,
+): ReadonlyArray<{
+  readonly value: string;
+  readonly priority: WorkShownPriority;
+  readonly patch: Pick<FieldPatch, "priority" | "nativePriority">;
+}> =>
+  scheme && scheme.length > 0
+    ? [
+        ...scheme.map((option) => ({
+          value: option.id,
+          priority: { level: option.level, name: option.name },
+          patch: { nativePriority: option.id },
+        })),
+        { value: "none", priority: { level: null }, patch: { nativePriority: null } },
+      ]
+    : PRIORITIES.map((entry) => ({
+        value: entry.value,
+        priority: { level: entry.value === "none" ? null : entry.value },
+        patch: { priority: entry.value === "none" ? null : entry.value },
+      }));
 
 type FieldPatch = Omit<WorkItemPatch, "ref">;
 
@@ -53,15 +92,27 @@ export function WorkItemFieldControls({
   can,
   update,
   assigneeSuggestions = [],
+  priorities,
 }: {
   environmentId: EnvironmentId;
   item: WorkItemDetail;
   can: (field: WorkItemField) => boolean;
   update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
   assigneeSuggestions?: ReadonlyArray<WorkPerson> | undefined;
+  /** The source's own priorities, highest first; absent where it uses Work's levels. */
+  priorities?: ReadonlyArray<WorkPriorityOption> | null | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const choices = workPriorityChoices(priorities);
+  const current = workItemPriority(item);
+  const currentLabel = workPriorityLabel(current, messages);
+  const currentValue =
+    choices.find((choice) =>
+      "nativePriority" in choice.patch
+        ? (choice.patch.nativePriority ?? null) === (item.nativePriority?.id ?? null)
+        : (choice.patch.priority ?? null) === item.priority,
+    )?.value ?? "none";
   return (
     <>
       {can("priority") ? (
@@ -71,25 +122,29 @@ export function WorkItemFieldControls({
               <Button
                 size="sm"
                 variant="outline"
-                aria-label={gt`Priority: ${{ priority: messages(PRIORITY_LABELS[item.priority ?? "none"]) }}`}
+                aria-label={gt`Priority: ${{ priority: currentLabel }}`}
               />
             }
           >
-            {messages(PRIORITY_LABELS[item.priority ?? "none"])}
+            <WorkPriorityMark priority={current} scheme={priorities} />
+            {currentLabel}
           </MenuTrigger>
           <MenuPopup align="start">
             <MenuRadioGroup
-              value={item.priority ?? "none"}
+              value={currentValue}
               onValueChange={(value) => {
-                const next = PRIORITIES.find((entry) => entry.value === value)?.value;
-                if (next === undefined || next === (item.priority ?? "none")) return;
-                void update({ priority: next === "none" ? null : next });
+                const next = choices.find((choice) => choice.value === value);
+                if (next === undefined || next.value === currentValue) return;
+                void update(next.patch);
               }}
             >
-              {PRIORITIES.map((entry) => (
-                <MenuRadioItem key={entry.value} value={entry.value}>
+              {choices.map((choice) => (
+                <MenuRadioItem key={choice.value} value={choice.value}>
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate">{messages(entry.label)}</span>
+                    <WorkPriorityMark priority={choice.priority} scheme={priorities} />
+                    <span className="min-w-0 flex-1 truncate">
+                      {workPriorityLabel(choice.priority, messages)}
+                    </span>
                     <MenuRadioItemIndicator />
                   </span>
                 </MenuRadioItem>
@@ -122,6 +177,66 @@ function AssigneePicker({
   suggestions: ReadonlyArray<WorkPerson>;
 }) {
   const gt = useGT();
+  return (
+    <WorkPersonPicker
+      environmentId={environmentId}
+      sourceId={item.ref.sourceId}
+      itemId={item.ref.itemId}
+      searchable={item.capabilities.people}
+      suggestions={suggestions}
+      label={item.assignee?.label ?? gt`Unassigned`}
+      chosen={item.assignee}
+      onChoose={(person) => void update({ assignee: person?.id ?? null })}
+      unassign={item.assignee !== null}
+    />
+  );
+}
+
+/** A choice listed above the people, such as Me or Unassigned. */
+export interface WorkPersonChoice {
+  readonly key: string;
+  readonly label: string;
+  /** The field's value now: listed first, with a check. */
+  readonly chosen?: boolean | undefined;
+  readonly onSelect: () => void;
+}
+
+type PersonRow = WorkPickerRow &
+  (
+    | { readonly pick: "person"; readonly person: WorkPerson }
+    | { readonly pick: "choice"; readonly choice: WorkPersonChoice }
+    | { readonly pick: "keep" | "unassign" }
+  );
+
+/**
+ * The person search of an assignee control: a source's people where it can search them, the
+ * suggested names elsewhere, where a typed name is offered as its own row. `chosen` is listed
+ * first; `unassign` adds an Unassign row that chooses null.
+ */
+export function WorkPersonPicker({
+  environmentId,
+  sourceId,
+  itemId,
+  searchable,
+  suggestions = [],
+  label,
+  chosen = null,
+  choices = [],
+  unassign = false,
+  onChoose,
+}: {
+  environmentId: EnvironmentId;
+  sourceId: WorkSourceId;
+  itemId?: WorkItemId | undefined;
+  searchable: boolean;
+  suggestions?: ReadonlyArray<WorkPerson> | undefined;
+  label: string;
+  chosen?: WorkPerson | null | undefined;
+  choices?: ReadonlyArray<WorkPersonChoice> | undefined;
+  unassign?: boolean | undefined;
+  onChoose: (person: WorkPerson | null) => void;
+}) {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -132,92 +247,89 @@ function AssigneePicker({
   }, [search]);
   // People are only asked for while the picker is open, once per settled search.
   const people = useEnvironmentQuery(
-    open && item.capabilities.people
+    open && searchable
       ? workEnvironment.people({
           environmentId,
-          input: { sourceId: item.ref.sourceId, query: debounced, itemId: item.ref.itemId },
+          input: {
+            sourceId,
+            query: debounced,
+            ...(itemId === undefined ? {} : { itemId }),
+          },
         })
       : null,
   );
-  const choose = (assignee: string | null) => {
+  const close = () => {
     setOpen(false);
     setSearch("");
-    void update({ assignee });
   };
   const freeText = search.trim();
   const needle = freeText.toLowerCase();
-  const matches = suggestions.filter((person) => person.label.toLowerCase().includes(needle));
-  const offerFreeText = freeText.length > 0 && !matches.some((person) => person.label === freeText);
+  const found: ReadonlyArray<WorkPerson> = searchable
+    ? (people.data?.people ?? []).map((person) => ({ id: person.id, label: person.label }))
+    : suggestions.filter((person) => person.label.toLowerCase().includes(needle));
+  const offerFreeText =
+    !searchable &&
+    freeText.length > 0 &&
+    chosen?.label !== freeText &&
+    !found.some((person) => person.label === freeText);
+  const rows: Array<PersonRow> = [
+    ...(chosen !== null && chosen.label.toLowerCase().includes(needle)
+      ? [{ key: `chosen:${chosen.id}`, label: chosen.label, chosen: true, pick: "keep" as const }]
+      : []),
+    ...choices
+      .filter((choice) => choice.label.toLowerCase().includes(needle))
+      .map((choice) => ({
+        key: `choice:${choice.key}`,
+        label: choice.label,
+        chosen: choice.chosen,
+        pick: "choice" as const,
+        choice,
+      })),
+    ...found
+      .filter((person) => person.id !== chosen?.id)
+      .map((person) => ({ key: person.id, label: person.label, pick: "person" as const, person })),
+    // Only with no text typed, so Enter on a search that found no one never unassigns.
+    ...(unassign && freeText.length === 0
+      ? [{ key: "\u0000unassign", label: gt`Unassign`, pick: "unassign" as const }]
+      : []),
+    ...(offerFreeText
+      ? [
+          {
+            key: "\u0000create",
+            label: gt`Assign to ${{ person: freeText }}`,
+            create: true,
+            pick: "person" as const,
+            person: { id: freeText, label: freeText },
+          },
+        ]
+      : []),
+  ];
+  const pick = (row: PersonRow) => {
+    close();
+    if (row.pick === "person") onChoose(row.person);
+    else if (row.pick === "choice") row.choice.onSelect();
+    else if (row.pick === "unassign") onChoose(null);
+  };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button size="sm" variant="outline" />}>
-        {item.assignee?.label ?? gt`Unassigned`}
-      </PopoverTrigger>
-      <PopoverPopup width="sm" align="start" padding="compact">
-        <div className="space-y-2">
-          <Input
-            aria-label={gt`Find a person`}
-            placeholder={item.capabilities.people ? gt`Find a person` : gt`Assignee`}
-            value={search}
-            size="sm"
-            autoFocus
-            onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !item.capabilities.people && freeText.length > 0) {
-                choose(freeText);
-              }
-            }}
-          />
-          <div className="max-h-56 overflow-y-auto">
-            {item.capabilities.people ? (
-              (people.data?.people ?? []).map((person) => (
-                <PersonRow
-                  key={person.id}
-                  label={person.label}
-                  onSelect={() => choose(person.id)}
-                />
-              ))
-            ) : (
-              <>
-                {matches.map((person) => (
-                  <PersonRow
-                    key={person.id}
-                    label={person.label}
-                    onSelect={() => choose(person.id)}
-                  />
-                ))}
-                {offerFreeText ? (
-                  <PersonRow
-                    label={gt`Assign to ${{ person: freeText }}`}
-                    onSelect={() => choose(freeText)}
-                  />
-                ) : null}
-              </>
-            )}
-            {item.capabilities.people && people.error ? (
-              <p className="px-2 text-destructive text-xs">{people.error}</p>
-            ) : null}
-          </div>
-          {item.assignee !== null ? (
-            <Button size="sm" variant="outline" onClick={() => choose(null)}>
-              <T>Unassign</T>
-            </Button>
-          ) : null}
-        </div>
-      </PopoverPopup>
-    </Popover>
-  );
-}
-
-function PersonRow({ label, onSelect }: { label: string; onSelect: () => void }) {
-  return (
-    <button
-      type="button"
-      className="min-h-6 w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-      onClick={onSelect}
-    >
-      {label}
-    </button>
+    <WorkSearchPicker
+      trigger={<Button size="sm" variant="outline" />}
+      triggerLabel={gt`Assignee: ${{ person: label }}`}
+      triggerContent={label}
+      open={open}
+      onOpenChange={(next) => (next ? setOpen(true) : close())}
+      rows={rows}
+      query={search}
+      onQueryChange={setSearch}
+      onPick={pick}
+      inputLabel={gt`Find a person`}
+      placeholder={searchable ? gt`Find a person` : gt`Assignee`}
+      empty={gt`No person matches.`}
+      status={
+        searchable && people.error ? (
+          <p className="text-destructive text-xs">{people.error}</p>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -242,6 +354,7 @@ export function WorkRelationshipEditor({
   const [draft, setDraft] = useState<WorkRelationshipDraft | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const { attach: attachOpener, returnFocus: returnToOpener } = useEditOpener();
   const label =
     field === "parent"
       ? gt({ context: "parent work item field" })`Parent`
@@ -275,6 +388,7 @@ export function WorkRelationshipEditor({
           <span className="min-w-0 break-words font-mono text-xs">{current}</span>
         )}
         <Button
+          ref={attachOpener}
           size="xs"
           variant="ghost-muted"
           onClick={() => setDraft(beginWorkRelationshipDraft(item, field))}
@@ -297,13 +411,16 @@ export function WorkRelationshipEditor({
           onChange={(event) => setDraft({ ...draft, value: event.target.value })}
           onKeyDown={(event) => {
             if (event.key === "Enter") void save();
-            if (event.key === "Escape") close();
+            if (consumeEditEscape(event)) {
+              returnToOpener();
+              close();
+            }
           }}
         />
         <Button size="xs" disabled={conflict} onClick={() => void save()}>
           <T context="verb">Save</T>
         </Button>
-        <Button size="xs" variant="ghost" onClick={close}>
+        <Button size="xs" variant="outline" onClick={close}>
           <T>Cancel</T>
         </Button>
       </div>

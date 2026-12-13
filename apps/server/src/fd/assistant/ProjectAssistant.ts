@@ -39,6 +39,7 @@ import * as Projects from "../../project/ProjectService.ts";
 import * as Git from "../../vcs/GitVcsDriver.ts";
 import * as FactoryExecutor from "./FactoryExecutor.ts";
 import * as HandoffAdmission from "./HandoffAdmission.ts";
+import * as HandoffBackend from "./handoffBackend.ts";
 import * as HandoffMigrations from "./handoffMigrations.ts";
 import * as Looper from "./Looper.ts";
 import * as OwnerReview from "./ownerReview.ts";
@@ -70,7 +71,8 @@ export class ProjectAssistant extends Context.Service<
       expectedRevision?: number;
       /**
        * The assistant thread saving it. It cannot authorize an idea in the run whose capture
-       * withdrew the authorization: the owner reviews the item first.
+       * withdrew the authorization: the owner reviews the item first. A scheduled task's run there
+       * is the rater's: what it creates is the rater's proposal, and it never authorizes.
        */
       managerThreadId?: ThreadId;
     }) => Effect.Effect<Portfolio.ProjectBrief, AssistantError>;
@@ -181,6 +183,7 @@ const make = Effect.gen(function* () {
   const looper = yield* Looper.Looper;
   const admission = yield* HandoffAdmission.HandoffAdmission;
   const factoryExecutor = yield* FactoryExecutor.make;
+  const factoryPort = yield* HandoffBackend.HandoffFactory;
   const mutex = yield* Semaphore.make(1);
   const readDispatches = SqlSchema.findAll({
     Request: Schema.Void,
@@ -216,6 +219,46 @@ const make = Effect.gen(function* () {
     if (!caller || exceededDispatchModeLimit(caller, record))
       return yield* failure("The assistant's current permissions do not cover this assignment.");
     return record;
+  });
+  /**
+   * Whom a manager thread's turn speaks for. A turn a scheduled task's prompt started is the
+   * rater's; the running turn decides, so an owner's message queued behind it changes nothing.
+   */
+  const actorOf = Effect.fn("ProjectAssistant.actorOf")(function* (
+    managerThreadId: ThreadId | undefined,
+  ) {
+    const owner: Portfolio.BriefActor = { kind: "owner" };
+    if (managerThreadId === undefined) return owner;
+    const { runs } = yield* threads.getThreadRecords(managerThreadId, ["runs"]);
+    const run =
+      runs.find(({ status }) => status === "running") ??
+      runs.toSorted((a, b) => b.ordinal - a.ordinal)[0];
+    if (run === undefined) return owner;
+    const { messages } = yield* threads.getThreadRecords(managerThreadId, ["messages"], {
+      messageIds: [run.userMessageId],
+    });
+    const scheduledTaskId = messages.find(({ id }) => id === run.userMessageId)?.scheduledTaskId;
+    return scheduledTaskId === undefined
+      ? owner
+      : ({ kind: "rater", scheduledTaskId } satisfies Portfolio.BriefActor);
+  });
+  /**
+   * Authorizes the rater's unauthorized brief when the project's intake is automatic and its caps
+   * allow, or refuses with why the owner must. A brief without an agreed goal and criteria is left
+   * to the check that refuses it.
+   */
+  const intake = Effect.fn("ProjectAssistant.intake")(function* (brief: Portfolio.ProjectBrief) {
+    if (!brief.goal.trim() || brief.acceptanceCriteria.length === 0) return brief;
+    const project = yield* factoryPort.intake(brief.projectId);
+    const decision = Portfolio.intakeDecision(brief, project);
+    if (!decision.authorize) return yield* failure(decision.reason);
+    return yield* store.reviseBrief({
+      projectId: brief.projectId,
+      ideaId: brief.ideaId ?? "legacy",
+      patch: { executionAuthorized: true },
+      reason: "Automatic intake: the rater proposed it, and the project's caps allow it.",
+      actor: { kind: "intake" },
+    });
   });
   const currentBrief = Effect.fn(function* (id: ProjectId, ideaId = "legacy") {
     const brief = yield* store.getBrief(id, ideaId);
@@ -718,6 +761,7 @@ const make = Effect.gen(function* () {
               authorized: brief.executionAuthorized,
               priority: brief.priority?.rank ?? null,
               priorityReason: brief.priority?.reason ?? "",
+              ...Portfolio.provenanceOf(brief),
               ...capture,
             })),
           ),
@@ -741,6 +785,7 @@ const make = Effect.gen(function* () {
               threadId:
                 record && !record.looper && item.executor !== "factory" ? record.threadId : null,
               runId: record?.runId ?? null,
+              ...(record === undefined ? {} : Portfolio.provenanceOf(record.brief)),
               evidence: item.evidence,
               notice: item.progress.at(-1)?.text ?? "",
               executor: item.executor,
@@ -875,6 +920,11 @@ const make = Effect.gen(function* () {
           if (Option.isNone(project) || project.value.deletedAt !== null)
             return yield* failure("Choose a registered project before saving an idea.");
           const { managerThreadId, ...revision } = input;
+          const actor = yield* actorOf(managerThreadId);
+          if (actor.kind === "rater" && input.patch.executionAuthorized === true)
+            return yield* failure(
+              "A scheduled task's run cannot authorize execution. Save the brief unauthorized; assistant_assign with the factory executor authorizes it when the project's intake is automatic, and otherwise the owner does.",
+            );
           if (managerThreadId !== undefined && input.patch.executionAuthorized === true) {
             const run = yield* WorkCapture.activeRunOf(threads, managerThreadId);
             const held =
@@ -889,7 +939,7 @@ const make = Effect.gen(function* () {
                 "This turn's Work capture changed the idea's Work item and withdrew its execution authorization. Ask the owner to review the item in Work, and save their authorization only after they reply.",
               );
           }
-          return yield* store.reviseBrief(revision);
+          return yield* store.reviseBrief({ ...revision, actor });
         }),
       ),
     ),
@@ -925,7 +975,13 @@ const make = Effect.gen(function* () {
                   })
                 )
                   return yield* new HandoffAdmission.HandoffReviewRequired();
-                const brief = yield* currentBrief(input.projectId, input.ideaId);
+                const saved = yield* currentBrief(input.projectId, input.ideaId);
+                const brief =
+                  executor === "factory" &&
+                  !saved.executionAuthorized &&
+                  saved.proposedBy !== undefined
+                    ? yield* intake(saved)
+                    : saved;
                 if (
                   !brief.executionAuthorized ||
                   !brief.goal.trim() ||

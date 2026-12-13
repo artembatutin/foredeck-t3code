@@ -21,90 +21,109 @@ import {
   workBoardColumnOf,
   workBoardLayout,
   workBoardReachable,
+  workBoardStatusColumn,
+  workBoardUnreachable,
   type WorkBoardColumn,
   type WorkBoardMoveOutcome,
   type WorkBoardPendingMove,
+  workColumnStatus,
   workItemKeyLabel,
+  workItemStatus,
+  workMoveWantsComment,
+  type WorkStatusMark as WorkStatusMarkKind,
+  workStatusMark,
   workStatusInput,
   workStatusUndo,
   type WorkUndo,
   workUndoMessage,
+  type WorkRowMetaPart,
   workWriteOutcome,
   type WorkWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   type WorkItemSummary,
+  type WorkPriorityOption,
   type WorkSource,
   type WorkTransition,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
+import { ArrowRightLeftIcon } from "lucide-react";
+import { FdDisclosureChevron } from "../list-rows";
 import {
-  ArrowRightLeftIcon,
-  ChevronRightIcon,
-  GripVerticalIcon,
-  SignalHighIcon,
-  SignalLowIcon,
-  SignalMediumIcon,
-} from "lucide-react";
-import {
+  type KeyboardEvent,
   type KeyboardEventHandler,
   type PointerEventHandler,
   type ReactNode,
   type RefObject,
+  useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogPanel,
   DialogPopup,
   DialogTitle,
 } from "../../components/ui/dialog";
-import {
-  Menu,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuTrigger,
-} from "../../components/ui/menu";
+import { Menu, MenuPopup, MenuTrigger } from "../../components/ui/menu";
+import { Textarea } from "../../components/ui/textarea";
 import { cn, randomUUID } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
-import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusDot } from "./shared";
+import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusMark } from "./shared";
 import { workCommands, workEnvironment } from "./state";
+import { withStatusVersionCounts } from "./versionCounts";
 import { useWorkToasts } from "./useWorkToasts";
-import { PRIORITY_LABELS } from "./WorkItemFields";
+import {
+  WorkMoveMenuItems,
+  type WorkMoveRows,
+  type WorkMoveTargets,
+  workMoveRows,
+  workMoveTargets,
+} from "./WorkMoveMenu";
 import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
+import { WorkRowMeta } from "./WorkRowMeta";
+import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
 
 export interface WorkBoardEntry {
   readonly source: WorkSource;
   readonly item: WorkItemSummary;
 }
 
-const PRIORITY_GLYPHS = {
-  high: SignalHighIcon,
-  medium: SignalMediumIcon,
-  low: SignalLowIcon,
-} as const;
+const NO_COLUMNS: ReadonlySet<string> = new Set();
+const NO_META: ReadonlyArray<WorkRowMetaPart> = [];
 
 /** How many statuses a refused move offers to go to instead. */
 const REACHABLE_OFFERED = 4;
+
+/** The longest a toast waits for the board's scroll to a card to report its end. */
+const REVEAL_SCROLL_LIMIT_MS = 10_000;
 
 /** The one-time mark on a card the board brought into view. */
 const REVEAL_KEYFRAMES = [
   { boxShadow: "0 0 0 2px var(--ring)" },
   { boxShadow: "0 0 0 2px transparent" },
 ];
+
+/** How far to scroll so a span is whole within the shown one, its start first when it cannot fit. */
+const workRevealDelta = (
+  span: { readonly start: number; readonly end: number },
+  shown: { readonly start: number; readonly end: number },
+): number => {
+  if (span.start < shown.start) return span.start - shown.start;
+  if (span.end > shown.end) return Math.min(span.end - shown.end, span.start - shown.start);
+  return 0;
+};
 
 /** Pointer drops land on the column under the pointer; keyboard drops on the column reached. */
 const boardCollision: CollisionDetection = (args) => {
@@ -135,32 +154,85 @@ const columnCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
 };
 
 /**
- * The Work board: one column per workflow status, a card per item. A card moves by dragging, from
- * the keyboard or through its Move to menu, all the same move: the status write the panel makes,
- * with its Undo. A column the card's source does not have refuses it.
+ * Where a key takes focus from the card at `index` of `column`, given each column's card count
+ * (a folded column counts none): null leaves it where it is.
+ */
+export function workBoardKeyStep(
+  key: string,
+  counts: ReadonlyArray<number>,
+  column: number,
+  index: number,
+): { readonly column: number; readonly index: number } | null {
+  const count = counts[column] ?? 0;
+  const within = (next: number) =>
+    next === index || next < 0 || next >= count ? null : { column, index: next };
+  switch (key) {
+    case "ArrowUp":
+      return within(index - 1);
+    case "ArrowDown":
+      return within(index + 1);
+    case "Home":
+      return within(0);
+    case "End":
+      return within(count - 1);
+    case "ArrowLeft":
+    case "ArrowRight": {
+      const step = key === "ArrowRight" ? 1 : -1;
+      for (let next = column + step; next >= 0 && next < counts.length; next += step) {
+        const cards = counts[next] ?? 0;
+        if (cards > 0) return { column: next, index: Math.min(index, cards - 1) };
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * The Work board: one column per shown workflow status, a card per item. A card moves by dragging,
+ * from the keyboard or through its Move to menu, all the same move: the status write the panel
+ * makes, with its Undo. A column the card's source does not have refuses it. Move to also offers
+ * the statuses the board does not show as columns.
  */
 export function WorkBoard<Entry extends WorkBoardEntry>({
   environmentId,
   columns,
   entries,
   canMove,
+  compact = false,
   openColumns,
   onToggleColumn,
+  matchKey,
   counts,
   isSelected,
   onSelect,
+  metaOf,
   renderSignal,
   onStale,
   toastAnchor,
+  revealCard,
+  prioritySchemeOf,
 }: {
   environmentId: EnvironmentId;
+  /** Every status's column, those not `shown` included, which only Move to offers. */
   columns: ReadonlyArray<WorkBoardColumn>;
   entries: ReadonlyArray<Entry>;
   /** Whether this connection may write Work; without it the board only shows. */
   canMove: boolean;
+  /**
+   * An item is open beside the board: columns narrow to a card's readable width, and the open item
+   * follows the card the arrow keys reach.
+   */
+  compact?: boolean;
   /** Keys of the done and cancelled columns the owner unfolded. */
   openColumns: ReadonlySet<string>;
   onToggleColumn: (column: WorkBoardColumn) => void;
+  /**
+   * Names the search or filters on, if any: while one is, a closed column holding a match shows
+   * unfolded, and a new one unfolds them again.
+   */
+  matchKey?: string | undefined;
   counts: {
     /** More open items exist than are loaded, so open counts are of those loaded so far. */
     readonly openMore: boolean;
@@ -170,10 +242,19 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   };
   isSelected: (item: WorkItemSummary) => boolean;
   onSelect: (item: WorkItemSummary) => void;
+  /** The item's list row meta: its place or blockers, priority, then labels. */
+  metaOf?: (entry: Entry) => ReadonlyArray<WorkRowMetaPart>;
   /** The waiting mark the item's list row shows. */
   renderSignal: (entry: Entry) => ReactNode;
+  /** The item's source's own priorities, which place a name Work does not know. */
+  prioritySchemeOf?:
+    | ((item: WorkItemSummary) => ReadonlyArray<WorkPriorityOption> | null)
+    | undefined;
   onStale: () => void;
+  /** Spans the open item panel's width, so the board keeps what it reveals clear of the panel. */
   toastAnchor: RefObject<HTMLElement | null>;
+  /** A card to bring into view once it is on the board, as an item just created. */
+  revealCard?: string | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -193,6 +274,17 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     readonly candidates: ReadonlyArray<WorkTransition>;
     readonly undo?: WorkUndoing;
   } | null>(null);
+  // A move the workflow refused for want of a comment: the owner writes one and sends it again.
+  const [commenting, setCommenting] = useState<{
+    readonly entry: Entry;
+    readonly column: WorkBoardColumn | null;
+    readonly transitionId: string;
+    /** The tracker's refusal the dialog was opened from. */
+    readonly reason: string;
+    readonly error: string | null;
+  } | null>(null);
+  const [comment, setComment] = useState("");
+  const [sendingComment, setSendingComment] = useState(false);
   // The transitions last read for each card, at the revision they were read for.
   const [read, setRead] = useState<
     ReadonlyMap<
@@ -200,10 +292,26 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       { readonly revision: string; readonly transitions: ReadonlyArray<WorkTransition> }
     >
   >(new Map());
+  // Cards whose transitions are being read: their open Move to waits rather than regroup later.
+  const [reading, setReading] = useState<ReadonlySet<string>>(new Set());
+  // Matching closed columns the owner folded during this search.
+  const [shut, setShut] = useState<{
+    readonly matchKey: string | undefined;
+    readonly columns: ReadonlySet<string>;
+  }>({ matchKey, columns: new Set() });
+  const shutColumns = shut.matchKey === matchKey ? shut.columns : NO_COLUMNS;
   const boardRef = useRef<HTMLDivElement>(null);
+  // The board's scroll to a column while it runs: a toast raised meanwhile starts its timer after.
+  const scrolling = useRef<{ readonly done: Promise<void>; readonly end: () => void } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cleanup only: a toast held for the board's scroll must not wait on a board that left
+  useEffect(() => () => scrolling.current?.end(), []);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: columnCoordinates }),
+    // Enter opens the focused card, so only Space picks it up.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: columnCoordinates,
+      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
+    }),
   );
 
   const layout = workBoardLayout(columns, entries, (entry) => entry.item, pending);
@@ -212,28 +320,130 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     layout.flatMap(({ column, entries: shown }) => shown.map((entry) => [keyOf(entry), column])),
   );
   const entryByKey = new Map(entries.map((entry) => [keyOf(entry), entry]));
-  const columnByKey = new Map(layout.map(({ column }) => [column.key, column]));
+  const columnByKey = new Map(
+    [...columns, ...layout.map(({ column }) => column)].map((column) => [column.key, column]),
+  );
   const columnName = (column: WorkBoardColumn) =>
-    column.own ? messages(STATUS_LABELS[column.status]) : column.name;
+    column.other
+      ? gt`Other statuses`
+      : column.own
+        ? messages(STATUS_LABELS[column.status])
+        : column.name;
+  /** The column of the card's own status, which may be hidden: where Move to says it is. */
+  const statusColumnOf = (entry: Entry, shownIn: WorkBoardColumn) =>
+    workBoardStatusColumn(columns, entry.item, pending) ?? shownIn;
+  const commentingTo = commenting?.column ? columnName(commenting.column) : null;
   const draggedSource = dragging === null ? null : (entryByKey.get(dragging)?.source ?? null);
 
-  /** Scrolls to a column the board has scrolled past, and marks the card there once. */
+  /**
+   * Scrolls the column wholly into the part of the board the item panel leaves uncovered, and the
+   * card into its column's view, and marks the card once.
+   */
   const reveal = (columnKey: string, cardKey?: string) => {
     const board = boardRef.current;
     if (board === null) return;
-    const node = board.querySelector(`[data-board-column="${CSS.escape(columnKey)}"]`);
+    const shown = board.getBoundingClientRect();
+    const panel = toastAnchor.current?.getBoundingClientRect();
+    // A panel as wide as the board leaves nothing to scroll into; the column then fills the board.
+    const right =
+      panel !== undefined && panel.left > shown.left && panel.left < shown.right
+        ? panel.left
+        : shown.right;
+    // A hidden status has no column; the card shows in another, which is the one to reveal.
+    const node =
+      board.querySelector(`[data-board-column="${CSS.escape(columnKey)}"]`) ??
+      (cardKey === undefined
+        ? null
+        : (board
+            .querySelector(`[data-work-item="${CSS.escape(cardKey)}"]`)
+            ?.closest("[data-board-column]") ?? null));
     if (node !== null) {
-      const shown = board.getBoundingClientRect();
       const rect = node.getBoundingClientRect();
-      if (rect.left < shown.left || rect.right > shown.right) {
-        node.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      const delta = workRevealDelta(
+        { start: rect.left, end: rect.right },
+        { start: shown.left, end: right },
+      );
+      // The board rests only on a column's start: go on to the first start past the one needed.
+      const left =
+        delta <= 0
+          ? delta
+          : ([...board.querySelectorAll("[data-board-column]")]
+              .map((column) => column.getBoundingClientRect().left - shown.left)
+              .filter((start) => start >= delta - 1)
+              .toSorted((a, b) => a - b)[0] ?? delta);
+      if (left !== 0) {
+        board.scrollBy({ left, behavior: "smooth" });
+        followScroll(board);
       }
     }
     if (cardKey === undefined) return;
-    board
-      .querySelector(`[data-work-item="${CSS.escape(cardKey)}"]`)
-      ?.animate(REVEAL_KEYFRAMES, { duration: 1600, easing: "ease-out" });
+    const card = board.querySelector(`[data-work-item="${CSS.escape(cardKey)}"]`);
+    if (card === null) return;
+    const list = card.parentElement;
+    if (list !== null) {
+      const rect = card.getBoundingClientRect();
+      const view = list.getBoundingClientRect();
+      const top = workRevealDelta(
+        { start: rect.top, end: rect.bottom },
+        { start: view.top, end: view.bottom },
+      );
+      if (top !== 0) {
+        list.scrollBy({ top, behavior: "smooth" });
+        followScroll(board);
+      }
+    }
+    card.animate(REVEAL_KEYFRAMES, { duration: 1600, easing: "ease-out" });
   };
+
+  /** Notes when the board's smooth scroll ends; without `scrollend`, toasts do not wait for it. */
+  const followScroll = (board: HTMLElement) => {
+    if (scrolling.current !== null || !("onscrollend" in board)) return;
+    let resolve = () => {};
+    const done = new Promise<void>((settled) => {
+      resolve = settled;
+    });
+    const end = () => {
+      clearTimeout(limit);
+      board.removeEventListener("scrollend", end, true);
+      if (scrolling.current?.done === done) scrolling.current = null;
+      resolve();
+    };
+    const limit = setTimeout(end, REVEAL_SCROLL_LIMIT_MS);
+    board.addEventListener("scrollend", end, true);
+    scrolling.current = { done, end };
+  };
+
+  // The card asked for, revealed once when it first shows: an item just created lands after a read.
+  const revealed = useRef<string | null>(null);
+  const revealColumn = revealCard === undefined ? undefined : placed.get(revealCard)?.key;
+  const revealAsked = useEffectEvent((columnKey: string, cardKey: string) =>
+    reveal(columnKey, cardKey),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the board's DOM once the card is rendered in it
+  useEffect(() => {
+    if (revealCard === undefined || revealColumn === undefined) return;
+    if (revealed.current === revealCard) return;
+    revealed.current = revealCard;
+    revealAsked(revealColumn, revealCard);
+  }, [revealCard, revealColumn, revealed]);
+
+  // The open item's column, brought clear of the item panel once each time an item opens.
+  const opened = entries.find((entry) => isSelected(entry.item));
+  const openedKey = opened === undefined ? undefined : keyOf(opened);
+  const openedColumn = openedKey === undefined ? undefined : placed.get(openedKey)?.key;
+  const shownOpen = useRef<string | null>(null);
+  const revealOpened = useEffectEvent((columnKey: string) => reveal(columnKey));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the board's DOM once the panel has laid out beside it
+  useEffect(() => {
+    if (openedKey === undefined) {
+      shownOpen.current = null;
+      return;
+    }
+    if (openedColumn === undefined || shownOpen.current === openedKey) return;
+    shownOpen.current = openedKey;
+    // A card just created is revealed above; a second scroll from the same place would overshoot.
+    if (openedKey !== revealCard) revealOpened(openedColumn);
+  }, [openedKey, openedColumn, revealCard, shownOpen]);
 
   const settlePending = (key: string) =>
     setPending((current) => {
@@ -243,23 +453,61 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       return next;
     });
 
-  const loadTransitions = async (entry: Entry) => {
-    const detail = await readDetail({ environmentId, input: { ref: entry.item.ref } });
-    if (detail._tag !== "Success") return detail;
-    const { transitions } = detail.value;
-    setRead((current) =>
-      new Map(current).set(keyOf(entry), { revision: entry.item.revision, transitions }),
-    );
-    return { _tag: "Success" as const, value: transitions };
+  /** Puts back a card that did not move; after a revealing move, the board returns to it. */
+  const putBack = (entry: Entry, revealing: boolean) => {
+    const key = keyOf(entry);
+    if (!revealing) return settlePending(key);
+    // Rendered at once so the mark lands on the card in its own column, not the one it left.
+    flushSync(() => settlePending(key));
+    const own = workBoardColumnOf(columns, entry.item);
+    if (own !== null) reveal(own.key, key);
   };
 
-  /** The columns a card reaches from where it is, once its transitions have been read. */
-  const reachableFrom = (entry: Entry, from: WorkBoardColumn | null) => {
+  const loadTransitions = async (entry: Entry) => {
+    const key = keyOf(entry);
+    setReading((current) => new Set(current).add(key));
+    const doneReading = () =>
+      setReading((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    // Settled in the same render as the transitions, so no open menu sees neither.
+    const detail = await readDetail({ environmentId, input: { ref: entry.item.ref } }).then(
+      (settled) => {
+        if (settled._tag === "Success") {
+          const { transitions } = settled.value;
+          setRead((current) =>
+            new Map(current).set(key, { revision: entry.item.revision, transitions }),
+          );
+        }
+        doneReading();
+        return settled;
+      },
+      (cause: unknown) => {
+        doneReading();
+        throw cause;
+      },
+    );
+    if (detail._tag !== "Success") return detail;
+    return { _tag: "Success" as const, value: detail.value.transitions };
+  };
+
+  /** A card's transitions, once read at its current revision. */
+  const knownTransitions = (entry: Entry) => {
     const known = read.get(keyOf(entry));
     if (!entry.source.capabilities.transitions || known?.revision !== entry.item.revision) {
       return null;
     }
-    return workBoardReachable(columns, entry.item.ref.sourceId, known.transitions, from);
+    return known.transitions;
+  };
+
+  /** The columns a card reaches from where it is, once its transitions have been read. */
+  const reachableFrom = (entry: Entry, from: WorkBoardColumn | null) => {
+    const known = knownTransitions(entry);
+    return known === null
+      ? null
+      : workBoardReachable(columns, entry.item.ref.sourceId, known, from);
   };
 
   const openInTracker = (entry: Entry) => {
@@ -277,7 +525,28 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         };
   };
 
-  const runUndo = async (entry: Entry, undo: WorkUndo) => {
+  /** A refusal's actions: Move with a comment where the move can carry one, else Open in Jira. */
+  const refusalActions = (
+    entry: Entry,
+    column: WorkBoardColumn | null,
+    transitionId: string | null,
+    reason: string,
+  ) => {
+    const tracker = openInTracker(entry).actionProps;
+    if (transitionId === null) return tracker === undefined ? {} : { actionProps: tracker };
+    return {
+      actionProps: {
+        children: gt`Move with a comment`,
+        onClick: () => {
+          setComment("");
+          setCommenting({ entry, column, transitionId, reason, error: null });
+        },
+      },
+      ...(tracker === undefined ? {} : { data: { secondaryActionProps: tracker } }),
+    };
+  };
+
+  const runUndo = async (entry: Entry, undo: WorkUndo): Promise<boolean> => {
     const outcome = await runWorkUndo(undo, {
       setStatus: (input) => setStatus({ environmentId, input }),
       restoreResult: (input) => restoreResult({ environmentId, input }),
@@ -286,7 +555,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     if (outcome._tag === "success") {
       const back = workBoardColumnOf(columns, entry.item);
       if (back !== null) reveal(back.key, keyOf(entry));
-      return;
+      return true;
     }
     if (outcome._tag === "candidates") {
       setChoice({
@@ -301,12 +570,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
             : { expectedRevision: undo.status.expectedRevision }),
         },
       });
-      return;
+      return false;
     }
     const message = workUndoMessage(entry.item.key, outcome, messages);
     if (message !== null) {
       toasts.add({ type: "error", title: gt`Undo not applied`, description: message });
     }
+    return false;
   };
 
   /**
@@ -320,10 +590,12 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     outcome: WorkWriteOutcome<WorkItemSummary>,
     revealing: boolean,
     undoing?: WorkUndoing,
+    transitionId?: string,
   ) => {
     const { item } = entry;
     const key = keyOf(entry);
-    if (outcome._tag !== "success") settlePending(key);
+    if (outcome._tag === "candidates") settlePending(key);
+    else if (outcome._tag !== "success") putBack(entry, revealing && column !== null);
     switch (outcome._tag) {
       case "success": {
         const undo = workStatusUndo(item, outcome.value, releaseId);
@@ -332,9 +604,23 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         toasts.add({
           type: "success",
           title: `${item.key}: ${outcome.value.nativeStatus?.name ?? messages(STATUS_LABELS[outcome.value.status])}`,
+          ...(scrolling.current === null ? {} : { holdUntil: scrolling.current.done }),
           ...(undo === null
             ? {}
-            : { actionProps: { children: gt`Undo`, onClick: () => void runUndo(entry, undo) } }),
+            : {
+                undo: {
+                  label: gt`Undo`,
+                  undone: gt`Undone. ${{ key: item.key }} is back in ${{ status: item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status]) }}`,
+                  run: () =>
+                    withStatusVersionCounts(
+                      environmentId,
+                      outcome.value,
+                      item.status,
+                      () => runUndo(entry, undo),
+                      (undone) => undone,
+                    ),
+                },
+              }),
           ...(landed === null
             ? {}
             : {
@@ -368,7 +654,14 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
           type: "error",
           title: gt`Could not move ${{ key: item.key }}`,
           description: outcome.message,
-          ...openInTracker(entry),
+          ...refusalActions(
+            entry,
+            column,
+            transitionId !== undefined && undoing === undefined && workMoveWantsComment(outcome)
+              ? transitionId
+              : null,
+            outcome.message,
+          ),
         });
     }
   };
@@ -394,8 +687,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   /** A move from the menu or the keyboard is `revealing`; a dragged card is under the pointer. */
   const move = async (entry: Entry, column: WorkBoardColumn, revealing: boolean) => {
     const key = keyOf(entry);
-    const from = placed.get(key) ?? null;
+    const from = workBoardStatusColumn(columns, entry.item, pending) ?? placed.get(key) ?? null;
     if (from?.key === column.key || !workBoardAccepts(column, entry.item.ref.sourceId)) return;
+    const known = knownTransitions(entry);
+    if (known !== null && workBoardUnreachable(column, entry.item.ref.sourceId, known)) {
+      refuse(entry, { _tag: "refused", reason: "no-transition", transitions: known }, column, from);
+      return;
+    }
     if (revealing) reveal(column.key);
     setPending((current) =>
       new Map(current).set(key, { columnKey: column.key, revision: entry.item.revision }),
@@ -408,19 +706,48 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       column,
       releaseId,
       loadTransitions: () => loadTransitions(entry),
-      setStatus: (input) => setStatus({ environmentId, input }),
+      setStatus: (input) =>
+        withStatusVersionCounts(environmentId, entry.item, column.status, () =>
+          setStatus({ environmentId, input }),
+        ),
     });
     if (outcome._tag === "written") {
-      return settle(entry, column, releaseId, outcome.outcome, revealing);
+      const { change } = outcome;
+      return settle(
+        entry,
+        column,
+        releaseId,
+        outcome.outcome,
+        revealing,
+        undefined,
+        "transitionId" in change ? change.transitionId : undefined,
+      );
     }
-    settlePending(key);
     if (outcome._tag === "choose") {
+      settlePending(key);
       setChoice({ entry, column, candidates: outcome.candidates });
       return;
     }
+    putBack(entry, revealing);
+    refuse(entry, outcome, column, from);
+  };
+
+  /** Says why a move did not happen, offering the statuses the card can reach instead. */
+  const refuse = (
+    entry: Entry,
+    outcome: WorkBoardMoveOutcome<WorkItemSummary>,
+    column: WorkBoardColumn,
+    from: WorkBoardColumn | null,
+  ) => {
     const reason = refusal(entry, outcome, column);
     if (reason === null) return;
     const tracked = outcome._tag === "refused" && outcome.reason !== "not-in-workflow";
+    const commentable =
+      outcome._tag === "refused" &&
+      outcome.reason === "needs-fields" &&
+      workMoveWantsComment({ _tag: "needs-fields", transition: outcome.transition })
+        ? outcome.transition.id
+        : null;
     const instead =
       outcome._tag === "refused" && outcome.reason === "no-transition"
         ? workBoardReachable(columns, entry.item.ref.sourceId, outcome.transitions, from)
@@ -431,12 +758,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       type: "error",
       title: gt`Could not move ${{ key: entry.item.key }}`,
       description: reason,
-      ...(tracked ? openInTracker(entry) : {}),
+      ...(tracked ? refusalActions(entry, column, commentable, reason) : {}),
       ...(instead.length === 0
         ? {}
         : {
             data: {
-              actionLayout: "stacked-end",
               additionalActions: instead.map((other) => ({
                 id: other.key,
                 props: {
@@ -462,16 +788,53 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     }
     const releaseId = randomUUID();
     const outcome = workWriteOutcome(
-      await setStatus({
-        environmentId,
-        input: workStatusInput(
-          { ref: entry.item.ref, revision: undo?.expectedRevision ?? entry.item.revision },
-          { transitionId: transition.id },
-          { releaseId, ...(undo === undefined ? {} : { restoreRelease: undo.restoreRelease }) },
-        ),
-      }),
+      await withStatusVersionCounts(environmentId, entry.item, transition.to, () =>
+        setStatus({
+          environmentId,
+          input: workStatusInput(
+            { ref: entry.item.ref, revision: undo?.expectedRevision ?? entry.item.revision },
+            { transitionId: transition.id },
+            { releaseId, ...(undo === undefined ? {} : { restoreRelease: undo.restoreRelease }) },
+          ),
+        }),
+      ),
     );
-    settle(entry, column, releaseId, outcome, true, undo);
+    settle(entry, column, releaseId, outcome, true, undo, transition.id);
+  };
+
+  /** Sends the refused move again with the comment; a second refusal keeps the text and says why. */
+  const moveWithComment = async () => {
+    const text = comment.trim();
+    if (commenting === null || sendingComment || text.length === 0) return;
+    const { column, transitionId } = commenting;
+    const key = keyOf(commenting.entry);
+    const entry = entryByKey.get(key) ?? commenting.entry;
+    setSendingComment(true);
+    if (column !== null) {
+      setPending((current) =>
+        new Map(current).set(key, { columnKey: column.key, revision: entry.item.revision }),
+      );
+    }
+    const releaseId = randomUUID();
+    const outcome = workWriteOutcome(
+      await withStatusVersionCounts(environmentId, entry.item, column?.status ?? null, () =>
+        setStatus({
+          environmentId,
+          input: {
+            ...workStatusInput(entry.item, { transitionId }, { releaseId }),
+            comment: text,
+          },
+        }),
+      ),
+    );
+    setSendingComment(false);
+    if (outcome._tag === "failed") {
+      settlePending(key);
+      setCommenting({ ...commenting, entry, error: outcome.message });
+      return;
+    }
+    setCommenting(null);
+    settle(entry, column, releaseId, outcome, true);
   };
 
   const onDragStart = ({ active }: DragStartEvent) => setDragging(String(active.id));
@@ -480,7 +843,9 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     const entry = entryByKey.get(String(active.id));
     const column = over === null ? undefined : columnByKey.get(String(over.id));
     const fromKeyboard = activatorEvent.type.startsWith("key");
-    if (entry !== undefined && column !== undefined) void move(entry, column, fromKeyboard);
+    // Dropped back where it sits, though that column may name another of its Work statuses.
+    if (column === undefined || placed.get(String(active.id))?.key === column.key) return;
+    if (entry !== undefined) void move(entry, column, fromKeyboard);
   };
   const labelOf = (id: string | number) => entryByKey.get(String(id))?.item.key ?? String(id);
   const overName = (id: string | number) => {
@@ -488,6 +853,33 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     return column === undefined ? String(id) : columnName(column);
   };
   const draggedEntry = dragging === null ? undefined : entryByKey.get(dragging);
+
+  /** Arrows, Home and End walk the cards as in the list; the open item follows the focused card. */
+  const onBoardKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (dragging !== null || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    const cards = [...event.currentTarget.querySelectorAll("[data-board-column]")].map(
+      (section) => [...section.querySelectorAll<HTMLElement>("[data-board-card]")],
+    );
+    const column = cards.findIndex((shown) => shown.includes(event.target as HTMLElement));
+    if (column === -1) return;
+    const index = cards[column]!.indexOf(event.target as HTMLElement);
+    const next = workBoardKeyStep(
+      event.key,
+      cards.map((shown) => shown.length),
+      column,
+      index,
+    );
+    if (next === null) return;
+    event.preventDefault();
+    const target = cards[next.column]![next.index]!;
+    target.focus();
+    if (!compact) return;
+    const key = target.closest("[data-work-item]")?.getAttribute("data-work-item");
+    const entry = key == null ? undefined : entryByKey.get(key);
+    if (entry !== undefined) onSelect(entry.item);
+  };
 
   return (
     <DndContext
@@ -498,7 +890,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       onDragEnd={onDragEnd}
       accessibility={{
         screenReaderInstructions: {
-          draggable: gt`To move a card, press Space or Enter. Use the left and right arrow keys to choose a column, then press Space or Enter to drop it there, or Escape to cancel.`,
+          draggable: gt`To move a card, press Space. Use the left and right arrow keys to choose a column, then press Space or Enter to drop it there, or Escape to cancel.`,
         },
         announcements: {
           onDragStart: ({ active }) => gt`Picked up ${{ key: labelOf(active.id) }}.`,
@@ -516,74 +908,126 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     >
       <div
         ref={boardRef}
-        className="-mx-1 flex min-h-64 items-start gap-3 overflow-x-auto px-1 pb-2"
+        className={cn(
+          // Columns stretch to the board's height, so a drop anywhere under a column lands in it.
+          "-mx-1 flex min-h-64 flex-1 overflow-x-auto px-1 pb-2 outline-none",
+          compact ? "gap-2" : "gap-3",
+          // Rests on a column's start, never mid-column; off while a drag scrolls it bit by bit.
+          dragging === null && "snap-x snap-mandatory",
+        )}
         role="list"
         aria-label={gt`Work board`}
+        data-work-items
+        tabIndex={-1}
+        onKeyDown={onBoardKeyDown}
       >
-        {layout.map(({ column, entries: shown }) => {
-          const folded = column.closed && !openColumns.has(column.key);
-          const accepts =
-            draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
-          const count = column.closed
-            ? counts.closedLoaded
-              ? `${shown.length}${counts.closedMore ? "+" : ""}`
-              : null
-            : `${shown.length}${counts.openMore ? "+" : ""}`;
-          return (
-            <WorkBoardColumnView
-              key={column.key}
-              column={column}
-              name={columnName(column)}
-              count={count}
-              folded={folded}
-              accepts={accepts}
-              onToggle={() => onToggleColumn(column)}
-            >
-              {folded
-                ? null
-                : shown.map((entry) => (
-                    <WorkBoardCard
-                      key={keyOf(entry)}
-                      id={keyOf(entry)}
-                      item={entry.item}
-                      movable={canMove && entry.item.invalid === null}
-                      dragging={dragging === keyOf(entry)}
-                      selected={isSelected(entry.item)}
-                      signal={renderSignal(entry)}
-                      targets={layout
-                        .map((target) => target.column)
-                        .filter(
-                          (target) =>
-                            target.key !== column.key &&
-                            workBoardAccepts(target, entry.item.ref.sourceId),
-                        )
-                        .map((target) => ({ key: target.key, name: columnName(target) }))}
-                      reachable={reachableFrom(entry, column)?.map((target) => target.key) ?? null}
-                      onMenuOpen={() => {
-                        if (
-                          reachableFrom(entry, column) === null &&
-                          entry.source.capabilities.transitions
-                        ) {
-                          void loadTransitions(entry);
-                        }
-                      }}
-                      onMove={(targetKey) => {
-                        const target = columnByKey.get(targetKey);
-                        if (target !== undefined) void move(entry, target, true);
-                      }}
-                      onSelect={() => onSelect(entry.item)}
-                    />
-                  ))}
-            </WorkBoardColumnView>
-          );
-        })}
+        {layout
+          .map(({ column, entries: shown }) => {
+            const matched = matchKey !== undefined && column.closed && shown.length > 0;
+            const folded =
+              column.closed &&
+              (matched ? shutColumns.has(column.key) : !openColumns.has(column.key));
+            return { column, shown, matched, folded };
+          })
+          // Folded columns follow the open ones, which share the board's width between them.
+          .toSorted((left, right) => Number(left.folded) - Number(right.folded))
+          .map(({ column, shown, matched, folded }) => {
+            const accepts =
+              draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
+            const count = column.other
+              ? `${shown.length}${counts.openMore ? "+" : ""}`
+              : column.closed
+                ? counts.closedLoaded
+                  ? `${shown.length}${counts.closedMore ? "+" : ""}`
+                  : null
+                : `${shown.length}${counts.openMore ? "+" : ""}`;
+            return (
+              <WorkBoardColumnView
+                key={column.key}
+                column={column}
+                name={columnName(column)}
+                mark={workStatusMark(workColumnStatus(column), columns)}
+                count={count}
+                folded={folded}
+                compact={compact}
+                holding={draggedSource !== null}
+                accepts={accepts}
+                onToggle={() => {
+                  if (!matched) return onToggleColumn(column);
+                  const next = new Set(shutColumns);
+                  if (!next.delete(column.key)) {
+                    next.add(column.key);
+                    // Folded here, it stays folded once the search clears.
+                    if (openColumns.has(column.key)) onToggleColumn(column);
+                  }
+                  setShut({ matchKey, columns: next });
+                }}
+              >
+                {folded
+                  ? null
+                  : shown.map((entry) => {
+                      const own = statusColumnOf(entry, column);
+                      return (
+                        <WorkBoardCard
+                          key={keyOf(entry)}
+                          environmentId={environmentId}
+                          id={keyOf(entry)}
+                          item={entry.item}
+                          status={
+                            own.key !== column.key || column.other
+                              ? {
+                                  name:
+                                    own.key !== column.key
+                                      ? columnName(own)
+                                      : (entry.item.nativeStatus?.name ??
+                                        messages(STATUS_LABELS[entry.item.status])),
+                                  mark: workStatusMark(workItemStatus(entry.item), columns),
+                                }
+                              : undefined
+                          }
+                          movable={canMove && entry.item.invalid === null}
+                          dragging={dragging === keyOf(entry)}
+                          selected={isSelected(entry.item)}
+                          meta={metaOf?.(entry) ?? NO_META}
+                          signal={renderSignal(entry)}
+                          priorityScheme={prioritySchemeOf?.(entry.item) ?? null}
+                          move={workMoveTargets(
+                            columns,
+                            entry.item.ref.sourceId,
+                            own,
+                            knownTransitions(entry),
+                            columnName,
+                          )}
+                          reading={reading.has(keyOf(entry))}
+                          onMenuOpen={() => {
+                            if (
+                              reachableFrom(entry, own) === null &&
+                              entry.source.capabilities.transitions
+                            ) {
+                              void loadTransitions(entry);
+                            }
+                          }}
+                          onMove={(targetKey) => {
+                            const target = columnByKey.get(targetKey);
+                            if (target !== undefined) void move(entry, target, true);
+                          }}
+                          onSelect={() => onSelect(entry.item)}
+                        />
+                      );
+                    })}
+              </WorkBoardColumnView>
+            );
+          })}
       </div>
       <DragOverlay dropAnimation={null}>
         {draggedEntry === undefined ? null : (
           <WorkBoardCardFace
+            environmentId={environmentId}
             item={draggedEntry.item}
+            meta={metaOf?.(draggedEntry) ?? NO_META}
             signal={renderSignal(draggedEntry)}
-            controls
+            priorityScheme={prioritySchemeOf?.(draggedEntry.item) ?? null}
+            controls={false}
           />
         )}
       </DragOverlay>
@@ -606,6 +1050,61 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
           </DialogPanel>
         </DialogPopup>
       </Dialog>
+      <Dialog
+        open={commenting !== null}
+        onOpenChange={(open) => (open || sendingComment ? undefined : setCommenting(null))}
+      >
+        <DialogPopup className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {commentingTo === null
+                ? gt`Move ${{ key: commenting?.entry.item.key ?? "" }} with a comment`
+                : gt`Move ${{ key: commenting?.entry.item.key ?? "" }} to ${{ status: commentingTo }}`}
+            </DialogTitle>
+            <DialogDescription>{commenting?.reason}</DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            <Textarea
+              aria-label={gt`Comment`}
+              placeholder={gt`Why it moves`}
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  void moveWithComment();
+                }
+              }}
+            />
+            {commenting?.error ? (
+              <p role="alert" className="text-destructive text-xs">
+                {commenting.error}
+              </p>
+            ) : null}
+          </DialogPanel>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={sendingComment}
+              onClick={() => setCommenting(null)}
+            >
+              <T>Cancel</T>
+            </Button>
+            <Button
+              size="sm"
+              disabled={sendingComment || comment.trim().length === 0}
+              onClick={() => void moveWithComment()}
+            >
+              {commentingTo === null ? (
+                <T context="sends a status change with the comment typed above">Move</T>
+              ) : (
+                gt`Move to ${{ status: commentingTo }}`
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogPopup>
+      </Dialog>
     </DndContext>
   );
 }
@@ -613,17 +1112,24 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
 function WorkBoardColumnView({
   column,
   name,
+  mark,
   count,
   folded,
+  compact,
+  holding,
   accepts,
   onToggle,
   children,
 }: {
   column: WorkBoardColumn;
   name: string;
+  mark: WorkStatusMarkKind;
   /** Null until the column's items have been read. */
   count: string | null;
   folded: boolean;
+  compact: boolean;
+  /** True while a card is being dragged. */
+  holding: boolean;
   /** False while a card its source cannot take is held. */
   accepts: boolean;
   onToggle: () => void;
@@ -632,7 +1138,7 @@ function WorkBoardColumnView({
   const { setNodeRef, isOver } = useDroppable({ id: column.key, disabled: !accepts });
   const header = (
     <>
-      <WorkStatusDot status={column.status} />
+      <WorkStatusMark mark={mark} />
       <span className="min-w-0 truncate">{name}</span>
       {count === null ? null : <span className="tabular-nums text-muted-foreground">{count}</span>}
     </>
@@ -645,8 +1151,12 @@ function WorkBoardColumnView({
       data-board-column={column.key}
       aria-disabled={accepts ? undefined : true}
       className={cn(
-        "flex shrink-0 flex-col rounded-lg bg-muted/40 transition-opacity",
-        folded ? "w-48" : "w-72",
+        "flex min-h-0 snap-start flex-col rounded-lg transition-opacity",
+        // Open columns share the board up to a comfortable card width, scrolling below their minimum.
+        // A folded one is only its header, and a full-height drop zone while it can take the card.
+        folded
+          ? cn("max-w-48 shrink-0", holding && accepts ? "bg-muted/40" : "self-start")
+          : cn("max-w-[26rem] flex-1 basis-0 bg-muted/40", compact ? "min-w-56" : "min-w-72"),
         !accepts && "opacity-40",
         isOver && accepts && "ring-1 ring-ring",
       )}
@@ -656,63 +1166,65 @@ function WorkBoardColumnView({
           type="button"
           aria-expanded={!folded}
           onClick={onToggle}
-          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          <ChevronRightIcon
-            aria-hidden
-            className={cn("size-3.5 shrink-0 text-muted-foreground", !folded && "rotate-90")}
-          />
+          <FdDisclosureChevron open={!folded} />
           {header}
         </button>
       ) : (
         <h3 className="flex items-center gap-2 px-3 py-2 text-xs font-medium">{header}</h3>
       )}
-      {folded ? null : <div className="flex min-h-16 flex-col gap-2 px-2 pb-2">{children}</div>}
+      {folded ? null : (
+        <div className="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2">
+          {children}
+        </div>
+      )}
     </section>
   );
 }
 
 function WorkBoardCardFace({
+  environmentId,
   item,
+  status,
+  meta,
   signal,
   controls,
+  priorityScheme,
 }: {
+  environmentId: EnvironmentId;
   item: WorkItemSummary;
+  priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
+  /** The card's own status, where the column it sits in names another. */
+  status?: { readonly name: string; readonly mark: WorkStatusMarkKind } | undefined;
+  meta: ReadonlyArray<WorkRowMetaPart>;
   signal: ReactNode;
-  /** Leaves room on the key's line for Move to and the drag handle. */
+  /**
+   * Leaves room on the key's line for Move to while it shows: as a fine pointer hovers or the
+   * card has focus, so the key stays whole otherwise.
+   */
   controls: boolean;
 }) {
-  const messages = useMessages();
-  const Glyph = item.priority === null ? null : PRIORITY_GLYPHS[item.priority];
   return (
     <span className="flex min-w-0 flex-col gap-1 rounded-md border bg-card px-3 py-2 text-left shadow-xs/5">
       <span
         className={cn(
           "truncate font-mono text-xs tabular-nums text-muted-foreground",
-          controls && "pe-14",
+          controls && "pointer-coarse:pe-7 group-focus-within/card:pe-7 group-hover/card:pe-7",
         )}
       >
         {workItemKeyLabel(item)}
       </span>
       <span className="line-clamp-3 text-sm">{item.title}</span>
       <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
-        {item.priority !== null && Glyph !== null ? (
-          <span className="flex shrink-0 items-center gap-1">
-            <Glyph aria-hidden className="size-3" />
-            {messages(PRIORITY_LABELS[item.priority])}
+        {status === undefined ? null : (
+          <span className="flex min-w-0 items-center gap-1" data-card-status>
+            <WorkStatusMark mark={status.mark} className="size-3" />
+            <span className="truncate">{status.name}</span>
           </span>
-        ) : null}
-        {item.assignee === null ? null : (
-          <span className="min-w-0 truncate">{item.assignee.label}</span>
         )}
-        {item.fixVersions === undefined || item.fixVersions.length === 0 ? null : (
-          <span className="min-w-0 truncate">{item.fixVersions.join(", ")}</span>
-        )}
-        {item.blocked ? (
-          <Badge variant="warning">
-            <T context="work item is blocked by another item">Blocked</T>
-          </Badge>
-        ) : null}
+        <WorkRowMeta parts={meta} priorityScheme={priorityScheme} className="flex-1" />
+        <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
         {signal}
       </span>
     </span>
@@ -720,28 +1232,36 @@ function WorkBoardCardFace({
 }
 
 function WorkBoardCard({
+  environmentId,
   id,
   item,
+  status,
+  meta,
   movable,
   dragging,
   selected,
   signal,
-  targets,
-  reachable,
+  priorityScheme,
+  move,
+  reading,
   onMenuOpen,
   onMove,
   onSelect,
 }: {
+  environmentId: EnvironmentId;
   id: string;
   item: WorkItemSummary;
+  status: { readonly name: string; readonly mark: WorkStatusMarkKind } | undefined;
+  meta: ReadonlyArray<WorkRowMetaPart>;
   movable: boolean;
   dragging: boolean;
   selected: boolean;
   signal: ReactNode;
-  /** The columns this card can move to, for Move to. */
-  targets: ReadonlyArray<{ readonly key: string; readonly name: string }>;
-  /** Keys of the columns the card's transitions reach from here, once they are known. */
-  reachable: ReadonlyArray<string> | null;
+  priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
+  /** Where the card is and the columns it can move to, for Move to. */
+  move: WorkMoveTargets;
+  /** Its transitions are being read. */
+  reading: boolean;
   onMenuOpen: () => void;
   onMove: (columnKey: string) => void;
   onSelect: () => void;
@@ -751,13 +1271,13 @@ function WorkBoardCard({
     id,
     disabled: !movable,
   });
-  const here = targets.filter((target) => reachable?.includes(target.key) === true);
-  const rest = targets.filter((target) => !here.includes(target));
-  const menuItem = (target: (typeof targets)[number]) => (
-    <MenuItem key={target.key} onClick={() => onMove(target.key)}>
-      {target.name}
-    </MenuItem>
-  );
+  const [open, setOpen] = useState(false);
+  // The rows an open menu has drawn keep their places until it closes, whatever a read returns.
+  const [drawn, setDrawn] = useState<WorkMoveRows | null>(null);
+  const { current, targets, reachable } = move;
+  const waiting = reachable === null && reading;
+  const fresh = workMoveRows(move);
+  if (open && drawn === null && !waiting) setDrawn(fresh);
   return (
     <div
       ref={setNodeRef}
@@ -769,6 +1289,10 @@ function WorkBoardCard({
     >
       <button
         type="button"
+        data-board-card
+        {...(movable ? attributes : {})}
+        ref={setActivatorNodeRef}
+        onKeyDown={movable ? (listeners?.onKeyDown as KeyboardEventHandler | undefined) : undefined}
         aria-current={selected ? "true" : undefined}
         onClick={onSelect}
         className={cn(
@@ -776,11 +1300,33 @@ function WorkBoardCard({
           selected ? "[&>span]:bg-accent" : "hover:[&>span]:bg-accent/60",
         )}
       >
-        <WorkBoardCardFace item={item} signal={signal} controls={movable} />
+        <WorkBoardCardFace
+          environmentId={environmentId}
+          item={item}
+          status={status}
+          meta={meta}
+          signal={signal}
+          priorityScheme={priorityScheme}
+          controls={movable}
+        />
       </button>
       {movable ? (
-        <div className="absolute end-1.5 top-1.5 flex items-center">
-          <Menu onOpenChange={(open) => (open ? onMenuOpen() : undefined)}>
+        <div
+          data-card-actions
+          className={cn(
+            "absolute end-1.5 top-1.5 flex items-center",
+            // Kept shown while Move to is open: its menu takes focus out of the card.
+            "pointer-fine:opacity-0 pointer-fine:group-focus-within/card:opacity-100 pointer-fine:group-hover/card:opacity-100 pointer-fine:has-[[data-popup-open]]:opacity-100",
+          )}
+        >
+          <Menu
+            onOpenChange={(opened) => {
+              setOpen(opened);
+              if (!opened) return;
+              setDrawn(null);
+              onMenuOpen();
+            }}
+          >
             <MenuTrigger
               render={
                 <Button
@@ -794,39 +1340,15 @@ function WorkBoardCard({
               <ArrowRightLeftIcon />
             </MenuTrigger>
             <MenuPopup align="end">
-              {here.length === 0 ? null : (
-                <>
-                  <MenuGroup>
-                    <MenuGroupLabel>
-                      <T context="statuses a work item can move to from its current status">
-                        From here
-                      </T>
-                    </MenuGroupLabel>
-                    {here.map(menuItem)}
-                  </MenuGroup>
-                  {rest.length === 0 ? null : <MenuSeparator />}
-                </>
-              )}
-              {here.length > 0 && rest.length === 0 ? null : (
-                <MenuGroup>
-                  <MenuGroupLabel>
-                    {here.length === 0 ? <T>Move to</T> : <T>Other statuses</T>}
-                  </MenuGroupLabel>
-                  {rest.map(menuItem)}
-                </MenuGroup>
-              )}
+              <WorkMoveMenuItems
+                current={current}
+                targets={targets}
+                rows={drawn ?? fresh}
+                loading={waiting && drawn === null}
+                onMove={onMove}
+              />
             </MenuPopup>
           </Menu>
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            {...attributes}
-            onKeyDown={listeners?.onKeyDown as KeyboardEventHandler | undefined}
-            aria-label={gt`Drag ${{ key: item.key }}`}
-            className="flex size-6 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <GripVerticalIcon aria-hidden className="size-3.5" />
-          </button>
         </div>
       ) : null}
     </div>

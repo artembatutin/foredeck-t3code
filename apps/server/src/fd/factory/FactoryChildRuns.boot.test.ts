@@ -628,7 +628,7 @@ describe("a parent stored before its branch start was recorded", () => {
         assert.deepStrictEqual(parent.block, {
           reason: "effect_failed",
           effect: { id: 4, type: "start_child", child: first },
-          detail: "Factory could not start the child delivery (FactoryChildStartError).",
+          detail: childStartRefused(first, "no_baseline"),
         });
         assert.isNull(parent.baseline);
         // Nothing started: no child took the worktree's HEAD for where the branch started.
@@ -643,6 +643,12 @@ describe("a parent stored before its branch start was recorded", () => {
  * How an earlier server could have started a stored-before parent's first child: from HEAD at its
  * launch, after a commit on the branch (`elsewhere`), or where the branch started.
  */
+/** The block a child start refused for not knowing, or not matching, where the branch started. */
+const childStartRefused = (child: string, reason: "no_baseline" | "baseline_mismatch") =>
+  reason === "no_baseline"
+    ? `Factory could not start the child delivery. Factory cannot tell which commit child delivery ${child} starts from.`
+    : `Factory could not start the child delivery. The first child of child delivery ${child}'s parent started from a commit other than where the parent's branch started.`;
+
 const startedFirstChild = [
   { started: "elsewhere", atBranchStart: false },
   { started: "where its branch started", atBranchStart: true },
@@ -678,7 +684,7 @@ describe("a parent stored before its branch start was recorded, its first child 
             assert.deepStrictEqual(parent.block, {
               reason: "effect_failed",
               effect: { id: 4, type: "start_child", child: first },
-              detail: "Factory could not start the child delivery (FactoryChildStartError).",
+              detail: childStartRefused(first, "baseline_mismatch"),
             });
             assert.isNull(parent.baseline);
           }
@@ -713,7 +719,7 @@ describe("a parent stored before its branch start was recorded, its first child 
             assert.deepStrictEqual(parent.block, {
               reason: "effect_failed",
               effect: { id: 3, type: "start_child", child: first },
-              detail: "Factory could not start the child delivery (FactoryChildStartError).",
+              detail: childStartRefused(first, "baseline_mismatch"),
             });
             assert.isNull(parent.baseline);
           }
@@ -791,7 +797,7 @@ describe("a stored-before parent taking its first child's approval at boot", () 
             assert.deepStrictEqual(parent.block, {
               reason: "effect_failed",
               effect: { id: 4, type: "start_child", child: first },
-              detail: "Factory could not start the child delivery (FactoryChildStartError).",
+              detail: childStartRefused(first, reflog ? "baseline_mismatch" : "no_baseline"),
             });
             assert.deepStrictEqual(parent.approvedChildren, []);
             assert.isNull(parent.baseline);

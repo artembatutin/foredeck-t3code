@@ -5128,6 +5128,11 @@
   "e46de584ba28c44d": "Reanudar",
   "9640ca8cf3556d4e": "Reintentar",
   "a4736566754a0e48": "Cancelar",
+  "70928f189efd671b": "Propuesto por el evaluador, autorizado por la admisión automática.",
+  "e6f023dbf5d6b50d": "Propuesto por el evaluador, autorizado por ti.",
+  "c1e600799155eb74": "Propuesto y autorizado por ti.",
+  "1ef6c001908b483d": "Propuesto por el evaluador, aún sin autorizar.",
+  "f80d9f5212724986": "Propuesto por ti.",
   "8319f3c4807a2d52": "Esta conexión necesita permiso para escribir elementos de Trabajo y ejecutar agentes en este entorno.",
   "d0e2ee135b18f7c8": "Primero guarda o descarta tus cambios: al iniciar se usa lo que está guardado.",
   "d422dc92c63d8bcb": "Revisar y reanudar",
@@ -5247,6 +5252,20 @@
   "acaf3d2a854437ca": "No se pudo confirmar si se registró. Pídele al asistente que lo compruebe.",
   "1445fc2b094a68da": "O pásaselo a Factory",
   "5e801e280704d1fa": "Factory escribe, verifica y revisa el cambio en su propia rama y luego abre un pull request.",
+  "3b7ba027c166ba54": [["running"], " en curso"],
+  "83395089806753db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["needsYou"], " te necesita"],
+        "other": [["needsYou"], " te necesitan"]
+      }
+    ]
+  ],
+  "1e41b37556e41994": [["queued"], "+ en cola"],
+  "db7be459d73ced40": [["queued"], " en cola"],
+  "568c1503188ff6eb": [["merged"], " fusionadas hoy"],
   "e9c5f6d3e1b3d979": ["cancelada ", ["ago"], " · tras ", ["duration"]],
   "9a985a285cd2e10f": ["cancelada ", ["ago"], " en ", ["stage"], " · tras ", ["duration"]],
   "4e79345ed8b8b2f2": ["terminada ", ["ago"], " · duró ", ["duration"]],
@@ -5267,12 +5286,19 @@
     ]
   ],
   "0b5d4e1ad54f6fba": "No hay entregas activas",
+  "17d9589233b722e2": "Un paso falló. Abre el elemento para ver los detalles.",
+  "6c6450c18e285b4d": [["stage"], " falló. Abre el elemento para ver los detalles."],
+  "b14f3ea04823081f": "ahora mismo",
+  "8f8ba5038bf094fa": [["count"], " s"],
+  "a97d902d2ae15d65": [["count"], " min"],
+  "0cb3ef0a31d378bd": [["count"], " h"],
+  "1c5bbc27975de5fd": [["count"], " d"],
+  "c43bf503e3b39e97": ["bloqueado hace ", ["elapsed"]],
   "533a8dfdd44cd3b7": "Fuera de la cola hasta que lo pongas en cola o lo vuelvas a entregar.",
-  "589c24a8766383b3": "Volver a poner en cola",
+  "be96ae9e6127946b": "Poner en cola",
   "8696f5b4541ae22f": "Entregar ahora",
   "dfe1ca604b1b2764": [["key"], " vuelve a estar en cola"],
   "09fb5121811eb64e": [["ago"], ", en ", ["stage"]],
-  "b14f3ea04823081f": "ahora mismo",
   "e8218ab1e3f848fe": ["hace ", ["count"], " min"],
   "2ca22ce96f00d9a1": ["hace ", ["count"], " h"],
   "fa500368c74b6c98": ["hace ", ["count"], " d"],
@@ -5287,7 +5313,10 @@
   "de76305c84bc36e1": "Terminada",
   "ba7e1a5aeba6a483": "Cancelada",
   "2d74d407cd2fd25a": "Desconocido",
+  "7f0b06c366e6383b": "Esperando el límite de uso",
   "99391faa81375b01": "Esperando un hueco",
+  "0c039e50e9088fcc": "Fusión",
+  "4b15dad4e858851f": ["Esperando el límite de uso del modelo · se reanuda ", ["time"]],
   "a3d961dec91e9e67": "Dando seguimiento al pull request",
   "f53497a730f44493": "Factory está trabajando en sus comentarios y solo sube lo que pasa la verificación y la revisión. No tienes que hacer nada.",
   "b589f59031fb46de": "Reanúdala cuando esté arreglado (una nueva revisión la reanuda por ti) o cancélala.",
@@ -5300,10 +5329,13 @@
   "d214d16d112f4268": "Al reanudar se olvida la repetición y se empieza de nuevo desde la verificación sobre la rama tal como está ahora con el comando de verificación guardado ahora. Conserva los revisores y los límites de rondas con los que empezó; para usar otros, cancélala y vuelve a entregar el elemento.",
   "20ffa7b1694cc0c4": "Haz commit o descarta todo lo que no tenga commit en el worktree y no lo toques mientras se ejecuta la verificación. Al reanudar se vuelve a verificar; si aún hay cambios sin commit, primero pide a su hilo que haga commit de ellos, si queda un turno para ello. O cancélala.",
   "d0e0839549f18f1f": "Al reanudar se empieza de nuevo desde la verificación y luego se revisa la rama tal como está ahora. Conserva los revisores y los límites de rondas con los que empezó; para usar otros, cancélala y vuelve a entregar el elemento.",
+  "d00ea5c95b54d161": "Reanudar vuelve a verificar y revisar el informe del autor de que el elemento ya está hecho; si la revisión lo rechaza, el autor recibe una ronda para hacer el trabajo. O cancélala.",
   "fbbd8cc95514edb9": "Haz commit o descarta todo lo que no tenga commit en el worktree y no lo toques mientras se revisa. Al reanudar se vuelve a verificar y revisar; si aún hay cambios sin commit, primero pide a su hilo que haga commit de ellos, si queda un turno para ello. O cancélala.",
   "aecffd31da23e58a": "Al reanudar se pide una nueva, tras volver a verificar la rama si es necesario; o cancélala.",
   "c7250921952f5239": "Al reanudar se vuelve a pedir un plan al planificador; cancélala si el elemento no necesita trabajo.",
   "6b1ab8f23fbd5e89": "Haz commit o descarta todo lo que no tenga commit en el worktree. Al reanudar se empieza de nuevo desde la verificación, salvo que la rama vuelva a contener el commit verificado y revisado; si aún hay cambios sin commit, primero pide a su hilo que haga commit de ellos, si queda un turno para ello. O cancélala.",
+  "00fe7ab0ebe100f9": "Reanudar permite de nuevo el mismo número de rondas de seguimiento, o cancélalo. Un comentario nuevo de una persona en el pull request sigue iniciando una ronda.",
+  "ce00be29f1db55de": "Reanudar permite de nuevo el mismo número de rondas de seguimiento: el hilo del pull request fusiona su base y resuelve los conflictos, y Factory verifica y revisa la rama antes de fusionar. O fusiónalo tú, o cancélalo.",
   "60c1191444486f4b": "Al reanudar, Factory vuelve a dar seguimiento al pull request, verificando y revisando antes la rama si es necesario; o cancélala.",
   "a2bd0aca6c38aab7": "Arregla lo que indica si hace falta y luego reanúdala o cancélala.",
   "293f1af684b5212f": [
@@ -5322,7 +5354,6 @@
       }
     ]
   ],
-  "7587587f2dc9c0cb": "Abrir ajustes de verificación",
   "0dee2fa2b0f7d4a6": "Al reanudar se ejecutaría el mismo comando sobre el mismo commit.",
   "25d24992946c7c5a": [
     "El comando de verificación cambió ",
@@ -5408,6 +5439,21 @@
   "5996d6f4684f8381": "Los inicios automáticos y programados están en espera porque falló la última comprobación de main.",
   "69042e98bc2e1e8e": "Esperando a que termine la comprobación de main.",
   "450203f1b6d100bf": ["Esperando a que termine la comprobación de main en ", ["commit"], "."],
+  "9eac2ea5f5db29b1": [
+    "Esperando el límite de uso del modelo: nada se inicia en él hasta que se restablezca a las ",
+    ["time"],
+    "."
+  ],
+  "f6497aa5fabc0b0b": "No se inició: no hay ningún nombre de rama libre para él. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
+  "b464b103418818a1": "No se inició: no se pudo crear su carpeta de tareas. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
+  "7cafecc9aef7e988": "No se inició: Trabajo no pudo leerlo. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
+  "20791ebbdb7b59e9": [["key"], " no se inició: no hay ningún nombre de rama libre para él"],
+  "5f6be902f885d961": [["key"], " no se inició: no se pudo crear su carpeta de tareas"],
+  "5e718958df11e31d": [["key"], " no se inició: Trabajo no pudo leerlo"],
+  "7fd2cef5e929abb4": [
+    ["n"],
+    " elementos no se iniciaron; Factory los intentará de nuevo más tarde"
+  ],
   "4ae3a23433444681": ["empieza cuando termine una de ", ["n"], " entregas"],
   "65ccf9df80a686e4": ["empieza cuando fusiones ", ["key"]],
   "b5ec81b19e3fcb55": ["empieza cuando termine ", ["key"]],
@@ -5421,6 +5467,46 @@
   "31a0403818cf61dd": "en pausa porque falló la última comprobación de main",
   "e7f4608bd3e458f2": "empieza cuando pase la comprobación de main",
   "433293bded5a2f8f": ["empieza cuando pase la comprobación de main en ", ["commit"]],
+  "e966f480d583252d": [
+    "empieza cuando el límite de uso del modelo se restablezca a las ",
+    ["time"]
+  ],
+  "268eff7ae7e09878": [
+    ["title"],
+    ": «Iniciar elementos en cola» espera a que inicies cada elemento."
+  ],
+  "303170c3f76c97b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["title"],
+          ": la cola espera porque se alcanzó su límite de ",
+          ["limit"],
+          " entrega a la vez."
+        ],
+        "other": [
+          ["title"],
+          ": la cola espera porque se alcanzó su límite de ",
+          ["limit"],
+          " entregas a la vez."
+        ]
+      }
+    ]
+  ],
+  "aa74107fe45e1f42": [
+    ["title"],
+    ": la cola está en pausa porque hay entregas bloqueadas de la misma forma en ",
+    ["stage"],
+    "."
+  ],
+  "25adeda07694af45": [
+    ["title"],
+    ": la cola espera el límite de uso de su modelo, que se restablece a las ",
+    ["time"],
+    "."
+  ],
   "01a08e0bf9a44090": "No se crea ningún elemento hijo.",
   "3a2416df1b8d514c": "Escribe qué debe cambiar el planificador.",
   "8f3a63af6e304780": ["Usa como máximo ", ["max"], " caracteres."],
@@ -5618,6 +5704,8 @@
   ],
   "be0c161c8a8fa711": "Fase actual",
   "cd87684b53d5a27b": "En curso",
+  "27b2ed33946205c9": "Se incorporaron los últimos cambios de la rama base y se verificó de nuevo",
+  "e9477f1340a02f76": "Se incorporaron los últimos cambios de la rama base, y la verificación falló con ellos",
   "eb01ee4b288f9003": "Fusión",
   "2f0a515ff26a7f6a": "Cambios solicitados",
   "c1c6f639c6d69495": "Reemplazada",
@@ -5637,7 +5725,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Fusión",
   "86a52e8462fecb8a": "tú",
   "d7db054b9152e5aa": "automático",
   "b282dd6940e2503b": [
@@ -5650,6 +5737,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "se incorporó la base más reciente y se verificó de nuevo",
   "637545e91220e31e": ["tardó ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planificador",
   "b2fbb1396b639e33": "Autor",
@@ -5663,22 +5751,22 @@
   "08ee43d0baf2c769": "valores predeterminados del proveedor",
   "8813870c22d38c3f": "Los valores revisados siguen siendo los que revisaste, digan lo que digan después los ajustes del proyecto. Una tarea de alto riesgo o una ronda posterior puede pedir el esfuerzo para alto riesgo que revisaste, y un turno de commit de corrección pide un esfuerzo medio solo para ese turno, así que una solicitud puede diferir de ellos. Son solicitudes: el proveedor decide qué ejecuta y cómo lo factura.",
   "6635eb236ccdb98c": "Se inició sin revisión, así que esto es lo que pidió su último turno o lo que leería ahora su lanzamiento, y un cambio de ajustes puede cambiar su siguiente paso. Son solicitudes: el proveedor decide qué ejecuta y cómo lo factura.",
-  "b781b96f55122ee7": "Poner en cola para Factory",
   "2858efc6b08d62ef": "Factory lo inicia cuando queda libre un hueco de entrega, primero la prioridad más alta.",
-  "dc0985926a88d4da": "En cola para Factory.",
+  "c9f8587415510ffc": "En cola.",
   "fbb5e090bb57c3c9": "En cola. Empieza en cuanto su hilo abierto quede resuelto.",
   "2068c5a6ecc5eb0a": "Poniendo en cola…",
   "c868b348e6b2f4b0": "Quitar de la cola",
   "f0d321812ac7d718": "Quitando…",
   "2362b407329a3358": "Se inicia cuando terminen los elementos que lo bloquean.",
   "1fc0701c013bf711": "Esta fuente no permite que Foredeck cambie etiquetas.",
-  "27363553cd8c8b1e": "En cola para Factory, pero el inicio automático está desactivado, así que no se inicia.",
+  "b4314f884ef8b688": "En cola, pero el inicio automático está desactivado, así que no se inicia.",
   "9e587f71b046ef83": "Modelo del planificador",
   "3319e8b3f7dfc9cc": "Modelo del autor",
   "7183c9128b366d76": "Modelo del revisor",
   "c8c2dbd62b3bd0c6": "Entregas a la vez",
   "825520337bcfdb8f": "Comprobación de main",
   "648fefa4920f9d84": "Inicio",
+  "0c19acb08e1e899d": "Admisión",
   "a677482890c3c918": "Aprobar plan",
   "71bd2e95345758b0": "Revisores",
   "6a3eb16b2c49b761": "Fusión",
@@ -5691,6 +5779,7 @@
   "0b999b063d8c6d73": "Predeterminado",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (no disponible)"],
   "3ee773fb0fc10131": "Predeterminado (modelo del revisor)",
+  "2d40e763f16c867c": ["Eliminadas, porque el nuevo modelo no las ofrece: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · de ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Se ejecuta antes de que empiece cada autor.",
   "fa896de62a181e0c": "Se ejecuta antes de que empiece cada autor. Déjalo vacío para usar el comando de instalación del lockfile.",
@@ -5752,7 +5841,6 @@
   "181e4f87f7b044de": "Factory necesita un modelo para su autor antes de poder entregar.",
   "48d5008ad8dbea27": "Guardar y entregar",
   "cc9b8da8f26cb298": "Esta conexión no puede cambiar los ajustes de Factory.",
-  "06669f3e10e8ad3e": "Abrir ajustes de Factory",
   "44faca1620404c24": "Se ejecuta en el worktree de la entrega después de cada cambio.",
   "036dd66cc5001142": "Obligatorio antes de entregar.",
   "668fc69e1c299549": [
@@ -5831,9 +5919,6 @@
   "8e4718c779c60cce": "Resuelto",
   "512c0fd8ae5f4b68": "Archivado",
   "15166c1be00d83be": "No disponible",
-  "5d91deb6e6c5cb88": "Listos",
-  "0325345a208bc875": "Activos",
-  "cc61c0e08d01bcfe": "Todos",
   "4beca993956cc147": "Actualización",
   "e99415bce01b1962": "Creación",
   "a4627c1533e29c7d": "Prioridad",
@@ -5847,8 +5932,11 @@
   "983d22678415b068": "Terminado",
   "c7eee0dc6ca34974": "Cancelado",
   "b677f985b6935ff9": "Desconocido",
-  "d09e51ec3cc7ad40": "Siguiente",
+  "59abfaf45647c146": ["antes de ", ["key"]],
   "134892abcf853ebb": ["después de ", ["key"]],
+  "d09e51ec3cc7ad40": "Siguiente",
+  "316c51f5ae60085f": ["espera a ", ["key"]],
+  "7b316e4cbec18d27": ["espera a ", ["key"], " y ", ["count"], " más"],
   "5b60366a9699f49c": ["menciona ", ["query"]],
   "8802b83a58a6a0a3": "Te necesitan",
   "92bfa4be5c9fcb58": "En curso",
@@ -5874,20 +5962,16 @@
   "c83c1e7761368381": "cancelado",
   "65bacbb1d09d7ce0": "interrumpido",
   "8e636cfe7f688c5f": "revertido",
-  "1a96b4b6caf9ef2b": "Listos muestra los elementos por hacer desbloqueados en los que nadie está trabajando y que no tienen un resultado esperándote.",
-  "98a6342ccd11fecd": "Activos muestra los elementos en curso, con un hilo vinculado abierto o con un resultado esperándote.",
-  "c8867cd476564ff2": "Terminados muestra los elementos terminados y cancelados.",
-  "e0f1b1d2cb702801": "Los elementos de los orígenes de Trabajo de este proyecto aparecen aquí.",
   "b2614b923815c984": "Ningún elemento coincide con estos filtros",
-  "71aaf52395ac73c0": ["Nada de lo que coincide con los filtros aplicados está en ", ["view"], "."],
+  "93275e331c43a7d3": "Prueba a quitar un filtro.",
   "8a4d89cf4dbd0c3e": ["que coincida con «", ["term"], "»"],
   "fac84facec2a3c0b": ["con la etiqueta ", ["labels"]],
   "eff39ce3fbcdaef6": "asignado a ti",
-  "49e62d94c2524370": ["No hay nada ", ["filters"], " en ", ["view"], "."],
+  "b0952a44ffadcd63": ["No hay nada ", ["filters"], "."],
   "9658a65fd40f75c6": ["Nada coincide con «", ["term"], "»"],
   "9a83191ebe2889ea": "Prueba con menos palabras o busca por clave o etiqueta.",
   "174c61f6995c288c": "No hay elementos",
-  "c99f26cd7c405d85": ["No hay nada en ", ["view"]],
+  "e0f1b1d2cb702801": "Los elementos de los orígenes de Trabajo de este proyecto aparecen aquí.",
   "736e2f7d0ade0ff1": [
     [
       "count",
@@ -5943,6 +6027,10 @@
     ]
   ],
   "c5cea9a757454a19": ["No se intentó: el elemento ", ["dependency"], " no se creó."],
+  "b7910ed88559f1bb": "Abrir los ajustes del proyecto",
+  "59265a95361e094f": "Abrir ajustes de orígenes de Trabajo",
+  "06669f3e10e8ad3e": "Abrir ajustes de Factory",
+  "7587587f2dc9c0cb": "Abrir ajustes de verificación",
   "0ebb35826b8e0d77": "Trabajar en él en un hilo",
   "1c4b01aa9d72854d": "Un agente trabaja en el elemento en un hilo que puedes seguir y dirigir.",
   "5ba2a2cea2146d45": "Desglosar",
@@ -6506,10 +6594,6 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "c93553a31cf568c7": ["ayer a las ", ["time"]],
   "268dae0b09025f0b": ["mañana a las ", ["time"]],
-  "8f8ba5038bf094fa": [["count"], " s"],
-  "a97d902d2ae15d65": [["count"], " min"],
-  "0cb3ef0a31d378bd": [["count"], " h"],
-  "1c5bbc27975de5fd": [["count"], " d"],
   "72cd46bcad05b934": "atrás",
   "3b920b9d4a91546f": "Caducado",
   "8cdd7f00d12998d9": "Caduca en un momento",
@@ -17369,6 +17453,7 @@
   "f2d73578c953931c": "Pull request: copiar número",
   "343d4d1d8c8839fb": "Pull request: Revisar con agente",
   "0f1aae7f689893d8": "Trabajo: abrir",
+  "000f7461797ab305": "Trabajo: deshacer el último cambio",
   "b6385207c2b414a7": "Factory: abrir",
   "d12fb55031575b0c": "Diff: alternar",
   "b7b65f4451c1812c": "Vista previa: alternar",
@@ -21313,17 +21398,6 @@
   ],
   "5b43574dce682f85": "Se produjo un error",
   "f923e3ed6cf7fd31": "Posponer hilo",
-  "9440a93941cd8f94": "Preparando",
-  "9d97a7f9e1151ede": "Objetivo",
-  "a64bf8a49e0b84ca": "Trabajando",
-  "9842880493c5d4b3": "Esperando",
-  "4e36ecfa529e06a6": "Aprobación",
-  "853f8ef3cf7eddc8": "Respuesta",
-  "6a2627f2d443b9d1": "Solicitud",
-  "4e2cda7e59c8b279": "Limitado",
-  "f2c2d92538d121a6": "Falló",
-  "615d2fdc0a93bb24": "Reactivado",
-  "3289313a9cc92802": "Hecho",
   "915c92ecde05b381": "Pendiente",
   "5d951bbad16901a1": "Fijados",
   "c44f94c59e5d5430": [
@@ -22479,9 +22553,7 @@
   "b1a53ebd421cb75e": "Asignaciones",
   "487c2f76789f0fc7": ["Abrir trabajo: ", ["title"]],
   "ad81fda97a9457cd": ["Gestionar trabajo: ", ["title"]],
-  "1ff5ef2916ad2008": ["¿Cancelar la entrega de ", ["title"], "?"],
   "d57c057648d5481b": ["¿Cancelar ", ["title"], "?"],
-  "7dfddc44ebc6addf": "Comprobando qué termina al cancelarlo…",
   "cf543f93f1e70b53": "Revisar",
   "e5a5d324c6449fa3": [
     "Cola P",
@@ -22496,7 +22568,6 @@
   "ecb840de2fc249ba": "Pull request",
   "185997e28760f6d2": "Conversación del trabajador no disponible.",
   "be3a82583ff1cbfb": "Conservarla",
-  "3060426f9f2a2610": "Cancelar entrega",
   "6f6d1f6089dbb4bf": "Cancelar asignación",
   "1b7494da22e37c28": "Estado no disponible",
   "1a6d9a8948094775": "Vuelve a conectarte para actualizar el estado del trabajo. Las asignaciones guardadas no han cambiado.",
@@ -22658,15 +22729,24 @@
   "fe189f61f2d786c9": ["No se pudo entregar ", ["item"]],
   "ca1255eda618245b": "Crear y poner en cola",
   "5048e5d9d8b405f3": "Crear y entregar",
+  "ad0c466d56e1c35c": "Terminadas en las últimas 24 horas",
+  "edd2a3751f0880f9": "Lo fusionado",
   "108445da994290ce": "Reanudando…",
   "fefdf312fff9e9f3": "Reanudar",
   "c473aaf93dfb864c": "Revisar plan",
-  "55cb8763f39ee9f5": "Factory",
   "62fb42b638eaedc1": "Detener tras esta fase",
-  "babcd4b974e6ebd8": "Abrir pull request",
   "5d4b16777d8d0444": "Cancelando…",
   "9d45feac917175fa": "Cancelar entrega",
-  "8d2a8bd11f25c050": "Iniciando…",
+  "91a6590cc81a1912": "Ejecutar en otro modelo",
+  "30e5685f395a35b8": "Abrir pull request",
+  "196fdbad371c6631": "Abrir elemento",
+  "1b7c524fccf06537": "Te necesita",
+  "622a159ad0eabdcb": "En curso",
+  "55cb8763f39ee9f5": "Factory",
+  "6daa3c9d7835052a": "Cargando Factory…",
+  "babcd4b974e6ebd8": "Abrir pull request",
+  "ec7ea4b11b2d8383": "Más acciones de la entrega",
+  "309b41cb75948fe6": "Entregando…",
   "aa9bd35439d94b81": "Qué necesita ahora esta entrega",
   "80bf071a846679dd": "Recuentos de la entrega",
   "2ca32e16a77907b8": "Uso de tokens",
@@ -22698,10 +22778,7 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " más en Detalles"],
-  "f4d9737c582d5afc": "Fases de la entrega",
   "b5bae6f8a3d35226": "Factory",
-  "54009b362769d59f": "Entregar",
-  "30e5685f395a35b8": "Abrir pull request",
   "dea2d1f52298fbc7": "Volver a entregar",
   "d2676480cdc88d77": "Detalles",
   "dfa95006a455f527": "Rondas usadas",
@@ -22717,14 +22794,6 @@
     }
   ],
   "1153c3f590afbb8b": "Elemento y entrega",
-  "ebcec93a4d919b01": [
-    "¿Cancelar la entrega de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
   "766951b0e92aae33": "Solo se muestra el final de la salida.",
   "50fe0c663fac729a": "Con qué se ejecuta cada rol",
   "2959a8e15e4e825b": "Solicitado",
@@ -22844,7 +22913,6 @@
     },
     "?"
   ],
-  "5795cf0d69970712": "Seguir esperando",
   "c28d4e1b3d6ac0ad": [
     "Tarea ",
     {
@@ -22871,6 +22939,52 @@
     }
   ],
   "af2c6bd3f18c418b": "Añadir una ruta de evidencia",
+  "7b6e51c2d3825063": "Proyectos",
+  "3e18c56e9652931a": [
+    "Todos, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " entrega"],
+        "other": [["count"], " entregas"]
+      }
+    ]
+  ],
+  "73336a63180e357d": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " entrega"],
+        "other": [["count"], " entregas"]
+      }
+    ],
+    ", ",
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " te necesita"],
+        "other": [["waiting"], " te necesitan"]
+      }
+    ]
+  ],
+  "c48f93758f89a23b": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " entrega"],
+        "other": [["count"], " entregas"]
+      }
+    ]
+  ],
+  "b06efae1e6ac160c": "Todos",
   "399998f7ef2e4730": "Mostrar revisión",
   "4bf7edf61602629b": "Mostrar JSON",
   "4337f1828110da57": ["Gravedad alta (", ["count"], ")"],
@@ -22883,9 +22997,9 @@
   "da71c5d7f336c657": "Aprobado",
   "270f17cdcab2a354": "Cambios necesarios",
   "9b9821869a1432e6": "Aceptación",
-  "ea7d90463b05ea0c": "Entregas activas",
+  "8ef0fae8e374c375": "Cargando entregas…",
   "1b351acea405d1d5": "Ruta de navegación de Factory",
-  "30d0d8a5d9453748": ["Quitar ", ["key"], " de la cola"],
+  "8700463ce147b077": "Actualizar entregas",
   "04fa13268b1e6bd1": "Factory no está disponible",
   "a8176b7646549478": "Conéctate a un servidor que ofrezca Factory.",
   "7dccce45019811f5": "Entrega un elemento desde Trabajo, o revisa e inicia una idea con el asistente, y su progreso aparecerá aquí.",
@@ -22899,13 +23013,22 @@
   ],
   "a6e1d478878588a5": "A continuación",
   "91335fa292c762a8": "Hay más elementos en cola.",
-  "ad0c466d56e1c35c": "Terminadas en las últimas 24 horas",
+  "ec8f247bfb866ccd": "Ejecutar en este modelo",
+  "130615d244375440": [
+    "¿Ejecutar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " en otro modelo?"
+  ],
+  "fbb3116daa1e3169": "Su etapa se reinicia ahora en el modelo que elijas, solo para esta entrega. La configuración del proyecto no cambia.",
+  "fc2f4a0c25cd9950": "Este entorno no ofrece ningún otro modelo.",
   "cc84de5aae856d4e": "Sin límite",
   "29a0c5ba98134495": "Tiempo límite de verificación (minutos)",
   "14828fa28b150e1f": "Avanzado",
   "77c70b2da4a8b9c6": "Comandos",
-  "b1cc3a49923bb122": "Modelos",
-  "2379b305ed4cc424": "Pipeline",
+  "90264c02ec14c189": "Modelos por rol",
   "a3601fb989a2cba9": "Alta",
   "9d1d4dddf374e2a7": "alta bloquea la revisión",
   "fe4ffb4db6e8e173": "Media",
@@ -22913,14 +23036,14 @@
   "8acc890cb5d40c5d": "Baja",
   "bd7913b2f1da9dfc": "baja bloquea la revisión",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
+  "a2e0d0b91adfee11": "Factory",
+  "d21248b0078d8620": "Cargando los ajustes de Factory…",
   "59a83eee6c220ad7": "Ajustes de Factory",
   "49f06b31f1f162ae": "Verificación",
   "3f548c2636dc96c5": "Preparación",
   "428c610aa6c254a6": ["Sin guardar: ", ["settings"]],
   "5b5582adcd183dad": ["Guardado: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
-  "6e4eb80265881c6d": ["Opciones guardadas de ", ["role"]],
-  "1305dd60249b695e": "(el modelo nuevo no ofrece esto)",
   "ada561ef9f57da03": [["option"], " de ", ["role"]],
   "bcaa54c44bc84fa7": ["Por ejemplo ", ["example"]],
   "8fe2382242e7cc7b": "Comprobar",
@@ -22932,11 +23055,8 @@
     },
     " cambios de Factory por detrás de main. Reinstálala para usarlos."
   ],
-  "76c0e414a4a14beb": "Cargando los ajustes de Factory…",
   "476f2c64188894cf": "Son los valores predeterminados para entregas futuras. Una entrega que revisaste conserva lo que revisaste. Cualquier otra entrega los vuelve a leer mientras se ejecuta, salvo sus límites de rondas y su pipeline.",
-  "81d1d462953f8254": "Modelos de rol",
   "f064d6e755fbeca0": "Modelos de los proveedores de este entorno. Predeterminado usa el modelo del proyecto; el del revisor es, por defecto, el del autor. Las opciones de cada modelo están en Avanzado.",
-  "25adc12314cdb81f": "Límites",
   "39e9287a863ff4e5": "Una entrega conserva los límites de rondas con los que empezó.",
   "630b9b6c8666cdbe": "Mientras el proyecto tenga en curso tantas entregas como indica Entregas a la vez, ningún inicio automático ni programado comienza el siguiente elemento. Una entrega que inicias tú nunca está limitada.",
   "a3e88b6093d7196f": "Una entrega bloqueada no cuenta.",
@@ -22950,22 +23070,6 @@
   "b94f623bd6f87373": "Las entregas en curso usan el resto desde su siguiente paso y conservan el pipeline y los límites de rondas con los que empezaron.",
   "567d5003ab534eea": "Cambiar los ajustes de Factory necesita una conexión activa con el permiso de ajustes.",
   "7f2d0b4bac21ef98": "Este entorno ya no ofrece ese modelo; seguirá guardado hasta que lo cambies.",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " aún no se ha aplicado. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "se mantiene hasta que elijas qué pasa con sus opciones guardadas:"
-  ],
-  "ae83ab1ff174e1b6": "Conservar estas opciones",
-  "3c0356a444580db7": "Quitarlas",
-  "a85c510959ca5d2c": "Conservar el modelo anterior",
   "43cc3f7a1466784b": "Este modelo no ofrece ese valor. Seguirá guardado hasta que lo cambies, y una entrega revisada no se iniciará con él.",
   "640c521647959c95": "Un programa y sus argumentos. Las tuberías, &&, las variables y los comodines no se ejecutan; pon varios pasos en un script.",
   "20651c75821dc51a": "Sin un ejecutable, al guardar se quitan este comando y sus argumentos.",
@@ -22982,6 +23086,8 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
+  "f4d9737c582d5afc": "Fases de la entrega",
+  "54009b362769d59f": "Entregar",
   "098babab93964418": [
     ["count"],
     " de esta entrega, abierto mientras uno de ellos esté abierto o te espere"
@@ -22990,16 +23096,60 @@
   "f256b358d2fca114": ["Mostrar ", ["count"], " de esta entrega"],
   "1cdd3218f6473ff6": "Hilos de esta entrega",
   "a069b8e067b76254": "Te espera",
+  "4922bb99b6524009": [["key"], " quitado de la cola"],
+  "d30b3f20bc399347": ["Deshecho. ", ["key"], " vuelve a estar en la cola"],
+  "f1e482bf8bf162c4": "Entregando…",
+  "bd3386b20bcef1b8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " más"
+  ],
+  "fb6385f868e7fcc5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " esperan a otros elementos"
+  ],
+  "69961bb44d534f58": [
+    "después de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fb6f256a0499a54f": [
+    "después de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " y ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " más"
+  ],
   "a124061a83d46f7b": ["Fusionar la pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Tú",
   "5b9452d8167d0e4b": "Automático",
-  "7d2b827acb82f132": "Inicia por sí sola los elementos en cola, primero los de mayor prioridad.",
-  "6edade769f9f5e9c": "Espera a que inicies cada elemento.",
+  "2379b305ed4cc424": "Pipeline",
+  "723bdcb878ed76ee": "Un agente escribe el cambio en su propia rama.",
+  "5a244dffde6364f3": "Ejecuta el comando de verificación; un fallo vuelve al autor.",
+  "fed23b0337b1b4f9": "Abre la pull request.",
+  "e9849eca3d0efdbf": "Iniciar elementos en cola",
+  "516ad24662d6ae8b": "Autorizar las propuestas del evaluador",
+  "7efe29a2e362f39e": "Un hallazgo bloqueante de cualquier revisor vuelve al autor, y después cada revisor comprueba la corrección.",
   "ef3ed534739dc33f": "La revisión integrada del cambio.",
-  "fbd4635eaf7e3b53": "Activado",
-  "067ae63ae98144e9": "Desactivado",
   "5510039c82510cb5": "Fusiona el pull request cuando pasan sus revisiones y marca el elemento como hecho.",
   "71581fbb39618f43": "Espera a que fusiones el pull request.",
+  "7d2b827acb82f132": "Inicia por sí sola los elementos en cola, primero los de mayor prioridad.",
+  "6edade769f9f5e9c": "Espera a que inicies cada elemento.",
+  "91c4e1d79568c0b1": "El asistente del proyecto los autoriza dentro de los límites del proyecto. Una propuesta que cambia las comprobaciones o los ajustes propios de Factory sigue esperándote.",
+  "8b53ef388cb44af5": "Espera a que autorices cada propuesta del evaluador.",
   "eb605b38a0fb61ea": ["Revisor ", ["position"]],
   "916287535ebfd8bc": ["Mover ", ["title"], " antes"],
   "b30804b640cf193a": ["Mover ", ["title"], " después"],
@@ -23009,11 +23159,9 @@
   "22691c65966d3d45": ["Instrucciones de ", ["title"]],
   "af567b93b6641665": "Qué comprueba este revisor",
   "73c208c494de6616": ["Modelo de ", ["title"]],
-  "eb4bf13cf679da03": "Pipeline",
-  "467836165cdbbba8": "Las fases se ejecutan en este orden. Cualquier hallazgo bloqueante de un revisor vuelve al autor, y luego todos los revisores comprueban la corrección.",
-  "df91c0394c6d91d3": "Abrir tareas programadas",
   "913291e4422c96ee": "Añadir revisor",
-  "40de93756f6708e6": "Autor, verificar, pull request y seguimiento se ejecutan solos entre medias.",
+  "d4298490be7f5d6b": "Los pasos se ejecutan en este orden, con los nombres que muestra la barra de etapas de un elemento.",
+  "df91c0394c6d91d3": "Abrir tareas programadas",
   "c877e0082b29071d": "Nombre",
   "b8c6dc406b2dfb75": "Instrucciones",
   "2d80fc749bfd5cf7": "Modelo",
@@ -23021,6 +23169,16 @@
   "6817c805eeb5398e": "Abrir Factory",
   "8a590279df9fe1ee": "Detener la entrega después de esta etapa",
   "f1043493ec1eab15": "Entregar elemento de trabajo",
+  "7dfddc44ebc6addf": "Comprobando qué termina al cancelarlo…",
+  "ebcec93a4d919b01": [
+    "¿Cancelar la entrega de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "3060426f9f2a2610": "Cancelar entrega",
   "7c277a8e814ddfc6": "Instantáneas de la conversación · selecciona un repositorio para ver su diff",
   "86f77ff50bf1662e": [
     "Instantáneas del turno ",
@@ -23164,7 +23322,6 @@
   "7c6c7436da35b2ca": "Algunas observaciones marcadas no se publicaron ni se corrigieron. Al cerrar quedan atrás; puedes revisar el pull request de nuevo.",
   "ab692d734351f15e": "Mantener la revisión",
   "bf50856dec356007": "Este proyecto aún no tiene prompts guardados.",
-  "64d66182378132f9": "Añádelos en la configuración del proyecto",
   "243c27cd6093cbf4": "El agente está trabajando. Envía cuando termine.",
   "a73196bdf6b1cf0b": "Elige un prompt guardado o escribe qué cambiar.",
   "7b7374a7218acc7f": ["Corregido en ", ["commit"]],
@@ -23213,16 +23370,39 @@
   "558fb39f7069331a": "Texto del prompt guardado",
   "512c5f1a156a62d8": "Guardar prompt",
   "ddce0f47e9f13224": "Preparando",
-  "f6a43bc42835c997": "Necesita aprobación",
-  "e43506eb6b18bd46": "Necesita información",
-  "2e7188cc61a95e9d": "Solicitud",
-  "26f94c3c2542785f": "Limitado",
+  "a64bf8a49e0b84ca": "Trabajando",
+  "9842880493c5d4b3": "Esperando",
+  "4e36ecfa529e06a6": "Aprobación",
+  "853f8ef3cf7eddc8": "Respuesta",
+  "6a2627f2d443b9d1": "Solicitud",
+  "4e2cda7e59c8b279": "Limitado",
+  "f2c2d92538d121a6": "Falló",
+  "615d2fdc0a93bb24": "Reactivado",
+  "3289313a9cc92802": "Hecho",
+  "9d97a7f9e1151ede": "Objetivo",
+  "57152dffccb36b85": [["type"], " (predeterminado)"],
+  "4cad3fe64a0ae4f8": [["key"], " se creó sin su versión de corrección"],
+  "904a10f8f27540d4": [["key"], " se creó sin su estimación"],
+  "7f8344fceab1e951": "Escribe la estimación como una duración, como 4h, 1d 4h o 30m.",
   "72b46c3364cff50b": "Crear",
   "7367c5808a497904": "Título",
   "8bfee49b1cf6e379": "Descripción (Markdown)",
+  "4ca6604763ab9ec4": "Responsable",
+  "f63db6072fadd9e4": "Yo",
+  "94f30cda78790706": "Predeterminado",
+  "2b17177093deed15": "Estimación",
+  "4a3f5271a75de59d": "1d 4h",
+  "dc98bebe3be7e5f7": "Versiones de corrección",
+  "fa6d441c0f93f084": ["Quitar la versión de corrección ", ["version"]],
   "08913452bb275c1b": "Etiquetas",
-  "d9d84136c957def9": "Separadas por comas",
-  "700b83e0de90853f": "Nuevo elemento de trabajo",
+  "84b9d13a2c2e73a6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " para crear"
+  ],
+  "484ae57d4c6f76e8": "Nuevo elemento",
   "a2bdbaac4b12ba4e": [
     "En ",
     {
@@ -23231,22 +23411,24 @@
     },
     "."
   ],
+  "5b30fcc09d40c358": "Tipo",
   "b52701816e85273c": "Prioridad",
+  "1540ffbf659dfe1f": "No hay hilos que coincidan.",
   "43763e6efb86b3fb": "Vincular a un hilo",
   "b24df399bb35a2b3": "Elige un hilo de este proyecto.",
-  "d6bab59aa40ea0f1": "No hay hilos que coincidan.",
   "bc3c91075ef2434b": "Cargando orígenes…",
-  "9ef28edb04035341": "Este proyecto no tiene orígenes de Trabajo.",
   "af3679eaa9caad80": "Buscar elementos",
+  "60e674ce0e1faddd": "Ningún elemento coincide.",
+  "87b40c8f2a466830": "Cargando elementos…",
   "cba624c6eeed682f": "Vincular elemento de trabajo",
   "89f1f5d4e27a2ceb": "Adjunta al hilo un elemento de Trabajo de este proyecto.",
+  "0a2023551d0bcec5": "Añadir un origen",
   "58565ef37a513c6d": "Esta conexión no puede vincular elementos de Trabajo en este momento.",
   "7699d66a7dd669e0": "Trabajo",
   "1b7c419184fef3b6": "Vincular elemento de trabajo",
   "8291edd601f8134e": "Proyecto no disponible",
   "b56b588c7cfa2085": "No hay elementos de trabajo vinculados.",
   "0873c92c97f73f56": "Desvincular",
-  "9bd836962df8fce4": "Guardado.",
   "fb7e24a540256d04": ["Subir ", ["status"]],
   "936e97ca6c2a0976": ["Bajar ", ["status"]],
   "09fbb7e0736ca840": "Nombre del estado",
@@ -23257,9 +23439,10 @@
   "d658afad76f2a9b6": ["Una fuente puede tener como máximo ", ["count"], " estados propios."],
   "807f6383eeca7ee9": "Estados",
   "521a42edce7dd1f1": "El tablero muestra una columna para cada uno, en este orden. El campo de estado de un archivo de tarea guarda el id. Lo que Work hace por sí mismo, como iniciar un hilo, se limita a sus cuatro propios.",
+  "d55a8cce9d451af6": "ID en el archivo",
+  "c683aee152979a41": "Cuenta como",
   "d35cd8f775837aaa": "Da a cada estado un nombre y un id propio de minúsculas, dígitos y guiones bajos.",
   "537e049f6042c967": "Añadir estado",
-  "bf753cf736d8c272": "Guardar",
   "f16a7127a5b3a293": "Proposed item",
   "862baa0fb0309910": "Título",
   "4b4344120b8ea401": "Tipo",
@@ -23276,6 +23459,7 @@
   "8ef2c320a3350495": "Trabaja en el checkout principal del proyecto.",
   "75c31febdd7180d7": "Instrucciones adicionales",
   "8698f8f9a498e3ac": "Instrucciones adicionales (opcional)",
+  "8d2a8bd11f25c050": "Iniciando…",
   "9271f6464e102e5a": "Iniciar hilo",
   "44bced00786bf337": "Forma de empezar",
   "69e3c06e8954a323": "Checkout del proyecto",
@@ -23300,10 +23484,13 @@
   "0906fdbfcdecf100": "Tomar la nueva lista",
   "e0b5ba233bd9c732": "¿Cerrar los elementos propuestos?",
   "4a46a50d9f40dcc3": "Algunos elementos seleccionados no se crearon. Al cerrar quedan sin crear; el agente puede volver a proponer.",
-  "0fd40505582c058b": "Conservar la lista",
+  "89abf8bb7d1a52d5": "Cerrar lista",
   "998dee76b7d39f15": ["Trabajo vinculado: ", ["keys"]],
+  "18575c359aa5a19e": "Otros estados",
   "9404a4c69078a7fd": ["Abrir en ", ["source"]],
+  "a243f51213b9d777": "Mover con un comentario",
   "ee00e34b5e48cc06": "No se aplicó Deshacer",
+  "a6a1278510c46f76": ["Deshecho. ", ["key"], " ha vuelto a ", ["status"]],
   "ed0e83be5c4c238b": "Mostrar",
   "953d1eee5a67f79b": [
     ["key"],
@@ -23319,23 +23506,26 @@
     ["kind"],
     "."
   ],
-  "4e322400ee8a30d2": "Para mover una tarjeta, pulsa Espacio o Intro. Usa las flechas izquierda y derecha para elegir una columna y pulsa Espacio o Intro para soltarla allí, o Escape para cancelar.",
+  "e2eadb3350d2b193": "Para mover una tarjeta, pulsa Espacio. Usa las flechas izquierda y derecha para elegir una columna y pulsa Espacio o Intro para soltarla allí, o Escape para cancelar.",
   "ceea98a554dee7cf": ["Has cogido ", ["key"], "."],
   "6ea07e0835c7506f": [["key"], " está sobre ", ["status"], "."],
   "e35e6deabdb6b9c6": [["key"], " volvió a su sitio."],
   "af8c95c605abe829": [["key"], " se soltó en ", ["status"], "."],
   "363e07fb0ca739c1": "Tablero de trabajo",
+  "971634d0b094ea11": ["Mover ", ["key"], " con un comentario"],
+  "d2b707bd1333454b": ["Mover ", ["key"], " a ", ["status"]],
+  "30f6db03422ec848": "Comentario",
+  "13dc953c1d4e5acd": "Por qué se mueve",
+  "75f57882b4a2d09e": ["Mover a ", ["status"]],
   "7edf8eedc40ef361": ["Mover ", ["key"], " a"],
-  "c7267ce97d79852e": ["Arrastrar ", ["key"]],
   "7d24cbf09561f075": "Elige una transición",
-  "002a0c74b90ee6ef": "Bloqueado",
-  "5ed5109733fc0550": "Desde aquí",
-  "78253300f9f94d2b": "Mover a",
-  "c9bc7d6407e185a1": "Otros estados",
+  "2e4d6b4a9143d2da": "Mover",
   "f04888aec7922205": "Desconocido",
   "fb76e91f79908d64": [["author"], " escribió:"],
   "99336c2af1808c7a": "editado",
   "9fee73fef652b246": "Comentarios",
+  "24858da624453b7a": "Tú",
+  "cd6c4a3969c5e33a": "Enviando…",
   "c6647b252e11c842": "Nuevo comentario",
   "687d9e0b04e5d23e": "Añadir un comentario",
   "21df4b50a569f459": "Responder",
@@ -23351,7 +23541,21 @@
   "d31dc412ebd02566": "Comentarios",
   "8c6f3d00a8ff614f": "No se muestran los comentarios más antiguos.",
   "60d8af00836c11bc": "Mostrar comentarios anteriores",
+  "6b2f81654fdbc9c7": [
+    "Notifica a: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "617679140b91f14e": "Comentar",
+  "10064c29c1d1c1a7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " para enviar"
+  ],
   "9873e3077679010f": [
     "Los comentarios solo se pueden añadir; edítalos en ",
     {
@@ -23371,57 +23575,124 @@
     ". No se puede deshacer."
   ],
   "bd8c053752b95ccc": "Eliminando…",
-  "2b9ad43b118cf566": "Eliminar",
-  "4ca6604763ab9ec4": "Responsable",
-  "f63db6072fadd9e4": "Yo",
+  "56e8a277184dade8": "Eliminar comentario",
+  "6182834e8e56266f": "Buscar un responsable…",
+  "8fd789dbe3c5fc20": "Buscar una persona…",
+  "7b210f09c66df950": "Buscar un tipo…",
+  "f779e6ba458d3fcf": "Buscar un estado…",
+  "eee82151bf6416b2": "Buscar una versión…",
+  "ef610c9b2fe578ba": "Buscar una etiqueta…",
+  "56378d6e799b7226": "Buscar un filtro…",
+  "11f36e8394d22b8a": "Volver a los filtros",
+  "4cf51b277703300c": "Buscar un filtro",
+  "c6b09c0391941c14": ["Nada coincide con «", ["query"], "»"],
   "8b5eb182f844148b": "Tipo",
-  "29e7930e8c30a0e0": "Versión de corrección",
   "28406b260dd27b2b": "Estado",
+  "29e7930e8c30a0e0": "Versión de corrección",
   "88e0ecb9c41a9081": ["Publicadas (", ["count"], ")"],
-  "5f6e88f64d12d182": "Buscar una persona",
-  "e540b0f0eb39a298": "Filtrar por etiquetas",
-  "c58e1d905061509b": "Añadir otra etiqueta",
-  "2ed828f101ee52bf": "Filtrar por etiqueta",
-  "187f4938f1626b5b": "Responsable: Yo",
-  "6d89389bb7adc827": "Responsable: Sin asignar",
-  "d624dcbaadf15e3f": ["Responsable: ", ["person"]],
-  "dd09b639446b18e3": ["Tipo: ", ["type"]],
-  "95fc595274fe6740": ["Estado: ", ["status"]],
-  "5ab2bec4a49c1b32": ["Versión de corrección: ", ["version"]],
-  "d2a2d2df9577a60e": ["Etiqueta: ", ["label"]],
+  "c0b7b015b5eabe29": ["Etiqueta: ", ["value"]],
+  "2e388bd6c8a6e169": [["field"], ": ", ["value"]],
   "c4ae99ea865868c5": "Filtros aplicados",
   "c298f16f40f8eff0": ["Quitar filtro ", ["filter"]],
+  "06112259dacac7e6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tipo"],
+        "other": [["count"], " tipos"]
+      }
+    ]
+  ],
+  "bf2714a9ea6a81c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " estado"],
+        "other": [["count"], " estados"]
+      }
+    ]
+  ],
+  "760a34f922f7aea0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " versión"],
+        "other": [["count"], " versiones"]
+      }
+    ]
+  ],
+  "2b234896c0ffea22": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " etiqueta"],
+        "other": [["count"], " etiquetas"]
+      }
+    ]
+  ],
   "09e409a914e00842": "Filtrar",
+  "623e08a9336bbcbc": "Ningún elemento de la lista tiene etiquetas.",
   "fd5eddd00ef5ee0c": [["key"], ": versión de corrección ", ["version"], " quitada"],
-  "dc98bebe3be7e5f7": "Versiones de corrección",
+  "fb65d7ca5bae35af": [
+    "Deshecho. ",
+    ["key"],
+    " vuelve a tener la versión de corrección ",
+    ["version"]
+  ],
   "15261b8971f453d4": "Ninguna",
-  "fa6d441c0f93f084": ["Quitar la versión de corrección ", ["version"]],
+  "e7461528b15c74e3": ["Crear la versión ", ["version"]],
   "00172b255bb9bfc8": "Añadir versión",
+  "ad13dea3c973ace6": "Buscar una versión",
+  "6fe22af185ae4161": "Ninguna versión coincide.",
+  "a2b39cc330e30399": "Cargando versiones…",
   "532b10b58936adb0": "Nombre de la versión",
   "f6d39be7d5f3f044": "Fecha de lanzamiento (opcional)",
   "04a98383317ce7eb": "Fecha de publicación",
   "f7c6e6fa82e4d0c9": "Crear",
-  "ad13dea3c973ace6": "Buscar una versión",
-  "fefe5bd600e764f5": ["Crear ", ["version"]],
+  "75071b1658bcd618": "Cargando el elemento…",
   "886cfb00dc1d677a": "Cerrar elemento",
   "780d89c2a0537a7b": [["key"], ": etiqueta ", ["label"], " eliminada"],
-  "c326e521506cc126": [["key"], " ha vuelto a Por hacer"],
+  "1757370ee123c14c": ["Deshecho. ", ["key"], " vuelve a tener la etiqueta ", ["label"]],
+  "1fe14190112874fd": "Añadir elemento padre o bloqueador",
+  "f6654d0f2898de78": "Devolver…",
+  "f7962fb1650138e8": ["Devolver a ", ["status"]],
+  "2e5a4ae243861624": [["key"], " vuelve a estar en ", ["status"]],
   "050c432ae2938f6a": [["key"], " marcado como terminado"],
   "881c988160be0cba": [["key"], ": resultado descartado"],
+  "dd3028169e8c189e": ["Deshecho. El resultado de ", ["key"], " ha vuelto"],
+  "8341428fe131d0d8": "Hilo",
   "08ba96589368cf87": "Iniciar",
   "50d3203aa7b9d6fb": ["Entregas anteriores (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detalles de ", ["key"]],
   "6cf2f95db0ac7fd8": "Actualizar elemento",
-  "7a7c7a9db94dbeda": ["No se movió en Jira: ", ["reason"]],
-  "609247215b298007": ["Fusionado, pero no se pudo marcar como hecho: ", ["reason"]],
   "4667eb75abe6288e": "Motivo para aceptar estas issues",
   "ca8fdc74c01fbe82": "Motivo, registrado en SonarQube",
-  "23acdb49fab652e5": "Añadir etiqueta",
+  "7a7c7a9db94dbeda": ["No se movió en Jira: ", ["reason"]],
+  "609247215b298007": ["Fusionado, pero no se pudo marcar como hecho: ", ["reason"]],
   "b441aa403089099b": "Descripción",
   "20d49aa2edfbeecd": "Sin descripción.",
   "94d8bea7a63ef1db": "Relaciones",
-  "1fe14190112874fd": "Añadir elemento padre o bloqueador",
   "7f1c1de6a74fa8d5": "Padre",
+  "485f41b907cd0ad0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · última ejecución ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "d3aa56d5c1665e79": [
     "Última ejecución ",
     {
@@ -23437,10 +23708,11 @@
   "d33c29c97c98738e": "Los requisitos cambiaron desde que se inició el hilo.",
   "8027a0b493e9fc6b": "Enviar actualización al hilo",
   "8ed82f9a20e1dd21": "La ejecución se detuvo.",
-  "50b89d48f3f4e8a9": "Volver a Por hacer",
   "8be4debb097c0297": "La ejecución se completó.",
   "d196bbded33998b4": "Marcar como terminado",
   "0df4a1f090a5350b": "Añadir al prompt",
+  "f1cddc4b1acedee7": "Aceptar",
+  "002a0c74b90ee6ef": "Bloqueado",
   "836ababc3e59b888": [
     "Solo lectura: ",
     {
@@ -23448,7 +23720,6 @@
       "v": "v"
     }
   ],
-  "f1cddc4b1acedee7": "Aceptar",
   "ef990d5741bab1eb": "Descripción",
   "6db5c6f25d76f933": "Parte del contenido no se puede mostrar aquí; edita la descripción en Jira.",
   "0aac5f3ef8d468d3": "Parte del contenido no se puede mostrar aquí; edita la descripción en el origen.",
@@ -23523,43 +23794,69 @@
   "f839f261fea78a65": "Baja",
   "50c8d16fe223e3a2": "Sin prioridad",
   "f986111a10bb401e": ["Prioridad: ", ["priority"]],
+  "34b85e3823f24748": "Quitar asignación",
   "423f1bdfd13190db": ["Asignar a ", ["person"]],
+  "d624dcbaadf15e3f": ["Responsable: ", ["person"]],
+  "5f6e88f64d12d182": "Buscar una persona",
+  "f7558958dfbda740": "Ninguna persona coincide.",
   "7cc0cd9b89a2ce75": "Bloqueado por",
   "3fc41083c16ce00e": "ID del elemento",
   "c211df8c802463fb": "ID de elementos, separados por comas",
   "2360613aa6a353cf": [["key"], " cambió mientras editabas. Ahora: ", ["current"]],
   "324ae7e861a529e7": "ninguno",
   "6ecc3c2b987f2773": [["key"], " cambió mientras editabas. Cargándolo…"],
-  "007f49ad71b4c885": "Quitar asignación",
   "b71e01b97c676b71": "Ninguno",
-  "a4d2309216fa210f": "Mencionar a una persona",
-  "28a68977176234c3": "Ruta de navegación de Trabajo",
-  "879ee89a91d4ecbf": "Trabajo",
-  "8a7c410410603e66": "No hay orígenes de Trabajo",
-  "882d52a269915273": [
+  "4e06c8be662543f6": "Cambiar el tamaño del panel del elemento",
+  "3a1646f73f97acd5": ["Crear «", ["label"], "»"],
+  "0b7551b828c7aa3a": ["Añadir «", ["labels"], "»"],
+  "23acdb49fab652e5": "Añadir etiqueta",
+  "2306d0b5d9280c4c": "Buscar una etiqueta",
+  "c3ba223fbd262ba3": "Buscar o crear una etiqueta…",
+  "eff0199e7eb07877": "Ningún elemento tiene etiquetas todavía.",
+  "f6df9fb5e46ca92b": "Ninguna etiqueta coincide.",
+  "0c4aae3a17d57ed8": [
+    "No se pudo leer ",
     {
       "i": 1,
       "v": "v"
     },
-    " necesita un token"
+    "."
   ],
+  "a4d2309216fa210f": "Mencionar a una persona",
+  "1883c04df12c752a": "Cargando estados…",
+  "0dc0bbfc1bd94935": "No accesible desde aquí",
+  "5ed5109733fc0550": "Desde aquí",
+  "78253300f9f94d2b": "Mover a",
+  "c9bc7d6407e185a1": "Otros estados",
+  "b688f58410c13d79": "No hay orígenes de Trabajo. Añade uno en los ajustes del proyecto.",
+  "28a68977176234c3": "Ruta de navegación de Trabajo",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " proyecto sin orígenes de Trabajo"],
+        "other": [["count"], " proyectos sin orígenes de Trabajo"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Proyectos sin orígenes de Trabajo",
+  "879ee89a91d4ecbf": "Trabajo",
+  "cc90c83fc96a6415": "Actualizando",
+  "25ba554fbc8a2732": "Actualizar trabajo",
   "8bf6e089fb51b05d": "Elementos de trabajo",
   "7396d44bd1e6a2d7": "Borrar búsqueda",
   "edbf20fd9c940163": "Borrar filtros",
-  "25ba554fbc8a2732": "Actualizar trabajo",
   "305c6d9be41b94f6": ["Actualizado ", ["time"]],
+  "a79fcdffa7d74d5d": "Abrir búsqueda",
   "e0cd72282aadea88": "Buscar trabajo",
   "91856fb9cdf4773e": "Busca por título, clave o etiqueta",
   "91f16894fc129731": "Diseño",
   "8542eed2eb4b7c54": "Lista",
   "8bd7c4a230951341": "Tablero",
-  "be8a5c175bcc4950": "Origen",
-  "68f616beb44f7d1b": "Todos los orígenes",
-  "faf5218da72cbf75": "Vista",
-  "2f7e809fecf21eed": "Ordenar",
-  "664b04158c62d1d9": "Cargando elementos de trabajo",
+  "ce1ae6a9e82ca951": "Cargando elementos de trabajo…",
   "d601aeaab79c7d2e": ["Marcar ", ["key"], " como hecho"],
-  "63af6e5452a58db3": "Cargando más",
+  "612aa299a2b444bd": "Cargando más…",
   "4cdfa41a626d2add": "Ordenado entre los elementos cargados hasta ahora.",
   "a89550fe8fc02d2f": "Cargar más elementos abiertos",
   "f0264ca188bb786d": "Cargar más elementos terminados",
@@ -23570,56 +23867,23 @@
   "3e8c76289c9b95cb": "Abrir otro proyecto",
   "56a35a99f908382f": "No hay proyectos",
   "a85af1aef729f35a": "Añade un proyecto para hacer seguimiento de su trabajo.",
-  "0c4aae3a17d57ed8": [
-    "No se pudo leer ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "3d4a62aca07f0fd2": [
+  "dfed176740027824": [
     "Un filtro oculta ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Seguirá en la lista hasta que actualices."
+    ". Seguirá en la lista hasta que la lista cambie."
   ],
-  "78ecbaa429a6444e": "Mostrar todos los elementos",
   "0b1034cba43f1eb3": "Cargar más elementos",
-  "484ae57d4c6f76e8": "Nuevo elemento",
-  "5caaa9815067ed10": "Todos los orígenes",
   "3fe9728594a7340c": "Borrar filtros",
+  "8a7c410410603e66": "No hay orígenes de Trabajo",
   "9dc61c4d451ce179": "Añade a este proyecto una carpeta de tareas en Markdown, un repositorio de GitHub, un proyecto de Jira o issues de Sentry.",
-  "0a2023551d0bcec5": "Añadir un origen",
   "2253352adc39d2b0": "Seguir el trabajo de este proyecto",
   "1d16f116211ddf94": "Las tareas son archivos Markdown en una carpeta del repositorio. Factory las entrega.",
   "844d0b58acce190d": "Añadiendo…",
-  "da6a8592f464822e": "Otros orígenes",
   "a992ae5f423f73cb": "Trabajo",
   "4af59d8ba9c897f2": "Trabajo",
-  "8bf83a9230636f6d": ["Orígenes de Trabajo · ", ["environment"]],
-  "7ccb2609b77adc21": "Haz seguimiento de una carpeta de tareas en Markdown, un repositorio de GitHub, un proyecto de Jira o issues de Sentry.",
-  "9e56bb50d49b6319": "Haz seguimiento de una carpeta de tareas en Markdown, un repositorio de GitHub o un proyecto de Jira.",
-  "af9294e061666a28": "Haz seguimiento de una carpeta de tareas en Markdown, un repositorio de GitHub o issues de Sentry.",
-  "408dfb02efd350bd": "Haz seguimiento de una carpeta de tareas en Markdown o un repositorio de GitHub.",
-  "29267cdd53922245": "Haz seguimiento de una carpeta de tareas en Markdown, un proyecto de Jira o issues de Sentry.",
-  "f4321ba811f2c9c3": "Haz seguimiento de una carpeta de tareas en Markdown o un proyecto de Jira.",
-  "d1fd02236b19c3b6": "Haz seguimiento de una carpeta de tareas en Markdown o issues de Sentry.",
-  "980753b212574437": "Haz seguimiento de una carpeta de tareas en Markdown.",
-  "9b3230138223118b": "La conexión funciona.",
-  "3b9152e79bc6e201": "No se pudo leer el origen.",
-  "e2125c2924d9f007": "Token eliminado para todos los orígenes de este sitio y cuenta.",
-  "554c237daec521f0": "Desconectar",
-  "418a18c4c6811060": "Restaurar",
-  "89fb2537fe4e6e13": ["Más acciones para ", ["source"]],
-  "84f1464620c28d14": "Reemplazar token",
-  "8ace37834037cc5d": "Definir token",
-  "882f8707f396f0bc": "Añadir un origen",
-  "cd31ebcb15054d4a": "Etiqueta",
-  "7bfca900fff42465": "Ninguna",
-  "fc2f4346b076637f": "Aquí solo se muestran las incidencias con esta etiqueta, y las incidencias creadas aquí la reciben. Un proyecto de Jira que abarca varios repositorios usa una etiqueta por repositorio.",
   "583524f59e05bf41": "Búsqueda de issues",
   "94e2a703bf3145cc": "Entorno",
   "da54d92d55d5ca65": "Opcional.",
@@ -23641,14 +23905,6 @@
   "0570ab1e75a341bd": "Opcional. Solo estas reglas, separadas por comas.",
   "05404bceaea33cee": "Filtro de rutas",
   "1013d6360e189d81": ["Opcional. Una carpeta o un glob como ", ["example"], "."],
-  "2d2b1ef7ced3f492": "Plantilla de elementos",
-  "d75ae67c210c7e52": "«Desglosar» escribe cada elemento propuesto con este formato y «Nuevo elemento» empieza su descripción con él.",
-  "ff58f7b47f2574b0": "Ninguna",
-  "8418019d2aeb6359": ["Este proyecto de Jira no tiene ningún estado llamado ", ["names"], "."],
-  "f4bef19616b3269a": "Ninguno",
-  "60bfeb2def22e526": "Backlog de SonarQube",
-  "5d7da082b1c6cb82": "Tipo",
-  "01eef8b6889f9399": "Tipo de origen",
   "4a5c2207f259592c": "Carpeta de tareas",
   "b0667b9d0d316c60": "Una carpeta del checkout principal del proyecto. Se crea si no existe; haz commit de los archivos de tareas como de cualquier otro cambio.",
   "9e470f094ba2cb3d": "Propietario",
@@ -23657,6 +23913,9 @@
   "7798a9000529d8f7": "Usa el token de GitHub de los ajustes de Control de código fuente; necesita lectura y escritura de Issues.",
   "8ba079c73186d89b": "Sitio de Jira",
   "38c127a7096313a5": "Correo de Atlassian",
+  "cd31ebcb15054d4a": "Etiqueta",
+  "fc2f4346b076637f": "Aquí solo se muestran las incidencias con esta etiqueta, y las incidencias creadas aquí la reciben. Un proyecto de Jira que abarca varios repositorios usa una etiqueta por repositorio.",
+  "7bfca900fff42465": "Ninguna",
   "09420953b03feff9": "Un token de API de Atlassian sin ámbito. Se queda en el servidor y lo comparten todos los orígenes de este sitio y cuenta.",
   "88f7e5584d3c9f63": "Sitio de Sentry",
   "f1c4a6b1e838ed4c": "Una organización regional usa la URL de su región, como https://de.sentry.io; un sitio autoalojado usa la suya propia.",
@@ -23665,13 +23924,74 @@
   "6d10f27cdba72209": "Uno o más, separados por comas.",
   "be513bc60ef2f033": "Token de autenticación",
   "7b9a017d1f8fb58f": "Un token personal con org:read, project:read y event:read, además de event:write para resolver issues y añadir notas. Se queda en el servidor y lo comparten todos los orígenes de este sitio y organización.",
+  "5d7da082b1c6cb82": "Tipo",
+  "01eef8b6889f9399": "Tipo de origen",
+  "60bfeb2def22e526": "Backlog de SonarQube",
   "025d5fcc1a524acf": "Añadir origen",
+  "3b9152e79bc6e201": "No se pudo leer el origen.",
+  "8418019d2aeb6359": ["Este proyecto de Jira no tiene ningún estado llamado ", ["names"], "."],
+  "f4bef19616b3269a": "Ninguno",
+  "2d2b1ef7ced3f492": "Plantilla de elementos",
+  "d75ae67c210c7e52": "«Desglosar» escribe cada elemento propuesto con este formato y «Nuevo elemento» empieza su descripción con él.",
+  "ff58f7b47f2574b0": "Ninguna",
+  "c5eebe9ce0e391be": "Guardado",
+  "ff60e68a70257c92": "Guardar",
+  "5d673c0929cc4e7a": "Marcar como en curso al iniciar",
+  "dd7528f727693b5a": "Lista las issues de la rama principal, un elemento por regla y archivo, mediante la conexión de SonarQube de los ajustes de este proyecto. Un elemento se termina cuando un análisis ya no encuentra sus issues.",
+  "d61af2fb77e8120e": "La incidencia pasa a cada estado indicado mediante su única transición. El estado de fusión se aplica mientras cerrar al fusionar esté activado.",
+  "c0a1e67adee38e3e": "Columnas del tablero",
+  "7ee8983b37f65722": "El tablero muestra una columna por cada estado marcado. Un elemento en otro estado aparece en la columna más cercana del mismo tipo o en Otros estados.",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " necesita un token"
+  ],
+  "036cf8fa25438c71": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tiene límite de solicitudes"
+  ],
+  "3bef55d25fa5edd8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " no se pudo leer"
+  ],
+  "5e346c7030914a92": [
+    "Próximo intento: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8bf83a9230636f6d": ["Orígenes de Trabajo · ", ["environment"]],
+  "7ccb2609b77adc21": "Haz seguimiento de una carpeta de tareas en Markdown, un repositorio de GitHub, un proyecto de Jira o issues de Sentry.",
+  "9e56bb50d49b6319": "Haz seguimiento de una carpeta de tareas en Markdown, un repositorio de GitHub o un proyecto de Jira.",
+  "af9294e061666a28": "Haz seguimiento de una carpeta de tareas en Markdown, un repositorio de GitHub o issues de Sentry.",
+  "408dfb02efd350bd": "Haz seguimiento de una carpeta de tareas en Markdown o un repositorio de GitHub.",
+  "29267cdd53922245": "Haz seguimiento de una carpeta de tareas en Markdown, un proyecto de Jira o issues de Sentry.",
+  "f4321ba811f2c9c3": "Haz seguimiento de una carpeta de tareas en Markdown o un proyecto de Jira.",
+  "d1fd02236b19c3b6": "Haz seguimiento de una carpeta de tareas en Markdown o issues de Sentry.",
+  "980753b212574437": "Haz seguimiento de una carpeta de tareas en Markdown.",
+  "9b3230138223118b": "La conexión funciona.",
+  "e2125c2924d9f007": "Token eliminado para todos los orígenes de este sitio y cuenta.",
+  "554c237daec521f0": "Desconectar",
+  "418a18c4c6811060": "Restaurar",
+  "89fb2537fe4e6e13": ["Más acciones para ", ["source"]],
+  "84f1464620c28d14": "Reemplazar token",
+  "8ace37834037cc5d": "Definir token",
+  "882f8707f396f0bc": "Añadir un origen",
   "0327177a9e3711e0": "Token reemplazado para todos los orígenes de este sitio y cuenta.",
   "e9f38255d398bed0": "Nuevo token de API",
   "ecea0195303bda42": "Probando…",
   "d3c30d5c145b89d4": "Guardar token",
-  "41e043d8dd38ef24": "Aún no hay orígenes de Trabajo.",
   "28e802cd83d7d54b": "Desconectado",
+  "7ad92b769b047c2e": "Requiere atención",
   "1c79bc1ed2f2285d": [
     "Todos los orígenes de Jira de",
     " ",
@@ -23704,35 +24024,45 @@
   "772ea4c521b80401": "Probar",
   "cf8255ceae97f664": "Quitar token",
   "84f2b5312966e3a2": "Cambiar los orígenes de Trabajo necesita una conexión activa con el permiso de ajustes.",
-  "f1f162ade56a8330": "Guardar",
-  "86500834de7734a7": "Guardar filtros",
-  "8c2c6d12c50c209e": "Guardar",
-  "d61af2fb77e8120e": "La incidencia pasa a cada estado indicado mediante su única transición. El estado de fusión se aplica mientras cerrar al fusionar esté activado.",
-  "077e91044a8cd592": "Guardar",
-  "5d673c0929cc4e7a": "Marcar como en curso al iniciar",
-  "dd7528f727693b5a": "Lista las issues de la rama principal, un elemento por regla y archivo, mediante la conexión de SonarQube de los ajustes de este proyecto. Un elemento se termina cuando un análisis ya no encuentra sus issues.",
   "15ad1f7a4b465921": [["spent"], " registradas de ", ["estimate"], ", quedan ", ["remaining"]],
   "67745c9d462b4b87": [["spent"], " registradas, quedan ", ["remaining"]],
   "608618cd36e1bf36": [["spent"], " registradas"],
   "e82c6d36c1be00ef": [["duration"], " registradas en ", ["key"]],
+  "4d68511101620485": ["Deshecho. ", ["duration"], " ya no está registrado en ", ["key"]],
+  "e5f28a1d43b8bfe8": ["Estimación quitada en ", ["key"]],
+  "7328a93d011fe790": ["Estimación guardada en ", ["key"]],
+  "37bdcd50e62680e0": ["Deshecho. La estimación de ", ["key"], " ha vuelto"],
+  "e6fbb604d1e905f0": ["Registro de trabajo cambiado a ", ["duration"], " en ", ["key"]],
+  "c5fd241e2f903e5d": [
+    "Deshecho. El registro de trabajo de ",
+    ["key"],
+    " vuelve a ser ",
+    ["duration"]
+  ],
   "9af30506fb3e6f7c": "Tiempo",
   "2b3a9cc471cab582": ["Registrar ", ["duration"], " hoy"],
   "c8b22b121609b702": "Tiempo registrado",
   "a232a5c9bff77b5c": "Estimación original",
+  "0f1ed9e5a9a90380": "Estimación restante",
   "25e7c02cf250de03": "Tiempo invertido",
   "17ba6ed7c75413a2": "Día trabajado",
   "151f1e3ccfe9d513": "Nota del registro de trabajo",
   "8bac4d5e7934ce47": "Qué se hizo (opcional)",
   "70ed64672fa8c140": "Registros de trabajo",
   "e74296a8fb2785b1": "Desconocido",
+  "a30bcf7211c51dec": ["Editar el registro de trabajo de ", ["duration"]],
   "b9882f22a24d0292": ["Eliminar el registro de trabajo de ", ["duration"]],
   "cb665894d6e12505": "Registrar tiempo",
   "834d8a7a9736c552": "Sin estimación",
   "b8a0fc592b4b869f": "Añadir estimación",
   "c30398059dff80ce": "Cambiar",
+  "23e91a5cee395469": "Estimación",
+  "55ec1179e7147648": "Restante",
+  "96f3483609aad37c": "Guardando…",
   "6346ed62e1e6e9b4": "Guardar",
   "aa33273b1d18f56d": "Quitar",
   "e5db0789d159823b": "Registrar",
+  "6c5f15315ee79554": "Guardar",
   "4b180ca8bb829e74": "No se muestran los registros de trabajo más antiguos.",
   "fe4e36f770912d86": [
     "¿Eliminar el registro de trabajo de ",
@@ -23744,7 +24074,10 @@
   ],
   "920768a9bf1db71a": "Su tiempo vuelve a la estimación restante en Jira.",
   "a02c50ca38335a9d": "Eliminando…",
-  "84eda2652a95d8f1": "Eliminar",
+  "713f6763d092dfe5": "Eliminar registro de trabajo",
+  "03a411092bacbaf3": ["Orden: ", ["sort"]],
+  "68f616beb44f7d1b": "Todos los orígenes",
+  "81acfed961085694": ["Origen: ", ["source"]],
   "08f9e15d328ad1e3": "Varias transiciones llevan a ese estado:",
   "2fc24c1acdfb8a4d": [
     "Varias transiciones llevan a ",
@@ -23754,20 +24087,33 @@
     },
     ":"
   ],
+  "62fbd933efc29074": "Comentario sin enviar",
+  "44f92c7cd9d5e62a": ["Publicada ", ["version"]],
+  "735993eb91af175b": ["Publicada ", ["version"], ", ", ["date"]],
+  "aa1854e89e70615f": ["Publicación anulada: ", ["version"]],
+  "06b4a67015f56386": ["1 elemento movido a ", ["target"]],
+  "98af67817753b36c": [["count"], " elementos movidos a ", ["target"]],
+  "66d526a1426e9332": ["Deshecho. ", ["version"], " vuelve a estar publicada"],
+  "242dcb54e580cf50": ["Deshecho. ", ["version"], " vuelve a estar sin publicar"],
   "382aebc8a84c0e42": ["Versión de corrección ", ["version"]],
   "0fffdb73d513d796": "Publicada",
   "41c6e10c2a814a77": ["Publicada el ", ["date"]],
   "d32f75d9bd6940a3": "Sin fecha de publicación",
   "6517cd41ae53acd1": ["Fecha de publicación ", ["date"]],
   "c748d716efa74c00": [["done"], " de ", ["total"], " hechos"],
+  "3d16681c8cee96d4": "Quitar su fecha de publicación",
   "028e1b6b00bd4442": "Contando sus elementos abiertos…",
   "fc9e6ec156e846cb": "Todos sus elementos están hechos.",
   "4b89f876449ca182": "Queda 1 elemento abierto.",
   "b77dc6d2dd5d854c": ["Quedan ", ["count"], " elementos abiertos."],
-  "d10d899ddd8b99f7": "Su fecha de publicación pasa a ser hoy.",
   "38d09b98b7327326": "Qué pasa con los elementos abiertos",
-  "a6ff02e0482fb932": ["Moverlos a ", ["version"]],
-  "8741eb135b936975": ["Dejarlos en ", ["version"]],
+  "bf91dce475777a8e": "Dejarlos en esta versión",
+  "e94b605a2a1481ec": "Moverlos a",
+  "b98d0609db8de913": "Versión a la que moverlos",
+  "e1848fe20c31e30c": "Ninguna otra versión",
+  "221109df69212a5e": [["count"], " versiones de corrección"],
+  "77f3b8ce220a6313": [["count"], " versiones de corrección, ", ["date"]],
+  "0ba2a0541c19f7e9": [["count"], " versiones de corrección, ", ["from"], " a ", ["to"]],
   "86a6bd3c2bb7440b": "Editar",
   "8b52135bfad37d89": "Anular publicación",
   "b9933bd394c7f7b6": "Publicar",
@@ -23779,7 +24125,8 @@
     },
     "?"
   ],
-  "221aea2ea08c85f1": "Vuelve a las versiones sin publicar; su fecha de publicación se mantiene.",
+  "83217106a821a967": "Vuelve a las versiones sin publicar.",
+  "e8876ad16ac3198e": "Anulando publicación…",
   "a77b1a65b33887df": [
     "¿Publicar ",
     {
@@ -23788,6 +24135,7 @@
     },
     "?"
   ],
+  "42bff92f0e52b6a0": "Publicando…",
   "9e1f9180053f5ccd": [
     "Editar ",
     {

@@ -124,17 +124,18 @@ export const checkChangedEvidence = (
 
 /**
  * `validateReview` plus the evidence path checks, `changedPaths` being the files the branch
- * changed. Path problems make the review invalid, reported together with its structural problems.
+ * changed, or null for a branch that reports its item already done, whose evidence is on the base.
+ * Path problems make the review invalid, reported together with its structural problems.
  */
 export const validateReviewInWorktree = Effect.fn("validateReviewInWorktree")(function* (
   worktreePath: string,
   review: FactoryReview,
   context: FactoryReviewContext,
-  changedPaths: ReadonlyArray<string>,
+  changedPaths: ReadonlyArray<string> | null,
 ) {
   const pathProblems = [
     ...(yield* checkEvidencePaths(worktreePath, review)),
-    ...checkChangedEvidence(review, changedPaths),
+    ...(changedPaths === null ? [] : checkChangedEvidence(review, changedPaths)),
   ];
   const validation = validateReview(review, context);
   if (pathProblems.length === 0) return validation;

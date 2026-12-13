@@ -1,19 +1,17 @@
 import type { WorkTimeTracking } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
 
-/**
- * How much of an item's time is logged, from 0 to 1: what was spent against what was spent and
- * what is left, or against the estimate while nothing is left to read. Null with nothing to show.
- */
+/** How much of the original estimate is logged, from 0 to 1; null without an estimate. */
 export const workTimeProgress = (time: WorkTimeTracking): number | null => {
-  const spent = time.timeSpentSeconds ?? 0;
-  const whole =
-    time.remainingSeconds !== null
-      ? spent + time.remainingSeconds
-      : (time.originalEstimateSeconds ?? 0);
-  if (whole <= 0) return spent > 0 ? 1 : null;
-  return Math.min(1, spent / whole);
+  const estimate = time.originalEstimateSeconds ?? 0;
+  if (estimate <= 0) return null;
+  return Math.min(1, (time.timeSpentSeconds ?? 0) / estimate);
 };
+
+/** Whether more is logged than the original estimate allows. */
+export const workTimeOverEstimate = (time: WorkTimeTracking): boolean =>
+  time.originalEstimateSeconds !== null &&
+  (time.timeSpentSeconds ?? 0) > time.originalEstimateSeconds;
 
 const pad = (value: number) => String(value).padStart(2, "0");
 

@@ -576,25 +576,15 @@ describe("Work comments on a delivery's transitions", () => {
   it.effect("announces a block the boot sweep makes once, and the next boot posts nothing", () =>
     withWorld((world) =>
       Effect.gen(function* () {
-        // The previous process stored the settled branch and lost the verify command it queued.
-        yield* authorRunning(limits(2, 2));
-        yield* Effect.flatMap(FactoryDeliveryStore.FactoryDeliveryStore, (deliveries) =>
-          Effect.flatMap(stored, ({ state: authoring }) =>
-            deliveries.update(
-              deliveryId,
-              fold(authoring, authorFinished, {
-                type: "settle.checked",
-                effectId: 2,
-                result: { status: "settled" },
-              }),
-            ),
-          ),
-        );
+        // The previous process started the delivery and lost the author launch it queued.
+        yield* insert(fold(queuedDeliveryState({ branch, baseRef: "main" }), { type: "start" }));
 
         yield* boot(world, Effect.void);
         assert.strictEqual((yield* state).status, "blocked");
         assert.deepStrictEqual(bodies(world), [
-          blockedText("Factory could not run the verify command: a server restart interrupted it."),
+          blockedText(
+            "Factory could not launch the author thread: a server restart interrupted it.",
+          ),
         ]);
 
         yield* boot(world, Effect.void);
@@ -855,7 +845,7 @@ describe("Work comments on a delivery's transitions", () => {
     const launchFailed = {
       type: "effect.failed",
       effectId: 1,
-      detail: "Factory could not launch the author thread (unexpected error).",
+      detail: "Factory hit an unexpected error while trying to launch the author thread.",
     } satisfies FactoryEvent;
     // Nothing was recorded of the failed launch, so a resume issues it again, as effect 1.
     const resume: FactoryEvent = {

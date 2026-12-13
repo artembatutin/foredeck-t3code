@@ -76,6 +76,51 @@ describe("WorkService time", () => {
     }).pipe(Effect.provide(withJira([jira.adapter]).layer));
   });
 
+  it.effect("updates the log named, refusing a bad duration or a reader before any call", () => {
+    const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+    return Effect.gen(function* () {
+      const { work, ref } = yield* jiraItem;
+      const logged = yield* work.logTime(owner, { ref, duration: "30m", startedAt, note: "Old" });
+      const other = yield* work.logTime(owner, { ref, duration: "1h", startedAt });
+      const later = "2026-12-11T09:00:00.000Z";
+      const totals = yield* work.updateTimeLog(owner, {
+        ref,
+        logId: logged.logId,
+        duration: "45m",
+        startedAt: later,
+        note: "New",
+      });
+      assert.strictEqual(jira.count("updateTimeLog"), 1);
+      assert.property(totals, "timeSpentSeconds");
+      assert.deepStrictEqual(jira.timeLogs, [
+        { logId: logged.logId, itemId: ref.itemId, duration: "45m", startedAt: later, note: "New" },
+        { logId: other.logId, itemId: ref.itemId, duration: "1h", startedAt, note: "" },
+      ]);
+
+      const refused = yield* Effect.flip(
+        work.updateTimeLog(owner, {
+          ref,
+          logId: logged.logId,
+          duration: "45 minutes",
+          startedAt,
+          note: "",
+        }),
+      );
+      assert.strictEqual(refused._tag, "WorkInvalid");
+      const denied = yield* Effect.flip(
+        work.updateTimeLog(reader, {
+          ref,
+          logId: logged.logId,
+          duration: "1h",
+          startedAt,
+          note: "",
+        }),
+      );
+      assert.strictEqual(denied._tag, "WorkPermissionDenied");
+      assert.strictEqual(jira.count("updateTimeLog"), 1);
+    }).pipe(Effect.provide(withJira([jira.adapter]).layer));
+  });
+
   it.effect("refuses a duration in another form before any call to the source", () => {
     const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
     return Effect.gen(function* () {
@@ -91,6 +136,10 @@ describe("WorkService time", () => {
       );
       const estimate = yield* Effect.flip(work.setEstimate(owner, { ref, estimate: "1.5h" }));
       assert.strictEqual(estimate._tag, "WorkInvalid");
+      const remaining = yield* Effect.flip(
+        work.setEstimate(owner, { ref, estimate: "1d", remaining: "2 hours" }),
+      );
+      assert.strictEqual(remaining._tag, "WorkInvalid");
       assert.strictEqual(jira.calls.length, before);
     }).pipe(Effect.provide(withJira([jira.adapter]).layer));
   });
@@ -103,6 +152,37 @@ describe("WorkService time", () => {
       assert.strictEqual(jira.estimates.get(ref.itemId), "1d 4h");
       yield* work.setEstimate(owner, { ref, estimate: null });
       assert.strictEqual(jira.estimates.get(ref.itemId), null);
+    }).pipe(Effect.provide(withJira([jira.adapter]).layer));
+  });
+
+  it.effect("sends a remaining estimate to the source and returns its totals", () => {
+    const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+    return Effect.gen(function* () {
+      const { work, ref } = yield* jiraItem;
+      yield* work.setEstimate(owner, { ref, estimate: "1d" });
+      assert.isFalse(jira.remainingEstimates.has(ref.itemId));
+      const totals = yield* work.setEstimate(owner, { ref, estimate: "1d", remaining: "2h" });
+      assert.strictEqual(jira.remainingEstimates.get(ref.itemId), "2h");
+      assert.strictEqual(totals.remaining, "2h");
+      assert.strictEqual(totals.originalEstimate, "1d");
+      yield* work.setEstimate(owner, { ref, estimate: "1d", remaining: null });
+      assert.strictEqual(jira.remainingEstimates.get(ref.itemId), null);
+    }).pipe(Effect.provide(withJira([jira.adapter]).layer));
+  });
+
+  it.effect("takes a zero remaining estimate, as an undo on a fully logged item sends", () => {
+    const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+    return Effect.gen(function* () {
+      const { work, ref } = yield* jiraItem;
+      yield* work.setEstimate(owner, { ref, estimate: "2d", remaining: "1d" });
+      const totals = yield* work.setEstimate(owner, { ref, estimate: "1d", remaining: "0m" });
+      assert.strictEqual(jira.estimates.get(ref.itemId), "1d");
+      assert.strictEqual(jira.remainingEstimates.get(ref.itemId), "0m");
+      assert.strictEqual(totals.remaining, "0m");
+      const refused = yield* Effect.flip(
+        work.setEstimate(owner, { ref, estimate: "1d", remaining: "0" }),
+      );
+      assert.strictEqual(refused._tag, "WorkInvalid");
     }).pipe(Effect.provide(withJira([jira.adapter]).layer));
   });
 
@@ -121,6 +201,7 @@ describe("WorkService time", () => {
     const {
       logTime: _log,
       deleteTimeLog: _delete,
+      updateTimeLog: _update,
       setEstimate: _set,
       ...timeless
     } = markdown.adapter;

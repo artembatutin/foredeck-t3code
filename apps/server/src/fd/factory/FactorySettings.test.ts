@@ -53,6 +53,7 @@ describe("FactorySettings", () => {
         limits: {
           maxFixRounds: 2,
           maxReviewRounds: 2,
+          maxFollowThroughRounds: 3,
           verifyTimeoutMinutes: 30,
           maxActiveDeliveries: null,
         },
@@ -66,6 +67,7 @@ describe("FactorySettings", () => {
           merge: "owner",
           reviewers: [],
         },
+        intake: "owner",
       });
       assert.strictEqual(yield* settingsRows, 0);
 

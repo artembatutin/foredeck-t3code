@@ -473,7 +473,7 @@ describe("FactoryAutoStart on a delivery's events", () => {
           yield* drainFactory;
           const running = yield* startedOne(world, second);
 
-          // Queue again releases the held result while the second still runs.
+          // Queue releases the held result while the second still runs.
           const work = yield* WorkService.WorkService;
           yield* work.dismissResult(owner, { ref: first }).pipe(Effect.orDie);
           yield* drainFactory;

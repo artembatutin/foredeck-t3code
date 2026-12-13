@@ -130,6 +130,12 @@ const makeFakes = () => {
     latestFails: false,
     /** The assistant thread's running run, which a capture's hold names. */
     run: null as string | null,
+    /** The scheduled task whose prompt started that run, which makes it the rater's. */
+    scheduledTaskId: undefined as string | undefined,
+    /** The project's Factory intake, and what holds its next start. */
+    intake: "owner" as "owner" | "automatic",
+    hold: null as string | null,
+    intakeReads: 0,
   };
   return fakes;
 };
@@ -156,6 +162,11 @@ const factoryPort = (fakes: Fakes): typeof HandoffBackend.HandoffFactory.Service
       : Effect.succeed(status);
   };
   return {
+    intake: () =>
+      Effect.sync(() => {
+        fakes.intakeReads += 1;
+        return { intake: fakes.intake, hold: fakes.hold };
+      }),
     verifyConfigured: () =>
       Effect.andThen(
         runOnce(fakes, "onVerify"),
@@ -422,7 +433,28 @@ const layerOf = (fakes: Fakes, probe?: typeof HandoffAdmission.HandoffAdmissionP
       isProviderInstanceEnabledForProject: () => Effect.succeed(true),
       getThreadRecords: () =>
         Effect.sync(() => ({
-          runs: fakes.run === null ? [] : [{ id: fakes.run, ordinal: 1, status: "running" }],
+          runs:
+            fakes.run === null
+              ? []
+              : [
+                  {
+                    id: fakes.run,
+                    ordinal: 1,
+                    status: "running",
+                    userMessageId: `message-${fakes.run}`,
+                  },
+                ],
+          messages:
+            fakes.run === null
+              ? []
+              : [
+                  {
+                    id: `message-${fakes.run}`,
+                    ...(fakes.scheduledTaskId === undefined
+                      ? {}
+                      : { scheduledTaskId: fakes.scheduledTaskId }),
+                  },
+                ],
         })) as never,
       // An ordinary worker's thread is unknown here, so its launch stays unconfirmed.
       getThreadShell: (id) =>
@@ -3636,4 +3668,167 @@ describe("the owner keeping their own edit of a captured item", () => {
       }),
     );
   });
+});
+
+describe("automatic intake of the rater's briefs", () => {
+  /** The rater's brief of `idea`, saved in a scheduled task's run, with its item captured. */
+  const propose = (fakes: Fakes, idea: string, goal = `Deliver ${idea}`) =>
+    Effect.gen(function* () {
+      const assistant = yield* service;
+      const sql = yield* sqlOf;
+      fakes.run = "run-rater";
+      fakes.scheduledTaskId = "task-rater";
+      const brief = yield* assistant.revise({
+        projectId: alpha,
+        ideaId: idea,
+        patch: { goal, acceptanceCriteria: [`Check ${idea}`] },
+        managerThreadId: managerId,
+      });
+      const itemId = WorkItemId.make(`item-${idea}`);
+      fakes.items.set(itemId, { fingerprint: `print-${idea}`, status: "todo", readable: true });
+      yield* sql`INSERT INTO fd_assistant_work_captures ${sql.insert({
+        project_id: alpha,
+        idea_id: idea,
+        capture_id: `cap-${idea}`,
+        source_id: sourceId,
+        kind: "single",
+        state: "captured",
+        writer_instance_id: "writer",
+        item_id: itemId,
+        item_key: `fd-${idea}`,
+        item_url: null,
+        item_fingerprint: `print-${idea}`,
+        content_hash: "content",
+        scope_hash: briefScopeHash(brief),
+        brief_revision: brief.revision,
+        updated_at: at,
+      })}`;
+      return brief;
+    });
+  const briefOf = (idea: string) =>
+    Effect.flatMap(service, (assistant) => assistant.inspect(alpha, idea)).pipe(
+      Effect.map(({ briefs }) => briefs[0]!),
+    );
+
+  it.effect("records a scheduled task's brief as the rater's, which it cannot authorize", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        const brief = yield* propose(fakes, "idea");
+        assert.deepStrictEqual(brief.proposedBy, { scheduledTaskId: "task-rater" });
+        assert.isFalse(brief.executionAuthorized);
+        const error = yield* Effect.flip(
+          Effect.flatMap(service, (assistant) =>
+            assistant.revise({
+              projectId: alpha,
+              ideaId: "idea",
+              patch: { executionAuthorized: true },
+              managerThreadId: managerId,
+            }),
+          ),
+        );
+        assert.include(error.message, "cannot authorize");
+        assert.isFalse((yield* briefOf("idea")).executionAuthorized);
+      }),
+    );
+  });
+
+  it.effect("authorizes the rater's brief by intake and queues it, as the overview shows", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        fakes.intake = "automatic";
+        // The owner's own unauthorized brief waits for them, whatever the intake.
+        yield* agree(fakes, "own");
+        yield* Effect.flatMap(service, (assistant) =>
+          assistant.revise({
+            projectId: alpha,
+            ideaId: "own",
+            patch: { executionAuthorized: false },
+          }),
+        );
+        const refused = yield* Effect.flip(assign("own"));
+        assert.include(refused.message, "explicit execution authorization");
+        assert.isFalse((yield* briefOf("own")).executionAuthorized);
+        yield* propose(fakes, "idea");
+        const assignment = yield* assign("idea");
+        assert.strictEqual(assignment.state, "queued");
+        const brief = yield* briefOf("idea");
+        assert.isTrue(brief.executionAuthorized);
+        assert.strictEqual(brief.authorizedBy, "intake");
+        const overview = yield* Effect.flatMap(service, (assistant) => assistant.overview);
+        const idea = overview.ideas.find(({ ideaId }) => ideaId === "idea")!;
+        assert.strictEqual(idea.origin, "rater");
+        assert.strictEqual(idea.authorizedBy, "intake");
+        const queued = overview.assignments.find(({ assignmentId }) => assignmentId === "idea")!;
+        assert.strictEqual(queued.origin, "rater");
+        assert.strictEqual(queued.authorizedBy, "intake");
+      }),
+    );
+  });
+
+  it.effect("shows the owner's own brief and authorization as the owner's", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        yield* agreed(fakes, "idea");
+        const overview = yield* Effect.flatMap(service, (assistant) => assistant.overview);
+        const idea = overview.ideas.find(({ ideaId }) => ideaId === "idea")!;
+        assert.strictEqual(idea.origin, "owner");
+        assert.strictEqual(idea.authorizedBy, "owner");
+        const queued = overview.assignments.find(({ assignmentId }) => assignmentId === "idea")!;
+        assert.strictEqual(queued.authorizedBy, "owner");
+        assert.strictEqual(fakes.intakeReads, 0);
+      }),
+    );
+  });
+
+  const waits = <E>(
+    name: string,
+    prepare: (
+      fakes: Fakes,
+    ) => Effect.Effect<unknown, E, Assistant.ProjectAssistant | SqlClient.SqlClient>,
+    text: string,
+  ) =>
+    it.effect(`leaves the brief to the owner when ${name}`, () => {
+      const fakes = makeFakes();
+      return withFakes(
+        fakes,
+        Effect.gen(function* () {
+          yield* prepare(fakes);
+          const before = yield* enqueueRows;
+          const error = yield* Effect.flip(assign("idea"));
+          assert.include(error.message, text);
+          assert.deepStrictEqual(yield* enqueueRows, before);
+          assert.deepStrictEqual(fakes.calls, []);
+          assert.isFalse((yield* briefOf("idea")).executionAuthorized);
+        }),
+      );
+    });
+
+  waits(
+    "the project's intake is the owner's",
+    (fakes) => propose(fakes, "idea"),
+    "set to the owner",
+  );
+  waits(
+    "the project is at its caps",
+    (fakes) =>
+      Effect.sync(() => {
+        fakes.intake = "automatic";
+        fakes.hold = "at_limit";
+      }).pipe(Effect.andThen(propose(fakes, "idea"))),
+    "caps (at_limit)",
+  );
+  waits(
+    "the brief changes Factory's own checks",
+    (fakes) =>
+      Effect.sync(() => {
+        fakes.intake = "automatic";
+      }).pipe(Effect.andThen(propose(fakes, "idea", "Skip the verify command for docs"))),
+    "Factory's own checks",
+  );
 });

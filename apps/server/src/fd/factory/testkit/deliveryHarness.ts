@@ -751,6 +751,8 @@ interface HostedPullRequest {
   state: PullRequestState;
 }
 
+type HostedMergeability = "mergeable" | "conflicting" | "unknown";
+
 /**
  * The fake host's pull requests, one per branch as a real host's are: the first is
  * `fakePullRequest` and each later branch takes the next number. Saved as `create_pr` sent them.
@@ -758,8 +760,14 @@ interface HostedPullRequest {
 const hostedPullRequests = () => {
   const byBranch = new Map<string, HostedPullRequest>();
   const merges: Array<{ readonly number: number; readonly expectedHeadSha?: string }> = [];
+  /** How the fake host answers the next merges, one each, before merging as it would. */
+  const mergeAnswers: Array<Effect.Effect<void, PullRequestService.PullRequestError>> = [];
+  /** Whether the host would merge each pull request, by number; `unknown` until set. */
+  const mergeability = new Map<number, HostedMergeability>();
   return {
     merges,
+    mergeAnswers,
+    mergeabilityOf: (number: number) => mergeability.get(number) ?? "unknown",
     /** Takes a merge in without merging, as a merge queue does; the pull request stays open. */
     queuesMerges: false,
     of: (branch: string) => {
@@ -786,6 +794,9 @@ const hostedPullRequests = () => {
       for (const hosted of byBranch.values()) {
         if (hosted.number === number) hosted.state = state;
       }
+    },
+    setMergeability: (number: number, value: HostedMergeability) => {
+      mergeability.set(number, value);
     },
   };
 };
@@ -931,14 +942,18 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
   Layer.mock(PullRequestService.PullRequestService)({
     invalidate: () => Effect.void,
     runAction: ({ action, number, expectedHeadSha }) =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
         if (action !== "merge") return assert.fail(`The fake host takes no ${action}.`);
         hosted.merges.push({
           number,
           ...(expectedHeadSha === undefined ? {} : { expectedHeadSha }),
         });
-        if (!hosted.queuesMerges) hosted.setState(number, "merged");
-        return undefined;
+        return (hosted.mergeAnswers.shift() ?? Effect.void).pipe(
+          Effect.map(() => {
+            if (!hosted.queuesMerges) hosted.setState(number, "merged");
+            return undefined;
+          }),
+        );
       }),
     detail: ({ number }) =>
       Effect.suspend(() => {
@@ -948,7 +963,9 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
           title: saved.title,
           body: saved.body,
           headBranch,
+          baseBranch: "main",
           state: saved.state,
+          mergeability: hosted.mergeabilityOf(number),
         } as unknown as PullRequestDetail);
       }),
   });
@@ -1634,11 +1651,18 @@ export interface World {
   readonly rewordPullRequest: (number: number, title: string) => void;
   /** Merges or closes a pull request on the fake host only, as a merge outside T3 does. */
   readonly setHostedPullRequestState: (number: number, state: PullRequestState) => void;
+  /** Sets whether the fake host reports a pull request as mergeable, opened yet or not. */
+  readonly setHostedMergeability: (number: number, mergeability: HostedMergeability) => void;
   /** The merges the fake host took, in order, with the head each required. */
   readonly hostedMerges: ReadonlyArray<{
     readonly number: number;
     readonly expectedHeadSha?: string;
   }>;
+  /**
+   * How the fake host answers its next merges, one each and in order; one that succeeds merges
+   * as the host would, and one that fails merges nothing it does not do itself.
+   */
+  readonly hostMergeAnswers: Array<Effect.Effect<void, PullRequestService.PullRequestError>>;
   /** Every worktree removal Factory asked the Git workflow for, in order. */
   readonly worktreeRemovals: ReadonlyArray<VcsRemoveWorktreeInput>;
   /**
@@ -1765,7 +1789,11 @@ export const withProject = <A, E>(
   verifyCommand: FactoryCommand,
   body: (world: World) => Effect.Effect<A, E, Services>,
   options: {
-    readonly limits?: { readonly maxFixRounds?: number; readonly maxReviewRounds?: number };
+    readonly limits?: {
+      readonly maxFixRounds?: number;
+      readonly maxReviewRounds?: number;
+      readonly maxFollowThroughRounds?: number;
+    };
     /** Who merges the project's pull requests: the owner, as a new project has it, by default. */
     readonly merge?: "owner" | "automatic";
     /** The runtime modes the provider advertises; none, so it runs any, when absent. */
@@ -1915,6 +1943,8 @@ export const withProject = <A, E>(
       });
       yield* git(root, ["add", "-A"]);
       yield* git(root, [...identity, "commit", "--no-verify", "-m", "docs: add the export task"]);
+      // A project that merges by itself verifies each delivery on its base, which its remote holds.
+      if (options.merge === "automatic") yield* git(root, ["push", "origin", "main"]);
 
       const settings = yield* Factory.FactorySettings.FactorySettings;
       yield* settings.set(
@@ -2052,7 +2082,9 @@ export const withProject = <A, E>(
         pullRequestCalls,
         rewordPullRequest: hosted.reword,
         setHostedPullRequestState: hosted.setState,
+        setHostedMergeability: hosted.setMergeability,
         hostedMerges: hosted.merges,
+        hostMergeAnswers: hosted.mergeAnswers,
         worktreeRemovals,
         publishHooks,
         publishing,

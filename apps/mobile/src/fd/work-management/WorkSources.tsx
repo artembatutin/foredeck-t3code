@@ -233,7 +233,7 @@ function Editor({
                         gt`Remove the ${{ kind: KIND_LABELS[source.kind] }} token?`,
                         gt`Every ${{ kind: KIND_LABELS[source.kind] }} source sharing it stops reading until a new token is set.`,
                         [
-                          { text: gt`Keep token`, style: "cancel" },
+                          { text: gt`Cancel`, style: "cancel" },
                           {
                             text: gt`Remove token`,
                             style: "destructive",

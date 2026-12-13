@@ -463,7 +463,12 @@ export const make = Effect.fn("SentrySource.make")(function* (options: SentrySou
       const users = yield* decodeUsers(response.body).pipe(Effect.mapError(unexpected));
       const wanted = query.query.trim().toLowerCase();
       return users
-        .flatMap(({ user }) => toPerson(user) ?? [])
+        .flatMap(({ user }) => {
+          const person = toPerson(user);
+          if (person === null) return [];
+          const name = user?.name?.trim() ?? "";
+          return [name.includes("@") ? { ...person, detail: name } : person];
+        })
         .filter((person) => person.label.toLowerCase().includes(wanted))
         .slice(0, PEOPLE_MAX);
     }),

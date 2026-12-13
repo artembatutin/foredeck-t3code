@@ -6,6 +6,7 @@ import {
   workCommentsShown,
   workReplyDraft,
   workReplyQuote,
+  workReplyQuoted,
 } from "./comments.ts";
 
 describe("workReplyQuote", () => {
@@ -92,5 +93,50 @@ describe("workCommentsShown", () => {
         [{ id: "c" }, { id: "d" }],
       ),
     ).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }]);
+  });
+});
+
+describe("workReplyQuoted", () => {
+  const ann = { author: { id: "ann", label: "Ann" }, body: "Login fails on Safari.\nSteps below." };
+  const bob = { author: { id: "bob", label: "Bob" }, body: "Works for me." };
+
+  it("finds the comment a reply quotes, and the words written under the quote", () => {
+    const body = `${workReplyQuote(ann, "Ann wrote:")}Fixed in 2.1.`;
+    expect(workReplyQuoted(body, [ann, bob])).toEqual({
+      quoted: ann,
+      opening: "Ann wrote: Login fails on Safari.",
+      quote: "> Ann wrote:\n> Login fails on Safari.\n> Steps below.",
+      rest: "Fixed in 2.1.",
+    });
+  });
+
+  it("matches a quote the tracker read back with joined lines and escapes", () => {
+    const tricky = { author: { id: "ann", label: "Ann" }, body: "Use *bold* here.\nNext." };
+    expect(
+      workReplyQuoted("> Ann wrote: Use \\*bold\\* here. Next.\n\nOk.", [tricky])?.quoted,
+    ).toBe(tricky);
+  });
+
+  it("still finds a reply whose quote was edited or quotes no earlier comment, by its header", () => {
+    const trimmed = "> Ann wrote:\n> Over to @Bo\n\nOn it.";
+    expect(workReplyQuoted(trimmed, [{ ...ann, body: "Over to @Bo Chen" }, bob])).toEqual({
+      quoted: undefined,
+      opening: "Ann wrote: Over to @Bo",
+      quote: "> Ann wrote:\n> Over to @Bo",
+      rest: "On it.",
+    });
+    expect(workReplyQuoted("> Ann a écrit :\n> Autre chose.\n\nOk.", [])?.opening).toBe(
+      "Ann a écrit : Autre chose.",
+    );
+    expect(workReplyQuoted(`${workReplyQuote(ann, "Bob wrote:")}Ok.`, [ann])?.quoted).toBe(
+      undefined,
+    );
+  });
+
+  it("leaves a quote without a reply's header, or with nothing under it, unmatched", () => {
+    expect(workReplyQuoted("> Something else.\n> More.\n\nOk.", [ann, bob])).toBeUndefined();
+    expect(workReplyQuoted("> Note: Something else.\n\nOk.", [ann])).toBeUndefined();
+    expect(workReplyQuoted("> Ann wrote:\n>\n\nOk.", [ann])).toBeUndefined();
+    expect(workReplyQuoted("Plain text.", [ann])).toBeUndefined();
   });
 });

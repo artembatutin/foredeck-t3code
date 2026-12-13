@@ -705,16 +705,17 @@ describe("late arrivals after a terminal outcome", () => {
           const managed = yield* manage(world, author.deliveryId);
           yield* fill(world, 2);
 
-          // The author's run fails on a usage limit, so the delivery blocks.
+          // The author's run fails on a usage limit, so the delivery waits for it and Factory arms
+          // the recovery, which is no turn and asks nothing.
           yield* usageLimitFailure(thread, author.runId);
           yield* drainFactory;
-          assert.strictEqual((yield* stateOf(author.deliveryId)).status, "blocked");
+          const waiting = yield* stateOf(author.deliveryId);
+          assert.strictEqual(waiting.status, "running");
+          assert.strictEqual(waiting.limitWait?.runId, author.runId);
 
           const presented = watch.presentations("usage_limit_resume");
           yield* withLimitSweep((sweep) =>
             Effect.gen(function* () {
-              // The worker's first sweep arms the recovery, which is no turn and asks nothing.
-              yield* sweep;
               const armed = (yield* threadShell(thread)).limitRecovery;
               assert.strictEqual(armed?.autoResume, true);
               assert.strictEqual(yield* presented, 0);

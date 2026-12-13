@@ -34,6 +34,8 @@ export const workRunOutcome = (runStatus: string): WorkHeldOutcome => {
 export interface WorkWaitingItem {
   readonly status: string;
   readonly held?: { readonly outcome: WorkHeldOutcome } | undefined;
+  /** A thread or delivery was linked to it once, its link since settled or not. */
+  readonly worked?: boolean | undefined;
 }
 
 /**
@@ -75,10 +77,9 @@ export const workLinkWaiting = (
 };
 
 /**
- * What an item waits on its owner for, or null. An open thread's own state comes first; the held
- * result speaks once no open thread does, so the wait outlives a settled thread's link. A running
- * thread is not waiting, whatever an earlier run left behind. `unattended` is an item in progress
- * with no open thread at all, a Factory one included, and no result held.
+ * What an item waits on its owner for, or null. An open thread's state comes first, then the held
+ * result, so the wait outlives a settled thread's link; a running thread waits on nothing.
+ * `unattended` is an in-progress item some thread or delivery worked on with none open and nothing held.
  */
 export const workItemWaiting = <Link extends WorkWaitingLink>(
   item: WorkWaitingItem,
@@ -101,6 +102,12 @@ export const workItemWaiting = <Link extends WorkWaitingLink>(
   }
   if (working) return null;
   return (
-    waiting ?? item.held?.outcome ?? (item.status === "in_progress" && !open ? "unattended" : null)
+    waiting ??
+    item.held?.outcome ??
+    (item.status === "in_progress" &&
+    !open &&
+    (item.worked === true || (links !== undefined && links.length > 0))
+      ? "unattended"
+      : null)
   );
 };

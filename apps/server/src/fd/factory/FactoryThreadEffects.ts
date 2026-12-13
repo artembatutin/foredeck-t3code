@@ -39,6 +39,7 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -74,6 +75,7 @@ import {
   readReviewEvidence,
   reviewBasis,
 } from "./FactoryReview.ts";
+import type { FactoryBaseConflict } from "./git/baseConflict.ts";
 import { FactoryBranchStartError, readBranchCreation } from "./git/branchStart.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import { resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
@@ -92,6 +94,7 @@ import {
   type FactoryEvent,
   type FactoryLaunchEffect,
   type FactoryTerminalRunStatus,
+  type FactoryUsageLimit,
   FIX_COMMIT_TURNS,
   isTerminalRunStatus,
   isTurnEffect,
@@ -101,7 +104,9 @@ import {
 } from "./pipeline/state.ts";
 import { childItemFingerprint } from "./plan/childItem.ts";
 import { readStageUsage } from "./stageUsage.ts";
+import { armLimitResume as armLimitResumeCommand, usageLimitOf } from "./usageLimit.ts";
 import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
+import { renderConflictPrompt } from "./prompts/conflict.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./prompts/fixReview.ts";
 import { renderFixVerifyPrompt } from "./prompts/fixVerify.ts";
@@ -157,8 +162,6 @@ export class FactoryModelMissingError extends Schema.TaggedError<FactoryModelMis
       : `Provider ${this.turnedOff}, chosen for Factory's ${this.role}, is turned off for this project. Choose another ${this.role} model in the project's Factory settings, or turn the provider on for the project in Settings → Providers.`;
   }
 }
-
-export const isFactoryModelMissingError = Schema.is(FactoryModelMissingError);
 
 /**
  * The provider offers no runtime mode within the broadest the delivery's launch may use (the
@@ -416,6 +419,18 @@ export class FactoryThreadEffects extends Context.Service<
       effect: Extract<FactoryEffect, { readonly type: "send_review_follow_up_turn" }>,
     ) => Effect.Effect<{ readonly runId: RunId }, FactoryThreadEffectFailure>;
     /**
+     * Sends a conflict round on the thread the pull request is linked to, asking it to merge the
+     * fetched base tip and resolve `base.files`, and reports its run with that tip as the baseline.
+     */
+    readonly sendConflictTurn: (
+      delivery: StoredFactoryDelivery,
+      effect: Extract<FactoryEffect, { readonly type: "send_conflict_turn" }>,
+      base: FactoryBaseConflict,
+    ) => Effect.Effect<
+      { readonly runId: RunId; readonly baseline: string },
+      FactoryThreadEffectFailure
+    >;
+    /**
      * Whether a reviewed delivery may run `effect` as everything stands now, asked by the worker
      * right before running it. A review is a ceiling, never a grant: any drift from what was
      * reviewed (target, pipeline, mode, provider offer, model or option) refuses. Nothing to judge
@@ -468,6 +483,27 @@ export class FactoryThreadEffects extends Context.Service<
       ModelSelection,
       FactoryModelMissingError | FactorySettings.FactorySettingsStorageError
     >;
+    /** Arms core's recovery to continue the run at its usage limit's reset; see `usageLimit.ts`. */
+    readonly armLimitResume: (
+      threadId: ThreadId,
+      runId: RunId,
+      limit: FactoryUsageLimit,
+    ) => Effect.Effect<void, FactoryThreadEffectFailure>;
+    /** The usage limit the run failed on, while core's recovery can still continue it. */
+    readonly runUsageLimit: (
+      threadId: ThreadId,
+      runId: RunId,
+    ) => Effect.Effect<FactoryUsageLimit | undefined, FactoryThreadEffectFailure>;
+    /**
+     * Continues the run the delivery's stage waits on for its usage limit now, on the model the
+     * owner chose, which the project must allow; the delivery takes the new run as it would core's
+     * resume at the reset. Keyed by delivery and run, so a repeat replays the first.
+     */
+    readonly continueOnModel: (
+      delivery: StoredFactoryDelivery,
+      run: { readonly threadId: ThreadId; readonly runId: RunId },
+      modelSelection: ModelSelection,
+    ) => Effect.Effect<void, FactoryThreadEffectFailure>;
     /**
      * What each role the delivery launches runs on, as a client shows it: its latest turn's
      * recorded selection or, with no thread yet, what `launchSelection` would ask, beside the
@@ -592,7 +628,7 @@ export class FactoryThreadEffects extends Context.Service<
      */
     readonly interruptRun: (
       delivery: StoredFactoryDelivery,
-      run: { readonly threadId: ThreadId; readonly runId?: RunId },
+      run: { readonly threadId: ThreadId; readonly runId?: RunId; readonly reason?: string },
     ) => Effect.Effect<void, FactoryThreadEffectFailure>;
     /**
      * Settles each open, idle thread the deliveries' launches made, as the owner's Settle does.
@@ -667,6 +703,7 @@ const TURN_ROLES = {
   replan: "planner",
   "review-retry": "reviewer",
   "review-follow-up": "reviewer",
+  "merge-conflict": "author",
 } as const satisfies Record<string, FactoryRole>;
 
 /** Factory reads its delivery's item and writes nothing to Work under this actor. */
@@ -1788,6 +1825,7 @@ const make = Effect.gen(function* () {
                 receipt,
                 ...(pass === undefined ? {} : { reviewer: pass }),
                 pullRequestEvidence: evidence,
+                doneReport: state.doneClaim?.report,
               },
               rulesOverride,
             ),
@@ -1834,6 +1872,7 @@ const make = Effect.gen(function* () {
                 verifyCommand:
                   verifyCommand === null ? null : commandLine({ command: verifyCommand }),
                 rulesOverride,
+                offerAlreadyDone: state.kind === "single",
               }),
               interactionMode: "default" as const,
             };
@@ -3031,7 +3070,73 @@ const make = Effect.gen(function* () {
     );
   };
 
+  const armLimitResume: FactoryThreadEffects["Service"]["armLimitResume"] = Effect.fn(
+    "FactoryThreadEffects.armLimitResume",
+  )(function* (threadId, runId, limit) {
+    yield* threads.dispatch(armLimitResumeCommand(threadId, runId, limit));
+  });
+
+  const runUsageLimit: FactoryThreadEffects["Service"]["runUsageLimit"] = Effect.fn(
+    "FactoryThreadEffects.runUsageLimit",
+  )(function* (threadId, runId) {
+    const { runs, turnItems } = yield* projections.getThreadRecords(
+      threadId,
+      ["runs", "turnItems"],
+      { runIds: [runId], turnItemRunIds: [runId], turnItemTypes: ["error"] },
+    );
+    const run = runs.find((candidate) => candidate.id === runId);
+    if (run === undefined) return undefined;
+    return usageLimitOf(run, turnItems, DateTime.toEpochMillis(yield* DateTime.now));
+  });
+
+  const continueOnModel: FactoryThreadEffects["Service"]["continueOnModel"] = Effect.fn(
+    "FactoryThreadEffects.continueOnModel",
+  )(function* (delivery, { threadId, runId }, modelSelection) {
+    const { projectId, state } = delivery;
+    const project = Option.getOrUndefined(yield* projects.get(projectId));
+    if (project === undefined) return yield* new FactoryProjectMissingError({ projectId });
+    const role =
+      (["author", "reviewer", "planner"] as const).find(
+        (candidate) => state.threads[candidate] === threadId,
+      ) ?? "author";
+    const selection = yield* requireAllowedSelection(
+      projectId,
+      yield* projectDefaults(project),
+      role,
+      modelSelection,
+    );
+    const { thread } = yield* projections.getThreadRecords(threadId, []);
+    const snapshot = (yield* providers.getProviders).find(
+      (provider) => provider.instanceId === selection.instanceId,
+    );
+    yield* refuseHostDisallowed(
+      snapshot,
+      role,
+      selection.instanceId,
+      RuntimePolicy.providerRuntimeMode(thread.runtimeMode, snapshot?.supportedRuntimeModes),
+      state.reviewedExecution === undefined ? "thread" : "review",
+      { threadId },
+    );
+    const key = `${delivery.deliveryId}:${runId}`;
+    yield* threads.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make(`factory-run-on-model:${key}`),
+      messageId: MessageId.make(`factory-run-on-model:${key}`),
+      threadId,
+      manualContinuationOfRunId: runId,
+      modelSelection: selection,
+      text: "Continue where you left off.",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "server",
+    });
+  });
+
   return FactoryThreadEffects.of({
+    armLimitResume,
+    runUsageLimit,
+    continueOnModel,
     launchThread,
     checkReviewed,
     previewReviewedExecution,
@@ -3117,6 +3222,29 @@ const make = Effect.gen(function* () {
       const selection = yield* turnSelection(delivery, "author", effect.threadId, effect.round);
       return yield* sendTurn(delivery, effect, effect.kind, text, selection);
     }),
+    sendConflictTurn: Effect.fn("FactoryThreadEffects.sendConflictTurn")(
+      function* (delivery, effect, base) {
+        const { state, projectId } = delivery;
+        const project = Option.getOrUndefined(yield* projects.get(projectId));
+        if (project === undefined) return yield* new FactoryProjectMissingError({ projectId });
+        const verifyCommand =
+          state.reviewedExecution !== undefined
+            ? state.reviewedExecution.verifyCommand
+            : yield* verifyCommandIn(
+                (yield* factorySettings.get(projectId)).verifyCommand,
+                project.workspaceRoot,
+              );
+        const text = renderConflictPrompt({
+          branch: state.branch,
+          baseBranch: base.branch,
+          baseSha: base.sha,
+          files: base.files,
+          verifyCommand: verifyCommand === null ? null : commandLine({ command: verifyCommand }),
+        });
+        const { runId } = yield* sendTurn(delivery, effect, "merge-conflict", text);
+        return { runId, baseline: base.sha };
+      },
+    ),
     sendReviewFollowUpTurn: Effect.fn("FactoryThreadEffects.sendReviewFollowUpTurn")(
       function* (delivery, effect) {
         const text = yield* followUpText(delivery);
@@ -3191,7 +3319,7 @@ const make = Effect.gen(function* () {
       ),
     ),
     interruptRun: Effect.fn("FactoryThreadEffects.interruptRun")(
-      function* (delivery, { threadId, runId }) {
+      function* (delivery, { threadId, runId, reason = "Factory delivery cancelled" }) {
         const target = runId ?? (yield* factoryLiveRun(delivery, threadId));
         if (target === undefined) return;
         yield* threads.interruptThread({
@@ -3200,7 +3328,7 @@ const make = Effect.gen(function* () {
           commandId: CommandId.make(`factory-cancel:${delivery.deliveryId}:${target}`),
           threadId,
           runId: target,
-          reason: "Factory delivery cancelled",
+          reason,
         });
       },
       Effect.catchTags({ ThreadManagementThreadNotFoundError: () => Effect.void }),

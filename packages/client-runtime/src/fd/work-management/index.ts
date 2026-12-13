@@ -20,46 +20,78 @@ export {
 export { workOpenItemsSupported, workProjectCounts, type WorkProjectCounts } from "./projects.ts";
 export { workWorkflowQuery } from "./workflow.ts";
 export {
+  workItemPriority,
+  workPriorityMark,
+  type WorkPriorityMark,
+  type WorkShownPriority,
+} from "./priority.ts";
+export {
+  WORK_STATUS_MARKS,
+  workColumnStatus,
+  workItemStatus,
+  workStatusMark,
+  type WorkShownStatus,
+  type WorkStatusMark,
+} from "./status.ts";
+export {
   workCommentActions,
   workCommentPreview,
   workCommentsShown,
   workReplyDraft,
   workReplyQuote,
+  workReplyQuoted,
   type WorkCommentActions,
+  type WorkReplyQuoted,
 } from "./comments.ts";
-export { workInsertMention, workMentionQuery, workMentionsIn } from "./mentions.ts";
+export {
+  workInsertMention,
+  workMentionMarkdown,
+  workMentionQuery,
+  workMentionsIn,
+  workPeopleRanked,
+} from "./mentions.ts";
 export {
   workDurationLabel,
   workLocalDay,
   workTimeFigure,
+  workTimeOverEstimate,
   workTimeProgress,
   workTimeStartedAt,
 } from "./time.ts";
 export {
   workReleaseInput,
   workReleaseTargets,
+  type WorkVersionCountChange,
   workVersionChoices,
+  workVersionCountChanges,
   workVersionFilterChoices,
 } from "./versions.ts";
 export {
   runWorkBoardMove,
   workBoardAccepts,
   workBoardReachable,
+  workBoardTransition,
+  workBoardUnreachable,
   workBoardColumnOf,
   workBoardColumns,
   workBoardLayout,
+  workBoardStatusColumn,
   workBoardWorkflow,
+  workMoveWantsComment,
   type WorkBoardColumn,
   type WorkBoardMoveOutcome,
   type WorkBoardPendingMove,
 } from "./board.ts";
 export {
+  collectWorkPages,
   refreshWork,
   shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
   workGroupedReads,
   workListsUnknownStatus,
-  workViewStatuses,
+  workListsUnread,
+  workListsWaiting,
+  workLocalSearch,
   type WorkSourcePages,
 } from "./paging.ts";
 export {
@@ -89,13 +121,13 @@ export {
   type WorkUndoOutcome,
   type WorkWriteOutcome,
 } from "./writes.ts";
+export { removeWorkLabel, type WorkUndoToast } from "./removeWorkLabel.ts";
 export {
   changedSinceLink,
   defaultWorkWorkspace,
   factoryOwnsThread,
   compareWorkItems,
   holdWorkOrder,
-  itemInView,
   linkPrompts,
   workAssigneeSuggestions,
   linksByItem,
@@ -127,7 +159,6 @@ export {
   WORK_READ_SCOPE,
   WORK_SORTS,
   WORK_LAYOUTS,
-  WORK_VIEWS,
   workEmptyState,
   workListGroup,
   workListGroupCount,
@@ -137,10 +168,12 @@ export {
   workRowShowsStatus,
   workItemKeyLabel,
   workShownLabels,
+  workQueueBeforeLabel,
   workQueuePlaceLabel,
+  workWaitingOn,
+  workWaitsOnLabel,
   WORK_STATUS_LABELS,
   workListPhase,
-  workViewGrouped,
   workSearchFirst,
   workSearchMention,
   WORK_LIST_GROUPS,
@@ -167,7 +200,6 @@ export {
   type WorkThreadShell,
   type WorkSort,
   type WorkLayout,
-  type WorkView,
 } from "./model.ts";
 export {
   editWorkProposalEntry,
@@ -238,3 +270,8 @@ export {
   type WorkStartEntry,
   type WorkStartModelChoice,
 } from "./startEntry.ts";
+export {
+  WORK_SETTINGS_LINK_TEXT,
+  type WorkSettingsLinkSection,
+  workSettingsLinkLabel,
+} from "./settingsLink.ts";

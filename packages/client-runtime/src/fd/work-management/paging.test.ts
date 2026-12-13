@@ -10,7 +10,7 @@ import {
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 
-import { itemInView, workListGroup, workListGroups } from "./model.ts";
+import { workListGroup, workListGroups } from "./model.ts";
 import {
   collectWorkPages,
   refreshWork,
@@ -18,9 +18,11 @@ import {
   shouldAutoLoadWorkPage,
   WORK_AUTO_PAGE_LIMIT,
   workGroupedReads,
+  workItemMatchesSearch,
   workListsUnknownStatus,
+  workListsUnread,
+  workLocalSearch,
   workPageLimit,
-  workViewStatuses,
 } from "./paging.ts";
 
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
@@ -100,8 +102,8 @@ describe("collectWorkPages", () => {
     expect(pages.stale).toBe(true);
   });
 
-  it("finds Ready items that only exist on later pages", () => {
-    // The first two pages hold only blocked todos, which the Ready view filters out locally.
+  it("finds items a local filter keeps that only exist on later pages", () => {
+    // The first two pages hold only blocked todos, which this filter leaves out locally.
     const all = [
       ...Array.from({ length: 100 }, (_, index) => item(`blocked-${index}`, { blocked: true })),
       ...Array.from({ length: 30 }, (_, index) => item(`ready-${index}`)),
@@ -111,7 +113,7 @@ describe("collectWorkPages", () => {
     let visible = 0;
     for (;;) {
       const pages = collectWorkPages(pageCount, server.read);
-      visible = pages.items.filter((entry) => itemInView("ready", entry, [])).length;
+      visible = pages.items.filter((entry) => !entry.blocked).length;
       if (
         !shouldAutoLoadWorkPage({
           visible,
@@ -145,11 +147,7 @@ describe("collectWorkPages", () => {
     ).toBe(false);
   });
 
-  it("asks the server for todo only in Ready and sizes pages per source kind", () => {
-    expect(workViewStatuses("ready", true)).toEqual(["todo"]);
-    expect(workViewStatuses("all", true)).toBeUndefined();
-    // Active never shows a done or cancelled item, so it reads no closed page.
-    expect(workViewStatuses("active", true)).toEqual(["todo", "in_progress", "unknown"]);
+  it("sizes pages per source kind", () => {
     expect(workPageLimit("markdown")).toBe(100);
     expect(workPageLimit("jira")).toBe(50);
   });
@@ -183,7 +181,7 @@ describe("the grouped views' two reads", () => {
   ) => {
     let openPages = 1;
     for (;;) {
-      const read = workGroupedReads(base, "all", {
+      const read = workGroupedReads(base, {
         openPages,
         closedPages: 0,
         listsUnknown: true,
@@ -222,16 +220,22 @@ describe("the grouped views' two reads", () => {
       workListGroups(result.items, (entry) => workListGroup(entry, null, null)).map(
         ({ group, entries }) => [group, entries.length],
       ),
-    ).toEqual([["not-started", 8]]);
+    ).toEqual([
+      ["in-progress", 4],
+      ["not-started", 4],
+    ]);
 
     expect(
-      workGroupedReads({}, "all", { openPages: 1, closedPages: 0, listsUnknown: true }).closed,
+      workGroupedReads({}, { openPages: 1, closedPages: 0, listsUnknown: true }).closed,
     ).toBeNull();
-    const closed = workGroupedReads({}, "all", {
-      openPages: 1,
-      closedPages: 1,
-      listsUnknown: true,
-    }).closed!;
+    const closed = workGroupedReads(
+      {},
+      {
+        openPages: 1,
+        closedPages: 1,
+        listsUnknown: true,
+      },
+    ).closed!;
     expect(closed.statuses).toEqual(["done", "cancelled"]);
     const done = fake.pages(closed);
     expect(done.items).toHaveLength(100);
@@ -251,11 +255,14 @@ describe("the grouped views' two reads", () => {
         null,
       ),
     ).toBe("not-started");
-    const closed = workGroupedReads({}, "all", {
-      openPages: 1,
-      closedPages: 2,
-      listsUnknown: true,
-    }).closed!;
+    const closed = workGroupedReads(
+      {},
+      {
+        openPages: 1,
+        closedPages: 2,
+        listsUnknown: true,
+      },
+    ).closed!;
     expect(fake.pages(closed).items.map((entry) => entry.key)).not.toContain("broken");
   });
 
@@ -269,35 +276,21 @@ describe("the grouped views' two reads", () => {
     expect(workListsUnknownStatus(current)).toBe(true);
 
     const listsUnknown = workListsUnknownStatus(older);
-    const reads = workGroupedReads({}, "all", { openPages: 1, closedPages: 1, listsUnknown });
+    const reads = workGroupedReads({}, { openPages: 1, closedPages: 1, listsUnknown });
     expect(reads.open.statuses).toEqual(["todo", "in_progress"]);
-    expect(workViewStatuses("active", listsUnknown)).toEqual(["todo", "in_progress"]);
-    for (const statuses of [
-      reads.open.statuses,
-      reads.closed!.statuses,
-      workViewStatuses("active", listsUnknown),
-      workViewStatuses("ready", listsUnknown),
-      workViewStatuses("done", listsUnknown),
-    ]) {
+    for (const statuses of [reads.open.statuses, reads.closed!.statuses]) {
       expect(() => olderServer(statuses)).not.toThrow();
     }
-    const newer = workGroupedReads({}, "all", {
-      openPages: 1,
-      closedPages: 0,
-      listsUnknown: workListsUnknownStatus(current),
-    });
+    const newer = workGroupedReads(
+      {},
+      {
+        openPages: 1,
+        closedPages: 0,
+        listsUnknown: workListsUnknownStatus(current),
+      },
+    );
     expect(newer.open.statuses).toEqual(["todo", "in_progress", "unknown"]);
     expect(() => olderServer(newer.open.statuses)).toThrow();
-  });
-
-  it("never reads closed pages for Active, which shows none", () => {
-    const reads = workGroupedReads({}, "active", {
-      openPages: 1,
-      closedPages: 3,
-      listsUnknown: true,
-    });
-    expect(reads.open.statuses).toEqual(["todo", "in_progress", "unknown"]);
-    expect(reads.closed).toBeNull();
   });
 
   it("stops the open read at its page budget and reports that more exist", () => {
@@ -322,7 +315,7 @@ describe("the grouped views' two reads", () => {
       100,
     );
     const base = { search: "sync", labels: ["auth"], assignee: "me" as const };
-    const reads = workGroupedReads(base, "all", {
+    const reads = workGroupedReads(base, {
       openPages: 1,
       closedPages: 1,
       listsUnknown: true,
@@ -356,5 +349,46 @@ describe("refreshWork", () => {
     });
     expect(refreshed).toBe(false);
     expect(calls).toEqual(["queries"]);
+  });
+});
+
+describe("a search narrowed on the client", () => {
+  const pages = (items: ReadonlyArray<WorkItemSummary>, patch: object = {}) => ({
+    sourceId,
+    pages: {
+      items,
+      nextCursor: "next",
+      waiting: false,
+      failed: false,
+      stale: false,
+      updatedAt: 5,
+      ...patch,
+    },
+  });
+
+  it("matches a key, title or label, ignoring case, and everything with no search", () => {
+    const entry = item("fd-abc123", { title: "Fix the Login form", labels: ["Docs"] });
+    expect(workItemMatchesSearch(entry, "FD-ABC")).toBe(true);
+    expect(workItemMatchesSearch(entry, "login")).toBe(true);
+    expect(workItemMatchesSearch(entry, "docs")).toBe(true);
+    expect(workItemMatchesSearch(entry, "board")).toBe(false);
+    expect(workItemMatchesSearch(entry, undefined)).toBe(true);
+    expect(workItemMatchesSearch(entry, "  ")).toBe(true);
+  });
+
+  it("keeps the matching rows, waiting, with no further page", () => {
+    const [narrowed] = workLocalSearch(
+      [pages([item("a", { title: "Login" }), item("b", { title: "Guide" })])],
+      "login",
+    );
+    expect(narrowed!.pages.items.map((entry) => entry.key)).toEqual(["a"]);
+    expect(narrowed!.pages).toMatchObject({ waiting: true, nextCursor: null, updatedAt: 5 });
+  });
+
+  it("is unread only while a read is out with no rows to draw", () => {
+    expect(workListsUnread([pages([], { waiting: true })])).toBe(true);
+    expect(workListsUnread([pages([item("a")], { waiting: true })])).toBe(false);
+    expect(workListsUnread([pages([])])).toBe(false);
+    expect(workListsUnread([])).toBe(false);
   });
 });

@@ -22,6 +22,8 @@ import type { WorkItemRef, WorkStatus } from "@t3tools/contracts/fd/work-managem
 import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+import { WORK_SETTINGS_LINK_TEXT } from "../work-management/index.ts";
+
 /**
  * Pure Factory presentation rules shared by web and mobile, so both surfaces agree on what a
  * delivery's status means, when it needs its owner, which controls it offers and how its stage
@@ -70,12 +72,30 @@ export const factoryStatusWord = (status: FactoryStatus, resolve: M) =>
  * says so; every other status keeps its own word. An older server sends no `capacityWait`.
  */
 const factoryDeliveryWord = (
-  delivery: { readonly status: FactoryStatus; readonly capacityWait?: boolean | undefined },
+  delivery: {
+    readonly status: FactoryStatus;
+    readonly capacityWait?: boolean | undefined;
+    readonly limitWait?: FactoryLimitWait | undefined;
+  },
   resolve: M,
 ) =>
-  delivery.status === "running" && delivery.capacityWait === true
-    ? resolve(msg({ context: "delivery status" })`Waiting for a slot`)
-    : factoryStatusWord(delivery.status, resolve);
+  waitsOnLimit(delivery)
+    ? resolve(msg({ context: "delivery status" })`Waiting for usage limit`)
+    : delivery.status === "running" && delivery.capacityWait === true
+      ? resolve(msg({ context: "delivery status" })`Waiting for a slot`)
+      : factoryStatusWord(delivery.status, resolve);
+
+type FactoryLimitWait = Pick<NonNullable<FactoryDelivery["limitWait"]>, "resetAt">;
+
+/** Whether its stage waits for its model's usage limit; an older server sends no `limitWait`. */
+const waitsOnLimit = (delivery: {
+  readonly status?: FactoryStatus | undefined;
+  readonly limitWait?: FactoryLimitWait | undefined;
+}) =>
+  delivery.limitWait !== undefined &&
+  (delivery.status === undefined ||
+    delivery.status === "running" ||
+    delivery.status === "stopping");
 
 export type FactoryStage = FactoryStageRunSummary["stage"];
 
@@ -90,7 +110,116 @@ export const FACTORY_STAGE_LABELS: Record<FactoryStage, string> = {
   integrate: "Integrate",
   pr: "Pull request",
   follow_through: "Follow-through",
+  refresh: "Base update",
   unknown: "Unknown stage",
+};
+
+/** A step of a delivery's stage strip; see `factoryStageStrip`. */
+export type FactoryStageStepKey =
+  | "plan"
+  | "approve_plan"
+  | "author"
+  | "verify"
+  | "review"
+  | "pr"
+  | "merge";
+
+/** Every strip step in run order; a delivery's strip shows the ones its shape and pipeline run. */
+export const FACTORY_STAGE_STEP_KEYS: ReadonlyArray<FactoryStageStepKey> = [
+  "plan",
+  "approve_plan",
+  "author",
+  "verify",
+  "review",
+  "pr",
+  "merge",
+];
+
+const MERGE_LABEL = msg({ context: "a delivery's last stage" })`Merge`;
+
+export const factoryStepLabel = (key: FactoryStageStepKey, resolve: M = mFallback) =>
+  key === "merge" ? resolve(MERGE_LABEL) : FACTORY_STAGE_LABELS[key];
+
+/**
+ * The strip step a stage belongs to. A repair is an author turn answering the verify or review
+ * before it, record and integrate settle what review admitted, and follow-through waits on the merge,
+ * as a refresh (the base merged in and verified again) and the record after it do.
+ */
+export const factoryStripStepOf = (
+  stage: FactoryStage,
+  previous: FactoryStageStepKey | undefined,
+): FactoryStageStepKey | undefined => {
+  switch (stage) {
+    case "plan":
+    case "approve_plan":
+    case "author":
+    case "verify":
+    case "review":
+    case "pr":
+      return stage;
+    case "repair":
+      return previous === "review" ? "review" : "verify";
+    case "record":
+      return previous === "verify" || previous === "merge" ? previous : "review";
+    case "integrate":
+      return "review";
+    case "follow_through":
+    case "refresh":
+      return "merge";
+    case "unknown":
+      return previous;
+  }
+};
+
+/** What says which strip step a delivery is at. */
+export interface FactoryStepInput {
+  readonly status: FactoryStatus;
+  readonly stage: FactoryStage | undefined;
+  readonly stageRuns: FactoryDelivery["stageRuns"];
+  readonly hasPullRequest: boolean;
+}
+
+export const factoryStepInput = (
+  delivery: Pick<FactoryDelivery, "status" | "stage" | "stageRuns" | "pullRequest">,
+): FactoryStepInput => ({
+  status: delivery.status,
+  stage: delivery.stage?.name,
+  stageRuns: delivery.stageRuns,
+  hasPullRequest: delivery.pullRequest !== undefined,
+});
+
+/**
+ * The strip step a delivery is at, read after the attempts it has run. An open pull request waits
+ * on its merge, whatever stage last ran.
+ */
+export const factoryCurrentStep = (delivery: FactoryStepInput): FactoryStageStepKey | undefined => {
+  const { stage, hasPullRequest } = delivery;
+  if ((delivery.status === "pr_open" && hasPullRequest) || stage === undefined) {
+    return hasPullRequest ? "merge" : undefined;
+  }
+  let previous: FactoryStageStepKey | undefined;
+  const runs = factoryTimeline({ stageRuns: delivery.stageRuns, receipts: [], reviews: [] });
+  for (const entry of runs.entries) {
+    previous = factoryStripStepOf(entry.stage, previous) ?? previous;
+  }
+  return factoryStripStepOf(stage, previous);
+};
+
+/**
+ * A delivery's stage as every surface names it: the strip step it is at; undefined before a stage
+ * starts. A stage this build does not know keeps its own name. Its stage history still names each.
+ */
+export const factoryStageStepLabel = (
+  delivery: FactoryStepInput,
+  resolve: M = mFallback,
+): string | undefined => {
+  if (delivery.stage === undefined) return undefined;
+  const key = factoryCurrentStep(delivery);
+  return delivery.stage === "unknown" && key !== "merge"
+    ? FACTORY_STAGE_LABELS.unknown
+    : key === undefined
+      ? undefined
+      : factoryStepLabel(key, resolve);
 };
 
 const NEEDS_YOU_FALLBACK: Partial<Record<FactoryStatus, string>> = {
@@ -118,8 +247,43 @@ export const FACTORY_CAPACITY_WAIT_NOTE = "Waiting for a project assistant slot"
  * the owner, so it is never a reason the delivery needs them and changes no ordering.
  */
 export const factoryCapacityNote = (
-  delivery: Pick<FactoryDelivery, "capacityWait">,
-): string | undefined => (delivery.capacityWait === true ? FACTORY_CAPACITY_WAIT_NOTE : undefined);
+  delivery: Pick<FactoryDelivery, "capacityWait" | "limitWait"> & {
+    readonly status?: FactoryStatus | undefined;
+  },
+  resolve: M = mFallback,
+  formatTime: (iso: string) => string = factoryLocalTime,
+): string | undefined =>
+  waitsOnLimit(delivery) && delivery.limitWait !== undefined
+    ? factoryLimitWaitNote(delivery.limitWait.resetAt, resolve, formatTime)
+    : delivery.capacityWait === true
+      ? FACTORY_CAPACITY_WAIT_NOTE
+      : undefined;
+
+/** A time as this device shows it: its weekday and clock time, in its own zone and locale. */
+export const factoryLocalTime = (iso: string): string =>
+  new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(Date.parse(iso));
+
+/** What a delivery whose stage waits for its model's usage limit says, with when it resumes. */
+export const factoryLimitWaitNote = (
+  resetAt: string,
+  resolve: M = mFallback,
+  formatTime: (iso: string) => string = factoryLocalTime,
+): string => {
+  const time = formatTime(resetAt);
+  return resolve(msg`Waiting for the model's usage limit · resumes ${{ time }}`);
+};
+
+/**
+ * Whether a delivery offers "Run on another model": its stage waits for its model's usage limit,
+ * and this build can read it. The owner's explicit choice; Factory never switches by itself.
+ */
+export const factoryRunsOnAnotherModel = (
+  delivery: Pick<FactoryDelivery, "status" | "stage" | "limitWait">,
+): boolean => waitsOnLimit(delivery) && factoryControls(delivery).cancel;
 
 /** A link only a browser should open; `new URL` cannot judge this on React Native. */
 export const factoryLinkableUrl = (url: string | null | undefined): string | null =>
@@ -165,6 +329,13 @@ const followingUp = (resolve: M) =>
   );
 
 type FactoryBlockReason = NonNullable<FactoryDelivery["blockReason"]>;
+
+/**
+ * Whether Resume can move a delivery blocked for this reason. It cannot for a stage this server
+ * does not run, nor once its review allowance is spent: Resume blocks it again.
+ */
+export const factoryResumeMoves = (code: FactoryBlockReason | null | undefined): boolean =>
+  code !== "unsupported_stage" && code !== "allowance_exhausted";
 
 /**
  * What to do about a blocked delivery's reason, without the reason itself. Each sentence says only
@@ -234,6 +405,12 @@ export const factoryBlockedNextStep = (
           "Resume starts again from verify, then reviews the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
         ),
       );
+    case "done_refused":
+      return resolve(
+        msg(
+          "Resume verifies and reviews the author's already-done report again; if the review refuses it, the author gets a round to do the work. Or cancel it.",
+        ),
+      );
     case "code_changed":
       return resolve(
         msg(
@@ -254,6 +431,18 @@ export const factoryBlockedNextStep = (
       return resolve(
         msg(
           "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+        ),
+      );
+    case "follow_through_exhausted":
+      return resolve(
+        msg(
+          "Resume allows as many follow-through rounds again, or cancel it. A new comment from a person on the pull request still starts a round.",
+        ),
+      );
+    case "merge_conflict":
+      return resolve(
+        msg(
+          "Resume allows as many follow-through rounds again: the pull request's thread merges its base and resolves the conflicts, and Factory verifies and reviews the branch before it merges. Or merge it yourself, or cancel it.",
         ),
       );
     case "watch_ended":
@@ -281,6 +470,7 @@ type FactoryVerifyBlockDelivery = Pick<FactoryDelivery, "status" | "blockReason"
 export const factoryBlockedByReview = (delivery: FactoryVerifyBlockDelivery): boolean =>
   delivery.status === "blocked" &&
   (delivery.blockReason === "review_changes_required" ||
+    delivery.blockReason === "done_refused" ||
     (delivery.blockReason === "repeated_failure" && delivery.stage?.name === "review"));
 
 /** Whether a delivery is blocked at its verify stage: a failed verify, or one that failed as before. */
@@ -315,7 +505,7 @@ export interface FactoryVerifyBlockCard {
   readonly line: string | null;
 }
 
-export const FACTORY_VERIFY_SETTINGS_TEXT = msg("Open verify settings");
+export const FACTORY_VERIFY_SETTINGS_TEXT = WORK_SETTINGS_LINK_TEXT["factory-verify"];
 
 /**
  * Whether Resume can change anything for a delivery blocked at verify, from the facts the server
@@ -354,13 +544,27 @@ export const factoryVerifyBlockCard = (
   };
 };
 
+/** Whether a server's reason already closes on what to do, so the card says it once. */
+const endsInOwnStep = (reason: string): boolean =>
+  /\b(resume|cancel|retry|try again)\b/i.test(
+    reason
+      .trim()
+      .split(/(?<=[.!?])\s+/)
+      .at(-1) ?? "",
+  );
+
 /** A blocked delivery's reason, then the step for it alone; without a reason, the general step. */
 const blocked = (
   reason: string | undefined,
   code: FactoryBlockReason | null | undefined,
   resolve: M,
 ): FactoryNextAction => {
-  const step = reason === undefined ? generalStep(resolve) : factoryBlockedNextStep(code, resolve);
+  const step =
+    reason === undefined
+      ? generalStep(resolve)
+      : code === "effect_failed" && endsInOwnStep(reason)
+        ? null
+        : factoryBlockedNextStep(code, resolve);
   const said = reason ?? resolve(msg("Factory blocked this delivery."));
   return {
     ...fromYou(
@@ -526,6 +730,7 @@ export interface FactoryStatusPresentation {
 export const factoryStatusPresentation = (
   delivery: Parameters<typeof factoryNextAction>[0] & {
     readonly capacityWait?: boolean | undefined;
+    readonly limitWait?: FactoryLimitWait | undefined;
   },
   resolve: M = mFallback,
 ): FactoryStatusPresentation => {
@@ -538,6 +743,7 @@ export const factoryStatusPresentation = (
       : status === "cancelled" ||
           status === "unknown" ||
           (status === "running" && delivery.capacityWait === true) ||
+          waitsOnLimit(delivery) ||
           (status === "approved" && delivery.child === true)
         ? "idle"
         : "working";
@@ -609,7 +815,12 @@ export const factoryItemFacts = (
       | {
           readonly status: FactoryStatus;
           readonly stage?: FactoryStage | null | undefined;
+          /** The attempts it ran, which say whether a repair answers Verify or Review. */
+          readonly stageRuns?: FactoryDelivery["stageRuns"] | undefined;
+          /** Whether it has a pull request, whose merge an open one waits on. */
+          readonly hasPullRequest?: boolean | undefined;
           readonly capacityWait?: boolean | undefined;
+          readonly limitWait?: FactoryLimitWait | undefined;
         }
       | null
       | undefined;
@@ -621,7 +832,15 @@ export const factoryItemFacts = (
   const stage =
     delivery === null || delivery === undefined || factoryEnded(delivery.status)
       ? undefined
-      : (delivery.stage ?? undefined);
+      : factoryStageStepLabel(
+          {
+            status: delivery.status,
+            stage: delivery.stage ?? undefined,
+            stageRuns: delivery.stageRuns ?? [],
+            hasPullRequest: delivery.hasPullRequest === true,
+          },
+          resolve,
+        );
   return [
     {
       key: "source",
@@ -654,7 +873,7 @@ export const factoryItemFacts = (
       value:
         delivery === null || delivery === undefined
           ? resolve(msg({ context: "Factory delivery" })`Not started`)
-          : `${factoryDeliveryWord(delivery, resolve)}${stage === undefined ? "" : ` · ${FACTORY_STAGE_LABELS[stage]}`}`,
+          : `${factoryDeliveryWord(delivery, resolve)}${stage === undefined ? "" : ` · ${stage}`}`,
     },
   ];
 };

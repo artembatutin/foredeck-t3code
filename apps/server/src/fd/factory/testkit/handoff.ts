@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 
 import { assert } from "@effect/vitest";
 import {
+  AuthSessionId,
   AuthWorkReadScope,
   AuthWorkWriteScope,
   CommandId,
@@ -489,7 +490,6 @@ export const startAssistantThread = (world: World) =>
 export const agreeAndCapture = (world: World, idea: string, kind: "single" | "parent" = "single") =>
   Effect.gen(function* () {
     const assistant = yield* ProjectAssistant.ProjectAssistant;
-    const captures = yield* WorkCapture.WorkCapture;
     yield* assistant.revise({
       projectId: world.projectId,
       ideaId: idea,
@@ -498,12 +498,7 @@ export const agreeAndCapture = (world: World, idea: string, kind: "single" | "pa
         acceptanceCriteria: [`Check ${idea}`],
       },
     });
-    const { item } = yield* captures.capture({
-      caller: assistantCaller,
-      projectId: world.projectId,
-      ideaId: idea,
-      kind,
-    });
+    const { item } = yield* captureIdea(world, idea, kind);
     yield* assistant.revise({
       projectId: world.projectId,
       ideaId: idea,
@@ -1178,7 +1173,11 @@ export class FakeWorkUnavailable extends Schema.TaggedError<FakeWorkUnavailable>
   {
     detail: Schema.String,
   },
-) {}
+) {
+  override get message() {
+    return this.detail;
+  }
+}
 
 /**
  * Work as the server runs it, whose reads for the assistant's admission and capture fail while
@@ -1211,8 +1210,28 @@ export const agree = (world: World, idea: string) =>
 /** The assistant's capture of the idea's brief, as its thread asks for it. */
 export const captureIdea = (world: World, idea: string, kind: "single" | "parent" = "single") =>
   Effect.flatMap(WorkCapture.WorkCapture, (captures) =>
-    captures.capture({ caller: assistantCaller, projectId: world.projectId, ideaId: idea, kind }),
+    kind === "parent"
+      ? // The assistant can no longer capture a parent: this stands in for one captured before.
+        captures.captureAsOwner({
+          owner: ownerSession,
+          projectId: world.projectId,
+          ideaId: idea,
+          kind,
+        })
+      : captures.capture({
+          caller: assistantCaller,
+          projectId: world.projectId,
+          ideaId: idea,
+          kind,
+        }),
   );
+
+const ownerScopes = [AuthWorkReadScope, AuthWorkWriteScope];
+const ownerSession = {
+  sessionId: AuthSessionId.make("owner-session"),
+  scopes: ownerScopes,
+  current: Effect.succeed(ownerScopes),
+};
 
 /** The owner gives, or withdraws, the execution grant on the idea's brief. */
 export const authorizeIdea = (world: World, idea: string, executionAuthorized = true) =>
@@ -1387,10 +1406,12 @@ export const withQuestionReactor = <A, E, R>(body: Effect.Effect<A, E, R>) =>
 
 /**
  * Core's usage-limit recovery worker, whose sweep the test runs as the scheduler would, over the
- * server's records and the automatic turn gate it consults, with resuming limited threads on.
+ * server's records and the automatic turn gate it consults, with resuming limited threads on
+ * unless `autoResume` turns the owner's setting off.
  */
 export const withLimitSweep = <A, E, R>(
   body: (sweep: Effect.Effect<void>) => Effect.Effect<A, E, R>,
+  { autoResume = true }: { readonly autoResume?: boolean } = {},
 ) =>
   Effect.gen(function* () {
     const registered = yield* Deferred.make<Effect.Effect<void>>();
@@ -1410,7 +1431,7 @@ export const withLimitSweep = <A, E, R>(
                 );
               }),
           }),
-          ServerSettings.layerTest({ autoResumeLimitedThreads: true }),
+          ServerSettings.layerTest({ autoResumeLimitedThreads: autoResume }),
         ),
       ),
     );
@@ -1419,9 +1440,14 @@ export const withLimitSweep = <A, E, R>(
 
 /**
  * The run ended on a usage limit, reported as a provider reports it, with a reset that has already
- * passed since the run ended, so a sweep arms the recovery and the next finds its resume due.
+ * passed since the run ended, so a sweep arms the recovery and the next finds its resume due; or,
+ * with `resetInMinutes`, a reset that far from now.
  */
-export const usageLimitFailure = (threadId: ThreadId, runId: RunId) =>
+export const usageLimitFailure = (
+  threadId: ThreadId,
+  runId: RunId,
+  { resetInMinutes = -1 }: { readonly resetInMinutes?: number } = {},
+) =>
   Effect.gen(function* () {
     const sink = yield* EventSink.EventSinkV2;
     const { runs } = yield* threadProjection(threadId);
@@ -1464,7 +1490,7 @@ export const usageLimitFailure = (threadId: ThreadId, runId: RunId) =>
               message: "Plan limit reached.",
               code: "usageLimitExceeded",
               retryable: null,
-              resetAt: DateTime.formatIso(DateTime.subtract(now, { minutes: 1 })),
+              resetAt: DateTime.formatIso(DateTime.add(now, { minutes: resetInMinutes })),
             },
           },
         },

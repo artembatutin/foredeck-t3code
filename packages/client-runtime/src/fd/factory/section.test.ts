@@ -517,6 +517,32 @@ describe("the stage history", () => {
   const historyOf = (overrides: Partial<FactoryDelivery>) =>
     view({ deliveries: [delivery("d1", overrides)] })?.history ?? [];
 
+  it("says in the owner's words that a refresh brought the base in and verified again", () => {
+    minute = 0;
+    const history = historyOf({
+      stageRuns: [
+        run("author", 1, "passed"),
+        run("verify", 1, "passed"),
+        run("review", 1, "passed"),
+        run("pr", 1, "passed"),
+        run("refresh", 1, "failed"),
+        run("repair", 1, "passed"),
+        run("verify", 2, "passed"),
+        run("review", 2, "passed"),
+        run("pr", 2, "passed"),
+        run("refresh", 2, "passed"),
+      ],
+    });
+    expect(
+      history
+        .filter(({ title }) => title === "Base update")
+        .map(({ outcome, detail }) => [outcome, detail]),
+    ).toEqual([
+      ["Failed", "Brought in the base branch's latest changes, and verify failed on them"],
+      ["Passed", "Brought in the base branch's latest changes and verified again"],
+    ]);
+  });
+
   it("lists three reviews as three lines with their verdicts, only the last one's notes open", () => {
     minute = 0;
     const history = historyOf({
@@ -1188,6 +1214,74 @@ describe("what a delivery changed", () => {
       view({ deliveries: [cancelled], nowMs: Date.parse("2026-10-21T10:08:00.000Z") })?.endedWhen,
     ).toBe("8m ago, in Author");
     expect(view({ deliveries: [cancelled] })?.endedWhen).toBe("Author");
+  });
+
+  it("names the stage a cancelled delivery stopped in by its strip's step", () => {
+    const cancelled = delivery("d1", {
+      status: "cancelled",
+      stage: { name: "repair", kind: "agent" },
+      stageRuns: [
+        { stage: "author", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:00:00.000Z" },
+        { stage: "verify", attempt: 1, outcome: "failed", startedAt: "2026-10-21T09:05:00.000Z" },
+        { stage: "repair", attempt: 1, outcome: null, startedAt: "2026-10-21T09:10:00.000Z" },
+      ],
+      updatedAt: "2026-10-21T10:00:00.000Z",
+    });
+    expect(
+      view({ deliveries: [cancelled], nowMs: Date.parse("2026-10-21T10:08:00.000Z") })?.endedWhen,
+    ).toBe("8m ago, in Verify");
+  });
+
+  it("names a running repair after a review by the strip's Review step, in its header and facts", () => {
+    const shown = view({
+      deliveries: [
+        delivery("d1", {
+          stage: { name: "repair", kind: "agent" },
+          stageRuns: [
+            {
+              stage: "author",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-21T09:00:00.000Z",
+            },
+            {
+              stage: "verify",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-21T09:05:00.000Z",
+            },
+            {
+              stage: "review",
+              attempt: 1,
+              outcome: "failed",
+              startedAt: "2026-10-21T09:10:00.000Z",
+            },
+            { stage: "repair", attempt: 1, outcome: null, startedAt: "2026-10-21T09:15:00.000Z" },
+          ],
+        }),
+      ],
+    });
+    expect(shown?.stage).toBe("Review");
+    expect(shown?.facts.find((fact) => fact.key === "delivery")?.value).toBe("Running · Review");
+  });
+
+  it("names an open pull request by the strip's Merge step, which it waits on", () => {
+    const open = delivery("d1", {
+      status: "pr_open",
+      proceeding: false,
+      stage: { name: "pr", kind: "pr" },
+      pullRequest: { number: 7, url: "https://github.com/acme/alpha/pull/7", threadId: author },
+      stageRuns: [
+        { stage: "author", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:00:00.000Z" },
+        { stage: "verify", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:05:00.000Z" },
+        { stage: "review", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:10:00.000Z" },
+        { stage: "pr", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:15:00.000Z" },
+      ],
+    });
+    const shown = view({ deliveries: [open] });
+    expect(factoryStageStrip(open).find((step) => step.state === "current")?.label).toBe("Merge");
+    expect(shown?.stage).toBe("Merge");
+    expect(shown?.facts.find((fact) => fact.key === "delivery")?.value).toBe("PR open · Merge");
   });
 });
 
@@ -2092,6 +2186,57 @@ describe("factoryStageStrip", () => {
         stripStep("Review", "done", "1m 0s"),
         stripStep("Pull request", "done", "#135"),
         stripStep("Merge", "current", "you"),
+      ],
+    },
+    {
+      name: "a merge that brings its moved base in and verifies it again",
+      delivery: {
+        ...stripDelivery({
+          status: "running",
+          stage: { name: "refresh", kind: "command" },
+          pullRequest: { number: 135, url: "https://example.test/pull/135" },
+          stageRuns: [
+            stripRun("author", 1, stripAt(0), stripAt(1)),
+            stripRun("verify", 1, stripAt(1), stripAt(2)),
+            stripRun("review", 1, stripAt(2), stripAt(3)),
+            stripRun("pr", 1, stripAt(3), stripAt(4)),
+            stripRun("refresh", 1, stripAt(4)),
+          ],
+        }),
+        pipeline: stripPipeline("automatic"),
+      },
+      steps: [
+        stripStep("Author", "done", "1m 0s"),
+        stripStep("Verify", "done", "1m 0s"),
+        stripStep("Review", "done", "1m 0s"),
+        stripStep("Pull request", "done", "#135"),
+        stripStep("Merge", "current", "automatic"),
+      ],
+    },
+    {
+      name: "the same delivery once its refresh passed, publishing the merge commit",
+      delivery: {
+        ...stripDelivery({
+          status: "running",
+          stage: { name: "record", kind: "gate" },
+          pullRequest: { number: 135, url: "https://example.test/pull/135" },
+          stageRuns: [
+            stripRun("author", 1, stripAt(0), stripAt(1)),
+            stripRun("verify", 1, stripAt(1), stripAt(2)),
+            stripRun("review", 1, stripAt(2), stripAt(3)),
+            stripRun("pr", 1, stripAt(3), stripAt(4)),
+            stripRun("refresh", 1, stripAt(4), stripAt(5)),
+            stripRun("record", 1, stripAt(5)),
+          ],
+        }),
+        pipeline: stripPipeline("automatic"),
+      },
+      steps: [
+        stripStep("Author", "done", "1m 0s"),
+        stripStep("Verify", "done", "1m 0s"),
+        stripStep("Review", "done", "1m 0s"),
+        stripStep("Pull request", "done", "#135"),
+        stripStep("Merge", "current", "automatic · brought in the latest base and verified again"),
       ],
     },
     {

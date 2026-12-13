@@ -552,6 +552,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
     prepare: () => Effect.void,
     list,
     get: detail,
+    me: viewer,
     people: (runtime, query) =>
       graphql(
         runtime,
@@ -563,7 +564,12 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
         Effect.map((response) =>
           (response.data.repository?.assignableUsers.nodes ?? [])
             .filter((node) => node !== null)
-            .map((user) => ({ id: user.login, label: user.name ?? user.login })),
+            .map((user) => ({
+              id: user.login,
+              label: user.name ?? user.login,
+              ...(user.name ? { detail: user.login } : {}),
+              ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
+            })),
         ),
       ),
     create: (runtime, input) =>
@@ -584,7 +590,9 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
               title: input.title,
               ...(input.body === undefined ? {} : { body: input.body }),
               ...(input.labels === undefined ? {} : { labels: input.labels }),
-              ...(input.assignee === undefined ? {} : { assignees: [input.assignee] }),
+              ...(input.assignee === undefined || input.assignee === null
+                ? {}
+                : { assignees: [input.assignee] }),
             },
           });
           const created = yield* decodeRestIssue(response.body).pipe(

@@ -6,6 +6,7 @@ import {
   assignmentActions,
   assignmentStatus,
   availableWorkerThread,
+  briefProvenance,
   factoryAssignmentRow,
   portfolioRowTitle,
 } from "@t3tools/client-runtime/fd/assistant";
@@ -266,7 +267,14 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
 
           <ListSection
             title={gt`Work item and delivery`}
-            footer={row.reviewed ? gt`Runs on what you reviewed.` : undefined}
+            footer={
+              [
+                row.reviewed ? gt`Runs on what you reviewed.` : null,
+                briefProvenance(item, messages),
+              ]
+                .filter((line) => line !== null)
+                .join(" ") || undefined
+            }
           >
             {row.facts.map((fact) => (
               <FactRow key={fact.key} label={fact.label} value={fact.value} />

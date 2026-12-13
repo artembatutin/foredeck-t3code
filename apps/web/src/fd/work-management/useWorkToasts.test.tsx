@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { type RefObject } from "react";
+import { isValidElement, type RefObject } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -15,10 +15,12 @@ const { appWide, anchored, everRaised } = vi.hoisted(() => {
         return `${prefix}-${++next}`;
       }),
       close: vi.fn((_id: string) => {}),
+      update: vi.fn((_id: string, _updates: object) => {}),
     };
   };
   return { appWide: fakeManager("app"), anchored: fakeManager("anchored"), everRaised };
 });
+vi.mock("../../components/ui/spinner", () => ({ Spinner: () => null }));
 vi.mock("../../components/ui/toast", () => ({
   toastManager: appWide,
   anchoredToastManager: anchored,
@@ -41,6 +43,7 @@ vi.mock("./state", () => ({
   workCommands: { setStatus: {}, restoreResult: {} },
   workEnvironment: { detail: {} },
 }));
+import { Spinner } from "../../components/ui/spinner";
 import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { closeWorkToastsAbove, useWorkToasts, WorkToastAnchor } from "./useWorkToasts";
 
@@ -89,6 +92,7 @@ it("raises toasts above the item panel's anchor when one is mounted", async () =
   expect(anchored.add).toHaveBeenCalledWith({
     type: "success",
     title: "fd-7k3qa2 marked done",
+    data: { fadeIn: true },
     onClose: expect.any(Function),
     positionerProps: { anchor, side: "top", align: "center" },
   });
@@ -103,8 +107,22 @@ it("falls back to the app-wide toasts when no panel anchor is mounted", async ()
 
   expect(anchored.add).not.toHaveBeenCalled();
   expect(appWide.add.mock.calls).toEqual([
-    [{ type: "success", title: "without a panel", onClose: expect.any(Function) }],
-    [{ type: "success", title: "before the anchor mounts", onClose: expect.any(Function) }],
+    [
+      {
+        type: "success",
+        title: "without a panel",
+        data: { fadeIn: true },
+        onClose: expect.any(Function),
+      },
+    ],
+    [
+      {
+        type: "success",
+        title: "before the anchor mounts",
+        data: { fadeIn: true },
+        onClose: expect.any(Function),
+      },
+    ],
   ]);
 });
 
@@ -218,6 +236,58 @@ it("counts afresh once the counted toast closes, and leaves other kinds alone", 
   expect(anchored.close).toHaveBeenCalledTimes(1);
 });
 
+const undo = { label: "Undo", undone: "Undone.", run: async () => true };
+
+it("gives a toast with Undo ten seconds, and leaves others to the toaster's time", async () => {
+  reset();
+  await render({ current: {} as HTMLElement });
+
+  toasts.add({ type: "success", title: "label removed", undo });
+  toasts.add({ type: "error", title: "Could not move", actionProps: {} });
+
+  const [withUndo, without] = raised(anchored) as Array<Record<string, unknown>>;
+  expect(withUndo).toMatchObject({ timeout: 10_000 });
+  expect(withUndo).not.toHaveProperty("undo");
+  expect(without).not.toHaveProperty("timeout");
+});
+
+it("gives a row's Mark done toast, counted or not, ten seconds", async () => {
+  reset();
+  await renderRows({ current: {} as HTMLElement });
+  for (const key of ["fd-1", "fd-2"]) {
+    await act(() => markDone(environmentId, rowItem(key)));
+  }
+  expect(raised(anchored).map((toast) => (toast as { timeout?: number }).timeout)).toEqual([
+    10_000, 10_000,
+  ]);
+});
+
+it("starts a held toast's time once its hold ends, unless it closed first", async () => {
+  reset();
+  await render({ current: {} as HTMLElement });
+  let end = () => {};
+  const hold = new Promise<void>((resolve) => {
+    end = resolve;
+  });
+  const id = toasts.add({ type: "success", title: "moved", undo, holdUntil: hold });
+  const closed = toasts.add({ type: "success", title: "closed", holdUntil: hold });
+  raised(anchored).at(-1)!.onClose?.();
+
+  expect(raised(anchored)[0]).toMatchObject({ timeout: 0 });
+  expect(raised(anchored)[0]).not.toHaveProperty("holdUntil");
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(anchored.update).not.toHaveBeenCalled();
+
+  await act(async () => {
+    end();
+    await hold;
+  });
+  expect(anchored.update.mock.calls).toEqual([[id, { timeout: 10_000 }]]);
+  expect(anchored.update).not.toHaveBeenCalledWith(closed, expect.anything());
+});
+
 it("closes the toasts raised above a panel once it leaves, and no other", async () => {
   reset();
   const panel = {} as HTMLElement;
@@ -229,4 +299,112 @@ it("closes the toasts raised above a panel once it leaves, and no other", async 
   closeWorkToastsAbove(panel);
 
   expect(anchored.close.mock.calls).toEqual([[above]]);
+});
+
+/** An Undo whose write the test finishes, with the toast it was raised on. */
+const pendingUndo = async () => {
+  reset();
+  await render({ current: {} as HTMLElement });
+  let finish!: (applied: boolean) => void;
+  const run = vi.fn(
+    () =>
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const id = toasts.add({
+    type: "success",
+    title: "fd-kbb0y6: Cancelled",
+    undo: { label: "Undo", undone: "Undone. fd-kbb0y6 is back in Backlog", run },
+  });
+  const original = raised(anchored)[0]!;
+  expect(original.actionProps?.children).toBe("Undo");
+  return { id, original, run, finish: (applied: boolean) => act(async () => finish(applied)) };
+};
+
+it("puts a disabled spinner in place of a pressed Undo, and keeps the toast open until the write returns", async () => {
+  const { id, original, run, finish } = await pendingUndo();
+
+  await act(async () => {
+    original.actionProps?.onClick?.();
+  });
+
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(anchored.close).not.toHaveBeenCalled();
+  expect(anchored.add).toHaveBeenCalledTimes(1);
+  const [updatedId, update] = anchored.update.mock.calls.at(-1)! as [
+    string,
+    { timeout?: number; actionProps?: { children?: unknown; disabled?: boolean } },
+  ];
+  expect(updatedId).toBe(id);
+  expect(update.timeout).toBe(0);
+  expect(update.actionProps?.disabled).toBe(true);
+  expect(update.actionProps).not.toHaveProperty("onClick");
+  const children = update.actionProps?.children;
+  expect(isValidElement(children) && children.type).toBe(Spinner);
+
+  await finish(true);
+  expect(anchored.close.mock.calls).toEqual([[id]]);
+});
+
+it("closes a toast whose Undo write failed outright, raising no Undone line", async () => {
+  reset();
+  await render({ current: {} as HTMLElement });
+  const id = toasts.add({
+    type: "success",
+    title: "fd-kbb0y6: Cancelled",
+    undo: { label: "Undo", undone: "Undone.", run: () => Promise.reject(new Error("offline")) },
+  });
+  await act(async () => {
+    raised(anchored)[0]!.actionProps?.onClick?.();
+  });
+  expect(anchored.close.mock.calls).toEqual([[id]]);
+  expect(anchored.add).toHaveBeenCalledTimes(1);
+});
+
+it("replaces an applied Undo's toast with one line saying what was undone, for two seconds", async () => {
+  const { id, original, finish } = await pendingUndo();
+  await act(async () => {
+    original.actionProps?.onClick?.();
+  });
+  await finish(true);
+
+  expect(anchored.close.mock.calls).toEqual([[id]]);
+  const shown = raised(anchored) as Array<Record<string, unknown>>;
+  expect(shown).toHaveLength(2);
+  expect(shown[1]).toMatchObject({
+    type: "success",
+    title: "Undone. fd-kbb0y6 is back in Backlog",
+    timeout: 2_000,
+  });
+  expect(shown[1]).not.toHaveProperty("actionProps");
+});
+
+it("raises no Undone line when the Undo was not applied", async () => {
+  const { id, original, finish } = await pendingUndo();
+  await act(async () => {
+    original.actionProps?.onClick?.();
+  });
+  await finish(false);
+
+  expect(anchored.close.mock.calls).toEqual([[id]]);
+  expect(anchored.add).toHaveBeenCalledTimes(1);
+});
+
+it("replaces a row's Mark done toast, once Undo puts the item back, with an Undone line", async () => {
+  reset();
+  await renderRows({ current: {} as HTMLElement });
+  await act(() => markDone(environmentId, rowItem("fd-1")));
+  const [doneId] = anchored.add.mock.results.map(({ value }) => value as string);
+
+  await act(async () => {
+    raised(anchored)[0]!.actionProps?.onClick?.();
+  });
+
+  expect(anchored.close.mock.calls).toEqual([[doneId]]);
+  expect(raised(anchored).map((toast) => toast.title)).toEqual([
+    "fd-1 marked done",
+    "Undone. fd-1 is back in To do",
+  ]);
+  expect(raised(anchored)[1]).not.toHaveProperty("actionProps");
 });

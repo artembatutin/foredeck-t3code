@@ -29,7 +29,7 @@ import * as Schema from "effect/Schema";
 
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { type WorkActor, WorkService } from "../work-management/index.ts";
+import { type WorkActor, workBranchName, WorkService } from "../work-management/index.ts";
 import * as FactoryService from "./FactoryService.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -114,6 +114,7 @@ interface Task {
   readonly created?: number;
   /** The file's name when it is not the id's. */
   readonly file?: string;
+  readonly body?: string;
 }
 
 /** Writes task files into a Markdown source's directory, commits them and drops Work's caches. */
@@ -136,6 +137,7 @@ const writeTasks = (world: World, directory: string, tasks: ReadonlyArray<Task>)
         `updated: 2099-01-${String(task.day).padStart(2, "0")}T00:00:00.000Z`,
         "---",
         "",
+        ...(task.body === undefined ? [] : [task.body, ""]),
       ].join("\n");
       yield* fileSystem.writeFileString(
         path.join(world.root, directory, `${task.file ?? task.id}.md`),
@@ -596,6 +598,36 @@ describe("FactoryService.startNext order", () => {
     ),
   );
 
+  it.live("starts a low item a queued high item waits on before an older medium item", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-w00001",
+            title: "Medium",
+            status: "todo",
+            day: 3,
+            created: 1,
+            priority: "medium",
+          },
+          { id: "fd-w00002", title: "Low", status: "todo", day: 2, created: 2, priority: "low" },
+          {
+            id: "fd-w00003",
+            title: "High",
+            status: "todo",
+            day: 1,
+            created: 3,
+            priority: "high",
+            blockedBy: "fd-w00002",
+          },
+        ]);
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-w00002")));
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-w00001")));
+      }),
+    ),
+  );
+
   it.live(
     "skips a better item that is blocked, held, delivering or has an open thread for the next",
     () =>
@@ -668,23 +700,65 @@ describe("FactoryService.startNext order", () => {
       ),
   );
 
-  it.live("starts equals in the order the source lists them", () =>
+  it.live("starts the next oldest when an older item is blocked or held", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-k00001", title: "Blocker", status: "in_progress", day: 9 },
+          { id: "fd-k00002", title: "Newest", status: "todo", day: 8, created: 4 },
+          { id: "fd-k00003", title: "Next oldest", status: "todo", day: 7, created: 3 },
+          { id: "fd-k00004", title: "Held", status: "todo", day: 6, created: 2 },
+          {
+            id: "fd-k00005",
+            title: "Blocked",
+            status: "todo",
+            day: 5,
+            created: 1,
+            blockedBy: "fd-k00001",
+          },
+        ]);
+        yield* work
+          .holdThreadResult({
+            ref: refOf(tasks, "fd-k00004"),
+            threadId: ThreadId.make("thread-settled"),
+            runStatus: "completed",
+            at: "2026-11-28T10:00:00.000Z",
+          })
+          .pipe(Effect.orDie);
+        assert.deepStrictEqual(
+          [yield* pickNext(world), yield* pickNext(world)],
+          [key(refOf(tasks, "fd-k00003")), key(refOf(tasks, "fd-k00002"))],
+        );
+      }),
+    ),
+  );
+
+  it.live("starts items created at the same time in id order, whatever the source's order", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
         const tasks = world.itemRef.sourceId;
         const equal = { status: "todo", priority: "medium", created: 1 } as const;
         yield* writeTasks(world, "tasks", [
-          { id: "fd-q00003", title: "No priority", status: "todo", day: 3, created: 1 },
-          // Listed by update time, so the later id comes first.
-          { ...equal, id: "fd-q00002", title: "Second id", day: 2 },
-          { ...equal, id: "fd-q00001", title: "First id", day: 1 },
+          { id: "fd-q00003", title: "No priority", status: "todo", day: 4, created: 1 },
+          // Listed by update time, so the later ids come first.
+          { ...equal, id: "fd-q00002", title: "Second id", day: 3 },
+          { ...equal, id: "fd-q00001", title: "First id", day: 2 },
+          { id: "fd-q00004", title: "Fourth id", status: "todo", day: 5, created: 1 },
         ]);
         assert.deepStrictEqual(
-          [yield* pickNext(world), yield* pickNext(world), yield* pickNext(world)],
           [
-            key(refOf(tasks, "fd-q00002")),
+            yield* pickNext(world),
+            yield* pickNext(world),
+            yield* pickNext(world),
+            yield* pickNext(world),
+          ],
+          [
             key(refOf(tasks, "fd-q00001")),
+            key(refOf(tasks, "fd-q00002")),
             key(refOf(tasks, "fd-q00003")),
+            key(refOf(tasks, "fd-q00004")),
           ],
         );
       }),
@@ -1426,6 +1500,282 @@ describe("FactoryService.startNext with a main check", () => {
         const after = started(yield* startNext({ projectId: world.projectId }));
         assert.strictEqual(key(after.itemRef), key(refOf(tasks, "fd-m00002")));
         yield* world.launched(after.deliveryId);
+      }),
+    ),
+  );
+});
+
+/** Takes every branch name a new delivery of the item could use, as earlier work would. */
+const takeEveryBranch = (world: World, ref: WorkItemRef, action: "take" | "free") =>
+  Effect.gen(function* () {
+    const work = yield* WorkService.WorkService;
+    const item = yield* work.getItem(owner, { ref }).pipe(Effect.orDie);
+    const base = workBranchName(item);
+    for (let suffix = 1; suffix <= 100; suffix += 1) {
+      const name = suffix === 1 ? base : `${base}-${suffix}`;
+      yield* git(world.root, action === "take" ? ["branch", name] : ["branch", "-D", name]);
+    }
+  });
+
+describe("FactoryService.startNext past an item that cannot start", () => {
+  it.live(
+    "skips it with its reason, waits before trying it again, and tries it once it changes",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const factory = yield* FactoryService.FactoryService;
+          const tasks = world.itemRef.sourceId;
+          const stuck = refOf(tasks, "fd-s00001");
+          const behind = refOf(tasks, "fd-s00002");
+          const last = refOf(tasks, "fd-s00003");
+          const stuckTask = {
+            id: "fd-s00001",
+            title: "Stuck",
+            status: "todo",
+            labels: "auto",
+            created: 1,
+          } as const;
+          yield* writeTasks(world, "tasks", [
+            { ...stuckTask, day: 1 },
+            { id: "fd-s00002", title: "Next", status: "todo", labels: "auto", day: 2, created: 2 },
+            { id: "fd-s00003", title: "Last", status: "todo", labels: "auto", day: 3, created: 3 },
+          ]);
+          const next = { projectId: world.projectId, label: "auto" };
+          yield* takeEveryBranch(world, stuck, "take");
+
+          // The oldest item cannot have a branch; the same attempt starts the one behind it.
+          const first = started(yield* startNext(next));
+          assert.strictEqual(key(first.itemRef), key(behind));
+          yield* world.launched(first.deliveryId);
+          const [failure] = yield* factory.notStarted(world.projectId);
+          assert.deepStrictEqual(
+            failure === undefined
+              ? undefined
+              : { item: key(failure.itemRef), reason: failure.reason, failures: failure.failures },
+            { item: key(stuck), reason: "branch", failures: 1 },
+          );
+          const { notStarting } = yield* factory.queue({ ...next, limit: 10 }).pipe(Effect.orDie);
+          assert.deepStrictEqual(
+            notStarting.flatMap((skip) =>
+              skip.reason === "start_failed" ? [[key(skip.item.ref), skip.failure.reason]] : [],
+            ),
+            [[key(stuck), "branch"]],
+          );
+
+          // Right after, it is not tried again: the next item starts and its count stays.
+          const second = started(yield* startNext(next));
+          assert.strictEqual(key(second.itemRef), key(last));
+          yield* world.launched(second.deliveryId);
+          assert.strictEqual((yield* startNext(next)).type, "nothing_ready");
+          assert.deepStrictEqual(
+            (yield* factory.notStarted(world.projectId)).map(({ failures }) => failures),
+            [1],
+          );
+
+          // Its branches free again, it still waits, until the item changes.
+          yield* takeEveryBranch(world, stuck, "free");
+          assert.strictEqual((yield* startNext(next)).type, "nothing_ready");
+          yield* writeTasks(world, "tasks", [{ ...stuckTask, title: "Stuck, edited", day: 3 }]);
+          const third = started(yield* startNext(next));
+          assert.strictEqual(key(third.itemRef), key(stuck));
+          yield* world.launched(third.deliveryId);
+          assert.deepStrictEqual(yield* factory.notStarted(world.projectId), []);
+        }),
+      ),
+  );
+
+  it.live("still ends the attempt on a failure that is not the item's", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* FactoryService.FactoryService;
+        yield* git(world.root, ["remote", "remove", "origin"]);
+        const refused = yield* Effect.flip(startNext({ projectId: world.projectId }));
+        assert.strictEqual(refused._tag, "FactoryRemoteMissingError");
+        assert.deepStrictEqual(yield* factory.notStarted(world.projectId), []);
+        assert.deepStrictEqual(yield* deliveredItems(world), []);
+      }),
+    ),
+  );
+});
+
+/**
+ * `a.ts` and `b.ts` committed in the project, then the harness's item started, its author having
+ * changed `a.ts` and added `new.ts` on its branch: one delivery in progress that touches both.
+ */
+const runningOnATs = (world: World) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    for (const name of ["a.ts", "b.ts"]) {
+      yield* fileSystem.writeFileString(path.join(world.root, name), "export {};\n");
+    }
+    yield* git(world.root, ["add", "-A"]);
+    yield* git(world.root, [...identity, "commit", "--no-verify", "-m", "feat: add a and b"]);
+    const running = yield* world.start;
+    yield* fileSystem.writeFileString(
+      path.join(running.worktreePath, "a.ts"),
+      "export const a = 1;\n",
+    );
+    yield* fileSystem.writeFileString(path.join(running.worktreePath, "new.ts"), "export {};\n");
+    yield* git(running.worktreePath, ["add", "-A"]);
+    yield* git(running.worktreePath, [
+      ...identity,
+      "commit",
+      "--no-verify",
+      "-m",
+      "feat: change a",
+    ]);
+    return running;
+  }).pipe(Effect.orDie);
+
+describe("FactoryService.startNext beside a running delivery", () => {
+  it.live("starts the first item that names no file the running delivery touches", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* runningOnATs(world);
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-v00001",
+            title: "Older on a",
+            status: "todo",
+            day: 2,
+            created: 1,
+            body: "Change `a.ts`.",
+          },
+          {
+            id: "fd-v00002",
+            title: "Newer on b",
+            status: "todo",
+            day: 1,
+            created: 2,
+            body: "Change [b](b.ts).",
+          },
+        ]);
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00002")));
+        // The overlapping item is not held: it is next.
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00001")));
+      }),
+    ),
+  );
+
+  it.live("starts the oldest when every Ready item names a file the delivery touches", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* runningOnATs(world);
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-v00003",
+            title: "Older",
+            status: "todo",
+            day: 2,
+            created: 1,
+            body: "Change `./a.ts:12` and `b.ts`.",
+          },
+          {
+            id: "fd-v00004",
+            title: "Newer",
+            status: "todo",
+            day: 1,
+            created: 2,
+            body: "Change `a.ts`.",
+          },
+        ]);
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00003")));
+      }),
+    ),
+  );
+
+  it.live("passes over no item that names no path, or only paths not in the checkout", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* runningOnATs(world);
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-v00011",
+            title: "Names a",
+            status: "todo",
+            day: 4,
+            created: 1,
+            body: "Change `a.ts`.",
+          },
+          {
+            id: "fd-v00005",
+            title: "Names nothing",
+            status: "todo",
+            day: 3,
+            created: 2,
+            body: "Tidy up.",
+          },
+          // The running branch added `new.ts`, but the project's checkout has no such file.
+          {
+            id: "fd-v00006",
+            title: "Names a new file",
+            status: "todo",
+            day: 2,
+            created: 3,
+            body: "Change `new.ts`.",
+          },
+          {
+            id: "fd-v00007",
+            title: "Names b",
+            status: "todo",
+            day: 1,
+            created: 4,
+            body: "Change `b.ts`.",
+          },
+        ]);
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00005")));
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00006")));
+      }),
+    ),
+  );
+
+  it.live("lists the queue in the order a next start tries it", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* FactoryService.FactoryService;
+        yield* runningOnATs(world);
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-v00008",
+            title: "On a",
+            status: "todo",
+            day: 3,
+            created: 1,
+            labels: "auto",
+            body: "Change `a.ts`.",
+          },
+          {
+            id: "fd-v00009",
+            title: "On b",
+            status: "todo",
+            day: 2,
+            created: 2,
+            labels: "auto",
+            body: "Change `b.ts`.",
+          },
+          { id: "fd-v00010", title: "Unnamed", status: "todo", day: 1, created: 3, labels: "auto" },
+        ]);
+        const input = { projectId: world.projectId, label: "auto" };
+        const { queue } = yield* factory.queue({ ...input, limit: 10 }).pipe(Effect.orDie);
+        assert.deepStrictEqual(
+          queue.map(({ ref }) => key(ref)),
+          [
+            key(refOf(tasks, "fd-v00009")),
+            key(refOf(tasks, "fd-v00010")),
+            key(refOf(tasks, "fd-v00008")),
+          ],
+        );
+        const next = started(yield* startNext(input));
+        assert.strictEqual(key(next.itemRef), key(queue[0]!.ref));
+        yield* world.launched(next.deliveryId);
+        assert.deepStrictEqual(yield* factory.overlapping(world.projectId), [
+          refOf(tasks, "fd-v00008"),
+        ]);
       }),
     ),
   );

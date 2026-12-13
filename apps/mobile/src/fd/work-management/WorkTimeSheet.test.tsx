@@ -259,7 +259,7 @@ describe("the Time sheet", () => {
       Array<{ text: string; onPress?: () => void }>,
     ];
     expect(title).toBe("Delete the 1h work log?");
-    await act(async () => buttons.find((button) => button.text === "Delete")!.onPress!());
+    await act(async () => buttons.find((button) => button.text === "Delete work log")!.onPress!());
     expect(world.commands.deleteTimeLog).toHaveBeenCalledWith({
       environmentId,
       input: { ref, logId: "log-1" },

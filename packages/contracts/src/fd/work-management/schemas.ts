@@ -172,6 +172,18 @@ export const WorkMarkdownStatuses = Schema.Array(WorkMarkdownStatus).check(
 );
 
 /** Per-source configuration. An API token travels separately and is never stored here. */
+/**
+ * The ids of the workflow statuses the Work board shows as columns. Absent or null shows them all;
+ * null is how a save goes back to all, and a missing key keeps what the server has stored.
+ */
+const boardColumns = Schema.optionalKey(
+  Schema.NullOr(
+    Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(255))).check(
+      Schema.isMaxLength(500),
+    ),
+  ),
+);
+
 export const WorkMarkdownSourceConfig = Schema.Struct({
   kind: Schema.Literal("markdown"),
   directory: WorkProjectDirectory,
@@ -184,6 +196,7 @@ export const WorkMarkdownSourceConfig = Schema.Struct({
    * key, from a client built before the setting, keeps what the server has stored.
    */
   statuses: Schema.optionalKey(WorkMarkdownStatuses),
+  boardColumns,
 });
 export const WorkGitHubSourceConfig = Schema.Struct({
   kind: Schema.Literal("github"),
@@ -225,6 +238,7 @@ export const WorkJiraSourceConfig = Schema.Struct({
     ),
   ),
   itemTemplate,
+  boardColumns,
 });
 export type WorkJiraSourceConfig = typeof WorkJiraSourceConfig.Type;
 export const WorkSentrySourceConfig = Schema.Struct({
@@ -294,6 +308,10 @@ export const workSourceItemTemplate = (config: WorkSourceConfig): string | undef
   config.itemTemplate.trim().length > 0
     ? config.itemTemplate
     : undefined;
+
+/** The workflow status ids a source shows as board columns; null shows them all. */
+export const workSourceBoardColumns = (config: WorkSourceConfig): ReadonlyArray<string> | null =>
+  config.kind === "markdown" || config.kind === "jira" ? (config.boardColumns ?? null) : null;
 
 /** Whether a source is set to close its items on merge. Off unless saved on; never for SonarQube. */
 export const workSourceClosesOnMerge = (config: WorkSourceConfig): boolean =>
@@ -384,6 +402,17 @@ export type WorkListStatus = typeof WorkListStatus.Type;
 
 export const WorkPriority = Schema.Literals(["high", "medium", "low"]);
 export type WorkPriority = typeof WorkPriority.Type;
+
+/** A tracker's own priority, such as Jira's Blocker, by the id it writes and the name it shows. */
+export const WorkNativePriority = Schema.Struct({ id: Schema.String, name: Schema.String });
+export type WorkNativePriority = typeof WorkNativePriority.Type;
+
+/** One priority of a source's scheme, with the Work level it sorts and filters as. */
+export const WorkPriorityOption = Schema.Struct({
+  ...WorkNativePriority.fields,
+  level: WorkPriority,
+});
+export type WorkPriorityOption = typeof WorkPriorityOption.Type;
 
 /**
  * A person as the source names them: a GitHub login, a Jira account id, a Sentry `user:<id>`, free
@@ -530,6 +559,17 @@ export type WorkSourceVersionsInput = typeof WorkSourceVersionsInput.Type;
 export const WorkSourceVersions = Schema.Struct({ versions: ForwardCompatibleArray(WorkVersion) });
 export type WorkSourceVersions = typeof WorkSourceVersions.Type;
 
+export const WorkSourceTypesInput = Schema.Struct({ sourceId: WorkSourceId });
+export type WorkSourceTypesInput = typeof WorkSourceTypesInput.Type;
+
+/** The issue type names an item can be created as in the source without a parent. */
+export const WorkSourceTypes = Schema.Struct({
+  types: Schema.Array(Schema.String).check(Schema.isMaxLength(100)),
+  /** The type a create that names none is posted as; absent where the source cannot say. */
+  defaultType: Schema.optionalKey(Schema.String),
+});
+export type WorkSourceTypes = typeof WorkSourceTypes.Type;
+
 export const WorkVersionCreateInput = Schema.Struct({
   sourceId: WorkSourceId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
@@ -575,7 +615,14 @@ export const WorkWorkflowStatus = Schema.Struct({
 export type WorkWorkflowStatus = typeof WorkWorkflowStatus.Type;
 
 /** Every status a source's items can be in, in the order its board shows them. */
-export const WorkSourceWorkflow = Schema.Struct({ statuses: Schema.Array(WorkWorkflowStatus) });
+export const WorkSourceWorkflow = Schema.Struct({
+  statuses: Schema.Array(WorkWorkflowStatus),
+  /**
+   * The tracker's own priorities, highest first, where the source has a scheme. Absent from older
+   * servers and from sources that use Work's own levels.
+   */
+  priorities: Schema.optionalKey(ForwardCompatibleArray(WorkPriorityOption)),
+});
 export type WorkSourceWorkflow = typeof WorkSourceWorkflow.Type;
 
 /** What Sentry counts for an issue. The item's `updatedAt` is when it was last seen. */
@@ -622,6 +669,8 @@ export const WorkItemSummary = Schema.Struct({
   nativeType: Schema.optionalKey(Schema.Struct({ id: Schema.String, name: Schema.String })),
   blocked: Schema.Boolean,
   priority: ForwardCompatibleNullable(WorkPriority),
+  /** The tracker's own priority, such as Jira's Normal; `priority` is the level it reads as. */
+  nativePriority: Schema.optionalKey(WorkNativePriority),
   labels: Schema.Array(Schema.String).check(Schema.isMaxLength(32)),
   /** The versions the item is to be fixed in, by name; only where its source has versions. */
   fixVersions: Schema.optionalKey(
@@ -644,6 +693,13 @@ export const WorkItemSummary = Schema.Struct({
   sentry: ForwardCompatibleOptional(WorkSentryFacts),
   /** Absent from older servers, and when nothing waits. */
   held: ForwardCompatibleOptional(WorkHeldResult),
+  /** A thread or delivery was linked to the item, settled ones too. Absent from older servers. */
+  worked: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Assigned to someone other than the account its source signs in as, where the source knows that
+   * account. Absent from older servers and from sources with no signed-in person.
+   */
+  assignedToOther: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkItemSummary = typeof WorkItemSummary.Type;
 
@@ -656,6 +712,8 @@ export const WorkOpenItem = Schema.Struct({
   status: WorkStatus,
   labels: WorkItemSummary.fields.labels,
   held: WorkItemSummary.fields.held,
+  worked: WorkItemSummary.fields.worked,
+  assignedToOther: WorkItemSummary.fields.assignedToOther,
 });
 export type WorkOpenItem = typeof WorkOpenItem.Type;
 
@@ -703,19 +761,27 @@ export const WorkTimeLog = Schema.Struct({
   seconds: NonNegativeInt,
   startedAt: IsoDateTime,
   note: Schema.String.check(Schema.isMaxLength(16_000)),
-  /** The source's signed-in account wrote it, so it may delete it. */
+  /** The source's signed-in account wrote it, so it may edit or delete it. */
   mine: Schema.Boolean,
 });
 export type WorkTimeLog = typeof WorkTimeLog.Type;
 
-/** An item's time where its source tracks time; each total is null while it has none. */
-export const WorkTimeTracking = Schema.Struct({
+const WorkTimeTotalsFields = {
   originalEstimate: Schema.NullOr(Schema.String),
   originalEstimateSeconds: Schema.NullOr(NonNegativeInt),
   timeSpent: Schema.NullOr(Schema.String),
   timeSpentSeconds: Schema.NullOr(NonNegativeInt),
   remaining: Schema.NullOr(Schema.String),
   remainingSeconds: Schema.NullOr(NonNegativeInt),
+};
+
+/** An item's three time totals; each is null while it has none. */
+export const WorkTimeTotals = Schema.Struct(WorkTimeTotalsFields);
+export type WorkTimeTotals = typeof WorkTimeTotals.Type;
+
+/** An item's time where its source tracks time; each total is null while it has none. */
+export const WorkTimeTracking = Schema.Struct({
+  ...WorkTimeTotalsFields,
   /** The latest, newest first, at most `WORK_TIME_LOGS_MAX`. */
   logs: ForwardCompatibleArray(WorkTimeLog),
   logsTruncated: Schema.Boolean,
@@ -730,6 +796,8 @@ export const WorkTransition = Schema.Struct({
   toName: Schema.String,
   /** Needs fields beyond a resolution; listed but refused in this build. */
   requiresFields: Schema.Boolean,
+  /** The only field it needs is a comment, which a status write can carry. */
+  needsComment: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkTransition = typeof WorkTransition.Type;
 
@@ -819,6 +887,18 @@ export const workItemScopeChanged = (
   link.snapshot.scopeFingerprint !== undefined &&
   item.scopeFingerprint !== undefined &&
   link.snapshot.scopeFingerprint !== item.scopeFingerprint;
+
+/**
+ * Whether the requirements changed since the thread was started from the item, as every surface
+ * and agent reads it: a settled thread will never act on an edit, so its link never claims one.
+ */
+export const changedSinceLink = (
+  link: {
+    readonly settledAt?: string | undefined;
+    readonly snapshot: { readonly scopeFingerprint?: string | undefined };
+  },
+  item: { readonly scopeFingerprint?: string | undefined },
+): boolean => link.settledAt === undefined && workItemScopeChanged(link, item);
 
 export const WorkItemChild = Schema.Struct({
   itemId: WorkItemId,
@@ -936,7 +1016,18 @@ export const WorkPeopleQuery = Schema.Struct({
 });
 export type WorkPeopleQuery = typeof WorkPeopleQuery.Type;
 
-export const WorkPeopleResult = Schema.Struct({ people: Schema.Array(WorkPerson) });
+/**
+ * A person a search offers, with what tells namesakes apart where the source gives it: `detail` is
+ * an email or account name, `avatarUrl` their picture.
+ */
+export const WorkPersonOption = Schema.Struct({
+  ...WorkPerson.fields,
+  detail: Schema.optionalKey(Schema.String),
+  avatarUrl: Schema.optionalKey(Schema.String),
+});
+export type WorkPersonOption = typeof WorkPersonOption.Type;
+
+export const WorkPeopleResult = Schema.Struct({ people: Schema.Array(WorkPersonOption) });
 export type WorkPeopleResult = typeof WorkPeopleResult.Type;
 
 /** Stable key a client resends on retry of a non-idempotent write (create, comment). */
@@ -947,8 +1038,13 @@ export const WorkItemCreateInput = Schema.Struct({
   title: WorkItemTitle,
   body: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(65_536))),
   priority: Schema.optionalKey(WorkPriority),
+  /** A priority of the source's scheme by its id; refused where the source has none. */
+  nativePriority: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, 255))),
   labels: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(32))),
-  assignee: Schema.optionalKey(Schema.String),
+  /** A person by the id the source names them by, or null to leave the item unassigned. */
+  assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** Assigns the account the source signs in as; refused beside `assignee`. */
+  assignToMe: Schema.optionalKey(Schema.Literal(true)),
   parent: Schema.optionalKey(WorkItemId),
   /** The tracker's issue type by name; a source without types refuses it. */
   type: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),
@@ -974,6 +1070,10 @@ export const WorkItemPatch = Schema.Struct({
   title: Schema.optionalKey(WorkItemTitle),
   body: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(65_536))),
   priority: Schema.optionalKey(Schema.NullOr(WorkPriority)),
+  /** A priority of the source's scheme by its id, or null for none; refused beside `priority`. */
+  nativePriority: Schema.optionalKey(
+    Schema.NullOr(Schema.String.check(Schema.isBetweenLength(1, 255))),
+  ),
   labels: Schema.optionalKey(WorkLabelsPatch),
   assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
   parent: Schema.optionalKey(Schema.NullOr(WorkItemId)),
@@ -991,6 +1091,8 @@ export const WorkSetStatusInput = Schema.Struct({
   expectedRevision: Schema.optionalKey(Schema.String),
   /** Why, where the source asks: SonarQube records it on the issues it accepts. */
   reason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000))),
+  /** A comment the transition carries, for a workflow that asks for one; Jira only. */
+  comment: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, 16_000))),
   /** Names the waiting result this change releases, so its Undo can name it back. */
   releaseId: Schema.optionalKey(WorkClientRequestId),
   /** This change is an Undo: it holds the item again on the result that release let go. */
@@ -1082,10 +1184,21 @@ export const WorkDeleteTimeLogInput = Schema.Struct({
 });
 export type WorkDeleteTimeLogInput = typeof WorkDeleteTimeLogInput.Type;
 
-/** A null estimate clears it. */
+/** Replaces one log's time, start and note; an undo sends the log's previous values. */
+export const WorkUpdateTimeLogInput = Schema.Struct({
+  ref: WorkItemRef,
+  logId: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  duration: WorkDuration,
+  startedAt: IsoDateTime,
+  note: Schema.String.check(Schema.isMaxLength(16_000)),
+});
+export type WorkUpdateTimeLogInput = typeof WorkUpdateTimeLogInput.Type;
+
+/** A null estimate clears it. A given `remaining` sets the remaining estimate too, null clears it. */
 export const WorkSetEstimateInput = Schema.Struct({
   ref: WorkItemRef,
   estimate: Schema.NullOr(WorkDuration),
+  remaining: Schema.optionalKey(Schema.NullOr(WorkDuration)),
 });
 export type WorkSetEstimateInput = typeof WorkSetEstimateInput.Type;
 

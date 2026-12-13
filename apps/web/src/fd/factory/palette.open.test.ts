@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vite-plus/test";
+import { EnvironmentId, type ServerConfig } from "@t3tools/contracts";
+import { WORK_MANAGEMENT_CAPABILITY } from "@t3tools/contracts/fd/work-management";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { factoryOpenPaletteAction } from "./palette";
 
@@ -19,5 +21,38 @@ describe("factoryOpenPaletteAction", () => {
     expect(actions[0]!.shortcutCommand).toBe("factory.open");
     await actions[0]!.run();
     expect(opened).toBe(1);
+  });
+});
+
+describe("Open Factory beside Open Work", () => {
+  it("is named like Open Work in the palette and in keybindings", async () => {
+    vi.doMock("../work-management/LinkWorkItemDialog", () => ({
+      openLinkWorkItemDialog: () => undefined,
+    }));
+    const { workPaletteActions } = await import("../work-management");
+    const { commandLabel } = await import("../../components/settings/KeybindingsSettings.logic");
+    const [factory] = factoryOpenPaletteAction({ supported: true, open: async () => {} });
+    const [work] = workPaletteActions({
+      environments: [
+        {
+          environmentId: EnvironmentId.make("env-a"),
+          serverConfig: {
+            environment: { capabilities: { workManagement: WORK_MANAGEMENT_CAPABILITY } },
+          } as unknown as Pick<ServerConfig, "environment">,
+        },
+      ],
+      activeThread: null,
+      openWork: async () => {},
+      newWorkItem: async () => {},
+    });
+    expect([work!.title, factory!.title]).toEqual(["Open Work", "Open Factory"]);
+    expect([work!.shortcutCommand, factory!.shortcutCommand]).toEqual([
+      "work.open",
+      "factory.open",
+    ]);
+    expect([commandLabel("work.open"), commandLabel("factory.open")]).toEqual([
+      "Work: Open",
+      "Factory: Open",
+    ]);
   });
 });

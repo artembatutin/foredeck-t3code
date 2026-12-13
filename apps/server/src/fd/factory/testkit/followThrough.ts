@@ -53,10 +53,18 @@ export const closedComment = (url: string) =>
 // Work's own errors are private to Work; these carry the same tags.
 class FakeWorkUnavailable extends Schema.TaggedError<FakeWorkUnavailable>()("WorkUnavailable", {
   detail: Schema.String,
-}) {}
+}) {
+  override get message() {
+    return this.detail;
+  }
+}
 class FakeWorkUnsupported extends Schema.TaggedError<FakeWorkUnsupported>()("WorkUnsupported", {
   detail: Schema.String,
-}) {}
+}) {
+  override get message() {
+    return this.detail;
+  }
+}
 
 /**
  * Work recording each status it is asked to set, refusing those `fault.fails` picks, and, as
@@ -336,13 +344,14 @@ let wakes = 0;
 
 /**
  * What a watch's wake reports, as core's watch reactor sends it: checks that failed, new comments,
- * every check passing, no check reported on a host that always reports them, the watch ending
+ * new comments only bots left, every check passing, no check reported on a host that always reports them, the watch ending
  * because the pull request could not be read, or ending after too many comment-only updates (that
  * last wake carries its comments).
  */
 export type WakeReport =
   | "checks-failed"
   | "remarks"
+  | "bot-remarks"
   | "checks-passed"
   | "no-checks"
   | "unreadable"
@@ -373,6 +382,11 @@ export const wakeThread = (
         watch: { ...watch, remarkIds: [...watch.remarkIds, `remark-${wakes}`], wakes: 1 },
         outcome: "updated",
         summary: `${pr}: new comments`,
+      },
+      "bot-remarks": {
+        watch: { ...watch, remarkIds: [...watch.remarkIds, `remark-${wakes}`], wakes: 1 },
+        outcome: "updated",
+        summary: `${pr}: new bot comments`,
       },
       "checks-passed": {
         watch: { ...watch, passed: true, passedChecks: ["ci"] },
@@ -575,6 +589,22 @@ export const unsettleThread = (threadId: ThreadId) =>
       commandId: commandId("unsettle"),
       threadId,
       reason: "user",
+    }),
+  ).pipe(Effect.asVoid, Effect.orDie);
+
+/** Archives the thread as its owner does. */
+export const archiveThread = (threadId: ThreadId) =>
+  Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
+    orchestrator.dispatch({ type: "thread.archive", commandId: commandId("archive"), threadId }),
+  ).pipe(Effect.asVoid, Effect.orDie);
+
+/** Brings the thread back from the archive as its owner does. */
+export const unarchiveThread = (threadId: ThreadId) =>
+  Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
+    orchestrator.dispatch({
+      type: "thread.unarchive",
+      commandId: commandId("unarchive"),
+      threadId,
     }),
   ).pipe(Effect.asVoid, Effect.orDie);
 

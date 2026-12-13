@@ -32,6 +32,7 @@ import {
   workWriteOutcome,
   workCommentActions,
   workCommentDisplayText,
+  workCommentRuns,
   workCommentsShown,
   workItemKeyLabel,
   workReplyQuote,
@@ -461,7 +462,7 @@ function LoadedItem({
   const confirmStatus = (status: WorkNativeStatus) => {
     if (status !== "cancelled") return void changeStatus({ status });
     Alert.alert(gt`Cancel ${{ key: item.key }}?`, gt`It stays in the source as cancelled.`, [
-      { text: gt`Keep item`, style: "cancel" },
+      { text: gt`Keep it`, style: "cancel" },
       {
         text: gt`Cancel item`,
         style: "destructive",
@@ -475,7 +476,7 @@ function LoadedItem({
       gt`Unlink “${{ title }}”?`,
       gt`The item and the thread both stay; only the link between them is removed.`,
       [
-        { text: gt`Keep link`, style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         {
           text: gt`Unlink`,
           style: "destructive",
@@ -558,7 +559,8 @@ function LoadedItem({
             state: status === item.status ? ("on" as const) : ("off" as const),
           }));
   const priority = PRIORITIES.find((entry) => entry.value === (item.priority ?? "none"));
-  const priorityLabel = priority ? m(priority.label) : gt`No priority`;
+  const priorityLabel =
+    item.nativePriority?.name ?? (priority ? m(priority.label) : gt`No priority`);
   const url = item.url;
   const fixVersionsText =
     (item.fixVersions ?? []).length === 0
@@ -635,9 +637,9 @@ function LoadedItem({
       gt`Delete this comment?`,
       gt`It is deleted in ${{ source: m(SOURCE_NAMES[item.kind]) }} too. This cannot be undone.`,
       [
-        { text: gt`Keep it`, style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         {
-          text: gt({ context: "verb, deletes the comment" })`Delete`,
+          text: gt`Delete comment`,
           style: "destructive",
           onPress: async () => {
             const outcome = report(
@@ -700,6 +702,49 @@ function LoadedItem({
     }
     if (action === "edit-source" && url) void tryOpenExternalUrl(url, "markdown-link");
     if (action === "delete") confirmDeleteComment(comment);
+  };
+  const commentAge = (comment: WorkComment) =>
+    gt`${{ time: relativeTime(comment.createdAt, undefined, m) }} ago`;
+  const renderComment = (comment: WorkComment) => {
+    const actions = commentMenu(comment);
+    const author = authorOf(comment);
+    return (
+      <View key={comment.id} className="gap-1 px-4 py-3">
+        <View className="flex-row items-center gap-2">
+          <Text className="min-w-0 flex-1 text-xs font-t3-medium text-foreground-muted">
+            {author}
+            <Text className="font-sans text-foreground-tertiary">
+              {" · "}
+              {commentAge(comment)}
+              {comment.edited === true
+                ? ` · ${gt({ context: "a comment changed after it was posted" })`edited`}`
+                : null}
+            </Text>
+          </Text>
+          {actions.length > 0 ? (
+            <Menu
+              title={gt`Actions for ${{ author }}'s comment`}
+              actions={actions}
+              onPressAction={({ nativeEvent }) => onCommentAction(comment, nativeEvent.event)}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Actions for ${{ author }}'s comment`}
+                hitSlop={10}
+                className="active:opacity-60"
+              >
+                <SymbolView name="ellipsis" size={16} tintColorClassName="accent-icon-muted" />
+              </Pressable>
+            </Menu>
+          ) : null}
+        </View>
+        <SelectableMarkdownText
+          markdown={workCommentDisplayText(comment.body)}
+          textStyle={markdownStyles.nativeTextStyle}
+          onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
+        />
+      </View>
+    );
   };
 
   const settledSummary = (roles: string, ended: WorkDeliveryEnd | null) => {
@@ -1197,51 +1242,18 @@ function LoadedItem({
                   </Text>
                 </View>
               ) : null}
-              {comments.map((comment) => {
-                const actions = commentMenu(comment);
-                const author = authorOf(comment);
+              {workCommentRuns(comments).map((run) => {
+                const [first] = run;
+                const last = run.at(-1);
+                if (!first || !last) return null;
+                if (run.length === 1) return renderComment(first);
                 return (
-                  <View key={comment.id} className="gap-1 px-4 py-3">
-                    <View className="flex-row items-center gap-2">
-                      <Text className="min-w-0 flex-1 text-xs font-t3-medium text-foreground-muted">
-                        {author}
-                        <Text className="font-sans text-foreground-tertiary">
-                          {" · "}
-                          {gt`${{ time: relativeTime(comment.createdAt, undefined, m) }} ago`}
-                          {comment.edited === true
-                            ? ` · ${gt({ context: "a comment changed after it was posted" })`edited`}`
-                            : null}
-                        </Text>
-                      </Text>
-                      {actions.length > 0 ? (
-                        <Menu
-                          title={gt`Actions for ${{ author }}'s comment`}
-                          actions={actions}
-                          onPressAction={({ nativeEvent }) =>
-                            onCommentAction(comment, nativeEvent.event)
-                          }
-                        >
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={gt`Actions for ${{ author }}'s comment`}
-                            hitSlop={10}
-                            className="active:opacity-60"
-                          >
-                            <SymbolView
-                              name="ellipsis"
-                              size={16}
-                              tintColorClassName="accent-icon-muted"
-                            />
-                          </Pressable>
-                        </Menu>
-                      ) : null}
-                    </View>
-                    <SelectableMarkdownText
-                      markdown={workCommentDisplayText(comment.body)}
-                      textStyle={markdownStyles.nativeTextStyle}
-                      onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
-                    />
-                  </View>
+                  <WorkCommentFold
+                    key={first.id}
+                    summary={`${workCommentDisplayText(last.body)} · ${commentAge(last)}`}
+                  >
+                    {run.map(renderComment)}
+                  </WorkCommentFold>
                 );
               })}
               {canComment ? (
@@ -1255,6 +1267,38 @@ function LoadedItem({
           </ListSection>
         </ScrollView>
       </ScreenContent>
+    </View>
+  );
+}
+
+/** One delivery's consecutive Factory comments as one line, its latest, that opens to them all. */
+function WorkCommentFold({
+  summary,
+  children,
+}: {
+  readonly summary: string;
+  readonly children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={summary}
+        accessibilityState={{ expanded: open }}
+        className="min-h-11 flex-row items-center gap-2 px-4 py-3 active:opacity-70"
+        onPress={() => setOpen(!open)}
+      >
+        <SymbolView
+          name={open ? "chevron.down" : "chevron.right"}
+          size={14}
+          tintColorClassName="accent-chevron"
+        />
+        <Text className="min-w-0 flex-1 text-sm text-foreground-muted" numberOfLines={1}>
+          {summary}
+        </Text>
+      </Pressable>
+      {open ? children : null}
     </View>
   );
 }

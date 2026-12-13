@@ -8,9 +8,11 @@ import {
   acceptedReview,
   answeredReview,
   blocked,
+  blockedOnConflict,
   currentReviewPass,
   deliveryPipeline,
   FIX_COMMIT_TURNS,
+  FOLLOW_THROUGH_ROUNDS,
   followedThread,
   followUpReviewerThread,
   isTerminal,
@@ -51,6 +53,9 @@ import { stageHandler } from "./stages/registry.ts";
  * blocks.
  */
 const SUBMISSION_RETRIES = 1;
+
+/** Reviews that may refuse an author's report that the item is already done before it blocks. */
+const DONE_REFUSALS = 1;
 
 /** A step that issues no effect; `issue` makes the steps that do. */
 const step = (delivery: FactoryDeliveryState): FactoryAdvance => ({ delivery, effects: [] });
@@ -184,7 +189,9 @@ const repair = (
     );
   }
   const round = spent + 1;
-  return enter(recorded, "repair", (current) =>
+  // The repair turn is a new answer: a report that the item was already done no longer stands.
+  const { doneClaim: _, ...repairing } = recorded;
+  return enter(repairing, "repair", (current) =>
     issue(
       {
         ...current,
@@ -227,10 +234,9 @@ const refunded = (delivery: FactoryDeliveryState, effect: FactoryEffect): Factor
 };
 
 /**
- * A resumed delivery's fresh retry allowance (owner decision): repair rounds, fix-commit turns and
- * fingerprints start over; limits stay. A reviewed delivery keeps the counts its owner approved and
- * forgets only fingerprints: more rounds take a new review (`reviewed.amended`). Receipts, reviews
- * and approvals stay; none is taken for the commit the resume finds.
+ * A resumed delivery's fresh retry allowance (owner decision): repair rounds, fix-commit turns,
+ * fingerprints and follow-through rounds start over; limits stay. A reviewed delivery keeps the
+ * repair counts its owner approved: more take a new review (`reviewed.amended`).
  */
 const resumed = (delivery: FactoryDeliveryState): FactoryDeliveryState => ({
   ...delivery,
@@ -241,10 +247,11 @@ const resumed = (delivery: FactoryDeliveryState): FactoryDeliveryState => ({
     ? { fixCommitTurns: 0, rounds: { fix: 0, review: 0 } }
     : {}),
   fingerprints: [],
+  ...(delivery.doneRefusals === undefined ? {} : { doneRefusals: 0 }),
   // The owner's resume is the decision to watch the pull request again (see `pr.opened`).
   ...(delivery.followThrough === undefined
     ? {}
-    : { followThrough: { ...delivery.followThrough, watchEnded: false } }),
+    : { followThrough: { ...delivery.followThrough, watchEnded: false, rounds: 0 } }),
 });
 
 type FactoryResumedWorktree = NonNullable<FactoryResumeCheck["worktree"]>;
@@ -445,24 +452,50 @@ const continueChildren = (delivery: FactoryDeliveryState): FactoryAdvance => {
   );
 };
 
+/** Whether the wake carries a comment a person left (see `FactoryFollowThrough.fromPeople`). */
+const isFromPerson = (delivery: FactoryDeliveryState, runId: RunId) =>
+  delivery.followThrough?.fromPeople?.includes(runId) === true;
+
+/** The delivery with the wake refused by the follow-through limit (see `refused`). */
+const refusing = (delivery: FactoryDeliveryState, runId: RunId): FactoryDeliveryState => {
+  const { followThrough } = delivery;
+  return followThrough === undefined
+    ? delivery
+    : {
+        ...delivery,
+        followThrough: { ...followThrough, refused: [...(followThrough.refused ?? []), runId] },
+      };
+};
+
 /**
- * A follow-through round answering the wake's run on the thread the pull request is linked to (see
- * `followedThread`): the delivery runs again and awaits that run. The answer to a wake is no
- * fix-review reply, so the round's review starts on a fresh reviewer thread, a parent's integrate
- * reviewer as always.
+ * A follow-through round awaiting the wake's run on the followed thread; its review starts on a
+ * fresh reviewer thread, as a wake is no fix-review reply. Past the limit, feedback from checks or
+ * bots blocks the delivery instead and its run is stopped; a person's comment always starts one.
  */
 const adoptWake = (delivery: FactoryDeliveryState, runId: RunId): FactoryAdvance => {
   const threadId = followedThread(delivery);
-  return threadId === undefined
-    ? unchanged(delivery)
-    : step({
-        ...delivery,
-        // A stop the owner asked for still stops at the round's next boundary.
-        status: delivery.status === "stopping" ? "stopping" : "running",
-        stage: standardStages.follow_through.name,
-        awaiting: { type: "run", threadId, runId },
-        reviewResponse: null,
-      });
+  if (threadId === undefined) return unchanged(delivery);
+  const rounds = delivery.followThrough?.rounds ?? 0;
+  const limit = delivery.limits.maxFollowThroughRounds ?? FOLLOW_THROUGH_ROUNDS;
+  if (rounds >= limit && !isFromPerson(delivery, runId)) {
+    return blocked(refusing(delivery, runId), {
+      reason: "follow_through_exhausted",
+      rounds,
+      report: delivery.followThrough?.latestReport ?? null,
+    });
+  }
+  return step({
+    ...delivery,
+    // A stop the owner asked for still stops at the round's next boundary.
+    status: delivery.status === "stopping" ? "stopping" : "running",
+    block: null,
+    stage: standardStages.follow_through.name,
+    awaiting: { type: "run", threadId, runId },
+    reviewResponse: null,
+    ...(delivery.followThrough === undefined
+      ? {}
+      : { followThrough: { ...delivery.followThrough, rounds: rounds + 1 } }),
+  });
 };
 
 /**
@@ -505,6 +538,17 @@ const published = (
       ? {}
       : {
           followThrough: {
+            // Rounds and what the limit judged outlast a republish; the held watch is this stage's.
+            ...(previous === undefined
+              ? {}
+              : {
+                  ...(previous.rounds === undefined ? {} : { rounds: previous.rounds }),
+                  ...(previous.fromPeople === undefined ? {} : { fromPeople: previous.fromPeople }),
+                  ...(previous.latestReport === undefined
+                    ? {}
+                    : { latestReport: previous.latestReport }),
+                  ...(previous.refused === undefined ? {} : { refused: previous.refused }),
+                }),
             watchedAfter: previous?.watchedAfter ?? watch.firstAt,
             armedAt: watch.at,
             watchStartedAt: watch.held,
@@ -516,6 +560,37 @@ const published = (
           },
         }),
   };
+};
+
+/**
+ * A conflict round, counted as a follow-through round: a turn on the thread the pull request is
+ * linked to that brings its base into the branch and resolves the conflicts, after which the
+ * branch is settled, verified, reviewed and recorded, and the PR stage pushes it and merges again.
+ * With the rounds spent, or no thread to send it to, the delivery blocks naming the conflicts.
+ */
+const conflictRound = (
+  delivery: FactoryDeliveryState,
+  files: ReadonlyArray<string>,
+): FactoryAdvance => {
+  const threadId = followedThread(delivery);
+  const { followThrough } = delivery;
+  const rounds = followThrough?.rounds ?? 0;
+  const limit = delivery.limits.maxFollowThroughRounds ?? FOLLOW_THROUGH_ROUNDS;
+  if (threadId === undefined || followThrough === undefined || rounds >= limit) {
+    return blocked(delivery, { reason: "merge_conflict", files });
+  }
+  return issue(
+    {
+      ...delivery,
+      status: "running",
+      block: null,
+      checkpoint: null,
+      stage: standardStages.follow_through.name,
+      reviewResponse: null,
+      followThrough: { ...followThrough, rounds: rounds + 1 },
+    },
+    { type: "send_conflict_turn", threadId },
+  );
 };
 
 /** The oldest pending wake adopted as a round; undefined when none is pending. */
@@ -604,9 +679,19 @@ const concludePlan = (delivery: FactoryDeliveryState, plan: FactoryAcceptedPlan)
 const concludeReview = (delivery: FactoryDeliveryState, review: FactoryAcceptedReview) => {
   if (!review.summary.blocking) {
     const nextPass = (delivery.reviewPass ?? 0) + 1;
-    return delivery.stage === standardStages.review.name && nextPass < reviewPasses(delivery).length
-      ? enter(delivery, "review", (current) => beginPass(current, nextPass))
-      : enter(delivery, "record", (current) => begin(current, standardStages.record));
+    if (delivery.stage === standardStages.review.name && nextPass < reviewPasses(delivery).length) {
+      return enter(delivery, "review", (current) => beginPass(current, nextPass));
+    }
+    // The item was already done: nothing to publish, so the delivery closes out as a merge would,
+    // with its item set done.
+    return delivery.doneClaim === undefined
+      ? enter(delivery, "record", (current) => begin(current, standardStages.record))
+      : enter(delivery, "record", (current) =>
+          issue(
+            { ...current, stage: standardStages.record.name, closeItemOnMerge: true },
+            { type: "close_out" },
+          ),
+        );
   }
   // The fingerprint names only the tree, and passes judge one tree: a repeat is one reviewer's.
   const by = review.summary.reviewer?.id;
@@ -614,13 +699,23 @@ const concludeReview = (delivery: FactoryDeliveryState, review: FactoryAcceptedR
     review.fingerprint === undefined || by === undefined
       ? review.fingerprint
       : `${review.fingerprint}:${by}`;
-  return delivery.stage === standardStages.integrate.name
-    ? blocked(delivery, { reason: "review_changes_required", summary: review.summary })
-    : repair(delivery, {
-        stage: "review",
-        fingerprint,
-        exhausted: { reason: "review_changes_required", summary: review.summary },
-      });
+  if (delivery.stage === standardStages.integrate.name) {
+    return blocked(delivery, { reason: "review_changes_required", summary: review.summary });
+  }
+  // A refused report goes back to the author as a round, once; the same report on the same
+  // tree would only be refused again.
+  const doneRefusals = (delivery.doneRefusals ?? 0) + 1;
+  if (delivery.doneClaim !== undefined && doneRefusals > DONE_REFUSALS) {
+    return blocked(
+      { ...delivery, doneRefusals },
+      { reason: "done_refused", summary: review.summary },
+    );
+  }
+  return repair(delivery.doneClaim === undefined ? delivery : { ...delivery, doneRefusals }, {
+    stage: "review",
+    fingerprint,
+    exhausted: { reason: "review_changes_required", summary: review.summary },
+  });
 };
 
 /** Whether the delivery is in a review round: a task's review, or a parent's integrate review. */
@@ -770,7 +865,16 @@ const keepAdmissionWait = (next: FactoryAdvance): FactoryAdvance => {
  * are in docs/internals/factory.md.
  */
 export const advance = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvance =>
-  keepAdmissionWait(fold(delivery, event));
+  keepLimitWait(keepAdmissionWait(fold(delivery, event)));
+
+/** Drops a usage-limit wait once the delivery awaits anything but the run that hit the limit. */
+const keepLimitWait = (next: FactoryAdvance): FactoryAdvance => {
+  const { limitWait, ...rest } = next.delivery;
+  const { awaiting } = next.delivery;
+  return limitWait === undefined || (awaiting?.type === "run" && awaiting.runId === limitWait.runId)
+    ? next
+    : { ...next, delivery: rest };
+};
 
 /** `advance`'s step, before `keepAdmissionWait`. */
 const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvance => {
@@ -805,7 +909,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       return step({
         ...delivery,
         supersededReceipts: [...supersededReceipts, reviewedExecution.receiptId],
-        limits: { maxFixRounds, maxReviewRounds },
+        limits: { ...delivery.limits, maxFixRounds, maxReviewRounds },
         reviewedExecution: {
           ...reviewedExecution,
           receiptId: event.receiptId,
@@ -827,11 +931,42 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       return step({
         ...delivery,
         supersededReceipts: [...supersededReceipts, reviewedExecution.receiptId],
-        limits: { maxFixRounds, maxReviewRounds },
+        limits: { ...delivery.limits, maxFixRounds, maxReviewRounds },
         runtimeModeCeiling: event.execution.runtimeCeiling,
         reviewedExecution: event.execution,
         ...(event.owesResume ? { reviewResumeOwed: event.execution.receiptId } : {}),
       });
+    }
+    case "run.limited": {
+      const limitWait = { ...event.limit, runId: event.runId };
+      const { block, awaiting } = delivery;
+      // Blocked on this very failure before Factory knew it for a limit: it waits for the reset.
+      if (
+        delivery.status === "blocked" &&
+        block?.reason === "run_ended" &&
+        block.runStatus === "failed" &&
+        block.threadId === event.threadId &&
+        block.runId === event.runId
+      ) {
+        return step({
+          ...delivery,
+          status: "running",
+          block: null,
+          awaiting: { type: "run", threadId: event.threadId, runId: event.runId },
+          limitWait,
+        });
+      }
+      if (
+        !runsStages(delivery) ||
+        awaiting?.type !== "run" ||
+        awaiting.threadId !== event.threadId ||
+        awaiting.runId !== event.runId ||
+        (delivery.limitWait?.runId === event.runId &&
+          delivery.limitWait.resetAt === event.limit.resetAt)
+      ) {
+        return unchanged(delivery);
+      }
+      return step({ ...delivery, limitWait });
     }
     case "reviewed.refused":
       return delivery.status === "pr_open" && delivery.awaiting === null
@@ -871,6 +1006,15 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       // The pull request merged and nothing else is left to judge: the close-out runs again.
       if (closeOutFailed(resuming)) {
         return issue({ ...resumed(resuming), status: "pr_open" }, { type: "close_out" });
+      }
+      // Merging again would meet the same refusal: the round resolves the conflicts first.
+      if (blockedOnConflict(resuming)) {
+        const thread = followedThread(resuming);
+        if (thread !== undefined && event.check.deletedThreads.includes(thread)) {
+          return blocked(resuming, { reason: "thread_deleted", threadId: thread });
+        }
+        const files = resuming.block?.reason === "merge_conflict" ? resuming.block.files : [];
+        return conflictRound(resumed(resuming), files);
       }
       if (resuming.kind !== "parent") return resume(resuming, event.check);
       if (resuming.pullRequestThread !== undefined) {
@@ -916,6 +1060,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         ...delivery,
         ...(linked === undefined ? {} : { pullRequestThread: linked }),
         followThrough: {
+          ...followThrough,
           watchedAfter: followThrough?.watchedAfter ?? event.firstAt,
           armedAt: followThrough?.armedAt ?? event.firstAt,
           runs: followThrough?.runs ?? [],
@@ -965,6 +1110,22 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       const queued = { ...delivery, awaiting: null };
       return adoptPending(queued) ?? step(queued);
     }
+    case "pr.merge_conflicted":
+      return awaitedEffect(delivery, event.effectId, "merge_pr") === undefined
+        ? unchanged(delivery)
+        : conflictRound({ ...delivery, awaiting: null }, event.files);
+    case "pr.base_moved": {
+      if (awaitedEffect(delivery, event.effectId, "merge_pr") === undefined) {
+        return unchanged(delivery);
+      }
+      // Verified alone, the change could still break the base together with what landed on it
+      // since: a refresh round brings the base in and verifies it before the host is asked.
+      const refresh = { base: event.base, branch: event.branch };
+      return issue(
+        { ...delivery, status: "running", stage: "refresh", refresh },
+        { type: "refresh_base", ...refresh },
+      );
+    }
     case "pr.feedback": {
       // Only a wake of its own (see `ownsWake`), each run once: on the thread its pull request is
       // linked to, after its first watch command, and of its open pull request, or once cancelled
@@ -1003,13 +1164,33 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
           };
           return idle ? blocked(ended, { reason: "watch_ended" }) : step(ended);
         }
-        case "feedback":
+        case "feedback": {
+          const taken = {
+            ...delivery,
+            followThrough: {
+              ...owned,
+              ...(event.report === undefined ? {} : { latestReport: event.report }),
+              ...(event.fromPerson === true
+                ? { fromPeople: [...(owned.fromPeople ?? []), event.runId] }
+                : {}),
+            },
+          };
+          // Blocked at its limit, a person's comment starts a round, and other feedback none.
+          if (
+            delivery.status === "blocked" &&
+            delivery.block?.reason === "follow_through_exhausted"
+          ) {
+            return event.fromPerson === true
+              ? adoptWake(taken, event.runId)
+              : step(refusing(taken, event.runId));
+          }
           return idle
-            ? adoptWake({ ...delivery, followThrough: owned }, event.runId)
+            ? adoptWake(taken, event.runId)
             : step({
-                ...delivery,
-                followThrough: { ...owned, pending: [...owned.pending, event.runId] },
+                ...taken,
+                followThrough: { ...taken.followThrough, pending: [...owned.pending, event.runId] },
               });
+        }
       }
     }
     case "branch.settled":
@@ -1106,6 +1287,10 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       const answers = delivery.reviews.at(-1)?.round;
       return step({
         ...delivery,
+        // Its commits are judged from the base it merged, which holds others' commits.
+        ...(turn.type === "send_conflict_turn" && event.baseline !== undefined
+          ? { baseline: event.baseline }
+          : {}),
         // The reply to the findings is what the next review round checks.
         reviewResponse:
           turn.type === "send_repair_turn" && turn.kind === "fix-review"
@@ -1124,6 +1309,26 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return unchanged(delivery);
       }
       if (event.status !== "completed") {
+        // A reviewer writes no code, so a review run that ended without a review runs once more
+        // on a fresh thread for the same commit; it spends no follow-up and is no new round.
+        if (
+          (event.status === "failed" || event.status === "interrupted") &&
+          delivery.status === "running" &&
+          delivery.stage === standardStages.review.name &&
+          acceptedReview(delivery) === undefined &&
+          delivery.reviewRelaunched !== delivery.reviewRound
+        ) {
+          const pass = currentReviewPass(delivery);
+          return issue(
+            { ...delivery, reviewRelaunched: delivery.reviewRound },
+            {
+              type: "launch_thread",
+              role: "reviewer",
+              workspace: launchWorkspace(delivery),
+              ...(pass === null ? {} : { reviewer: pass.id }),
+            },
+          );
+        }
         return blocked(delivery, {
           reason: "run_ended",
           threadId: event.threadId,
@@ -1223,6 +1428,16 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       );
     }
 
+    case "base.refreshed": {
+      const refreshed = awaitedEffect(delivery, event.effectId, "refresh_base");
+      if (refreshed === undefined) return unchanged(delivery);
+      // Its own commits are judged from the base it merged, which holds others' commits.
+      return issue(
+        { ...delivery, baseline: refreshed.base },
+        { type: "run_command", stage: "refresh" },
+      );
+    }
+
     case "command.finished": {
       if (awaitedEffect(delivery, event.effectId, "run_command") === undefined) {
         return unchanged(delivery);
@@ -1232,6 +1447,22 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return blocked(delivery, { reason: "receipt_refused", refusals: outcome.refusals });
       }
       const recorded = { ...delivery, receipts: [...delivery.receipts, outcome.receipt] };
+      // The base merged into the approved commit: passing, it needs no new review, since the
+      // review passed the delivery's own change and the merge only brings the base in. Failing,
+      // it is a failed verify like any other, which a fix round answers before a review.
+      if (delivery.stage === "refresh") {
+        if (!receiptFailed(outcome.receipt)) {
+          return enter(recorded, "record", (current) => begin(current, standardStages.record));
+        }
+        const { refresh: _, ...failed } = recorded;
+        return delivery.kind === "parent"
+          ? blocked(failed, { reason: "verify_failed" })
+          : repair(failed, {
+              stage: "verify",
+              fingerprint: outcome.fingerprint,
+              exhausted: { reason: "verify_failed" },
+            });
+      }
       // A parent verifies only in integrate, its whole branch, which has no repair round (owner
       // decision): a failure blocks it, and a pass begins the integrate review.
       if (delivery.kind === "parent") {
@@ -1279,6 +1510,22 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       });
     }
 
+    case "done.reported":
+      // Only a single item's author run, before any pull request: a child's work is its parent's
+      // plan, and an open pull request already carries work.
+      return delivery.kind !== "single" ||
+        delivery.pullRequest !== null ||
+        (delivery.stage !== "author" && delivery.stage !== "repair") ||
+        delivery.threads.author !== event.threadId ||
+        awaiting?.type !== "run" ||
+        awaiting.threadId !== event.threadId ||
+        awaiting.runId !== event.runId
+        ? unchanged(delivery)
+        : step({
+            ...delivery,
+            doneClaim: { threadId: event.threadId, runId: event.runId, report: event.report },
+          });
+
     case "review.submitted": {
       // Only the round's reviewer run, while it runs, and only until one review is accepted.
       if (
@@ -1313,11 +1560,13 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       }
       const { outcome } = event;
       if (outcome.type === "approved") {
+        // A refresh round ends with its merge commit approved.
+        const { refresh: _, ...approved } = delivery;
         // A child ends here, stopping or not: no stage of its own is left, and its parent goes
         // on once it hears of the approval.
-        return delivery.kind === "child"
-          ? step({ ...delivery, status: "approved", awaiting: null })
-          : enter(delivery, "pr", (current) =>
+        return approved.kind === "child"
+          ? step({ ...approved, status: "approved", awaiting: null })
+          : enter(approved, "pr", (current) =>
               begin({ ...current, status: "approved" }, standardStages.pr),
             );
       }

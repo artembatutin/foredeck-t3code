@@ -137,6 +137,15 @@ describe("evaluateSettle", () => {
     expect(result).toMatchObject({ status: "unrepairable", problems: [{ rule: "ai_identity" }] });
   });
 
+  it("settles an untouched branch the author reported already done, and refuses commits beside the report", () => {
+    expect(evaluateSettle(facts({ commits: [] }), branch, true)).toEqual({ status: "settled" });
+    const committed = evaluateSettle(facts(), branch, true);
+    expect(committed.status).toBe("unrepairable");
+    expect(
+      committed.status === "settled" ? [] : committed.problems.map((problem) => problem.rule),
+    ).toEqual(["commit_after_done_report"]);
+  });
+
   it("keeps repairable problems listed beside an AI identity", () => {
     const input = facts({ clean: false, commits: [commit({ authorName: "Codex" })] });
     expect(evaluateSettle(input, branch).status).toBe("unrepairable");

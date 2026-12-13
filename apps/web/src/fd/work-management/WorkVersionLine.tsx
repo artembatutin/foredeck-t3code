@@ -10,7 +10,7 @@ import type {
   WorkVersion,
   WorkVersionUpdateInput,
 } from "@t3tools/contracts/fd/work-management";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useLocale, Var } from "gt-react";
 import { useId, useState } from "react";
 
 import {
@@ -23,6 +23,16 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
+import {
+  Combobox,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxPopup,
+  useComboboxFilter,
+} from "../../components/ui/combobox";
 import {
   Dialog,
   DialogClose,
@@ -37,10 +47,31 @@ import { Label } from "../../components/ui/label";
 import { Radio, RadioGroup } from "../../components/ui/radio-group";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { FdCard } from "../list-rows";
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
+import { useWorkToasts } from "./useWorkToasts";
+import { useHeldVersionCounts } from "./versionCounts";
 
-/** Leave a released version's open items where they are. */
-const LEAVE = "";
+/**
+ * Versions Work dated on release in this app session, so an unrelease offers to clear that date
+ * by default. Module state, since the line remounts whenever the filter changes.
+ */
+const datedOnRelease = new Set<string>();
+
+/** A release date such as 2026-12-11 as the locale writes a short day, such as "11 Dec". */
+const shortDay = (date: string, locale: string) => {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1).toLocaleDateString(locale, {
+    day: "numeric",
+    month: "short",
+  });
+};
+
+type Counts = { readonly total: number; readonly open: number };
+const withHeld = (read: Counts, held: Counts): Counts => {
+  const total = Math.max(0, read.total + held.total);
+  return { total, open: Math.min(total, Math.max(0, read.open + held.open)) };
+};
 
 /**
  * The line above a list narrowed to one fix version: its name, release date and how many of its
@@ -58,6 +89,8 @@ export function WorkVersionLine({
   onRenamed: (name: string) => void;
 }) {
   const gt = useGT();
+  const locale = useLocale();
+  const toasts = useWorkToasts();
   const supported = useWorkSupport().get(environmentId)?.features.has("versions.release") === true;
   const writable = useWorkWritable(environmentId, workCommands.updateVersion, "versions.release");
   const updateVersion = useAtomCommand(workCommands.updateVersion);
@@ -65,41 +98,107 @@ export function WorkVersionLine({
     workEnvironment.versions({ environmentId, input: { sourceId } }),
   ).data?.versions;
   const version = versions?.find((entry) => entry.name.toLowerCase() === name.trim().toLowerCase());
-  const progress = useEnvironmentQuery(
+  const progressQuery = useEnvironmentQuery(
     version === undefined || !supported
       ? null
       : workEnvironment.versionProgress({
           environmentId,
           input: { sourceId, versionId: version.id },
         }),
-  ).data;
+  );
+  // Item writes still settling, or not yet read back, count at once.
+  const held = useHeldVersionCounts(environmentId, sourceId, name, progressQuery.dataUpdatedAt);
+  const progress = progressQuery.data === null ? null : withHeld(progressQuery.data, held);
   const [dialog, setDialog] = useState<"release" | "unrelease" | "edit" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A failure inside an open dialog shows there, where its button was pressed.
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [clearDate, setClearDate] = useState(false);
 
   if (version === undefined) return null;
+  const sessionKey = `${environmentId}:${sourceId}:${version.id}`;
+
+  /** Writes `input`, returning the version, or null with its error handed to `showError`. */
+  const write = async (input: WorkVersionUpdateInput, showError = setError) => {
+    const outcome = workWriteOutcome(await updateVersion({ environmentId, input }));
+    if (outcome._tag !== "success") {
+      showError(outcome._tag === "failed" ? outcome.message : null);
+      return null;
+    }
+    setError(null);
+    return outcome.value;
+  };
 
   const run = async (input: WorkVersionUpdateInput) => {
     setPending(true);
-    const outcome = workWriteOutcome(await updateVersion({ environmentId, input }));
+    const written = await write(input, setDialogError);
     setPending(false);
-    if (outcome._tag !== "success") {
-      setError(outcome._tag === "failed" ? outcome.message : null);
-      return;
-    }
-    setError(null);
+    if (written === null) return;
+    if (input.released === true && version.releaseDate === null) datedOnRelease.add(sessionKey);
+    else if (input.released !== undefined) datedOnRelease.delete(sessionKey);
     setDialog(null);
-    if (outcome.value.name !== version.name) onRenamed(outcome.value.name);
+    if (written.name !== version.name) onRenamed(written.name);
+    if (input.released !== undefined) announce(input, written);
   };
 
-  const done = progress === null || progress === undefined ? null : progress.total - progress.open;
+  /**
+   * Answers a release or unrelease with a toast whose Undo puts back the released state and date
+   * the version had. A release that moved open items offers no Undo, since it would not move them back.
+   */
+  const announce = (input: WorkVersionUpdateInput, written: WorkVersion) => {
+    const name = written.name;
+    const date = written.releaseDate === null ? null : shortDay(written.releaseDate, locale);
+    const moved = input.moveOpenTo === undefined ? 0 : (progress?.open ?? 0);
+    const title = input.released
+      ? date === null
+        ? gt`Released ${{ version: name }}`
+        : gt`Released ${{ version: name }}, ${{ date }}`
+      : gt`Unreleased ${{ version: name }}`;
+    if (input.released && moved > 0) {
+      const target = versions?.find((entry) => entry.id === input.moveOpenTo)?.name ?? "";
+      toasts.add({
+        type: "success",
+        title,
+        description:
+          moved === 1
+            ? gt`1 item moved to ${{ target }}`
+            : gt`${{ count: moved }} items moved to ${{ target }}`,
+      });
+      return;
+    }
+    const previous = { released: version.released, releaseDate: version.releaseDate };
+    toasts.add({
+      type: "success",
+      title,
+      undo: {
+        label: gt`Undo`,
+        undone: previous.released
+          ? gt`Undone. ${{ version: name }} is released again`
+          : gt`Undone. ${{ version: name }} is unreleased again`,
+        run: async () => {
+          const undone = await write({ sourceId, versionId: version.id, ...previous });
+          if (undone === null) return false;
+          if (!previous.released) datedOnRelease.delete(sessionKey);
+          return true;
+        },
+      },
+    });
+  };
+
+  const openDialog = (next: "release" | "unrelease" | "edit") => {
+    setDialogError(null);
+    setDialog(next);
+  };
+
+  const done = progress === null ? null : progress.total - progress.open;
   return (
     <div
       className="space-y-1"
       role="group"
       aria-label={gt`Fix version ${{ version: version.name }}`}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm">
+      <FdCard className="flex flex-wrap items-center gap-x-3 gap-y-1 space-y-0 text-sm">
         <span className="font-medium">{version.name}</span>
         <span className="text-muted-foreground tabular-nums">
           {version.released
@@ -110,7 +209,7 @@ export function WorkVersionLine({
               ? gt`No release date`
               : gt`Release date ${{ date: version.releaseDate }}`}
         </span>
-        {progress === null || progress === undefined ? null : (
+        {progress === null ? null : (
           <span className="text-muted-foreground tabular-nums">
             {gt`${{ done }} of ${{ total: progress.total }} done`}
           </span>
@@ -118,21 +217,28 @@ export function WorkVersionLine({
         <div className="min-w-0 flex-1" />
         {writable ? (
           <>
-            <Button size="sm" variant="ghost" onClick={() => setDialog("edit")}>
+            <Button size="xs" variant="ghost" onClick={() => openDialog("edit")}>
               <T context="verb, edits a fix version">Edit</T>
             </Button>
             {version.released ? (
-              <Button size="sm" variant="outline" onClick={() => setDialog("unrelease")}>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  setClearDate(datedOnRelease.has(sessionKey));
+                  openDialog("unrelease");
+                }}
+              >
                 <T>Unrelease</T>
               </Button>
             ) : (
-              <Button size="sm" variant="outline" onClick={() => setDialog("release")}>
+              <Button size="xs" variant="outline" onClick={() => openDialog("release")}>
                 <T context="verb, releases a fix version">Release</T>
               </Button>
             )}
           </>
         ) : null}
-      </div>
+      </FdCard>
       {error ? <p className="text-destructive text-xs">{error}</p> : null}
       {dialog === "release" ? (
         <ReleaseDialog
@@ -140,16 +246,10 @@ export function WorkVersionLine({
           open={progress?.open ?? null}
           targets={workReleaseTargets(versions ?? [], version)}
           pending={pending}
+          error={dialogError}
           onClose={() => setDialog(null)}
-          onRelease={(moveOpenTo) =>
-            void run(
-              workReleaseInput({
-                sourceId,
-                version,
-                today: workLocalDay(new Date()),
-                moveOpenTo,
-              }),
-            )
+          onRelease={(releaseDate, moveOpenTo) =>
+            void run(workReleaseInput({ sourceId, version, releaseDate, moveOpenTo }))
           }
         />
       ) : null}
@@ -167,18 +267,36 @@ export function WorkVersionLine({
               </T>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <T>It goes back to the unreleased versions; its release date stays.</T>
+              <T>It goes back to the unreleased versions.</T>
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {version.releaseDate === null ? null : (
+            <label className="mx-6 flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={clearDate}
+                onCheckedChange={(checked) => setClearDate(checked === true)}
+              />
+              {gt`Clear its release date`}
+            </label>
+          )}
+          <WorkDialogError error={dialogError} className="mx-6 my-2 text-destructive text-xs" />
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose render={<Button size="sm" variant="outline" disabled={pending} />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button
+              size="sm"
               disabled={pending}
-              onClick={() => void run({ sourceId, versionId: version.id, released: false })}
+              onClick={() =>
+                void run({
+                  sourceId,
+                  versionId: version.id,
+                  released: false,
+                  ...(clearDate && version.releaseDate !== null ? { releaseDate: null } : {}),
+                })
+              }
             >
-              <T>Unrelease</T>
+              {pending ? <T>Unreleasing…</T> : <T>Unrelease</T>}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -187,6 +305,7 @@ export function WorkVersionLine({
         <EditDialog
           version={version}
           pending={pending}
+          error={dialogError}
           onClose={() => setDialog(null)}
           onSave={(patch) => void run({ sourceId, versionId: version.id, ...patch })}
         />
@@ -200,6 +319,7 @@ function ReleaseDialog({
   open,
   targets,
   pending,
+  error,
   onClose,
   onRelease,
 }: {
@@ -208,12 +328,17 @@ function ReleaseDialog({
   open: number | null;
   targets: ReadonlyArray<WorkVersion>;
   pending: boolean;
+  error: string | null;
   onClose: () => void;
-  onRelease: (moveOpenTo: string | null) => void;
+  onRelease: (releaseDate: string, moveOpenTo: string | null) => void;
 }) {
   const gt = useGT();
-  const [choice, setChoice] = useState(targets[0]?.id ?? LEAVE);
+  const [date, setDate] = useState(() => version.releaseDate ?? workLocalDay(new Date()));
+  const [move, setMove] = useState(false);
+  const [target, setTarget] = useState<WorkVersion | null>(null);
+  const { contains } = useComboboxFilter();
   const asks = open !== null && open > 0;
+  const moveOpenTo = asks && move ? (target?.id ?? null) : null;
   return (
     <AlertDialog
       open
@@ -235,38 +360,85 @@ function ReleaseDialog({
                 ? gt`All of its items are done.`
                 : open === 1
                   ? gt`1 item is still open.`
-                  : gt`${{ count: open }} items are still open.`}{" "}
-            {version.releaseDate === null ? gt`Its release date becomes today.` : null}
+                  : gt`${{ count: open }} items are still open.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {asks ? (
-          <RadioGroup
-            className="mx-6 mb-6 max-h-56 overflow-y-auto"
-            aria-label={gt`What happens to the open items`}
-            value={choice}
-            onValueChange={(value) => setChoice(String(value))}
-          >
-            {targets.map((target) => (
-              <label key={target.id} className="flex items-center gap-2 text-sm">
-                <Radio value={target.id} />
-                {gt`Move them to ${{ version: target.name }}`}
+        <div className="min-h-0 space-y-3 overflow-y-auto px-6 pb-6">
+          <label className="block space-y-1">
+            <span className="text-muted-foreground text-xs">{gt`Release date`}</span>
+            <Input
+              aria-label={gt`Release date`}
+              size="sm"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </label>
+          {asks ? (
+            <RadioGroup
+              aria-label={gt`What happens to the open items`}
+              value={move ? "move" : "leave"}
+              onValueChange={(value) => setMove(value === "move")}
+            >
+              <label className="flex items-center gap-2 text-sm">
+                <Radio value="leave" />
+                {gt`Leave them in this version`}
               </label>
-            ))}
-            <label className="flex items-center gap-2 text-sm">
-              <Radio value={LEAVE} />
-              {gt`Leave them in ${{ version: version.name }}`}
-            </label>
-          </RadioGroup>
-        ) : null}
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <label className="flex items-center gap-2">
+                  <Radio value="move" disabled={targets.length === 0} />
+                  {gt`Move them to`}
+                </label>
+                <Combobox
+                  items={targets}
+                  itemToStringLabel={(entry: WorkVersion) => entry.name}
+                  itemToStringValue={(entry: WorkVersion) => entry.id}
+                  filter={(entry: WorkVersion, query) => contains(entry.name, query)}
+                  value={target}
+                  disabled={targets.length === 0}
+                  onValueChange={(entry) => {
+                    setTarget(entry);
+                    if (entry !== null) setMove(true);
+                  }}
+                  autoHighlight
+                >
+                  <div className="w-44">
+                    <ComboboxInput
+                      aria-label={gt`Version to move them to`}
+                      placeholder={targets.length === 0 ? gt`No other version` : gt`Find a version`}
+                      size="sm"
+                    />
+                  </div>
+                  <ComboboxPopup>
+                    <ComboboxEmpty>{gt`No version matches.`}</ComboboxEmpty>
+                    <ComboboxList scrollAreaClassName="max-h-64">
+                      {(entry: WorkVersion) => (
+                        <ComboboxItem key={entry.id} value={entry}>
+                          {entry.name}
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                  </ComboboxPopup>
+                </Combobox>
+              </div>
+            </RadioGroup>
+          ) : null}
+          <WorkDialogError error={error} />
+        </div>
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" />}>
+          <AlertDialogClose render={<Button size="sm" variant="outline" disabled={pending} />}>
             <T>Cancel</T>
           </AlertDialogClose>
           <Button
-            disabled={pending || open === null}
-            onClick={() => onRelease(asks && choice !== LEAVE ? choice : null)}
+            size="sm"
+            disabled={pending || open === null || date === "" || (asks && move && target === null)}
+            onClick={() => onRelease(date, moveOpenTo)}
           >
-            <T context="verb, releases a fix version">Release</T>
+            {pending ? (
+              <T context="a fix version is being released">Releasing…</T>
+            ) : (
+              <T context="verb, releases a fix version">Release</T>
+            )}
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>
@@ -277,11 +449,13 @@ function ReleaseDialog({
 function EditDialog({
   version,
   pending,
+  error,
   onClose,
   onSave,
 }: {
   version: WorkVersion;
   pending: boolean;
+  error: string | null;
   onClose: () => void;
   onSave: (patch: { readonly name?: string; readonly releaseDate?: string | null }) => void;
 }) {
@@ -339,13 +513,15 @@ function EditDialog({
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
+              <WorkDialogError error={error} />
             </div>
           </DialogPanel>
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
+            <DialogClose render={<Button type="button" size="sm" variant="outline" />}>
               <T>Cancel</T>
             </DialogClose>
             <Button
+              size="sm"
               type="submit"
               disabled={pending || trimmed === "" || Object.keys(patch).length === 0}
             >
@@ -355,5 +531,93 @@ function EditDialog({
         </form>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+function WorkDialogError({
+  error,
+  className = "text-destructive text-xs",
+}: {
+  error: string | null;
+  className?: string;
+}) {
+  return error === null ? null : (
+    <p role="alert" className={className}>
+      {error}
+    </p>
+  );
+}
+
+/** More fix versions than this in the filter share one summary line instead of a line each. */
+const MAX_VERSION_LINES = 3;
+
+/**
+ * The lines above a list narrowed to fix versions: one per version in release-date order, undated
+ * last, or past three a single line naming how many there are and their date range.
+ */
+export function WorkVersionLines({
+  environmentId,
+  sourceId,
+  names,
+  onRenamed,
+}: {
+  environmentId: EnvironmentId;
+  sourceId: WorkSourceId;
+  names: ReadonlyArray<string>;
+  onRenamed: (from: string, to: string) => void;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const versions = useEnvironmentQuery(
+    workEnvironment.versions({ environmentId, input: { sourceId } }),
+  ).data?.versions;
+  const dateOf = (name: string) =>
+    versions?.find((entry) => entry.name.toLowerCase() === name.trim().toLowerCase())
+      ?.releaseDate ?? null;
+  const dated = names.flatMap((name) => {
+    const date = dateOf(name);
+    return date === null ? [] : [date];
+  });
+
+  if (names.length > MAX_VERSION_LINES) {
+    const sorted = dated.toSorted();
+    const from = sorted[0] === undefined ? null : shortDay(sorted[0], locale);
+    const to = sorted.at(-1) === undefined ? null : shortDay(sorted.at(-1)!, locale);
+    const count = names.length;
+    return (
+      <div
+        className="text-muted-foreground rounded-md border px-3 py-2 text-sm tabular-nums"
+        role="group"
+        aria-label={gt`Fix versions`}
+      >
+        {from === null || to === null
+          ? gt`${{ count }} fix versions`
+          : from === to
+            ? gt`${{ count }} fix versions, ${{ date: from }}`
+            : gt`${{ count }} fix versions, ${{ from }} to ${{ to }}`}
+      </div>
+    );
+  }
+
+  const ordered = names.toSorted((left, right) => {
+    const a = dateOf(left);
+    const b = dateOf(right);
+    if (a === b) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return a < b ? -1 : 1;
+  });
+  return (
+    <div className="space-y-2">
+      {ordered.map((name) => (
+        <WorkVersionLine
+          key={`${sourceId}:${name}`}
+          environmentId={environmentId}
+          sourceId={sourceId}
+          name={name}
+          onRenamed={(next) => onRenamed(name, next)}
+        />
+      ))}
+    </div>
   );
 }

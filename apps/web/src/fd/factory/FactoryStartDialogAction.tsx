@@ -111,7 +111,7 @@ export function FactoryStartDialogAction({
   const startingLabel = (
     <>
       <Spinner />
-      {gt({ context: "a start is in progress" })`Starting…`}
+      {gt({ context: "a Factory delivery is starting" })`Delivering…`}
     </>
   );
 

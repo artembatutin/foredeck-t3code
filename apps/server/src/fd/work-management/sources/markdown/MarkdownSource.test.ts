@@ -765,7 +765,7 @@ describe("MarkdownSource", () => {
         {
           id: "2",
           author: { id: "Worker", label: "Worker" },
-          body: "Second line",
+          body: "Second\nline",
           createdAt: "1970-01-01T00:01:00.000Z",
           updatedAt: null,
         },
@@ -776,7 +776,7 @@ describe("MarkdownSource", () => {
       assert.isFalse(detail.bodyTruncated);
       assert.isTrue(
         (yield* readTask(`${created.ref.itemId}-alpha.md`)).endsWith(
-          `Intro\n\n## Notes\n- ${EPOCH} (Artem) First note\n- 1970-01-01T00:01:00.000Z (Worker) Second line\n`,
+          `Intro\n\n## Notes\n- ${EPOCH} (Artem) First note\n- 1970-01-01T00:01:00.000Z (Worker) Second\n    line\n`,
         ),
       );
     }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),

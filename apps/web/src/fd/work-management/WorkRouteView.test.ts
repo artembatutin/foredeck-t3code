@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   workItemLinkTarget,
   workItemOwningProject,
+  type WorkRowMetaPart,
 } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { WorkItemId, type WorkPriority, WorkSourceId } from "@t3tools/contracts/fd/work-management";
@@ -20,10 +21,12 @@ type TestItem = {
   title: string;
   status: string;
   blocked: boolean;
+  blockedBy: ReadonlyArray<string>;
   labels: ReadonlyArray<string>;
   assignee?: "me" | "someone";
   priority: WorkPriority | null;
   updatedAt: string;
+  worked?: boolean;
 };
 type PagedListInput = {
   environmentId: string;
@@ -51,6 +54,8 @@ const world = vi.hoisted(() => ({
   projects: [] as Array<{ environmentId: string; id: string; title: string; isScratch: boolean }>,
   readable: [] as Array<string>,
   items: [] as Array<TestItem>,
+  /** The types each source lists of its own. */
+  typeNames: [] as Array<string>,
   pageSize: 100,
   links: [] as Array<{ ref: { sourceId: string; itemId: string }; threadId: string }>,
   shells: [] as Array<object>,
@@ -63,6 +68,8 @@ const world = vi.hoisted(() => ({
   saveSource: vi.fn(),
   openProjectSettings: vi.fn(),
   passthrough: ({ children }: { children?: ReactNode }) => children ?? null,
+  /** Factory's active deliveries, as its fleet lists them. */
+  fleetRows: [] as Array<object>,
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -85,6 +92,7 @@ vi.mock("./useEscapeToGoBack", () => ({
     world.escape = onEscape;
   },
 }));
+vi.mock("./useWorkUndoShortcut", () => ({ useWorkUndoShortcut: () => undefined }));
 vi.mock("@effect/atom-react", async () => {
   // The page's own empty atoms read as they would; the mocked reads hand back their values.
   const { AtomRegistry } = await import("effect/reactivity");
@@ -165,6 +173,15 @@ vi.mock("../../components/ui/tooltip", () => ({
   TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
     cloneElement(render, {}, children),
 }));
+// The sort and source menus render their choices in place, beside their trigger.
+vi.mock("../../components/ui/menu", () => ({
+  Menu: world.passthrough,
+  MenuPopup: world.passthrough,
+  MenuTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
+  MenuRadioGroup: (props: object) => createElement("div", { ...props, "data-menu-choices": true }),
+  MenuRadioItem: (props: object) => createElement("div", props),
+}));
 vi.mock("../../components/ui/toggle-group", () => ({
   Toggle: world.passthrough,
   ToggleGroup: (props: object) => createElement("div", { ...props, "data-views": true }),
@@ -195,12 +212,26 @@ vi.mock("../../components/ui/alert", () => ({
   AlertAction: world.passthrough,
   AlertDescription: world.passthrough,
 }));
+// Factory's real row signal reads its fleet and its project's settings from these.
+vi.mock("../factory/hooks", () => ({
+  useFactoryFleet: () => ({
+    rows: world.fleetRows,
+    environments: [{ environmentId: "env-a", supported: true, deliveries: [] }],
+  }),
+}));
+vi.mock("../factory/state", () => ({
+  factoryEnvironment: { settings: () => ({ pipeline: { start: "automatic" } }) },
+}));
+vi.mock("../factory/FactoryMergePullRequest", () => ({
+  FactoryMergeButton: () => null,
+  useFactoryMerge: () => ({ offered: false }),
+}));
 vi.mock("./CreateWorkItemDialog", () => ({
   CreateWorkItemDialog: (props: object) =>
     createElement("aside", { ...props, "data-create": true }),
 }));
 vi.mock("./WorkVersionLine", () => ({
-  WorkVersionLine: (props: object) => createElement("aside", { ...props, "data-version": true }),
+  WorkVersionLines: (props: object) => createElement("aside", { ...props, "data-version": true }),
 }));
 vi.mock("./WorkBoard", () => ({
   WorkBoard: (props: object) => createElement("aside", { ...props, "data-board": true }),
@@ -208,11 +239,14 @@ vi.mock("./WorkBoard", () => ({
 vi.mock("./WorkItemDetail", () => ({
   WorkItemDetail: (props: object) => createElement("section", { ...props, "data-detail": true }),
 }));
-vi.mock("./shared", () => ({
+vi.mock("./shared", async (importOriginal) => ({
+  workItemSignalTone: (await importOriginal<typeof import("./shared")>()).workItemSignalTone,
   SOURCE_KIND_LABELS: { markdown: "Markdown" },
   WorkRepairNotice: () => null,
   WorkSourceGlyph: () => null,
+  WorkPriorityMark: () => null,
   WorkStatusBadge: () => null,
+  WorkStatusMark: () => null,
   workCommandError: (result: { cause: string }) => result.cause,
 }));
 vi.mock("./state", () => ({
@@ -231,6 +265,7 @@ vi.mock("./state", () => ({
     workflows: world.workflows,
     projectOpenItems: world.openItems,
     people: () => ({ people: [{ id: "acc-ada", label: "Ada" }] }),
+    types: () => ({ types: world.typeNames }),
     versions: () => ({
       versions: [
         { id: "201", name: "1.4", releaseDate: null, released: false, archived: false },
@@ -240,7 +275,15 @@ vi.mock("./state", () => ({
   },
 }));
 
-import { validateWorkSearch, workListKeyStep, WorkRouteView } from "./WorkRouteView";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import { FactoryWorkRowSignal } from "../factory";
+import { useWorkCommentDrafts } from "./commentDraft";
+import {
+  newWorkItemSearch,
+  validateWorkSearch,
+  workListKeyStep,
+  WorkRouteView,
+} from "./WorkRouteView";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
 const envA = EnvironmentId.make("env-a");
@@ -254,6 +297,7 @@ const item = (itemId: string, patch: Partial<TestItem> = {}): TestItem => ({
   title: itemId,
   status: "todo",
   blocked: false,
+  blockedBy: [],
   labels: [],
   priority: null,
   updatedAt: "2026-10-31T00:00:00.000Z",
@@ -296,13 +340,13 @@ const rows = (view: ReactTestRenderer) =>
     }));
 const groups = (view: ReactTestRenderer) =>
   view.root
-    .findAll((node) => node.type === "div" && node.props.role === "group")
+    .findAll((node) => node.type === "section" && node.props["aria-labelledby"] !== undefined)
     .map((group) => {
-      const header = group.findAll(
-        (node) => node.type === "button" && "aria-expanded" in node.props,
-      )[0]!;
+      const header = group
+        .findByType("h2")
+        .findAll((node) => node.type === "button" && "aria-expanded" in node.props)[0]!;
       return {
-        name: group.props["aria-label"] as string,
+        name: String(header.findAllByType("span")[0]!.children.join("")),
         header: header
           .findAllByType("span")
           .flatMap((span) => span.children)
@@ -331,6 +375,22 @@ const lastListRead = () => listReads().findLast((input) => !isClosedRead(input))
 const lastClosedRead = () => listReads().findLast(isClosedRead);
 const buttonLabelled = (view: ReactTestRenderer, label: string) =>
   view.root.findAllByType("button").find((node) => labelOf(node.props.children) === label);
+/** The Filter menu's first-level rows, by field. */
+const filterFields = (view: ReactTestRenderer) =>
+  view.root
+    .findAll((node) => node.type === "button" && node.props["data-filter-field"] !== undefined)
+    .map((node) => node.props["data-filter-field"] as string);
+/** Opens one field of the Filter menu, going back to its fields from another one first. */
+const openFilterField = async (view: ReactTestRenderer, field: string) => {
+  const back = view.root.findAll(
+    (node) => node.type === "button" && node.props["aria-label"] === "Back to filters",
+  )[0];
+  if (back !== undefined) await act(async () => back.props.onClick());
+  const row = view.root.find(
+    (node) => node.type === "button" && node.props["data-filter-field"] === field,
+  );
+  await act(async () => row.props.onClick());
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -344,10 +404,12 @@ beforeEach(() => {
   world.projects = [project(envA, "On this machine"), project(envB, "On the server")];
   world.readable = [envA, envB];
   world.items = [];
+  world.typeNames = [];
   world.pageSize = 100;
   world.links = [];
   world.shells = [];
   world.writable = false;
+  world.fleetRows = [];
   world.features = new Set(["sources", "items.unknown-status"]);
   world.sourceKinds = new Set(["markdown", "github"]);
   world.sourcesWritable = false;
@@ -356,6 +418,7 @@ beforeEach(() => {
       {
         sourceId,
         kind: "markdown",
+        config: { kind: "markdown" },
         label: "Tasks",
         health: { status: "ok" },
         capabilities: {
@@ -367,7 +430,11 @@ beforeEach(() => {
       },
     ],
   }));
-  world.workflows.mockImplementation(() => ({ statuses: new Map(), waiting: false }));
+  world.workflows.mockImplementation(() => ({
+    statuses: new Map(),
+    priorities: new Map(),
+    waiting: false,
+  }));
   world.detail.mockImplementation(
     ({ input }: { input: { ref: { sourceId: string; itemId: string } } }) =>
       world.items.find((entry) => entry.ref.itemId === input.ref.itemId) ?? null,
@@ -424,7 +491,6 @@ describe("validateWorkSearch", () => {
     ).toEqual({
       project: "env:project",
       source: "s1",
-      view: "done",
       q: "sync",
       sortBy: "priority",
       item: "s1:fd-7k3qa2",
@@ -457,9 +523,10 @@ describe("the palette's New work item", () => {
         {
           sourceId,
           kind: "markdown",
+          config: { kind: "markdown" },
           label: "Tasks",
           health: { status: "ok" },
-          capabilities: { create: true, people: false },
+          capabilities: { create: true, people: false, statuses: [] },
         },
       ],
     }));
@@ -485,10 +552,69 @@ describe("the palette's New work item", () => {
     });
   });
 
+  const onScreen = {
+    project: "env-a:project-a",
+    q: "sync",
+    layout: "board",
+    labels: ["ui"],
+    assignedToMe: true,
+    types: ["Bug"],
+    statusNames: ["Open"],
+    fixVersions: ["1.0"],
+    sortBy: "priority",
+  } as const;
+
+  it("keeps the project, search, filters and layout of the Work page on screen", () => {
+    expect(newWorkItemSearch({ pathname: "/work", search: onScreen })).toEqual({
+      ...onScreen,
+      new: true,
+    });
+  });
+
+  it("opens the project used last from outside Work, carrying no other route's search", () => {
+    expect(newWorkItemSearch({ pathname: "/pull-requests", search: { q: "fix" } })).toEqual({
+      new: true,
+    });
+  });
+
+  it("returns to the search on screen when the dialog opened over it closes", async () => {
+    world.writable = true;
+    creatable();
+    const view = await open({ ...newWorkItemSearch({ pathname: "/work", search: onScreen }) });
+    expect(dialog(view)?.props.source).toMatchObject({ sourceId });
+    await act(async () => dialog(view)?.props.onOpenChange(false));
+    expect(world.navigate).toHaveBeenLastCalledWith({
+      to: "/work",
+      search: onScreen,
+      replace: true,
+    });
+  });
+
   it("stays closed where the New item button would not show", async () => {
     creatable();
     const view = await open({ project: "env-a:project-a", new: true });
     expect(dialog(view)?.props.source).toBeNull();
+  });
+
+  it("heads the project with New item, refresh, then the settings icon for its Work sources", async () => {
+    world.writable = true;
+    creatable();
+    const view = await open({ project: "env-a:project-a" });
+    const actions = view.root.find((node) => node.props["data-fd-page-actions"] === true);
+    const buttons = actions.findAllByType("button");
+    const textOf = (node: ReactTestInstance | string): string =>
+      typeof node === "string" ? node : node.children.map(textOf).join("");
+    expect(buttons.map((node) => node.props["aria-label"] ?? textOf(node))).toEqual([
+      "New item",
+      "Refresh work",
+      "Open Work sources settings",
+    ]);
+
+    await act(async () => buttons[2]!.props.onClick());
+    expect(world.openProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ environmentId: envA, id: projectId }),
+      "work-sources",
+    );
   });
 
   it("stays closed without the flag", async () => {
@@ -499,7 +625,7 @@ describe("the palette's New work item", () => {
   });
 });
 
-describe("following a Work item link under a saved Ready filter", () => {
+describe("following a Work item link under a stored Ready view", () => {
   const threadId = ThreadId.make("worker");
   const shell = {
     id: threadId,
@@ -552,25 +678,30 @@ describe("following a Work item link under a saved Ready filter", () => {
     },
   );
 
-  it("still hides those items for a plain visit, which reads the saved filter", async () => {
+  it("lists every open item under its group for a plain visit, ignoring the stored view", async () => {
     const view = await open({ project: "env-a:project-a" });
-    expect(lastListRead()?.statuses).toEqual(["todo"]);
-    expect(rows(view).map((row) => row.text)).toEqual([expect.stringContaining("fd-captured")]);
+    expect(lastListRead()?.statuses).toEqual(["todo", "in_progress", "unknown"]);
+    expect(groups(view).map(({ header, rows: listed }) => ({ header, rows: listed }))).toEqual([
+      { header: "In progress2", rows: ["fd-active", "fd-inprog"] },
+      { header: "Not started2", rows: ["fd-blocked", "fd-captured"] },
+      { header: "Done", rows: [] },
+    ]);
   });
 
-  it("saves the filter when the owner picks a view, keeping the other preferences", async () => {
-    const view = await open(linkTo("fd-done"));
-    const toggle = view.root.findAll(
-      (node) => node.props["data-views"] === true && node.props["aria-label"] === "View",
-    )[0]!;
-    await act(async () => toggle.props.onValueChange(["done"]));
-
-    expect(setItem).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toEqual({ view: "done", assignedToMe: true });
-    expect(world.navigate).toHaveBeenCalledWith({
-      to: "/work",
-      search: { ...linkTo("fd-done"), view: "done" },
-      replace: true,
+  it("shows no view tabs, and writes no view with the preferences it saves", async () => {
+    const view = await open({ project: "env-a:project-a" });
+    expect(
+      view.root.findAll(
+        (node) => node.props["data-views"] === true && node.props["aria-label"] !== "Layout",
+      ),
+    ).toEqual([]);
+    const layout = view.root.find(
+      (node) => node.props["data-views"] === true && node.props["aria-label"] === "Layout",
+    );
+    await act(async () => layout.props.onValueChange(["board"]));
+    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toEqual({
+      assignedToMe: true,
+      layout: "board",
     });
   });
 
@@ -681,14 +812,12 @@ describe("following a Work item link under a saved Ready filter", () => {
 
   it("shows loading rows, not an empty state, until the project's sources are read", async () => {
     world.sources.mockImplementation(() => null);
-    const unread = JSON.stringify(
-      (await open({ project: "env-a:project-a", view: "all" })).toJSON(),
-    );
+    const unread = JSON.stringify((await open({ project: "env-a:project-a" })).toJSON());
     expect(unread).not.toContain("No items");
     expect(unread).not.toContain("No Work sources");
 
     world.sources.mockImplementation(() => ({ sources: [] }));
-    const none = JSON.stringify((await open({ project: "env-a:project-a", view: "all" })).toJSON());
+    const none = JSON.stringify((await open({ project: "env-a:project-a" })).toJSON());
     expect(none).toContain("No Work sources");
   });
 
@@ -698,7 +827,7 @@ describe("following a Work item link under a saved Ready filter", () => {
       ...Array.from({ length: 60 }, (_, index) => item(`fd-closed-${index}`, { status: "done" })),
       ...Array.from({ length: 90 }, (_, index) => item(`fd-first-${index}`)),
     ];
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(lastListRead()?.pageCount).toBe(3);
     expect(lastClosedRead()).toBeUndefined();
     expect(rows(view)).toHaveLength(90);
@@ -707,7 +836,7 @@ describe("following a Work item link under a saved Ready filter", () => {
 
   it("lists an item whose status cannot be read with the open ones, Done still unread", async () => {
     world.items = [item("fd-broken", { status: "unknown" }), item("fd-done", { status: "done" })];
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(groups(view).map(({ header, rows: listed }) => ({ header, rows: listed }))).toEqual([
       { header: "Not started1", rows: ["fd-broken"] },
       { header: "Done", rows: [] },
@@ -718,23 +847,19 @@ describe("following a Work item link under a saved Ready filter", () => {
   it("asks a server without the unknown-status filter for the native open statuses alone", async () => {
     world.features = new Set(["sources"]);
     world.items = [item("fd-open"), item("fd-broken", { status: "unknown" })];
-    for (const view of ["all", "active"] as const) {
-      await open({ project: "env-a:project-a", view });
-      expect(lastListRead()?.statuses).toEqual(["todo", "in_progress"]);
-    }
-    const shown = await open({ project: "env-a:project-a", view: "all" });
+    const shown = await open({ project: "env-a:project-a" });
+    expect(lastListRead()?.statuses).toEqual(["todo", "in_progress"]);
     expect(groups(shown).find((group) => group.name === "Not started")?.rows).toEqual(["fd-open"]);
   });
 
-  it("reads further flat pages only while a filtered view comes up short", async () => {
+  it("reads further flat pages only while a filtered list comes up short", async () => {
     world.pageSize = 30;
     world.items = Array.from({ length: 90 }, (_, index) => item(`fd-first-${index}`));
-    await open({ project: "env-a:project-a", view: "ready" });
+    await open({ project: "env-a:project-a", q: "fd-first" });
     expect(lastListRead()?.pageCount).toBe(1);
   });
 
   it.each([
-    ["a filtered view", { view: "ready" }],
     ["a search", { q: "fd-first" }],
     ["another source", { source: "another-source" }],
   ])("leaves out an open item that %s has left out", async (_, narrowed) => {
@@ -744,7 +869,6 @@ describe("following a Work item link under a saved Ready filter", () => {
       item("fd-done", { status: "done" }),
     ];
     const view = await open({
-      view: "all",
       project: "env-a:project-a",
       item: `${sourceId}:fd-done`,
       ...narrowed,
@@ -760,7 +884,7 @@ describe("Work on a project without sources", () => {
     typeof node === "string" ? node : node.children.map(textOf).join("");
   const buttonReading = (view: ReactTestRenderer, label: string) =>
     view.root.findAllByType("button").find((node) => textOf(node) === label);
-  const openEmpty = () => open({ project: "env-a:project-a", view: "all" });
+  const openEmpty = () => open({ project: "env-a:project-a" });
 
   beforeEach(() => {
     world.sourcesWritable = true;
@@ -793,12 +917,12 @@ describe("Work on a project without sources", () => {
     await act(async () => buttonReading(view, "Use .foredeck/work")!.props.onClick());
     expect(text(view)).toContain("The folder is not writable.");
     expect(buttonReading(view, "Use .foredeck/work")?.props.disabled).toBe(false);
-    expect(buttonReading(view, "Other sources")).toBeDefined();
+    expect(buttonReading(view, "Open Work sources settings")).toBeDefined();
   });
 
-  it("opens Settings at Work sources from Other sources", async () => {
+  it("opens Settings at Work sources from Open Work sources settings", async () => {
     const view = await openEmpty();
-    await act(async () => buttonReading(view, "Other sources")!.props.onClick());
+    await act(async () => buttonReading(view, "Open Work sources settings")!.props.onClick());
     expect(world.openProjectSettings).toHaveBeenCalledWith(
       expect.objectContaining({ environmentId: envA, id: projectId }),
       "work-sources",
@@ -814,6 +938,55 @@ describe("Work on a project without sources", () => {
     expect(text(view)).toContain("No Work sources");
     expect(buttonReading(view, "Use .foredeck/work")).toBeUndefined();
     expect(buttonReading(view, "Add a source")).toBeDefined();
+  });
+});
+
+describe("a source that needs attention", () => {
+  const textOf = (node: ReactTestInstance | string): string =>
+    typeof node === "string" ? node : node.children.map(textOf).join("");
+  const banner = (view: ReactTestRenderer) =>
+    view.root
+      .findAll((node) => node.type === "div" && node.props.role === "alert")
+      .find((node) => textOf(node).includes("Tasks"));
+  const needingToken = (health: object) =>
+    world.sources.mockImplementation(() => ({
+      sources: [
+        {
+          sourceId,
+          kind: "markdown",
+          config: { kind: "markdown" },
+          label: "Tasks",
+          health,
+          capabilities: {
+            create: false,
+            people: false,
+            transitions: false,
+            statuses: ["todo", "in_progress", "done", "cancelled"],
+          },
+        },
+      ],
+    }));
+
+  it("says what the source needs, then the server's message, and opens its settings", async () => {
+    needingToken({ status: "auth_required", message: "The token was revoked." });
+    const view = await open({ project: "env-a:project-a" });
+    const alert = banner(view)!;
+    expect(textOf(alert)).toContain("Tasks needs a token · The token was revoked.");
+    expect(textOf(alert)).not.toContain("auth required");
+    const settings = alert
+      .findAllByType("button")
+      .find((node) => textOf(node) === "Open Work sources settings")!;
+    await act(async () => settings.props.onClick());
+    expect(world.openProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ environmentId: envA, id: projectId }),
+      "work-sources",
+    );
+  });
+
+  it("says when the next try is when the health carries one", async () => {
+    needingToken({ status: "rate_limited", retryAt: "2099-01-01T12:00:00.000Z" });
+    const view = await open({ project: "env-a:project-a" });
+    expect(textOf(banner(view)!)).toMatch(/^Tasks is rate limited · Next try: \S/);
   });
 });
 
@@ -908,6 +1081,114 @@ describe("a Work item link's project", () => {
   });
 });
 
+describe("Escape in an open item's panel", () => {
+  const panel = (view: ReactTestRenderer) =>
+    view.root.find(
+      (node) => node.type === "div" && node.props.onKeyDown && node.props.className === "contents",
+    );
+  const escapeKey = (defaultPrevented: boolean) => ({
+    key: "Escape",
+    defaultPrevented,
+    target: {},
+    preventDefault: vi.fn(),
+  });
+
+  beforeEach(() => {
+    world.items = [item("fd-captured")];
+    // The node test run has no DOM; the panel only asks whether the target is an element.
+    vi.stubGlobal("Element", function Element() {});
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
+  });
+
+  it("closes the item when focus is on the panel body", async () => {
+    const view = await open(linkTo("fd-captured"));
+    world.navigate.mockClear();
+    await act(async () => panel(view).props.onKeyDown(escapeKey(false)));
+    expect(world.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ search: expect.not.objectContaining({ item: expect.anything() }) }),
+    );
+  });
+
+  it("keeps the item open when an edit box inside already took the key", async () => {
+    const view = await open(linkTo("fd-captured"));
+    world.navigate.mockClear();
+    await act(async () => panel(view).props.onKeyDown(escapeKey(true)));
+    expect(world.navigate).not.toHaveBeenCalled();
+  });
+
+  /** The item area as the DOM would hold it: the shown rows or cards, and the list or board. */
+  const itemArea = (shownRefs: ReadonlyArray<string>) => {
+    const container = { focus: vi.fn() };
+    const buttons = new Map(shownRefs.map((ref) => [ref, { focus: vi.fn() }]));
+    const root = {
+      querySelectorAll: (selector: string) =>
+        selector === "[data-work-item]"
+          ? [...buttons].map(([ref, button]) => ({
+              getAttribute: () => ref,
+              querySelector: () => button,
+            }))
+          : [],
+      querySelector: (selector: string) => (selector === "[data-work-items]" ? container : null),
+    };
+    return { root, container, button: (ref: string) => buttons.get(ref)! };
+  };
+  const openWithArea = async (raw: Record<string, unknown>, area: ReturnType<typeof itemArea>) => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(createElement(WorkRouteView, { search: validateWorkSearch(raw) }), {
+        createNodeMock: (element: ReactElement<{ className?: string; onKeyDown?: unknown }>) =>
+          element.type === "div" &&
+          element.props.className === "contents" &&
+          element.props.onKeyDown === undefined
+            ? area.root
+            : null,
+      });
+    });
+    views.push(view);
+    return view;
+  };
+  const opened = (itemId: string) => linkTo("fd-captured").item.replace("fd-captured", itemId);
+
+  it("puts focus back on the board card it was opened from when Escape closes it", async () => {
+    const area = itemArea([opened("fd-other"), opened("fd-captured")]);
+    await openWithArea({ ...linkTo("fd-captured"), layout: "board" }, area);
+    await act(async () => world.escape!());
+    expect(area.button(opened("fd-captured")).focus).toHaveBeenCalled();
+    expect(area.button(opened("fd-other")).focus).not.toHaveBeenCalled();
+    expect(area.container.focus).not.toHaveBeenCalled();
+  });
+
+  it("puts focus back on the board card when Escape is pressed inside the panel", async () => {
+    const area = itemArea([opened("fd-captured")]);
+    const view = await openWithArea({ ...linkTo("fd-captured"), layout: "board" }, area);
+    await act(async () => panel(view).props.onKeyDown(escapeKey(false)));
+    expect(area.button(opened("fd-captured")).focus).toHaveBeenCalled();
+  });
+
+  it("puts focus back on the list row when the panel's X closes it", async () => {
+    const area = itemArea([opened("fd-captured")]);
+    const view = await openWithArea(linkTo("fd-captured"), area);
+    world.navigate.mockClear();
+    const detail = view.root.find((node) => node.props["data-detail"] === true);
+    await act(async () => detail.props.onClose());
+    expect(world.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ search: expect.not.objectContaining({ item: expect.anything() }) }),
+    );
+    expect(area.button(opened("fd-captured")).focus).toHaveBeenCalled();
+  });
+
+  it("focuses the list or board when the item's row or card is no longer shown", async () => {
+    for (const layout of [undefined, "board"]) {
+      const area = itemArea([opened("fd-other")]);
+      const view = await openWithArea({ ...linkTo("fd-captured"), layout }, area);
+      const detail = view.root.find((node) => node.props["data-detail"] === true);
+      await act(async () => detail.props.onClose());
+      expect(area.container.focus).toHaveBeenCalled();
+      expect(area.button(opened("fd-other")).focus).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe("Work search navigation", () => {
   const searchInput = (view: ReactTestRenderer) =>
     view.root.findByProps({ "aria-label": "Search work" });
@@ -999,7 +1280,10 @@ describe("the Work filter toolbar", () => {
           node.type === "ul" ||
           node.props["data-views"] === true,
       )
-      .map((node) => `${node.type}:${node.props["aria-label"] ?? textOf(node)}`);
+      .map(
+        (node) =>
+          `${node.type}:${node.props["data-filter-field"] ?? node.props["aria-label"] ?? textOf(node)}`,
+      );
   const clearButton = (view: ReactTestRenderer) =>
     controlsRow(view)
       .findAllByType("button")
@@ -1012,6 +1296,7 @@ describe("the Work filter toolbar", () => {
         {
           sourceId,
           kind: "github",
+          config: { kind: "github" },
           label: "Issues",
           health: { status: "ok" },
           capabilities: { create: false, people: true },
@@ -1026,23 +1311,88 @@ describe("the Work filter toolbar", () => {
 
     expect(controlsOf(plain)).toEqual(controlsOf(filtered));
     expect(controlsOf(plain)).toEqual([
+      "button:Open search",
       "input:Search work",
       "div:Layout",
-      "div:View",
+      "button:Sort: Updated",
       "button:Filter",
-      "button:Me",
-      "input:Filter by labels",
-      "button:Add",
+      "input:Find a filter",
+      "button:assignee",
+      "button:labels",
       "button:Clear filters",
     ]);
     expect(controlsOf(plain).filter((control) => control.includes("Assigned to me"))).toEqual([]);
   });
 
+  it("keeps every control on one row at 730 px, the sort an icon menu naming the order", async () => {
+    const view = await open({ project: "env-a:project-a" });
+    const row = controlsRow(view);
+    const classes = String(row.props.className).split(/\s+/);
+    expect(classes).toContain("flex");
+    expect(classes.filter((name) => name.includes("wrap"))).toEqual([]);
+
+    // The search folds to its icon only below the toolbar width its container query names.
+    const searchIcon = row.find(
+      (node) => node.type === "button" && node.props["aria-label"] === "Open search",
+    );
+    const fold = /@max-\[(\d+(?:\.\d+)?)rem\]\/work-toolbar:inline-flex/.exec(
+      String(searchIcon.props.className),
+    );
+    expect(fold).not.toBeNull();
+    expect(Number(fold![1]) * 16).toBeLessThan(730);
+    expect(String(searchIcon.props.className).split(/\s+/)).toContain("hidden");
+
+    const sort = row.find(
+      (node) => node.type === "button" && node.props["data-work-sort"] === true,
+    );
+    expect(sort.props["aria-label"]).toBe("Sort: Updated");
+    expect(textOf(sort)).toBe("");
+    const choices = row.find((node) => node.props["data-menu-choices"] === true);
+    expect(choices.props.value).toBe("updated");
+    await act(async () => choices.props.onValueChange("priority"));
+    expect(world.navigate).toHaveBeenLastCalledWith({
+      to: "/work",
+      search: { project: "env-a:project-a", sortBy: "priority" },
+      replace: true,
+    });
+  });
+
   it("reserves a disabled Clear filters without a filter and enables it with one", async () => {
     const plain = await open({ project: "env-a:project-a" });
     expect(clearButton(plain)?.props.disabled).toBe(true);
+    world.items = [item("fd-aaaaaa", { title: "Fix the box", labels: ["bug"] })];
     const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
     expect(clearButton(filtered)?.props.disabled).toBe(false);
+  });
+
+  it("leaves one visible clear control when a search matches nothing, and the toolbar's when it matches", async () => {
+    const visibleClears = (view: ReactTestRenderer) =>
+      view.root
+        .findAllByType("button")
+        .filter(
+          (node) =>
+            /^Clear (search|filters)$/.test(textOf(node)) &&
+            !node.props.disabled &&
+            !hiddenByAncestor(node),
+        );
+    const hiddenByAncestor = (node: ReactTestInstance): boolean =>
+      node.parent !== null &&
+      (node.parent.props["aria-hidden"] === true ||
+        String(node.parent.props.className ?? "")
+          .split(/\s+/)
+          .includes("invisible") ||
+        hiddenByAncestor(node.parent));
+    world.items = [item("fd-aaaaaa", { title: "Fix the login form" })];
+
+    const nothing = await open({ project: "env-a:project-a", q: "zzzz" });
+    expect(JSON.stringify(nothing.toJSON())).toContain("Nothing matches");
+    expect(visibleClears(nothing).map(textOf)).toEqual(["Clear search"]);
+    // The toolbar's stays laid out, so nothing moves.
+    expect(clearButton(nothing)).toBeDefined();
+
+    const found = await open({ project: "env-a:project-a", q: "login" });
+    expect(visibleClears(found).map(textOf)).toEqual(["Clear filters"]);
+    expect(clearButton(found)?.props.disabled).toBe(false);
   });
 
   it("lists an applied label's chip outside the controls row", async () => {
@@ -1073,6 +1423,7 @@ describe("Work label and assignee filters", () => {
         {
           sourceId,
           kind: "github",
+          config: { kind: "github" },
           label: "Issues",
           health: { status: "ok" },
           capabilities: { create: false, people: true },
@@ -1107,15 +1458,20 @@ describe("Work label and assignee filters", () => {
       ...Array.from({ length: 35 }, (_, index) => item(`other-${index}`, { assignee: "me" })),
       item("matching", { labels: ["later"], assignee: "me" }),
     ];
-    const view = await open({ project: "env-a:project-a", view: "ready" });
+    const view = await open({ project: "env-a:project-a" });
     const more = view.root
       .findAllByType("button")
       .find((node) => labelOf(node.props.children) === "Load more items")!;
     await act(async () => more.props.onClick());
     expect(lastListRead()?.pageCount).toBe(2);
-    const input = view.root.findByProps({ "aria-label": "Filter by labels" });
-    await act(async () => input.props.onChange({ target: { value: " later, later " } }));
-    await act(async () => view.root.findByType("form").props.onSubmit({ preventDefault() {} }));
+    await openFilterField(view, "labels");
+    const input = view.root.findByProps({ "aria-label": "Find a filter" });
+    await act(async () => input.props.onChange({ target: { value: "lat" } }));
+    // The label the second page's item carries is offered with its count.
+    const add = view.root
+      .findAllByType("button")
+      .find((node) => node.props["aria-pressed"] === false && textOf(node) === "later1")!;
+    await act(async () => add.props.onClick());
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
     expect(lastListRead()?.pageCount).toBe(1);
@@ -1132,8 +1488,9 @@ describe("Work label and assignee filters", () => {
     expect(setItem).not.toHaveBeenCalled();
   });
 
-  it("saves an explicit assignment choice and retains the view preference", async () => {
+  it("saves an explicit assignment choice and writes no view", async () => {
     const view = await open({ project: "env-a:project-a" });
+    await openFilterField(view, "assignee");
     const toggle = view.root
       .findAllByType("button")
       .find((node) => node.props["aria-pressed"] !== undefined && textOf(node) === "Me")!;
@@ -1142,10 +1499,7 @@ describe("Work label and assignee filters", () => {
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
     expect(rows(view)).toHaveLength(3);
-    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toEqual({
-      view: "ready",
-      assignedToMe: false,
-    });
+    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toEqual({ assignedToMe: false });
   });
 });
 
@@ -1155,11 +1509,29 @@ describe("the Work Filter menu", () => {
   const chips = (view: ReactTestRenderer) =>
     view.root
       .findAll((node) => node.type === "ul" && node.props["aria-label"] === "Applied filters")
-      .flatMap((list) => list.findAllByType("button").map((chip) => textOf(chip)));
+      .flatMap((list) =>
+        list
+          .findAllByType("button")
+          .filter((chip) => chip.props["aria-label"] === undefined)
+          .map((chip) => textOf(chip)),
+      );
+  // Matched by its name alone; a count may follow it.
   const option = (view: ReactTestRenderer, text: string) =>
     view.root
       .findAllByType("button")
-      .find((node) => node.props["aria-pressed"] !== undefined && textOf(node) === text);
+      .find(
+        (node) =>
+          node.props["aria-pressed"] !== undefined &&
+          textOf(node.findAllByType("span")[0]!) === text,
+      );
+  const countOf = (view: ReactTestRenderer, text: string) => {
+    const spans = option(view, text)?.findAllByType("span") ?? [];
+    return spans.length > 1 ? textOf(spans[1]!) : undefined;
+  };
+  const sections = (view: ReactTestRenderer) =>
+    view.root
+      .findAll((node) => node.type === "section" && node.props["aria-label"] !== undefined)
+      .map((node) => node.props["aria-label"]);
   const follow = async (view: ReactTestRenderer) => {
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
@@ -1173,6 +1545,7 @@ describe("the Work Filter menu", () => {
         {
           sourceId,
           kind: "jira",
+          config: { kind: "jira" },
           label: "Issues",
           health: { status: "ok" },
           capabilities: { create: false, people: true, filters: ["assignee", "type", "status"] },
@@ -1181,39 +1554,51 @@ describe("the Work Filter menu", () => {
     }));
     world.workflows.mockImplementation(() => ({
       statuses: new Map([[sourceId, [{ id: "3", name: "In Review", status: "in_progress" }]]]),
+      priorities: new Map(),
       waiting: false,
     }));
   });
 
   it("is one menu of assignee, type, status and labels, without an Assigned to me toggle", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
-    world.items = [item("PROJ-1", { nativeType: { id: "1", name: "Bug" } } as Partial<TestItem>)];
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
+    // A status the listed items carry is offered above the fold of every other status.
+    world.items = [
+      item("PROJ-1", {
+        nativeType: { id: "1", name: "Bug" },
+        nativeStatus: { id: "2", name: "In Review" },
+      } as Partial<TestItem>),
+    ];
     const view = await open({ project: "env-a:project-a" });
     const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filter");
     expect(menus).toHaveLength(1);
-    expect(
-      view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]),
-    ).toEqual(["Assignee", "Type", "Status", "Labels"]);
-    expect(
-      ["Me", "Unassigned", "Bug", "In Review"].map((text) => option(view, text) !== undefined),
-    ).toEqual([true, true, true, true]);
+    expect(filterFields(view)).toEqual(["assignee", "type", "status", "labels"]);
+    expect(sections(view)).toEqual([]);
+    const offered = async (field: string, texts: ReadonlyArray<string>) => {
+      await openFilterField(view, field);
+      return texts.map((text) => option(view, text) !== undefined);
+    };
+    expect(await offered("assignee", ["Me", "Unassigned"])).toEqual([true, true]);
+    expect(await offered("type", ["Bug"])).toEqual([true]);
+    expect(await offered("status", ["In Review"])).toEqual([true]);
     expect(
       view.root.findAllByType("button").some((node) => textOf(node) === "Assigned to me"),
     ).toBe(false);
   });
 
   it("reads a stored Assigned to me as Assignee: Me", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: true })]]);
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: true })]]);
     const view = await open({ project: "env-a:project-a" });
     expect(chips(view)).toEqual(["Assignee: Me"]);
+    await openFilterField(view, "assignee");
     expect(option(view, "Me")?.props["aria-pressed"]).toBe(true);
     expect(lastListRead()).toMatchObject({ assignee: "me" });
   });
 
   it("narrows the list to a person found by search, which replaces Me", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: true })]]);
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: true })]]);
     const view = await open({ project: "env-a:project-a" });
-    const find = view.root.findByProps({ "aria-label": "Find a person" });
+    await openFilterField(view, "assignee");
+    const find = view.root.findByProps({ "aria-label": "Find a filter" });
     await act(async () => find.props.onChange({ target: { value: "ad" } }));
     await act(async () => {
       vi.advanceTimersByTime(300);
@@ -1228,7 +1613,7 @@ describe("the Work Filter menu", () => {
   });
 
   it("removes one chip and leaves the other filters applied", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
     const view = await open({
       project: "env-a:project-a",
       assignee: "unassigned",
@@ -1238,8 +1623,7 @@ describe("the Work Filter menu", () => {
     });
     expect(chips(view)).toEqual([
       "Assignee: Unassigned",
-      "Type: Bug",
-      "Type: Task",
+      "Type: 2 types",
       "Status: In Review",
       "Label: auth",
     ]);
@@ -1249,33 +1633,26 @@ describe("the Work Filter menu", () => {
       statusNames: ["In Review"],
       labels: ["auth"],
     });
-    const chip = view.root.findByProps({ "aria-label": "Remove filter Type: Bug" });
+    const chip = view.root.findByProps({ "aria-label": "Remove filter Type: 2 types" });
     await act(async () => chip.props.onClick());
     await follow(view);
-    expect(chips(view)).toEqual([
-      "Assignee: Unassigned",
-      "Type: Task",
-      "Status: In Review",
-      "Label: auth",
-    ]);
+    expect(chips(view)).toEqual(["Assignee: Unassigned", "Status: In Review", "Label: auth"]);
     expect(lastListRead()).toMatchObject({
       assignedTo: null,
-      types: ["Task"],
+      types: [],
       statusNames: ["In Review"],
       labels: ["auth"],
     });
   });
 
   it("offers no status filter on the board, whose columns are the statuses", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
     const view = await open({
       project: "env-a:project-a",
       layout: "board",
       statusNames: ["In Review"],
     });
-    expect(
-      view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]),
-    ).not.toContain("Status");
+    expect(filterFields(view)).not.toContain("status");
     expect(chips(view)).toEqual([]);
     expect(lastListRead()?.statusNames).toEqual([]);
   });
@@ -1283,9 +1660,9 @@ describe("the Work Filter menu", () => {
   it("offers only what a source applies, and nothing new from a server without the feature", async () => {
     world.features = new Set(["sources", "items.unknown-status"]);
     const view = await open({ project: "env-a:project-a", types: ["Bug"] });
-    expect(
-      view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]),
-    ).toEqual(["Assignee", "Labels"]);
+    expect(filterFields(view)).toEqual(["assignee", "labels"]);
+    await openFilterField(view, "assignee");
+    expect(option(view, "Me")).toBeDefined();
     expect(option(view, "Unassigned")).toBeUndefined();
     expect(chips(view)).toEqual(["Assignee: Me"]);
     expect(lastListRead()?.types).toEqual([]);
@@ -1299,6 +1676,7 @@ describe("the Work Filter menu", () => {
           {
             sourceId,
             kind: "jira",
+            config: { kind: "jira" },
             label: "Issues",
             health: { status: "ok" },
             capabilities: {
@@ -1310,23 +1688,22 @@ describe("the Work Filter menu", () => {
           {
             sourceId: markdownId,
             kind: "markdown",
+            config: { kind: "markdown" },
             label: "Tasks",
             health: { status: "ok" },
             capabilities: { create: false, people: false, filters: ["assignee"] },
           },
         ],
       }));
-      stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+      stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
     });
     const versionLines = (view: ReactTestRenderer) =>
       view.root.findAll((node) => node.type === "aside" && node.props["data-version"] === true);
 
     it("offers unreleased versions with released ones folded, and narrows the list to one", async () => {
       const view = await open({ project: "env-a:project-a" });
-      const sections = view.root
-        .findAll((node) => node.type === "section")
-        .map((node) => node.props["aria-label"]);
-      expect(sections).toContain("Fix version");
+      expect(filterFields(view)).toContain("version");
+      await openFilterField(view, "version");
       expect(option(view, "1.4")).toBeDefined();
       expect(option(view, "1.3")).toBeUndefined();
       const fold = view.root.find(
@@ -1345,8 +1722,8 @@ describe("the Work Filter menu", () => {
       const read = lastListRead();
       expect(read).toMatchObject({ fixVersions: ["1.4"] });
       expect(read?.sources?.map((source) => source.sourceId)).toEqual([sourceId]);
-      expect(versionLines(view).map((line) => [line.props.sourceId, line.props.name])).toEqual([
-        [sourceId, "1.4"],
+      expect(versionLines(view).map((line) => [line.props.sourceId, line.props.names])).toEqual([
+        [sourceId, ["1.4"]],
       ]);
     });
 
@@ -1362,11 +1739,212 @@ describe("the Work Filter menu", () => {
       expect(versionLines(view)).toEqual([]);
     });
 
-    it("shows no version line with two versions chosen", async () => {
+    it("hands every chosen version to the version lines, following a rename of one", async () => {
       const view = await open({ project: "env-a:project-a", fixVersions: ["1.4", "1.3"] });
       expect(lastListRead()).toMatchObject({ fixVersions: ["1.4", "1.3"] });
-      expect(versionLines(view)).toEqual([]);
+      const [lines] = versionLines(view);
+      expect(lines?.props.names).toEqual(["1.4", "1.3"]);
+      await act(async () => lines!.props.onRenamed("1.3", "1.3.1"));
+      expect(await follow(view)).toMatchObject({ fixVersions: ["1.4", "1.3.1"] });
     });
+  });
+
+  describe("types, counts and a project's own filters", () => {
+    const typed = (itemId: string, type: string, status = "In Review") =>
+      item(itemId, {
+        nativeType: { id: type, name: type },
+        nativeStatus: { id: status, name: status },
+      } as Partial<TestItem>);
+
+    beforeEach(() => {
+      stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
+    });
+
+    it("lists every type of the project under a version filter, muting those it leaves out", async () => {
+      world.features = new Set([
+        "sources",
+        "items.unknown-status",
+        "items.filters",
+        "sources.types",
+      ]);
+      world.sources.mockImplementation(() => ({
+        sources: [
+          {
+            sourceId,
+            kind: "jira",
+            config: { kind: "jira" },
+            label: "Issues",
+            health: { status: "ok" },
+            capabilities: {
+              create: false,
+              people: true,
+              filters: ["assignee", "type", "status", "version"],
+            },
+          },
+        ],
+      }));
+      world.typeNames = ["Bug", "Epic", "Story"];
+      // The server's answer to the version filter: its stories alone.
+      world.items = [typed("PROJ-1", "Story")];
+      const view = await open({ project: "env-a:project-a", fixVersions: ["1.4"] });
+      await openFilterField(view, "type");
+      expect(
+        ["Bug", "Epic", "Story"].map((type) => [
+          type,
+          option(view, type)?.props["data-muted"] === true,
+          countOf(view, type),
+        ]),
+      ).toEqual([
+        ["Bug", true, "0"],
+        ["Epic", true, "0"],
+        ["Story", false, "1"],
+      ]);
+      await openFilterField(view, "status");
+      expect(countOf(view, "In Review")).toBe("1");
+    });
+
+    it("counts the board's loaded cards beside each type, muting a type with none", async () => {
+      world.features = new Set([
+        "sources",
+        "items.unknown-status",
+        "items.filters",
+        "sources.types",
+      ]);
+      world.typeNames = ["Bug", "Epic", "Story"];
+      world.items = [typed("PROJ-1", "Story"), typed("PROJ-2", "Story"), typed("PROJ-3", "Bug")];
+      // Its done columns are folded, so their cards are unread, as on a board just opened.
+      const view = await open({ project: "env-a:project-a", layout: "board" });
+      await openFilterField(view, "type");
+      expect(
+        ["Bug", "Epic", "Story"].map((type) => [
+          type,
+          option(view, type)?.props["data-muted"] === true,
+          countOf(view, type),
+        ]),
+      ).toEqual([
+        ["Bug", false, "1"],
+        ["Epic", true, "0"],
+        ["Story", false, "2"],
+      ]);
+    });
+
+    it("counts the board's loaded cards under its other filters while done ones remain", async () => {
+      world.pageSize = 1;
+      world.items = [
+        { ...typed("PROJ-1", "Bug"), labels: ["auth"] },
+        { ...typed("PROJ-2", "Story"), labels: ["ui"] },
+        { ...typed("PROJ-3", "Story"), labels: ["auth"] },
+        { ...typed("PROJ-4", "Bug"), labels: ["auth"], status: "done" },
+        { ...typed("PROJ-5", "Bug"), labels: ["auth"], status: "done" },
+      ];
+      // The filter reads the done columns too, one page of them so far.
+      const view = await open({ project: "env-a:project-a", layout: "board", labels: ["auth"] });
+      await openFilterField(view, "type");
+      expect([countOf(view, "Bug"), countOf(view, "Story")]).toEqual(["2", "1"]);
+    });
+
+    it("keeps the Type section and its options while the list reloads after a choice", async () => {
+      world.items = [
+        { ...typed("PROJ-1", "Bug"), labels: ["auth"] },
+        { ...typed("PROJ-2", "Story"), labels: ["auth"] },
+      ];
+      // Filtered, the list is flat and read whole, so its counts are known.
+      const view = await open({ project: "env-a:project-a", labels: ["auth"] });
+      await openFilterField(view, "type");
+      expect([countOf(view, "Bug"), countOf(view, "Story")]).toEqual(["1", "1"]);
+      world.pagedList.mockImplementation(() => [
+        {
+          sourceId,
+          pages: {
+            items: [],
+            nextCursor: null,
+            waiting: true,
+            failed: false,
+            stale: false,
+            updatedAt: 0,
+          },
+        },
+      ]);
+      await act(async () => option(view, "Story")!.props.onClick());
+      await follow(view);
+      expect(sections(view)).toEqual(["Type"]);
+      expect(["Bug", "Story"].map((type) => option(view, type) !== undefined)).toEqual([
+        true,
+        true,
+      ]);
+      // A count of a list still being read is not known, so nothing is muted for it.
+      expect([countOf(view, "Bug"), option(view, "Bug")?.props["data-muted"]]).toEqual([
+        undefined,
+        undefined,
+      ]);
+    });
+
+    it("reopens a project from Projects with the filters, search and sort it was left with", async () => {
+      const gamma = ProjectId.make("project-gamma");
+      const key = `env-a:${gamma}`;
+      world.projects = [
+        { environmentId: envA, id: gamma, title: "Gamma", isScratch: false },
+        project(envA, "Other"),
+      ];
+      const reopen = async () => {
+        await act(async () => buttonLabelled(projectView, "Projects")!.props.onClick());
+        expect(world.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
+        await act(async () => projectView.unmount());
+        const page = await open({});
+        const row = page.root.find(
+          (node) => node.type === "div" && node.props["data-work-project"] === key,
+        );
+        await act(async () => row.findByType("button").props.onClick());
+        return open(world.navigate.mock.lastCall?.[0].search);
+      };
+
+      let projectView = await open({
+        project: key,
+        types: ["Bug"],
+        labels: ["auth"],
+        q: "login",
+        sortBy: "priority",
+      });
+      projectView = await reopen();
+      expect(chips(projectView)).toEqual(["Type: Bug", "Label: auth"]);
+      expect(lastListRead()).toMatchObject({ search: "login", types: ["Bug"], labels: ["auth"] });
+      expect(world.navigate.mock.lastCall?.[0].search).toMatchObject({
+        project: key,
+        q: "login",
+        sortBy: "priority",
+      });
+
+      await act(async () => buttonLabelled(projectView, "Clear filters")!.props.onClick());
+      await follow(projectView);
+      expect(chips(projectView)).toEqual([]);
+      projectView = await reopen();
+      expect(chips(projectView)).toEqual([]);
+      expect(lastListRead()?.search).toBeUndefined();
+    });
+  });
+});
+
+describe("a row holding an unsent comment", () => {
+  const unsentMarks = (view: ReactTestRenderer, itemId: string) =>
+    view.root
+      .find(
+        (node) => node.type === "div" && node.props["data-work-item"] === `${sourceId}:${itemId}`,
+      )
+      .findAll((node) => node.type === "svg" && node.props["aria-label"] === "Unsent comment");
+
+  afterEach(() => useWorkCommentDrafts.setState({ byKey: {} }));
+
+  it("shows a pencil until the draft is emptied", async () => {
+    world.items = [item("fd-a"), item("fd-b")];
+    useWorkCommentDrafts.setState({
+      byKey: { [`env-a:${sourceId}:fd-a`]: { body: "half a thought", mentions: [] } },
+    });
+    const view = await open({ project: "env-a:project-a" });
+    expect(unsentMarks(view, "fd-a")).toHaveLength(1);
+    expect(unsentMarks(view, "fd-b")).toHaveLength(0);
+
+    await act(async () => useWorkCommentDrafts.setState({ byKey: {} }));
+    expect(unsentMarks(view, "fd-a")).toHaveLength(0);
   });
 });
 
@@ -1376,8 +1954,8 @@ describe("Work list order", () => {
       item("fd-a", { updatedAt: "2026-12-02T00:00:00.000Z" }),
       item("fd-b", { updatedAt: "2026-12-01T00:00:00.000Z" }),
     ];
-    const search = validateWorkSearch({ project: "env-a:project-a", view: "all" });
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const search = validateWorkSearch({ project: "env-a:project-a" });
+    const view = await open({ project: "env-a:project-a" });
     expect(rows(view).map((row) => row.text)).toEqual([
       expect.stringContaining("fd-a"),
       expect.stringContaining("fd-b"),
@@ -1430,31 +2008,21 @@ describe("grouping the list by whose move it is", () => {
     ];
   });
 
-  it.each(["all", "active"] as const)(
-    "puts %s under counted headers in order, Done folded and the others open",
-    async (view) => {
-      const shown = await open({ project: "env-a:project-a", view });
-      const expected = [
-        { header: "Needs you1", open: true, rows: ["fd-asks"] },
-        { header: "In progress1", open: true, rows: ["fd-runs"] },
-      ];
-      expect(summary(shown)).toEqual(
-        view === "active"
-          ? expected
-          : [
-              ...expected,
-              { header: "Not started2", open: true, rows: ["fd-new", "fd-later"] },
-              // Unread until it is unfolded, so it counts nothing yet.
-              { header: "Done", open: false, rows: [] },
-            ],
-      );
-      expect(shown.root.findAll((node) => node.props.role === "list")).toHaveLength(1);
-      expect(lastClosedRead()).toBeUndefined();
-    },
-  );
+  it("puts items under counted headers in order, Done folded and the others open", async () => {
+    const shown = await open({ project: "env-a:project-a" });
+    expect(summary(shown)).toEqual([
+      { header: "Needs you1", open: true, rows: ["fd-asks"] },
+      { header: "In progress1", open: true, rows: ["fd-runs"] },
+      { header: "Not started2", open: true, rows: ["fd-new", "fd-later"] },
+      // Unread until it is unfolded, so it counts nothing yet.
+      { header: "Done", open: false, rows: [] },
+    ]);
+    expect(shown.root.findAll((node) => node.props.role === "list")).toHaveLength(1);
+    expect(lastClosedRead()).toBeUndefined();
+  });
 
   it("opens Done on click and folds it again", async () => {
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     await act(async () =>
       groups(view)
         .find((group) => group.name === "Done")!
@@ -1482,7 +2050,7 @@ describe("grouping the list by whose move it is", () => {
   it("counts every open item exactly, and Done n+ once read while more pages exist", async () => {
     // One item a page: the four open items fit the automatic budget of five.
     world.pageSize = 1;
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(groups(view).map((group) => group.header)).toEqual([
       "Needs you1",
       "In progress1",
@@ -1511,7 +2079,7 @@ describe("grouping the list by whose move it is", () => {
       item("fd-older", { updatedAt: "2026-10-31T03:00:00.000Z" }),
       item("fd-oldest", { updatedAt: "2026-10-31T02:00:00.000Z" }),
     ];
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(lastListRead()?.pageCount).toBe(5);
     expect(groups(view).map((group) => group.header)).toEqual([
       "Needs you1+",
@@ -1529,7 +2097,7 @@ describe("grouping the list by whose move it is", () => {
     ["a label filter", { labels: ["work"] }],
   ])("shows All as one flat list in one read while %s is on", async (_, filter) => {
     world.items = world.items.map((entry) => ({ ...entry, labels: ["work"] }));
-    const view = await open({ project: "env-a:project-a", view: "all", ...filter });
+    const view = await open({ project: "env-a:project-a", ...filter });
     expect(groups(view)).toEqual([]);
     expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual([
       "fd-done-1",
@@ -1547,19 +2115,19 @@ describe("grouping the list by whose move it is", () => {
       item("fd-newer", { title: "After fd-later", updatedAt: "2026-11-01T00:00:00.000Z" }),
       ...world.items,
     ];
-    const view = await open({ project: "env-a:project-a", view: "all", q: "fd-later" });
+    const view = await open({ project: "env-a:project-a", q: "fd-later" });
     expect(groups(view)).toEqual([]);
     expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-later", "fd-newer"]);
   });
 
   it("brings the groups and Done's fold back once the search is cleared", async () => {
-    const view = await open({ project: "env-a:project-a", view: "all", q: "fd-done" });
+    const view = await open({ project: "env-a:project-a", q: "fd-done" });
     expect(groups(view)).toEqual([]);
     expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-done-1"]);
     await act(async () =>
       view.update(
         createElement(WorkRouteView, {
-          search: validateWorkSearch({ project: "env-a:project-a", view: "all" }),
+          search: validateWorkSearch({ project: "env-a:project-a" }),
         }),
       ),
     );
@@ -1582,29 +2150,42 @@ describe("grouping the list by whose move it is", () => {
     ]);
   });
 
-  it("keeps a stored Ready view", async () => {
+  it("ignores a stored Ready view, grouping the list with Done folded and unread", async () => {
     stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "ready", assignedToMe: false })]]);
     const view = await open({ project: "env-a:project-a" });
-    expect(groups(view)).toEqual([]);
-    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-new", "fd-later"]);
+    expect(summary(view).map(({ header, open }) => ({ header, open }))).toEqual([
+      { header: "Needs you1", open: true },
+      { header: "In progress1", open: true },
+      { header: "Not started2", open: true },
+      { header: "Done", open: false },
+    ]);
+    expect(lastClosedRead()).toBeUndefined();
+    await act(async () =>
+      groups(view)
+        .find((group) => group.name === "Done")!
+        .toggle(),
+    );
+    expect(lastClosedRead()?.statuses).toEqual(["done", "cancelled"]);
+    expect(groups(view).at(-1)?.rows).toEqual(["fd-done-1", "fd-gone"]);
   });
 
-  it("lists an in-progress item with no open thread under Needs you", async () => {
+  it("lists in-progress items no thread waits on under In progress", async () => {
+    // A settled thread's link leaves the project's link list; the item still says it was worked on.
     world.items = [
-      item("fd-alone", { status: "in_progress", updatedAt: "2026-10-31T10:00:00.000Z" }),
+      item("fd-alone", {
+        status: "in_progress",
+        updatedAt: "2026-10-31T10:00:00.000Z",
+        worked: true,
+      }),
+      item("fd-by-hand", { status: "in_progress", updatedAt: "2026-10-31T09:00:00.000Z" }),
       ...world.items,
     ];
-    const view = await open({ project: "env-a:project-a", view: "all" });
-    expect(groups(view)[0]).toMatchObject({
-      name: "Needs you",
-      rows: ["fd-alone", "fd-asks"],
-    });
-  });
-
-  it.each(["ready", "done"] as const)("keeps %s one flat list", async (view) => {
-    const shown = await open({ project: "env-a:project-a", view });
-    expect(groups(shown)).toEqual([]);
-    expect(rows(shown).length).toBeGreaterThan(0);
+    const view = await open({ project: "env-a:project-a" });
+    expect(groups(view)[0]).toMatchObject({ name: "Needs you", rows: ["fd-asks"] });
+    // Whoever works on it moves it next, whether a thread once worked on it or it moved by hand.
+    expect(groups(view).find((group) => group.name === "In progress")?.rows).toEqual(
+      expect.arrayContaining(["fd-alone", "fd-by-hand"]),
+    );
   });
 
   it("places rows by the hint the injected row signal's module gives", async () => {
@@ -1624,7 +2205,7 @@ describe("grouping the list by whose move it is", () => {
     await act(async () => {
       view = create(
         createElement(WorkRouteView, {
-          search: validateWorkSearch({ project: "env-a:project-a", view: "all" }),
+          search: validateWorkSearch({ project: "env-a:project-a" }),
           rowSignal: rowSignal as never,
         }),
       );
@@ -1635,6 +2216,220 @@ describe("grouping the list by whose move it is", () => {
       { header: "In progress1", open: true, rows: ["fd-runs"] },
       { header: "Queued1", open: true, rows: ["fd-new"] },
       { header: "Done", open: false, rows: [] },
+    ]);
+  });
+});
+
+describe("an item another item holds", () => {
+  const held = (itemId: string) =>
+    item(itemId, { blocked: true, blockedBy: ["fd-first"], updatedAt: "2026-10-30T00:00:00.000Z" });
+  /** A row signal that hints `queued` for the keys given and places them as Factory does. */
+  const queueing = (queued: ReadonlyArray<string>, badge?: { key: string; text: string }) =>
+    Object.assign(
+      ({ item: shown, fallback }: { item: TestItem; fallback: ReactNode }) =>
+        badge?.key === shown.key ? createElement("span", null, badge.text) : fallback,
+      {
+        GroupHints: ({
+          children,
+        }: {
+          children: (hintOf: (entry: { key: string }) => string | null) => ReactNode;
+        }) => children((entry) => (queued.includes(entry.key) ? "queued" : null)),
+        queuePlaces: (
+          items: ReadonlyArray<TestItem>,
+          keyOf: (ref: { sourceId: string; itemId: string }) => string | undefined,
+        ) =>
+          items.map((entry) => ({
+            item: entry,
+            place: entry.blocked
+              ? {
+                  kind: "after",
+                  key: keyOf({ sourceId, itemId: entry.blockedBy[0]! }) ?? entry.blockedBy[0],
+                }
+              : { kind: "next" },
+          })),
+      },
+    );
+  const show = async (raw: Record<string, unknown>, rowSignal?: unknown) => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch(raw),
+          ...(rowSignal === undefined ? {} : { rowSignal: rowSignal as never }),
+        }),
+      );
+    });
+    views.push(view);
+    return view;
+  };
+  /** Every text a row's button holds, its accessible name, however deep it sits. */
+  const deepText = (node: ReactTestInstance): string =>
+    node.children.map((child) => (typeof child === "string" ? child : deepText(child))).join(" ");
+  const rowOf = (view: ReactTestRenderer, key: string) =>
+    deepText(
+      view.root
+        .find(
+          (node) =>
+            node.props["data-work-item"] !== undefined &&
+            String(node.props["data-work-item"]).endsWith(`:${key}`),
+        )
+        .find((node) => node.type === "button" && "aria-current" in node.props),
+    );
+  const occurrences = (text: string, part: string) => text.split(part).length - 1;
+  const boardPlace = (view: ReactTestRenderer, key: string) => {
+    const props = view.root.findAllByType("aside").find((node) => node.props["data-board"])!.props;
+    const entries = props.entries as ReadonlyArray<{ item: TestItem }>;
+    const meta = (props.metaOf as (entry: { item: TestItem }) => ReadonlyArray<WorkRowMetaPart>)(
+      entries.find((entry) => entry.item.key === key)!,
+    );
+    const place = meta.find((part) => part.kind === "place");
+    return place?.kind === "place" ? place.text : undefined;
+  };
+
+  beforeEach(() => {
+    world.items = [item("fd-first"), held("fd-held")];
+  });
+
+  it("says what its row waits on instead of Blocked", async () => {
+    const view = await show({ project: "env-a:project-a" });
+    const text = rowOf(view, "fd-held");
+    expect(text).not.toContain("Blocked");
+    expect(text).toContain("waits on fd-first");
+    expect(rowOf(view, "fd-first")).not.toContain("waits on");
+  });
+
+  it("names a queued row's blocker once, as its place", async () => {
+    const view = await show({ project: "env-a:project-a" }, queueing(["fd-held"]));
+    const text = rowOf(view, "fd-held");
+    expect(occurrences(text, "after fd-first")).toBe(1);
+    expect(text).not.toContain("waits on");
+    expect(text).not.toContain("Blocked");
+  });
+
+  it("hands the board's cards the text their rows show", async () => {
+    world.items = [...world.items, held("fd-queued")];
+    const view = await show(
+      { project: "env-a:project-a", layout: "board" },
+      queueing(["fd-queued"]),
+    );
+    expect(boardPlace(view, "fd-held")).toBe("waits on fd-first");
+    expect(boardPlace(view, "fd-queued")).toBe("after fd-first");
+    expect(boardPlace(view, "fd-first")).toBeUndefined();
+  });
+
+  it("keeps the Blocked mark of a delivery that waits on the owner", async () => {
+    world.items = [...world.items, item("fd-owner")];
+    const view = await show(
+      { project: "env-a:project-a" },
+      queueing([], { key: "fd-owner", text: "Blocked" }),
+    );
+    expect(rowOf(view, "fd-owner")).toContain("Blocked");
+    expect(rowOf(view, "fd-held")).not.toContain("Blocked");
+  });
+});
+
+describe("a new search while its read is out", () => {
+  const serve = world.pagedList.getMockImplementation;
+  /** Holds every read of a search out, as the server does until it answers. */
+  const holdSearchReads = () => {
+    const answer = serve()!;
+    world.pagedList.mockImplementation((input: PagedListInput) =>
+      input.search === undefined
+        ? answer(input)
+        : [
+            {
+              sourceId,
+              pages: {
+                items: [],
+                nextCursor: null,
+                waiting: true,
+                failed: false,
+                stale: false,
+                updatedAt: 0,
+              },
+            },
+          ],
+    );
+    return () => world.pagedList.mockImplementation(answer);
+  };
+  const visit = async (view: ReactTestRenderer, search: Record<string, unknown>) => {
+    await act(async () =>
+      view.update(createElement(WorkRouteView, { search: validateWorkSearch(search) })),
+    );
+  };
+  const keys = (view: ReactTestRenderer) => rows(view).map(({ text }) => text.split(" ")[0]);
+  const skeleton = (view: ReactTestRenderer) =>
+    JSON.stringify(view.toJSON()).includes("Loading work items");
+
+  beforeEach(() => {
+    world.items = [
+      item("fd-aaaaaa", { title: "Fix the login form", updatedAt: "2026-10-31T03:00:00.000Z" }),
+      item("fd-bbbbbb", {
+        title: "Write the guide",
+        labels: ["Login"],
+        updatedAt: "2026-10-31T02:00:00.000Z",
+      }),
+      item("fd-cccccc", { title: "Tidy the board", updatedAt: "2026-10-31T01:00:00.000Z" }),
+    ];
+  });
+
+  it("narrows the rows on screen by title and label, with no skeleton, then takes the answer", async () => {
+    const view = await open({ project: "env-a:project-a" });
+    expect(keys(view)).toEqual(["fd-aaaaaa", "fd-bbbbbb", "fd-cccccc"]);
+    const answer = holdSearchReads();
+    await visit(view, { project: "env-a:project-a", q: "LOGIN" });
+    expect(lastListRead()?.search).toBe("LOGIN");
+    expect(skeleton(view)).toBe(false);
+    expect(keys(view)).toEqual(["fd-aaaaaa", "fd-bbbbbb"]);
+    // The server matches titles alone here, so its answer drops the label match.
+    answer();
+    await visit(view, { project: "env-a:project-a", q: "login" });
+    expect(keys(view)).toEqual(["fd-aaaaaa"]);
+  });
+
+  it("narrows a search further from the last answer, listing a key match first", async () => {
+    world.items = [
+      item("fd-dddddd", {
+        title: "After the fd-cccccc fix",
+        updatedAt: "2026-11-01T00:00:00.000Z",
+      }),
+      ...world.items,
+    ];
+    const view = await open({ project: "env-a:project-a", q: "the" });
+    expect(keys(view)).toEqual(["fd-dddddd", "fd-aaaaaa", "fd-bbbbbb", "fd-cccccc"]);
+    holdSearchReads();
+    await visit(view, { project: "env-a:project-a", q: "fd-cccccc" });
+    expect(skeleton(view)).toBe(false);
+    expect(keys(view)).toEqual(["fd-cccccc", "fd-dddddd"]);
+  });
+
+  it("keeps rows of another list out of a search's wait", async () => {
+    const view = await open({ project: "env-a:project-a" });
+    holdSearchReads();
+    await visit(view, { project: "env-a:project-a", labels: ["Login"], q: "login" });
+    expect(keys(view)).toEqual([]);
+    expect(skeleton(view)).toBe(true);
+  });
+
+  it("narrows the board's cards in each column", async () => {
+    world.items = [
+      ...world.items,
+      item("fd-eeeeee", { title: "Login copy", status: "in_progress" }),
+    ];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
+    const cards = () =>
+      (
+        view.root.findAllByType("aside").find((node) => node.props["data-board"])!.props
+          .entries as ReadonlyArray<{ item: { key: string; status: string } }>
+      ).map((entry) => `${entry.item.key}:${entry.item.status}`);
+    expect(cards()).toHaveLength(4);
+    holdSearchReads();
+    await visit(view, { project: "env-a:project-a", layout: "board", q: "login" });
+    expect(skeleton(view)).toBe(false);
+    expect(cards().toSorted()).toEqual([
+      "fd-aaaaaa:todo",
+      "fd-bbbbbb:todo",
+      "fd-eeeeee:in_progress",
     ]);
   });
 });
@@ -1687,10 +2482,7 @@ describe("the board layout", () => {
 
   it("opens the layout this device kept when the link names none", async () => {
     world.items = [item("fd-aaaaaa")];
-    stored.set(
-      PREFERENCES_KEY,
-      JSON.stringify({ view: "all", assignedToMe: false, layout: "board" }),
-    );
+    stored.set(PREFERENCES_KEY, JSON.stringify({ assignedToMe: false, layout: "board" }));
     const view = await open({ project: "env-a:project-a" });
     expect(board(view)).toBeDefined();
 
@@ -1725,19 +2517,43 @@ describe("the board layout", () => {
   });
 
   it("reads done items only once a done column is opened, with the list's filters", async () => {
-    world.items = [item("fd-aaaaaa"), item("fd-done", { status: "done" })];
-    const view = await open({ project: "env-a:project-a", layout: "board", q: "fd" });
+    world.items = [item("fd-aaaaaa", { labels: ["ui"] }), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
     expect(lastClosedRead()).toBeUndefined();
-    expect(lastListRead()).toMatchObject({
-      statuses: ["todo", "in_progress", "unknown"],
-      search: "fd",
-    });
+    expect(lastListRead()).toMatchObject({ statuses: ["todo", "in_progress", "unknown"] });
     const done = (
       board(view)!.props.columns as ReadonlyArray<{ key: string; status: string }>
     ).find((column) => column.status === "done")!;
     await act(async () => board(view)!.props.onToggleColumn(done));
     expect(board(view)!.props.openColumns).toEqual(new Set([done.key]));
-    expect(lastClosedRead()).toMatchObject({ statuses: ["done", "cancelled"], search: "fd" });
+    expect(lastClosedRead()).toMatchObject({ statuses: ["done", "cancelled"] });
+  });
+
+  it("reads and hands the board a done item a search finds", async () => {
+    world.items = [item("fd-aaaaaa"), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board", q: "fd-done" });
+    expect(lastClosedRead()).toMatchObject({
+      statuses: ["done", "cancelled"],
+      search: "fd-done",
+    });
+    const shown = board(view)!.props.entries as ReadonlyArray<{ item: { key: string } }>;
+    expect(shown.map((entry) => entry.item.key)).toEqual(["fd-done"]);
+    expect(board(view)!.props.matchKey).toEqual(expect.any(String));
+    expect(board(view)!.props.openColumns).toEqual(new Set());
+  });
+
+  it("says nothing matches a board search, and clears it", async () => {
+    world.items = [item("fd-aaaaaa"), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board", q: "nothing" });
+    expect(board(view)).toBeUndefined();
+    expect(JSON.stringify(view.toJSON())).toContain("Nothing matches");
+    const clear = view.root
+      .findAllByType("button")
+      .find((node) => [node.props.children].flat().includes("Clear search"))!;
+    await act(async () => clear.props.onClick());
+    expect(world.navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: expect.not.objectContaining({ q: expect.anything() }) }),
+    );
   });
 });
 
@@ -1749,15 +2565,17 @@ describe("the page of projects", () => {
   const sourceOf = (id: WorkSourceId, patch: object = {}) => ({
     sourceId: id,
     kind: "markdown",
+    config: { kind: "markdown" },
     label: "Tasks",
     health: { status: "ok" },
     capabilities: { create: true, people: false, statuses: ["todo", "in_progress", "done"] },
     ...patch,
   });
-  const openItem = (source: WorkSourceId, itemId: string, status: string) => ({
+  const openItem = (source: WorkSourceId, itemId: string, status: string, worked?: true) => ({
     ref: { sourceId: source, itemId: WorkItemId.make(itemId) },
     status,
     labels: [],
+    ...(worked === undefined ? {} : { worked }),
   });
   const projectRows = (view: ReactTestRenderer) =>
     view.root
@@ -1786,6 +2604,7 @@ describe("the page of projects", () => {
             ? [
                 sourceOf(betaSource, {
                   kind: "jira",
+                  config: { kind: "jira" },
                   label: "PROJ",
                   health: { status: "auth_required" },
                 }),
@@ -1813,8 +2632,10 @@ describe("the page of projects", () => {
             items: [
               openItem(alphaSource, "fd-new", "todo"),
               openItem(alphaSource, "fd-later", "todo"),
-              // In progress with no open thread is the owner's move, as the list groups it.
-              openItem(alphaSource, "fd-alone", "in_progress"),
+              // In progress with no open thread left waits on whoever works on it, as the list
+              // groups it; its settled thread's link is not in the project's link list.
+              openItem(alphaSource, "fd-alone", "in_progress", true),
+              openItem(alphaSource, "fd-by-hand", "in_progress"),
               openItem(alphaSource, "fd-runs", "in_progress"),
             ],
             more: false,
@@ -1827,9 +2648,10 @@ describe("the page of projects", () => {
   it("lists every readable project with its counts when the link names none", async () => {
     const view = await open({});
     expect(projectRows(view).map(({ key, counts }) => ({ key, counts }))).toEqual([
-      { key: `env-a:${alpha}`, counts: "Needs you1In progress1To do2" },
+      // Each count is read out with its column's name, then shown as a number or a dash.
+      { key: `env-a:${alpha}`, counts: "Needs you 0–In progress 33To do 22" },
       // A count past what was read says so.
-      { key: `env-a:${beta}`, counts: "Needs you0+In progress0+To do1+" },
+      { key: `env-a:${beta}`, counts: "Needs you 0+0+In progress 0+0+To do 1+1+" },
     ]);
     expect(projectRows(view)[1]!.text).toContain("PROJ needs a token");
     // One environment: no row names it.
@@ -1857,7 +2679,10 @@ describe("the page of projects", () => {
       { environmentId: envA, id: ProjectId.make("empty"), title: "Empty", isScratch: false },
     ];
     const view = await open({});
-    expect(projectRows(view)[1]).toMatchObject({ text: "EmptyNo Work sources", counts: undefined });
+    expect(projectRows(view)[1]).toMatchObject({
+      text: "EmptyNo Work sources. Add one in the project's settings.",
+      counts: undefined,
+    });
     const project = await open({ project: "env-a:empty" });
     expect(JSON.stringify(project.toJSON())).toContain("No Work sources");
   });
@@ -1888,10 +2713,7 @@ describe("the page of projects", () => {
   });
 
   it("opens a chosen project in the layout last used, and Projects comes back", async () => {
-    stored.set(
-      PREFERENCES_KEY,
-      JSON.stringify({ view: "all", assignedToMe: false, layout: "board" }),
-    );
+    stored.set(PREFERENCES_KEY, JSON.stringify({ assignedToMe: false, layout: "board" }));
     const page = await open({});
     await act(async () => projectRows(page)[0]!.open());
     expect(world.navigate).toHaveBeenLastCalledWith({
@@ -1916,6 +2738,8 @@ describe("the page of projects", () => {
   });
 
   it("closes an open item on Escape before it leaves the project", async () => {
+    // The node test run has no frames; closing hands focus back on the next one.
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
     await open({ project: `env-a:${alpha}`, item: `${alphaSource}:fd-new` });
     await act(async () => world.escape?.());
     expect(world.navigate).toHaveBeenLastCalledWith({
@@ -1927,10 +2751,7 @@ describe("the page of projects", () => {
 
   it("keeps New work item on the project last used", async () => {
     world.writable = true;
-    stored.set(
-      PREFERENCES_KEY,
-      JSON.stringify({ view: "all", assignedToMe: false, project: `env-a:${beta}` }),
-    );
+    stored.set(PREFERENCES_KEY, JSON.stringify({ assignedToMe: false, project: `env-a:${beta}` }));
     const view = await open({ new: true });
     expect(projectRows(view)).toEqual([]);
     const dialog = view.root.findAllByType("aside").find((node) => node.props["data-create"]);
@@ -1946,7 +2767,7 @@ describe("a Work item just created", () => {
     assignee: null,
     nativeStatus: null,
   };
-  const list = { project: "env-a:project-a", view: "all" };
+  const list = { project: "env-a:project-a" };
   const create = async (view: ReactTestRenderer, search: Record<string, unknown> = list) => {
     const dialog = view.root.findAllByType("aside").find((node) => node.props["data-create"])!;
     await act(async () => dialog.props.onCreated(created));
@@ -1977,6 +2798,7 @@ describe("a Work item just created", () => {
         {
           sourceId,
           kind: "jira",
+          config: { kind: "jira" },
           label: "TSC",
           health: { status: "ok" },
           capabilities: { create: true, people: false, statuses: ["todo", "done"] },
@@ -2048,5 +2870,168 @@ describe("a Work item just created", () => {
     expect(rows(view)[0]).toEqual({ current: true, text: expect.stringContaining("PROJ-7") });
     expect(alerts(view).join("")).toContain("A filter hides");
     expect(alerts(view).join("")).toContain("PROJ-7");
+  });
+
+  it("leaves at the first change of a filter, and stays gone once the filter is back", async () => {
+    const filtered = { ...list, labels: ["urgent"] };
+    const view = await open(filtered);
+    read = { items: [], waiting: false, failed: false };
+    world.detail.mockImplementation(() => created);
+    await create(view, filtered);
+    expect(rows(view)[0]?.text).toContain("PROJ-7");
+
+    const refiltered = { ...list, labels: ["docs"], item: `${sourceId}:PROJ-7` };
+    await act(async () =>
+      view.update(createElement(WorkRouteView, { search: validateWorkSearch(refiltered) })),
+    );
+    expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
+    expect(alerts(view).join("")).not.toContain("A filter hides");
+
+    await act(async () =>
+      view.update(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ ...filtered, item: `${sourceId}:PROJ-7` }),
+        }),
+      ),
+    );
+    expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
+  });
+
+  it("is its live summary while kept, so a status change moves its card", async () => {
+    const filtered = { ...list, labels: ["urgent"], layout: "board" };
+    const view = await open(filtered);
+    read = { items: [], waiting: false, failed: false };
+    world.detail.mockImplementation(() => created);
+    await create(view, filtered);
+    const card = () =>
+      (
+        view.root.findAllByType("aside").find((node) => node.props["data-board"])!.props
+          .entries as ReadonlyArray<{ item: { key: string; status: string } }>
+      ).find((entry) => entry.item.key === "PROJ-7");
+    expect(card()?.item.status).toBe("todo");
+
+    world.detail.mockImplementation(() => ({ ...created, status: "in_progress" }));
+    await act(async () =>
+      view.update(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ ...filtered, item: `${sourceId}:PROJ-7` }),
+        }),
+      ),
+    );
+    expect(card()?.item.status).toBe("in_progress");
+  });
+
+  it("leaves with its note when Dismiss is pressed, the note no longer asking for a refresh", async () => {
+    const filtered = { ...list, labels: ["urgent"] };
+    const view = await open(filtered);
+    read = { items: [], waiting: false, failed: false };
+    await create(view, filtered);
+    expect(alerts(view).join("")).not.toContain("refresh");
+
+    await act(async () => buttonLabelled(view, "Dismiss")!.props.onClick());
+    expect(alerts(view).join("")).not.toContain("A filter hides");
+    expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
+  });
+});
+
+describe("a row under Factory's group headers", () => {
+  /** A fleet row as Factory lists it, with only what a Work row reads. */
+  const fleetRow = (
+    itemId: string,
+    delivery: { status: string; word: string; tone: string; yours: boolean; stage?: string },
+    needsYou?: string,
+  ) => ({
+    environmentId: envA,
+    itemRef: refOf(itemId),
+    presentation: { word: delivery.word, tone: delivery.tone, yours: delivery.yours },
+    deliveryStatus: delivery.status,
+    stage: delivery.stage,
+    needsYou,
+    pullRequestLine: undefined,
+    action: null,
+  });
+  const show = async (raw: Record<string, unknown>) => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ project: "env-a:project-a", ...raw }),
+          rowSignal: FactoryWorkRowSignal as never,
+        }),
+      );
+    });
+    views.push(view);
+    return view;
+  };
+  const deepText = (node: ReactTestInstance): string =>
+    node.children.map((child) => (typeof child === "string" ? child : deepText(child))).join(" ");
+  const rowOf = (view: ReactTestRenderer, key: string) =>
+    deepText(
+      view.root
+        .find(
+          (node) =>
+            node.props["data-work-item"] !== undefined &&
+            String(node.props["data-work-item"]).endsWith(`:${key}`),
+        )
+        .find((node) => node.type === "button" && "aria-current" in node.props),
+    );
+  const groupOf = (view: ReactTestRenderer, key: string) =>
+    groups(view).find((group) => group.rows.includes(key))?.name;
+  const occurrences = (text: string, part: string) => text.split(part).length - 1;
+
+  beforeEach(() => {
+    world.items = [
+      item("fd-queued", { labels: [FACTORY_AUTOPILOT_LABEL], title: "Cache plans" }),
+      item("fd-blocked", { title: "Fix login" }),
+      item("fd-running", { title: "Port sync" }),
+    ];
+    world.fleetRows = [
+      fleetRow(
+        "fd-blocked",
+        { status: "blocked", word: "Blocked", tone: "yours", yours: true },
+        "Tests fail on main.",
+      ),
+      fleetRow("fd-running", {
+        status: "running",
+        word: "Running",
+        tone: "working",
+        yours: false,
+        stage: "Author",
+      }),
+    ];
+  });
+
+  it("shows a queued row's place under Queued without a Queued badge, and the badge in a search", async () => {
+    const grouped = await show({});
+    expect(groupOf(grouped, "fd-queued")).toBe("Queued");
+    const text = rowOf(grouped, "fd-queued");
+    expect(text).toContain("Next");
+    expect(text).not.toContain("Queued");
+
+    const found = await show({ q: "Cache" });
+    expect(groups(found)).toEqual([]);
+    expect(rowOf(found, "fd-queued")).toContain("Queued");
+  });
+
+  it("shows a blocked delivery's reason under Needs you without a Blocked badge", async () => {
+    const view = await show({});
+    expect(groupOf(view, "fd-blocked")).toBe("Needs you");
+    const text = rowOf(view, "fd-blocked");
+    expect(text).toContain("Tests fail on main.");
+    expect(text).not.toContain("Blocked");
+
+    const found = await show({ q: "Fix" });
+    expect(rowOf(found, "fd-blocked")).toContain("Blocked");
+  });
+
+  it("names a running delivery's stage once under In progress", async () => {
+    const view = await show({});
+    expect(groupOf(view, "fd-running")).toBe("In progress");
+    const text = rowOf(view, "fd-running");
+    expect(occurrences(text, "Author")).toBe(1);
+    expect(text).not.toContain("Running");
+
+    const found = await show({ q: "Port" });
+    expect(rowOf(found, "fd-running")).toContain("Running · Author");
   });
 });

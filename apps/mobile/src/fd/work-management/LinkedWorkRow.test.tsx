@@ -191,6 +191,7 @@ describe("a mounted linked item", () => {
       text: string;
       onPress?: () => void;
     }>;
+    expect(confirm.map((button) => button.text)).toEqual(["Cancel", "Unlink"]);
     harness.setLink.mockResolvedValue({ _tag: "Success" });
     confirm.find((button) => button.text === "Unlink")?.onPress?.();
     expect(harness.setLink).toHaveBeenCalledWith({

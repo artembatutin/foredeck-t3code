@@ -14,7 +14,6 @@ import {
   type FactorySettingsErrors,
   factorySettingsDraft,
   factorySettingsDraftAdvanced,
-  factorySettingsDraftAfterSave,
   factorySettingsDraftChangeKeys,
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
@@ -23,7 +22,6 @@ import {
   factoryStartingScheduledTasks,
   rebaseFactorySettingsDraft,
   setFactoryRoleOption,
-  settleFactoryRoleModel,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type {
@@ -57,12 +55,14 @@ import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { FdFold } from "../list-rows";
+import { FdFailure, FdInlineError, FdNotice, FdSectionLoading } from "../states";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryErrorText } from "./deliver";
 import { FactorySettingsHeading } from "./FactorySettingsHeading";
 import { useClearFactorySetupRefusal } from "./hooks";
 import { keepFactorySettingsDraft, takeFactorySettingsDraft } from "./keptSettingsDraft";
-import { PipelineEditor } from "./PipelineEditor";
+import { PIPELINE_LABEL, PipelineEditor } from "./PipelineEditor";
 import {
   type FactorySettingsAccess,
   type FactorySettingsForm,
@@ -71,10 +71,10 @@ import {
   factoryFieldProposals,
   factoryMainCheckOnHold,
   factoryMainCheckText,
-  factoryPendingModelView,
   factoryProjectProviders,
   factoryRoleChoice,
   factoryRoleDescriptors,
+  factoryRoleDroppedOptionsText,
   factorySettingsMode,
   factorySettingsSave,
   factorySetupHelp,
@@ -118,23 +118,22 @@ const ADVANCED_LABEL = msg({ context: "Factory settings block" })`Advanced`;
 /** The fields under Advanced that can hold an error, which opens it. */
 const ADVANCED_ERROR_FIELDS = ["limits.verifyTimeoutMinutes", "highRiskEffort"] as const;
 
+const COMMANDS_ID = "factory-commands";
+const COMMANDS_LABEL = msg({ context: "Factory settings block" })`Commands`;
+const MODELS_LABEL = msg({ context: "Factory settings block" })`Role models`;
+const LIMITS_LABEL = msg("Limits");
+
+/** Each link reads as the heading it jumps to: both render the same label. */
 const SECTION_LINKS: ReadonlyArray<{
   readonly id: string;
   readonly label: string | Msg;
   /** Shown only when the server serves the pipeline. */
   readonly pipeline?: true;
 }> = [
-  {
-    id: COMMAND_HEADINGS.verifyCommand,
-    label: msg({ context: "Factory settings block" })`Commands`,
-  },
-  { id: "factory-models", label: msg({ context: "Factory settings block" })`Models` },
-  {
-    id: "factory-pipeline",
-    label: msg({ context: "the stages a delivery runs through" })`Pipeline`,
-    pipeline: true,
-  },
-  { id: "factory-limits", label: msg("Limits") },
+  { id: COMMANDS_ID, label: COMMANDS_LABEL },
+  { id: "factory-models", label: MODELS_LABEL },
+  { id: "factory-pipeline", label: PIPELINE_LABEL, pipeline: true },
+  { id: "factory-limits", label: LIMITS_LABEL },
   { id: ADVANCED_ID, label: ADVANCED_LABEL },
 ];
 
@@ -179,16 +178,24 @@ export function FactorySettings({
     useServerConfigs().get(target.environmentId)?.settings,
     target.projectId,
   );
+  const connectedIds = useConnectedEnvironmentIds();
   const access: FactorySettingsAccess = {
     supported: useAtomValue(factoryEnvironment.supported(target.environmentId)),
-    connected: useConnectedEnvironmentIds().some((id) => id === target.environmentId),
+    connected: connectedIds.some((id) => id === target.environmentId),
     writePermitted: useAtomValue(
       factoryEnvironment.setSettings.permissionAtom(target.environmentId),
     ),
   };
   if (factorySettingsMode(access) === "hidden") return null;
   return (
-    <SettingsSection id="factory" title={gt`Factory · ${{ environment: environmentLabel }}`}>
+    <SettingsSection
+      id="factory"
+      title={
+        connectedIds.length > 1
+          ? gt`Factory · ${{ environment: environmentLabel }}`
+          : gt({ context: "settings section title" })`Factory`
+      }
+    >
       {/* A draft belongs to one destination; another one starts from its own settings. */}
       <SettingsEditor
         key={JSON.stringify([target.environmentId, target.projectId])}
@@ -378,11 +385,9 @@ function SettingsEditor({
     return (
       <div className="p-4">
         {query.error ? (
-          <p className="text-destructive text-sm">{query.error}</p>
+          <FdFailure message={query.error} onRetry={query.refresh} />
         ) : (
-          <p className="text-muted-foreground text-sm">
-            <T>Loading Factory settings…</T>
-          </p>
+          <FdSectionLoading label={gt`Loading Factory settings…`} className="h-64" />
         )}
       </div>
     );
@@ -439,7 +444,7 @@ function SettingsEditor({
     if (result._tag === "Failure") setError(factoryErrorText(result.cause));
     else {
       clearSetupRefusal(target.environmentId, target.projectId);
-      setDraft(factorySettingsDraftAfterSave(draft, result.value));
+      setDraft(factorySettingsDraft(result.value));
       const keys = factorySettingsDraftChangeKeys(draft);
       setSaved({
         value: JSON.stringify(result.value),
@@ -495,7 +500,7 @@ function SettingsEditor({
           </a>
         ))}
       </nav>
-      {query.error ? <p className="text-destructive text-sm">{query.error}</p> : null}
+      {query.error ? <FdFailure message={query.error} onRetry={query.refresh} /> : null}
       <BuildBehindNotice target={target} />
       <p className="text-muted-foreground text-xs">
         <T>
@@ -504,6 +509,7 @@ function SettingsEditor({
         </T>
       </p>
       <div className="space-y-3">
+        <FactorySettingsHeading id={COMMANDS_ID}>{messages(COMMANDS_LABEL)}</FactorySettingsHeading>
         {commandEditor(
           "verifyCommand",
           gt({ context: "Factory verify command" })`Verify`,
@@ -520,13 +526,13 @@ function SettingsEditor({
       </div>
       <MainCheckStatus target={target} saved={draft.base} />
       {discoveryError !== null ? (
-        <p className="text-destructive text-xs">{discoveryError}</p>
+        <FdInlineError>{discoveryError}</FdInlineError>
       ) : factoryDiscoveryNote(discovery, messages) !== undefined ? (
         <p className="text-muted-foreground text-xs">{factoryDiscoveryNote(discovery, messages)}</p>
       ) : null}
       <div className="space-y-2">
         <FactorySettingsHeading id="factory-models">
-          <T>Role models</T>
+          {messages(MODELS_LABEL)}
         </FactorySettingsHeading>
         <p className="text-muted-foreground text-xs">
           <T>
@@ -563,7 +569,7 @@ function SettingsEditor({
       ) : null}
       <div className="space-y-2">
         <FactorySettingsHeading id="factory-limits">
-          <T>Limits</T>
+          {messages(LIMITS_LABEL)}
         </FactorySettingsHeading>
         <div className="grid gap-2 sm:grid-cols-3">{LIMITS.map(limitField)}</div>
         <p className="text-muted-foreground text-xs">
@@ -575,16 +581,12 @@ function SettingsEditor({
           <T>A blocked delivery does not count.</T>
         </p>
       </div>
-      <details
+      <FdFold
+        id={ADVANCED_ID}
+        summary={messages(ADVANCED_LABEL)}
         open={advancedOpen}
-        onToggle={(event) => setAdvancedChoice(event.currentTarget.open)}
+        onOpenChange={setAdvancedChoice}
       >
-        <summary
-          id={ADVANCED_ID}
-          className="cursor-pointer font-medium text-sm outline-none focus-visible:underline"
-        >
-          {messages(ADVANCED_LABEL)}
-        </summary>
         <div className="mt-3 space-y-5">
           <div className="space-y-2">
             <p className="text-muted-foreground text-xs">
@@ -660,7 +662,7 @@ function SettingsEditor({
             ) : null}
           </label>
         </div>
-      </details>
+      </FdFold>
       {editable ? (
         <div
           className={cn(
@@ -669,7 +671,7 @@ function SettingsEditor({
               "sticky bottom-0 z-10 -mx-4 border-t border-border bg-background px-4 py-3",
           )}
         >
-          {error ? <p className="text-destructive text-xs">{error}</p> : null}
+          {error ? <FdInlineError>{error}</FdInlineError> : null}
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -720,9 +722,9 @@ function SettingsEditor({
           </div>
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">
+        <FdNotice>
           <T>Changing Factory settings needs a live connection with the settings permission.</T>
-        </p>
+        </FdNotice>
       )}
     </div>
   );
@@ -748,16 +750,16 @@ export function RoleEditor(props: RoleEditorProps) {
 }
 
 /**
- * One role's model. A model change on a role with saved options waits here for the owner's
- * choice, so nothing saved disappears.
+ * One role's model. A change applies at once, keeping the options the new model offers, and names
+ * any it dropped.
  */
 function RoleModelEditor({ role, label, draft, providers, disabled, onDraft }: RoleEditorProps) {
   const gt = useGT();
   const messages = useMessages();
   const stored = draft.roles[role];
-  const choice = factoryRoleChoice(providers, stored, draft.pendingRoles[role], messages);
+  const choice = factoryRoleChoice(providers, stored, messages);
   const selected = choice.options.find((option) => option.value === choice.value);
-  const pending = factoryPendingModelView(providers, draft, role, messages);
+  const dropped = factoryRoleDroppedOptionsText(providers, draft, role, messages);
   return (
     <div className="space-y-2">
       <label className="block space-y-1 text-xs">
@@ -767,8 +769,15 @@ function RoleModelEditor({ role, label, draft, providers, disabled, onDraft }: R
           disabled={disabled}
           onValueChange={(value) => {
             const option = choice.options.find((entry) => entry.value === value);
-            if (option !== undefined)
-              onDraft(chooseFactoryRoleModel(draft, role, option.selection));
+            if (option === undefined) return;
+            onDraft(
+              chooseFactoryRoleModel(
+                draft,
+                role,
+                option.selection,
+                factoryRoleDescriptors(providers, option.selection),
+              ),
+            );
           }}
         >
           <SelectTrigger aria-label={gt`${{ role: label }} model`} size="sm">
@@ -789,56 +798,10 @@ function RoleModelEditor({ role, label, draft, providers, disabled, onDraft }: R
             <T>This environment no longer offers that model; it stays saved until you change it.</T>
           </span>
         ) : null}
+        {dropped !== undefined ? (
+          <span className="block text-muted-foreground">{dropped}</span>
+        ) : null}
       </label>
-      {pending !== null ? (
-        <div
-          className="space-y-1 rounded-md border p-2 text-xs"
-          aria-label={gt`${{ role: label }} saved options`}
-        >
-          <p>
-            <T>
-              <Var>{pending.nextLabel}</Var> is not applied yet. <Var>{pending.currentLabel}</Var>{" "}
-              stays until you choose what happens to its saved options:
-            </T>
-          </p>
-          <ul className="ps-3">
-            {pending.options.map((option) => (
-              <li key={option.id}>
-                {option.id}: {option.value}
-                {option.offered ? "" : ` ${gt`(the new model does not offer this)`}`}
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap gap-1">
-            {pending.canKeepOptions ? (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={disabled}
-                onClick={() => onDraft(settleFactoryRoleModel(draft, role, "keep_options"))}
-              >
-                <T>Keep these options</T>
-              </Button>
-            ) : null}
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => onDraft(settleFactoryRoleModel(draft, role, "clear_options"))}
-            >
-              <T>Remove them</T>
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={disabled}
-              onClick={() => onDraft(settleFactoryRoleModel(draft, role, "keep_model"))}
-            >
-              <T>Keep the old model</T>
-            </Button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

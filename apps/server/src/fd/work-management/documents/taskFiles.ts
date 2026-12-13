@@ -134,6 +134,9 @@ const NOTES_HEADING = "## Notes";
 // The section runs to the next H1 or H2 line.
 const SECTION_HEADING = /^#{1,2}(?:\s|$)/;
 const NOTE_PREFIX = /^- (\S+) \(/;
+// A note's later lines sit indented under its bullet. Four spaces is too deep to open a code
+// fence, start a heading or read as another note, so no line of a note can break the section.
+const NOTE_CONTINUATION = "    ";
 
 /**
  * `- <ISO> (<author>) <text>`. The author ends at its balancing parenthesis, so a label like
@@ -301,32 +304,50 @@ export const splitNotes = (body: string): { readonly rest: string; readonly note
 };
 
 /**
- * Comments from the `## Notes` section, one per `- <ISO> (<author>) <text>` line, in file
- * order. The id is the 1-based position; other lines in the section, and lines inside a code
- * fence, are not comments. A body longer than the wire allows is cut to fit.
+ * Comments from the `## Notes` section, one per `- <ISO> (<author>) <text>` line and the
+ * indented lines under it, in file order. The id is the 1-based position; other lines in the
+ * section, and lines inside a code fence, are not comments. A body longer than the wire allows
+ * is cut to fit.
  */
 export const parseNotes = (body: string): ReadonlyArray<WorkComment> => {
   const section = findNotes(body);
   if (section === undefined) return [];
-  const comments: Array<WorkComment> = [];
+  const notes: Array<{ createdAt: string; label: string; lines: Array<string> }> = [];
+  let open: (typeof notes)[number] | undefined;
+  let blanks = 0;
   // The heading line is never fenced, so the section's fence state starts closed.
   for (const line of bodyLines(body.slice(section.contentStart, section.end))) {
+    if (open !== undefined && !line.fenced) {
+      if (line.content.trim() === "") {
+        blanks += 1;
+        continue;
+      }
+      if (line.content.startsWith(NOTE_CONTINUATION)) {
+        open.lines.push(...Array.from({ length: blanks }, () => ""));
+        open.lines.push(line.content.slice(NOTE_CONTINUATION.length));
+        blanks = 0;
+        continue;
+      }
+    }
+    open = undefined;
+    blanks = 0;
     if (line.fenced) continue;
     const note = parseNoteLine(line.content);
     if (note === undefined || isoTimestamp(note.createdAt) === null) continue;
-    comments.push({
-      id: String(comments.length + 1),
-      author: { id: note.label, label: note.label },
-      body: truncateText(note.text, COMMENT_MAX_CHARS).text,
-      createdAt: note.createdAt,
-      updatedAt: null,
-    });
+    open = { createdAt: note.createdAt, label: note.label, lines: [note.text] };
+    notes.push(open);
   }
-  return comments;
+  return notes.map((note, index) => ({
+    id: String(index + 1),
+    author: { id: note.label, label: note.label },
+    body: truncateText(note.lines.join("\n"), COMMENT_MAX_CHARS).text,
+    createdAt: note.createdAt,
+    updatedAt: null,
+  }));
 };
 
 /**
- * Appends a note line after the last nonblank line of the `## Notes` section that is outside
+ * Appends a note after the last nonblank line of the `## Notes` section that is outside
  * a code fence. Without a section, one is created at the end of the body, or just before an
  * unterminated fence that would otherwise swallow it. Every other byte of the body is kept.
  * `newline` is the document's line break; it defaults to what the body itself uses.
@@ -336,6 +357,7 @@ export const appendNote = (
   line: string,
   newline: "\n" | "\r\n" = body.includes("\r\n") ? "\r\n" : "\n",
 ): string => {
+  const note = line.replaceAll("\n", newline);
   const section = findNotes(body);
   if (section === undefined) {
     const openAt = unterminatedFence(body);
@@ -344,7 +366,7 @@ export const appendNote = (
     if (prefix !== "" && !prefix.endsWith("\n")) prefix += newline;
     if (prefix !== "" && !/\n\r?\n$/.test(prefix)) prefix += newline;
     const separator = rest === "" ? "" : newline;
-    return `${prefix}${NOTES_HEADING}${newline}${line}${newline}${separator}${rest}`;
+    return `${prefix}${NOTES_HEADING}${newline}${note}${newline}${separator}${rest}`;
   }
   let insertAt = section.headingEnd;
   for (const current of bodyLines(body.slice(section.contentStart, section.end))) {
@@ -352,7 +374,7 @@ export const appendNote = (
       insertAt = section.contentStart + current.end;
     }
   }
-  return `${body.slice(0, insertAt)}${newline}${line}${body.slice(insertAt)}`;
+  return `${body.slice(0, insertAt)}${newline}${note}${body.slice(insertAt)}`;
 };
 
 /**
@@ -391,15 +413,28 @@ const singleLine = (value: string) => value.replace(/\s*(?:\r\n|\r|\n)\s*/g, " "
 /** Who wrote a note when the actor has no usable label. */
 const ANONYMOUS_AUTHOR = "someone";
 
-/** A comment's text as a note line carries it: line breaks collapsed to spaces, trimmed. */
-export const noteText = (text: string): string => singleLine(text);
+/**
+ * A comment's text as a note carries it: `\n` line breaks, no trailing whitespace on a line,
+ * trimmed.
+ */
+export const noteText = (text: string): string =>
+  text
+    .split(/\r\n|\r|\n/)
+    .map((line) => line.trimEnd())
+    .join("\n")
+    .trim();
 
 /**
- * `- <ISO> (<author>) <text>`, with line breaks collapsed to spaces. The author ends at its
- * balancing parenthesis when read back, so parentheses in the label become brackets, and a
- * blank label gets a stand-in so the line still reads back as a note.
+ * `- <ISO> (<author>) <text>`, the text's later lines indented under it, joined with `\n`. The
+ * author ends at its balancing parenthesis when read back, so parentheses in the label become
+ * brackets, and a blank label gets a stand-in so the line still reads back as a note.
  */
 export const formatNoteLine = (createdAt: string, label: string, text: string): string => {
   const author = singleLine(label.replaceAll("(", "[").replaceAll(")", "]"));
-  return `- ${createdAt} (${author === "" ? ANONYMOUS_AUTHOR : author}) ${noteText(text)}`;
+  const [first = "", ...later] = noteText(text).split("\n");
+  const continued = later.map((line) => (line === "" ? "" : `${NOTE_CONTINUATION}${line}`));
+  return [
+    `- ${createdAt} (${author === "" ? ANONYMOUS_AUTHOR : author}) ${first}`,
+    ...continued,
+  ].join("\n");
 };

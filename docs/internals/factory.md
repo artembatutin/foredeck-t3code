@@ -633,6 +633,18 @@ compaction; inherited native effort is read before overriding it rather than gue
 defaults ([`FactoryThreadEffects.ts`](../../apps/server/src/fd/factory/FactoryThreadEffects.ts),
 [`ProjectionMaintenance.ts`](../../apps/server/src/orchestration-v2/ProjectionMaintenance.ts)).
 
+## An already-done item ends without a pull request
+
+A single item's author may find the work already on its base and report that with
+`factory_submit_done` instead of committing. The report stands only for an untouched branch: the
+tool refuses a changed one, settle drops `no_new_commit` and treats a commit beside the report as
+unrepairable, since Factory cannot tell which of the two stands. The review's verified criteria
+then cite existing files, not changed ones. A passing review issues the merge's `close_out` with
+the item set done; no record or PR stage runs, as there is nothing to publish. A refused report is
+an ordinary fix-review round that drops it; a second refusal blocks `done_refused` before
+`repair` would, since an unchanged branch repeats the first refusal's fingerprint and would read as
+a repeated failure. A child never reports: its work is its parent's approved plan.
+
 ## Record checks the worktree again
 
 Record is the gate the server passes on its own. It reads the worktree again instead of trusting
@@ -880,9 +892,25 @@ answers only to the rules. It is published by then, so a mismatch or failed read
 resume pushes to it rather than opening another, and blocks without starting a watch. Nothing is
 edited on the host, and a host the pull request service cannot read blocks here on every delivery.
 
+## A merge verifies on the base's latest changes
+
+Before an automatic merge, [`FactoryPullRequest`](../../apps/server/src/fd/factory/FactoryPullRequest.ts)
+fetches the base and asks whether the approved commit already holds it. When it does not, the
+delivery enters `refresh`: Factory merges the base into the branch (a merge commit, never a rebase,
+so the reviewed commit stays in the pull request), runs verify on it and records it without a new
+review. [`FactoryRecord`](../../apps/server/src/fd/factory/FactoryRecord.ts) accepts that unreviewed
+HEAD only while `refresh` is set and only when its parents are exactly the last approved commit
+and the base it merged. The base can move again while a refresh verifies (the merge lock does not
+cover it), so a second refresh builds on the first one's approved merge, not the reviewed commit.
+Any other new commit is still refused. A base Factory cannot read blocks rather
+than merging unchecked. Projects without a verify command skip the check and merge as before.
+
+`FactoryWorker` runs merges of one project under a per-project lock, so the second merge's base
+check sees the first one's merge. The lock is in-process: one server owns a project's deliveries.
+
 ## Follow-through reads the link core's sync stores
 
-Factory merges only when the delivery's pipeline has Merge automatically on, and it never asks the
+Factory merges only when the delivery's pipeline has Merge set to Automatic, and it never asks the
 host about its pull request. It learns of a merge or close from the snapshot core's
 [pull request sync](../../apps/server/src/orchestration-v2/PullRequestSyncReactor.ts) commits as
 `thread.pull-request-link-updated`, on the thread the PR stage linked the pull request to: the
@@ -1246,8 +1274,11 @@ clear as `unavailable`. That is safe: by exhaustion, every later wake on that pr
 A deferred effect is recorded twice: as a demand in the assistant's tables and as `admissionWait` in
 Factory's state, with no shared transaction. The demand commits first, so a crash between them leaves
 an awaited effect with a demand and no mark. Factory's boot sweep treats an awaited effect with no job
-as lost and blocks it, so it first asks `deferredDemand` and re-marks one that was deferred; a read
-that fails reads as not deferred, and blocks rather than running it twice. Each tick also repairs the
+as lost, so it first asks `deferredDemand` and re-marks one that was deferred. A lost effect that
+only reads (`isRepeatableEffect` in [`state.ts`](../../apps/server/src/fd/factory/pipeline/state.ts):
+the settle check, the verify command, the fallback reads) is issued again as the same effect, so it
+counts once and a later restart repeats it again; any other blocks, and a deferral read that fails
+reads as not deferred, so it blocks rather than running twice. Each tick also repairs the
 other way, through `ensureDeferred` and `ensureEffectDemand`: a lost mark is written again, a marked
 effect with no demand gets one, and a demand for an effect no longer awaited is dropped with a notice
 naming Resume. The drop and the grant compare the effect and position they checked, because one

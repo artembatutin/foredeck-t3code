@@ -11,6 +11,8 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 import {
   currentDelivery,
   factoryCapacityNote,
+  factoryLimitWaitNote,
+  factoryRunsOnAnotherModel,
   factoryControls,
   factoryEnded,
   factoryItemFacts,
@@ -80,6 +82,38 @@ const STATUSES: ReadonlyArray<FactoryStatus> = [
   "cancelled",
   "unknown",
 ];
+
+describe("factoryCapacityNote while a usage limit holds its stage", () => {
+  const limitWait = { resetAt: "2026-12-12T15:30:00.000Z", instanceId: "claude", model: "m1" };
+  const at = (iso: string) => `<${iso}>`;
+
+  it("says it waits for the model's usage limit and when it resumes", () => {
+    expect(factoryCapacityNote({ status: "running", limitWait }, undefined, at)).toBe(
+      "Waiting for the model's usage limit · resumes <2026-12-12T15:30:00.000Z>",
+    );
+    expect(factoryLimitWaitNote(limitWait.resetAt, undefined, at)).toBe(
+      "Waiting for the model's usage limit · resumes <2026-12-12T15:30:00.000Z>",
+    );
+  });
+
+  it("says nothing of a limit once the delivery ended", () => {
+    expect(factoryCapacityNote({ status: "cancelled", limitWait }, undefined, at)).toBeUndefined();
+  });
+
+  it("words its status as waiting, in an idle tone that does not ask for the owner", () => {
+    expect(factoryStatusPresentation({ status: "running", limitWait })).toEqual({
+      word: "Waiting for usage limit",
+      tone: "idle",
+      yours: false,
+    });
+  });
+
+  it("offers Run on another model only while its stage waits on the limit", () => {
+    expect(factoryRunsOnAnotherModel({ status: "running", limitWait })).toBe(true);
+    expect(factoryRunsOnAnotherModel({ status: "running" })).toBe(false);
+    expect(factoryRunsOnAnotherModel({ status: "cancelled", limitWait })).toBe(false);
+  });
+});
 
 describe("factoryCapacityNote", () => {
   it("says a delivery waits for a slot only while the server says so", () => {
@@ -247,6 +281,8 @@ describe("a blocked delivery's next step", () => {
     invalid_submission:
       "Resume asks for a new one, after verifying the branch again where it must, or cancel it.",
     plan_empty: "Resume asks the planner for a plan again; cancel it if the item needs no work.",
+    follow_through_exhausted:
+      "Resume allows as many follow-through rounds again, or cancel it. A new comment from a person on the pull request still starts a round.",
     watch_ended:
       "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
     // The server's sentence ends in its own instruction.
@@ -254,6 +290,10 @@ describe("a blocked delivery's next step", () => {
     reviewed_refused: "Resume once that is fixed (a new review resumes it for you), or cancel it.",
     record_mismatch:
       "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+    merge_conflict:
+      "Resume allows as many follow-through rounds again: the pull request's thread merges its base and resolves the conflicts, and Factory verifies and reviews the branch before it merges. Or merge it yourself, or cancel it.",
+    done_refused:
+      "Resume verifies and reviews the author's already-done report again; if the review refuses it, the author gets a round to do the work. Or cancel it.",
     // A newer server's reason.
     unknown: GENERAL,
   };
@@ -281,6 +321,29 @@ describe("a blocked delivery's next step", () => {
     },
   );
 
+  it("says what to do once when a failed effect's reason ends in its own instruction", () => {
+    const reason =
+      "The pull request could not be merged: checks failed. Merge it yourself, or Resume to try again.";
+    const next = factoryNextAction({
+      status: "blocked",
+      needsYou: reason,
+      blockReason: "effect_failed",
+    });
+    expect(next.detail).toBe(reason);
+    expect(next.step).toBeUndefined();
+  });
+
+  it("still gives a failed effect that only names its error the general next step", () => {
+    const reason = "git push failed: exit code 128.";
+    const next = factoryNextAction({
+      status: "blocked",
+      needsYou: reason,
+      blockReason: "effect_failed",
+    });
+    expect(next.step).toBe(NEXT_STEPS.effect_failed);
+    expect(next.detail).toBe(`${reason} ${NEXT_STEPS.effect_failed}`);
+  });
+
   it("keeps the general step for a server that names no reason", () => {
     expect(factoryNextAction({ status: "blocked", needsYou }).detail).toBe(
       `${needsYou} ${GENERAL}`,
@@ -297,6 +360,7 @@ describe("factoryBlockedByReview", () => {
     expect(
       factoryBlockedByReview({ status: "blocked", blockReason: "review_changes_required" }),
     ).toBe(true);
+    expect(factoryBlockedByReview({ status: "blocked", blockReason: "done_refused" })).toBe(true);
     expect(
       factoryBlockedByReview({
         status: "blocked",

@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 
 import { workQueuePlaceLabel } from "../work-management/index.ts";
-import { factoryQueuedPlaces, factoryUpNext } from "./upNext.ts";
+import { factoryQueuedPlaces, factoryUpNext, factoryWaitingOn } from "./upNext.ts";
 
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
 
@@ -69,6 +69,33 @@ describe("factoryUpNext", () => {
     expect(keys(factoryUpNext(items, []))).toEqual(["high", "medium", "low", "none"]);
   });
 
+  it("lists the items Factory put last for overlapping files after the others it may pick", () => {
+    const items = [
+      item("blocked", { blocked: true }),
+      item("old", { createdAt: "2026-11-01T09:00:00.000Z" }),
+      item("middle", { createdAt: "2026-11-02T09:00:00.000Z" }),
+      item("new", { createdAt: "2026-11-03T09:00:00.000Z" }),
+    ];
+    expect(keys(factoryUpNext(items, [], [item("old").ref]))).toEqual([
+      "middle",
+      "new",
+      "old",
+      "blocked",
+    ]);
+    // Past the first candidates a start compares, pick order holds.
+    const many = Array.from({ length: 22 }, (_, index) =>
+      item(`fd-${String(index).padStart(2, "0")}`, {
+        createdAt: `2026-11-${String(index + 1).padStart(2, "0")}T09:00:00.000Z`,
+      }),
+    );
+    expect(keys(factoryUpNext(many, [], [many[0]!.ref])).slice(18)).toEqual([
+      "fd-19",
+      "fd-00",
+      "fd-20",
+      "fd-21",
+    ]);
+  });
+
   it("lists the older item first within one priority, and one without a creation time last", () => {
     const { createdAt: _, ...undated } = item("undated", { priority: "high" });
     const items = [
@@ -87,6 +114,18 @@ describe("factoryUpNext", () => {
       item("none"),
     ];
     expect(keys(factoryUpNext(items, []))).toEqual(["low", "none", "blocked-high", "blocked-low"]);
+  });
+
+  it("lists a low item a queued high item waits on before a medium item", () => {
+    const items = [
+      item("medium", { priority: "medium", createdAt: "2026-11-01T09:00:00.000Z" }),
+      item("low", { priority: "low" }),
+      item("high", { priority: "high", blocked: true, blockedBy: [WorkItemId.make("low")] }),
+    ];
+    expect(keys(factoryUpNext(items, []))).toEqual(["low", "medium", "high"]);
+    // A waiting item without the queue label lifts nothing.
+    const unlabeled = [...items.slice(0, 2), { ...items[2]!, labels: [] }];
+    expect(keys(factoryUpNext(unlabeled, []))).toEqual(["medium", "low"]);
   });
 
   it("leaves out what Factory would not start", () => {
@@ -170,9 +209,59 @@ describe("factoryQueuedPlaces", () => {
     ]);
   });
 
+  it("says which waiting item moved an item ahead of its own priority", () => {
+    const waits = (key: string, blocker: string, priority: WorkItemSummary["priority"]) =>
+      item(key, { blocked: true, blockedBy: [WorkItemId.make(blocker)], priority });
+    expect(
+      places(
+        [
+          item("fd-medium", { priority: "medium", createdAt: "2026-11-01T09:00:00.000Z" }),
+          item("fd-low001", { priority: "low" }),
+          item("fd-low002", { priority: "low" }),
+          waits("fd-mid001", "fd-low002", "medium"),
+          waits("fd-high01", "fd-low001", "high"),
+        ],
+        (ref) => ref.itemId,
+      ),
+    ).toEqual([
+      "fd-low001 Next · before fd-high01",
+      "fd-medium 2",
+      "fd-low002 3 · before fd-mid001",
+      "fd-high01 after fd-low001",
+      "fd-mid001 after fd-low002",
+    ]);
+  });
+
   it("names no Next when every queued item is blocked", () => {
     expect(
       places([item("fd-block1", { blocked: true, blockedBy: [WorkItemId.make("x")] })]),
     ).toEqual(["fd-block1 after x"]);
+  });
+});
+
+describe("factoryWaitingOn", () => {
+  const keyOf = (ref: { readonly itemId: string }) =>
+    ref.itemId === "id-b" ? "fd-b" : ref.itemId === "id-c" ? "fd-c" : undefined;
+
+  it("names the first blocker it can name and counts the others", () => {
+    const waiting = factoryWaitingOn(
+      item("fd-x", {
+        blocked: true,
+        blockedBy: ["id-a", "id-b", "id-c"].map((id) => WorkItemId.make(id)),
+      }),
+      keyOf,
+    );
+    expect(waiting).toEqual({
+      ref: { sourceId, itemId: WorkItemId.make("id-b") },
+      key: "fd-b",
+      more: 2,
+    });
+  });
+
+  it("falls back to the first blocker's id, and is null with no blocker", () => {
+    expect(factoryWaitingOn(item("fd-x", { blockedBy: [WorkItemId.make("id-z")] }), keyOf)).toEqual(
+      { ref: { sourceId, itemId: WorkItemId.make("id-z") }, key: "id-z", more: 0 },
+    );
+    expect(factoryWaitingOn(item("fd-x"), keyOf)).toBeNull();
   });
 });

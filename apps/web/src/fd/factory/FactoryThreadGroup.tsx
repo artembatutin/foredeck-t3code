@@ -2,11 +2,13 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   factoryGroupedThreadLabel,
   factoryThreadGroupCount,
+  type FactoryGroupedThreadLabel,
   type FactoryThreadGroup,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { ChevronRightIcon, CircleDotIcon } from "lucide-react";
+import { CircleDotIcon, HammerIcon, ScanSearchIcon } from "lucide-react";
+import { FdDisclosureChevron } from "../list-rows";
 import type { ReactNode, SyntheticEvent } from "react";
 
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
@@ -51,10 +53,15 @@ function Toggle({ group }: { readonly group: FactoryThreadGroup }) {
       onDoubleClick={keepFromRow}
       className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-sm px-1 text-secondary-label text-xs hover:bg-sidebar-foreground/8 hover:text-foreground aria-disabled:cursor-default"
     >
-      <ChevronRightIcon aria-hidden className={cn("size-3 shrink-0", open && "rotate-90")} />
+      <FdDisclosureChevron open={open} />
       {group.threads.length}
     </button>
   );
+}
+
+/** Whether the thread is a delivery's author row, which carries the disclosure. */
+export function useFactoryAuthorRow(environmentId: EnvironmentId, threadId: ThreadId): boolean {
+  return useFactoryThreadGroup(scopeThreadRef(environmentId, threadId)) !== null;
 }
 
 /** The disclosure on a delivery's author row; nothing on any other row. */
@@ -63,11 +70,29 @@ export function FactoryThreadGroupToggle({ environmentId, threadId }: AuthorRow)
   return group === null ? null : <Toggle group={group} />;
 }
 
+/**
+ * Where the author row's title starts, so the threads under it line up with titles: at the card's
+ * content inset, or past the project icon of a slim or folder row.
+ */
+export type FactoryThreadGroupInset = "card" | "afterIcon";
+
+const INSET_CLASS_NAME: Record<FactoryThreadGroupInset, string> = {
+  card: "pl-(--sidebar-row-content-inset)",
+  afterIcon: "pl-9",
+};
+
+function RoleMark({ label }: { readonly label: FactoryGroupedThreadLabel }) {
+  const Icon = label.kind === "attempt" ? HammerIcon : ScanSearchIcon;
+  return <Icon aria-hidden data-role-mark={label.kind} className="size-3.5 shrink-0" />;
+}
+
 function Rows({
   group,
+  inset,
   onOpen,
 }: {
   readonly group: FactoryThreadGroup;
+  readonly inset: FactoryThreadGroupInset;
   readonly onOpen: (ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
@@ -95,12 +120,14 @@ function Rows({
                   onPointerDown={keepFromRow}
                   onKeyDown={keepFromRow}
                   className={cn(
-                    "flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md pr-2 pl-7 text-left text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+                    "flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md pr-2 text-left text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+                    INSET_CLASS_NAME[inset],
                     active && "bg-sidebar-row-hover text-sidebar-foreground",
                   )}
                 />
               }
             >
+              <RoleMark label={thread.label} />
               <span className="min-w-0 flex-1 truncate">{label}</span>
               {thread.waitsOnOwner ? (
                 <CircleDotIcon
@@ -121,10 +148,14 @@ function Rows({
 export function FactoryThreadGroupRows({
   environmentId,
   threadId,
+  inset,
   onOpen,
-}: AuthorRow & { readonly onOpen: (ref: ScopedThreadRef) => void }) {
+}: AuthorRow & {
+  readonly inset: FactoryThreadGroupInset;
+  readonly onOpen: (ref: ScopedThreadRef) => void;
+}) {
   const group = useFactoryThreadGroup(scopeThreadRef(environmentId, threadId));
-  return group === null ? null : <Rows group={group} onOpen={onOpen} />;
+  return group === null ? null : <Rows group={group} inset={inset} onOpen={onOpen} />;
 }
 
 function useGroupedLabelText(environmentId: EnvironmentId, threadId: ThreadId): string | null {

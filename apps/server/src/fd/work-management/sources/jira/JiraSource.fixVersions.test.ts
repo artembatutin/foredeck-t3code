@@ -269,13 +269,100 @@ describe("JiraSource fix versions", () => {
     }),
   );
 
-  it.effect("reads a version's progress from its issue counts", () =>
-    Effect.gen(function* () {
-      const adapter = yield* adapterWith(jira());
-      assert.deepStrictEqual(yield* adapter.versionProgress!(runtime, "201"), {
-        total: 7,
-        open: 2,
+  describe("version progress", () => {
+    interface Issue {
+      readonly labels: ReadonlyArray<string>;
+      readonly category: "new" | "indeterminate" | "done";
+      readonly resolved: boolean;
+    }
+    const categoryIds = { new: 2, done: 3, indeterminate: 4 } as const;
+    // Counts searches the way Jira would for one version's issues, and still answers Jira's own
+    // version counts, which follow the Resolution field and know nothing of labels.
+    const versionJira = (issues: ReadonlyArray<Issue>) =>
+      fakeJira((seen) => {
+        if (seen.path === "/rest/api/3/version/201/unresolvedIssueCount") {
+          return {
+            issuesCount: issues.length,
+            issuesUnresolvedCount: issues.filter((issue) => !issue.resolved).length,
+          };
+        }
+        if (seen.path !== "/rest/api/3/search/approximate-count") return undefined;
+        const jql = (seen.body as { jql: string }).jql;
+        if (!jql.includes(`project = "PROJ"`) || !jql.includes("fixVersion = 201")) {
+          return { count: 0 };
+        }
+        const label = /labels = "([^"]+)"/.exec(jql)?.[1];
+        const category = /statusCategory = (\d+)/.exec(jql)?.[1];
+        return {
+          count: issues.filter(
+            (issue) =>
+              (label === undefined || issue.labels.includes(label)) &&
+              (category === undefined || String(categoryIds[issue.category]) === category),
+          ).length,
+        };
       });
-    }),
-  );
+
+    it.effect("counts issues in a done status as done even with no resolution", () =>
+      Effect.gen(function* () {
+        const done: Issue = { labels: [], category: "done", resolved: false };
+        const adapter = yield* adapterWith(versionJira([done, done, done]));
+        assert.deepStrictEqual(yield* adapter.versionProgress!(runtime, "201"), {
+          total: 3,
+          open: 0,
+        });
+      }),
+    );
+
+    it.effect("counts an open issue by its status category even when it is resolved", () =>
+      Effect.gen(function* () {
+        const adapter = yield* adapterWith(
+          versionJira([
+            { labels: [], category: "done", resolved: true },
+            { labels: [], category: "indeterminate", resolved: true },
+            { labels: [], category: "new", resolved: false },
+          ]),
+        );
+        assert.deepStrictEqual(yield* adapter.versionProgress!(runtime, "201"), {
+          total: 3,
+          open: 2,
+        });
+      }),
+    );
+
+    it.effect("counts only the issues carrying the source's label", () =>
+      Effect.gen(function* () {
+        const fake = versionJira([
+          { labels: ["web"], category: "done", resolved: true },
+          { labels: ["web"], category: "new", resolved: false },
+          { labels: ["mobile"], category: "done", resolved: true },
+          { labels: [], category: "new", resolved: false },
+        ]);
+        const adapter = yield* adapterWith(fake);
+        const labelled: WorkSourceRuntime = {
+          ...runtime,
+          config: {
+            kind: "jira",
+            siteUrl: "https://acme.atlassian.net",
+            projectKey: "PROJ",
+            email: "me@acme.test",
+            label: "web",
+          },
+        };
+        assert.deepStrictEqual(yield* adapter.versionProgress!(labelled, "201"), {
+          total: 2,
+          open: 1,
+        });
+      }),
+    );
+
+    it.effect("refuses a version id that is not one of Jira's", () =>
+      Effect.gen(function* () {
+        const fake = versionJira([]);
+        const adapter = yield* adapterWith(fake);
+        const exit = yield* Effect.exit(adapter.versionProgress!(runtime, "1 OR project = X"));
+        assert.isTrue(Exit.isFailure(exit));
+        assert.deepStrictEqual(fake.seen, []);
+      }),
+    );
+  });
 });

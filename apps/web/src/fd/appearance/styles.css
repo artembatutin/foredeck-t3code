@@ -22,6 +22,41 @@
   }
 }
 
+/* Work's priority and status marks share these hues. Each clears 3:1 against the light canvas
+   (600 steps) and the dark one (400 steps), as WCAG asks of a graphic that carries meaning. */
+:root {
+  --work-mark-red: var(--color-red-600);
+  --work-mark-red-orange: color-mix(in oklab, var(--color-red-600) 50%, var(--color-orange-600));
+  --work-mark-orange: var(--color-orange-600);
+  --work-mark-amber: var(--color-amber-600);
+  --work-mark-blue: var(--color-blue-600);
+  --work-mark-slate: var(--color-slate-500);
+  --work-mark-violet: var(--color-violet-600);
+  --work-mark-green: var(--color-green-600);
+
+  @variant dark {
+    --work-mark-red: var(--color-red-400);
+    --work-mark-red-orange: color-mix(in oklab, var(--color-red-400) 50%, var(--color-orange-400));
+    --work-mark-orange: var(--color-orange-400);
+    --work-mark-amber: var(--color-amber-400);
+    --work-mark-blue: var(--color-blue-400);
+    --work-mark-slate: var(--color-slate-400);
+    --work-mark-violet: var(--color-violet-400);
+    --work-mark-green: var(--color-green-400);
+  }
+}
+
+@theme inline {
+  --color-work-mark-red: var(--work-mark-red);
+  --color-work-mark-red-orange: var(--work-mark-red-orange);
+  --color-work-mark-orange: var(--work-mark-orange);
+  --color-work-mark-amber: var(--work-mark-amber);
+  --color-work-mark-blue: var(--work-mark-blue);
+  --color-work-mark-slate: var(--work-mark-slate);
+  --color-work-mark-violet: var(--work-mark-violet);
+  --color-work-mark-green: var(--work-mark-green);
+}
+
 @theme {
   --text-fd-wordmark: 22px;
   --text-fd-wordmark--line-height: 1.35;

@@ -53,7 +53,32 @@ export interface WorkBoardColumn {
   readonly statuses: ReadonlyMap<WorkSourceId, WorkWorkflowStatus>;
   /** Done and cancelled columns start folded and read their items only once opened. */
   readonly closed: boolean;
+  /**
+   * A column of the board: some source with it shows it in its settings' Board columns, or chose
+   * none. A hidden one is still a status to move to.
+   */
+  readonly shown: boolean;
+  /** The folded column at the end for items no shown column of their Work status holds. */
+  readonly other?: true;
 }
+
+/** The key of the board's Other statuses column. */
+export const WORK_BOARD_OTHER_KEY = "other:";
+
+/**
+ * Where a column of `rank` goes from `from` on: before the first of a higher rank, else last. A
+ * Markdown workflow keeps its editor's order, so the columns need not be sorted by rank.
+ */
+const beforeHigherRank = (
+  statuses: ReadonlyArray<WorkStatus>,
+  rank: number,
+  from: number,
+): number => {
+  const at = statuses.findIndex(
+    (status, index) => index >= from && WORK_STATUS_RANK[status] > rank,
+  );
+  return at === -1 ? statuses.length : at;
+};
 
 const columnKey = (status: WorkWorkflowStatus) =>
   `${status.status}:${status.name.trim().toLowerCase()}`;
@@ -74,14 +99,17 @@ export const workBoardWorkflow = (
   );
 
 /**
- * The board's columns in workflow order. Statuses of two sources with the same name and Work
- * status share a column; a status only a later source has goes after the one it follows there.
+ * The board's columns in the order each workflow lists them, as a Markdown source's editor does.
+ * Statuses of two sources with the same name and Work status share a column; a status only a
+ * later source has goes after the one it follows there.
  * `workStatusColumns` keeps all four of Work's own statuses, as a server without workflows shows.
  */
 export const workBoardColumns = (
   workflows: ReadonlyArray<{
     readonly sourceId: WorkSourceId;
     readonly statuses: ReadonlyArray<WorkWorkflowStatus>;
+    /** The status ids the source's settings show as columns; null or absent shows them all. */
+    readonly shown?: ReadonlyArray<string> | null | undefined;
   }>,
   options: { readonly workStatusColumns?: boolean } = {},
 ): ReadonlyArray<WorkBoardColumn> => {
@@ -97,9 +125,7 @@ export const workBoardColumns = (
   >();
   const place = (sourceId: WorkSourceId | null, statuses: ReadonlyArray<WorkWorkflowStatus>) => {
     let after = -1;
-    for (const status of [...statuses].sort(
-      (left, right) => WORK_STATUS_RANK[left.status] - WORK_STATUS_RANK[right.status],
-    )) {
+    for (const status of statuses) {
       const key = columnKey(status);
       const existing = columns.get(key);
       if (existing !== undefined) {
@@ -115,24 +141,37 @@ export const workBoardColumns = (
         own: workOwnWorkflowStatus(status),
         statuses: new Map(sourceId === null ? [] : [[sourceId, status]]),
       });
-      // After the status it follows in this workflow, else after the last of a lower rank.
+      // Right after the status it follows in this workflow where both have one rank, else after
+      // it before the first column of a higher rank.
       const rank = WORK_STATUS_RANK[status.status];
       const at =
         after >= 0 && WORK_STATUS_RANK[columns.get(keys[after]!)!.status] === rank
           ? after + 1
-          : keys.filter((other) => WORK_STATUS_RANK[columns.get(other)!.status] <= rank).length;
+          : beforeHigherRank(
+              keys.map((other) => columns.get(other)!.status),
+              rank,
+              after + 1,
+            );
       keys.splice(at, 0, key);
       after = at;
     }
   };
   for (const workflow of workflows) place(workflow.sourceId, workflow.statuses);
   if (options.workStatusColumns === true) place(null, WORK_OWN_WORKFLOW);
+  const chosen = new Map(workflows.map((workflow) => [workflow.sourceId, workflow.shown ?? null]));
   return keys.map((key) => {
     const column = columns.get(key)!;
     return {
       key,
       ...column,
       closed: column.status === "done" || column.status === "cancelled",
+      // A Work status column no source has, or one a source shows or chose nothing for.
+      shown:
+        column.statuses.size === 0 ||
+        [...column.statuses].some(([sourceId, status]) => {
+          const ids = chosen.get(sourceId) ?? null;
+          return ids === null || ids.includes(status.id);
+        }),
     };
   });
 };
@@ -177,10 +216,25 @@ export interface WorkBoardPendingMove {
   readonly revision: string;
 }
 
+/** The item's own column: the one it was dropped on while that move is pending, else its status's. */
+export const workBoardStatusColumn = (
+  columns: ReadonlyArray<WorkBoardColumn>,
+  item: Pick<WorkItemSummary, "ref" | "revision" | "status" | "nativeStatus">,
+  pending: ReadonlyMap<string, WorkBoardPendingMove> = new Map(),
+): WorkBoardColumn | null => {
+  const move = pending.get(workItemRefString(item.ref));
+  const moved =
+    move !== undefined && move.revision === item.revision
+      ? columns.find((column) => column.key === move.columnKey)
+      : undefined;
+  return moved ?? workBoardColumnOf(columns, item);
+};
+
 /**
- * The columns with their cards, each column keeping `entries`' order. A card being moved sits in
- * the column it was dropped on. An item no column has gets a column of its Work status, which
- * refuses every drop.
+ * The shown columns with their cards, each column keeping `entries`' order. A card being moved
+ * sits in the column it was dropped on. An item whose column is hidden sits in the nearest shown
+ * column of its Work status, else in a folded Other statuses column at the end, which refuses
+ * every drop. An item no column has gets a column of its Work status, which refuses every drop.
  */
 export const workBoardLayout = <Entry>(
   columns: ReadonlyArray<WorkBoardColumn>,
@@ -188,17 +242,39 @@ export const workBoardLayout = <Entry>(
   itemOf: (entry: Entry) => WorkItemSummary,
   pending: ReadonlyMap<string, WorkBoardPendingMove> = new Map(),
 ): ReadonlyArray<{ readonly column: WorkBoardColumn; readonly entries: ReadonlyArray<Entry> }> => {
-  const shown = [...columns];
-  const byKey = new Map<string, Array<Entry>>(columns.map((column) => [column.key, []]));
+  const shown = columns.filter((column) => column.shown);
+  const hiding = shown.length < columns.length;
+  const byKey = new Map<string, Array<Entry>>(shown.map((column) => [column.key, []]));
+  let other: WorkBoardColumn | null = null;
   for (const entry of entries) {
     const item = itemOf(entry);
-    const move = pending.get(workItemRefString(item.ref));
-    const moved =
-      move !== undefined && move.revision === item.revision
-        ? shown.find((column) => column.key === move.columnKey)
-        : undefined;
-    let column = moved ?? workBoardColumnOf(shown, item);
-    if (column === null) {
+    const own = workBoardStatusColumn(columns, item, pending);
+    let column: WorkBoardColumn | null | undefined = own?.shown === true ? own : undefined;
+    if (column === undefined && (own !== null || hiding)) {
+      const from = own === null ? 0 : columns.indexOf(own);
+      column = columns
+        .filter((candidate) => candidate.shown && candidate.status === item.status)
+        .sort(
+          (left, right) =>
+            Math.abs(columns.indexOf(left) - from) - Math.abs(columns.indexOf(right) - from) ||
+            columns.indexOf(left) - columns.indexOf(right),
+        )[0];
+      if (column === undefined) {
+        other ??= {
+          key: WORK_BOARD_OTHER_KEY,
+          name: "Other statuses",
+          status: "unknown",
+          own: false,
+          statuses: new Map(),
+          closed: true,
+          shown: true,
+          other: true,
+        };
+        column = other;
+        if (!byKey.has(column.key)) byKey.set(column.key, []);
+      }
+    }
+    if (column === null || column === undefined) {
       const own = WORK_OWN_WORKFLOW.find((status) => status.status === item.status);
       column = {
         key: `${item.status}:`,
@@ -207,10 +283,14 @@ export const workBoardLayout = <Entry>(
         own: true,
         statuses: new Map(),
         closed: item.status === "done" || item.status === "cancelled",
+        shown: true,
       };
-      const rank = WORK_STATUS_RANK[item.status];
       shown.splice(
-        shown.filter((other) => WORK_STATUS_RANK[other.status] <= rank).length,
+        beforeHigherRank(
+          shown.map((other) => other.status),
+          WORK_STATUS_RANK[item.status],
+          0,
+        ),
         0,
         column,
       );
@@ -218,7 +298,10 @@ export const workBoardLayout = <Entry>(
     }
     byKey.get(column.key)!.push(entry);
   }
-  return shown.map((column) => ({ column, entries: byKey.get(column.key) ?? [] }));
+  return [...shown, ...(other === null ? [] : [other])].map((column) => ({
+    column,
+    entries: byKey.get(column.key) ?? [],
+  }));
 };
 
 /** Whether a card of `sourceId` may be dropped on `column`: its source has that status. */
@@ -237,7 +320,7 @@ type WorkBoardTransitionChoice =
  * one of Work's own. Several are left to the owner; one that needs fields Work cannot fill is
  * refused, as the panel's menu refuses it.
  */
-const workBoardTransition = (
+export const workBoardTransition = (
   target: WorkWorkflowStatus,
   transitions: ReadonlyArray<WorkTransition>,
 ): WorkBoardTransitionChoice => {
@@ -255,6 +338,16 @@ const workBoardTransition = (
   return only.requiresFields
     ? { _tag: "needs-fields", transition: only }
     : { _tag: "transition", transition: only };
+};
+
+/** Whether `transitions` hold none that leads to `column`, so a move there is refused unsent. */
+export const workBoardUnreachable = (
+  column: WorkBoardColumn,
+  sourceId: WorkSourceId,
+  transitions: ReadonlyArray<WorkTransition>,
+): boolean => {
+  const target = column.statuses.get(sourceId);
+  return target !== undefined && workBoardTransition(target, transitions)._tag === "no-transition";
 };
 
 /**
@@ -344,3 +437,17 @@ export const runWorkBoardMove = async <A>(input: {
   );
   return { _tag: "written", change, outcome };
 };
+
+/**
+ * Whether a refused move can be sent again with a comment: its transition's only required field is
+ * a comment, or the tracker's refusal asks for one, as a workflow validator does ("Reason is
+ * Required in the Comments").
+ */
+export const workMoveWantsComment = (
+  refusal:
+    | { readonly _tag: "needs-fields"; readonly transition: WorkTransition }
+    | { readonly _tag: "failed"; readonly message: string },
+): boolean =>
+  refusal._tag === "needs-fields"
+    ? refusal.transition.needsComment === true
+    : /\bcomments?\b/i.test(refusal.message);

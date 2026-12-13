@@ -17,7 +17,6 @@ import {
   compareWorkItems,
   holdWorkOrder,
   defaultWorkWorkspace,
-  itemInView,
   linkPrompts,
   factoryOwnsThread,
   linksByThread,
@@ -52,16 +51,15 @@ import {
   workRowMeta,
   workRowShowsStatus,
   workShownLabels,
-  workViewGrouped,
   workRunStatusLabel,
   workSearchFirst,
   workSearchMention,
   workSentryFactsText,
   workAssigneeSuggestions,
   workWaitingLink,
+  workWaitsOnLabel,
   writeWorkListPreferences,
 } from "./model.ts";
-import { workViewStatuses } from "./paging.ts";
 
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
 const ref = { sourceId, itemId: WorkItemId.make("fd-7k3qa2") };
@@ -188,49 +186,6 @@ describe("compareWorkItems and holdWorkOrder", () => {
   });
 });
 
-describe("itemInView", () => {
-  it("keeps Ready to unblocked todos nobody is working on", () => {
-    const todo = { status: "todo", blocked: false } as const;
-    expect(itemInView("ready", todo, [])).toBe(true);
-    expect(itemInView("ready", { ...todo, blocked: true }, [])).toBe(false);
-    expect(itemInView("ready", todo, ["working"])).toBe(false);
-    expect(itemInView("ready", todo, ["settled"])).toBe(true);
-    expect(itemInView("active", todo, ["needs-input"])).toBe(true);
-    expect(itemInView("active", todo, ["settled"])).toBe(false);
-    const started = { status: "in_progress", blocked: false } as const;
-    expect(itemInView("active", started, [])).toBe(true);
-    expect(itemInView("active", started, ["settled"])).toBe(true);
-    expect(itemInView("ready", started, [])).toBe(false);
-    expect(itemInView("done", started, [])).toBe(false);
-    expect(itemInView("done", { status: "cancelled", blocked: false }, [])).toBe(true);
-    expect(itemInView("all", { status: "unknown", blocked: true }, [])).toBe(true);
-
-    const result = {
-      ended: "thread",
-      outcome: "finished",
-      at: "2026-11-28T10:00:00.000Z",
-    } as const;
-    const held = { ...todo, held: result };
-    expect(itemInView("ready", held, [])).toBe(false);
-    expect(itemInView("ready", held, ["settled"])).toBe(false);
-    expect(itemInView("active", held, [])).toBe(true);
-    expect(itemInView("done", held, [])).toBe(false);
-    const closed = { status: "done", blocked: false, held: result } as const;
-    expect(itemInView("active", closed, [])).toBe(false);
-    expect(itemInView("done", closed, [])).toBe(true);
-  });
-
-  it("keeps a done or cancelled item out of Active whatever threads it still links", () => {
-    for (const status of ["done", "cancelled"] as const) {
-      const closed = { status, blocked: false } as const;
-      expect(itemInView("active", closed, ["idle"])).toBe(false);
-      expect(itemInView("active", closed, ["needs-input"])).toBe(false);
-      expect(itemInView("done", closed, ["idle"])).toBe(true);
-    }
-    expect(itemInView("active", { status: "todo", blocked: false }, ["idle"])).toBe(true);
-  });
-});
-
 describe("workRowAction", () => {
   const todo = { status: "todo", blocked: false } as const;
   const inProgress = { status: "in_progress", blocked: false } as const;
@@ -288,6 +243,9 @@ describe("workListGroup", () => {
   } as const;
   const done = { status: "done" } as const;
   const cancelled = { status: "cancelled" } as const;
+  const othersInProgress = { status: "in_progress", assignedToOther: true } as const;
+  const othersTodo = { status: "todo", assignedToOther: true } as const;
+  const mineInProgress = { status: "in_progress", assignedToOther: false } as const;
 
   it.each([
     ["Factory says it is yours", todo, null, "yours", "needs-you"],
@@ -307,9 +265,21 @@ describe("workListGroup", () => {
     ["a thread is working", inProgress, "working", null, "in-progress"],
     ["a working thread over Factory's queue", todo, "working", "queued", "in-progress"],
     ["Factory queued it", todo, null, "queued", "queued"],
-    ["a cancelled delivery's held result", heldCancelled, "stopped", null, "not-started"],
+    ["a cancelled delivery's held result", heldCancelled, "stopped", null, "in-progress"],
     ["a todo with nothing running", todo, null, null, "not-started"],
-    ["an in-progress item no thread is on", inProgress, "unattended", undefined, "needs-you"],
+    ["an in-progress item no thread is on", inProgress, "unattended", undefined, "in-progress"],
+    ["an in-progress item no thread ever worked on", inProgress, null, undefined, "in-progress"],
+    ["someone else's in-progress item", othersInProgress, null, undefined, "in-progress"],
+    [
+      "someone else's item a thread asks about",
+      othersInProgress,
+      "needs-input",
+      null,
+      "in-progress",
+    ],
+    ["someone else's item Factory calls yours", othersTodo, null, "yours", "in-progress"],
+    ["someone else's todo with nothing running", othersTodo, null, null, "not-started"],
+    ["an item of yours a thread asks about", mineInProgress, "needs-input", null, "needs-you"],
     ["a done item Factory still lists", done, null, "yours", "done"],
     ["a done item with a working hint", done, "working", "working", "done"],
     ["a cancelled item", cancelled, null, "queued", "done"],
@@ -372,19 +342,6 @@ describe("workListGroup", () => {
       more: false,
     });
   });
-
-  it("groups only the All and Active views", () => {
-    expect(workViewGrouped("all", false)).toBe(true);
-    expect(workViewGrouped("active", false)).toBe(true);
-    expect(workViewGrouped("ready", false)).toBe(false);
-    expect(workViewGrouped("done", false)).toBe(false);
-  });
-
-  it("gives one flat list in every view while a search or filter is on", () => {
-    for (const view of ["all", "active", "ready", "done"] as const) {
-      expect(workViewGrouped(view, true)).toBe(false);
-    }
-  });
 });
 
 describe("workItemSignal", () => {
@@ -409,7 +366,11 @@ describe("workItemSignal", () => {
     expect(workItemSignal(inProgress, [completed], shells([shell({ settledAt: "x" })]))).toBe(
       "unattended",
     );
-    expect(workItemSignal(inProgress, undefined, idle)).toBe("unattended");
+    // An item moved to in progress by hand, with no thread or delivery ever on it, waits on nothing.
+    expect(workItemSignal(inProgress, undefined, idle)).toBeNull();
+    expect(workItemSignal(inProgress, [], idle)).toBeNull();
+    // Its thread settled, so its link is not listed, but the item says a thread worked on it.
+    expect(workItemSignal({ ...inProgress, worked: true }, undefined, idle)).toBe("unattended");
     expect(workItemSignal({ status: "done" }, [completed], idle)).toBeNull();
     // A Factory thread still shows as working, but Factory says what its deliveries wait on.
     const factory = link({ origin: "factory", run: { status: "failed", at: "x" } });
@@ -472,13 +433,12 @@ describe("workItemLinkTarget", () => {
       ref,
     });
 
-  it("names the exact project of each environment, the item and the All view", () => {
+  it("names the exact project of each environment and the item", () => {
     expect(target("env-a")).toEqual({
       to: "/work",
       search: {
         project: "env-a:project-a",
         item: `${sourceId}:fd-7k3qa2`,
-        view: "all",
       },
     });
     expect(target("env-b")).toEqual({
@@ -486,29 +446,8 @@ describe("workItemLinkTarget", () => {
       search: {
         project: "env-b:project-a",
         item: `${sourceId}:fd-7k3qa2`,
-        view: "all",
       },
     });
-  });
-
-  it("opens a view that shows what Ready hides, and asks the server for every status", () => {
-    const { view } = target("env-a").search;
-    const active = { status: "todo", blocked: false } as const;
-    const inProgress = { status: "in_progress", blocked: false } as const;
-    const done = { status: "done", blocked: false } as const;
-    const cancelled = { status: "cancelled", blocked: false } as const;
-    const captured = { status: "todo", blocked: false } as const;
-
-    expect(itemInView("ready", active, ["working"])).toBe(false);
-    expect(itemInView("ready", inProgress, [])).toBe(false);
-    expect(itemInView("ready", done, [])).toBe(false);
-
-    expect(itemInView(view, active, ["working"])).toBe(true);
-    expect(itemInView(view, inProgress, [])).toBe(true);
-    expect(itemInView(view, done, [])).toBe(true);
-    expect(itemInView(view, cancelled, [])).toBe(true);
-    expect(itemInView(view, captured, [])).toBe(true);
-    expect(workViewStatuses(view, true)).toBeUndefined();
   });
 });
 
@@ -862,34 +801,25 @@ describe("helpers", () => {
   });
 
   it("round-trips list preferences and falls back on anything else", () => {
-    expect(
-      readWorkListPreferences(writeWorkListPreferences({ view: "done", assignedToMe: true })),
-    ).toEqual({
-      view: "done",
+    expect(readWorkListPreferences(writeWorkListPreferences({ assignedToMe: true }))).toEqual({
       assignedToMe: true,
     });
-    expect(readWorkListPreferences("{bad")).toEqual({ view: "ready", assignedToMe: false });
-    expect(readWorkListPreferences(null).view).toBe("ready");
+    expect(readWorkListPreferences("{bad")).toEqual({ assignedToMe: false });
+    expect(readWorkListPreferences(null)).toEqual({ assignedToMe: false });
   });
 
-  it("opens on the view a client asks for until one is stored", () => {
-    expect(readWorkListPreferences(null, "all")).toEqual({ view: "all", assignedToMe: false });
-    expect(readWorkListPreferences("{bad", "all").view).toBe("all");
+  it("ignores a view an older client stored, and writes none back", () => {
+    expect(readWorkListPreferences('{"view":"ready","assignedToMe":true}')).toEqual({
+      assignedToMe: true,
+    });
     expect(
-      readWorkListPreferences(
-        writeWorkListPreferences({ view: "ready", assignedToMe: false }),
-        "all",
-      ).view,
-    ).toBe("ready");
+      writeWorkListPreferences(readWorkListPreferences('{"view":"done","assignedToMe":false}')),
+    ).not.toContain("view");
   });
 
   it("remembers the picked project and still reads preferences stored without one", () => {
-    const picked = { view: "active", assignedToMe: false, project: "env-b:project-a" } as const;
+    const picked = { assignedToMe: false, project: "env-b:project-a" } as const;
     expect(readWorkListPreferences(writeWorkListPreferences(picked))).toEqual(picked);
-    expect(readWorkListPreferences('{"view":"done","assignedToMe":true}')).toEqual({
-      view: "done",
-      assignedToMe: true,
-    });
   });
 });
 
@@ -1124,44 +1054,32 @@ describe("workFilterSources", () => {
 
 describe("workEmptyState", () => {
   it("names no clause for a person, type or status filter, whose chips say what is applied", () => {
-    expect(
-      workEmptyState({ view: "ready", labels: [], assignedToMe: false, narrowed: true }),
-    ).toEqual({
+    expect(workEmptyState({ labels: [], assignedToMe: false, narrowed: true })).toEqual({
       title: "No items match these filters",
-      detail: "Nothing the applied filters match is in Ready.",
+      detail: "Try removing a filter.",
       action: "clear-filters",
     });
   });
 
   const none = { labels: [], assignedToMe: false };
 
-  it("names a label or assignee filter before the view, and offers to clear it", () => {
-    expect(
-      workEmptyState({ view: "ready", labels: ["auth", "urgent"], assignedToMe: true, term: "x" }),
-    ).toEqual({
+  it("names a label or assignee filter, and offers to clear it", () => {
+    expect(workEmptyState({ labels: ["auth", "urgent"], assignedToMe: true, term: "x" })).toEqual({
       title: "No items match these filters",
-      detail: "Nothing matching “x”, labelled auth and urgent, assigned to you is in Ready.",
+      detail: "Nothing found matching “x”, labelled auth and urgent, assigned to you.",
       action: "clear-filters",
     });
-    expect(workEmptyState({ view: "all", labels: [], assignedToMe: true }).action).toBe(
-      "clear-filters",
-    );
+    expect(workEmptyState({ labels: [], assignedToMe: true }).action).toBe("clear-filters");
   });
 
   it("offers to clear a search that is the only thing narrowing the list", () => {
-    const state = workEmptyState({ ...none, view: "ready", term: `  ${"long ".repeat(20)}` });
+    const state = workEmptyState({ ...none, term: `  ${"long ".repeat(20)}` });
     expect(state.action).toBe("clear-search");
     expect(state.title.length).toBeLessThan(80);
   });
 
-  it("says what a view holds, and leads out of every view but All", () => {
-    expect(workEmptyState({ ...none, view: "ready" })).toEqual({
-      title: "Nothing in Ready",
-      detail:
-        "Ready shows unblocked to-do items that nobody is working on and that have no result waiting on you.",
-      action: "show-all",
-    });
-    expect(workEmptyState({ ...none, view: "all", term: " " })).toMatchObject({
+  it("says where items come from when nothing narrows the list", () => {
+    expect(workEmptyState({ ...none, term: " " })).toMatchObject({
       title: "No items",
       action: null,
     });
@@ -1224,21 +1142,16 @@ describe("a Work row's one badge", () => {
     nativeStatus: nativeStatus === null ? null : { id: "s", name: nativeStatus },
   });
 
-  it("leaves the status badge to the group headers and the Ready and Done tabs", () => {
-    for (const view of ["all", "active"] as const) {
-      expect(workRowShowsStatus({ view, grouped: true, item: item("in_progress") })).toBe(false);
-      expect(workRowShowsStatus({ view, grouped: false, item: item("in_progress") })).toBe(true);
-    }
-    expect(workRowShowsStatus({ view: "ready", grouped: false, item: item("todo") })).toBe(false);
-    expect(workRowShowsStatus({ view: "done", grouped: false, item: item("done") })).toBe(false);
+  it("leaves the status badge to the group headers, and shows it on a flat list", () => {
+    expect(workRowShowsStatus({ grouped: true, item: item("in_progress") })).toBe(false);
+    expect(workRowShowsStatus({ grouped: false, item: item("in_progress") })).toBe(true);
+    expect(workRowShowsStatus({ grouped: false, item: item("done") })).toBe(true);
   });
 
   it("shows a status the source names in its own words, and not one it names as the default", () => {
-    const grouped = { view: "all", grouped: true } as const;
+    const grouped = { grouped: true } as const;
     expect(workRowShowsStatus({ ...grouped, item: item("todo", "Backlog") })).toBe(true);
-    expect(
-      workRowShowsStatus({ view: "ready", grouped: false, item: item("todo", "Triage") }),
-    ).toBe(true);
+    expect(workRowShowsStatus({ grouped: false, item: item("todo", "Triage") })).toBe(true);
     expect(workRowShowsStatus({ ...grouped, item: item("in_progress", "In Progress") })).toBe(
       false,
     );
@@ -1342,5 +1255,34 @@ describe("workItemKeyLabel", () => {
       "PROJ-12 · Epic",
     );
     expect(workItemKeyLabel({ key: "fd-7k3qa2" })).toBe("fd-7k3qa2");
+  });
+});
+
+describe("workWaitsOnLabel", () => {
+  const keyOf = (blocker: { readonly itemId: string }) =>
+    ({ "id-b": "fd-b", "id-c": "fd-c" })[blocker.itemId];
+  const held = (blockers: ReadonlyArray<string>, blocked = true) => ({
+    ref,
+    blocked,
+    blockedBy: blockers.map((id) => WorkItemId.make(id)),
+  });
+
+  it("names the one blocker by its key", () => {
+    expect(workWaitsOnLabel(held(["id-b"]), keyOf)).toBe("waits on fd-b");
+  });
+
+  it("names the first blocker it can name and counts the others", () => {
+    expect(workWaitsOnLabel(held(["id-a", "id-b", "id-c"]), keyOf)).toBe(
+      "waits on fd-b and 2 more",
+    );
+  });
+
+  it("falls back to a blocker's id when no key is known for it", () => {
+    expect(workWaitsOnLabel(held(["id-z"]), keyOf)).toBe("waits on id-z");
+  });
+
+  it("says nothing of an item no open blocker holds", () => {
+    expect(workWaitsOnLabel(held(["id-b"], false), keyOf)).toBeUndefined();
+    expect(workWaitsOnLabel(held([]), keyOf)).toBeUndefined();
   });
 });

@@ -12,13 +12,17 @@ import type {
   WorkListResult,
   WorkPeopleQuery,
   WorkPerson,
+  WorkPersonOption,
   WorkSetStatusInput,
   WorkSourceCapabilities,
   WorkSourceConfig,
   WorkSourceId,
   WorkSourceKind,
+  WorkSourceTypes,
+  WorkTimeTotals,
   WorkVersion,
   WorkVersionProgress,
+  WorkPriorityOption,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
@@ -146,6 +150,13 @@ export interface WorkSourceAdapter {
     runtime: WorkSourceRuntime,
   ) => Effect.Effect<ReadonlyArray<WorkWorkflowStatus>, WorkDomainError>;
   /**
+   * The tracker's own priorities, highest first, each with the Work level it reads as. Absent
+   * where the source has no scheme and its items take Work's own levels.
+   */
+  readonly priorities?: (
+    runtime: WorkSourceRuntime,
+  ) => Effect.Effect<ReadonlyArray<WorkPriorityOption>, WorkDomainError>;
+  /**
    * Refuses a save that would change `runtime`'s source to `next` while its items still need what
    * the save takes away, such as a status task files carry. Absent where nothing can be.
    */
@@ -182,13 +193,22 @@ export interface WorkSourceAdapter {
     options: { readonly withParent: boolean },
   ) => Effect.Effect<ReadonlyArray<WorkSourceDocument>, WorkDomainError>;
   /**
-   * The type names a child of an item of `type` can be created as; undefined when the source
-   * cannot tell. Absent where a source has no types.
+   * The type names a child of `parent`, an item of `type`, can be created as, and a check of
+   * whether the first of them that answers takes an estimate; it reuses what the listing read.
+   * Undefined when the source cannot tell. Absent where a source has no types.
    */
   readonly childTypes?: (
     runtime: WorkSourceRuntime,
     type: { readonly id: string; readonly name: string },
-  ) => Effect.Effect<ReadonlyArray<string> | undefined, WorkDomainError>;
+    parent: string,
+  ) => Effect.Effect<
+    | {
+        readonly types: ReadonlyArray<string>;
+        readonly takesEstimate: Effect.Effect<boolean, WorkDomainError>;
+      }
+    | undefined,
+    WorkDomainError
+  >;
   /**
    * Whether an item created as `type` (the source's default when omitted) takes an estimate.
    * Absent where a source has no estimates; the service refuses one there.
@@ -197,16 +217,22 @@ export interface WorkSourceAdapter {
     runtime: WorkSourceRuntime,
     input: { readonly type?: string | undefined; readonly parent?: string | undefined },
   ) => Effect.Effect<boolean, WorkDomainError>;
+  /** The issue type names an item is created as without a parent; present where `types` is. */
+  readonly creatableTypes?: (
+    runtime: WorkSourceRuntime,
+  ) => Effect.Effect<WorkSourceTypes, WorkDomainError>;
   /** Reads one of `documents`, refusing any URL not listed there at the time of the call. */
   readonly readDocument?: (
     runtime: WorkSourceRuntime,
     itemId: WorkItemId,
     input: { readonly url: string; readonly part: number },
   ) => Effect.Effect<WorkSourceDocumentRead, WorkDomainError>;
+  /** The `WorkPerson` id of the account the source signs in as; absent where it has none. */
+  readonly me?: (runtime: WorkSourceRuntime) => Effect.Effect<string, WorkDomainError>;
   readonly people: (
     runtime: WorkSourceRuntime,
     query: WorkPeopleQuery,
-  ) => Effect.Effect<ReadonlyArray<WorkPerson>, WorkDomainError>;
+  ) => Effect.Effect<ReadonlyArray<WorkPersonOption>, WorkDomainError>;
   readonly create: (
     runtime: WorkSourceRuntime,
     input: WorkItemCreateInput,
@@ -269,7 +295,7 @@ export interface WorkSourceAdapter {
   ) => Effect.Effect<void, WorkDomainError>;
   /**
    * Logs time on the item against its remaining estimate. `duration` is already in the form
-   * `isWorkEstimate` takes. Absent, with `deleteTimeLog` and `setEstimate`, where a source keeps
+   * `isWorkEstimate` takes. Absent, with the other time methods, where a source keeps
    * no time.
    */
   readonly logTime?: (
@@ -287,12 +313,26 @@ export interface WorkSourceAdapter {
     logId: string,
     restoreRemaining?: string | null,
   ) => Effect.Effect<void, WorkDomainError>;
-  /** Sets the item's original estimate, or clears it with null. */
+  /**
+   * Replaces one of the item's logs' time, start and note, moving the remaining estimate by the
+   * difference, and returns the item's totals after it.
+   */
+  readonly updateTimeLog?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    logId: string,
+    input: { readonly duration: string; readonly startedAt: string; readonly note: string },
+  ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
+  /**
+   * Sets the item's original estimate, or clears it with null, and returns the item's totals after
+   * it. A given `remaining` sets the remaining estimate as well, or clears it with null.
+   */
   readonly setEstimate?: (
     runtime: WorkSourceRuntime,
     itemId: WorkItemId,
     estimate: string | null,
-  ) => Effect.Effect<void, WorkDomainError>;
+    remaining?: string | null,
+  ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
   /**
    * The versions of the source's project an item can be fixed in. Absent, with `createVersion`,
    * where a source has none; such a source does not name `fixVersions` among its fields.

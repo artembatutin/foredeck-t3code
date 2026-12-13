@@ -41,6 +41,14 @@ import {
   type WorkThreadDeliveryOf,
   workLinkedThreadGroups,
   workItemKeyLabel,
+  type WorkBoardColumn,
+  workBoardColumnOf,
+  workBoardColumns,
+  workBoardTransition,
+  workBoardWorkflow,
+  workItemPriority,
+  workItemStatus,
+  workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -56,7 +64,6 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  ExternalLinkIcon,
   LinkIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
@@ -67,20 +74,12 @@ import {
   XIcon,
 } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { type ComponentType, type ReactNode, useState } from "react";
+import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import {
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuRadioItemIndicator,
-  MenuTrigger,
-} from "../../components/ui/menu";
+import { Menu, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -92,22 +91,34 @@ import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { FdRelativeTime } from "../list-rows";
+import { FdCard, FdExternalLinkIcon, FdFold, FdRelativeTime, FdToneBadge } from "../list-rows";
+import { FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { LinkThreadDialog } from "./LinkThreadDialog";
-import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusBadge } from "./shared";
+import { workBackToTodoMove } from "./backToTodoMove";
+import {
+  SOURCE_KIND_LABELS,
+  STATUS_LABELS,
+  WorkPriorityMark,
+  WorkStatusBadge,
+  WorkStatusMark,
+} from "./shared";
 import {
   type StartWorkThreadAction,
   StartWorkThreadDialog,
   type StartWorkThreadTarget,
 } from "./StartWorkThreadDialog";
-import { useWorkWritable, workCommands, workEnvironment } from "./state";
-import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
+import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
+import { withStatusVersionCounts } from "./versionCounts";
+import { consumeEditEscape, useEditOpener } from "./editEscape";
+import { WorkItemFieldControls, workPriorityLabel, WorkRelationshipEditor } from "./WorkItemFields";
+import { WorkLabelPicker } from "./WorkLabelPicker";
 import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
 import { WorkPanelSection } from "./WorkPanelSection";
 import { WorkTimeSection } from "./WorkTimeSection";
 import { WorkCommentsSection } from "./WorkCommentsSection";
 import { WorkFixVersionsRow } from "./WorkFixVersions";
+import { WorkMoveMenuItems, workMoveRows, workMoveTargets } from "./WorkMoveMenu";
 import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
 import { useWorkToasts } from "./useWorkToasts";
 
@@ -161,6 +172,8 @@ export type WorkThreadDeliveries = ComponentType<{
   readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
 }>;
 
+const NO_LABELS: ReadonlyMap<string, number> = new Map();
+
 /**
  * The inline detail of one Work item: everything an owner can do with it. `startAction` joins
  * the start dialog's actions; `threadSignal` wraps each linked thread's run state;
@@ -175,6 +188,7 @@ export function WorkItemDetail({
   threadSignal,
   threadDeliveries,
   assigneeSuggestions,
+  labelSuggestions = NO_LABELS,
   ownedLabels = [],
   onOpenItem,
   onClose,
@@ -188,6 +202,8 @@ export function WorkItemDetail({
   threadDeliveries?: WorkThreadDeliveries | undefined;
   /** People already assigned on the loaded list, for a source that cannot search people. */
   assigneeSuggestions?: ReadonlyArray<WorkPerson> | undefined;
+  /** The labels the source's loaded items carry, with how many carry each. */
+  labelSuggestions?: ReadonlyMap<string, number> | undefined;
   /** Labels another feature shows as its own state; not shown as chips, still added by hand. */
   ownedLabels?: ReadonlyArray<string> | undefined;
   /** Opens another item of the panel's source, such as a child; without it children are text. */
@@ -212,8 +228,14 @@ export function WorkItemDetail({
   if (item === null) {
     return (
       <aside className="flex min-h-0 flex-col gap-3 p-4">
-        <div className="flex items-center justify-between">
-          {query.error ? <p className="text-destructive text-sm">{query.error}</p> : <Spinner />}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            {query.error && !query.isPending ? (
+              <FdFailure message={query.error} onRetry={query.refresh} />
+            ) : (
+              <FdSectionLoading label={gt`Loading the item…`} className="h-40" />
+            )}
+          </div>
           <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
             <XIcon />
           </Button>
@@ -232,6 +254,7 @@ export function WorkItemDetail({
       threadSignal={threadSignal}
       threadDeliveries={threadDeliveries}
       assigneeSuggestions={assigneeSuggestions}
+      labelSuggestions={labelSuggestions}
       ownedLabels={ownedLabels}
       onOpenItem={onOpenItem}
       refreshing={query.isPending}
@@ -260,6 +283,7 @@ function LoadedWorkItem({
   threadSignal: ThreadSignal,
   threadDeliveries: ThreadDeliveries,
   assigneeSuggestions,
+  labelSuggestions,
   ownedLabels,
   onOpenItem,
   refreshing,
@@ -277,6 +301,7 @@ function LoadedWorkItem({
   threadSignal: WorkThreadSignal | undefined;
   threadDeliveries: WorkThreadDeliveries | undefined;
   assigneeSuggestions: ReadonlyArray<WorkPerson> | undefined;
+  labelSuggestions: ReadonlyMap<string, number>;
   ownedLabels: ReadonlyArray<string>;
   onOpenItem: ((ref: WorkItemRef) => void) | undefined;
   refreshing: boolean;
@@ -307,9 +332,13 @@ function LoadedWorkItem({
   // Each draft keeps the revision it was started from; refreshes below never touch it.
   const [titleDraft, setTitleDraft] = useState<WorkDraft | null>(null);
   const [bodyDraft, setBodyDraft] = useState<WorkDraft | null>(null);
-  const [labelDraft, setLabelDraft] = useState("");
-  const [labelOpen, setLabelOpen] = useState(false);
   const [relationshipsOpen, setRelationshipsOpen] = useState(false);
+  const {
+    attach: attachTitleOpener,
+    returnFocus: returnToTitleOpener,
+    returning: returningToTitleOpener,
+  } = useEditOpener();
+  const { attach: attachBodyOpener, returnFocus: returnToBodyOpener } = useEditOpener();
   const [error, setError] = useState<string | null>(null);
   // An Undo answered with transitions finishes on the one picked, result and all.
   const [candidates, setCandidates] = useState<{
@@ -318,6 +347,10 @@ function LoadedWorkItem({
   } | null>(null);
   // SonarQube records why an issue was accepted, so won't do asks for it first.
   const [acceptReason, setAcceptReason] = useState<string | null>(null);
+  // The status button stays mounted while the reason box shows, so Escape focuses it directly.
+  const statusTrigger = useRef<HTMLButtonElement>(null);
+  // The status being written, shown on the status button until the write returns.
+  const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   const [startTarget, setStartTarget] = useState<StartWorkThreadTarget | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
 
@@ -334,6 +367,31 @@ function LoadedWorkItem({
   });
   const writable = canWrite && item.invalid === null;
   const statusOptions: ReadonlyArray<WorkNativeStatus> = item.capabilities.statuses;
+  // The source's workflow as the board's columns: the status menu offers what a card's Move to does.
+  const sourceId = item.ref.sourceId;
+  const support = useWorkSupport();
+  const workflowSupported = workWorkflowQuery(support.get(environmentId), sourceId) !== undefined;
+  const workflow = useAtomValue(
+    workEnvironment.workflows({
+      environmentId,
+      sourceIds: [sourceId],
+      supported: workflowSupported,
+    }),
+  );
+  const priorities = workflow.priorities.get(sourceId) ?? null;
+  const columns = workBoardColumns(
+    [{ sourceId, statuses: workBoardWorkflow(item, workflow.statuses.get(sourceId) ?? null) }],
+    { workStatusColumns: !workflowSupported },
+  );
+  const columnName = (column: WorkBoardColumn) =>
+    column.own ? messages(STATUS_LABELS[column.status]) : column.name;
+  const statusMove = workMoveTargets(
+    columns,
+    sourceId,
+    workBoardColumnOf(columns, item),
+    item.capabilities.transitions ? item.transitions : null,
+    columnName,
+  );
   const shellOf = (threadId: ThreadId) => shellById.get(threadId);
   const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
   const waitingLink = workWaitingLink(signal, item.links, shellOf);
@@ -396,7 +454,7 @@ function LoadedWorkItem({
       workWriteOutcome(await updateItem({ environmentId, input: { ref: item.ref, ...patch } })),
     );
 
-  const runUndo = async (undo: WorkUndo) => {
+  const runUndo = async (undo: WorkUndo): Promise<boolean> => {
     const outcome = await runWorkUndo(undo, {
       setStatus: (input) => setStatus({ environmentId, input }),
       restoreResult: (input) => restoreResult({ environmentId, input }),
@@ -407,8 +465,9 @@ function LoadedWorkItem({
           : read;
       },
     });
+    if (outcome._tag === "success") return true;
     if (outcome._tag === "candidates") {
-      return setCandidates({
+      setCandidates({
         list: outcome.candidates,
         undo: {
           restoreRelease: undo.releaseId,
@@ -418,11 +477,13 @@ function LoadedWorkItem({
             : { expectedRevision: undo.status.expectedRevision }),
         },
       });
+      return false;
     }
     const message = workUndoMessage(item.key, outcome, messages);
     if (message !== null) {
       toasts.add({ type: "error", title: gt`Undo not applied`, description: message });
     }
+    return false;
   };
 
   /**
@@ -437,8 +498,16 @@ function LoadedWorkItem({
     // An Undo finished on a picked transition keeps the Undo's own revision guard.
     undoing?: WorkUndoing,
   ) => {
+    const transition =
+      "status" in change
+        ? undefined
+        : [...item.transitions, ...(candidates?.list ?? [])].find(
+            (other) => other.id === change.transitionId,
+          );
+    const picked = "status" in change ? messages(STATUS_LABELS[change.status]) : transition?.toName;
     setCandidates(null);
     setAcceptReason(null);
+    setPendingStatus(picked ?? item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status]));
     const before = item;
     const releaseId = randomUUID();
     const input = workStatusInput(
@@ -446,7 +515,16 @@ function LoadedWorkItem({
       change,
       { releaseId, ...(undoing === undefined ? {} : { restoreRelease: undoing.restoreRelease }) },
     );
-    const outcome = report(workWriteOutcome(await setStatus({ environmentId, input })));
+    const outcome = report(
+      workWriteOutcome(
+        await withStatusVersionCounts(
+          environmentId,
+          before,
+          "status" in change ? change.status : (transition?.to ?? null),
+          () => setStatus({ environmentId, input }),
+        ).finally(() => setPendingStatus(null)),
+      ),
+    );
     // An ambiguous status is answered with its transitions to choose from, not an error.
     if (outcome._tag === "candidates") {
       setCandidates({
@@ -463,8 +541,50 @@ function LoadedWorkItem({
         `${item.key}: ${outcome.value.nativeStatus?.name ?? messages(STATUS_LABELS[outcome.value.status])}`,
       ...(undo === null
         ? {}
-        : { actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) } }),
+        : {
+            undo: {
+              label: gt`Undo`,
+              undone: gt`Undone. ${{ key: before.key }} is back in ${{ status: before.nativeStatus?.name ?? messages(STATUS_LABELS[before.status]) }}`,
+              run: () =>
+                withStatusVersionCounts(
+                  environmentId,
+                  outcome.value,
+                  before.status,
+                  () => runUndo(undo),
+                  (undone) => undone,
+                ),
+            },
+          }),
     });
+  };
+
+  /** Moves to a column of the status menu as a card's Move to does, refusing inline where it cannot. */
+  const moveTo = (key: string) => {
+    const column = columns.find((other) => other.key === key);
+    const target = column?.statuses.get(sourceId);
+    if (column === undefined || target === undefined) return;
+    const kind = SOURCE_KIND_LABELS[item.kind];
+    if (!item.capabilities.transitions) {
+      if (!isWorkNativeStatus(target.status)) return;
+      if (item.kind === "code-quality" && target.status === "cancelled") setAcceptReason("");
+      else void changeStatus({ status: target.status });
+      return;
+    }
+    const choice = workBoardTransition(target, item.transitions);
+    switch (choice._tag) {
+      case "transition":
+        return void changeStatus({ transitionId: choice.transition.id });
+      case "choose":
+        return setCandidates({ list: choice.candidates });
+      case "no-transition":
+        return setError(
+          gt`No ${{ kind }} transition reaches ${{ status: columnName(column) }} from here.`,
+        );
+      case "needs-fields":
+        return setError(
+          gt`The ${{ transition: choice.transition.name }} transition needs fields Work cannot fill; use ${{ kind }}.`,
+        );
+    }
   };
 
   const saveDraft = async (
@@ -496,6 +616,7 @@ function LoadedWorkItem({
       label,
       title: gt`${{ key: item.key }}: label ${{ label }} removed`,
       undoLabel: gt`Undo`,
+      undone: gt`Undone. ${{ key: item.key }} has label ${{ label }} again`,
       changeLabels,
       toasts,
     });
@@ -537,10 +658,32 @@ function LoadedWorkItem({
     !item.parent &&
     item.blockedBy.length === 0 &&
     (can("parent") || can("blockedBy"));
+  const bodyEditable =
+    can("body") && item.bodyFidelity === "exact" && !item.bodyTruncated && bodyDraft === null;
+  // With nothing to list, Relationships is only its add button, on the Description's heading row.
+  const relationshipsEmpty =
+    relationshipsCollapsed && item.children.length === 0 && item.blocking.length === 0;
+  const addRelationship = (
+    <Button size="xs" variant="ghost" onClick={() => setRelationshipsOpen(true)}>
+      <PlusIcon />
+      {gt`Add parent or blocker`}
+    </Button>
+  );
 
   const sentryFacts = workSentryFactsText(item, { firstSeen: true }, messages);
+  const backMove = workBackToTodoMove(item);
+  const backToTodoLabel =
+    backMove === null || backMove._tag === "choose"
+      ? gt`Move back…`
+      : gt`Move back to ${{ status: backMove._tag === "transition" ? backMove.name : messages(STATUS_LABELS.todo) }}`;
   const backToTodo = () =>
-    changeStatus({ status: "todo" }, () => gt`${{ key: item.key }} is back to To do`);
+    changeStatus(
+      backMove?._tag === "transition"
+        ? { transitionId: backMove.transitionId }
+        : { status: "todo" },
+      (after) =>
+        gt`${{ key: item.key }} is back in ${{ status: after.nativeStatus?.name ?? messages(STATUS_LABELS[after.status]) }}`,
+    );
 
   const markDone = () =>
     changeStatus({ status: "done" }, () => gt`${{ key: item.key }} marked done`);
@@ -556,7 +699,11 @@ function LoadedWorkItem({
     toasts.add({
       type: "success",
       title: title ?? gt`${{ key: item.key }}: result dismissed`,
-      actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
+      undo: {
+        label: gt`Undo`,
+        undone: gt`Undone. The result of ${{ key: item.key }} is back`,
+        run: () => runUndo(undo),
+      },
     });
   };
   const releaseResult = (title: string) => void dismiss(title);
@@ -569,22 +716,39 @@ function LoadedWorkItem({
         ? { backToTodo: false, markDone: false }
         : linkPrompts(link, item);
     const runStateBadge = (
-      <Badge variant="outline">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</Badge>
+      <FdToneBadge tone="neutral">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</FdToneBadge>
     );
+    // A title such as "<item title> · <key>" repeats the panel's header, so the row names its role.
+    const namedAfterItem =
+      shell !== undefined && item.title.trim() !== "" && shell.title.startsWith(item.title);
+    const roleName = role ?? gt({ context: "a thread linked to a work item" })`Thread`;
     return (
-      <div key={link.threadId} className="space-y-1 rounded-md border p-2">
+      <FdCard key={link.threadId}>
         <div className="flex items-center gap-2">
-          {role === null ? null : (
+          {role === null || namedAfterItem ? null : (
             <span className="shrink-0 text-muted-foreground text-xs">{role}</span>
           )}
           <button
             type="button"
-            className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+            className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onClick={() => openThread(link.threadId)}
           >
-            {shell?.title ?? link.threadId}
+            {!namedAfterItem ? (
+              (shell?.title ?? link.threadId)
+            ) : link.run ? (
+              <T>
+                <Var>{roleName}</Var> · last run{" "}
+                <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
+                <Var>
+                  <FdRelativeTime at={link.run.at} />
+                </Var>
+              </T>
+            ) : (
+              roleName
+            )}
           </button>
-          {ThreadSignal ? (
+          {/* A delivery's status shows once, at the Factory heading. */}
+          {ThreadSignal && role === null ? (
             <ThreadSignal environmentId={environmentId} threadId={link.threadId}>
               {runStateBadge}
             </ThreadSignal>
@@ -611,7 +775,7 @@ function LoadedWorkItem({
             </Button>
           )}
         </div>
-        {link.run ? (
+        {link.run && !namedAfterItem ? (
           <p className="text-muted-foreground text-xs">
             <T>
               Last run <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
@@ -631,13 +795,13 @@ function LoadedWorkItem({
             </Button>
           </div>
         ) : null}
-        {prompts.backToTodo && writable ? (
+        {prompts.backToTodo && writable && backMove !== null ? (
           <div className="flex items-center gap-2 text-xs">
             <span className="text-muted-foreground">
               <T>The run stopped.</T>
             </span>
             <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
-              <T>Move back to To do</T>
+              {backToTodoLabel}
             </Button>
           </div>
         ) : null}
@@ -651,7 +815,7 @@ function LoadedWorkItem({
             </Button>
           </div>
         ) : null}
-      </div>
+      </FdCard>
     );
   };
 
@@ -706,24 +870,22 @@ function LoadedWorkItem({
           </p>
         ) : null}
         {groups.settled === null ? null : (
-          <details>
-            <summary className="cursor-pointer text-muted-foreground text-xs">
+          <FdFold
+            summary={
               <SettledSummary
                 roles={groups.settled.roles.join(", ")}
                 ended={groups.settled.ended}
               />
-            </summary>
-            <div className="mt-2 space-y-2">{groups.settled.rows.map(renderLinkRow)}</div>
-          </details>
+            }
+          >
+            <div className="space-y-2 pt-2">{groups.settled.rows.map(renderLinkRow)}</div>
+          </FdFold>
         )}
         {groups.shown.map(renderLinkRow)}
         {groups.earlier.length > 0 ? (
-          <details>
-            <summary className="cursor-pointer text-muted-foreground text-xs">
-              {gt`Earlier deliveries (${{ count: groups.earlier.length }})`}
-            </summary>
-            <div className="mt-2 space-y-2">{groups.earlier.map(renderLinkRow)}</div>
-          </details>
+          <FdFold summary={gt`Earlier deliveries (${{ count: groups.earlier.length }})`}>
+            <div className="space-y-2 pt-2">{groups.earlier.map(renderLinkRow)}</div>
+          </FdFold>
         ) : null}
       </WorkPanelSection>
     );
@@ -752,13 +914,19 @@ function LoadedWorkItem({
                   }
                   onBlur={() => {
                     // A conflicting draft waits for the owner's choice instead of saving again.
-                    if (titleDraft.conflict === null) void saveDraft(titleDraft, setTitleDraft);
+                    // Escape dropped the draft; the blur its removal may fire must not save it.
+                    if (titleDraft.conflict === null && !returningToTitleOpener()) {
+                      void saveDraft(titleDraft, setTitleDraft);
+                    }
                   }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && titleDraft.conflict === null) {
                       void saveDraft(titleDraft, setTitleDraft);
                     }
-                    if (event.key === "Escape") setTitleDraft(null);
+                    if (consumeEditEscape(event)) {
+                      returnToTitleOpener();
+                      setTitleDraft(null);
+                    }
                   }}
                 />
                 {titleDraft.conflict !== null ? (
@@ -787,6 +955,7 @@ function LoadedWorkItem({
                 </h2>
                 {can("title") ? (
                   <Button
+                    ref={attachTitleOpener}
                     size="icon-xs"
                     variant="ghost"
                     aria-label={gt`Edit title`}
@@ -814,12 +983,140 @@ function LoadedWorkItem({
               aria-label={gt`Open in ${{ source: SOURCE_KIND_LABELS[item.kind] }}`}
               render={<a href={item.url} target="_blank" rel="noreferrer" />}
             >
-              <ExternalLinkIcon />
+              <FdExternalLinkIcon />
             </Button>
           ) : null}
           <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
             <XIcon />
           </Button>
+        </div>
+
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label={gt`Work status`}
+        >
+          <Menu>
+            <MenuTrigger
+              ref={statusTrigger}
+              disabled={
+                !writable ||
+                pendingStatus !== null ||
+                (!workflow.waiting && statusMove.targets.length === 0)
+              }
+              aria-busy={pendingStatus !== null}
+              render={<Button size="sm" variant="outline" />}
+            >
+              {pendingStatus === null ? (
+                <>
+                  <WorkStatusMark status={workItemStatus(item)} workflow={columns} />
+                  {item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status])}
+                </>
+              ) : (
+                <>
+                  <Spinner size="xs" />
+                  <span className="opacity-60">{pendingStatus}</span>
+                </>
+              )}
+            </MenuTrigger>
+            <MenuPopup align="start">
+              <WorkMoveMenuItems
+                current={statusMove.current}
+                targets={statusMove.targets}
+                rows={workMoveRows(statusMove)}
+                loading={workflow.waiting}
+                onMove={moveTo}
+              />
+            </MenuPopup>
+          </Menu>
+          {acceptReason !== null ? (
+            <form
+              className="flex min-w-64 flex-1 items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (acceptReason.trim().length === 0) return;
+                void changeStatus({ status: "cancelled", reason: acceptReason.trim() });
+              }}
+            >
+              <Input
+                size="sm"
+                autoFocus
+                aria-label={gt`Reason for accepting these issues`}
+                placeholder={gt`Reason, recorded on SonarQube`}
+                value={acceptReason}
+                onChange={(event) => setAcceptReason(event.target.value)}
+                onKeyDown={(event) => {
+                  if (!consumeEditEscape(event)) return;
+                  setAcceptReason(null);
+                  statusTrigger.current?.focus();
+                }}
+              />
+              <Button size="xs" type="submit" disabled={acceptReason.trim().length === 0}>
+                <T context="accept SonarQube issues as won't fix">Accept</T>
+              </Button>
+              <Button size="xs" variant="outline" onClick={() => setAcceptReason(null)}>
+                <T>Cancel</T>
+              </Button>
+            </form>
+          ) : null}
+          {item.blocked ? (
+            <Badge variant="warning">
+              <T context="work item is blocked by another item">Blocked</T>
+            </Badge>
+          ) : null}
+          {item.priority && !can("priority") ? (
+            <Badge variant="outline">
+              <WorkPriorityMark
+                priority={workItemPriority(item)}
+                scheme={priorities}
+                className="size-3"
+              />
+              {workPriorityLabel(workItemPriority(item), messages)}
+            </Badge>
+          ) : null}
+          {item.assignee && !can("assignee") ? (
+            <Badge variant="secondary">{item.assignee.label}</Badge>
+          ) : null}
+          <WorkItemFieldControls
+            environmentId={environmentId}
+            item={item}
+            can={can}
+            update={update}
+            assigneeSuggestions={assigneeSuggestions}
+            priorities={priorities}
+          />
+          {workShownLabels(item.labels, ownedLabels).map((label) =>
+            can("labels") ? (
+              <Badge
+                key={label}
+                variant="secondary"
+                size="control"
+                render={
+                  <button
+                    type="button"
+                    aria-label={gt`Remove ${{ label }}`}
+                    onClick={() => void removeLabel(label)}
+                  />
+                }
+              >
+                {label}
+                <XIcon aria-hidden />
+              </Badge>
+            ) : (
+              <Badge key={label} variant="secondary">
+                {label}
+              </Badge>
+            ),
+          )}
+          {can("labels") ? (
+            <WorkLabelPicker
+              carried={labelSuggestions}
+              applied={item.labels}
+              canCreate
+              onAdd={(labels) => void changeLabels({ add: labels, remove: [] })}
+              onRemove={(label) => void removeLabel(label)}
+            />
+          ) : null}
         </div>
 
         {waiting !== null ? (
@@ -840,9 +1137,9 @@ function LoadedWorkItem({
                 <T>Mark done</T>
               </Button>
             ) : null}
-            {waiting.backToTodo ? (
+            {waiting.backToTodo && backMove !== null ? (
               <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
-                <T>Move back to To do</T>
+                {backToTodoLabel}
               </Button>
             ) : null}
             {waiting.dismiss && canDismiss ? (
@@ -871,153 +1168,6 @@ function LoadedWorkItem({
           </p>
         ) : null}
 
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label={gt`Work status`}
-        >
-          <Menu>
-            <MenuTrigger
-              disabled={!writable || (statusOptions.length === 0 && item.transitions.length === 0)}
-              render={<Button size="sm" variant="outline" />}
-            >
-              {item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status])}
-            </MenuTrigger>
-            <MenuPopup align="start">
-              {item.capabilities.transitions && item.transitions.length > 0 ? (
-                item.transitions.map((transition) => (
-                  <MenuItem
-                    key={transition.id}
-                    disabled={transition.requiresFields}
-                    onClick={() => void changeStatus({ transitionId: transition.id })}
-                  >
-                    {transition.name === transition.toName
-                      ? transition.name
-                      : `${transition.name} → ${transition.toName}`}
-                  </MenuItem>
-                ))
-              ) : (
-                <MenuRadioGroup
-                  value={item.status}
-                  onValueChange={(value) => {
-                    if (!isWorkNativeStatus(value)) return;
-                    if (item.kind === "code-quality" && value === "cancelled") setAcceptReason("");
-                    else void changeStatus({ status: value });
-                  }}
-                >
-                  {statusOptions.map((status) => (
-                    <MenuRadioItem key={status} value={status}>
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate">
-                          {messages(STATUS_LABELS[status])}
-                        </span>
-                        <MenuRadioItemIndicator />
-                      </span>
-                    </MenuRadioItem>
-                  ))}
-                </MenuRadioGroup>
-              )}
-            </MenuPopup>
-          </Menu>
-          {acceptReason !== null ? (
-            <form
-              className="flex min-w-64 flex-1 items-center gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (acceptReason.trim().length === 0) return;
-                void changeStatus({ status: "cancelled", reason: acceptReason.trim() });
-              }}
-            >
-              <Input
-                size="sm"
-                autoFocus
-                aria-label={gt`Reason for accepting these issues`}
-                placeholder={gt`Reason, recorded on SonarQube`}
-                value={acceptReason}
-                onChange={(event) => setAcceptReason(event.target.value)}
-              />
-              <Button size="sm" type="submit" disabled={acceptReason.trim().length === 0}>
-                <T context="accept SonarQube issues as won't fix">Accept</T>
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setAcceptReason(null)}>
-                <T>Cancel</T>
-              </Button>
-            </form>
-          ) : null}
-          {item.blocked ? (
-            <Badge variant="warning">
-              <T context="work item is blocked by another item">Blocked</T>
-            </Badge>
-          ) : null}
-          {item.priority && !can("priority") ? (
-            <Badge variant="outline">{messages(PRIORITY_LABELS[item.priority])}</Badge>
-          ) : null}
-          {item.assignee && !can("assignee") ? (
-            <Badge variant="secondary">{item.assignee.label}</Badge>
-          ) : null}
-          <WorkItemFieldControls
-            environmentId={environmentId}
-            item={item}
-            can={can}
-            update={update}
-            assigneeSuggestions={assigneeSuggestions}
-          />
-          {workShownLabels(item.labels, ownedLabels).map((label) =>
-            can("labels") ? (
-              <Badge
-                key={label}
-                variant="secondary"
-                size="control"
-                render={
-                  <button
-                    type="button"
-                    aria-label={gt`Remove ${{ label }}`}
-                    onClick={() => void removeLabel(label)}
-                  />
-                }
-              >
-                {label}
-                <XIcon aria-hidden />
-              </Badge>
-            ) : (
-              <Badge key={label} variant="secondary">
-                {label}
-              </Badge>
-            ),
-          )}
-          {can("labels") ? (
-            labelOpen ? (
-              <Input
-                className="w-40"
-                aria-label={gt`Add label`}
-                placeholder={gt`Add label`}
-                value={labelDraft}
-                size="sm"
-                autoFocus
-                onChange={(event) => setLabelDraft(event.target.value)}
-                onBlur={() => {
-                  if (labelDraft.trim().length === 0) setLabelOpen(false);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    setLabelDraft("");
-                    setLabelOpen(false);
-                  }
-                  if (event.key !== "Enter" || labelDraft.trim().length === 0) return;
-                  void changeLabels({ add: [labelDraft.trim()], remove: [] }).then((result) => {
-                    if (result._tag === "success") setLabelDraft("");
-                  });
-                }}
-              />
-            ) : (
-              <Button size="sm" variant="ghost" onClick={() => setLabelOpen(true)}>
-                <PlusIcon />
-                {gt`Add label`}
-              </Button>
-            )
-          ) : null}
-        </div>
-
         {item.capabilities.fields.includes("fixVersions") ? (
           <WorkFixVersionsRow
             environmentId={environmentId}
@@ -1037,7 +1187,7 @@ function LoadedWorkItem({
           />
         ) : null}
 
-        {error ? <p className="text-destructive text-sm">{error}</p> : null}
+        {error ? <FdInlineError>{error}</FdInlineError> : null}
 
         {ItemSection ? (
           <ItemSection
@@ -1062,17 +1212,20 @@ function LoadedWorkItem({
           title={<T context="work item description field">Description</T>}
           label={gt({ context: "work item description field" })`Description`}
           actions={
-            can("body") &&
-            item.bodyFidelity === "exact" &&
-            !item.bodyTruncated &&
-            bodyDraft === null ? (
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() => setBodyDraft(beginWorkDraft("body", item))}
-              >
-                <T context="verb">Edit</T>
-              </Button>
+            bodyEditable || relationshipsEmpty ? (
+              <>
+                {relationshipsEmpty ? addRelationship : null}
+                {bodyEditable ? (
+                  <Button
+                    ref={attachBodyOpener}
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setBodyDraft(beginWorkDraft("body", item))}
+                  >
+                    <T context="verb">Edit</T>
+                  </Button>
+                ) : null}
+              </>
             ) : undefined
           }
         >
@@ -1095,6 +1248,13 @@ function LoadedWorkItem({
                     current === null ? null : editWorkDraft(current, event.target.value),
                   )
                 }
+                onKeyDown={(event) => {
+                  // Unsaved text stays: Escape only leaves a description that was not changed.
+                  if (consumeEditEscape(event) && !workDraftChanged(bodyDraft, item)) {
+                    returnToBodyOpener();
+                    setBodyDraft(null);
+                  }
+                }}
               />
               {bodyDraft.conflict !== null ? (
                 <DraftConflict
@@ -1117,7 +1277,7 @@ function LoadedWorkItem({
                 >
                   <T context="verb">Save</T>
                 </Button>
-                <Button size="xs" variant="ghost" onClick={() => setBodyDraft(null)}>
+                <Button size="xs" variant="outline" onClick={() => setBodyDraft(null)}>
                   <T>Cancel</T>
                 </Button>
               </div>
@@ -1125,28 +1285,22 @@ function LoadedWorkItem({
           ) : item.body.trim().length === 0 ? (
             <p className="text-sm">{gt`No description.`}</p>
           ) : (
-            <WorkMarkdown text={item.body} environmentId={environmentId} />
+            <WorkMarkdown text={item.body} environmentId={environmentId} fold />
           )}
         </WorkPanelSection>
 
-        {item.parent ||
-        item.blockedBy.length > 0 ||
-        item.children.length > 0 ||
-        item.blocking.length > 0 ||
-        can("parent") ||
-        can("blockedBy") ? (
+        {!relationshipsEmpty &&
+        (item.parent ||
+          item.blockedBy.length > 0 ||
+          item.children.length > 0 ||
+          item.blocking.length > 0 ||
+          can("parent") ||
+          can("blockedBy")) ? (
           <WorkPanelSection
             className="space-y-1 text-sm"
             title={<T>Relationships</T>}
             label={gt`Relationships`}
-            actions={
-              relationshipsCollapsed ? (
-                <Button size="xs" variant="ghost" onClick={() => setRelationshipsOpen(true)}>
-                  <PlusIcon />
-                  {gt`Add parent or blocker`}
-                </Button>
-              ) : undefined
-            }
+            actions={relationshipsCollapsed ? addRelationship : undefined}
           >
             {relationshipsCollapsed ? null : can("parent") ? (
               <WorkRelationshipEditor
@@ -1194,7 +1348,7 @@ function LoadedWorkItem({
                 {onOpenItem ? (
                   <button
                     type="button"
-                    className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     onClick={() =>
                       onOpenItem({ sourceId: item.ref.sourceId, itemId: child.itemId })
                     }
@@ -1288,7 +1442,7 @@ export function DraftConflict({
   const gt = useGT();
   const loaded = workDraftConflictReady(draft, item.revision);
   return (
-    <div className="space-y-2 rounded-md border p-2 text-xs" role="alert">
+    <FdCard className="text-xs" role="alert">
       <p className="font-medium">
         <T>
           <Var>{item.key}</Var> changed while you were editing.
@@ -1324,7 +1478,7 @@ export function DraftConflict({
           <T>Discard my edit</T>
         </Button>
       </div>
-    </div>
+    </FdCard>
   );
 }
 
@@ -1340,7 +1494,7 @@ function WorkParentLink({
   if (!parent) return null;
   const text = `${parent.key} ${parent.title}`;
   const linkClass =
-    "min-w-0 break-words rounded-sm text-left text-xs hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
+    "min-w-0 break-words rounded-sm text-left text-xs hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
   const parentId = item.parent;
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -1359,7 +1513,12 @@ function WorkParentLink({
       ) : (
         <span className="min-w-0 break-words text-xs">{text}</span>
       )}
-      <WorkStatusBadge status={parent.status} />
+      <WorkStatusBadge
+        status={{
+          status: parent.status,
+          ...(parent.statusName === undefined ? {} : { name: parent.statusName }),
+        }}
+      />
     </span>
   );
 }

@@ -199,3 +199,33 @@ it.effect(
     );
   },
 );
+
+it.effect("reads the project's intake and what holds its next start", () =>
+  Effect.gen(function* () {
+    const overview = { intake: "automatic" as const, holding: Option.none<{ type: string }>() };
+    const factory = yield* FactoryBackend.make.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(FactoryService.FactoryService)({
+            projectOverview: () =>
+              Effect.sync(
+                () =>
+                  ({
+                    settings: { intake: overview.intake },
+                    holding: overview.holding,
+                  }) as never,
+              ),
+          }),
+          Layer.mock(FactorySettings.FactorySettings)({}),
+          Layer.mock(WorkService.WorkService)({}),
+        ),
+      ),
+    );
+    assert.deepStrictEqual(yield* factory.intake(projectId), { intake: "automatic", hold: null });
+    overview.holding = Option.some({ type: "at_limit" });
+    assert.deepStrictEqual(yield* factory.intake(projectId), {
+      intake: "automatic",
+      hold: "at_limit",
+    });
+  }),
+);

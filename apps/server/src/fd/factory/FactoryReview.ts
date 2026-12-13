@@ -239,21 +239,19 @@ const make = Effect.gen(function* () {
       delivery.state.reviewedExecution ?? (yield* settings.get(delivery.projectId));
     const criteria = basis.tasks === null ? null : integrateCriteria(basis.tasks);
     // A single item has no planned criteria; a planned child's count arrives with planning.
-    const validation = yield* readChangedPaths(
+    // An already-done report changes nothing: its evidence is files the branch already held.
+    const changedPaths =
+      delivery.state.doneClaim === undefined
+        ? yield* readChangedPaths(basis.worktreePath, basis.baseline, basis.receipt.headSha).pipe(
+            Effect.provideContext(context),
+          )
+        : null;
+    const validation = yield* validateReviewInWorktree(
       basis.worktreePath,
-      basis.baseline,
-      basis.receipt.headSha,
-    ).pipe(
-      Effect.flatMap((changedPaths) =>
-        validateReviewInWorktree(
-          basis.worktreePath,
-          review,
-          { criteriaCount: criteria?.length ?? null, blockingSeverities },
-          changedPaths,
-        ),
-      ),
-      Effect.provideContext(context),
-    );
+      review,
+      { criteriaCount: criteria?.length ?? null, blockingSeverities },
+      changedPaths,
+    ).pipe(Effect.provideContext(context));
     if (validation.status === "invalid") {
       return {
         type: "invalid",

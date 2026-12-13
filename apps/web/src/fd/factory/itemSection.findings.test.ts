@@ -66,6 +66,13 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined })
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => createElement("button", props),
 }));
+// The card's … menu, flat: its items are buttons inside it.
+vi.mock("../../components/ui/menu", () => ({
+  Menu: ({ children }: { children: ReactNode }) => createElement("div", null, children),
+  MenuPopup: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children),
+  MenuTrigger: () => null,
+  MenuItem: (props: object) => createElement("button", props),
+}));
 vi.mock("../../components/ui/tooltip", () => ({
   Tooltip: ({ children }: { children?: ReactNode }) => children,
   TooltipPopup: () => null,

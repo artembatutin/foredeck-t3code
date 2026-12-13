@@ -61,6 +61,7 @@ export const wsHandlers = (input: {
     [WORK_WS_METHODS.workSourcesTest]: (payload) => wire(work.testSource(actor, payload)),
     [WORK_WS_METHODS.workSourcesWorkflow]: (payload) => wire(work.workflow(actor, payload)),
     [WORK_WS_METHODS.workSourcesVersions]: (payload) => wire(work.versions(actor, payload)),
+    [WORK_WS_METHODS.workSourcesTypes]: (payload) => wire(work.creatableTypes(actor, payload)),
     [WORK_WS_METHODS.workSourcesCreateVersion]: (payload) =>
       wire(work.createVersion(actor, payload)),
     [WORK_WS_METHODS.workSourcesUpdateVersion]: (payload) =>
@@ -87,6 +88,7 @@ export const wsHandlers = (input: {
     [WORK_WS_METHODS.workItemsDeleteComment]: (payload) => wire(work.deleteComment(actor, payload)),
     [WORK_WS_METHODS.workItemsLogTime]: (payload) => wire(work.logTime(actor, payload)),
     [WORK_WS_METHODS.workItemsDeleteTimeLog]: (payload) => wire(work.deleteTimeLog(actor, payload)),
+    [WORK_WS_METHODS.workItemsUpdateTimeLog]: (payload) => wire(work.updateTimeLog(actor, payload)),
     [WORK_WS_METHODS.workItemsSetEstimate]: (payload) => wire(work.setEstimate(actor, payload)),
     [WORK_WS_METHODS.workItemsDismissResult]: (payload) => wire(work.dismissResult(actor, payload)),
     [WORK_WS_METHODS.workItemsRestoreResult]: (payload) => wire(work.restoreResult(actor, payload)),

@@ -1,6 +1,7 @@
 import type {
   ModelSelection,
   ProviderOptionDescriptor,
+  ProviderOptionSelection,
   ProviderOptionSelectionValue,
 } from "@t3tools/contracts";
 import {
@@ -36,14 +37,12 @@ export interface FactoryCommandDraft {
 }
 
 export type FactoryRoleName = keyof FactoryProjectSettings["roles"];
-export type FactoryLimitName = keyof FactoryProjectSettings["limits"];
+/** The limits the form edits; the follow-through limit keeps its stored value, with no field. */
+export type FactoryLimitName = Exclude<
+  keyof FactoryProjectSettings["limits"],
+  "maxFollowThroughRounds"
+>;
 export type FactoryCommandName = "verifyCommand" | "setupCommand" | "mainCheckCommand";
-
-/** The model the owner picked for a role with saved options, held until they say what of those. */
-export interface FactoryRolePendingModel {
-  /** Null for the default model, which carries no options. */
-  readonly selection: ModelSelection | null;
-}
 
 /** A custom reviewer as the form edits it; name and instructions hold the text their inputs hold. */
 export interface FactoryReviewerDraft {
@@ -75,8 +74,11 @@ export interface FactorySettingsDraft {
   readonly blockingSeverities: FactoryProjectSettings["blockingSeverities"];
   readonly highRiskEffort: string;
   readonly pipeline: FactoryPipelineDraft;
-  /** Model changes waiting on the owner's choice; `roles` and any save keep the old value till then. */
-  readonly pendingRoles: Partial<Record<FactoryRoleName, FactoryRolePendingModel>>;
+  readonly intake: FactoryProjectSettings["intake"];
+  /** Options a model change took off a role because its new model does not offer them. */
+  readonly droppedRoleOptions: Partial<
+    Record<FactoryRoleName, ReadonlyArray<ProviderOptionSelection>>
+  >;
 }
 
 export type FactorySettingsField =
@@ -131,7 +133,8 @@ export const factorySettingsDraft = (settings: FactoryProjectSettings): FactoryS
         : String(settings.limits.maxActiveDeliveries),
   },
   pipeline: pipelineDraft(settings.pipeline),
-  pendingRoles: {},
+  intake: settings.intake,
+  droppedRoleOptions: {},
 });
 
 /**
@@ -272,6 +275,7 @@ export const factorySettingsFromDraft = (
   );
   const { rounds, verifyTimeoutMinutes, maxActiveDeliveries } = FACTORY_SETTINGS_BOUNDS;
   const limits = {
+    maxFollowThroughRounds: draft.base.limits.maxFollowThroughRounds,
     maxFixRounds: limitFromDraft("maxFixRounds", draft.limits.maxFixRounds, rounds, errors),
     maxReviewRounds: limitFromDraft(
       "maxReviewRounds",
@@ -306,6 +310,7 @@ export const factorySettingsFromDraft = (
       blockingSeverities,
       highRiskEffort,
       pipeline,
+      intake: draft.intake,
     },
   };
 };
@@ -377,6 +382,7 @@ export type FactorySettingKey =
   | "authorModel"
   | "reviewerModel"
   | "start"
+  | "intake"
   | "planApproval"
   | "codeReview"
   | "reviewers"
@@ -393,6 +399,7 @@ const factorySettingLabels = {
   authorModel: factoryRoleModelLabels.author,
   reviewerModel: factoryRoleModelLabels.reviewer,
   start: msg({ context: "delivery stage that starts an item" })`Start`,
+  intake: msg({ context: "who authorizes the rater's proposed work" })`Intake`,
   planApproval: msg("Approve plan"),
   codeReview: msg("Code review"),
   reviewers: msg("Reviewers"),
@@ -418,12 +425,11 @@ const factorySettingsComparison = (
       key: "mainCheckCommand",
     },
     ...FACTORY_ROLE_NAMES.map((role) => ({
-      differs:
-        !sameSelection(draft.roles[role], unedited.roles[role]) ||
-        draft.pendingRoles[role] !== undefined,
+      differs: !sameSelection(draft.roles[role], unedited.roles[role]),
       key: `${role}Model` as const,
     })),
     { differs: pipeline.start !== unedited.pipeline.start, key: "start" },
+    { differs: draft.intake !== unedited.intake, key: "intake" },
     { differs: pipeline.planApproval !== unedited.pipeline.planApproval, key: "planApproval" },
     { differs: pipeline.codeReview !== unedited.pipeline.codeReview, key: "codeReview" },
     {
@@ -455,6 +461,7 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
     !sameCommand(draft.setupCommand, unedited.setupCommand) ||
     !sameCommand(draft.mainCheckCommand, unedited.mainCheckCommand) ||
     draft.highRiskEffort !== unedited.highRiskEffort ||
+    draft.intake !== unedited.intake ||
     (["high", "medium", "low"] as const).some(
       (severity) =>
         draft.blockingSeverities.includes(severity) !==
@@ -466,10 +473,7 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
   );
 };
 
-/**
- * The settings the draft holds edits to, in form order. A role whose model choice is still owed
- * counts as a change to that role's model.
- */
+/** The settings the draft holds edits to, in form order. */
 export const factorySettingsDraftChangeKeys = (
   draft: FactorySettingsDraft,
 ): ReadonlyArray<FactorySettingKey> =>
@@ -484,7 +488,7 @@ export const factorySettingsDraftChanges = (
 ): ReadonlyArray<string> =>
   factorySettingsDraftChangeKeys(draft).map((key) => resolve(factorySettingLabels[key]));
 
-/** Whether the draft holds anything of the owner's: a change to save or a choice they still owe. */
+/** Whether the draft holds anything of the owner's to save or discard. */
 export const factorySettingsDraftEdited = (draft: FactorySettingsDraft): boolean =>
   factorySettingsComparison(draft).some((setting) => setting.differs);
 
@@ -538,18 +542,9 @@ export const rebaseFactorySettingsDraft = (
   };
 };
 
-/** The draft a save leaves: the saved value, with what the save could not settle still owed. */
-export const factorySettingsDraftAfterSave = (
-  draft: FactorySettingsDraft,
-  saved: FactoryProjectSettings,
-): FactorySettingsDraft => ({
-  ...factorySettingsDraft(saved),
-  pendingRoles: draft.pendingRoles,
-});
-
-const withoutPending = (draft: FactorySettingsDraft, role: FactoryRoleName) => {
-  const { [role]: _settled, ...pendingRoles } = draft.pendingRoles;
-  return pendingRoles;
+const withoutDropped = (draft: FactorySettingsDraft, role: FactoryRoleName) => {
+  const { [role]: _restored, ...droppedRoleOptions } = draft.droppedRoleOptions;
+  return droppedRoleOptions;
 };
 
 const sameModel = (left: ModelSelection | null, right: ModelSelection | null) =>
@@ -560,57 +555,55 @@ const sameModel = (left: ModelSelection | null, right: ModelSelection | null) =>
     left.model === right.model);
 
 /**
- * The owner picks a role's model. A role with saved options keeps them and its old model until the
- * owner says what of them goes with the new one (`settleFactoryRoleModel`): their pick says nothing
- * about options, and a notice after they were gone would be too late. Picking the current model
- * again takes the change back.
+ * The owner picks a role's model, which applies to the draft at once. Its options the new model
+ * offers (`descriptors`) go with it; the rest are dropped and listed in `droppedRoleOptions` until
+ * the draft is saved or discarded. Picking the saved model again brings back its saved options.
  */
 export const chooseFactoryRoleModel = (
   draft: FactorySettingsDraft,
   role: FactoryRoleName,
   next: ModelSelection | null,
+  descriptors: ReadonlyArray<ProviderOptionDescriptor>,
 ): FactorySettingsDraft => {
   const current = draft.roles[role];
-  if (sameModel(current, next)) return { ...draft, pendingRoles: withoutPending(draft, role) };
-  if ((current?.options ?? []).length === 0) {
+  if (sameModel(current, next)) return draft;
+  const saved = draft.base.roles[role];
+  if (sameModel(saved, next)) {
     return {
       ...draft,
-      roles: { ...draft.roles, [role]: next },
-      pendingRoles: withoutPending(draft, role),
+      roles: { ...draft.roles, [role]: saved },
+      droppedRoleOptions: withoutDropped(draft, role),
     };
   }
-  return { ...draft, pendingRoles: { ...draft.pendingRoles, [role]: { selection: next } } };
-};
-
-/**
- * `keep_options` moves every saved option to the new model, where any it does not offer stays
- * flagged until it is resolved; `clear_options` takes the new model at its own defaults;
- * `keep_model` takes the change back. The default model carries no options, so nothing keeps them
- * there and the change stays pending rather than lose one.
- */
-export type FactoryRoleModelDecision = "keep_options" | "clear_options" | "keep_model";
-
-export const settleFactoryRoleModel = (
-  draft: FactorySettingsDraft,
-  role: FactoryRoleName,
-  decision: FactoryRoleModelDecision,
-): FactorySettingsDraft => {
-  const pending = draft.pendingRoles[role];
-  if (pending === undefined) return draft;
-  const pendingRoles = withoutPending(draft, role);
-  if (decision === "keep_model") return { ...draft, pendingRoles };
-  const { selection: next } = pending;
-  if (decision === "keep_options" && next === null) return draft;
-  const options = draft.roles[role]?.options;
-  const settled =
-    next === null
-      ? null
-      : {
-          instanceId: next.instanceId,
-          model: next.model,
-          ...(decision === "keep_options" && options !== undefined ? { options } : {}),
-        };
-  return { ...draft, roles: { ...draft.roles, [role]: settled }, pendingRoles };
+  const options = current?.options ?? [];
+  const controls =
+    next === null ? [] : factoryRoleOptionControls({ ...next, options }, descriptors);
+  const offered = (option: ProviderOptionSelection) =>
+    controls.some((control) => control.id === option.id && !control.unsupported);
+  const kept = options.filter(offered);
+  const dropped = options.filter((option) => !offered(option));
+  const earlier = (draft.droppedRoleOptions[role] ?? []).filter(
+    ({ id }) => !dropped.some((option) => option.id === id),
+  );
+  const listed = [...earlier, ...dropped];
+  return {
+    ...draft,
+    roles: {
+      ...draft.roles,
+      [role]:
+        next === null
+          ? null
+          : {
+              instanceId: next.instanceId,
+              model: next.model,
+              ...(kept.length > 0 ? { options: kept } : {}),
+            },
+    },
+    droppedRoleOptions:
+      listed.length === 0
+        ? withoutDropped(draft, role)
+        : { ...draft.droppedRoleOptions, [role]: listed },
+  };
 };
 
 /** One value a role option's control offers. */

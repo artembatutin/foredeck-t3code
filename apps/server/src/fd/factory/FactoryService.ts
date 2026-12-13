@@ -1,5 +1,6 @@
 import {
   AuthWorkReadScope,
+  type ModelSelection,
   type ProjectId,
   type RuntimeMode,
   type RuntimeRequestId,
@@ -20,6 +21,7 @@ import {
   type FactoryDeliverySource,
   FactoryDeliveryStatus,
   type FactoryFinishedDelivery,
+  type FactoryNotStarted,
   type FactoryPendingAction,
   type FactoryPendingActions,
   FactoryPlanField,
@@ -28,8 +30,10 @@ import {
   type FactoryReviewedExecution,
   type FactoryStageName,
   type FactoryStageRunUsage,
+  type FactoryStartFailureReason,
   FactoryTaskId,
-  factoryNextPickOrder,
+  factoryLiftedPickOrder,
+  FACTORY_NEXT_OVERLAP_CANDIDATES,
 } from "@t3tools/contracts/fd/factory";
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
 import {
@@ -48,8 +52,9 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -88,6 +93,8 @@ import { FactoryRemoteMissingError, hasNoRemote } from "./git/remote.ts";
 import { deliveryBaseRef } from "./git/startBase.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
+import { readChangedPaths } from "./git/changedPaths.ts";
+import { namedPathCandidates, orderAvoidingOverlap } from "./overlap.ts";
 import { blockedAtVerify } from "./snapshot.ts";
 import { boundBlockLog, readLogTail } from "./verify/logTail.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -102,6 +109,7 @@ import {
   type FactoryAcceptedReview,
   type FactoryBlock,
   type FactoryDeliveryKind,
+  type FactoryDoneReport,
   type FactoryEvent,
   type FactoryLaunchEffect,
   type FactoryResumeCheck,
@@ -113,6 +121,7 @@ import {
   runsStages,
   unrecordedAuthorLaunch,
   unrecordedPlannerLaunch,
+  waitsOnLimit,
 } from "./pipeline/state.ts";
 import { uncreatableTasks } from "./plan/childItem.ts";
 import { validatePlanEdit } from "./plan/edit.ts";
@@ -213,6 +222,39 @@ export class FactoryPlanRefusedError extends Schema.TaggedError<FactoryPlanRefus
         return `The Factory plan of thread ${this.threadId} is not waiting for a submission.`;
       case "already_accepted":
         return `Factory already accepted this round's plan from thread ${this.threadId}.`;
+    }
+  }
+}
+
+/** Factory did not take an author's report that its item is already done; nothing was recorded. */
+export class FactoryDoneRefusedError extends Schema.TaggedError<FactoryDoneRefusedError>()(
+  "FactoryDoneRefusedError",
+  {
+    threadId: ThreadId,
+    /**
+     * `not_author`: no active delivery has this thread as its author. `done_not_offered`: its
+     * delivery is a parent's child, or already opened a pull request. `done_not_active`: it awaits
+     * no author run of the thread, or another than the one the thread is live in.
+     * `branch_changed`: the branch is no longer the untouched base.
+     */
+    reason: Schema.Literals([
+      "not_author",
+      "done_not_offered",
+      "done_not_active",
+      "branch_changed",
+    ]),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "not_author":
+        return `Thread ${this.threadId} is not the author of an active Factory delivery.`;
+      case "done_not_offered":
+        return "This delivery cannot end as already done: its work belongs to a planned parent, or to a pull request already open. Do the work instead.";
+      case "done_not_active":
+        return `The Factory delivery of thread ${this.threadId} is not waiting on this author turn.`;
+      case "branch_changed":
+        return "The branch has changes since the base: report the item already done only with nothing committed or changed. Do the work instead, or undo your own uncommitted changes and report again.";
     }
   }
 }
@@ -318,6 +360,21 @@ class FactoryResumeNotOwedError extends Schema.TaggedError<FactoryResumeNotOwedE
 ) {
   override get message(): string {
     return `Factory delivery ${this.deliveryId} is not owed this review's resume.`;
+  }
+}
+
+/**
+ * The owner's choice of another model for a stage refused: `not_waiting` when the delivery's stage
+ * does not wait for its model's usage limit, `unavailable` when its thread could not be continued.
+ */
+export class FactoryRunOnModelRefusedError extends Schema.TaggedError<FactoryRunOnModelRefusedError>()(
+  "FactoryRunOnModelRefusedError",
+  { deliveryId: FactoryDeliveryId, reason: Schema.Literals(["not_waiting", "unavailable"]) },
+) {
+  override get message(): string {
+    return this.reason === "not_waiting"
+      ? `Factory delivery ${this.deliveryId} is not waiting for its model's usage limit.`
+      : `Factory could not continue delivery ${this.deliveryId}'s stage on another model.`;
   }
 }
 
@@ -500,7 +557,12 @@ export type FactoryStartNextResult =
   /** The project's last main check failed on `commit`; nothing starts until one passes. */
   | { readonly type: "main_failing"; readonly commit: string; readonly logPath: string }
   /** A main check is queued or running, on `commit` once read; nothing starts until it ends. */
-  | { readonly type: "main_checking"; readonly commit: string | null };
+  | { readonly type: "main_checking"; readonly commit: string | null }
+  /**
+   * A delivery of the project waits for the usage limit of the model a new one would start on,
+   * which resets at `resetAt`; nothing starts on it until then.
+   */
+  | { readonly type: "usage_limited"; readonly resetAt: string };
 
 /** A todo item `startNext` would pass over, and what keeps it from starting. */
 export type FactoryQueueSkip = { readonly item: WorkItemSummary } & (
@@ -508,6 +570,7 @@ export type FactoryQueueSkip = { readonly item: WorkItemSummary } & (
   | { readonly reason: "held"; readonly outcome: WorkHeldOutcome }
   | { readonly reason: "delivering"; readonly deliveryId: FactoryDeliveryId }
   | { readonly reason: "open_thread"; readonly threadId: ThreadId }
+  | { readonly reason: "start_failed"; readonly failure: FactoryNotStarted }
 );
 
 /** The queue a next start with a label would walk, as `startNext` lists it, starting nothing. */
@@ -524,7 +587,7 @@ export interface FactoryQueue {
 /** What holds the project's next automatic start, as `startNext` answers it without starting. */
 export type FactoryStartHold = Extract<
   FactoryStartNextResult,
-  { readonly type: "at_limit" | "paused" | "main_failing" | "main_checking" }
+  { readonly type: "at_limit" | "paused" | "main_failing" | "main_checking" | "usage_limited" }
 >;
 
 /**
@@ -602,6 +665,17 @@ export class FactoryService extends Context.Service<
       FactoryStartNextResult,
       FactoryStartError | ProjectionStore.ProjectionStoreV2Error
     >;
+    /**
+     * The project's queued items a next start passes over because their last start failed for a
+     * reason of their own, each until it changes or its wait ends. Held in memory only.
+     */
+    readonly notStarted: (projectId: ProjectId) => Effect.Effect<ReadonlyArray<FactoryNotStarted>>;
+    /**
+     * The Ready items the project's last next start that read its queue put after the others,
+     * because they name files a delivery in progress changes, in the order it would try them.
+     * Held in memory only.
+     */
+    readonly overlapping: (projectId: ProjectId) => Effect.Effect<ReadonlyArray<WorkItemRef>>;
     /**
      * The items carrying `label` that a next start would try, in its order, and the todo ones it
      * would skip with why, listed as `startNext` lists them. Only the first `limit` candidates are
@@ -758,6 +832,21 @@ export class FactoryService extends Context.Service<
       FactoryCloseItemOnMergeRefusedError | FactoryDeliveryNotFoundError | FactoryStoreError
     >;
     /**
+     * The owner's choice to run the stage that waits for its model's usage limit on another model
+     * now, for this delivery only (see `FactoryThreadEffects.continueOnModel`). Factory never
+     * switches models by itself. Refused, changing nothing, for a delivery that does not wait.
+     */
+    readonly runOnModel: (input: {
+      readonly deliveryId: FactoryDeliveryId;
+      readonly modelSelection: ModelSelection;
+    }) => Effect.Effect<
+      FactoryDeliveryWithRuns,
+      | FactoryRunOnModelRefusedError
+      | FactoryThreadEffects.FactoryModelMissingError
+      | FactoryDeliveryNotFoundError
+      | FactoryStoreError
+    >;
+    /**
      * Queues the admission-deferred effect `effectId` once (see `FactoryWorker.redispatch`); the
      * job asks `FactoryAdmission` again before it runs. `stale`, changing nothing, unless it is
      * awaited, marked waiting and no job is in flight.
@@ -909,6 +998,19 @@ export class FactoryService extends Context.Service<
       FactorySubmitPlanError
     >;
     /**
+     * A single item's author's `factory_submit_done`: the item is already done on the base branch.
+     * Taken only from the registered author's awaited run, before any pull request, with the branch
+     * still the untouched base; anything else is refused unchanged. The report acts when the run
+     * completes: verify and review judge the untouched branch.
+     */
+    readonly submitDone: (input: {
+      readonly threadId: ThreadId;
+      readonly report: FactoryDoneReport;
+    }) => Effect.Effect<
+      { readonly deliveryId: FactoryDeliveryId },
+      FactoryDoneRefusedError | ProjectionStore.ProjectionStoreV2Error | FactoryStoreError
+    >;
+    /**
      * Factory's change epoch: its value on subscribe, then each move. It moves after every
      * committed write and never for a refusal, so a subscriber refetches on each value.
      */
@@ -934,6 +1036,41 @@ const NEXT_PAGE = 100;
 /** `startNext` reads at most this many pages of a source; a longer listing is incomplete. */
 export const NEXT_PAGES_PER_SOURCE = 20;
 
+/** A failed start's first wait before the item is tried again; each failure in a row doubles it. */
+const START_RETRY_FIRST = Duration.minutes(1);
+/** The longest wait between tries of an item whose start keeps failing. */
+const START_RETRY_MAX = Duration.hours(1);
+
+/**
+ * Why a start failed, when the failure is the item's own and the next item may still start: its
+ * branch, its task folder, or Work's read of it. Anything else holds every item.
+ */
+const itemStartFailure = (error: FactoryStartError): FactoryStartFailureReason | undefined => {
+  switch (error._tag) {
+    case "FactoryBranchUnavailableError":
+    case "ThreadLaunchBranchExistsError":
+    case "ThreadLaunchBranchConflictError":
+      return "branch";
+    case "TaskFolderError":
+      return "task_folder";
+    case "WorkItemNotFound":
+    case "WorkInvalid":
+    case "WorkStale":
+    case "WorkConflict":
+      return "item_unreadable";
+    default:
+      return undefined;
+  }
+};
+
+/** A failed start remembered against its item, and the item as that start saw it. */
+interface StartFailure {
+  readonly projectId: ProjectId;
+  readonly failure: FactoryNotStarted;
+  readonly retryAtMillis: number;
+  readonly updatedAt: string | null;
+}
+
 const make = Effect.gen(function* () {
   const work = yield* WorkService.WorkService;
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -958,6 +1095,47 @@ const make = Effect.gen(function* () {
   const itemLocks = yield* KeyedLock.make<string>();
   // Serializes a project's next starts, so two of them never both count below its limit.
   const nextLocks = yield* KeyedLock.make<ProjectId>();
+  // Items whose last start failed for a reason of their own, by canonical spelling. Changed only
+  // under their project's next lock.
+  const startFailures = new Map<string, StartFailure>();
+  // By project, what its last next start that read the queue put last for overlapping files.
+  const lastOverlapping = new Map<ProjectId, ReadonlyArray<WorkItemRef>>();
+
+  /** The item's remembered failure while it still holds: the item is unchanged and its wait on. */
+  const failureHolding = (item: WorkItemSummary, nowMillis: number) => {
+    const failed = startFailures.get(workItemRefString(item.ref));
+    return failed !== undefined &&
+      failed.updatedAt === item.updatedAt &&
+      nowMillis < failed.retryAtMillis
+      ? failed.failure
+      : undefined;
+  };
+
+  const rememberFailure = Effect.fn("FactoryService.rememberFailure")(function* (
+    projectId: ProjectId,
+    item: WorkItemSummary,
+    reason: FactoryStartFailureReason,
+  ) {
+    const now = yield* DateTime.now;
+    const failures = (startFailures.get(workItemRefString(item.ref))?.failure.failures ?? 0) + 1;
+    const wait = Duration.min(
+      Duration.times(START_RETRY_FIRST, 2 ** Math.min(failures - 1, 16)),
+      START_RETRY_MAX,
+    );
+    const retryAt = DateTime.addDuration(now, wait);
+    startFailures.set(workItemRefString(item.ref), {
+      projectId,
+      updatedAt: item.updatedAt,
+      retryAtMillis: DateTime.toEpochMillis(retryAt),
+      failure: {
+        itemRef: item.ref,
+        key: item.key,
+        reason,
+        failures,
+        retryAt: DateTime.formatIso(retryAt),
+      },
+    });
+  });
 
   /** What one source says of the items a listing shows, or nothing if it cannot say in time. */
   const listedSummaries = (sourceId: WorkSourceId, itemIds: ReadonlyArray<WorkItemId>) =>
@@ -1376,6 +1554,9 @@ const make = Effect.gen(function* () {
                       limits: {
                         maxFixRounds: limits.maxFixRounds,
                         maxReviewRounds: limits.maxReviewRounds,
+                        ...("maxFollowThroughRounds" in limits
+                          ? { maxFollowThroughRounds: limits.maxFollowThroughRounds }
+                          : {}),
                       },
                       ...(ceiling === undefined ? {} : { runtimeModeCeiling: ceiling }),
                       ...(reviewed === undefined ? {} : { reviewedExecution: reviewed }),
@@ -1455,8 +1636,10 @@ const make = Effect.gen(function* () {
     // The best pick may be anywhere, so every page of every source is read before any start.
     const candidates: Array<WorkItemSummary> = [];
     const skipped: Array<FactoryQueueSkip> = [];
+    // Those skipped too, since an item another queued item waits on starts at its priority.
+    const queued: Array<WorkItemSummary> = [];
     const listed = (incomplete: boolean) => ({
-      candidates: candidates.toSorted(factoryNextPickOrder),
+      candidates: candidates.toSorted(factoryLiftedPickOrder(queued)),
       skipped,
       incomplete,
     });
@@ -1488,6 +1671,7 @@ const make = Effect.gen(function* () {
           if (item.invalid !== null) return listed(true);
           if (item.status !== "todo") continue;
           if (!filtered && label !== undefined && !item.labels.includes(label)) continue;
+          queued.push(item);
           if (item.blocked) {
             skipped.push({ item, reason: "blocked", blockedBy: item.blockedBy });
             continue;
@@ -1510,16 +1694,104 @@ const make = Effect.gen(function* () {
     return listed(false);
   });
 
+  /**
+   * `candidates` in the order a next start tries them: of the first few, those naming no file a
+   * running delivery touches (its branch's changes and its item's paths) go first. An item or
+   * branch it cannot read touches nothing, so nothing unreadable holds a start.
+   */
+  const overlapOrder = Effect.fn("FactoryService.overlapOrder")(function* (
+    workspaceRoot: string,
+    projectId: ProjectId,
+    candidates: ReadonlyArray<WorkItemSummary>,
+    inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+  ) {
+    const running = inProgress.filter((delivery) => delivery.projectId === projectId);
+    const unchanged = { order: candidates, overlapping: [] as ReadonlyArray<WorkItemSummary> };
+    if (running.length === 0 || candidates.length === 0) return unchanged;
+    const fileSystem = Context.get(gitContext, FileSystem.FileSystem);
+    const exists = new Map<string, boolean>();
+    const named = Effect.fn("FactoryService.namedPaths")(function* (ref: WorkItemRef) {
+      const body = yield* work.getItem(itemReader, { ref }).pipe(
+        Effect.map((item) => item.body),
+        Effect.orElseSucceed(() => ""),
+      );
+      const paths: Array<string> = [];
+      for (const path of namedPathCandidates(body)) {
+        let found = exists.get(path);
+        if (found === undefined) {
+          found = yield* fileSystem
+            .exists(`${workspaceRoot}/${path}`)
+            .pipe(Effect.orElseSucceed(() => false));
+          exists.set(path, found);
+        }
+        if (found) paths.push(path);
+      }
+      return paths;
+    });
+    const busy = new Set<string>();
+    const readWorktrees = new Set<string>();
+    for (const { itemRef, state } of running) {
+      for (const path of yield* named(itemRef)) busy.add(path);
+      const { worktreePath, baseline } = state;
+      // A child shares its parent's worktree, so one read covers both.
+      if (worktreePath === null || baseline === null || readWorktrees.has(worktreePath)) continue;
+      readWorktrees.add(worktreePath);
+      const changed = yield* readChangedPaths(worktreePath, baseline, "HEAD").pipe(
+        Effect.provideContext(gitContext),
+        Effect.orElseSucceed(() => []),
+      );
+      for (const path of changed) busy.add(path);
+    }
+    if (busy.size === 0) return unchanged;
+    const compared: Array<{ item: WorkItemSummary; paths: ReadonlyArray<string> }> = [];
+    for (const item of candidates.slice(0, FACTORY_NEXT_OVERLAP_CANDIDATES)) {
+      compared.push({ item, paths: yield* named(item.ref) });
+    }
+    const { order, overlapping } = orderAvoidingOverlap(compared, [...busy]);
+    return { order: [...order, ...candidates.slice(FACTORY_NEXT_OVERLAP_CANDIDATES)], overlapping };
+  });
+
+  /** The project's queue as `listQueue` lists it, its candidates in the order a start tries them. */
+  const orderedQueue = Effect.fn("FactoryService.orderedQueue")(function* (
+    workspaceRoot: string,
+    projectId: ProjectId,
+    label: string | undefined,
+    inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+  ) {
+    const listed = yield* listQueue(projectId, label, inProgress);
+    if (listed.incomplete) return { ...listed, overlapping: [] };
+    const { order, overlapping } = yield* overlapOrder(
+      workspaceRoot,
+      projectId,
+      listed.candidates,
+      inProgress,
+    );
+    return { ...listed, candidates: order, overlapping };
+  });
+
   const queue: FactoryService["Service"]["queue"] = Effect.fn("FactoryService.queue")(function* ({
     projectId,
     label,
     limit,
   }) {
     const inProgress = yield* deliveries.listActive();
-    const listed = yield* listQueue(projectId, label, inProgress);
+    // A project it cannot read lists in pick order, as a start would refuse it anyway.
+    const project = Option.getOrUndefined(
+      yield* projects.get(projectId).pipe(Effect.orElseSucceed(() => Option.none())),
+    );
+    const listed =
+      project === undefined
+        ? yield* listQueue(projectId, label, inProgress)
+        : yield* orderedQueue(project.workspaceRoot, projectId, label, inProgress);
     const ready: Array<WorkItemSummary> = [];
     const open: Array<FactoryQueueSkip> = [];
+    const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
     for (const item of listed.candidates.slice(0, limit)) {
+      const failure = failureHolding(item, nowMillis);
+      if (failure !== undefined) {
+        open.push({ item, reason: "start_failed", failure });
+        continue;
+      }
       const threadId = yield* openThreadOf(item.ref);
       if (Option.isSome(threadId)) {
         open.push({ item, reason: "open_thread", threadId: threadId.value });
@@ -1559,6 +1831,7 @@ const make = Effect.gen(function* () {
     projectId: ProjectId,
     { limits, mainCheckCommand }: Pick<FactoryProjectSettings, "limits" | "mainCheckCommand">,
     inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+    authorModel: ModelSelection | undefined,
   ) {
     // A failing main fails every new item's verify too. An unset main check holds nothing.
     if (mainCheckCommand !== null) {
@@ -1576,6 +1849,21 @@ const make = Effect.gen(function* () {
     // Checked before the limit: the shared block is what the owner has to act on.
     const paused = yield* sharedBlock(projectId);
     if (paused !== undefined) return paused;
+    // A new delivery's author would fail on the limit its model hit, as its stage did.
+    const limitedUntil = inProgress
+      .filter(({ projectId: own }) => own === projectId)
+      .flatMap(({ state }) => {
+        const limit = waitsOnLimit(state);
+        return limit !== undefined &&
+          limit.instanceId === authorModel?.instanceId &&
+          limit.model === authorModel.model
+          ? [limit.resetAt]
+          : [];
+      })
+      .toSorted((a, b) => Date.parse(b) - Date.parse(a))[0];
+    if (limitedUntil !== undefined) {
+      return { type: "usage_limited", resetAt: limitedUntil } as const;
+    }
     // A blocked delivery waits on its owner and holds no place.
     const ownActive = inProgress.filter(
       (delivery) =>
@@ -1601,24 +1889,60 @@ const make = Effect.gen(function* () {
       // Every start would be refused without these, so a scheduled run hears it even with nothing
       // Ready.
       const deliverySettings = yield* settings.requireDeliverySettings(projectId);
-      yield* threads.requireRoleModel(project, "author");
+      const authorModel = yield* threads.requireRoleModel(project, "author");
       const inProgress = yield* deliveries.listActive();
-      const held = yield* holdOf(projectId, deliverySettings, inProgress);
+      const held = yield* holdOf(projectId, deliverySettings, inProgress, authorModel);
       if (held !== undefined) return held;
-      const listed = yield* listQueue(projectId, label, inProgress);
+      const listed = yield* orderedQueue(project.workspaceRoot, projectId, label, inProgress);
+      lastOverlapping.set(
+        projectId,
+        listed.overlapping.map(({ ref }) => ref),
+      );
       if (listed.incomplete) return { type: "nothing_ready", incomplete: true } as const;
+      // An item that left the queue starts over when it is queued again.
+      const queued = new Set(listed.candidates.map(({ ref }) => workItemRefString(ref)));
+      for (const [ref, failed] of startFailures) {
+        if (failed.projectId === projectId && !queued.has(ref)) startFailures.delete(ref);
+      }
+      const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
       for (const item of listed.candidates) {
         // Checked in pick order, so only the items tried read their links.
+        if (failureHolding(item, nowMillis) !== undefined) continue;
         if (Option.isSome(yield* openThreadOf(item.ref))) continue;
         const started = yield* start({
           itemRef: item.ref,
           ...(runtimeModeCeiling === undefined ? {} : { runtimeModeCeiling }),
         }).pipe(
           Effect.asSome,
-          // A concurrent start took it first; the next Ready item is this call's.
-          Effect.catchTags({ FactoryDeliveryActive: () => Effect.succeedNone }),
+          Effect.catch((error) => {
+            // A concurrent start took it first; the next Ready item is this call's.
+            if (error._tag === "FactoryDeliveryActive") return Effect.succeedNone;
+            const reason = itemStartFailure(error);
+            if (reason === undefined) return Effect.fail(error);
+            // Only this item cannot start: it waits, and the items behind it go on.
+            return rememberFailure(projectId, item, reason).pipe(
+              Effect.andThen(
+                Effect.logWarning("factory could not start an item and goes on to the next", {
+                  item: workItemRefString(item.ref),
+                  reason,
+                  cause: error,
+                }),
+              ),
+              Effect.as(Option.none()),
+            );
+          }),
         );
-        if (Option.isSome(started)) return { type: "started", delivery: started.value } as const;
+        if (Option.isSome(started)) {
+          const startedKey = workItemRefString(item.ref);
+          startFailures.delete(startedKey);
+          lastOverlapping.set(
+            projectId,
+            (lastOverlapping.get(projectId) ?? []).filter(
+              (ref) => workItemRefString(ref) !== startedKey,
+            ),
+          );
+          return { type: "started", delivery: started.value } as const;
+        }
       }
       return { type: "nothing_ready", incomplete: false } as const;
     },
@@ -1749,6 +2073,60 @@ const make = Effect.gen(function* () {
         });
   });
 
+  const submitDone: FactoryService["Service"]["submitDone"] = Effect.fn(
+    "FactoryService.submitDone",
+  )(function* ({ threadId, report }) {
+    const refuse = (reason: FactoryDoneRefusedError["reason"]) =>
+      Effect.fail(new FactoryDoneRefusedError({ threadId, reason }));
+    const owner = (yield* deliveries.listActive()).find(
+      ({ state }) => state.threads.author === threadId,
+    );
+    if (owner === undefined) return yield* refuse("not_author");
+    const { deliveryId } = owner;
+    // Taken under the delivery's lock, so the run cannot end between these checks and the step.
+    const stepped = yield* worker.stepWith(deliveryId, (current) =>
+      Effect.gen(function* () {
+        const { state } = current;
+        const { awaiting } = state;
+        if (state.threads.author !== threadId) return yield* refuse("not_author");
+        if (state.kind !== "single" || state.pullRequest !== null) {
+          return yield* refuse("done_not_offered");
+        }
+        if (
+          !runsStages(state) ||
+          (state.stage !== "author" && state.stage !== "repair") ||
+          awaiting?.type !== "run" ||
+          awaiting.threadId !== threadId ||
+          (yield* threads.liveRun(threadId)) !== awaiting.runId
+        ) {
+          return yield* refuse("done_not_active");
+        }
+        // Verify and review judge the base as it is: a change of the author's would go unpublished.
+        const untouched =
+          state.worktreePath !== null &&
+          state.baseline !== null &&
+          (yield* readWorktreeState(state.worktreePath).pipe(
+            Effect.map(({ headSha, clean }) => clean && headSha === state.baseline),
+            Effect.catchTags({
+              FactoryWorktreeMissingError: () => Effect.succeed(false),
+              FactoryBranchReadError: () => Effect.succeed(false),
+            }),
+            Effect.provideContext(gitContext),
+          ));
+        if (!untouched) return yield* refuse("branch_changed");
+        const event: FactoryEvent = {
+          type: "done.reported",
+          threadId,
+          runId: awaiting.runId,
+          report,
+        };
+        return { event, value: undefined };
+      }),
+    );
+    if (Option.isNone(stepped)) return yield* refuse("not_author");
+    return { deliveryId };
+  });
+
   // Both decide and step under the delivery's lock, so no run end or effect result lands between
   // the status they check and the step.
   const stop: FactoryService["Service"]["stop"] = Effect.fn("FactoryService.stop")(
@@ -1860,6 +2238,29 @@ const make = Effect.gen(function* () {
         }
         if (status !== "stopped" && status !== "blocked") {
           return yield* new FactoryResumeRefusedError({ deliveryId, status });
+        }
+        // A run that failed on a usage limit core can still continue at its reset: running it
+        // again now would only fail the same way, so the delivery waits for the reset instead.
+        const { block } = current.state;
+        if (block?.reason === "run_ended" && block.runStatus === "failed") {
+          const limit = yield* threads
+            .runUsageLimit(block.threadId, block.runId)
+            .pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("factory could not read a failed run's usage limit", cause).pipe(
+                  Effect.as(undefined),
+                ),
+              ),
+            );
+          if (limit !== undefined) {
+            const event = {
+              type: "run.limited",
+              threadId: block.threadId,
+              runId: block.runId,
+              limit,
+            } as const;
+            return { event, value: undefined };
+          }
         }
         const check = yield* resumeCheck(current);
         return { event: { type: "resume", check } as const, value: undefined };
@@ -1985,6 +2386,48 @@ const make = Effect.gen(function* () {
     );
     if (Option.isNone(stepped)) return yield* new FactoryDeliveryNotFoundError({ deliveryId });
     return steppedWithRuns(stepped.value);
+  });
+
+  const isModelMissing = Schema.is(FactoryThreadEffects.FactoryModelMissingError);
+
+  const runOnModel: FactoryService["Service"]["runOnModel"] = Effect.fn(
+    "FactoryService.runOnModel",
+  )(function* ({ deliveryId, modelSelection }) {
+    const delivery = Option.getOrUndefined(yield* deliveries.get(deliveryId));
+    if (delivery === undefined) return yield* new FactoryDeliveryNotFoundError({ deliveryId });
+    const limitWait = waitsOnLimit(delivery.state);
+    if (limitWait === undefined) {
+      return yield* new FactoryRunOnModelRefusedError({ deliveryId, reason: "not_waiting" });
+    }
+    const awaiting = delivery.state.awaiting;
+    if (awaiting?.type !== "run") {
+      return yield* new FactoryRunOnModelRefusedError({ deliveryId, reason: "not_waiting" });
+    }
+    // The continuation's run reaches the delivery as `run.continued`, which ends the wait.
+    yield* threads
+      .continueOnModel(
+        delivery,
+        { threadId: awaiting.threadId, runId: awaiting.runId },
+        modelSelection,
+      )
+      .pipe(
+        Effect.tapError((error) =>
+          isModelMissing(error)
+            ? Effect.void
+            : Effect.logWarning("factory could not run a stage on another model", error),
+        ),
+        Effect.mapError((error) =>
+          isModelMissing(error)
+            ? error
+            : new FactoryRunOnModelRefusedError({ deliveryId, reason: "unavailable" }),
+        ),
+      );
+    // The wait ends once the reactor takes the new run; clients follow the change epoch.
+    const [read] = yield* readWithRuns(
+      "service.runOnModel",
+      deliveries.get(deliveryId).pipe(Effect.map(Option.toArray)),
+    );
+    return read ?? (yield* new FactoryDeliveryNotFoundError({ deliveryId }));
   });
 
   // The plan gate's actions decide under the delivery's lock, like stop and cancel: the plan they
@@ -2150,6 +2593,15 @@ const make = Effect.gen(function* () {
     reviewedExecutionHolds: threads.reviewedExecutionHolds,
     startNext,
     queue,
+    notStarted: Effect.fn("FactoryService.notStarted")(function* (projectId) {
+      const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
+      return [...startFailures.values()]
+        .filter((failed) => failed.projectId === projectId && nowMillis < failed.retryAtMillis)
+        .map(({ failure }) => failure);
+    }),
+    overlapping: Effect.fn("FactoryService.overlapping")((projectId) =>
+      Effect.sync(() => lastOverlapping.get(projectId) ?? []),
+    ),
     get: Effect.fn("FactoryService.get")((deliveryId) =>
       readWithRuns("service.get", deliveries.get(deliveryId).pipe(Effect.map(Option.toArray))).pipe(
         Effect.map(([delivery]) => Option.fromUndefinedOr(delivery)),
@@ -2192,9 +2644,19 @@ const make = Effect.gen(function* () {
     projectOverview: Effect.fn("FactoryService.projectOverview")(function* (projectId) {
       const projectSettings = yield* settings.get(projectId);
       const inProgress = yield* deliveries.listActive();
+      const project = yield* projects.get(projectId).pipe(
+        Effect.map(Option.getOrUndefined),
+        Effect.orElseSucceed(() => undefined),
+      );
+      const authorModel =
+        project === undefined
+          ? undefined
+          : yield* threads
+              .requireRoleModel(project, "author")
+              .pipe(Effect.orElseSucceed(() => undefined));
       const [holding, lastMainCheck, runningMainCheck, behind] = yield* Effect.all(
         [
-          holdOf(projectId, projectSettings, inProgress),
+          holdOf(projectId, projectSettings, inProgress, authorModel),
           settings.mainCheck(projectId),
           worker.mainCheckPending(projectId),
           buildBehind.get(projectId),
@@ -2218,6 +2680,7 @@ const make = Effect.gen(function* () {
     resume,
     cancel,
     closeItemOnMerge,
+    runOnModel,
     redispatch: worker.redispatch,
     ensureDeferred: worker.ensureDeferred,
     familyRoot: Effect.fn("FactoryService.familyRoot")((threadId) =>
@@ -2253,6 +2716,7 @@ const make = Effect.gen(function* () {
     rejectPlan,
     replan,
     submitPlan,
+    submitDone,
     submitReview,
     subscribe: changes.changes,
     listingChanges: Stream.suspend(() =>

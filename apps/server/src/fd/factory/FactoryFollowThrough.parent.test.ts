@@ -26,6 +26,7 @@ import {
   type World,
 } from "./testkit/deliveryHarness.ts";
 import {
+  archiveThread,
   awaitedRun,
   endWhileDown,
   integratedParent,
@@ -33,7 +34,6 @@ import {
   openParent,
   passingReview,
   runStarted,
-  settleThread,
   type WakeReport,
   wakeThread,
   watchPullRequest,
@@ -203,8 +203,8 @@ describe("Factory follow-through of a parent: watching its pull request", () => 
       Effect.gen(function* () {
         const parent = yield* integratedParent(world);
         const last = lastChild(parent);
-        // The owner settles that thread, which core then refuses to watch from.
-        yield* settleThread(last.author);
+        // The owner archives that thread, which core then refuses to watch from.
+        yield* archiveThread(last.author);
         yield* world.endRun(parent.integrate.runId, "completed");
 
         const state = yield* stateOf(parent.deliveryId);
@@ -213,7 +213,7 @@ describe("Factory follow-through of a parent: watching its pull request", () => 
           reason: "effect_failed",
           effect: { id: state.effectsIssued, type: "open_pr" },
           detail:
-            "Factory opened pull request #7 but could not watch it for feedback (OrchestratorDispatchError).",
+            "Factory opened pull request #7 but could not watch it for feedback: its thread is archived. Bring the thread back from Settings → Archive, then Resume.",
         });
         assert.deepStrictEqual(state.pullRequest, {
           ...fakePullRequest,
