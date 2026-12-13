@@ -124,6 +124,21 @@ const lastTurnText = (threadId: ThreadId) =>
     Effect.map((thread) => thread.messages.findLast(({ role }) => role === "user")?.text ?? ""),
   );
 
+/** A single item authored and reviewed on its base, published. */
+const deliverOnBase = (world: Parameters<Parameters<typeof withProject>[1]>[0]) =>
+  Effect.gen(function* () {
+    const author = yield* world.start;
+    yield* authorAndReview(
+      world,
+      author,
+      author.worktreePath,
+      "feat: add the export button",
+      "export const x = 1;\n",
+    );
+    yield* drainFactory;
+    return author;
+  }).pipe(Effect.orDie);
+
 /** A single item authored against a base that then changed the same file, reviewed, published. */
 const deliverAgainstMovedBase = (world: Parameters<Parameters<typeof withProject>[1]>[0]) =>
   Effect.gen(function* () {
@@ -147,8 +162,22 @@ describe("Factory's automatic merge of a branch that conflicts with its base", (
       verifyCommands.passes,
       (world) =>
         Effect.gen(function* () {
-          world.hostMergeAnswers.push(Effect.fail(conflictRefusal));
-          const { author, baseTip } = yield* deliverAgainstMovedBase(world);
+          // The base takes a conflicting change after Factory read it, and the host refuses.
+          let baseTip = "";
+          const moveBaseThenRefuse = baseChangesExport(world.root).pipe(
+            Effect.orDie,
+            Effect.flatMap((tip) => {
+              baseTip = tip;
+              return Effect.fail(conflictRefusal);
+            }),
+          );
+          world.hostMergeAnswers.push(
+            Effect.provideContext(
+              moveBaseThenRefuse,
+              yield* Effect.context<Effect.Services<typeof moveBaseThenRefuse>>(),
+            ),
+          );
+          const author = yield* deliverOnBase(world);
 
           assert.lengthOf(world.hostedMerges, 1);
           const state = yield* stateOf(author.deliveryId);
@@ -212,7 +241,7 @@ describe("Factory's automatic merge of a branch that conflicts with its base", (
       (world) =>
         Effect.gen(function* () {
           world.hostMergeAnswers.push(Effect.fail(checksRefusal));
-          const { author } = yield* deliverAgainstMovedBase(world);
+          const author = yield* deliverOnBase(world);
 
           const state = yield* stateOf(author.deliveryId);
           assert.strictEqual(state.status, "blocked");

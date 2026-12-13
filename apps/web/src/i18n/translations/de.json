@@ -5764,6 +5764,8 @@
   ],
   "be0c161c8a8fa711": "Aktuelle Phase",
   "cd87684b53d5a27b": "In Arbeit",
+  "27b2ed33946205c9": "Neueste Änderungen des Basis-Branches übernommen und erneut verifiziert",
+  "e9477f1340a02f76": "Neueste Änderungen des Basis-Branches übernommen, und die Verifizierung ist darauf fehlgeschlagen",
   "eb01ee4b288f9003": "Zusammenführen",
   "2f0a515ff26a7f6a": "Änderungen angefordert",
   "c1c6f639c6d69495": "Ersetzt",
@@ -5796,6 +5798,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "neueste Basis übernommen und erneut verifiziert",
   "637545e91220e31e": ["dauerte ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planer",
   "b2fbb1396b639e33": "Autor",

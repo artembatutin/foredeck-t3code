@@ -50,6 +50,7 @@ describe("Factory entry", () => {
       "integrate",
       "pr",
       "follow_through",
+      "refresh",
     ]);
     expect(FactoryStageKind.literals).toEqual(["agent", "command", "gate", "integrate", "pr"]);
   });

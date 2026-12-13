@@ -329,6 +329,8 @@ const describeEffect = (effect: FactoryEffect) => {
       return "open the pull request";
     case "merge_pr":
       return "merge the pull request";
+    case "refresh_base":
+      return `bring in ${effect.branch}'s latest changes`;
     case "close_out":
       return "close out the merged pull request";
     case "create_children":
@@ -489,6 +491,9 @@ const make = Effect.gen(function* () {
   const projects = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
   const scope = yield* Effect.scope;
   const locks = yield* KeyedLock.make<FactoryDeliveryId>();
+  // A project's merges run one at a time, each from fetching its base to the host's answer, so
+  // the next one to merge finds the base holding the one before.
+  const mergeLocks = yield* KeyedLock.make<ProjectId>();
   // One drainable worker per delivery: a delivery's effects run in order, and one delivery's
   // long verify command never holds up another's. Lanes are tiny and bounded by the deliveries
   // stepped since the server started.
@@ -597,7 +602,8 @@ const make = Effect.gen(function* () {
     stage: FactoryStageName,
   ) {
     const { worktreePath } = delivery.state;
-    if (stage !== "verify" || worktreePath === null) {
+    // A refresh round runs the verify command on the base merged in.
+    if ((stage !== "verify" && stage !== "refresh") || worktreePath === null) {
       return yield* new FactoryStageCommandError({ stage });
     }
     // Read when the command runs, not when the delivery started: a verify command removed
@@ -672,6 +678,20 @@ const make = Effect.gen(function* () {
         Effect.andThen(stillAwaited),
       );
   });
+
+  /**
+   * Whether the delivery is verified on its base before it merges: when it has a verify command,
+   * its reviewed one or the project's as it reads now. A project without one merges as it is.
+   */
+  const verifiesOnBase = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
+    delivery.state.reviewedExecution !== undefined
+      ? Effect.succeed(true)
+      : settings
+          .requireDeliverySettings(delivery.projectId, delivery.state.worktreePath ?? undefined)
+          .pipe(
+            Effect.as(true),
+            Effect.catchTags({ FactoryVerifyCommandMissingError: () => Effect.succeed(false) }),
+          );
 
   /** A failed run's outcome with its failure fingerprint: verify failed on its tree. */
   const withFingerprint = (outcome: FactoryCommandOutcome): FactoryCommandOutcome =>
@@ -781,20 +801,42 @@ const make = Effect.gen(function* () {
           })),
         );
       case "merge_pr":
-        return pullRequests.merge(delivery).pipe(
-          Effect.map((merged): FactoryEvent => ({
-            type: "pr.merge_requested",
+        return mergeLocks
+          .withLock(
+            delivery.projectId,
+            verifiesOnBase(delivery).pipe(
+              Effect.flatMap((verifies) =>
+                pullRequests.merge(delivery, { verifiesOnBase: verifies }),
+              ),
+            ),
+          )
+          .pipe(
+            Effect.map((result): FactoryEvent =>
+              result.type === "base_moved"
+                ? {
+                    type: "pr.base_moved",
+                    effectId: effect.id,
+                    base: result.base,
+                    branch: result.branch,
+                  }
+                : { type: "pr.merge_requested", effectId: effect.id, merged: result.merged },
+            ),
+            Effect.catchTags({
+              FactoryPullRequestConflictError: ({ files }) =>
+                Effect.succeed<FactoryEvent>({
+                  type: "pr.merge_conflicted",
+                  effectId: effect.id,
+                  files,
+                }),
+            }),
+          );
+      case "refresh_base":
+        return pullRequests.refreshBase(delivery, effect).pipe(
+          Effect.map((headSha): FactoryEvent => ({
+            type: "base.refreshed",
             effectId: effect.id,
-            merged,
+            headSha,
           })),
-          Effect.catchTags({
-            FactoryPullRequestConflictError: ({ files }) =>
-              Effect.succeed<FactoryEvent>({
-                type: "pr.merge_conflicted",
-                effectId: effect.id,
-                files,
-              }),
-          }),
         );
       case "close_out":
         // Its worktree is removed when the result is fed back (see `closeOutWorktree`).

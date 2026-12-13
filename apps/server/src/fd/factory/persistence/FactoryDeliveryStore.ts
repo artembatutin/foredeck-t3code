@@ -144,6 +144,13 @@ const StoredEffect = Schema.Union([
   Schema.Struct({ id: PositiveInt, type: Schema.Literal("start_child"), child: FactoryDeliveryId }),
   // Added with automatic merge.
   Schema.Struct({ id: PositiveInt, type: Schema.Literal("merge_pr") }),
+  // Added with refresh rounds.
+  Schema.Struct({
+    id: PositiveInt,
+    type: Schema.Literal("refresh_base"),
+    base: Schema.String,
+    branch: Schema.String,
+  }),
   // Added with conflict rounds.
   Schema.Struct({
     id: PositiveInt,
@@ -372,6 +379,8 @@ const StoredDeliveryState = Schema.Struct({
       model: Schema.String,
     }),
   ),
+  // Added with refresh rounds: absent outside one, and from older rows.
+  refresh: Schema.optionalKey(Schema.Struct({ base: Schema.String, branch: Schema.String })),
   block: Schema.NullOr(StoredBlock),
   // Added with stop after step: rows stored before it name no checkpoint, even when stopped. The
   // stop request is the `stopping` status, which every stored row could already hold. A blocked

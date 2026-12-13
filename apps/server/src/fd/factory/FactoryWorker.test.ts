@@ -50,6 +50,7 @@ import { requireRoleModel } from "./testkit/roleModel.ts";
 
 type Threads = FactoryThreadEffects.FactoryThreadEffects["Service"];
 type DeliveryStore = FactoryDeliveryStore.FactoryDeliveryStore["Service"];
+type PullRequests = FactoryPullRequest.FactoryPullRequest["Service"];
 
 /**
  * How the test answers the thread effects. Handlers receive the worker's delivery store, so a
@@ -66,6 +67,7 @@ interface ThreadScript {
     store: DeliveryStore,
     ...args: Parameters<Threads["sendFixCommitTurn"]>
   ) => ReturnType<Threads["sendFixCommitTurn"]>;
+  merge?: (...args: Parameters<PullRequests["merge"]>) => ReturnType<PullRequests["merge"]>;
 }
 
 const scriptedThreads = (script: ThreadScript) =>
@@ -155,7 +157,12 @@ const makeLayer = (script: ThreadScript) =>
     Layer.provide(Layer.mock(FactoryChildren.FactoryChildren)({})),
     Layer.provide(Layer.mock(FactoryPlanning.FactoryPlanning)({})),
     Layer.provide(Layer.mock(FactoryRecord.FactoryRecord)({})),
-    Layer.provide(Layer.mock(FactoryPullRequest.FactoryPullRequest)({})),
+    Layer.provide(
+      Layer.mock(FactoryPullRequest.FactoryPullRequest)({
+        merge: (delivery, options) =>
+          script.merge?.(delivery, options) ?? Effect.die("merge not scripted"),
+      }),
+    ),
     Layer.provide(
       FactoryVerifyRunner.layer.pipe(
         Layer.provide(FactoryEvidence.layer),
@@ -840,6 +847,95 @@ describe("FactoryWorker verify", () => {
             { stage: "verify", outcome: "blocked" },
           ],
         );
+      }),
+    ),
+  );
+});
+
+/** A delivery whose pipeline merges by itself, opening its pull request. */
+const publishing: FactoryDeliveryState = {
+  ...queuedDeliveryState({
+    branch,
+    baseRef: "main",
+    worktreePath: "/nowhere",
+    pipeline: {
+      start: "owner",
+      codeReview: true,
+      planApproval: "owner",
+      reviewers: [],
+      merge: "automatic",
+    },
+  }),
+  status: "approved",
+  stage: "pr",
+  effectsIssued: 1,
+  awaiting: { type: "effect", effect: { id: 1, type: "open_pr" } },
+};
+const opened: FactoryEvent = {
+  type: "pr.opened",
+  effectId: 1,
+  pullRequest: { number: 7, url: "https://github.com/acme/alpha/pull/7", headBranch: branch },
+};
+
+describe("FactoryWorker merges", () => {
+  it.effect("merges one delivery of a project at a time, the next once the first merged", () =>
+    withWorker((script) =>
+      Effect.gen(function* () {
+        yield* useVerify("process.exit(0)");
+        const firstAsked = yield* Deferred.make<void>();
+        const firstHeld = yield* Deferred.make<void>();
+        script.merge = (delivery, options) =>
+          Effect.gen(function* () {
+            script.log.push(`merge ${delivery.deliveryId} on base ${options.verifiesOnBase}`);
+            if (delivery.deliveryId === deliveryId) {
+              yield* Deferred.succeed(firstAsked, undefined);
+              yield* Deferred.await(firstHeld);
+            }
+            script.log.push(`merged ${delivery.deliveryId}`);
+            return { type: "merged", merged: false } as const;
+          });
+        yield* insert(publishing);
+        yield* insert(publishing, otherId, otherItem);
+
+        yield* step(opened);
+        yield* Deferred.await(firstAsked);
+        // The second becomes ready to merge while the first is still merging.
+        yield* step(opened, otherId);
+        yield* Effect.forEach(Array.from({ length: 200 }), () => Effect.yieldNow, {
+          discard: true,
+        });
+        const merges = () => script.log.filter((line) => line.startsWith("merge"));
+        assert.deepStrictEqual(merges(), [`merge ${deliveryId} on base true`]);
+
+        yield* Deferred.succeed(firstHeld, undefined);
+        yield* drain;
+        assert.deepStrictEqual(merges(), [
+          `merge ${deliveryId} on base true`,
+          `merged ${deliveryId}`,
+          `merge ${otherId} on base true`,
+          `merged ${otherId}`,
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("merges without reading the base when the project has no verify command", () =>
+    withWorker((script) =>
+      Effect.gen(function* () {
+        yield* useVerify(null);
+        script.merge = (_delivery, options) =>
+          Effect.sync(() => {
+            script.log.push(`merge on base ${options.verifiesOnBase}`);
+            return { type: "merged", merged: false } as const;
+          });
+        yield* insert(publishing);
+        yield* step(opened);
+        yield* drain;
+        assert.deepStrictEqual(
+          script.log.filter((line) => line.startsWith("merge")),
+          ["merge on base false"],
+        );
+        assert.strictEqual((yield* stored).state.status, "pr_open");
       }),
     ),
   );

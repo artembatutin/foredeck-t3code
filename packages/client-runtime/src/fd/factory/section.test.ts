@@ -517,6 +517,32 @@ describe("the stage history", () => {
   const historyOf = (overrides: Partial<FactoryDelivery>) =>
     view({ deliveries: [delivery("d1", overrides)] })?.history ?? [];
 
+  it("says in the owner's words that a refresh brought the base in and verified again", () => {
+    minute = 0;
+    const history = historyOf({
+      stageRuns: [
+        run("author", 1, "passed"),
+        run("verify", 1, "passed"),
+        run("review", 1, "passed"),
+        run("pr", 1, "passed"),
+        run("refresh", 1, "failed"),
+        run("repair", 1, "passed"),
+        run("verify", 2, "passed"),
+        run("review", 2, "passed"),
+        run("pr", 2, "passed"),
+        run("refresh", 2, "passed"),
+      ],
+    });
+    expect(
+      history
+        .filter(({ title }) => title === "Base update")
+        .map(({ outcome, detail }) => [outcome, detail]),
+    ).toEqual([
+      ["Failed", "Brought in the base branch's latest changes, and verify failed on them"],
+      ["Passed", "Brought in the base branch's latest changes and verified again"],
+    ]);
+  });
+
   it("lists three reviews as three lines with their verdicts, only the last one's notes open", () => {
     minute = 0;
     const history = historyOf({
@@ -2092,6 +2118,57 @@ describe("factoryStageStrip", () => {
         stripStep("Review", "done", "1m 0s"),
         stripStep("Pull request", "done", "#135"),
         stripStep("Merge", "current", "you"),
+      ],
+    },
+    {
+      name: "a merge that brings its moved base in and verifies it again",
+      delivery: {
+        ...stripDelivery({
+          status: "running",
+          stage: { name: "refresh", kind: "command" },
+          pullRequest: { number: 135, url: "https://example.test/pull/135" },
+          stageRuns: [
+            stripRun("author", 1, stripAt(0), stripAt(1)),
+            stripRun("verify", 1, stripAt(1), stripAt(2)),
+            stripRun("review", 1, stripAt(2), stripAt(3)),
+            stripRun("pr", 1, stripAt(3), stripAt(4)),
+            stripRun("refresh", 1, stripAt(4)),
+          ],
+        }),
+        pipeline: stripPipeline("automatic"),
+      },
+      steps: [
+        stripStep("Author", "done", "1m 0s"),
+        stripStep("Verify", "done", "1m 0s"),
+        stripStep("Review", "done", "1m 0s"),
+        stripStep("Pull request", "done", "#135"),
+        stripStep("Merge", "current", "automatic"),
+      ],
+    },
+    {
+      name: "the same delivery once its refresh passed, publishing the merge commit",
+      delivery: {
+        ...stripDelivery({
+          status: "running",
+          stage: { name: "record", kind: "gate" },
+          pullRequest: { number: 135, url: "https://example.test/pull/135" },
+          stageRuns: [
+            stripRun("author", 1, stripAt(0), stripAt(1)),
+            stripRun("verify", 1, stripAt(1), stripAt(2)),
+            stripRun("review", 1, stripAt(2), stripAt(3)),
+            stripRun("pr", 1, stripAt(3), stripAt(4)),
+            stripRun("refresh", 1, stripAt(4), stripAt(5)),
+            stripRun("record", 1, stripAt(5)),
+          ],
+        }),
+        pipeline: stripPipeline("automatic"),
+      },
+      steps: [
+        stripStep("Author", "done", "1m 0s"),
+        stripStep("Verify", "done", "1m 0s"),
+        stripStep("Review", "done", "1m 0s"),
+        stripStep("Pull request", "done", "#135"),
+        stripStep("Merge", "current", "automatic · brought in the latest base and verified again"),
       ],
     },
     {

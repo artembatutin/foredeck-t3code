@@ -5562,6 +5562,8 @@
   ],
   "be0c161c8a8fa711": "Current stage",
   "cd87684b53d5a27b": "In progress",
+  "27b2ed33946205c9": "Brought in the base branch's latest changes and verified again",
+  "e9477f1340a02f76": "Brought in the base branch's latest changes, and verify failed on them",
   "eb01ee4b288f9003": "Merge",
   "2f0a515ff26a7f6a": "Changes requested",
   "c1c6f639c6d69495": "Replaced",
@@ -5594,6 +5596,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "brought in the latest base and verified again",
   "637545e91220e31e": ["took ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planner",
   "b2fbb1396b639e33": "Author",

@@ -1088,6 +1088,18 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       return awaitedEffect(delivery, event.effectId, "merge_pr") === undefined
         ? unchanged(delivery)
         : conflictRound({ ...delivery, awaiting: null }, event.files);
+    case "pr.base_moved": {
+      if (awaitedEffect(delivery, event.effectId, "merge_pr") === undefined) {
+        return unchanged(delivery);
+      }
+      // Verified alone, the change could still break the base together with what landed on it
+      // since: a refresh round brings the base in and verifies it before the host is asked.
+      const refresh = { base: event.base, branch: event.branch };
+      return issue(
+        { ...delivery, status: "running", stage: "refresh", refresh },
+        { type: "refresh_base", ...refresh },
+      );
+    }
     case "pr.feedback": {
       // Only a wake of its own (see `ownsWake`), each run once: on the thread its pull request is
       // linked to, after its first watch command, and of its open pull request, or once cancelled
@@ -1370,6 +1382,16 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       );
     }
 
+    case "base.refreshed": {
+      const refreshed = awaitedEffect(delivery, event.effectId, "refresh_base");
+      if (refreshed === undefined) return unchanged(delivery);
+      // Its own commits are judged from the base it merged, which holds others' commits.
+      return issue(
+        { ...delivery, baseline: refreshed.base },
+        { type: "run_command", stage: "refresh" },
+      );
+    }
+
     case "command.finished": {
       if (awaitedEffect(delivery, event.effectId, "run_command") === undefined) {
         return unchanged(delivery);
@@ -1379,6 +1401,22 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return blocked(delivery, { reason: "receipt_refused", refusals: outcome.refusals });
       }
       const recorded = { ...delivery, receipts: [...delivery.receipts, outcome.receipt] };
+      // The base merged into the approved commit: passing, it needs no new review, since the
+      // review passed the delivery's own change and the merge only brings the base in. Failing,
+      // it is a failed verify like any other, which a fix round answers before a review.
+      if (delivery.stage === "refresh") {
+        if (!receiptFailed(outcome.receipt)) {
+          return enter(recorded, "record", (current) => begin(current, standardStages.record));
+        }
+        const { refresh: _, ...failed } = recorded;
+        return delivery.kind === "parent"
+          ? blocked(failed, { reason: "verify_failed" })
+          : repair(failed, {
+              stage: "verify",
+              fingerprint: outcome.fingerprint,
+              exhausted: { reason: "verify_failed" },
+            });
+      }
       // A parent verifies only in integrate, its whole branch, which has no repair round (owner
       // decision): a failure blocks it, and a pass begins the integrate review.
       if (delivery.kind === "parent") {
@@ -1460,11 +1498,13 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       }
       const { outcome } = event;
       if (outcome.type === "approved") {
+        // A refresh round ends with its merge commit approved.
+        const { refresh: _, ...approved } = delivery;
         // A child ends here, stopping or not: no stage of its own is left, and its parent goes
         // on once it hears of the approval.
-        return delivery.kind === "child"
-          ? step({ ...delivery, status: "approved", awaiting: null })
-          : enter(delivery, "pr", (current) =>
+        return approved.kind === "child"
+          ? step({ ...approved, status: "approved", awaiting: null })
+          : enter(approved, "pr", (current) =>
               begin({ ...current, status: "approved" }, standardStages.pr),
             );
       }

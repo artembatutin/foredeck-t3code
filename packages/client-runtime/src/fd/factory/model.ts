@@ -108,6 +108,7 @@ export const FACTORY_STAGE_LABELS: Record<FactoryStage, string> = {
   integrate: "Integrate",
   pr: "Pull request",
   follow_through: "Follow-through",
+  refresh: "Base update",
   unknown: "Unknown stage",
 };
 

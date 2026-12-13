@@ -5701,6 +5701,8 @@
   ],
   "be0c161c8a8fa711": "Etapa atual",
   "cd87684b53d5a27b": "Em andamento",
+  "27b2ed33946205c9": "Incorporou as alterações mais recentes do branch base e verificou novamente",
+  "e9477f1340a02f76": "Incorporou as alterações mais recentes do branch base, e a verificação falhou nelas",
   "eb01ee4b288f9003": "Mesclagem",
   "2f0a515ff26a7f6a": "Alterações solicitadas",
   "c1c6f639c6d69495": "Substituída",
@@ -5733,6 +5735,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "incorporou a base mais recente e verificou novamente",
   "637545e91220e31e": ["levou ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planejador",
   "b2fbb1396b639e33": "Autor",

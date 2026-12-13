@@ -25,7 +25,8 @@ export interface FactoryPipeline {
 /**
  * `record` is a gate the server passes on its own, admitting only the verified, reviewed commit;
  * plan approval is the one gate that waits for the owner. `repair` has no place in the order: it is
- * an author turn between verify or review and the next verify.
+ * an author turn between verify or review and the next verify. Nor has `refresh`: the base merged
+ * into an approved commit and verified again, between its pull request and its merge.
  */
 export const standardStages = {
   plan: { name: "plan", kind: "agent", role: "planner" },
@@ -37,7 +38,9 @@ export const standardStages = {
   integrate: { name: "integrate", kind: "integrate", role: "reviewer" },
   pr: { name: "pr", kind: "pr" },
   follow_through: { name: "follow_through", kind: "pr" },
-} as const satisfies Readonly<Record<Exclude<FactoryStageName, "repair">, FactoryStageDefinition>>;
+} as const satisfies Readonly<
+  Record<Exclude<FactoryStageName, "repair" | "refresh">, FactoryStageDefinition>
+>;
 
 /** The only pipeline the MVP ships; projects select it by `pipelineId`. */
 export const standardPipeline: FactoryPipeline = {

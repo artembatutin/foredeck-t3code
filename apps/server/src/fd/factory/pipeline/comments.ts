@@ -104,6 +104,24 @@ export const transitionComment = (
       };
     case "approved": {
       const commit = after.receipts.at(-1)?.headSha;
+      const { refresh } = before;
+      if (refresh !== undefined) {
+        const fixed = `Factory brought in ${refresh.branch}'s latest changes and verified again, and is updating the pull request.`;
+        return {
+          status: "approved",
+          body: firstPublishable(
+            [
+              ...(commit === undefined
+                ? []
+                : [
+                    `Factory brought in ${refresh.branch}'s latest changes and verified commit ${commit.slice(0, 7)} again, and is updating the pull request.`,
+                  ]),
+              fixed,
+            ],
+            "Factory brought in the base branch's latest changes and verified again, and is updating the pull request.",
+          ),
+        };
+      }
       const next =
         after.kind === "child"
           ? ""

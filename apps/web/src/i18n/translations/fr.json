@@ -5712,6 +5712,8 @@
   ],
   "be0c161c8a8fa711": "Étape actuelle",
   "cd87684b53d5a27b": "En cours",
+  "27b2ed33946205c9": "Derniers changements de la branche de base intégrés et vérifiés à nouveau",
+  "e9477f1340a02f76": "Derniers changements de la branche de base intégrés, et la vérification a échoué dessus",
   "eb01ee4b288f9003": "Fusion",
   "2f0a515ff26a7f6a": "Modifications demandées",
   "c1c6f639c6d69495": "Remplacée",
@@ -5744,6 +5746,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "dernière base intégrée et vérifiée à nouveau",
   "637545e91220e31e": ["a pris ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planificateur",
   "b2fbb1396b639e33": "Auteur",

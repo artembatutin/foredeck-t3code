@@ -6416,6 +6416,8 @@
   ],
   "be0c161c8a8fa711": "Bieżący etap",
   "cd87684b53d5a27b": "W toku",
+  "27b2ed33946205c9": "Pobrano najnowsze zmiany z gałęzi bazowej i ponownie zweryfikowano",
+  "e9477f1340a02f76": "Pobrano najnowsze zmiany z gałęzi bazowej, a weryfikacja na nich się nie powiodła",
   "eb01ee4b288f9003": "Scalanie",
   "2f0a515ff26a7f6a": "Wymagane zmiany",
   "c1c6f639c6d69495": "Zastąpiona",
@@ -6452,6 +6454,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "pobrano najnowszą bazę i ponownie zweryfikowano",
   "637545e91220e31e": ["trwało ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planista",
   "b2fbb1396b639e33": "Autor",
