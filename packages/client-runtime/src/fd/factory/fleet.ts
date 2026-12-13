@@ -13,6 +13,7 @@ import type { M } from "gt-i18n";
 import {
   factoryAgoLabel,
   factoryStageStepLabel,
+  factoryStepInput,
   factoryCapacityNote,
   factoryRunsOnAnotherModel,
   type FactoryControls,
@@ -207,6 +208,7 @@ const row =
             status: delivery.status,
             stage: delivery.stage?.name,
             stageRuns: delivery.stageRuns,
+            hasPullRequest: delivery.pullRequest !== undefined,
             capacityWait: delivery.capacityWait,
             limitWait: delivery.limitWait,
           },
@@ -216,10 +218,7 @@ const row =
       status: presentation.word,
       presentation,
       deliveryStatus: delivery.status,
-      stage:
-        delivery.stage === undefined
-          ? undefined
-          : factoryStageStepLabel(delivery.stage.name, delivery.stageRuns, resolve),
+      stage: factoryStageStepLabel(factoryStepInput(delivery), resolve),
       stages: factoryStageStrip(delivery, resolve),
       stageStartedAt: delivery.stageRuns.at(-1)?.startedAt,
       needsYou: factoryNeedsYou(delivery) ?? state.waitsOn?.label,
@@ -559,7 +558,15 @@ const finishedMeta = (delivery: FactoryFinishedDelivery, nowMs: number, resolve:
     const stage =
       delivery.stage === undefined || delivery.stage === "unknown"
         ? undefined
-        : factoryStageStepLabel(delivery.stage, [], resolve);
+        : factoryStageStepLabel(
+            {
+              status: delivery.status,
+              stage: delivery.stage,
+              stageRuns: [],
+              hasPullRequest: delivery.pullRequest !== undefined,
+            },
+            resolve,
+          );
     return stage === undefined
       ? resolve(msg({ context: "a delivery" })`cancelled ${{ ago }} · after ${{ duration }}`)
       : resolve(

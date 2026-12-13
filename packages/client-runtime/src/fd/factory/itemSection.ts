@@ -25,7 +25,13 @@ import {
 } from "./deliver.ts";
 import type { WorkItemHold } from "../work-management/index.ts";
 import { factoryPlanGate, type FactoryPlanGateInput } from "./planGate.ts";
-import { currentDelivery, factoryAgoLabel, factoryEnded, factoryStageStepLabel } from "./model.ts";
+import {
+  currentDelivery,
+  factoryAgoLabel,
+  factoryEnded,
+  factoryStageStepLabel,
+  factoryStepInput,
+} from "./model.ts";
 import {
   type FactoryControlPermissions,
   factoryDeliveryView,
@@ -151,7 +157,7 @@ function outOfQueue(
   const stage =
     name === undefined || name === "unknown"
       ? undefined
-      : factoryStageStepLabel(name, current.stageRuns, resolve);
+      : factoryStageStepLabel(factoryStepInput(current), resolve);
   return {
     when:
       stage === undefined

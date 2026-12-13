@@ -29,6 +29,8 @@ import {
   factoryAgoLabel,
   FACTORY_STAGE_LABELS,
   factoryStageStepLabel,
+  factoryStepInput,
+  factoryCurrentStep,
   type FactoryStageStepKey,
   factoryStepLabel,
   factoryStripStepOf,
@@ -891,6 +893,7 @@ export function factoryDeliveryView(
           status: current.status,
           stage: current.stage?.name,
           stageRuns: current.stageRuns,
+          hasPullRequest: current.pullRequest !== undefined,
           capacityWait: current.capacityWait,
           limitWait: current.limitWait,
         },
@@ -902,10 +905,7 @@ export function factoryDeliveryView(
     controlsNote,
     needsYou: factoryNeedsYou(current),
     capacityNote: factoryCapacityNote(current, resolve),
-    stage:
-      ended || current.stage === undefined
-        ? undefined
-        : factoryStageStepLabel(current.stage.name, current.stageRuns, resolve),
+    stage: ended ? undefined : factoryStageStepLabel(factoryStepInput(current), resolve),
     rounds: current.rounds,
     branch: current.branch,
     controls: {
@@ -922,7 +922,7 @@ export function factoryDeliveryView(
 
 /** When a cancelled delivery stopped and the stage it was in: "8m ago, in Author". */
 const cancelledWhen = (
-  delivery: Pick<FactoryDelivery, "stage" | "stageRuns" | "updatedAt">,
+  delivery: Pick<FactoryDelivery, "status" | "stage" | "stageRuns" | "pullRequest" | "updatedAt">,
   nowMs: number | undefined,
   resolve: M,
 ): string | undefined => {
@@ -934,7 +934,7 @@ const cancelledWhen = (
   const stage =
     name === undefined || name === "unknown"
       ? undefined
-      : factoryStageStepLabel(name, delivery.stageRuns, resolve);
+      : factoryStageStepLabel(factoryStepInput(delivery), resolve);
   if (stage === undefined) return ago;
   return ago === undefined
     ? stage
@@ -1259,7 +1259,7 @@ const DECIDER_LABELS: Record<FactoryPipelineSettings["merge"], string | Msg> = {
 
 /**
  * What each strip step's attempts add up to: how long they took and, for Verify, how many repairs
- * answered it; and the step the newest attempt belongs to.
+ * answered it.
  */
 const stripRuns = (delivery: Pick<FactoryDelivery, "stage" | "stageRuns">) => {
   const { entries } = factoryTimeline({ ...delivery, receipts: [], reviews: [] });
@@ -1277,7 +1277,7 @@ const stripRuns = (delivery: Pick<FactoryDelivery, "stage" | "stageRuns">) => {
     });
     previous = key;
   }
-  return { ran, previous };
+  return { ran };
 };
 
 /** How many repairs answered a failed verify, as the strip's Verify step counts them. */
@@ -1293,7 +1293,7 @@ export const factoryStageStrip = (
   delivery: FactoryStageStripDelivery,
   resolve: M = mFallback,
 ): ReadonlyArray<FactoryStageStep> => {
-  const { ran, previous } = stripRuns(delivery);
+  const { ran } = stripRuns(delivery);
   const { pipeline, pullRequest } = delivery;
   const parent =
     delivery.childIds.length > 0 ||
@@ -1314,14 +1314,7 @@ export const factoryStageStrip = (
     ...(reviews ? (["review"] as const) : []),
     ...(delivery.parentId === undefined ? (["pr", "merge"] as const) : []),
   ];
-  const stage = delivery.stage?.name;
-  // An open pull request waits on its merge, whatever stage last ran.
-  const current =
-    (delivery.status === "pr_open" && pullRequest !== undefined) || stage === undefined
-      ? pullRequest === undefined
-        ? undefined
-        : "merge"
-      : factoryStripStepOf(stage, previous);
+  const current = factoryCurrentStep(factoryStepInput(delivery));
   const finished =
     delivery.status === "done" ||
     delivery.status === "approved" ||

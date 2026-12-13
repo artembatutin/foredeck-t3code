@@ -160,21 +160,55 @@ export const factoryStripStepOf = (
   }
 };
 
+/** What says which strip step a delivery is at. */
+export interface FactoryStepInput {
+  readonly status: FactoryStatus;
+  readonly stage: FactoryStage | undefined;
+  readonly stageRuns: FactoryDelivery["stageRuns"];
+  readonly hasPullRequest: boolean;
+}
+
+export const factoryStepInput = (
+  delivery: Pick<FactoryDelivery, "status" | "stage" | "stageRuns" | "pullRequest">,
+): FactoryStepInput => ({
+  status: delivery.status,
+  stage: delivery.stage?.name,
+  stageRuns: delivery.stageRuns,
+  hasPullRequest: delivery.pullRequest !== undefined,
+});
+
 /**
- * A delivery's stage as every surface names it: the strip step it belongs to, read after the
- * attempts it has run. Its stage history still names each stage.
+ * The strip step a delivery is at, read after the attempts it has run. An open pull request waits
+ * on its merge, whatever stage last ran.
  */
-export const factoryStageStepLabel = (
-  stage: FactoryStage,
-  stageRuns: FactoryDelivery["stageRuns"],
-  resolve: M = mFallback,
-): string => {
+export const factoryCurrentStep = (delivery: FactoryStepInput): FactoryStageStepKey | undefined => {
+  const { stage, hasPullRequest } = delivery;
+  if ((delivery.status === "pr_open" && hasPullRequest) || stage === undefined) {
+    return hasPullRequest ? "merge" : undefined;
+  }
   let previous: FactoryStageStepKey | undefined;
-  for (const entry of factoryTimeline({ stageRuns, receipts: [], reviews: [] }).entries) {
+  const runs = factoryTimeline({ stageRuns: delivery.stageRuns, receipts: [], reviews: [] });
+  for (const entry of runs.entries) {
     previous = factoryStripStepOf(entry.stage, previous) ?? previous;
   }
-  const key = stage === "unknown" ? undefined : factoryStripStepOf(stage, previous);
-  return key === undefined ? FACTORY_STAGE_LABELS[stage] : factoryStepLabel(key, resolve);
+  return factoryStripStepOf(stage, previous);
+};
+
+/**
+ * A delivery's stage as every surface names it: the strip step it is at; undefined before a stage
+ * starts. A stage this build does not know keeps its own name. Its stage history still names each.
+ */
+export const factoryStageStepLabel = (
+  delivery: FactoryStepInput,
+  resolve: M = mFallback,
+): string | undefined => {
+  if (delivery.stage === undefined) return undefined;
+  const key = factoryCurrentStep(delivery);
+  return delivery.stage === "unknown" && key !== "merge"
+    ? FACTORY_STAGE_LABELS.unknown
+    : key === undefined
+      ? undefined
+      : factoryStepLabel(key, resolve);
 };
 
 const NEEDS_YOU_FALLBACK: Partial<Record<FactoryStatus, string>> = {
@@ -765,6 +799,8 @@ export const factoryItemFacts = (
           readonly stage?: FactoryStage | null | undefined;
           /** The attempts it ran, which say whether a repair answers Verify or Review. */
           readonly stageRuns?: FactoryDelivery["stageRuns"] | undefined;
+          /** Whether it has a pull request, whose merge an open one waits on. */
+          readonly hasPullRequest?: boolean | undefined;
           readonly capacityWait?: boolean | undefined;
           readonly limitWait?: FactoryLimitWait | undefined;
         }
@@ -778,7 +814,15 @@ export const factoryItemFacts = (
   const stage =
     delivery === null || delivery === undefined || factoryEnded(delivery.status)
       ? undefined
-      : (delivery.stage ?? undefined);
+      : factoryStageStepLabel(
+          {
+            status: delivery.status,
+            stage: delivery.stage ?? undefined,
+            stageRuns: delivery.stageRuns ?? [],
+            hasPullRequest: delivery.hasPullRequest === true,
+          },
+          resolve,
+        );
   return [
     {
       key: "source",
@@ -811,7 +855,7 @@ export const factoryItemFacts = (
       value:
         delivery === null || delivery === undefined
           ? resolve(msg({ context: "Factory delivery" })`Not started`)
-          : `${factoryDeliveryWord(delivery, resolve)}${stage === undefined ? "" : ` · ${factoryStageStepLabel(stage, delivery?.stageRuns ?? [], resolve)}`}`,
+          : `${factoryDeliveryWord(delivery, resolve)}${stage === undefined ? "" : ` · ${stage}`}`,
     },
   ];
 };

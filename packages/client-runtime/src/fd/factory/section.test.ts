@@ -1264,6 +1264,25 @@ describe("what a delivery changed", () => {
     expect(shown?.stage).toBe("Review");
     expect(shown?.facts.find((fact) => fact.key === "delivery")?.value).toBe("Running · Review");
   });
+
+  it("names an open pull request by the strip's Merge step, which it waits on", () => {
+    const open = delivery("d1", {
+      status: "pr_open",
+      proceeding: false,
+      stage: { name: "pr", kind: "pr" },
+      pullRequest: { number: 7, url: "https://github.com/acme/alpha/pull/7", threadId: author },
+      stageRuns: [
+        { stage: "author", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:00:00.000Z" },
+        { stage: "verify", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:05:00.000Z" },
+        { stage: "review", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:10:00.000Z" },
+        { stage: "pr", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:15:00.000Z" },
+      ],
+    });
+    const shown = view({ deliveries: [open] });
+    expect(factoryStageStrip(open).find((step) => step.state === "current")?.label).toBe("Merge");
+    expect(shown?.stage).toBe("Merge");
+    expect(shown?.facts.find((fact) => fact.key === "delivery")?.value).toBe("PR open · Merge");
+  });
 });
 
 describe("the item's facts", () => {

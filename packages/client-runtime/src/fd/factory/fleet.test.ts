@@ -370,6 +370,21 @@ describe("a Factory view row's stage", () => {
     expect(row?.stage).toBe("Merge");
     expect(row === undefined ? undefined : factoryFleetRowStage(row)).toBe("Merge");
   });
+
+  it("names an open pull request by the strip's Merge step, in its row and facts", () => {
+    const [row] = factoryFleet([
+      env(envA, [
+        delivery("open", "2026-10-26T10:00:00.000Z", {
+          status: "pr_open",
+          proceeding: false,
+          stage: { name: "pr", kind: "pr" },
+          pullRequest: { number: 7, url: "https://example.test/pull/7" },
+        }),
+      ]),
+    ]);
+    expect(row?.stage).toBe("Merge");
+    expect(row?.facts.find((fact) => fact.key === "delivery")?.value).toBe("PR open · Merge");
+  });
 });
 
 describe("factoryWorkRowSignal", () => {
