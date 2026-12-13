@@ -27,7 +27,7 @@ import {
   factoryStatusWord,
   factoryThreadWait,
 } from "./model.ts";
-import type { WorkListGroupHint } from "../work-management/index.ts";
+import type { WorkListGroup, WorkListGroupHint } from "../work-management/index.ts";
 import {
   factoryDeliveryFamily,
   type FactoryDeliveryFamily,
@@ -327,10 +327,9 @@ export const factoryWorkRowSignal = (
 };
 
 /**
- * What a Work row says of its item's Factory state: the status of its delivery in progress, the
- * owner's move first and a running one followed by its stage; else, given the item's queue input,
- * `Queued` while it waits for Factory's automatic start; else null. The fleet holds deliveries in
- * progress only, so an item it does not list has none.
+ * A Work row's Factory badge: its delivery's status, a running one's with its stage, else Queued.
+ * Under a group header it drops what the header says, a running delivery showing its stage alone;
+ * `"header"` means the header says all of it, so the row shows no badge; null that Factory has none.
  */
 export const factoryWorkRowStatus = (
   rows: ReadonlyArray<
@@ -341,13 +340,22 @@ export const factoryWorkRowStatus = (
     readonly ref: WorkItemRef;
     /** The item and its project's settings; omitted where the row cannot read them. */
     readonly queue?: Omit<Parameters<typeof factoryQueueState>[0], "deliveryInProgress">;
+    /** The group header the row sits under; omitted in a flat list. */
+    readonly group?: WorkListGroup | undefined;
   },
   resolve: M = mFallback,
-): Pick<FactoryStatusPresentation, "word" | "tone"> | null => {
+): Pick<FactoryStatusPresentation, "word" | "tone"> | "header" | null => {
   const row = itemRow(rows, item);
   if (row !== undefined) {
     const { word, tone } = row.presentation;
-    return row.deliveryStatus === "running" && row.stage !== undefined
+    const status = row.deliveryStatus;
+    // A running delivery waiting for a slot or a limit says so in its own word, which stays.
+    const plain = status === "running" && word === factoryStatusWord("running", resolve);
+    if (plain && item.group === "in-progress") {
+      return row.stage === undefined ? "header" : { word: row.stage, tone };
+    }
+    if (status === "blocked" && item.group === "needs-you") return "header";
+    return status === "running" && row.stage !== undefined
       ? { word: `${word} · ${row.stage}`, tone }
       : { word, tone };
   }
@@ -355,7 +363,9 @@ export const factoryWorkRowStatus = (
     item.queue !== undefined &&
     factoryQueueState({ ...item.queue, deliveryInProgress: false }) === "queued"
   ) {
-    return { word: factoryStatusWord("queued", resolve), tone: "idle" };
+    return item.group === "queued"
+      ? "header"
+      : { word: factoryStatusWord("queued", resolve), tone: "idle" };
   }
   return null;
 };

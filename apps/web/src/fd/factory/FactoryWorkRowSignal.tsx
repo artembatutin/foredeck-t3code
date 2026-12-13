@@ -9,6 +9,7 @@ import {
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type {
+  WorkListGroup,
   WorkListGroupHint,
   WorkRowActionHint,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -27,12 +28,14 @@ import { factoryEnvironment } from "./state";
 /**
  * A Work row's Factory marker: its delivery in progress, a running one with its stage, or Queued.
  * Reads the project's settings only for an item carrying the autopilot label. Renders `fallback`
- * when it has nothing to say, so the row's thread badge never stands beside it.
+ * when it has nothing to say, so the row's thread badge never stands beside it, and nothing where
+ * its group header already says it.
  */
 export function FactoryWorkRowSignal({
   environmentId,
   projectId,
   item,
+  group,
   fallback = null,
 }: {
   readonly environmentId: EnvironmentId;
@@ -40,6 +43,8 @@ export function FactoryWorkRowSignal({
   readonly projectId?: ProjectId | undefined;
   readonly item: Pick<WorkItemSummary, "ref"> &
     Partial<Pick<WorkItemSummary, "status" | "labels" | "held">>;
+  /** The group header the row sits under; omitted in a flat list. */
+  readonly group?: WorkListGroup | undefined;
   readonly fallback?: ReactNode;
 }) {
   const messages = useMessages();
@@ -65,10 +70,12 @@ export function FactoryWorkRowSignal({
     {
       environmentId,
       ref: item.ref,
+      group,
       ...(queued === null ? {} : { queue: { item: queued.item, settings: settings.data } }),
     },
     messages,
   );
+  if (presentation === "header") return null;
   return presentation === null ? fallback : <FactoryStatusBadge presentation={presentation} />;
 }
 
