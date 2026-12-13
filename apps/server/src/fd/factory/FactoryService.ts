@@ -1346,6 +1346,7 @@ const make = Effect.gen(function* () {
           startedAt: createdAt,
           endedAt: updatedAt,
           ...(state.stage === null ? {} : { stage: state.stage }),
+          ...(summary?.status === "done" ? { itemDone: true } : {}),
         } satisfies FactoryFinishedDelivery;
       },
     );

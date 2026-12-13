@@ -6,7 +6,6 @@ import type {
   FactoryFinishedDelivery,
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -530,6 +529,21 @@ export interface FactoryFinishedEnvironment {
 /** How far back the Factory view lists what finished. */
 export const FACTORY_FINISHED_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+/** How many finished rows the Factory view shows before "Show all". */
+export const FACTORY_FINISHED_SHOWN = 8;
+
+/**
+ * How a finished delivery ended. A cancelled one whose item is done since was merged by hand: its
+ * pull request merged, or the work was finished, after Factory stopped.
+ */
+export type FactoryFinishedOutcome = "merged" | "mergedByHand" | "cancelled";
+
+/** One part of a finished row's meta line; a part with a url links there. */
+export interface FactoryFinishedMetaPart {
+  readonly text: string;
+  readonly url?: string;
+}
+
 /** One delivery that ended, done or cancelled, as the Factory view's finished list shows it. */
 export interface FactoryFinishedRow {
   /** Unique across environments: `<environmentId>:<deliveryId>`. */
@@ -541,47 +555,101 @@ export interface FactoryFinishedRow {
   /** Its Work item's title, or its id when its source could not be read. */
   readonly title: string;
   readonly itemKey: string | undefined;
-  /** Done or Cancelled, in its tone. */
-  readonly presentation: Pick<FactoryStatusPresentation, "word" | "tone">;
+  readonly outcome: FactoryFinishedOutcome;
+  /** "Merged", "Merged by hand" or "Cancelled": what its mark says. */
+  readonly outcomeLabel: string;
   readonly endedAt: string;
-  /** Its pull request's number; undefined when it has none. */
-  readonly pullRequestNumber: number | undefined;
-  /** "PR #9 · merged 8m ago · took 1m 24s", or "cancelled 12m ago in Author · after 8m". */
-  readonly meta: string;
+  readonly pullRequest: { readonly number: number; readonly url: string } | undefined;
+  /**
+   * Its pull request, when it ended and how long it took, or the stage it stopped at, after its
+   * project's name when the list spans projects; joined with " · ".
+   */
+  readonly meta: ReadonlyArray<FactoryFinishedMetaPart>;
 }
 
-const finishedMeta = (delivery: FactoryFinishedDelivery, nowMs: number, resolve: M) => {
+/** Options for a finished list that spans projects. */
+export interface FactoryFinishedOptions {
+  /** The project's name, given only when the list spans projects; each row then names its own. */
+  readonly projectTitle?: (environmentId: EnvironmentId, projectId: ProjectId) => string;
+}
+
+/** A duration to the minute: "26m", "1h", "2h 5m"; never under a minute. */
+export const factoryMinutesLabel = (durationMs: number, resolve: M = mFallback) => {
+  const total = Math.max(1, Math.round(durationMs / 60_000));
+  if (total < 60) return resolve(msg`${{ minutes: total }}m`);
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return minutes === 0 ? resolve(msg`${{ hours }}h`) : resolve(msg`${{ hours }}h ${{ minutes }}m`);
+};
+
+const finishedOutcome = (delivery: FactoryFinishedDelivery): FactoryFinishedOutcome =>
+  delivery.status === "done" ? "merged" : delivery.itemDone === true ? "mergedByHand" : "cancelled";
+
+const finishedOutcomeLabel = (outcome: FactoryFinishedOutcome, resolve: M) =>
+  outcome === "merged"
+    ? resolve(msg({ context: "a delivery that ended" })`Merged`)
+    : outcome === "mergedByHand"
+      ? resolve(msg({ context: "a delivery that ended" })`Merged by hand`)
+      : resolve(msg({ context: "a delivery that ended" })`Cancelled`);
+
+const finishedMeta = (
+  delivery: FactoryFinishedDelivery,
+  outcome: FactoryFinishedOutcome,
+  nowMs: number,
+  resolve: M,
+): Array<FactoryFinishedMetaPart> => {
   const endedMs = Date.parse(delivery.endedAt);
-  const ago = factoryAgoLabel(Math.max(0, nowMs - endedMs), resolve);
-  const duration = formatDuration(Math.max(0, endedMs - Date.parse(delivery.startedAt)), resolve);
-  if (delivery.status === "cancelled") {
-    const stage =
-      delivery.stage === undefined || delivery.stage === "unknown"
-        ? undefined
-        : factoryStageStepLabel(
-            {
-              status: delivery.status,
-              stage: delivery.stage,
-              stageRuns: [],
-              hasPullRequest: delivery.pullRequest !== undefined,
-            },
-            resolve,
-          );
-    return stage === undefined
-      ? resolve(msg({ context: "a delivery" })`cancelled ${{ ago }} · after ${{ duration }}`)
-      : resolve(
-          msg({
-            context: "a delivery, in a stage",
-          })`cancelled ${{ ago }} in ${{ stage }} · after ${{ duration }}`,
-        );
+  const ago = { text: factoryAgoLabel(Math.max(0, nowMs - endedMs), resolve) };
+  const pullRequest =
+    delivery.pullRequest === undefined
+      ? []
+      : [
+          {
+            text: resolve(
+              msg({ context: "a pull request" })`PR #${{ number: delivery.pullRequest.number }}`,
+            ),
+            url: delivery.pullRequest.url,
+          },
+        ];
+  if (outcome === "merged") {
+    const took = factoryMinutesLabel(
+      Math.max(0, endedMs - Date.parse(delivery.startedAt)),
+      resolve,
+    );
+    return [
+      ...pullRequest,
+      ago,
+      { text: resolve(msg({ context: "a delivery's duration" })`took ${{ duration: took }}`) },
+    ];
   }
-  return delivery.pullRequest === undefined
-    ? resolve(msg({ context: "a delivery" })`finished ${{ ago }} · took ${{ duration }}`)
-    : resolve(
-        msg({
-          context: "a delivery's pull request",
-        })`PR #${{ number: delivery.pullRequest.number }} · merged ${{ ago }} · took ${{ duration }}`,
-      );
+  if (outcome === "mergedByHand") {
+    return [
+      ...pullRequest,
+      { text: resolve(msg({ context: "a pull request" })`merged by hand`) },
+      ago,
+    ];
+  }
+  const stage =
+    delivery.stage === undefined || delivery.stage === "unknown"
+      ? undefined
+      : factoryStageStepLabel(
+          {
+            status: delivery.status,
+            stage: delivery.stage,
+            stageRuns: [],
+            hasPullRequest: delivery.pullRequest !== undefined,
+          },
+          resolve,
+        );
+  return [
+    {
+      text:
+        stage === undefined
+          ? resolve(msg({ context: "a cancelled delivery" })`Stopped`)
+          : resolve(msg({ context: "a cancelled delivery, in a stage" })`Stopped at ${{ stage }}`),
+    },
+    ago,
+  ];
 };
 
 /**
@@ -592,11 +660,14 @@ export function factoryFinishedRows(
   environments: ReadonlyArray<FactoryFinishedEnvironment>,
   nowMs: number,
   resolve: M = mFallback,
+  options: FactoryFinishedOptions = {},
 ): ReadonlyArray<FactoryFinishedRow> {
   const rows: Array<FactoryFinishedRow> = [];
   for (const { environmentId, deliveries } of environments) {
     for (const delivery of deliveries ?? []) {
       if (delivery.status === "unknown") continue;
+      const outcome = finishedOutcome(delivery);
+      const meta = finishedMeta(delivery, outcome, nowMs, resolve);
       rows.push({
         key: `${environmentId}:${delivery.deliveryId}`,
         environmentId,
@@ -605,13 +676,14 @@ export function factoryFinishedRows(
         itemRef: delivery.itemRef,
         title: delivery.title ?? delivery.itemRef.itemId,
         itemKey: delivery.key,
-        presentation: {
-          word: factoryStatusWord(delivery.status, resolve),
-          tone: delivery.status === "done" ? "finished" : "idle",
-        },
+        outcome,
+        outcomeLabel: finishedOutcomeLabel(outcome, resolve),
         endedAt: delivery.endedAt,
-        pullRequestNumber: delivery.pullRequest?.number,
-        meta: finishedMeta(delivery, nowMs, resolve),
+        pullRequest: delivery.pullRequest,
+        meta:
+          options.projectTitle === undefined
+            ? meta
+            : [{ text: options.projectTitle(environmentId, delivery.projectId) }, ...meta],
       });
     }
   }
@@ -626,65 +698,80 @@ export function factoryFinishedRows(
   );
 }
 
-/** What finished in the window, across environments, split by whether it merged. */
+/** What finished in the window, across environments, as one list. */
 export interface FactoryFinished {
-  /** Cancelled deliveries, newest ended first, shown without unfolding. */
-  readonly notMerged: ReadonlyArray<FactoryFinishedRow>;
-  /** Done deliveries, newest ended first, folded. */
-  readonly merged: ReadonlyArray<FactoryFinishedRow>;
+  /** Merged and not merged together, newest ended first. */
+  readonly rows: ReadonlyArray<FactoryFinishedRow>;
   /** "53 merged · 1 cancelled", a zero part left out; empty when nothing finished. */
   readonly counts: string;
-  /** "newest PR #9, 8m ago"; null without a merged row that has a pull request. */
+  /**
+   * "newest PR #9, 8m ago", or "newest PR #9 in app, 8m ago" when the list spans projects; null
+   * without a merged row that has a pull request.
+   */
   readonly newestMerged: string | null;
   /** "Showing the newest 50 of 61." when the server's cap cut the list; null otherwise. */
   readonly truncated: string | null;
 }
 
 /**
- * The finished deliveries as the Factory view shows them. Counts are the servers' own, uncapped;
- * an environment whose server gives none counts its rows.
+ * The finished deliveries as the Factory view shows them. Counts are the servers' own, uncapped,
+ * less the cancelled ones merged by hand, which count as merged; an environment whose server gives
+ * none counts its rows. Every cancelled delivery is listed before the cap drops any, so the rows
+ * hold each one merged by hand.
  */
 export function factoryFinished(
   environments: ReadonlyArray<FactoryFinishedEnvironment>,
   nowMs: number,
   resolve: M = mFallback,
+  options: FactoryFinishedOptions = {},
 ): FactoryFinished {
-  const rows = factoryFinishedRows(environments, nowMs, resolve);
-  const notMerged = rows.filter((row) => row.presentation.tone !== "finished");
-  const merged = rows.filter((row) => row.presentation.tone === "finished");
-  let done = 0;
+  const rows = factoryFinishedRows(environments, nowMs, resolve, options);
+  let merged = 0;
   let cancelled = 0;
   for (const environment of environments) {
-    const deliveries = environment.deliveries ?? [];
+    const ended = (environment.deliveries ?? []).filter(
+      (delivery) => delivery.status !== "unknown",
+    );
+    const byHand = ended.filter((delivery) => finishedOutcome(delivery) === "mergedByHand").length;
     if (environment.done !== undefined && environment.cancelled !== undefined) {
-      done += environment.done;
-      cancelled += environment.cancelled;
+      const movable = Math.min(byHand, environment.cancelled);
+      merged += environment.done + movable;
+      cancelled += environment.cancelled - movable;
     } else {
-      done += deliveries.filter((delivery) => delivery.status === "done").length;
-      cancelled += deliveries.filter((delivery) => delivery.status === "cancelled").length;
+      merged += ended.filter((delivery) => finishedOutcome(delivery) !== "cancelled").length;
+      cancelled += ended.filter((delivery) => finishedOutcome(delivery) === "cancelled").length;
     }
   }
   const counts = [
-    done === 0 ? null : resolve(msg({ context: "deliveries" })`${{ done }} merged`),
+    merged === 0 ? null : resolve(msg({ context: "deliveries" })`${{ done: merged }} merged`),
     cancelled === 0 ? null : resolve(msg({ context: "deliveries" })`${{ cancelled }} cancelled`),
   ]
     .filter((part) => part !== null)
     .join(" · ");
-  const newest = merged.find((row) => row.pullRequestNumber !== undefined);
+  const newest = rows.find((row) => row.outcome !== "cancelled" && row.pullRequest !== undefined);
+  const newestAgo =
+    newest === undefined
+      ? ""
+      : factoryAgoLabel(Math.max(0, nowMs - Date.parse(newest.endedAt)), resolve);
   const newestMerged =
-    newest?.pullRequestNumber === undefined
+    newest?.pullRequest === undefined
       ? null
-      : resolve(
-          msg({
-            context: "the newest merged pull request",
-          })`newest PR #${{ number: newest.pullRequestNumber }}, ${{
-            ago: factoryAgoLabel(Math.max(0, nowMs - Date.parse(newest.endedAt)), resolve),
-          }}`,
-        );
-  const total = done + cancelled;
+      : options.projectTitle === undefined
+        ? resolve(
+            msg({
+              context: "the newest merged pull request",
+            })`newest PR #${{ number: newest.pullRequest.number }}, ${{ ago: newestAgo }}`,
+          )
+        : resolve(
+            msg({
+              context: "the newest merged pull request, in a project",
+            })`newest PR #${{ number: newest.pullRequest.number }} in ${{
+              project: options.projectTitle(newest.environmentId, newest.projectId),
+            }}, ${{ ago: newestAgo }}`,
+          );
+  const total = merged + cancelled;
   return {
-    notMerged,
-    merged,
+    rows,
     counts,
     newestMerged,
     truncated:

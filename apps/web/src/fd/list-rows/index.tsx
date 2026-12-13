@@ -22,6 +22,7 @@ export function FdListRow({
   onSelect,
   actions,
   aside,
+  linkedMeta = false,
 }: {
   glyph: ReactNode;
   /** The item's key or id, set in the monospace the pull request numbers use. */
@@ -44,14 +45,24 @@ export function FdListRow({
    * has its own column, one width down the list; a narrow list puts them under the text.
    */
   aside?: { status?: ReactNode; move?: ReactNode; menu?: ReactNode };
+  /**
+   * The meta holds links, which a button cannot: the row is drawn as a block whose title is its
+   * button, stretched over the whole row, and the meta's links sit above it.
+   */
+  linkedMeta?: boolean;
 }) {
+  const Shell = linkedMeta ? "div" : "button";
+  const select = {
+    type: "button",
+    "aria-current": selected ? ("true" as const) : undefined,
+    onClick: onSelect,
+  } as const;
   const row = (
-    <button
-      type="button"
-      aria-current={selected ? "true" : undefined}
-      onClick={onSelect}
+    <Shell
+      {...(linkedMeta ? {} : select)}
       className={cn(
         "@container/fd-row flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        linkedMeta && "relative",
         aside === undefined && (selected ? "bg-accent" : "hover:bg-accent/60"),
       )}
     >
@@ -67,7 +78,16 @@ export function FdListRow({
             {reference}
           </span>
         ) : null}
-        <span className="min-w-0 max-w-fit grow basis-0 truncate text-sm">{title}</span>
+        {linkedMeta ? (
+          <button
+            {...select}
+            className="min-w-0 max-w-fit grow basis-0 cursor-pointer truncate text-left text-sm after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+          >
+            {title}
+          </button>
+        ) : (
+          <span className="min-w-0 max-w-fit grow basis-0 truncate text-sm">{title}</span>
+        )}
         <span aria-hidden className="hidden basis-full @max-[28rem]/fd-row:block" />
         {signals ? <span className="flex shrink-0 items-center gap-1">{signals}</span> : null}
         {status ? (
@@ -77,12 +97,19 @@ export function FdListRow({
         ) : null}
         {meta || updatedAt ? (
           <span className="flex min-w-0 basis-full items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
-            <span className="min-w-0 truncate">{meta}</span>
+            <span
+              className={cn(
+                "min-w-0 truncate",
+                linkedMeta && "pointer-events-none relative z-10 [&_a]:pointer-events-auto",
+              )}
+            >
+              {meta}
+            </span>
             {updatedAt ? <FdRelativeTime at={updatedAt} className="ml-auto" /> : null}
           </span>
         ) : null}
       </span>
-    </button>
+    </Shell>
   );
   if (aside !== undefined) {
     return (

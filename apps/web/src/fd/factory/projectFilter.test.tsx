@@ -109,7 +109,7 @@ describe("narrowFactoryToProject", () => {
     expect(groups.running.map((entry) => entry.key)).toEqual(["site-running"]);
     expect(narrowed.upNext.flatMap((list) => list.rows)).toEqual(["site-queued"]);
     const ends = factoryFinished(narrowed.finished, Date.parse("2026-12-11T10:00:00.000Z"));
-    expect([...ends.notMerged, ...ends.merged].map((entry) => entry.title)).toEqual(["site-done"]);
+    expect(ends.rows.map((entry) => entry.title)).toEqual(["site-done"]);
     expect(ends.counts).toBe("1 merged");
     // The main-check notices are drawn per project.
     expect(narrowed.projects.map((project) => project.title)).toEqual(["site"]);

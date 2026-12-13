@@ -1,62 +1,108 @@
-import type { FactoryFinished, FactoryFinishedRow } from "@t3tools/client-runtime/fd/factory";
+import {
+  FACTORY_FINISHED_SHOWN,
+  type FactoryFinished,
+  type FactoryFinishedOutcome,
+  type FactoryFinishedRow,
+} from "@t3tools/client-runtime/fd/factory";
 import { useNavigate } from "@tanstack/react-router";
-import { T } from "gt-react";
-import { FactoryIcon } from "lucide-react";
-import { useState } from "react";
+import { T, Var } from "gt-react";
+import { CircleSlashIcon, HandIcon } from "lucide-react";
+import { Fragment, useState } from "react";
 
-import { FdFold, FdListRow, FdListSection } from "../list-rows";
-import { FactoryStatusBadge } from "./FactoryStatusBadge";
+import { PullRequestGlyph } from "../../components/pullRequest/pullRequestIcons";
+import { cn } from "../../lib/utils";
+import { FdListRow, FdListSection } from "../list-rows";
 import { factoryFleetRowTarget } from "./fleetView";
 
 /**
- * What ended in the last day: its counts and the newest merged pull request beside the heading,
- * what did not merge listed, and what merged folded under it. The note that the list is cut comes
- * at the end of the opened list. Each row opens its item in Work.
+ * What ended in the last day, merged and not together, newest first: its counts and the newest
+ * merged pull request beside the heading, the newest few rows, then "Show all" for the rest. The
+ * note that the server cut the list ends the whole list. Each row opens its item in Work; its pull
+ * request number opens the pull request.
  */
 export function FinishedRecently({ finished }: { finished: FactoryFinished }) {
-  const [open, setOpen] = useState(false);
-  const truncated =
-    finished.truncated === null ? null : (
-      <p className="px-3 text-muted-foreground text-xs">{finished.truncated}</p>
-    );
+  const [all, setAll] = useState(false);
+  const rows = all ? finished.rows : finished.rows.slice(0, FACTORY_FINISHED_SHOWN);
+  const hidden = finished.rows.length - rows.length;
   return (
     <FdListSection
       label={<T>Finished in the last 24 hours</T>}
       secondary={[finished.counts, finished.newestMerged ?? ""].filter((part) => part !== "")}
     >
       <div className="space-y-1">
-        {finished.notMerged.length > 0 ? <FinishedRows rows={finished.notMerged} /> : null}
-        {finished.merged.length > 0 ? (
-          <FdFold inset summary={<T>What merged</T>} open={open} onOpenChange={setOpen}>
-            <div className="space-y-1 pt-1">
-              <FinishedRows rows={finished.merged} />
-              {truncated}
-            </div>
-          </FdFold>
-        ) : (
-          truncated
+        <FinishedRows rows={rows} />
+        {hidden > 0 ? (
+          <button
+            type="button"
+            className="w-full cursor-pointer rounded-md px-3 py-1.5 text-left text-muted-foreground text-xs transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onClick={() => setAll(true)}
+          >
+            <T>
+              Show all <Var>{finished.rows.length}</Var>
+            </T>
+          </button>
+        ) : finished.truncated === null ? null : (
+          <p className="px-3 text-muted-foreground text-xs">{finished.truncated}</p>
         )}
       </div>
     </FdListSection>
   );
 }
 
+const OUTCOME_MARK: Record<FactoryFinishedOutcome, { icon: typeof HandIcon; className: string }> = {
+  merged: { icon: PullRequestGlyph.merged, className: "text-success-foreground" },
+  mergedByHand: { icon: HandIcon, className: "text-success-foreground" },
+  cancelled: { icon: CircleSlashIcon, className: "text-muted-foreground/70" },
+};
+
 function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
   const navigate = useNavigate();
   return (
     <div className="space-y-0.5" role="list">
-      {rows.map((row) => (
-        <div key={row.key} role="listitem">
-          <FdListRow
-            glyph={<FactoryIcon aria-hidden className="size-4" />}
-            reference={row.itemKey}
-            title={row.title}
-            status={<FactoryStatusBadge presentation={row.presentation} />}
-            meta={row.meta}
-            onSelect={() => void navigate(factoryFleetRowTarget(row))}
-          />
-        </div>
-      ))}
+      {rows.map((row) => {
+        const mark = OUTCOME_MARK[row.outcome];
+        const cancelled = row.outcome === "cancelled";
+        return (
+          <div key={row.key} role="listitem" data-outcome={row.outcome}>
+            <FdListRow
+              linkedMeta
+              glyph={
+                <mark.icon
+                  role="img"
+                  aria-label={row.outcomeLabel}
+                  className={cn("size-3.5", mark.className)}
+                />
+              }
+              reference={row.itemKey}
+              title={
+                <span className={cancelled ? "text-muted-foreground" : undefined}>{row.title}</span>
+              }
+              meta={<FinishedMeta row={row} />}
+              onSelect={() => void navigate(factoryFleetRowTarget(row))}
+            />
+          </div>
+        );
+      })}
     </div>
   );
+}
+
+function FinishedMeta({ row }: { row: FactoryFinishedRow }) {
+  return row.meta.map((part, index) => (
+    <Fragment key={part.text}>
+      {index === 0 ? null : " · "}
+      {part.url === undefined ? (
+        part.text
+      ) : (
+        <a
+          href={part.url}
+          target="_blank"
+          rel="noreferrer"
+          className="tabular-nums underline-offset-2 hover:text-foreground hover:underline"
+        >
+          {part.text}
+        </a>
+      )}
+    </Fragment>
+  ));
 }

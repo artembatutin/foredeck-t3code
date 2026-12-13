@@ -1196,6 +1196,33 @@ describe("FactoryService.get", () => {
         ),
     );
 
+    it.effect("says a cancelled delivery's item is done, and nothing while it is not", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          yield* useVerify;
+          const started = yield* start(canonicalRef);
+          yield* drain;
+          yield* storeStatus(started.deliveryId, "cancelled", "verify");
+
+          world.summaries = (itemIds) =>
+            Effect.succeed(itemIds.map((itemId) => summaryOf(itemId, { status: "in_progress" })));
+          const {
+            deliveries: [open],
+          } = yield* finishedSince("1970-01-01T00:00:00.000Z");
+          assert.notProperty(open, "itemDone");
+
+          // Its pull request was merged by hand after the delivery was cancelled.
+          world.summaries = (itemIds) =>
+            Effect.succeed(itemIds.map((itemId) => summaryOf(itemId, { status: "done" })));
+          const {
+            deliveries: [done],
+          } = yield* finishedSince("1970-01-01T00:00:00.000Z");
+          assert.strictEqual(done?.status, "cancelled");
+          assert.strictEqual(done?.itemDone, true);
+        }),
+      ),
+    );
+
     it.effect(
       "keeps every cancelled delivery past the cap and counts the last 24 hours uncapped",
       () =>

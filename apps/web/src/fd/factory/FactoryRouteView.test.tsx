@@ -265,7 +265,9 @@ describe("FactoryRouteView", () => {
     expect(text).toContain("5 queued");
     expect(timesSaid(text, 5)).toBe(1);
     expect(text).toContain("7 merged");
-    expect(timesSaid(text, 7)).toBe(1);
+    // The note that the server cut the list ends the list, which is no longer folded.
+    expect(text).toContain("Showing the newest 2 of 7.");
+    expect(timesSaid(text.replace("Showing the newest 2 of 7.", ""), 7)).toBe(1);
     expect(text).toMatch(/Running\s+4/);
     expect(timesSaid(text, 4)).toBe(1);
   });
@@ -294,17 +296,46 @@ describe("FactoryRouteView", () => {
     expect(fdStates(root, "list-loading")).toHaveLength(1);
   });
 
-  it.each([
-    ["nothing finished", false],
-    ["deliveries finished", true],
-  ])("says no active deliveries in the shared empty state, with Open Work, when %s", (_, done) => {
+  it("says no active deliveries in the shared empty state, with Open Work, when nothing finished", () => {
     page.fleet = { environments: [{ environmentId, supported: true, deliveries: [] }] };
-    page.showsFinished = done;
+    page.showsFinished = false;
     page.showsUpNext = false;
-    const empty = fdStates(render(), "empty");
+    const root = render();
+    const empty = fdStates(root, "empty");
     expect(empty).toHaveLength(1);
     expect(textOf(empty[0]!)).toContain("No active deliveries");
     expect(textOf(empty[0]!)).toContain("Open Work");
+    expect(textOf(root)).not.toContain("Nothing running");
+  });
+
+  it("says nothing runs on one line with Open Work above what finished, without the empty state", () => {
+    page.fleet = { environments: [{ environmentId, supported: true, deliveries: [] }] };
+    page.showsUpNext = false;
+    const root = render();
+    expect(fdStates(root, "empty")).toEqual([]);
+    const [idle] = root.findAll(
+      (node) => node.type === "div" && /^Nothing running/.test(textOf(node)),
+    );
+    expect(idle).toBeDefined();
+    expect(textOf(idle!)).toBe("Nothing runningOpen Work");
+    const text = textOf(root);
+    expect(text.indexOf("Nothing running")).toBeLessThan(
+      text.indexOf("Finished in the last 24 hours"),
+    );
+  });
+
+  it("names the project of the newest pull request with every project shown, and not on a project's tab", () => {
+    const heading = (root: ReturnType<typeof render>) =>
+      root
+        .findAllByType("h2")
+        .map(textOf)
+        .find((text) => text.startsWith("Finished"));
+    expect(heading(render())).toContain("newest PR #12 in Alpha, 8m ago");
+    act(() => renderer?.unmount());
+    act(() => {
+      renderer = create(<FactoryRouteView search={{ project: `${environmentId}:${projectB}` }} />);
+    });
+    expect(heading(renderer!.root)).toContain("newest PR #11, 8m ago");
   });
 
   it("heads the page with refresh, then the settings icon, which opens the project's Factory settings", () => {

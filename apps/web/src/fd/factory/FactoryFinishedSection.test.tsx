@@ -10,13 +10,25 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("gt-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("gt-react")>()),
   T: ({ children }: { children?: unknown }) => children ?? null,
+  Var: ({ children }: { children?: unknown }) => children ?? null,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
-  FdListRow: ({ title }: { title: ReactNode }) => <div data-row="">{title}</div>,
+  FdListRow: (props: {
+    title: ReactNode;
+    glyph: ReactNode;
+    meta: ReactNode;
+    status?: ReactNode;
+  }) => (
+    <div data-row="">
+      {props.glyph}
+      <span data-title="">{props.title}</span>
+      <span data-meta="">{props.meta}</span>
+      <span data-status="">{props.status}</span>
+    </div>
+  ),
 }));
-vi.mock("./FactoryStatusBadge", () => ({ FactoryStatusBadge: () => null }));
 
 const { FinishedRecently } = await import("./FactoryFinishedSection");
 
@@ -25,36 +37,40 @@ const projectId = ProjectId.make("project-a");
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
 const nowMs = Date.parse("2026-12-05T15:00:00.000Z");
 
-const ended = (id: string, status: "done" | "cancelled", pullRequest?: number) =>
+const ended = (
+  id: string,
+  status: "done" | "cancelled",
+  endedAt: string,
+  extra: { pullRequest?: number; itemDone?: true } = {},
+) =>
   ({
     deliveryId: FactoryDeliveryId.make(id),
     projectId,
     itemRef: { sourceId, itemId: WorkItemId.make(id) },
     status,
-    ...(pullRequest === undefined
+    ...(extra.pullRequest === undefined
       ? {}
-      : { pullRequest: { number: pullRequest, url: `https://example.test/pull/${pullRequest}` } }),
+      : {
+          pullRequest: {
+            number: extra.pullRequest,
+            url: `https://example.test/pull/${extra.pullRequest}`,
+          },
+        }),
+    ...(extra.itemDone === undefined ? {} : { itemDone: extra.itemDone }),
     startedAt: "2026-12-05T10:00:00.000Z",
-    endedAt: "2026-12-05T14:52:00.000Z",
-    stage: "follow_through",
+    endedAt,
+    stage: status === "done" ? "follow_through" : "integrate",
   }) as const;
 
-/** Two merged and one cancelled listed, out of 61 the server counts. */
-const truncated = factoryFinished(
-  [
-    {
-      environmentId,
-      deliveries: [
-        ended("merged-1", "done", 9),
-        ended("merged-2", "done"),
-        ended("gone", "cancelled"),
-      ],
-      done: 60,
-      cancelled: 1,
-    },
-  ],
-  nowMs,
-);
+/** Ten ended a minute apart, newest first: merged, cancelled and one merged by hand mixed. */
+const ten = Array.from({ length: 10 }, (_, index) => {
+  const endedAt = new Date(Date.parse("2026-12-05T14:50:00.000Z") - index * 60_000).toISOString();
+  return index === 1
+    ? ended(`d${index}`, "cancelled", endedAt)
+    : index === 2
+      ? ended(`d${index}`, "cancelled", endedAt, { pullRequest: 65, itemDone: true })
+      : ended(`d${index}`, "done", endedAt, { pullRequest: 100 + index });
+});
 
 let renderer: ReactTestRenderer | undefined;
 
@@ -70,82 +86,82 @@ const render = (finished: FactoryFinished) => {
   return renderer!;
 };
 
-/** What a reader sees: a folded subtree, hidden but kept in the document, is left out. */
 const textOf = (node: ReactTestInstance): string =>
-  node.props.hidden === true
-    ? ""
-    : node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
-
-const shown = (node: ReactTestInstance): boolean =>
-  node.parent === null ? true : node.parent.props.hidden !== true && shown(node.parent);
+  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
 
 const rows = (tree: ReactTestRenderer) =>
-  tree.root.findAll(
-    (node) => node.props["data-row"] !== undefined && node.type === "div" && shown(node),
-  );
-
-const fold = (tree: ReactTestRenderer) =>
-  tree.root.findAll((node) => node.type === "button" && node.props["aria-expanded"] !== undefined);
-
-/** The section's text outside its heading, its rows and its fold's summary. */
-const besideHeading = (tree: ReactTestRenderer) => {
-  const all = textOf(tree.root);
-  const heading = textOf(tree.root.findByType("h2"));
-  const summaries = fold(tree).map(textOf);
-  return [...rows(tree).map(textOf), ...summaries].reduce(
-    (text, part) => text.replace(part, ""),
-    all.replace(heading, ""),
-  );
-};
+  tree.root.findAll((node) => node.props["data-row"] !== undefined && node.type === "div");
+const titles = (tree: ReactTestRenderer) =>
+  rows(tree).map((row) => textOf(row.find((node) => node.props["data-title"] !== undefined)));
+const showAll = (tree: ReactTestRenderer) =>
+  tree.root.findAll((node) => node.type === "button" && textOf(node).startsWith("Show all"));
 
 describe("FinishedRecently", () => {
-  it("says what finished on one heading line, what merged folded, with no note before it opens", () => {
-    const tree = render(truncated);
-    expect(tree.root.findAllByType("h2").map(textOf)).toEqual([
-      "Finished in the last 24 hours · 60 merged · 1 cancelled · newest PR #9, 8m ago",
-    ]);
-    // Only what did not merge is shown, and nothing else is said beside the heading.
-    expect(rows(tree).map(textOf)).toEqual(["gone"]);
-    expect(fold(tree).map((button) => button.props["aria-expanded"])).toEqual([false]);
-    expect(besideHeading(tree)).toBe("");
-    expect(tree.root.findAll((node) => node.type === "details")).toEqual([]);
-  });
-
-  it("lists what merged and ends the opened list with the note that it is cut", () => {
-    const tree = render(truncated);
-    const [merged] = fold(tree);
-    expect(textOf(merged!)).toBe("What merged");
-    act(() => merged!.props.onClick());
-    expect(merged!.props["aria-expanded"]).toBe(true);
-    expect(rows(tree).map(textOf)).toEqual(["gone", "merged-1", "merged-2"]);
-    expect(besideHeading(tree)).toBe("Showing the newest 3 of 61.");
-    expect(textOf(tree.root.findByType("section")).endsWith("Showing the newest 3 of 61.")).toBe(
-      true,
-    );
-  });
-
-  it("leaves the note out of an opened list the server did not cut", () => {
+  it("lists merged and not merged together, newest first, cut at eight with Show all", () => {
     const tree = render(
-      factoryFinished(
-        [{ environmentId, deliveries: [ended("merged-1", "done", 9)], done: 1, cancelled: 0 }],
-        nowMs,
-      ),
+      factoryFinished([{ environmentId, deliveries: ten, done: 8, cancelled: 2 }], nowMs),
     );
-    act(() => fold(tree)[0]!.props.onClick());
-    expect(rows(tree).map(textOf)).toEqual(["merged-1"]);
-    expect(besideHeading(tree)).toBe("");
+    expect(tree.root.findAllByType("h2").map(textOf)).toEqual([
+      "Finished in the last 24 hours · 9 merged · 1 cancelled · newest PR #100, 10m ago",
+    ]);
+    expect(titles(tree)).toEqual(["d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"]);
+    expect(tree.root.findAll((node) => node.props["aria-expanded"] !== undefined)).toEqual([]);
+    const [button] = showAll(tree);
+    expect(textOf(button!)).toBe("Show all 10");
+    act(() => button!.props.onClick());
+    expect(titles(tree)).toEqual(["d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9"]);
+    expect(showAll(tree)).toEqual([]);
   });
 
-  it("draws no fold when nothing merged", () => {
-    const tree = render(
-      factoryFinished(
-        [{ environmentId, deliveries: [ended("gone", "cancelled")], done: 0, cancelled: 1 }],
-        nowMs,
-      ),
+  it("marks each row by how it ended, mutes a cancelled one and shows no status pill", () => {
+    const tree = render(factoryFinished([{ environmentId, deliveries: ten.slice(0, 3) }], nowMs));
+    const marks = rows(tree).map(
+      (row) => row.find((node) => node.props.role === "img").props["aria-label"],
     );
-    expect(tree.root.findAllByType("button")).toEqual([]);
-    expect(tree.root.findAllByType("h2").map(textOf)).toEqual([
-      "Finished in the last 24 hours · 1 cancelled",
+    expect(marks).toEqual(["Merged", "Cancelled", "Merged by hand"]);
+    const mutedTitles = rows(tree).map(
+      (row) =>
+        row.find((node) => node.props["data-title"] !== undefined).children[0] as ReactTestInstance,
+    );
+    expect(mutedTitles.map((title) => title.props.className)).toEqual([
+      undefined,
+      "text-muted-foreground",
+      undefined,
     ]);
+    const statuses = tree.root.findAll((node) => node.props["data-status"] !== undefined);
+    expect(statuses.map((status) => status.children)).toEqual([[], [], []]);
+  });
+
+  it("links the pull request number in the meta line and leaves the rest plain", () => {
+    const tree = render(factoryFinished([{ environmentId, deliveries: ten.slice(0, 3) }], nowMs));
+    const metas = rows(tree).map((row) =>
+      row.find((node) => node.props["data-meta"] !== undefined),
+    );
+    expect(metas.map(textOf)).toEqual([
+      "PR #100 · 10m ago · took 4h 50m",
+      "Stopped at Review · 11m ago",
+      "PR #65 · merged by hand · 12m ago",
+    ]);
+    expect(metas[0]!.findAllByType("a").map((link) => [textOf(link), link.props.href])).toEqual([
+      ["PR #100", "https://example.test/pull/100"],
+    ]);
+    expect(metas[1]!.findAllByType("a")).toEqual([]);
+  });
+
+  it("ends the list with the note that the server cut it, only once all of it shows", () => {
+    const cut = factoryFinished(
+      [{ environmentId, deliveries: ten, done: 60, cancelled: 2 }],
+      nowMs,
+    );
+    const tree = render(cut);
+    expect(textOf(tree.root)).not.toContain("Showing the newest");
+    act(() => showAll(tree)[0]!.props.onClick());
+    expect(textOf(tree.root).endsWith("Showing the newest 10 of 62.")).toBe(true);
+  });
+
+  it("draws no Show all for a short list", () => {
+    const tree = render(factoryFinished([{ environmentId, deliveries: ten.slice(0, 2) }], nowMs));
+    expect(showAll(tree)).toEqual([]);
+    expect(titles(tree)).toEqual(["d0", "d1"]);
   });
 });

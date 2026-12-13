@@ -5275,13 +5275,18 @@
   "1e41b37556e41994": [["queued"], "+ na fila"],
   "db7be459d73ced40": [["queued"], " na fila"],
   "568c1503188ff6eb": [["merged"], " mescladas hoje"],
-  "e9c5f6d3e1b3d979": ["cancelada ", ["ago"], " · após ", ["duration"]],
-  "9a985a285cd2e10f": ["cancelada ", ["ago"], " em ", ["stage"], " · após ", ["duration"]],
-  "4e79345ed8b8b2f2": ["concluída ", ["ago"], " · levou ", ["duration"]],
-  "0ea07bd23688257a": ["PR #", ["number"], " · mesclada ", ["ago"], " · levou ", ["duration"]],
+  "67f21dc38f0e7996": "Merged",
+  "431f3c90737fbc0f": "Merged by hand",
+  "3f242abbe50a2f35": "Cancelled",
+  "e221be597247cacb": ["PR #", ["number"]],
+  "c0743ddd15b0e56e": ["took ", ["duration"]],
+  "fb11d26f328163e2": "merged by hand",
+  "682c040fe9507ef1": "Stopped",
+  "784cbabf36abee57": ["Stopped at ", ["stage"]],
   "798a750ddce8b9b9": [["done"], " mescladas"],
   "d1273858c5a94ff2": [["cancelled"], " canceladas"],
   "492cc8dafd279ba2": ["PR mais recente #", ["number"], ", ", ["ago"]],
+  "43624ab46d8962b2": ["newest PR #", ["number"], " in ", ["project"], ", ", ["ago"]],
   "bc94a85fe3299769": ["Mostrando as ", ["shown"], " mais recentes de ", ["total"], "."],
   "ec39d64b0a44abda": ["Não foi possível ler as entregas em ", ["servers"], "."],
   "074c1e820863b004": [
@@ -22747,7 +22752,13 @@
   "ca1255eda618245b": "Criar e enfileirar",
   "5048e5d9d8b405f3": "Criar e entregar",
   "ad0c466d56e1c35c": "Concluídas nas últimas 24 horas",
-  "edd2a3751f0880f9": "O que foi mesclado",
+  "7f25ea8e6d9478f3": [
+    "Show all ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "108445da994290ce": "Retomando…",
   "fefdf312fff9e9f3": "Retomar",
   "c473aaf93dfb864c": "Revisar plano",
@@ -23019,8 +23030,9 @@
   "8700463ce147b077": "Atualizar entregas",
   "04fa13268b1e6bd1": "O Factory não está disponível",
   "a8176b7646549478": "Conecte-se a um servidor que ofereça o Factory.",
-  "7dccce45019811f5": "Entregue um item de Trabalho, ou revise e inicie uma ideia com o assistente, e o progresso aparece aqui.",
+  "80dfb3287e18cb1f": "Nothing running",
   "9bc440c5b22628ae": "Abrir Trabalho",
+  "7dccce45019811f5": "Entregue um item de Trabalho, ou revise e inicie uma ideia com o assistente, e o progresso aparece aqui.",
   "5e688ee237421cf6": [
     {
       "i": 1,
