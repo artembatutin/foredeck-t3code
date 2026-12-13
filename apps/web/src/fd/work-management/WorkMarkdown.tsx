@@ -24,6 +24,13 @@ const renderMention = (reference: ChatMarkdownContextReference) =>
     <span>{reference.label}</span>
   );
 
+/**
+ * Headings one step below a panel section's own title, so a description never outranks the panel.
+ * Important because the chat Markdown heading sizes are unlayered and would win over a utility.
+ */
+export const WORK_MARKDOWN_HEADINGS_CLASS =
+  "[&_:is(h1,h2,h3,h4,h5,h6)]:text-xs! [&_:is(h1,h2,h3,h4,h5,h6)]:mt-3! [&_:is(h1,h2,h3,h4,h5,h6)]:mb-1!";
+
 /** Markdown text, with each `@label` of `mentions` shown as a mention rather than typed text. */
 export function WorkMarkdown({
   text,
@@ -43,7 +50,7 @@ export function WorkMarkdown({
   return (
     <div className="flex flex-col items-start">
       <div className={folded ? "max-h-44 w-full overflow-hidden" : "w-full"}>
-        <div ref={ref}>
+        <div ref={ref} className={WORK_MARKDOWN_HEADINGS_CLASS}>
           <ChatMarkdown
             text={workMentionMarkdown(text, mentions, mentionHref)}
             renderContextReference={renderMention}

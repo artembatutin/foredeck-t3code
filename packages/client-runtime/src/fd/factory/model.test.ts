@@ -319,6 +319,29 @@ describe("a blocked delivery's next step", () => {
     },
   );
 
+  it("says what to do once when a failed effect's reason ends in its own instruction", () => {
+    const reason =
+      "The pull request could not be merged: checks failed. Merge it yourself, or Resume to try again.";
+    const next = factoryNextAction({
+      status: "blocked",
+      needsYou: reason,
+      blockReason: "effect_failed",
+    });
+    expect(next.detail).toBe(reason);
+    expect(next.step).toBeUndefined();
+  });
+
+  it("still gives a failed effect that only names its error the general next step", () => {
+    const reason = "git push failed: exit code 128.";
+    const next = factoryNextAction({
+      status: "blocked",
+      needsYou: reason,
+      blockReason: "effect_failed",
+    });
+    expect(next.step).toBe(NEXT_STEPS.effect_failed);
+    expect(next.detail).toBe(`${reason} ${NEXT_STEPS.effect_failed}`);
+  });
+
   it("keeps the general step for a server that names no reason", () => {
     expect(factoryNextAction({ status: "blocked", needsYou }).detail).toBe(
       `${needsYou} ${GENERAL}`,

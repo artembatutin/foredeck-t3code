@@ -23504,6 +23504,7 @@
   "050c432ae2938f6a": [["key"], " markerat som klart"],
   "881c988160be0cba": [["key"], ": resultatet stängdes"],
   "dd3028169e8c189e": ["Ångrat. Resultatet för ", ["key"], " är tillbaka"],
+  "8341428fe131d0d8": "Tråd",
   "08ba96589368cf87": "Starta",
   "50d3203aa7b9d6fb": ["Tidigare leveranser (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detaljer för ", ["key"]],
@@ -23517,6 +23518,22 @@
   "94d8bea7a63ef1db": "Relationer",
   "1fe14190112874fd": "Lägg till överordnat objekt eller blockerare",
   "7f1c1de6a74fa8d5": "Överordnat",
+  "485f41b907cd0ad0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · senaste körning ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "d3aa56d5c1665e79": [
     "Senaste körning ",
     {

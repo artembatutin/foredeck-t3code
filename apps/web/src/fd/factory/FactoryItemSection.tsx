@@ -438,6 +438,26 @@ function ItemSection({
       ? "text-xs"
       : "text-muted-foreground text-xs";
   const pullRequestUrl = delivery.nextAction.pullRequestUrl;
+  // Filled when it is the one way on, so it leads its row; beside Merge it is an outlined icon.
+  const pullRequestFilled =
+    pullRequestUrl !== null && !merge.offered && !delivery.mergesAutomatically;
+  const openPullRequest =
+    pullRequestUrl === null ? null : pullRequestFilled ? (
+      <Button size="xs" render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
+        <T>Open pull request</T>
+        <ArrowUpRightIcon />
+      </Button>
+    ) : (
+      <Button
+        size="icon-xs"
+        variant="outline"
+        aria-label={gt`Open pull request`}
+        title={gt`Open pull request`}
+        render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}
+      >
+        <ArrowUpRightIcon />
+      </Button>
+    );
   const actions =
     merge.offered ||
     pullRequestUrl !== null ||
@@ -448,6 +468,7 @@ function ItemSection({
     blocked ? (
       <div className={FACTORY_DELIVERY_ACTIONS_CLASS}>
         {settingsLeads ? blockedSettingsLink : null}
+        {pullRequestFilled ? openPullRequest : null}
         {merge.offered ? (
           <FactoryMergeButton merging={merge.merging} disabled={busy} onClick={merge.confirm} />
         ) : null}
@@ -481,22 +502,7 @@ function ItemSection({
             <T>Review changes</T>
           </Button>
         ) : null}
-        {pullRequestUrl === null ? null : merge.offered || delivery.mergesAutomatically ? (
-          <Button
-            size="icon-xs"
-            variant="outline"
-            aria-label={gt`Open pull request`}
-            title={gt`Open pull request`}
-            render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}
-          >
-            <ArrowUpRightIcon />
-          </Button>
-        ) : (
-          <Button size="xs" render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
-            <T>Open pull request</T>
-            <ArrowUpRightIcon />
-          </Button>
-        )}
+        {pullRequestFilled ? null : openPullRequest}
         {settingsLeads ? null : blockedSettingsLink}
         {cancelOffered ? (
           <>
@@ -587,7 +593,8 @@ function ItemSection({
           className="space-y-1 rounded-md border p-2 text-sm"
           aria-label={gt`What this delivery needs next`}
         >
-          {actions}
+          {/* A card waiting on the owner says why and what to do before its buttons. */}
+          {delivery.nextAction.forYou ? null : actions}
           <FactoryStageStrip steps={stageStrip} />
           {delivery.nextAction.titleRestatesStatus || title === undefined ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
@@ -599,17 +606,18 @@ function ItemSection({
           ) : detail === undefined ? null : (
             <p className={detailClass}>{detail}</p>
           )}
-          <ReviewerNotesForYou notes={reviewerNotes} />
-          <DeliverySummary parts={delivery.summaryParts} />
-          {blocked ? (
-            <BlockedDeliveryLog environmentId={environmentId} deliveryId={delivery.deliveryId} />
-          ) : null}
           {!blocked ? null : verifyCard !== null ? (
             verifyCard.line === null ? null : (
               <p className="text-muted-foreground text-xs">{verifyCard.line}</p>
             )
           ) : delivery.nextAction.step !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.nextAction.step}</p>
+          ) : null}
+          {delivery.nextAction.forYou ? actions : null}
+          <ReviewerNotesForYou notes={reviewerNotes} />
+          <DeliverySummary parts={delivery.summaryParts} />
+          {blocked ? (
+            <BlockedDeliveryLog environmentId={environmentId} deliveryId={delivery.deliveryId} />
           ) : null}
           {delivery.capacityNote !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.capacityNote}</p>

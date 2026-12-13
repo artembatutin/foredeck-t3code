@@ -4,7 +4,8 @@ import { page } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import "../../index.css";
-import { WorkMarkdown } from "./WorkMarkdown";
+import { WORK_MARKDOWN_HEADINGS_CLASS, WorkMarkdown } from "./WorkMarkdown";
+import { WorkPanelSection } from "./WorkPanelSection";
 
 const environmentId = EnvironmentId.make("environment-local");
 
@@ -17,6 +18,22 @@ describe("WorkMarkdown", () => {
     await expect.element(screen.getByRole("heading", { name: "Goal" })).toBeVisible();
     await expect.element(screen.getByText("vp test", { exact: true })).toBeVisible();
     expect(screen.container.textContent).not.toContain("##");
+  });
+
+  it("renders a description's heading a step below the panel section's title", async () => {
+    await using screen = await render(
+      <WorkPanelSection title="Description" label="Description">
+        <WorkMarkdown environmentId={environmentId} text={"## Evidence\nRead on main."} />
+      </WorkPanelSection>,
+    );
+
+    const heading = screen.getByRole("heading", { name: "Evidence" });
+    await expect.element(heading).toBeVisible();
+    const element = heading.element() as HTMLElement;
+    expect(element.closest(`[class="${WORK_MARKDOWN_HEADINGS_CLASS}"]`)).not.toBeNull();
+    const sectionTitle = screen.getByRole("heading", { name: "Description" }).element();
+    const size = (node: Element) => Number.parseFloat(getComputedStyle(node).fontSize);
+    expect(size(element)).toBeLessThan(size(sectionTitle));
   });
 
   it("folds a tall text behind Show more and unfolds it", async () => {

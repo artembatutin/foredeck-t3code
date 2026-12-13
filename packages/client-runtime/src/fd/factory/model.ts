@@ -420,13 +420,27 @@ export const factoryVerifyBlockCard = (
   };
 };
 
+/** Whether a server's reason already closes on what to do, so the card says it once. */
+const endsInOwnStep = (reason: string): boolean =>
+  /\b(resume|cancel|retry|try again)\b/i.test(
+    reason
+      .trim()
+      .split(/(?<=[.!?])\s+/)
+      .at(-1) ?? "",
+  );
+
 /** A blocked delivery's reason, then the step for it alone; without a reason, the general step. */
 const blocked = (
   reason: string | undefined,
   code: FactoryBlockReason | null | undefined,
   resolve: M,
 ): FactoryNextAction => {
-  const step = reason === undefined ? generalStep(resolve) : factoryBlockedNextStep(code, resolve);
+  const step =
+    reason === undefined
+      ? generalStep(resolve)
+      : code === "effect_failed" && endsInOwnStep(reason)
+        ? null
+        : factoryBlockedNextStep(code, resolve);
   const said = reason ?? resolve(msg("Factory blocked this delivery."));
   return {
     ...fromYou(

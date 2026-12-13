@@ -94,8 +94,9 @@ vi.mock("../../components/ui/textarea", () => ({
 vi.mock("../../components/ui/toast", () => ({}));
 vi.mock("../../composerDraftStore", () => ({ useComposerDraftStore: {} }));
 vi.mock("../../hooks/useHandleNewThread", () => ({ useNewThreadHandler: () => vi.fn() }));
+const threadShells = vi.hoisted(() => ({ current: [] as ReadonlyArray<unknown> }));
 vi.mock("../../state/entities", () => ({
-  useThreadShells: () => [],
+  useThreadShells: () => threadShells.current,
   useAllEnvironmentShellsBootstrapped: () => true,
 }));
 vi.mock("../../state/query", () => ({
@@ -557,6 +558,83 @@ it("folds the latest delivery's settled threads under one line saying how it end
     folds[0]!.findAll((node) => node.type === "button" && textOf(node) === "author"),
   ).toHaveLength(1);
   await act(async () => view.unmount());
+});
+
+it("names a delivery thread titled after the item by its role and last run, not the item's title", async () => {
+  const link = (threadId: string, run: WorkThreadLink["run"]) =>
+    ({
+      ref,
+      threadId: ThreadId.make(threadId),
+      source: "started",
+      origin: "factory",
+      linkedAt: "2026-12-06T09:00:00.000Z",
+      snapshot: {
+        key: "fd-7k3qa2",
+        title: "Ship",
+        status: "todo",
+        url: null,
+        revision: "r1",
+        autoStarted: false,
+      },
+      run,
+    }) satisfies WorkThreadLink;
+  const shell = (id: string, title: string) => ({
+    id: ThreadId.make(id),
+    environmentId: EnvironmentId.make("env"),
+    title,
+    latestRun: { status: "failed" },
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    settledAt: null,
+    archivedAt: null,
+  });
+  threadShells.current = [
+    shell("author", "Ship · fd-7k3qa2"),
+    shell("reviewer", "Check the docs build"),
+  ];
+  shownItem = detailItem({
+    links: [
+      link("author", { status: "failed", at: "2026-12-06T09:30:00.000Z" } as WorkThreadLink["run"]),
+      link("reviewer", null),
+    ],
+  });
+  const roles: Record<string, string> = { author: "Author", reviewer: "Reviewer" };
+  const threadDeliveries = ({
+    children,
+  }: {
+    readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+  }) => children((threadId) => ({ deliveryId: "d1", role: roles[threadId]!, latest: true }));
+  const threadSignal = () => <span>Blocked</span>;
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemDetail
+        environmentId={EnvironmentId.make("env")}
+        projectId={ProjectId.make("project")}
+        itemRef={ref}
+        threadDeliveries={threadDeliveries}
+        threadSignal={threadSignal}
+        onClose={vi.fn()}
+      />,
+    );
+  });
+  try {
+    const linked = section(view, "Threads");
+    const named = linked
+      .findAll((node) => node.type === "button" && node.props.onClick)
+      .map(textOf)
+      .filter((text) => text.startsWith("Author") || text.includes("docs"));
+    expect(named[0]).toMatch(/^Author · last run failed /);
+    expect(named[0]).not.toContain("Ship");
+    expect(named[0]).not.toContain("fd-7k3qa2");
+    // Another thread keeps its own title.
+    expect(named).toContain("Check the docs build");
+    // The delivery's status badge is the Factory heading's, not each thread's.
+    expect(textOf(linked)).not.toContain("Blocked");
+  } finally {
+    threadShells.current = [];
+    await act(async () => view.unmount());
+  }
 });
 
 it("shows the item's labels in the status row, beside the label picker and no text field", async () => {
