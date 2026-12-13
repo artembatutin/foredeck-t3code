@@ -172,6 +172,15 @@ vi.mock("../../components/ui/tooltip", () => ({
   TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
     cloneElement(render, {}, children),
 }));
+// The sort and source menus render their choices in place, beside their trigger.
+vi.mock("../../components/ui/menu", () => ({
+  Menu: world.passthrough,
+  MenuPopup: world.passthrough,
+  MenuTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
+  MenuRadioGroup: (props: object) => createElement("div", { ...props, "data-menu-choices": true }),
+  MenuRadioItem: (props: object) => createElement("div", props),
+}));
 vi.mock("../../components/ui/toggle-group", () => ({
   Toggle: world.passthrough,
   ToggleGroup: (props: object) => createElement("div", { ...props, "data-views": true }),
@@ -584,6 +593,27 @@ describe("the palette's New work item", () => {
     creatable();
     const view = await open({ project: "env-a:project-a", new: true });
     expect(dialog(view)?.props.source).toBeNull();
+  });
+
+  it("heads the project with New item, refresh, then the settings icon for its Work sources", async () => {
+    world.writable = true;
+    creatable();
+    const view = await open({ project: "env-a:project-a" });
+    const actions = view.root.find((node) => node.props["data-fd-page-actions"] === true);
+    const buttons = actions.findAllByType("button");
+    const textOf = (node: ReactTestInstance | string): string =>
+      typeof node === "string" ? node : node.children.map(textOf).join("");
+    expect(buttons.map((node) => node.props["aria-label"] ?? textOf(node))).toEqual([
+      "New item",
+      "Refresh work",
+      "Open Work sources settings",
+    ]);
+
+    await act(async () => buttons[2]!.props.onClick());
+    expect(world.openProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ environmentId: envA, id: projectId }),
+      "work-sources",
+    );
   });
 
   it("stays closed without the flag", async () => {
@@ -1282,9 +1312,11 @@ describe("the Work filter toolbar", () => {
 
     expect(controlsOf(plain)).toEqual(controlsOf(filtered));
     expect(controlsOf(plain)).toEqual([
+      "button:Open search",
       "input:Search work",
       "div:Layout",
       "div:View",
+      "button:Sort: Updated",
       "button:Filter",
       "input:Find a filter",
       "button:assignee",
@@ -1292,6 +1324,39 @@ describe("the Work filter toolbar", () => {
       "button:Clear filters",
     ]);
     expect(controlsOf(plain).filter((control) => control.includes("Assigned to me"))).toEqual([]);
+  });
+
+  it("keeps every control on one row at 730 px, the sort an icon menu naming the order", async () => {
+    const view = await open({ project: "env-a:project-a" });
+    const row = controlsRow(view);
+    const classes = String(row.props.className).split(/\s+/);
+    expect(classes).toContain("flex");
+    expect(classes.filter((name) => name.includes("wrap"))).toEqual([]);
+
+    // The search folds to its icon only below the toolbar width its container query names.
+    const searchIcon = row.find(
+      (node) => node.type === "button" && node.props["aria-label"] === "Open search",
+    );
+    const fold = /@max-\[(\d+(?:\.\d+)?)rem\]\/work-toolbar:inline-flex/.exec(
+      String(searchIcon.props.className),
+    );
+    expect(fold).not.toBeNull();
+    expect(Number(fold![1]) * 16).toBeLessThan(730);
+    expect(String(searchIcon.props.className).split(/\s+/)).toContain("hidden");
+
+    const sort = row.find(
+      (node) => node.type === "button" && node.props["data-work-sort"] === true,
+    );
+    expect(sort.props["aria-label"]).toBe("Sort: Updated");
+    expect(textOf(sort)).toBe("");
+    const choices = row.find((node) => node.props["data-menu-choices"] === true);
+    expect(choices.props.value).toBe("updated");
+    await act(async () => choices.props.onValueChange("priority"));
+    expect(world.navigate).toHaveBeenLastCalledWith({
+      to: "/work",
+      search: { project: "env-a:project-a", sortBy: "priority" },
+      replace: true,
+    });
   });
 
   it("reserves a disabled Clear filters without a filter and enables it with one", async () => {

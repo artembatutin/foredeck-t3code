@@ -28,10 +28,9 @@ import { type ReactNode, useLayoutEffect, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
-import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
+import { FdPageHeader } from "../page-header";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
-import { isElectron } from "../../env";
 import { cn } from "../../lib/utils";
 import { useThreadShells } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
@@ -131,15 +130,17 @@ export function WorkProjectsPage({
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <WorkspacePageHeader electron={isElectron} className="bg-background">
-          <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
-            <WorkspaceBreadcrumbItem current>
-              <h1 className="truncate">
-                <T context="title of the work items page">Work</T>
-              </h1>
-            </WorkspaceBreadcrumbItem>
-          </WorkspaceBreadcrumb>
-        </WorkspacePageHeader>
+        <FdPageHeader
+          title={
+            <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
+              <WorkspaceBreadcrumbItem current>
+                <h1 className="truncate">
+                  <T context="title of the work items page">Work</T>
+                </h1>
+              </WorkspaceBreadcrumbItem>
+            </WorkspaceBreadcrumb>
+          }
+        />
         <div className="min-h-0 flex-1 overflow-y-auto">
           <WorkspacePageContainer width="expanded" className="gap-4">
             <div className="space-y-0.5">

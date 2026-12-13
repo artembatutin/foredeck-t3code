@@ -6,7 +6,7 @@ import type {
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
-import type { ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import {
   act,
   create,
@@ -112,7 +112,10 @@ const page = vi.hoisted(() => ({
   fleet: {} as Record<string, unknown>,
   showsFinished: true,
   showsUpNext: true,
+  /** How project A's queued items start. */
+  start: "automatic" as "automatic" | "owner",
   refresh: (() => {}) as () => void,
+  openProjectSettings: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
@@ -125,7 +128,8 @@ vi.mock("./hooks", () => ({
     ...page.fleet,
   }),
   useFactoryFinished: () => (page.showsFinished ? finished : []),
-  useFactoryUpNext: () => (page.showsUpNext ? [upNext(projectA, 2), upNext(projectB, 3)] : []),
+  useFactoryUpNext: () =>
+    page.showsUpNext ? [{ ...upNext(projectA, 2), start: page.start }, upNext(projectB, 3)] : [],
   useRefreshFactoryFleet: () => page.refresh,
 }));
 vi.mock("../../hooks/useLiveRefresh", () => ({ useLiveRefresh: () => {} }));
@@ -155,6 +159,7 @@ vi.mock("./state", () => ({
 }));
 vi.mock("../work-management", () => ({
   removeWorkLabel: vi.fn(),
+  useOpenProjectSettings: () => page.openProjectSettings,
   useWorkToasts: () => ({}),
   useWorkWritable: () => false,
   workCommands: { updateItem: {} },
@@ -176,7 +181,11 @@ vi.mock("./FactoryUpNextRows", () => ({
   ),
 }));
 vi.mock("./CheckMainNow", () => ({ CheckMainNow: () => null }));
-vi.mock("./FactorySettingsLink", () => ({ FactorySettingsLink: () => null }));
+vi.mock("./FactorySettingsLink", () => ({
+  FactorySettingsLink: ({ section, text }: { section?: string; text?: boolean }) => (
+    <a data-settings-link={section ?? "factory"} data-text={text === true} />
+  ),
+}));
 vi.mock("../../components/WorkspaceBreadcrumb", () => ({
   WorkspaceBreadcrumb: ({ children }: { children: ReactNode }) => <nav>{children}</nav>,
   WorkspaceBreadcrumbItem: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -195,11 +204,14 @@ vi.mock("../../components/ui/toggle-group", () => ({
   Toggle: ({ children }: { children: ReactNode }) => <button type="button">{children}</button>,
 }));
 vi.mock("../../components/ui/button", () => ({
-  Button: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
-    <button type="button" onClick={onClick}>
-      {children}
-    </button>
-  ),
+  Button: (props: { children?: ReactNode }) => <button type="button" {...props} />,
+}));
+vi.mock("../../components/ui/refresh-icon", () => ({ RefreshIcon: () => null }));
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
+  TooltipPopup: () => null,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
 }));
 vi.mock("../../env", () => ({ isElectron: false }));
 
@@ -213,7 +225,9 @@ afterEach(() => {
   page.fleet = {};
   page.showsFinished = true;
   page.showsUpNext = true;
+  page.start = "automatic";
   page.refresh = () => {};
+  page.openProjectSettings.mockReset();
 });
 
 const render = () => {
@@ -291,5 +305,40 @@ describe("FactoryRouteView", () => {
     expect(empty).toHaveLength(1);
     expect(textOf(empty[0]!)).toContain("No active deliveries");
     expect(textOf(empty[0]!)).toContain("Open Work");
+  });
+
+  it("heads the page with refresh, then the settings icon, which opens the project's Factory settings", () => {
+    page.refresh = vi.fn();
+    const root = render();
+    const [actions] = root.findAll(
+      (node) => typeof node.type === "string" && node.props["data-fd-page-actions"] === true,
+    );
+    expect(actions).toBeDefined();
+    const buttons = actions!.findAll((node) => node.type === "button");
+    expect(buttons.map((node) => node.props["aria-label"])).toEqual([
+      "Refresh deliveries",
+      "Open Factory settings",
+    ]);
+
+    act(() => buttons[0]!.props.onClick());
+    expect(page.refresh).toHaveBeenCalledTimes(1);
+    act(() => buttons[1]!.props.onClick());
+    expect(page.openProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ environmentId, id: projectA }),
+      "factory",
+    );
+    // The settings live in the header, not beside a sentence that names none.
+    expect(root.findAll((node) => node.props["data-settings-link"] !== undefined)).toEqual([]);
+  });
+
+  it("links the waiting sentence to the setting it names, as text", () => {
+    page.start = "owner";
+    const root = render();
+    const links = root.findAll(
+      (node) => typeof node.type === "string" && node.props["data-settings-link"] !== undefined,
+    );
+    expect(
+      links.map((node) => [node.props["data-settings-link"], node.props["data-text"]]),
+    ).toEqual([["factory", true]]);
   });
 });
