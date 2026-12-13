@@ -22766,6 +22766,7 @@
   "1b7c524fccf06537": "Precisa de você",
   "622a159ad0eabdcb": "Em execução",
   "55cb8763f39ee9f5": "Factory",
+  "6daa3c9d7835052a": "Carregando Factory…",
   "babcd4b974e6ebd8": "Abrir pull request",
   "8d2a8bd11f25c050": "Iniciando…",
   "aa9bd35439d94b81": "Do que esta entrega precisa a seguir",
@@ -23672,6 +23673,7 @@
   "886cfb00dc1d677a": "Fechar item",
   "780d89c2a0537a7b": [["key"], ": rótulo ", ["label"], " removido"],
   "1757370ee123c14c": ["Desfeito. ", ["key"], " tem de novo o rótulo ", ["label"]],
+  "1fe14190112874fd": "Adicionar item pai ou bloqueador",
   "f6654d0f2898de78": "Voltar…",
   "f7962fb1650138e8": ["Voltar para ", ["status"]],
   "2e5a4ae243861624": [["key"], " voltou para ", ["status"]],
@@ -23690,7 +23692,6 @@
   "b441aa403089099b": "Descrição",
   "20d49aa2edfbeecd": "Sem descrição.",
   "94d8bea7a63ef1db": "Relações",
-  "1fe14190112874fd": "Adicionar item pai ou bloqueador",
   "7f1c1de6a74fa8d5": "Pai",
   "485f41b907cd0ad0": [
     {

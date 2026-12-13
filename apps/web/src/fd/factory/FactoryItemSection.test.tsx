@@ -214,7 +214,7 @@ vi.mock("../../components/ui/alert-dialog", () => {
   };
 });
 
-import { FactoryItemSection } from "./FactoryItemSection";
+import { FACTORY_ITEM_SECTION_TEST_ID, FactoryItemSection } from "./FactoryItemSection";
 
 const environmentId = EnvironmentId.make("env-1");
 const projectId = ProjectId.make("p1");
@@ -716,6 +716,36 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
     expect(buttons(root(), "Queue again")).toEqual([]);
     expect(buttons(root(), "Deliver now")).toEqual([]);
     expect(buttons(root(), "Deliver again")).toHaveLength(1);
+  });
+});
+
+describe("while the deliveries load", () => {
+  const byTestId = () =>
+    root().findAll(
+      (node) =>
+        typeof node.type === "string" && node.props["data-testid"] === FACTORY_ITEM_SECTION_TEST_ID,
+    );
+
+  it("holds the section's place with a skeleton, then draws the section there", async () => {
+    await mount("todo");
+    await change(destination.get().deliveries, AsyncResult.initial(true));
+    const [skeleton] = byTestId();
+    expect(skeleton?.props["data-fd-state"]).toBe("section-loading");
+    expect(buttons(root(), "Deliver")).toEqual([]);
+
+    await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
+    const [section] = byTestId();
+    expect(section?.type).toBe("section");
+    expect(buttons(section!, "Deliver")).toHaveLength(1);
+  });
+
+  it("drops the skeleton once the read fails", async () => {
+    await mount("todo");
+    await change(
+      destination.get().deliveries,
+      AsyncResult.failure(Cause.die(new Error("offline"))),
+    );
+    expect(root().findAll((node) => node.props["data-fd-state"] === "section-loading")).toEqual([]);
   });
 });
 

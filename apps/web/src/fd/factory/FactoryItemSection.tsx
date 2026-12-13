@@ -89,7 +89,9 @@ import {
 } from "./itemSection";
 import { factoryItemPlanGate } from "./planGate";
 import { factoryEnvironment } from "./state";
-import { FdInlineError } from "../states";
+import { FdInlineError, FdSectionLoading } from "../states";
+
+export const FACTORY_ITEM_SECTION_TEST_ID = "factory-item-section";
 
 interface FactoryItemSectionProps {
   readonly environmentId: EnvironmentId;
@@ -354,11 +356,24 @@ function ItemSection({
   const sectionTitle = <T context="feature that delivers work items">Factory</T>;
   const sectionLabel = gt({ context: "feature that delivers work items" })`Factory`;
 
+  // The card would arrive above the item's threads and description and push them down.
+  const loading =
+    destination.supported &&
+    destination.connected &&
+    deliveriesQuery.data === null &&
+    deliveriesQuery.error === null;
+  if (loading) {
+    return (
+      <FdSectionLoading label={gt`Loading Factory…`} data-testid={FACTORY_ITEM_SECTION_TEST_ID} />
+    );
+  }
+
   if (view === null) {
     return (
       <>
         {firstDelivery ? (
           <WorkPanelSection
+            data-testid={FACTORY_ITEM_SECTION_TEST_ID}
             title={sectionTitle}
             label={sectionLabel}
             actions={
@@ -517,6 +532,7 @@ function ItemSection({
 
   return (
     <WorkPanelSection
+      data-testid={FACTORY_ITEM_SECTION_TEST_ID}
       title={sectionTitle}
       label={sectionLabel}
       status={

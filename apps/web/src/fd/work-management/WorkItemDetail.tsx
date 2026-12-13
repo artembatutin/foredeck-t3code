@@ -659,6 +659,17 @@ function LoadedWorkItem({
     !item.parent &&
     item.blockedBy.length === 0 &&
     (can("parent") || can("blockedBy"));
+  const bodyEditable =
+    can("body") && item.bodyFidelity === "exact" && !item.bodyTruncated && bodyDraft === null;
+  // With nothing to list, Relationships is only its add button, on the Description's heading row.
+  const relationshipsEmpty =
+    relationshipsCollapsed && item.children.length === 0 && item.blocking.length === 0;
+  const addRelationship = (
+    <Button size="xs" variant="ghost" onClick={() => setRelationshipsOpen(true)}>
+      <PlusIcon />
+      {gt`Add parent or blocker`}
+    </Button>
+  );
 
   const sentryFacts = workSentryFactsText(item, { firstSeen: true }, messages);
   const backMove = workBackToTodoMove(item);
@@ -1202,18 +1213,20 @@ function LoadedWorkItem({
           title={<T context="work item description field">Description</T>}
           label={gt({ context: "work item description field" })`Description`}
           actions={
-            can("body") &&
-            item.bodyFidelity === "exact" &&
-            !item.bodyTruncated &&
-            bodyDraft === null ? (
-              <Button
-                ref={attachBodyOpener}
-                size="xs"
-                variant="ghost"
-                onClick={() => setBodyDraft(beginWorkDraft("body", item))}
-              >
-                <T context="verb">Edit</T>
-              </Button>
+            bodyEditable || relationshipsEmpty ? (
+              <>
+                {relationshipsEmpty ? addRelationship : null}
+                {bodyEditable ? (
+                  <Button
+                    ref={attachBodyOpener}
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setBodyDraft(beginWorkDraft("body", item))}
+                  >
+                    <T context="verb">Edit</T>
+                  </Button>
+                ) : null}
+              </>
             ) : undefined
           }
         >
@@ -1273,28 +1286,22 @@ function LoadedWorkItem({
           ) : item.body.trim().length === 0 ? (
             <p className="text-sm">{gt`No description.`}</p>
           ) : (
-            <WorkMarkdown text={item.body} environmentId={environmentId} />
+            <WorkMarkdown text={item.body} environmentId={environmentId} fold />
           )}
         </WorkPanelSection>
 
-        {item.parent ||
-        item.blockedBy.length > 0 ||
-        item.children.length > 0 ||
-        item.blocking.length > 0 ||
-        can("parent") ||
-        can("blockedBy") ? (
+        {!relationshipsEmpty &&
+        (item.parent ||
+          item.blockedBy.length > 0 ||
+          item.children.length > 0 ||
+          item.blocking.length > 0 ||
+          can("parent") ||
+          can("blockedBy")) ? (
           <WorkPanelSection
             className="space-y-1 text-sm"
             title={<T>Relationships</T>}
             label={gt`Relationships`}
-            actions={
-              relationshipsCollapsed ? (
-                <Button size="xs" variant="ghost" onClick={() => setRelationshipsOpen(true)}>
-                  <PlusIcon />
-                  {gt`Add parent or blocker`}
-                </Button>
-              ) : undefined
-            }
+            actions={relationshipsCollapsed ? addRelationship : undefined}
           >
             {relationshipsCollapsed ? null : can("parent") ? (
               <WorkRelationshipEditor
