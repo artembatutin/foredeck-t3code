@@ -347,6 +347,56 @@ describe("sidebar project labels for older records", () => {
   );
 });
 
+describe("sidebar environment labels", () => {
+  it.each([
+    { name: "one environment", environments: ["local"], labelled: false },
+    { name: "two environments", environments: ["local", "remote"], labelled: true },
+  ])("names each row's machine only with more than one: $name", async (scenario) => {
+    const identities = scenario.environments.map((id) => ({
+      environmentId: EnvironmentId.make(id),
+      label: `Machine ${id}`,
+    }));
+    const projects = identities.map(({ environmentId }) => ({
+      ...project(`work-${environmentId}`),
+      environmentId,
+    }));
+    const threads = projects.flatMap((owner, index) => [
+      { ...threadShell(owner.id, index * 2), environmentId: owner.environmentId },
+      { ...threadShell(owner.id, index * 2 + 1), environmentId: owner.environmentId },
+    ]);
+    const threadRef = scopeThreadRef(threads[0]!.environmentId, threads[0]!.id);
+    vi.mocked(useEnvironmentIdentities).mockReturnValue(identities);
+    vi.mocked(useProjects).mockReturnValue(projects);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: scopeProjectRef(projects[0]!.environmentId, projects[0]!.id),
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn(),
+      routeDraftId: null,
+      routeThreadRef: threadRef,
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    for (const thread of threads) {
+      const row = screen.getByRole("button", { name: new RegExp(`${thread.title}\\b`) });
+      await expect.element(row).toBeInTheDocument();
+      const label = row.getByText(`Machine ${thread.environmentId}`, { exact: true });
+      if (scenario.labelled) {
+        await expect.element(label).toBeInTheDocument();
+      } else {
+        expect(label.elements()).toHaveLength(0);
+      }
+    }
+  });
+});
+
 describe("sidebar render isolation", () => {
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
@@ -1011,13 +1061,14 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Heights per thread state, in the order above, including the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    // With one machine the environment is not shown, so a card with nothing else under it folds.
+    { name: "default", layout: {}, heights: [64, 64, 82, 64, 64] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [64, 64, 82, 64, 64],
     },
     {
       name: "title beside the project icon",
@@ -1026,7 +1077,7 @@ describe("sidebar thread card layout", () => {
         middle: ["projectName"],
         bottom: ["branch", "spacer", "terminals", "pullRequest", "agents"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [64, 82, 82, 82, 82],
     },
     {
       name: "everything on one line",
@@ -1116,8 +1167,8 @@ describe("sidebar thread card layout", () => {
       // Under Fit, only the long title takes a second line; the hint stays at one line.
       name: "title wrapping onto two lines",
       layout: { middle: ["title:wrap"] },
-      heights: [82, 102, 82, 82, 82],
-      reserved: [82, 82, 82, 82, 82],
+      heights: [64, 84, 82, 64, 64],
+      reserved: [64, 64, 82, 64, 64],
     },
     {
       // Same height reserves the second line on every card.
@@ -1134,7 +1185,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
         hidden: ["projectName"],
       },
-      heights: [78, 78, 78, 78, 78],
+      heights: [60, 60, 78, 60, 60],
     },
     {
       // With the time hidden, a status still shows, at the end of the top line.
@@ -1145,7 +1196,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "spacer", "terminals", "pullRequest", "agents"],
         hidden: ["time"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [64, 82, 82, 82, 82],
     },
     {
       // A time that ends the top line sits in the status slot, even after agents fold into it.
@@ -1363,7 +1414,7 @@ describe("sidebar thread card layout", () => {
           timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
         );
       }
-      // The environment shows wherever the layout places it, as on main, even with one machine.
+      // The environment shows wherever the layout places it, but only when threads span machines.
       const resolved = resolveSidebarRowLayout(layout);
       const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
         resolved[line].some((token) => token.id === "environment"),
@@ -1372,7 +1423,9 @@ describe("sidebar thread card layout", () => {
       const showsEnvironment =
         card.querySelector(`[aria-label="${environmentLabel}"]`) !== null ||
         card.textContent?.includes(environmentLabel) === true;
-      expect(showsEnvironment, `${state}: environment shown`).toBe(placesEnvironment);
+      expect(showsEnvironment, `${state}: environment shown`).toBe(
+        placesEnvironment && environments === 2,
+      );
       const title = screen.getByText(thread(state).title, { exact: true }).first().element();
       expect(title.getBoundingClientRect().width, state).toBeGreaterThan(0);
       // Hover swaps the status label for the row's controls.
