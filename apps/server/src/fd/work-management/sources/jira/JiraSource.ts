@@ -735,11 +735,14 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
 
   /**
    * The creatable types one level below `type`: an epic's standard types, a standard issue's
-   * sub-task types. Undefined when the project does not create `type` itself.
+   * sub-task types. Undefined when the project does not create `type` itself. The estimate check
+   * asks for each type's create fields in turn, without reading the list again, and stops at the
+   * first type that takes time tracking.
    */
   const childTypes = Effect.fn("JiraSource.childTypes")(function* (
     runtime: WorkSourceRuntime,
     type: { readonly id: string; readonly name: string },
+    parent: string,
   ) {
     const creatable = yield* creatableTypes(runtime);
     const level = (entry: (typeof creatable)[number]) =>
@@ -749,10 +752,18 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       creatable.find((entry) => entry.name.toLowerCase() === type.name.toLowerCase());
     if (own === undefined) return undefined;
     const below = level(own) - 1;
-    return creatable
+    const types = creatable
       .filter((entry) => level(entry) === below)
       .map((entry) => entry.name)
       .slice(0, CHILD_TYPES_MAX);
+    const takesEstimate = Effect.gen(function* () {
+      for (const name of types) {
+        const issueType = yield* issueTypeIn(creatable, { type: name, parent });
+        if (yield* tracksTime(runtime, issueType)) return true;
+      }
+      return false;
+    });
+    return { types, takesEstimate };
   });
 
   /** The project's Task, else Story, else its first type that is not a sub-task. */
@@ -771,11 +782,14 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
    * The type a create posts: the creatable type named, compared without case, else the project's
    * Task, else Story, else its first type that is not a sub-task. A sub-task type needs a parent.
    */
-  const issueTypeFor = Effect.fn("JiraSource.issueTypeFor")(function* (
-    runtime: WorkSourceRuntime,
+  const issueTypeIn = Effect.fn("JiraSource.issueTypeIn")(function* (
+    creatable: ReadonlyArray<{
+      readonly id: string;
+      readonly name: string;
+      readonly subtask?: boolean | undefined;
+    }>,
     input: { readonly type?: string | undefined; readonly parent?: string | undefined },
   ) {
-    const creatable = yield* creatableTypes(runtime);
     if (input.type !== undefined) {
       const wanted = input.type.trim().toLowerCase();
       const named = creatable.find((type) => type.name.toLowerCase() === wanted);
@@ -804,12 +818,18 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     return preferred.id;
   });
 
-  /** Whether a create of the type the input names, or of the default one, takes time tracking. */
-  const estimates = Effect.fn("JiraSource.estimates")(function* (
+  const issueTypeFor = Effect.fn("JiraSource.issueTypeFor")(function* (
     runtime: WorkSourceRuntime,
     input: { readonly type?: string | undefined; readonly parent?: string | undefined },
   ) {
-    const issueType = yield* issueTypeFor(runtime, input);
+    return yield* issueTypeIn(yield* creatableTypes(runtime), input);
+  });
+
+  /** Whether a create of the issue type takes time tracking, from its create fields. */
+  const tracksTime = Effect.fn("JiraSource.tracksTime")(function* (
+    runtime: WorkSourceRuntime,
+    issueType: string,
+  ) {
     const response = yield* call(runtime, {
       operation: "jira.createmeta.fields",
       kind: "read",
@@ -818,6 +838,14 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     });
     const fields = yield* decodeCreateFields(response.body).pipe(Effect.mapError(unexpected));
     return (fields.fields ?? fields.values ?? []).some((field) => field.fieldId === "timetracking");
+  });
+
+  /** Whether a create of the type the input names, or of the default one, takes time tracking. */
+  const estimates = Effect.fn("JiraSource.estimates")(function* (
+    runtime: WorkSourceRuntime,
+    input: { readonly type?: string | undefined; readonly parent?: string | undefined },
+  ) {
+    return yield* tracksTime(runtime, yield* issueTypeFor(runtime, input));
   });
 
   /** Applies the unique transition reaching a status, or answers with the choices. */

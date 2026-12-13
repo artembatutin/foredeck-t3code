@@ -320,22 +320,15 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
               service.listItemDocuments(actor, { ref, withParent: params.withParent === true }),
             )
           : undefined;
-      // A source that cannot list them, or fails to, leaves the field out and fails no read.
-      const childTypes =
+      // A source that cannot list them, or fails to, leaves the fields out and fails no read.
+      const children =
         detail.nativeType === undefined
           ? undefined
           : yield* service
               .listChildTypes(actor, { ref, type: detail.nativeType })
               .pipe(Effect.orElseSucceed(() => undefined));
-      // Whether a child takes an estimate; the first type that does answers, a failure leaves it out.
-      let takesEstimate = false;
-      for (const type of childTypes ?? []) {
-        const takes = yield* service
-          .takesEstimate(actor, { sourceId: ref.sourceId, type, parent: ref.itemId })
-          .pipe(Effect.orElseSucceed(() => undefined));
-        if (takes === true) takesEstimate = true;
-        if (takes !== false) break;
-      }
+      const childTypes = children?.types;
+      const takesEstimate = children?.takesEstimate === true;
       const {
         links: _links,
         capabilities,
