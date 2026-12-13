@@ -31,6 +31,8 @@
   --work-mark-amber: var(--color-amber-600);
   --work-mark-blue: var(--color-blue-600);
   --work-mark-slate: var(--color-slate-500);
+  --work-mark-violet: var(--color-violet-600);
+  --work-mark-green: var(--color-green-600);
 
   @variant dark {
     --work-mark-red: var(--color-red-400);
@@ -39,6 +41,8 @@
     --work-mark-amber: var(--color-amber-400);
     --work-mark-blue: var(--color-blue-400);
     --work-mark-slate: var(--color-slate-400);
+    --work-mark-violet: var(--color-violet-400);
+    --work-mark-green: var(--color-green-400);
   }
 }
 
@@ -49,6 +53,8 @@
   --color-work-mark-amber: var(--work-mark-amber);
   --color-work-mark-blue: var(--work-mark-blue);
   --color-work-mark-slate: var(--work-mark-slate);
+  --color-work-mark-violet: var(--work-mark-violet);
+  --color-work-mark-green: var(--work-mark-green);
 }
 
 @theme {

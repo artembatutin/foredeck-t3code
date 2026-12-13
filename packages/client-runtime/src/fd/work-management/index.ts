@@ -26,6 +26,14 @@ export {
   type WorkShownPriority,
 } from "./priority.ts";
 export {
+  WORK_STATUS_MARKS,
+  workColumnStatus,
+  workItemStatus,
+  workStatusMark,
+  type WorkShownStatus,
+  type WorkStatusMark,
+} from "./status.ts";
+export {
   workCommentActions,
   workCommentsShown,
   workReplyDraft,

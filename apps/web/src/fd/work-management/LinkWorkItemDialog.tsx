@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { workItemStatus } from "@t3tools/client-runtime/fd/work-management";
 import type { ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { Atom } from "effect/reactivity";
@@ -202,7 +203,7 @@ export function LinkWorkItemDialog({
                       {item.key}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                    <WorkStatusBadge status={item.status} />
+                    <WorkStatusBadge status={workItemStatus(item)} />
                   </button>
                 </li>
               ))}

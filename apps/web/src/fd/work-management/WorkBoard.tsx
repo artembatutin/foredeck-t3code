@@ -26,9 +26,13 @@ import {
   type WorkBoardColumn,
   type WorkBoardMoveOutcome,
   type WorkBoardPendingMove,
+  workColumnStatus,
   workItemKeyLabel,
   workItemPriority,
+  workItemStatus,
   workMoveWantsComment,
+  type WorkStatusMark as WorkStatusMarkKind,
+  workStatusMark,
   workStatusInput,
   workStatusUndo,
   type WorkUndo,
@@ -936,6 +940,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                 key={column.key}
                 column={column}
                 name={columnName(column)}
+                mark={workStatusMark(workColumnStatus(column), columns)}
                 count={count}
                 folded={folded}
                 compact={compact}
@@ -963,12 +968,16 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                           id={keyOf(entry)}
                           item={entry.item}
                           status={
-                            own.key !== column.key
-                              ? columnName(own)
-                              : column.other
-                                ? (entry.item.nativeStatus?.name ??
-                                  messages(STATUS_LABELS[entry.item.status]))
-                                : undefined
+                            own.key !== column.key || column.other
+                              ? {
+                                  name:
+                                    own.key !== column.key
+                                      ? columnName(own)
+                                      : (entry.item.nativeStatus?.name ??
+                                        messages(STATUS_LABELS[entry.item.status])),
+                                  mark: workStatusMark(workItemStatus(entry.item), columns),
+                                }
+                              : undefined
                           }
                           movable={canMove && entry.item.invalid === null}
                           compact={compact}
@@ -1098,6 +1107,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
 function WorkBoardColumnView({
   column,
   name,
+  mark,
   count,
   folded,
   compact,
@@ -1108,6 +1118,7 @@ function WorkBoardColumnView({
 }: {
   column: WorkBoardColumn;
   name: string;
+  mark: WorkStatusMarkKind;
   /** Null until the column's items have been read. */
   count: string | null;
   folded: boolean;
@@ -1122,7 +1133,7 @@ function WorkBoardColumnView({
   const { setNodeRef, isOver } = useDroppable({ id: column.key, disabled: !accepts });
   const header = (
     <>
-      <WorkStatusMark status={column.status} />
+      <WorkStatusMark mark={mark} />
       <span className="min-w-0 truncate">{name}</span>
       {count === null ? null : <span className="tabular-nums text-muted-foreground">{count}</span>}
     </>
@@ -1183,7 +1194,7 @@ function WorkBoardCardFace({
   item: WorkItemSummary;
   priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
   /** The card's own status, where the column it sits in names another. */
-  status?: string | undefined;
+  status?: { readonly name: string; readonly mark: WorkStatusMarkKind } | undefined;
   place?: string | undefined;
   signal: ReactNode;
   /**
@@ -1214,8 +1225,8 @@ function WorkBoardCardFace({
         )}
         {status === undefined ? null : (
           <span className="flex min-w-0 items-center gap-1" data-card-status>
-            <WorkStatusMark status={item.status} className="size-3" />
-            <span className="truncate">{status}</span>
+            <WorkStatusMark mark={status.mark} className="size-3" />
+            <span className="truncate">{status.name}</span>
           </span>
         )}
         {item.priority !== null ? (
@@ -1262,7 +1273,7 @@ function WorkBoardCard({
   environmentId: EnvironmentId;
   id: string;
   item: WorkItemSummary;
-  status: string | undefined;
+  status: { readonly name: string; readonly mark: WorkStatusMarkKind } | undefined;
   place?: string | undefined;
   movable: boolean;
   compact: boolean;

@@ -84,7 +84,12 @@ function Harness({
         view={view}
         onViewChange={setView}
       />
-      <WorkFilterChips filters={filters} onChange={change} onOpen={(field) => setView({ field })} />
+      <WorkFilterChips
+        filters={filters}
+        statusMarks={offers.statusMarks}
+        onChange={change}
+        onOpen={(field) => setView({ field })}
+      />
     </div>
   );
 }
@@ -263,6 +268,32 @@ it("offers no status that no listed item has, and keeps one once seen", async ()
   );
   await expect.element(page.getByRole("button", { name: "Done" })).toBeVisible();
   expect(valueRows()).toEqual(["Backlog", "Done", "In Progress", "In Review"]);
+});
+
+it("draws each status's mark beside it, in the menu and on its chip", async () => {
+  const statusMarks = new Map([
+    ["Backlog", "draft"],
+    ["In Progress", "progress-quarter"],
+    ["In Review", "review"],
+  ] as const);
+  await using _screen = await render(
+    <Harness
+      initial={{ ...noFilters, statusNames: ["In Review"] }}
+      offers={{ ...jiraOffers, statusMarks }}
+    />,
+  );
+  const markOf = (row: Element) =>
+    row.querySelector("[data-status-mark]")?.getAttribute("data-status-mark");
+  const chip = page.getByRole("listitem").filter({ hasText: "Status: In Review" });
+  expect(chip.elements().map(markOf)).toEqual(["review"]);
+  await openField("status");
+  await expect.element(page.getByRole("button", { name: "Backlog" })).toBeVisible();
+  const rows = [...document.querySelectorAll("button[aria-pressed]")];
+  expect(rows.map((row) => [row.textContent, markOf(row)])).toEqual([
+    ["In Review", "review"],
+    ["Backlog", "draft"],
+    ["In Progress", "progress-quarter"],
+  ]);
 });
 
 it("removes a field's whole filter from its chip's ×", async () => {
