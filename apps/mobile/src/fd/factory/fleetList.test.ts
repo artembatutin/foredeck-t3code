@@ -228,7 +228,7 @@ describe("mobileFleetRows", () => {
       key: "env-a:blocked",
       project: "Foredeck",
       item: "item-blocked",
-      nextAction: "Blocked",
+      nextAction: undefined,
       status: "Blocked",
       stage: "Verify",
       stages: expect.arrayContaining([

@@ -362,6 +362,13 @@ describe("FactoryListScreen", () => {
     expect(marks.length).toBeGreaterThan(1);
   });
 
+  it("says a blocked row's status once, leaving out a title that only repeats it", async () => {
+    await render(fleetOf([delivery("stuck", { status: "blocked" })]));
+
+    const row = container.querySelector("[role=listitem]");
+    expect(row?.textContent?.match(/Blocked/g)).toHaveLength(1);
+  });
+
   it("puts Resume on a blocked row, and pressing it resumes that delivery", async () => {
     await render(fleetOf([delivery("one"), delivery("stuck", { status: "blocked" })]));
 

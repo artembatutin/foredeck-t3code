@@ -66,6 +66,7 @@ export {
   type FactoryStatusPresentation,
   type FactoryStatusTone,
   factoryStatusWord,
+  factoryTitleRestatesStatus,
   type FactoryTimeline,
   type FactoryTimelineEntry,
   type FactoryStageStepKey,
