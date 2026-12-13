@@ -127,6 +127,14 @@ describe("factoryCapacityNote", () => {
     expect(factoryCapacityNote({})).toBeUndefined();
   });
 
+  it("shows the server's note on a delivery when nothing waits", () => {
+    const note = "The credential lacks the `workflow` scope.";
+    expect(factoryCapacityNote({ note })).toBe(note);
+    expect(factoryCapacityNote({ capacityWait: true, note })).toBe(
+      "Waiting for a project assistant slot",
+    );
+  });
+
   it("does not make a delivery need its owner, or change its controls", () => {
     const waiting = delivery({ capacityWait: true });
     expect(factoryNeedsYou(waiting)).toBeUndefined();
@@ -322,6 +330,8 @@ describe("a blocked delivery's next step", () => {
       "Resume allows as many follow-through rounds again: the pull request's thread merges its base and resolves the conflicts, and Factory verifies and reviews the branch before it merges. Or merge it yourself, or cancel it.",
     done_refused:
       "Resume verifies and reviews the author's already-done report again; if the review refuses it, the author gets a round to do the work. Or cancel it.",
+    credential_scope:
+      "Run the command it names to add the scope, then Resume. Resume checks the scope first and pushes only once it is there; while it is still missing, the delivery stays blocked. Or cancel it.",
     // A newer server's reason.
     unknown: GENERAL,
   };

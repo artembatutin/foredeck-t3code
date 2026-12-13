@@ -24,6 +24,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryForgeScopes from "./git/credentialScope.ts";
 import * as FactoryAutomaticTurnStore from "./persistence/FactoryAutomaticTurnStore.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryMigrations from "./persistence/FactoryMigrations.ts";
@@ -109,6 +110,8 @@ export const layerLive = FactoryAutoStart.layer.pipe(
     ),
   ),
   Layer.provide(FactoryEvidence.layer),
+  // Read when the service and thread effects are built, so both ask the GitHub CLI.
+  Layer.provide(FactoryForgeScopes.layerGitHubCli),
   Layer.provideMerge(FactoryCommandSetup.layer),
   Layer.provideMerge(FactorySettings.layer),
   Layer.provideMerge(layerPersistence),

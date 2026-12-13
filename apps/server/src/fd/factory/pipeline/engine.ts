@@ -1001,6 +1001,14 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       ) {
         return unchanged(delivery);
       }
+      // Pushing again would meet the same refusal: it stays blocked with the same reason.
+      if (
+        delivery.block?.reason === "effect_failed" &&
+        delivery.block.credentialScope !== undefined &&
+        event.check.credentialScopeMissing === true
+      ) {
+        return unchanged(delivery);
+      }
       // Whatever this one finds, it is the resume a fresh review owed.
       const { reviewResumeOwed: _taken, ...resuming } = delivery;
       // The pull request merged and nothing else is left to judge: the close-out runs again.
@@ -1251,8 +1259,10 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
     case "thread.launched": {
       const launch = awaitedEffect(delivery, event.effectId, "launch_thread");
       if (launch === undefined) return unchanged(delivery);
+      const { note: _previous, ...noteless } = delivery;
       const recorded = {
-        ...delivery,
+        ...(launch.role === "author" ? noteless : delivery),
+        ...(launch.role === "author" && event.note !== undefined ? { note: event.note } : {}),
         worktreePath: delivery.worktreePath ?? event.worktreePath,
         // The task baseline is set once, by the first author or planner launch (a parent's is
         // where its branch started) unless a child's parent assigned it; a reviewer starts at the
@@ -1642,6 +1652,9 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
             effect: awaiting.effect,
             detail: event.detail,
             ...(event.hostRefused === undefined ? {} : { hostRefused: event.hostRefused }),
+            ...(event.credentialScope === undefined
+              ? {}
+              : { credentialScope: event.credentialScope }),
           })
         : unchanged(delivery);
   }

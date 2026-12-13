@@ -77,6 +77,7 @@ import {
 } from "./FactoryReview.ts";
 import type { FactoryBaseConflict } from "./git/baseConflict.ts";
 import { FactoryBranchStartError, readBranchCreation } from "./git/branchStart.ts";
+import { FactoryForgeScopes, workflowScopeNoteOf } from "./git/credentialScope.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import { resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
 import { resolveVerifyCommand } from "./verifyScript.ts";
@@ -828,6 +829,7 @@ const make = Effect.gen(function* () {
   const events = yield* EventStore.EventStoreV2;
   const work = yield* WorkService.WorkService;
   const admission = yield* FactoryAdmission.FactoryAdmission;
+  const forgeScopes = yield* FactoryForgeScopes;
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
   const git = yield* GitVcsDriver.GitVcsDriver;
@@ -2035,7 +2037,26 @@ const make = Effect.gen(function* () {
       workspace.type === "worktree" && worktreePath !== null
         ? yield* branchStart(worktreePath, workspace.branch, before)
         : before;
-    return { threadId, runId: run.id, worktreePath, baseline };
+    const note =
+      role === "author"
+        ? yield* workflowScopeNoteOf(forgeScopes, [
+            item.title,
+            item.body,
+            ...(state.plan?.tasks ?? []).flatMap((task) => [
+              task.title,
+              task.summary,
+              ...task.acceptance,
+              ...task.likelyPaths,
+            ]),
+          ])
+        : undefined;
+    return {
+      threadId,
+      runId: run.id,
+      worktreePath,
+      baseline,
+      ...(note === undefined ? {} : { note }),
+    };
   });
 
   /**

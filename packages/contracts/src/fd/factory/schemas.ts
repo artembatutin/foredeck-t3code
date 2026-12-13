@@ -78,6 +78,7 @@ const FACTORY_BLOCK_REASONS = [
   "record_mismatch",
   "merge_conflict",
   "done_refused",
+  "credential_scope",
 ] as const;
 const FACTORY_STAGE_NAMES = [
   "plan",
@@ -981,6 +982,12 @@ export const FactoryDelivery = Schema.Struct({
    * It never means the owner has anything to do. Absent otherwise and from older servers.
    */
   capacityWait: Schema.optionalKey(Schema.Boolean),
+  /**
+   * A note Factory took for the owner without blocking, until its pull request opens: such as a
+   * push its credential will be refused for a missing token scope. It never blocks the delivery.
+   * Absent otherwise and from older servers.
+   */
+  note: Schema.optionalKey(Schema.String),
   /**
    * Set while the run its stage awaits failed on the model's usage limit: the stage continues by
    * itself at `resetAt`, or on another model the owner picks. It never means the owner has anything

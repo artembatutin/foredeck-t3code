@@ -191,6 +191,15 @@ const StoredBlock = Schema.Union([
         threadId: Schema.optionalKey(ThreadId),
       }),
     ),
+    // Added with scope refusals: absent from every other failure and from older rows.
+    credentialScope: Schema.optionalKey(
+      Schema.Struct({
+        host: Schema.String,
+        scope: Schema.String,
+        file: Schema.optionalKey(Schema.String),
+        command: Schema.String,
+      }),
+    ),
   }),
   Schema.Struct({ reason: Schema.Literal("unsettled"), problems: Problems }),
   Schema.Struct({ reason: Schema.Literal("verify_failed") }),
@@ -373,6 +382,8 @@ const StoredDeliveryState = Schema.Struct({
   // Added with admission: absent while no awaited effect waits for it, and from rows stored
   // before it.
   admissionWait: Schema.optionalKey(Schema.Struct({ effectId: PositiveInt })),
+  // Added with author launch notes: absent when the launch noted nothing, and from older rows.
+  note: Schema.optionalKey(Schema.String),
   // Added with usage-limit waits: absent while the awaited run did not hit one, and from older rows.
   limitWait: Schema.optionalKey(
     Schema.Struct({

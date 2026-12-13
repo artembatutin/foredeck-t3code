@@ -197,6 +197,11 @@ Common reasons:
 - **A deleted thread.** It cannot come back; resuming goes on without it where it can and blocks
   again where it cannot.
 - **A publish check failed.** See [What Factory will publish](#what-factory-will-publish).
+- **GitHub refused the push for a missing token scope**, such as `workflow` for a change under
+  `.github/workflows/`. The reason names the command that adds it, for example
+  `gh auth refresh -h github.com -s workflow`. Run it, then **Resume**; until GitHub reports the
+  scope, **Resume** leaves the delivery blocked without pushing. An item that names workflow files
+  shows this as a note when its author starts, before any push.
 
 **Factory** in the sidebar, the command palette, or the threads header on mobile opens a view of
 every active delivery across projects and connected servers, with those that need you first.

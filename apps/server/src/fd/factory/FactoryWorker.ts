@@ -36,6 +36,7 @@ import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import { errorTagOf, failureSentence } from "./failureDetail.ts";
 import { readBranchCreation } from "./git/branchStart.ts";
+import { credentialScopeRefusalOf, credentialScopeSentence } from "./git/credentialScope.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { resolveSetupCommand, resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -385,6 +386,20 @@ const hostRefusalOf = (cause: Cause.Cause<unknown>) => {
       ...(threadId === undefined ? {} : { threadId }),
     },
   };
+};
+
+/**
+ * A PR stage's push the forge refused for a missing token scope: the block keeps the scope and
+ * its fix, and its detail says them in place of Git's line.
+ */
+const credentialScopeOf = (effect: FactoryEffect, cause: Cause.Cause<unknown>) => {
+  if (effect.type !== "open_pr") return {};
+  const credentialScope = credentialScopeRefusalOf(
+    Option.getOrUndefined(Cause.findErrorOption(cause)),
+  );
+  return credentialScope === null
+    ? {}
+    : { credentialScope, detail: credentialScopeSentence(credentialScope) };
 };
 
 const isThreadClosedError = Schema.is(FactoryPullRequest.FactoryPullRequestThreadClosedError);
@@ -2031,6 +2046,7 @@ const make = Effect.gen(function* () {
                 effectId: job.effect.id,
                 detail,
                 ...hostRefusalOf(cause),
+                ...credentialScopeOf(job.effect, cause),
               })),
             ),
       ),

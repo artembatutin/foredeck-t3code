@@ -88,6 +88,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import { type FactoryBranchUnavailableError, freshBranchName } from "./git/freshBranch.ts";
+import { FactoryForgeScopes } from "./git/credentialScope.ts";
 import { hasNoCommit } from "./git/headCommit.ts";
 import { FactoryRemoteMissingError, hasNoRemote } from "./git/remote.ts";
 import { deliveryBaseRef } from "./git/startBase.ts";
@@ -1088,6 +1089,7 @@ const make = Effect.gen(function* () {
   const changes = yield* FactoryChanges.FactoryChanges;
   const activity = yield* FactoryActivity.FactoryActivity;
   const admission = yield* FactoryAdmission.FactoryAdmission;
+  const forgeScopes = yield* FactoryForgeScopes;
   const sql = yield* SqlClient.SqlClient;
   const crypto = yield* SecureRandom.SecureRandom;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
@@ -2295,7 +2297,17 @@ const make = Effect.gen(function* () {
           }
         }
         const check = yield* resumeCheck(current);
-        return { event: { type: "resume", check } as const, value: undefined };
+        // A push refused for a token scope goes again only once the forge reports the scope.
+        const scope = block?.reason === "effect_failed" ? block.credentialScope : undefined;
+        const missing =
+          scope !== undefined && (yield* forgeScopes.holds(scope.host, scope.scope)) === false;
+        return {
+          event: {
+            type: "resume",
+            check: missing ? { ...check, credentialScopeMissing: true } : check,
+          } as const,
+          value: undefined,
+        };
       }),
     );
     if (Option.isNone(stepped)) return yield* new FactoryDeliveryNotFoundError({ deliveryId });
