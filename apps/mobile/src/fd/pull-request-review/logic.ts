@@ -19,6 +19,11 @@ export function tickedConcernIds(
     .map((concern) => concern.id);
 }
 
+/** Whether a fix thread may still change this read: only an open review with a concern fixing. */
+export const proposalFixRunning = (read: { readonly proposal: AgentReviewProposal | null }) =>
+  read.proposal?.state === "open" &&
+  read.proposal.concerns.some((concern) => concern.state.type === "fixing");
+
 export const concernLocation = (concern: Pick<AgentReviewConcern, "file" | "line">) =>
   concern.line === null ? concern.file : `${concern.file}:${concern.line}`;
 
