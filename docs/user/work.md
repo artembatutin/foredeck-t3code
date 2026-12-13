@@ -429,7 +429,7 @@ on the item saying how the run ended, with the thread's pull request when it has
 one. The comment stays on the item after the link is gone. It is posted once per
 linked thread, not after every turn; a pull request that appears later gets one
 more comment. SonarQube items and **Break down** threads get no such comment, and
-deliveries are [commented on by Factory](./factory.md#when-a-delivery-needs-you)
+deliveries are [commented on by Factory](./factory.md#what-factory-will-publish)
 instead.
 
 When **Mark as in progress on start** is on for a Markdown source (the
@@ -471,8 +471,8 @@ card. For thirty seconds after your latest change, even once its toast has gone,
 undoes it when no text field has focus; rebind it as **Work: Undo last change** in Keybindings.
 
 Until you act, the item is held: it shows under **Active**, not **Ready**, and
-nothing delivers it again by itself, neither a
-[scheduled delivery](./factory.md#deliver-on-a-schedule) nor the project
+nothing delivers it again by itself, neither
+[automatic or scheduled start](./factory.md#deliver-automatically) nor the project
 assistant. This holds whether or not its thread is still open; settling or
 deleting the thread does not free the item. Any of these ends the hold:
 
