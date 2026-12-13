@@ -293,12 +293,14 @@ export const newWorkItemSearch = (location: {
 /**
  * A marker another feature adds to a row of the Work list. The route passes it in, so Work never
  * imports the feature. It is handed the row's thread badge as `fallback` and renders that when it
- * has nothing to say, so the two never stand side by side.
+ * has nothing to say, so the two never stand side by side. `group` is the header the row sits
+ * under, so the marker can leave out what the header says; a flat list and the board pass none.
  */
 export type WorkRowSignal = ComponentType<{
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: WorkItemSummary;
+  readonly group?: WorkListGroup | undefined;
   readonly fallback: ReactNode;
 }> & {
   /** What the same feature says of whose move each item is, for the list's group headers. */
@@ -1107,6 +1109,7 @@ function WorkProjectView({
   const renderRow = (
     { source, item, signal, markDone }: (typeof rowEntries)[number],
     place?: WorkQueuePlace,
+    group?: WorkListGroup,
   ) =>
     selectedProject === undefined ? null : (
       <WorkItemRow
@@ -1117,6 +1120,7 @@ function WorkProjectView({
         item={item}
         signal={signal}
         rowSignal={rowSignal}
+        group={group}
         showStatus={workRowShowsStatus({ view, grouped, item }, messages)}
         sourceCount={sources.length}
         ownedLabels={ownedLabels}
@@ -1211,12 +1215,12 @@ function WorkProjectView({
   ) => {
     const queuePlaces = rowSignal?.queuePlaces;
     if (group !== "queued" || queuePlaces === undefined) {
-      return entries.map((entry) => renderRow(entry));
+      return entries.map((entry) => renderRow(entry, undefined, group));
     }
     return queuePlaces(
       entries.map((entry) => ({ ...entry.item, entry })),
       openKeyOf,
-    ).map(({ item, place }) => renderRow(item.entry, place));
+    ).map(({ item, place }) => renderRow(item.entry, place, group));
   };
   const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
     <div
@@ -1929,12 +1933,14 @@ function WorkItemSignalMark({
   item,
   signal,
   rowSignal: RowSignal,
+  group,
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
   item: WorkItemSummary;
   signal: WorkItemSignal | null;
   rowSignal: WorkRowSignal | undefined;
+  group?: WorkListGroup | undefined;
 }) {
   const messages = useMessages();
   const threadBadge =
@@ -1956,6 +1962,7 @@ function WorkItemSignalMark({
       environmentId={environmentId}
       projectId={projectId}
       item={item}
+      group={group}
       fallback={threadBadge}
     />
   ) : (
@@ -1971,6 +1978,7 @@ const WorkItemRow = memo(function WorkItemRow({
   item,
   signal,
   rowSignal: RowSignal,
+  group,
   showStatus,
   sourceCount,
   ownedLabels,
@@ -1989,6 +1997,8 @@ const WorkItemRow = memo(function WorkItemRow({
   item: WorkItemSummary;
   signal: WorkItemSignal | null;
   rowSignal: WorkRowSignal | undefined;
+  /** The group header the row sits under; undefined in a flat list. */
+  group: WorkListGroup | undefined;
   /** Whether the row shows its status badge; see `workRowShowsStatus`. */
   showStatus: boolean;
   /** How many sources the project lists; the row names its own only when there are several. */
@@ -2049,6 +2059,7 @@ const WorkItemRow = memo(function WorkItemRow({
             item={item}
             signal={signal}
             rowSignal={RowSignal}
+            group={group}
           />
         </>
       }

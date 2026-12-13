@@ -67,6 +67,8 @@ const world = vi.hoisted(() => ({
   saveSource: vi.fn(),
   openProjectSettings: vi.fn(),
   passthrough: ({ children }: { children?: ReactNode }) => children ?? null,
+  /** Factory's active deliveries, as its fleet lists them. */
+  fleetRows: [] as Array<object>,
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -200,6 +202,20 @@ vi.mock("../../components/ui/alert", () => ({
   AlertAction: world.passthrough,
   AlertDescription: world.passthrough,
 }));
+// Factory's real row signal reads its fleet and its project's settings from these.
+vi.mock("../factory/hooks", () => ({
+  useFactoryFleet: () => ({
+    rows: world.fleetRows,
+    environments: [{ environmentId: "env-a", supported: true, deliveries: [] }],
+  }),
+}));
+vi.mock("../factory/state", () => ({
+  factoryEnvironment: { settings: () => ({ pipeline: { start: "automatic" } }) },
+}));
+vi.mock("../factory/FactoryMergePullRequest", () => ({
+  FactoryMergeButton: () => null,
+  useFactoryMerge: () => ({ offered: false }),
+}));
 vi.mock("./CreateWorkItemDialog", () => ({
   CreateWorkItemDialog: (props: object) =>
     createElement("aside", { ...props, "data-create": true }),
@@ -248,6 +264,8 @@ vi.mock("./state", () => ({
   },
 }));
 
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import { FactoryWorkRowSignal } from "../factory";
 import { useWorkCommentDrafts } from "./commentDraft";
 import {
   newWorkItemSearch,
@@ -380,6 +398,7 @@ beforeEach(() => {
   world.links = [];
   world.shells = [];
   world.writable = false;
+  world.fleetRows = [];
   world.features = new Set(["sources", "items.unknown-status"]);
   world.sourceKinds = new Set(["markdown", "github"]);
   world.sourcesWritable = false;
@@ -2849,5 +2868,107 @@ describe("a Work item just created", () => {
     await act(async () => buttonLabelled(view, "Dismiss")!.props.onClick());
     expect(alerts(view).join("")).not.toContain("A filter hides");
     expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
+  });
+});
+
+describe("a row under Factory's group headers", () => {
+  /** A fleet row as Factory lists it, with only what a Work row reads. */
+  const fleetRow = (
+    itemId: string,
+    delivery: { status: string; word: string; tone: string; yours: boolean; stage?: string },
+    needsYou?: string,
+  ) => ({
+    environmentId: envA,
+    itemRef: refOf(itemId),
+    presentation: { word: delivery.word, tone: delivery.tone, yours: delivery.yours },
+    deliveryStatus: delivery.status,
+    stage: delivery.stage,
+    needsYou,
+    pullRequestLine: undefined,
+    action: null,
+  });
+  const show = async (raw: Record<string, unknown>) => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ project: "env-a:project-a", ...raw }),
+          rowSignal: FactoryWorkRowSignal as never,
+        }),
+      );
+    });
+    views.push(view);
+    return view;
+  };
+  const deepText = (node: ReactTestInstance): string =>
+    node.children.map((child) => (typeof child === "string" ? child : deepText(child))).join(" ");
+  const rowOf = (view: ReactTestRenderer, key: string) =>
+    deepText(
+      view.root
+        .find(
+          (node) =>
+            node.props["data-work-item"] !== undefined &&
+            String(node.props["data-work-item"]).endsWith(`:${key}`),
+        )
+        .find((node) => node.type === "button" && "aria-current" in node.props),
+    );
+  const groupOf = (view: ReactTestRenderer, key: string) =>
+    groups(view).find((group) => group.rows.includes(key))?.name;
+  const occurrences = (text: string, part: string) => text.split(part).length - 1;
+
+  beforeEach(() => {
+    world.items = [
+      item("fd-queued", { labels: [FACTORY_AUTOPILOT_LABEL], title: "Cache plans" }),
+      item("fd-blocked", { title: "Fix login" }),
+      item("fd-running", { title: "Port sync" }),
+    ];
+    world.fleetRows = [
+      fleetRow(
+        "fd-blocked",
+        { status: "blocked", word: "Blocked", tone: "yours", yours: true },
+        "Tests fail on main.",
+      ),
+      fleetRow("fd-running", {
+        status: "running",
+        word: "Running",
+        tone: "working",
+        yours: false,
+        stage: "Author",
+      }),
+    ];
+  });
+
+  it("shows a queued row's place under Queued without a Queued badge, and the badge in a search", async () => {
+    const grouped = await show({ view: "all" });
+    expect(groupOf(grouped, "fd-queued")).toBe("Queued");
+    const text = rowOf(grouped, "fd-queued");
+    expect(text).toContain("Next");
+    expect(text).not.toContain("Queued");
+
+    const found = await show({ view: "all", q: "Cache" });
+    expect(groups(found)).toEqual([]);
+    expect(rowOf(found, "fd-queued")).toContain("Queued");
+  });
+
+  it("shows a blocked delivery's reason under Needs you without a Blocked badge", async () => {
+    const view = await show({ view: "all" });
+    expect(groupOf(view, "fd-blocked")).toBe("Needs you");
+    const text = rowOf(view, "fd-blocked");
+    expect(text).toContain("Tests fail on main.");
+    expect(text).not.toContain("Blocked");
+
+    const found = await show({ view: "all", q: "Fix" });
+    expect(rowOf(found, "fd-blocked")).toContain("Blocked");
+  });
+
+  it("names a running delivery's stage once under In progress", async () => {
+    const view = await show({ view: "all" });
+    expect(groupOf(view, "fd-running")).toBe("In progress");
+    const text = rowOf(view, "fd-running");
+    expect(occurrences(text, "Author")).toBe(1);
+    expect(text).not.toContain("Running");
+
+    const found = await show({ view: "all", q: "Port" });
+    expect(rowOf(found, "fd-running")).toContain("Running · Author");
   });
 });

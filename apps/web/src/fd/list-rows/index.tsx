@@ -58,8 +58,9 @@ export function FdListRow({
       <span className="mt-0.75 flex w-4 shrink-0 justify-center self-start text-muted-foreground">
         {glyph}
       </span>
-      {/* A narrow row gives the title its first line and moves signals and status to the second,
-          before the meta text. The title's zero basis keeps it from wrapping a line itself. */}
+      {/* A narrow row gives the title its first line, signals and status the second and the meta
+          its own last line, so no badge pushes its priority or place out. The title's zero basis
+          keeps it from wrapping a line itself. */}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
         {reference ? (
           <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
@@ -75,7 +76,7 @@ export function FdListRow({
           </span>
         ) : null}
         {meta || updatedAt ? (
-          <span className="flex min-w-0 basis-full items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground @max-[28rem]/fd-row:grow @max-[28rem]/fd-row:basis-0">
+          <span className="flex min-w-0 basis-full items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
             <span className="min-w-0 truncate">{meta}</span>
             {updatedAt ? <FdRelativeTime at={updatedAt} className="ml-auto" /> : null}
           </span>

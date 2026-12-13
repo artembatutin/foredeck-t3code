@@ -424,6 +424,49 @@ describe("factoryWorkRowStatus", () => {
     });
   });
 
+  it("leaves out what the group header the row sits under already says", () => {
+    const blocked = factoryFleet([
+      env(envA, [
+        delivery("blocked", "2026-10-26T07:00:00.000Z", {
+          status: "blocked",
+          needsYou: "Tests fail on main.",
+          stage: { name: "author", kind: "agent" },
+        }),
+        delivery("running", "2026-10-26T10:00:00.000Z", {
+          stage: { name: "author", kind: "agent" },
+        }),
+        delivery("starting", "2026-10-26T09:30:00.000Z"),
+        delivery("review", "2026-10-26T08:00:00.000Z", {
+          status: "pr_open",
+          proceeding: false,
+          stage: { name: "pr", kind: "pr" },
+        }),
+      ]),
+    ]);
+    const under = (
+      id: string,
+      group: "needs-you" | "in-progress" | "queued",
+      labels?: ReadonlyArray<string>,
+    ) =>
+      factoryWorkRowStatus(blocked, {
+        environmentId: envA,
+        ref: item(id),
+        group,
+        ...(labels === undefined ? {} : { queue: queue(labels) }),
+      });
+    expect(under("waiting", "queued", [FACTORY_AUTOPILOT_LABEL])).toBe("header");
+    expect(under("blocked", "needs-you")).toBe("header");
+    expect(under("running", "in-progress")).toEqual({ word: "Author", tone: "working" });
+    expect(under("starting", "in-progress")).toBe("header");
+    // A badge that says more than its header keeps it.
+    expect(under("review", "needs-you")).toEqual({ word: "PR open", tone: "yours" });
+    // A flat list has no header, so the badge says it all.
+    expect(factoryWorkRowStatus(blocked, { environmentId: envA, ref: item("blocked") })).toEqual({
+      word: "Blocked",
+      tone: "yours",
+    });
+  });
+
   it("says nothing of an item neither delivered nor queued", () => {
     expect(status("none")).toBeNull();
     expect(status("none", ["backend"])).toBeNull();
