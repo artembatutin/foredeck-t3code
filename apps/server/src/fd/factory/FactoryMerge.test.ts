@@ -423,7 +423,7 @@ describe("Factory follow-through of a single item's pull request", () => {
         );
 
         // One comment, from the step that stored the cancel, ending with its reference.
-        const reference = `Factory delivery ${deliveryId}, update 3.`;
+        const reference = `Factory delivery ${deliveryId}, update 2.`;
         assert.deepStrictEqual(
           world.commentCalls.slice(before).map(({ actor, input }) => [actor.id, input]),
           [
@@ -432,7 +432,7 @@ describe("Factory follow-through of a single item's pull request", () => {
               {
                 ref: world.itemRef,
                 body: `${closedText(fakePullRequest.url)} ${reference}`,
-                clientRequestId: `factory:${deliveryId}:cancelled:3`,
+                clientRequestId: `factory:${deliveryId}:cancelled:2`,
               },
             ],
           ],
@@ -467,7 +467,7 @@ describe("Factory follow-through of a single item's pull request", () => {
         assert.isUndefined(cancelled.pullRequest?.outcome);
         assert.deepStrictEqual(
           world.commentCalls.slice(before).map(({ input }) => input.body),
-          [`The delivery was cancelled. Factory delivery ${deliveryId}, update 3.`],
+          [`The delivery was cancelled. Factory delivery ${deliveryId}, update 2.`],
         );
 
         // A close reported afterwards finds it ended.
@@ -606,7 +606,7 @@ describe("Factory follow-through of a parent's pull request", () => {
           [
             [
               world.itemRef,
-              `${closedText(fakePullRequest.url)} Factory delivery ${parent.deliveryId}, update 4.`,
+              `${closedText(fakePullRequest.url)} Factory delivery ${parent.deliveryId}, update 3.`,
             ],
             ...parent.children.map(({ deliveryId, itemRef }) => [
               itemRef,

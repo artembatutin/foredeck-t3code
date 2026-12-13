@@ -69,6 +69,12 @@ const inStatus = (
   pullRequest: status === "pr_open" ? pullRequest : null,
 });
 
+/** A child delivery in `status`: a child's approval opens no pull request of its own. */
+const childIn = (status: FactoryDeliveryStatus): FactoryDeliveryState => ({
+  ...inStatus(status),
+  kind: "child",
+});
+
 const COMMENTED: ReadonlySet<FactoryDeliveryStatus> = new Set([
   "blocked",
   "waiting",
@@ -142,7 +148,7 @@ describe("transitionComment", () => {
   it("comments on entering blocked, waiting, approved, pr_open, cancelled or done from any other status, and on nothing else", () => {
     for (const from of FactoryDeliveryStatus.literals) {
       for (const to of FactoryDeliveryStatus.literals) {
-        const comment = transitionComment(inStatus(from), inStatus(to));
+        const comment = transitionComment(inStatus(from), childIn(to));
         if (from !== to && COMMENTED.has(to)) {
           expect(comment?.status, `${from} -> ${to}`).toBe(to);
         } else {
@@ -169,13 +175,13 @@ describe("transitionComment", () => {
       status: "waiting",
       body: "Factory is waiting for your decision on this item in Foredeck.",
     });
-    expect(transitionComment(inStatus("running"), inStatus("approved"))).toEqual({
+    expect(transitionComment(inStatus("running"), childIn("approved"))).toEqual({
       status: "approved",
-      body: `Factory approved commit aaaaaaa for this item after verify and review, and is opening its pull request.`,
+      body: "Factory approved commit aaaaaaa for this item after verify and review.",
     });
     expect(transitionComment(inStatus("approved"), inStatus("pr_open"))).toEqual({
       status: "pr_open",
-      body: "Factory opened pull request #7 https://github.com/acme/alpha/pull/7 for this item.",
+      body: "Factory approved commit aaaaaaa for this item after verify and review and opened pull request #7 https://github.com/acme/alpha/pull/7.",
     });
     expect(transitionComment(inStatus("pr_open"), { ...inStatus("done"), pullRequest })).toEqual({
       status: "done",
@@ -187,15 +193,48 @@ describe("transitionComment", () => {
     );
   });
 
-  it("says a refresh round brought its base in and verified the merge commit again", () => {
+  it("posts one comment when a single delivery is approved and opens its pull request", () => {
+    const approved = inStatus("approved");
+    expect(transitionComment(inStatus("running"), approved)).toBeUndefined();
+    expect(transitionComment(approved, inStatus("pr_open"))).toEqual({
+      status: "pr_open",
+      body: "Factory approved commit aaaaaaa for this item after verify and review and opened pull request #7 https://github.com/acme/alpha/pull/7.",
+    });
+    // A parent opens its own pull request too.
+    const parent = { ...approved, kind: "parent" } as const;
+    expect(transitionComment(inStatus("running"), parent)).toBeUndefined();
+  });
+
+  it("posts one comment for a follow-through or refresh round that updates the pull request", () => {
+    const followThrough = { ...inStatus("approved"), pullRequest };
+    expect(
+      transitionComment({ ...inStatus("running"), pullRequest }, followThrough),
+    ).toBeUndefined();
     const refreshing = {
       ...inStatus("running"),
+      pullRequest,
       refresh: { base: "d".repeat(40), branch: "main" },
     };
-    expect(transitionComment(refreshing, { ...inStatus("approved"), pullRequest })).toEqual({
-      status: "approved",
-      body: "Factory brought in main's latest changes and verified commit aaaaaaa again, and is updating the pull request.",
+    expect(transitionComment(refreshing, followThrough)).toBeUndefined();
+    expect(transitionComment(followThrough, inStatus("pr_open"))).toEqual({
+      status: "pr_open",
+      body: "Factory approved commit aaaaaaa for this item after verify and review and updated pull request #7 https://github.com/acme/alpha/pull/7.",
     });
+  });
+
+  it("posts the blocked comment, and no approval, when the pull request cannot be opened", () => {
+    const approved = inStatus("approved");
+    expect(transitionComment(inStatus("running"), approved)).toBeUndefined();
+    const failed = inStatus("blocked", {
+      reason: "effect_failed",
+      effect: { id: 7, type: "open_pr" },
+      detail: "Factory could not open the pull request (FactoryPullRequestError).",
+    });
+    const comment = transitionComment(approved, failed);
+    expect(comment?.status).toBe("blocked");
+    expect(comment?.body).toMatch(
+      /^Factory is blocked on this item and needs you\. Factory could not open the pull request/,
+    );
   });
 
   it("names no AI agent, model or provider and carries no attribution in any rendered text", () => {
@@ -204,11 +243,12 @@ describe("transitionComment", () => {
         (block) => transitionComment(inStatus("running"), inStatus("blocked", block))?.body,
       ),
       ...(["waiting", "approved", "pr_open", "done"] as const).map(
-        (status) => transitionComment(inStatus("running"), inStatus(status))?.body,
+        (status) => transitionComment(inStatus("running"), childIn(status))?.body,
       ),
       // What a delivery stored without a receipt or pull request would render.
-      transitionComment(inStatus("running"), { ...inStatus("approved"), receipts: [] })?.body,
+      transitionComment(inStatus("running"), { ...childIn("approved"), receipts: [] })?.body,
       transitionComment(inStatus("approved"), { ...inStatus("pr_open"), pullRequest: null })?.body,
+      transitionComment(inStatus("approved"), { ...inStatus("pr_open"), receipts: [] })?.body,
     ];
     for (const body of rendered) {
       expect(body).toBeDefined();
@@ -262,7 +302,10 @@ describe("transitionComment", () => {
     const repository = { ...pullRequest, url: "https://github.com/acme/claude-tools/pull/7" };
     expect(
       transitionComment(inStatus("approved"), { ...inStatus("pr_open"), pullRequest: repository }),
-    ).toEqual({ status: "pr_open", body: "Factory opened pull request #7 for this item." });
+    ).toEqual({
+      status: "pr_open",
+      body: "Factory approved commit aaaaaaa for this item after verify and review and opened pull request #7.",
+    });
     expect(
       transitionComment(inStatus("pr_open"), { ...inStatus("done"), pullRequest: repository }),
     ).toEqual({

@@ -140,7 +140,7 @@ describe("Factory's boot sweep of open pull requests", () => {
           assert.strictEqual(cancelled.status, "cancelled");
           assert.deepStrictEqual(
             world.commentCalls.slice(comments).map(({ input }) => input.body),
-            [`${closedComment(fakePullRequest.url)} Factory delivery ${deliveryId}, update 3.`],
+            [`${closedComment(fakePullRequest.url)} Factory delivery ${deliveryId}, update 2.`],
           );
           const item = yield* itemOf(world.itemRef);
           assert.strictEqual(item.status, "todo");

@@ -523,15 +523,13 @@ describe("a child delivery", () => {
     expect(step.effects).toEqual([{ id: 13, type: "run_command", stage: "verify" }]);
   });
 
-  it("announces its approval without promising a pull request of its own", () => {
+  it("announces a child's approval, and leaves a single item's to its pull request comment", () => {
     const recording = fold(queuedChild("child"), ...throughRecord);
     expect(transitionComment(recording, fold(recording, approvedAtRecord))).toEqual({
       status: "approved",
       body: `Factory approved commit ${head.slice(0, 7)} for this item after verify and review.`,
     });
     const single = fold(queuedChild("single"), ...throughRecord);
-    expect(transitionComment(single, fold(single, approvedAtRecord))?.body).toBe(
-      `Factory approved commit ${head.slice(0, 7)} for this item after verify and review, and is opening its pull request.`,
-    );
+    expect(transitionComment(single, fold(single, approvedAtRecord))).toBeUndefined();
   });
 });

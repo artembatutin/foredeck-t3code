@@ -301,8 +301,7 @@ describe("Factory follow-through: a round after its run", () => {
             ["pr", "passed"],
           ]);
           assert.deepStrictEqual(commentsSince(world, comments), [
-            `Factory approved commit ${approved.slice(0, 7)} for this item after verify and review, and is updating its pull request. Factory delivery ${deliveryId}, update 3.`,
-            `Factory updated pull request #7 ${fakePullRequest.url} for this item. Factory delivery ${deliveryId}, update 4.`,
+            `Factory approved commit ${approved.slice(0, 7)} for this item after verify and review and updated pull request #7 ${fakePullRequest.url}. Factory delivery ${deliveryId}, update 2.`,
           ]);
         }),
       {
@@ -931,7 +930,7 @@ describe("Factory follow-through: what a wake reports", () => {
           assert.isAbove(blocked.followThrough?.heldUntil ?? 0, state.followThrough?.armedAt ?? 0);
           assert.isUndefined((yield* linkOf(author, fakePullRequest.number)).watch);
           assert.deepStrictEqual(commentsSince(world, comments), [
-            `Factory is blocked on this item and needs you. The pull request's watch ended, so Factory no longer follows its feedback. Resume or cancel the delivery in Foredeck. Factory delivery ${deliveryId}, update 3.`,
+            `Factory is blocked on this item and needs you. The pull request's watch ended, so Factory no longer follows its feedback. Resume or cancel the delivery in Foredeck. Factory delivery ${deliveryId}, update 2.`,
           ]);
           yield* world.endRun(notice, "completed");
           assert.deepStrictEqual(yield* stateOf(deliveryId), blocked);
@@ -1052,7 +1051,7 @@ describe("Factory follow-through: a pull request whose watch could not start", (
           assert.strictEqual(world.pullRequestCalls.length, 1);
           if (change === "closed") {
             assert.deepStrictEqual(commentsSince(world, comments), [
-              `${closedComment(fakePullRequest.url)} Factory delivery ${deliveryId}, update 3.`,
+              `${closedComment(fakePullRequest.url)} Factory delivery ${deliveryId}, update 2.`,
             ]);
             // Ended: no resume can publish it again.
             const refused = yield* Effect.flatMap(service, (factory) =>
