@@ -2,6 +2,9 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import type { WorkSearch } from "./WorkRouteView";
 
+/** How long typing pauses before Work searches what was typed. */
+export const WORK_SEARCH_DEBOUNCE_MS = 250;
+
 /** A route change replaces the draft; an acknowledgement of our own search keeps newer typing. */
 export function useWorkSearchInput(
   search: WorkSearch,
@@ -34,7 +37,7 @@ export function useWorkSearchInput(
     const timer = window.setTimeout(() => {
       setDraft((current) => ({ ...current, submitted: next }));
       commitLatest(next || undefined);
-    }, 250);
+    }, WORK_SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [draft, scope, value]);
 
