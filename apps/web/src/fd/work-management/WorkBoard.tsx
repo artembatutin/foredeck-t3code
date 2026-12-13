@@ -28,7 +28,6 @@ import {
   type WorkBoardPendingMove,
   workColumnStatus,
   workItemKeyLabel,
-  workItemPriority,
   workItemStatus,
   workMoveWantsComment,
   type WorkStatusMark as WorkStatusMarkKind,
@@ -37,6 +36,7 @@ import {
   workStatusUndo,
   type WorkUndo,
   workUndoMessage,
+  type WorkRowMetaPart,
   workWriteOutcome,
   type WorkWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -49,7 +49,7 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowRightLeftIcon, ChevronRightIcon, GripVerticalIcon } from "lucide-react";
+import { ArrowRightLeftIcon, ChevronRightIcon } from "lucide-react";
 import {
   type KeyboardEvent,
   type KeyboardEventHandler,
@@ -79,11 +79,10 @@ import { cn, randomUUID } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
-import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkPriorityMark, WorkStatusMark } from "./shared";
+import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusMark } from "./shared";
 import { workCommands, workEnvironment } from "./state";
 import { withStatusVersionCounts } from "./versionCounts";
 import { useWorkToasts } from "./useWorkToasts";
-import { workPriorityLabel } from "./WorkItemFields";
 import {
   WorkMoveMenuItems,
   type WorkMoveRows,
@@ -92,6 +91,7 @@ import {
   workMoveTargets,
 } from "./WorkMoveMenu";
 import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
+import { WorkRowMeta } from "./WorkRowMeta";
 import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
 
 export interface WorkBoardEntry {
@@ -100,6 +100,7 @@ export interface WorkBoardEntry {
 }
 
 const NO_COLUMNS: ReadonlySet<string> = new Set();
+const NO_META: ReadonlyArray<WorkRowMetaPart> = [];
 
 /** How many statuses a refused move offers to go to instead. */
 const REACHABLE_OFFERED = 4;
@@ -205,7 +206,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   counts,
   isSelected,
   onSelect,
-  placeOf,
+  metaOf,
   renderSignal,
   onStale,
   toastAnchor,
@@ -240,8 +241,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   };
   isSelected: (item: WorkItemSummary) => boolean;
   onSelect: (item: WorkItemSummary) => void;
-  /** The place or blockers the item's list row names, as `waits on fd-x`. */
-  placeOf?: (entry: Entry) => string | undefined;
+  /** The item's list row meta: its place or blockers, priority, then labels. */
+  metaOf?: (entry: Entry) => ReadonlyArray<WorkRowMetaPart>;
   /** The waiting mark the item's list row shows. */
   renderSignal: (entry: Entry) => ReactNode;
   /** The item's source's own priorities, which place a name Work does not know. */
@@ -305,7 +306,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   useEffect(() => () => scrolling.current?.end(), []);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: columnCoordinates }),
+    // Enter opens the focused card, so only Space picks it up.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: columnCoordinates,
+      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
+    }),
   );
 
   const layout = workBoardLayout(columns, entries, (entry) => entry.item, pending);
@@ -884,7 +889,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       onDragEnd={onDragEnd}
       accessibility={{
         screenReaderInstructions: {
-          draggable: gt`To move a card, press Space or Enter. Use the left and right arrow keys to choose a column, then press Space or Enter to drop it there, or Escape to cancel.`,
+          draggable: gt`To move a card, press Space. Use the left and right arrow keys to choose a column, then press Space or Enter to drop it there, or Escape to cancel.`,
         },
         announcements: {
           onDragStart: ({ active }) => gt`Picked up ${{ key: labelOf(active.id) }}.`,
@@ -980,10 +985,9 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                               : undefined
                           }
                           movable={canMove && entry.item.invalid === null}
-                          compact={compact}
                           dragging={dragging === keyOf(entry)}
                           selected={isSelected(entry.item)}
-                          place={placeOf?.(entry)}
+                          meta={metaOf?.(entry) ?? NO_META}
                           signal={renderSignal(entry)}
                           priorityScheme={prioritySchemeOf?.(entry.item) ?? null}
                           move={workMoveTargets(
@@ -1019,10 +1023,10 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
           <WorkBoardCardFace
             environmentId={environmentId}
             item={draggedEntry.item}
-            place={placeOf?.(draggedEntry)}
+            meta={metaOf?.(draggedEntry) ?? NO_META}
             signal={renderSignal(draggedEntry)}
             priorityScheme={prioritySchemeOf?.(draggedEntry.item) ?? null}
-            controls
+            controls={false}
           />
         )}
       </DragOverlay>
@@ -1185,7 +1189,7 @@ function WorkBoardCardFace({
   environmentId,
   item,
   status,
-  place,
+  meta,
   signal,
   controls,
   priorityScheme,
@@ -1195,56 +1199,33 @@ function WorkBoardCardFace({
   priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
   /** The card's own status, where the column it sits in names another. */
   status?: { readonly name: string; readonly mark: WorkStatusMarkKind } | undefined;
-  place?: string | undefined;
+  meta: ReadonlyArray<WorkRowMetaPart>;
   signal: ReactNode;
   /**
-   * Leaves room on the key's line for Move to and the drag handle; `hover` only while a fine
-   * pointer hovers or the card has focus, so a narrow card keeps its key whole otherwise.
+   * Leaves room on the key's line for Move to while it shows: as a fine pointer hovers or the
+   * card has focus, so the key stays whole otherwise.
    */
-  controls: boolean | "hover";
+  controls: boolean;
 }) {
-  const messages = useMessages();
   return (
     <span className="flex min-w-0 flex-col gap-1 rounded-md border bg-card px-3 py-2 text-left shadow-xs/5">
       <span
         className={cn(
           "truncate font-mono text-xs tabular-nums text-muted-foreground",
-          controls === true && "pe-14",
-          controls === "hover" &&
-            "pointer-coarse:pe-14 group-focus-within/card:pe-14 group-hover/card:pe-14",
+          controls && "pointer-coarse:pe-7 group-focus-within/card:pe-7 group-hover/card:pe-7",
         )}
       >
         {workItemKeyLabel(item)}
       </span>
       <span className="line-clamp-3 text-sm">{item.title}</span>
       <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
-        {place === undefined ? null : (
-          <span className="min-w-0 truncate" data-card-place>
-            {place}
-          </span>
-        )}
         {status === undefined ? null : (
           <span className="flex min-w-0 items-center gap-1" data-card-status>
             <WorkStatusMark mark={status.mark} className="size-3" />
             <span className="truncate">{status.name}</span>
           </span>
         )}
-        {item.priority !== null ? (
-          <span className="flex shrink-0 items-center gap-1">
-            <WorkPriorityMark
-              priority={workItemPriority(item)}
-              scheme={priorityScheme}
-              className="size-3"
-            />
-            {workPriorityLabel(workItemPriority(item), messages)}
-          </span>
-        ) : null}
-        {item.assignee === null ? null : (
-          <span className="min-w-0 truncate">{item.assignee.label}</span>
-        )}
-        {item.fixVersions === undefined || item.fixVersions.length === 0 ? null : (
-          <span className="min-w-0 truncate">{item.fixVersions.join(", ")}</span>
-        )}
+        <WorkRowMeta parts={meta} priorityScheme={priorityScheme} className="flex-1" />
         <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
         {signal}
       </span>
@@ -1257,9 +1238,8 @@ function WorkBoardCard({
   id,
   item,
   status,
-  place,
+  meta,
   movable,
-  compact,
   dragging,
   selected,
   signal,
@@ -1274,9 +1254,8 @@ function WorkBoardCard({
   id: string;
   item: WorkItemSummary;
   status: { readonly name: string; readonly mark: WorkStatusMarkKind } | undefined;
-  place?: string | undefined;
+  meta: ReadonlyArray<WorkRowMetaPart>;
   movable: boolean;
-  compact: boolean;
   dragging: boolean;
   selected: boolean;
   signal: ReactNode;
@@ -1313,6 +1292,9 @@ function WorkBoardCard({
       <button
         type="button"
         data-board-card
+        {...(movable ? attributes : {})}
+        ref={setActivatorNodeRef}
+        onKeyDown={movable ? (listeners?.onKeyDown as KeyboardEventHandler | undefined) : undefined}
         aria-current={selected ? "true" : undefined}
         onClick={onSelect}
         className={cn(
@@ -1324,19 +1306,19 @@ function WorkBoardCard({
           environmentId={environmentId}
           item={item}
           status={status}
-          place={place}
+          meta={meta}
           signal={signal}
           priorityScheme={priorityScheme}
-          controls={movable && (compact ? "hover" : true)}
+          controls={movable}
         />
       </button>
       {movable ? (
         <div
+          data-card-actions
           className={cn(
             "absolute end-1.5 top-1.5 flex items-center",
-            compact &&
-              // Kept shown while Move to is open: its menu takes focus out of the card.
-              "pointer-fine:opacity-0 pointer-fine:group-focus-within/card:opacity-100 pointer-fine:group-hover/card:opacity-100 pointer-fine:has-[[data-popup-open]]:opacity-100",
+            // Kept shown while Move to is open: its menu takes focus out of the card.
+            "pointer-fine:opacity-0 pointer-fine:group-focus-within/card:opacity-100 pointer-fine:group-hover/card:opacity-100 pointer-fine:has-[[data-popup-open]]:opacity-100",
           )}
         >
           <Menu
@@ -1369,16 +1351,6 @@ function WorkBoardCard({
               />
             </MenuPopup>
           </Menu>
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            {...attributes}
-            onKeyDown={listeners?.onKeyDown as KeyboardEventHandler | undefined}
-            aria-label={gt`Drag ${{ key: item.key }}`}
-            className="flex size-6 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <GripVerticalIcon aria-hidden className="size-3.5" />
-          </button>
         </div>
       ) : null}
     </div>

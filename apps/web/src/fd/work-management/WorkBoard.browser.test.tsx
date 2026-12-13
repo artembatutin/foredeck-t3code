@@ -193,6 +193,39 @@ describe("the Work board", () => {
     expect(setStatus.mock.calls[0]![0].input).toMatchObject({ status: "in_progress" });
   });
 
+  it("starts a drag from the card's body, with no drag handle on it", async () => {
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1")]);
+    const held = screen.container.querySelector<HTMLElement>("[data-work-item$=':fd-1']")!;
+    expect(held.querySelector("[aria-label^='Drag']")).toBeNull();
+    const title = [...held.querySelectorAll("span")].find(
+      (span) => span.textContent === "Title of fd-1",
+    )!;
+    const at = title.getBoundingClientRect();
+    title.dispatchEvent(pointer("pointerdown", at.left + 4, at.top + 4));
+    title.dispatchEvent(pointer("pointermove", at.left + 30, at.top + 4));
+    await vi.waitFor(() => expect(held.className).toContain("opacity-40"));
+    title.dispatchEvent(pointer("pointerup", at.left + 30, at.top + 4));
+  });
+
+  it("shows Move to only while the card is hovered or has focus", async () => {
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1"), card("fd-2")]);
+    const held = screen.container.querySelector<HTMLElement>("[data-work-item$=':fd-1']")!;
+    const moveTo = held.querySelector<HTMLElement>("[aria-label='Move fd-1 to']")!;
+    const actions = moveTo.parentElement!;
+    expect(moveTo.isConnected).toBe(true);
+    expect(getComputedStyle(actions).opacity).toBe("0");
+
+    await userEvent.hover(held, { force: true });
+    expect(getComputedStyle(actions).opacity).toBe("1");
+    await userEvent.unhover(held, { force: true });
+    expect(getComputedStyle(actions).opacity).toBe("0");
+
+    held.querySelector<HTMLElement>("[data-board-card]")!.focus();
+    expect(getComputedStyle(actions).opacity).toBe("1");
+  });
+
   it("keeps its columns wide with no item open", async () => {
     using _styles = appStyles();
     await using screen = await renderBoard([card("fd-1")], { width: 420 });
@@ -445,13 +478,16 @@ describe("arrow keys on the board", () => {
     expect(closed).not.toHaveBeenCalled();
   });
 
-  it("leaves arrows on a card's drag handle to the keyboard drag", async () => {
+  it("picks up the focused card with Space and leaves arrows to the keyboard drag", async () => {
     await using screen = await renderWalk([card("fd-1"), card("fd-2")]);
-    const handle = screen.container.querySelector<HTMLElement>(
-      "[data-work-item$=':fd-1'] [aria-label='Drag fd-1']",
-    )!;
-    handle.focus();
+    const held = cardButton(screen.container, "fd-1");
+    held.focus();
+    await userEvent.keyboard(" ");
+    await vi.waitFor(() =>
+      expect(held.closest("[data-work-item]")!.className).toContain("opacity-40"),
+    );
     await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(handle);
+    expect(document.activeElement).toBe(held);
+    await userEvent.keyboard("{Escape}");
   });
 });

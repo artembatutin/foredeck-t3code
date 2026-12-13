@@ -23599,7 +23599,7 @@
     ["kind"],
     "."
   ],
-  "4e322400ee8a30d2": "Um eine Karte zu verschieben, drücke Leertaste oder Eingabe. Wähle mit den Pfeiltasten links und rechts eine Spalte und drücke dann Leertaste oder Eingabe, um sie dort abzulegen, oder Escape zum Abbrechen.",
+  "e2eadb3350d2b193": "Um eine Karte zu verschieben, drücke Leertaste. Wähle mit den Pfeiltasten links und rechts eine Spalte und drücke dann Leertaste oder Eingabe, um sie dort abzulegen, oder Escape zum Abbrechen.",
   "ceea98a554dee7cf": [["key"], " aufgenommen."],
   "6ea07e0835c7506f": [["key"], " ist über ", ["status"], "."],
   "e35e6deabdb6b9c6": [["key"], " wurde zurückgelegt."],
@@ -23611,7 +23611,6 @@
   "13dc953c1d4e5acd": "Warum es verschoben wird",
   "75f57882b4a2d09e": ["Nach ", ["status"], " verschieben"],
   "7edf8eedc40ef361": [["key"], " verschieben nach"],
-  "c7267ce97d79852e": [["key"], " ziehen"],
   "7d24cbf09561f075": "Übergang wählen",
   "2e4d6b4a9143d2da": "Verschieben",
   "f04888aec7922205": "Unbekannt",

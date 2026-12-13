@@ -23626,7 +23626,7 @@
     ["kind"],
     "."
   ],
-  "4e322400ee8a30d2": "Pour déplacer une carte, appuyez sur Espace ou Entrée. Choisissez une colonne avec les flèches gauche et droite, puis appuyez sur Espace ou Entrée pour l'y déposer, ou sur Échap pour annuler.",
+  "e2eadb3350d2b193": "Pour déplacer une carte, appuyez sur Espace. Choisissez une colonne avec les flèches gauche et droite, puis appuyez sur Espace ou Entrée pour l'y déposer, ou sur Échap pour annuler.",
   "ceea98a554dee7cf": [["key"], " saisi."],
   "6ea07e0835c7506f": [["key"], " est au-dessus de ", ["status"], "."],
   "e35e6deabdb6b9c6": [["key"], " a été remis à sa place."],
@@ -23638,7 +23638,6 @@
   "13dc953c1d4e5acd": "Pourquoi il est déplacé",
   "75f57882b4a2d09e": ["Déplacer vers ", ["status"]],
   "7edf8eedc40ef361": ["Déplacer ", ["key"], " vers"],
-  "c7267ce97d79852e": ["Faire glisser ", ["key"]],
   "7d24cbf09561f075": "Choisir une transition",
   "2e4d6b4a9143d2da": "Déplacer",
   "f04888aec7922205": "Inconnu",

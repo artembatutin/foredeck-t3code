@@ -1,7 +1,12 @@
 import { cloneElement, type ReactElement, type ReactNode, type RefObject } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { type WorkBoardColumn, workBoardColumns } from "@t3tools/client-runtime/fd/work-management";
+import {
+  type WorkBoardColumn,
+  workBoardColumns,
+  type WorkRowMetaPart,
+  workRowMeta,
+} from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId } from "@t3tools/contracts";
 import {
   WorkError,
@@ -182,6 +187,7 @@ vi.mock("./WorkItemFields", () => {
 
 import { useWorkCommentDrafts } from "./commentDraft";
 import { WorkBoard, type WorkBoardEntry, workBoardKeyStep } from "./WorkBoard";
+import { WorkRowMeta } from "./WorkRowMeta";
 
 const environmentId = EnvironmentId.make("env-a");
 const jira = WorkSourceId.make("11111111-1111-4111-8111-111111111111");
@@ -323,7 +329,7 @@ const board = (
   canMove: boolean,
   entries: ReadonlyArray<WorkBoardEntry>,
   revealCard?: string,
-  placeOf?: (entry: WorkBoardEntry) => string | undefined,
+  metaOf?: (entry: WorkBoardEntry) => ReadonlyArray<WorkRowMetaPart>,
 ) => (
   <WorkBoard
     environmentId={environmentId}
@@ -339,7 +345,7 @@ const board = (
     onStale={() => undefined}
     toastAnchor={panelAnchor as unknown as RefObject<HTMLElement | null>}
     {...(revealCard === undefined ? {} : { revealCard })}
-    {...(placeOf === undefined ? {} : { placeOf })}
+    {...(metaOf === undefined ? {} : { metaOf })}
   />
 );
 const render = async (
@@ -421,7 +427,16 @@ afterEach(async () => {
 describe("a card", () => {
   it("shows the item's fix versions", async () => {
     const versioned = { ...jiraCard, item: { ...jiraCard.item, fixVersions: ["1.4", "1.5"] } };
-    const view = await render(true, [versioned, taskCard]);
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        board(true, [versioned, taskCard], undefined, ({ source, item }) =>
+          workRowMeta({ item, sourceLabel: source.label, sourceCount: 1, ownedLabels: [] }),
+        ),
+        { createNodeMock: nodeMock },
+      );
+    });
+    views.push(view);
     const card = view.root.find((node) => node.props["data-work-item"] === refKey(versioned));
     expect(textOf(card)).toContain("1.4, 1.5");
   });
@@ -453,7 +468,9 @@ describe("a card another item holds", () => {
     let view!: ReactTestRenderer;
     await act(async () => {
       view = create(
-        board(true, [taskCard, entry], undefined, (shown) => (shown === entry ? place : undefined)),
+        board(true, [taskCard, entry], undefined, (shown) =>
+          shown === entry ? [{ kind: "place", text: place }] : [],
+        ),
         { createNodeMock: nodeMock },
       );
     });
@@ -473,6 +490,75 @@ describe("a card another item holds", () => {
     expect(text.split("after fd-first")).toHaveLength(2);
     expect(text).not.toContain("waits on");
     expect(text).not.toContain("Blocked");
+  });
+});
+
+describe("a card's meta line", () => {
+  const labelled: WorkBoardEntry = {
+    source: source(tasks, "markdown"),
+    item: item(tasks, "fd-held", {
+      blocked: true,
+      blockedBy: [WorkItemId.make("fd-first")],
+      priority: "high",
+      labels: ["board", "ui"],
+    }),
+  };
+  const parts = workRowMeta({
+    item: labelled.item,
+    sourceLabel: labelled.source.label,
+    sourceCount: 1,
+    ownedLabels: [],
+    place: "waits on fd-first",
+  });
+
+  it("is the list row's meta for the same item: place, priority, then labels", async () => {
+    let view!: ReactTestRenderer;
+    let row!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        board(true, [labelled], undefined, (shown) => (shown === labelled ? parts : [])),
+        { createNodeMock: nodeMock },
+      );
+      row = create(<WorkRowMeta parts={parts} priorityScheme={null} />);
+    });
+    views.push(view, row);
+    const card = view.root.find((node) => node.props["data-work-item"] === refKey(labelled));
+    const meta = card.find((node) => node.props["data-row-meta"] === true);
+    expect(textOf(meta)).toBe(textOf(row.root.find((node) => node.props["data-row-meta"])));
+    expect(textOf(meta)).toBe("waits on fd-first·High· board, ui");
+  });
+});
+
+describe("a card's actions", () => {
+  const actionsOf = (view: ReactTestRenderer, entry: WorkBoardEntry) => {
+    const card = view.root.find((node) => node.props["data-work-item"] === refKey(entry));
+    const moveTo = card.find(
+      (node) => node.type === "button" && node.props["aria-label"] === `Move ${entry.item.key} to`,
+    );
+    let parent = moveTo.parent;
+    while (parent !== null && parent.props["data-card-actions"] !== true) parent = parent.parent;
+    return { card, moveTo, actions: parent! };
+  };
+
+  it("keeps Move to in the card, shown only while it is hovered or has focus", async () => {
+    const view = await render();
+    const { actions } = actionsOf(view, taskCard);
+    const classes = String(actions.props.className).split(" ");
+    expect(classes).toContain("pointer-fine:opacity-0");
+    expect(classes).toContain("pointer-fine:group-hover/card:opacity-100");
+    expect(classes).toContain("pointer-fine:group-focus-within/card:opacity-100");
+  });
+
+  it("has no drag handle: the card itself is what is dragged", async () => {
+    const view = await render();
+    const { card } = actionsOf(view, taskCard);
+    expect(
+      card.findAll(
+        (node) => node.type === "button" && String(node.props["aria-label"]).startsWith("Drag"),
+      ),
+    ).toHaveLength(0);
+    const face = card.find((node) => node.type === "button" && node.props["data-board-card"]);
+    expect(face.props["data-drag-disabled"]).toBe(false);
   });
 });
 

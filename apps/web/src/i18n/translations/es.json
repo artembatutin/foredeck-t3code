@@ -23516,7 +23516,7 @@
     ["kind"],
     "."
   ],
-  "4e322400ee8a30d2": "Para mover una tarjeta, pulsa Espacio o Intro. Usa las flechas izquierda y derecha para elegir una columna y pulsa Espacio o Intro para soltarla allí, o Escape para cancelar.",
+  "e2eadb3350d2b193": "Para mover una tarjeta, pulsa Espacio. Usa las flechas izquierda y derecha para elegir una columna y pulsa Espacio o Intro para soltarla allí, o Escape para cancelar.",
   "ceea98a554dee7cf": ["Has cogido ", ["key"], "."],
   "6ea07e0835c7506f": [["key"], " está sobre ", ["status"], "."],
   "e35e6deabdb6b9c6": [["key"], " volvió a su sitio."],
@@ -23528,7 +23528,6 @@
   "13dc953c1d4e5acd": "Por qué se mueve",
   "75f57882b4a2d09e": ["Mover a ", ["status"]],
   "7edf8eedc40ef361": ["Mover ", ["key"], " a"],
-  "c7267ce97d79852e": ["Arrastrar ", ["key"]],
   "7d24cbf09561f075": "Elige una transición",
   "2e4d6b4a9143d2da": "Mover",
   "f04888aec7922205": "Desconocido",

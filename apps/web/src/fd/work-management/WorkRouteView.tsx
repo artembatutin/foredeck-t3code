@@ -2,7 +2,6 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   compareWorkItems,
-  type WorkShownPriority,
   holdWorkOrder,
   itemInView,
   linksByItem,
@@ -53,7 +52,6 @@ import {
   type WorkPagedSource,
   type WorkQueuePlace,
   type WorkRowActionHint,
-  type WorkRowMetaPart,
   type WorkRunState,
   type WorkSort,
   type WorkView,
@@ -144,13 +142,7 @@ import { FdListRow } from "../list-rows";
 import { FdListGhost } from "../states";
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 import { workCreatedCard, workFiltersHide } from "./createdWorkItem";
-import {
-  WorkPriorityMark,
-  WorkRepairNotice,
-  WorkSourceGlyph,
-  WorkStatusBadge,
-  workCommandError,
-} from "./shared";
+import { WorkRepairNotice, WorkSourceGlyph, WorkStatusBadge, workCommandError } from "./shared";
 import {
   useReadableWorkEnvironments,
   useWorkSupport,
@@ -158,8 +150,8 @@ import {
   workCommands,
   workEnvironment,
 } from "./state";
-import { workPriorityLabel } from "./WorkItemFields";
 import { WorkListGroupSection } from "./WorkListGroupSection";
+import { WorkRowMeta } from "./WorkRowMeta";
 import {
   type WorkAssigneeFilter,
   type WorkFilterMenuView,
@@ -1190,7 +1182,7 @@ function WorkProjectView({
     place === undefined
       ? workWaitsOnLabel(item, openKeyOf, messages)
       : workQueuePlaceLabel(place, messages);
-  const boardPlaces = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => {
+  const boardMeta = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => {
     const queuePlaces = rowSignal?.queuePlaces;
     const queued =
       queuePlaces === undefined
@@ -1204,8 +1196,19 @@ function WorkProjectView({
             openKeyOf,
           );
     const places = new Map(queued.map(({ item, place }) => [workItemRefString(item.ref), place]));
-    return ({ item }: (typeof rowEntries)[number]) =>
-      rowPlace(item, places.get(workItemRefString(item.ref)));
+    // A card's meta is its list row's, but for the line a row's action slot leads it with.
+    return ({ source, item }: (typeof rowEntries)[number]) =>
+      workRowMeta(
+        {
+          item,
+          sourceLabel: source.label,
+          sourceCount: sources.length,
+          ownedLabels,
+          place: rowPlace(item, places.get(workItemRefString(item.ref))),
+          mention: workSearchMention(item, term),
+        },
+        messages,
+      );
   };
   const renderGroupRows = (
     group: WorkListGroup,
@@ -1298,7 +1301,7 @@ function WorkProjectView({
         counts={{ openMore: hasMore, closedLoaded, closedMore }}
         isSelected={isSelected}
         onSelect={selectItem}
-        placeOf={boardPlaces(hintOf)}
+        metaOf={boardMeta(hintOf)}
         prioritySchemeOf={prioritySchemeOf}
         renderSignal={(entry) => (
           <WorkItemSignalMark
@@ -1863,67 +1866,6 @@ const EMPTY_BREAKDOWN_PROPOSALS = Atom.make(
 function ListSkeleton() {
   const gt = useGT();
   return <FdListGhost label={gt`Loading work items…`} />;
-}
-
-/** The item's own priority, as quiet meta text: a property of the item, not something waiting on you. */
-function WorkRowPriority({
-  priority,
-  scheme,
-  separator,
-}: {
-  priority: WorkShownPriority;
-  scheme: ReadonlyArray<WorkPriorityOption> | null;
-  separator: string;
-}) {
-  const messages = useMessages();
-  return (
-    <span className="flex shrink-0 items-center gap-1">
-      {separator}
-      <WorkPriorityMark priority={priority} scheme={scheme} className="size-3" />
-      {workPriorityLabel(priority, messages)}
-    </span>
-  );
-}
-
-const TRUNCATED_META = new Set(["line", "mention", "labels", "versions", "sentry"]);
-
-function WorkRowMeta({
-  parts,
-  priorityScheme,
-}: {
-  parts: ReadonlyArray<WorkRowMetaPart>;
-  priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
-}) {
-  if (parts.length === 0) return null;
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      {parts.map((part, index) => {
-        const separator = index === 0 ? "" : "·";
-        if (part.kind === "priority") {
-          return (
-            <WorkRowPriority
-              key={part.kind}
-              priority={{ level: part.priority, name: part.name }}
-              scheme={priorityScheme}
-              separator={separator}
-            />
-          );
-        }
-        return (
-          <span
-            key={part.kind}
-            className={cn(
-              TRUNCATED_META.has(part.kind) ? "truncate" : "shrink-0",
-              part.kind === "place" && "tabular-nums font-medium text-foreground",
-            )}
-          >
-            {separator === "" ? null : `${separator} `}
-            {part.text}
-          </span>
-        );
-      })}
-    </span>
-  );
 }
 
 /** What waits on the owner for an item, the same on its list row and its board card. */
