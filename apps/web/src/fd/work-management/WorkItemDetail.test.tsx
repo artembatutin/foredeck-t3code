@@ -9,6 +9,7 @@ import {
   type WorkItemHold,
   type WorkThreadDeliveryOf,
   workLocalDay,
+  workRowMeta,
   workTimeStartedAt,
 } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -1507,6 +1508,14 @@ describe("the status menu", () => {
           counts={{ openMore: false, closedLoaded: true, closedMore: false }}
           isSelected={() => false}
           onSelect={vi.fn()}
+          metaOf={(entry) =>
+            workRowMeta({
+              item: entry.item,
+              sourceLabel: source.label,
+              sourceCount: 1,
+              ownedLabels: [],
+            })
+          }
           renderSignal={() => null}
           onStale={vi.fn()}
           toastAnchor={{ current: null }}

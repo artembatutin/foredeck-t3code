@@ -23529,7 +23529,7 @@
     ["kind"],
     "."
   ],
-  "4e322400ee8a30d2": "Para mover um cartão, pressione Espaço ou Enter. Use as setas para a esquerda e para a direita para escolher uma coluna e pressione Espaço ou Enter para soltá-lo nela, ou Esc para cancelar.",
+  "e2eadb3350d2b193": "Para mover um cartão, pressione Espaço. Use as setas para a esquerda e para a direita para escolher uma coluna e pressione Espaço ou Enter para soltá-lo nela, ou Esc para cancelar.",
   "ceea98a554dee7cf": [["key"], " selecionado."],
   "6ea07e0835c7506f": [["key"], " está sobre ", ["status"], "."],
   "e35e6deabdb6b9c6": [["key"], " voltou ao lugar."],
@@ -23541,7 +23541,6 @@
   "13dc953c1d4e5acd": "Por que ele é movido",
   "75f57882b4a2d09e": ["Mover para ", ["status"]],
   "7edf8eedc40ef361": ["Mover ", ["key"], " para"],
-  "c7267ce97d79852e": ["Arrastar ", ["key"]],
   "7d24cbf09561f075": "Escolha uma transição",
   "2e4d6b4a9143d2da": "Mover",
   "f04888aec7922205": "Desconhecido",

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   workItemLinkTarget,
   workItemOwningProject,
+  type WorkRowMetaPart,
 } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { WorkItemId, type WorkPriority, WorkSourceId } from "@t3tools/contracts/fd/work-management";
@@ -2257,9 +2258,11 @@ describe("an item another item holds", () => {
   const boardPlace = (view: ReactTestRenderer, key: string) => {
     const props = view.root.findAllByType("aside").find((node) => node.props["data-board"])!.props;
     const entries = props.entries as ReadonlyArray<{ item: TestItem }>;
-    return (props.placeOf as (entry: { item: TestItem }) => string | undefined)(
+    const meta = (props.metaOf as (entry: { item: TestItem }) => ReadonlyArray<WorkRowMetaPart>)(
       entries.find((entry) => entry.item.key === key)!,
     );
+    const place = meta.find((part) => part.kind === "place");
+    return place?.kind === "place" ? place.text : undefined;
   };
 
   beforeEach(() => {

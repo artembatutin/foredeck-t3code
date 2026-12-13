@@ -23359,7 +23359,7 @@
     ["kind"],
     "."
   ],
-  "4e322400ee8a30d2": "Tryck på Blanksteg eller Retur för att flytta ett kort. Välj en kolumn med vänster- och högerpilarna och tryck sedan på Blanksteg eller Retur för att släppa det där, eller Escape för att avbryta.",
+  "e2eadb3350d2b193": "Tryck på Blanksteg för att flytta ett kort. Välj en kolumn med vänster- och högerpilarna och tryck sedan på Blanksteg eller Retur för att släppa det där, eller Escape för att avbryta.",
   "ceea98a554dee7cf": [["key"], " har plockats upp."],
   "6ea07e0835c7506f": [["key"], " är över ", ["status"], "."],
   "e35e6deabdb6b9c6": [["key"], " lades tillbaka."],
@@ -23371,7 +23371,6 @@
   "13dc953c1d4e5acd": "Varför den flyttas",
   "75f57882b4a2d09e": ["Flytta till ", ["status"]],
   "7edf8eedc40ef361": ["Flytta ", ["key"], " till"],
-  "c7267ce97d79852e": ["Dra ", ["key"]],
   "7d24cbf09561f075": "Välj en övergång",
   "2e4d6b4a9143d2da": "Flytta",
   "f04888aec7922205": "Okänd",
