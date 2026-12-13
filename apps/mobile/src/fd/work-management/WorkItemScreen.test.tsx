@@ -496,6 +496,25 @@ describe("Factory comments", () => {
       "Looks good to me.",
     ]);
   });
+
+  it("stay open, and stay closed, when another update joins the run", async () => {
+    const run = [factory("f1", "Started.", 1), factory("f2", "Plan approved.", 2)];
+    render(jira({ comments: run }));
+    await press("Plan approved. · 1m ago");
+
+    render(jira({ comments: [...run, factory("f3", "Pull request opened.", 3)] }));
+    expect(byLabel(container, "Pull request opened. · 1m ago")?.tagName).toBe("BUTTON");
+    expect(shownComments()).toEqual(["Started.", "Plan approved.", "Pull request opened."]);
+
+    await press("Pull request opened. · 1m ago");
+    render(
+      jira({
+        comments: [...run, factory("f3", "Pull request opened.", 3), factory("f4", "Merged.", 4)],
+      }),
+    );
+    expect(byLabel(container, "Merged. · 1m ago")?.tagName).toBe("BUTTON");
+    expect(shownComments()).toEqual([]);
+  });
 });
 
 describe("older comments", () => {

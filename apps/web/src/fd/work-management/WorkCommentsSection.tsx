@@ -456,7 +456,7 @@ export function WorkCommentsSection({
             if (run.length === 1) return renderComment(first);
             return (
               <FdFold
-                key={last.id}
+                key={first.id}
                 summary={
                   <span className="min-w-0 truncate">
                     {workCommentDisplayText(last.body)} · <FdRelativeTime at={last.createdAt} />

@@ -193,6 +193,42 @@ it("folds one delivery's run of Factory comments with the shared fold, not a nat
   expect(rowIds()).toEqual(["c1", "c2"]);
 });
 
+it("keeps a Factory fold open, or closed, when another update joins the delivery's run", async () => {
+  const factory = (n: number) =>
+    comment(
+      `c${n}`,
+      `Delivery ${n}. Factory delivery 0f8e7d6c-5b4a-4392-8170-6e5d4c3b2a19, update ${n}.`,
+      {
+        author: { id: "factory", label: "Factory" },
+        createdAt: `2026-12-10T10:0${n}:00.000Z`,
+      },
+    );
+  const rerender = (count: number) =>
+    act(async () =>
+      view.update(
+        <WorkCommentsSection
+          environmentId={EnvironmentId.make("env")}
+          item={item({ comments: Array.from({ length: count }, (_, i) => factory(i + 1)) })}
+        />,
+      ),
+    );
+  const toggle = () =>
+    view.root.find((node) => node.type === "div" && node.props["data-fd-fold"] !== undefined)
+      .children[0] as ReactTestInstance;
+  await render(item({ comments: [factory(1), factory(2)] }));
+  await act(async () => toggle().props.onClick());
+
+  await rerender(3);
+  expect(toggle().props["aria-expanded"]).toBe(true);
+  expect(textOf(toggle())).toContain("Delivery 3.");
+  expect(rowIds()).toEqual(["c1", "c2", "c3"]);
+
+  await act(async () => toggle().props.onClick());
+  await rerender(4);
+  expect(toggle().props["aria-expanded"]).toBe(false);
+  expect(textOf(toggle())).toContain("Delivery 4.");
+});
+
 it("replies by quoting the comment's first lines under its author, keeping what was typed", async () => {
   await render(item({ comments: [comment("c1", "Login fails on Safari.\nSteps below.")] }));
   await act(async () => box().props.onChange({ target: { value: "Also" } }));
