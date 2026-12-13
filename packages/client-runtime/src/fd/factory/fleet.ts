@@ -582,8 +582,45 @@ export const factoryMinutesLabel = (durationMs: number, resolve: M = mFallback) 
   return minutes === 0 ? resolve(msg`${{ hours }}h`) : resolve(msg`${{ hours }}h ${{ minutes }}m`);
 };
 
-const finishedOutcome = (delivery: FactoryFinishedDelivery): FactoryFinishedOutcome =>
-  delivery.status === "done" ? "merged" : delivery.itemDone === true ? "mergedByHand" : "cancelled";
+/**
+ * How each of one environment's ended deliveries ended. An item can be delivered again after a
+ * cancel, and `itemDone` is the item's status now, so only the item's newest ended delivery, with
+ * none of its listed deliveries done, reads as merged by hand: an earlier cancel of an item Factory
+ * merged later, or an older of two cancels, stays cancelled.
+ */
+const finishedOutcomes = (
+  deliveries: ReadonlyArray<FactoryFinishedDelivery>,
+): ReadonlyMap<FactoryDeliveryId, FactoryFinishedOutcome> => {
+  const itemKey = (delivery: FactoryFinishedDelivery) =>
+    `${delivery.itemRef.sourceId}:${delivery.itemRef.itemId}`;
+  const shipped = new Set<string>();
+  const newest = new Map<string, FactoryFinishedDelivery>();
+  for (const delivery of deliveries) {
+    if (delivery.status === "unknown") continue;
+    const key = itemKey(delivery);
+    if (delivery.status === "done") shipped.add(key);
+    const current = newest.get(key);
+    if (
+      current === undefined ||
+      Date.parse(delivery.endedAt) > Date.parse(current.endedAt) ||
+      (delivery.endedAt === current.endedAt && delivery.deliveryId > current.deliveryId)
+    ) {
+      newest.set(key, delivery);
+    }
+  }
+  return new Map(
+    deliveries.map((delivery) => {
+      const key = itemKey(delivery);
+      const outcome: FactoryFinishedOutcome =
+        delivery.status === "done"
+          ? "merged"
+          : delivery.itemDone === true && !shipped.has(key) && newest.get(key) === delivery
+            ? "mergedByHand"
+            : "cancelled";
+      return [delivery.deliveryId, outcome] as const;
+    }),
+  );
+};
 
 const finishedOutcomeLabel = (outcome: FactoryFinishedOutcome, resolve: M) =>
   outcome === "merged"
@@ -664,9 +701,10 @@ export function factoryFinishedRows(
 ): ReadonlyArray<FactoryFinishedRow> {
   const rows: Array<FactoryFinishedRow> = [];
   for (const { environmentId, deliveries } of environments) {
+    const outcomes = finishedOutcomes(deliveries ?? []);
     for (const delivery of deliveries ?? []) {
       if (delivery.status === "unknown") continue;
-      const outcome = finishedOutcome(delivery);
+      const outcome = outcomes.get(delivery.deliveryId) ?? "cancelled";
       const meta = finishedMeta(delivery, outcome, nowMs, resolve);
       rows.push({
         key: `${environmentId}:${delivery.deliveryId}`,
@@ -732,14 +770,17 @@ export function factoryFinished(
     const ended = (environment.deliveries ?? []).filter(
       (delivery) => delivery.status !== "unknown",
     );
-    const byHand = ended.filter((delivery) => finishedOutcome(delivery) === "mergedByHand").length;
+    const outcomes = finishedOutcomes(ended);
+    const outcomeOf = (delivery: FactoryFinishedDelivery) =>
+      outcomes.get(delivery.deliveryId) ?? "cancelled";
+    const byHand = ended.filter((delivery) => outcomeOf(delivery) === "mergedByHand").length;
     if (environment.done !== undefined && environment.cancelled !== undefined) {
       const movable = Math.min(byHand, environment.cancelled);
       merged += environment.done + movable;
       cancelled += environment.cancelled - movable;
     } else {
-      merged += ended.filter((delivery) => finishedOutcome(delivery) !== "cancelled").length;
-      cancelled += ended.filter((delivery) => finishedOutcome(delivery) === "cancelled").length;
+      merged += ended.filter((delivery) => outcomeOf(delivery) !== "cancelled").length;
+      cancelled += ended.filter((delivery) => outcomeOf(delivery) === "cancelled").length;
     }
   }
   const counts = [

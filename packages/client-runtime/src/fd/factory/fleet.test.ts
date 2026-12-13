@@ -843,7 +843,12 @@ describe("factoryFinishedRows", () => {
               itemDone: true,
               pullRequest: { number: 65, url: "https://example.test/pull/65" },
             },
-            { ...cancelled, deliveryId: FactoryDeliveryId.make("z-hand"), itemDone: true },
+            {
+              ...cancelled,
+              deliveryId: FactoryDeliveryId.make("z-hand"),
+              itemRef: { sourceId, itemId: WorkItemId.make("fd-zhand") },
+              itemDone: true,
+            },
           ],
         },
       ],
@@ -948,6 +953,91 @@ describe("factoryFinished", () => {
     expect(finished.truncated).toBe("Showing the newest 3 of 61.");
   });
 
+  it("keeps a cancel cancelled when Factory merged the same item on a later delivery", () => {
+    const item = { sourceId, itemId: WorkItemId.make("fd-again") };
+    const finished = factoryFinished(
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            {
+              ...done("fd-second", "2026-12-05T14:52:00.000Z", 70),
+              itemRef: item,
+            },
+            {
+              ...cancelled,
+              itemRef: item,
+              itemDone: true,
+              pullRequest: { number: 69, url: "https://example.test/pull/69" },
+            },
+          ],
+          done: 1,
+          cancelled: 1,
+        },
+      ],
+      nowMs,
+    );
+    expect(finished.rows.map((row) => [row.deliveryId, row.outcome])).toEqual([
+      ["fd-second", "merged"],
+      ["fd-cancel", "cancelled"],
+    ]);
+    expect(finished.rows[1]?.meta.map((part) => part.text)).toEqual([
+      "Stopped at Verify",
+      "3h ago",
+    ]);
+    expect(finished.counts).toBe("1 merged · 1 cancelled");
+  });
+
+  it("reads only the newer of two cancels of an item merged by hand as merged by hand", () => {
+    const item = { sourceId, itemId: WorkItemId.make("fd-twice") };
+    const finished = factoryFinished(
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            { ...cancelled, itemRef: item, itemDone: true },
+            {
+              ...cancelled,
+              deliveryId: FactoryDeliveryId.make("fd-cancel-later"),
+              itemRef: item,
+              itemDone: true,
+              endedAt: "2026-12-05T13:00:00.000Z",
+            },
+          ],
+          done: 0,
+          cancelled: 2,
+        },
+      ],
+      nowMs,
+    );
+    expect(finished.rows.map((row) => [row.deliveryId, row.outcome])).toEqual([
+      ["fd-cancel-later", "mergedByHand"],
+      ["fd-cancel", "cancelled"],
+    ]);
+    expect(finished.counts).toBe("1 merged · 1 cancelled");
+    // Counted from the rows alone, as a project's tab does, the same holds.
+    expect(
+      factoryFinished(
+        [
+          {
+            environmentId: envA,
+            deliveries: [
+              { ...cancelled, itemRef: item, itemDone: true },
+              {
+                ...cancelled,
+                deliveryId: FactoryDeliveryId.make("fd-cancel-later"),
+                itemRef: item,
+                itemDone: true,
+                endedAt: "2026-12-05T13:00:00.000Z",
+              },
+            ],
+          },
+        ],
+        nowMs,
+      ).counts,
+    ).toBe("1 merged · 1 cancelled");
+  });
+
   it("counts a cancelled delivery whose pull request merged by hand as merged", () => {
     const finished = factoryFinished(
       [
@@ -975,7 +1065,19 @@ describe("factoryFinished", () => {
 
     // A narrowed list has no server counts and counts its rows the same way.
     const narrowed = factoryFinished(
-      [{ environmentId: envA, deliveries: [{ ...cancelled, itemDone: true }, cancelled] }],
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            { ...cancelled, itemDone: true },
+            {
+              ...cancelled,
+              deliveryId: FactoryDeliveryId.make("fd-other"),
+              itemRef: { sourceId, itemId: WorkItemId.make("fd-other") },
+            },
+          ],
+        },
+      ],
       nowMs,
     );
     expect(narrowed.counts).toBe("1 merged · 1 cancelled");
