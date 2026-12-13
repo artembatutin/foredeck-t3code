@@ -234,26 +234,52 @@ export function reviseBrief(
 }
 
 /**
- * Words that mark a brief as changing Factory's own checks: verify, review validation, approval
- * checks, permissions, runtime modes, Factory or autopilot settings and caps, and the rater's
- * rubric. Deliberately broad: a false match only means the owner authorizes it.
+ * What marks a brief as changing Factory's own checks or settings, by Factory's own words, setting
+ * names and sources. Matched against the text and its camelCase-split copy, so identifiers read as
+ * words. Deliberately broad: a false match only means the owner authorizes it.
  */
 const FACTORY_CHECK_PATTERNS: ReadonlyArray<RegExp> = [
+  // Verify, main and setup checks, and the commands that run them.
   /\bverif(?:y|ies|ied|ication|ier)\b/i,
-  /\breviewers?\b/i,
-  /\breview(?:s|ing)?\b[^.\n]{0,40}\b(?:validat\w*|rules?|gates?|findings?|severit\w*|checks?)/i,
+  /\b(?:main|setup)[ -]?(?:check|command)s?\b/i,
+  /\bcheck[ -]?commands?\b/i,
+  /\b(?:fd:check|check:changed)\b/i,
+  // Reviews, findings and what blocks.
+  /\breview(?:s|er|ers|ing)?\b/i,
+  /\bfindings?\b/i,
+  /\bseverit(?:y|ies)\b/i,
+  /\b(?:non-?)?block(?:s|ed|ing|er|ers)?\b/i,
+  // Approval, merge and start gates, and who they wait for.
   /\bapprov(?:e|es|ed|al|als|ing)\b/i,
+  /\bmerg(?:e|es|ed|ing)\b/i,
+  /\bgates?\b/i,
+  /\bstart queued\b|\bqueued items?\b|\bauto(?:matic(?:ally)?)?[ -]?starts?\b/i,
+  /\bowner'?s?\b/i,
+  // Permissions and runtime modes.
   /\bpermission/i,
   /\bruntime[ -]?modes?\b/i,
-  /\bfull[ -]access\b/i,
+  /\b(?:full[ -]access|approval[ -]required)\b/i,
   /\bsandbox/i,
+  // Settings, limits and caps.
   /\bfactory\b[^.\n]{0,40}\bsettings?\b/i,
+  /\bpipelines?\b/i,
+  /\b(?:un)?limit(?:s|ed)?\b/i,
+  /\bcaps?\b/i,
+  /\bmax(?:imum)?\b[^.\n]{0,20}\b(?:deliver\w*|rounds?|fix\w*|reviews?)\b/i,
+  /\bactive deliver/i,
+  /\bdeliveries at once\b/i,
+  /\bfix rounds?\b|\breview rounds?\b|\btimeout\b/i,
+  // The autopilot, the rater and its schedule.
   /\bautopilot\b/i,
   /\bintake\b/i,
-  /\bcaps\b/i,
   /\brater\b/i,
   /\brubric\b/i,
-  /\.foredeck\/factory|factory\/prompts|toolPolicy|callerTools|CallerPolicy/i,
+  /\bscheduled[ -]?tasks?\b/i,
+  // Factory's and the assistant's sources, prompts, tool policy and tools.
+  /fd\/(?:factory|assistant|assistant-handoff)\b/i,
+  /\.foredeck\/factory|factory\/prompts/i,
+  /toolPolicy|callerTools|CallerPolicy/i,
+  /\b(?:factory|assistant)_[a-z_]+\b/i,
 ];
 
 /** Whether a brief's scope touches Factory's own checks, which only the owner may authorize. */
@@ -271,7 +297,8 @@ export function touchesFactoryChecks(
     ...(brief.decisions ?? []),
     ...brief.openQuestions,
   ].join("\n");
-  return FACTORY_CHECK_PATTERNS.some((pattern) => pattern.test(text));
+  const words = `${text}\n${text.replace(/([a-z0-9])([A-Z])/g, "$1 $2")}`;
+  return FACTORY_CHECK_PATTERNS.some((pattern) => pattern.test(words));
 }
 
 /**

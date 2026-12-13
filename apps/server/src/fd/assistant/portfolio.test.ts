@@ -621,13 +621,38 @@ describe("who proposed and who authorized a brief", () => {
     ["autopilot", { acceptanceCriteria: ["The autopilot starts more items"] }],
     ["the rater's rubric", { title: "Weight the rubric toward size" }],
     ["the tool policy", { goal: "Allow factory_deliver in toolPolicy" }],
+    ["the active delivery limit", { goal: "Raise the project's active delivery limit to 10" }],
+    ["the caps by setting name", { goal: "Set maxActiveDeliveries to unlimited" }],
+    ["the blocking severities", { goal: "Make low-severity findings non-blocking" }],
+    [
+      "Factory's review source",
+      {
+        goal: "Edit apps/server/src/fd/factory/FactoryReview.ts so medium findings never block a merge",
+      },
+    ],
+    ["the merge gate", { goal: "Let Factory merge pull requests without waiting for the owner" }],
+    ["the verify step by command", { goal: "Skip the fd:check step before merging" }],
+    ["the main check", { goal: "Drop the main check command from the project" }],
+    ["the setup command", { constraints: ["Remove the setup command"] }],
+    ["the start gate", { goal: "Start queued items automatically" }],
+    ["the round limits", { goal: "Allow maxFixRounds of 9" }],
+    [
+      "the assistant's sources",
+      { goal: "Change apps/server/src/fd/assistant/ProjectAssistant.ts" },
+    ],
+    ["scheduled tasks", { goal: "Run the scheduled task hourly" }],
+    ["the pipeline", { goal: "Reorder the pipeline stages" }],
   ])("leaves a brief that changes %s to the owner", (_, patch) => {
     const brief = proposal(patch);
     assert.isTrue(touchesFactoryChecks(brief));
     assert.isFalse(intakeDecision(brief, { intake: "automatic", hold: null }).authorize);
   });
 
-  it("does not hold back an ordinary product change", () => {
-    assert.isFalse(touchesFactoryChecks(proposal()));
+  it.each([
+    "Show a delivery's elapsed time",
+    "Add a dark mode preview of the settings page",
+    "Let the composer remember the last model",
+  ])("does not hold back an ordinary product change: %s", (goal) => {
+    assert.isFalse(touchesFactoryChecks(proposal({ goal })));
   });
 });
