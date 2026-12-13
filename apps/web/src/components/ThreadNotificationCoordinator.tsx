@@ -20,6 +20,7 @@ import {
   ShieldQuestionIcon,
 } from "lucide-react";
 
+import { startFactoryNotifications } from "../fd/factory";
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
 import { environmentSummaries } from "../state/presentation";
@@ -72,6 +73,9 @@ export function startThreadNotifications(
     { environmentId: EnvironmentId; threadId: ThreadId; notification: Notification }
   >();
   const watched = new Map<EnvironmentId, WatchedEnvironment>();
+  // Factory deliveries that need the owner, by tag; they count on the badge beside threads.
+  const fdPending = new Map<string, Notification>();
+  const syncBadge = () => setNotificationBadge(pending.size + fdPending.size);
 
   const trackNotification = (
     environmentId: EnvironmentId,
@@ -80,7 +84,7 @@ export function startThreadNotifications(
   ) => {
     pending.get(notification.tag)?.notification.close();
     pending.set(notification.tag, { environmentId, threadId, notification });
-    setNotificationBadge(pending.size);
+    syncBadge();
   };
   // Toast ids by thread key, so hiding or opening a thread, or removing its environment, closes them.
   const openToasts = new Map<string, Array<ToastId>>();
@@ -122,13 +126,54 @@ export function startThreadNotifications(
       entry.notification.close();
       pending.delete(tag);
     }
-    if (count !== pending.size) setNotificationBadge(pending.size);
+    if (count !== pending.size) syncBadge();
   };
   const clearPending = () => {
     for (const { notification } of pending.values()) notification.close();
     pending.clear();
-    setNotificationBadge(0);
+    for (const notification of fdPending.values()) notification.close();
+    fdPending.clear();
+    syncBadge();
   };
+  const dismissFd = (tag: string) => {
+    const notification = fdPending.get(tag);
+    if (!notification) return;
+    notification.close();
+    fdPending.delete(tag);
+    syncBadge();
+  };
+  const stopFactoryNotifications = startFactoryNotifications(registry, router, {
+    dismiss: dismissFd,
+    show: ({ tag, title, body, open }) => {
+      const mode = getClientSettings().notificationMode;
+      if (document.visibilityState === "visible" && document.hasFocus()) return;
+      if (hasNotificationSound(mode)) {
+        void playNotificationSound("input", () =>
+          hasNotificationSound(getClientSettings().notificationMode),
+        );
+      }
+      if (
+        !hasDesktopNotifications(mode) ||
+        typeof Notification === "undefined" ||
+        Notification.permission !== "granted"
+      )
+        return;
+      try {
+        const notification = new Notification(title, { body, tag, silent: true });
+        fdPending.get(tag)?.close();
+        fdPending.set(tag, notification);
+        syncBadge();
+        notification.addEventListener("click", () => {
+          dismissFd(tag);
+          window.focus();
+          void window.desktopBridge?.revealWindow().catch(() => undefined);
+          open();
+        });
+      } catch {
+        // Some browsers expose Notification but reject desktop presentation.
+      }
+    },
+  });
 
   const present = (
     environmentId: EnvironmentId,
@@ -385,7 +430,7 @@ export function startThreadNotifications(
       entry.notification.close();
       pending.delete(tag);
     }
-    if (count !== pending.size) setNotificationBadge(pending.size);
+    if (count !== pending.size) syncBadge();
   };
 
   // Listeners that only exist for some notification modes, rebuilt when the mode changes.
@@ -447,6 +492,7 @@ export function startThreadNotifications(
     unsubscribeEnvironmentIds();
     for (const unsubscribe of unsubscribeHidden) unsubscribe();
     unsubscribeRoute();
+    stopFactoryNotifications();
     for (const entry of watched.values()) entry.unsubscribe();
     watched.clear();
     stopModeListeners();

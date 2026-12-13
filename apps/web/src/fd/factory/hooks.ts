@@ -121,7 +121,7 @@ const fleetStateAtom = createFactoryFleetAtom({
 
 // Refreshing it refreshes the deliveries it last read.
 let fleetEnvironments: ReadonlyArray<EnvironmentId> = [];
-const fleetAtom = Atom.readable(
+export const fleetAtom = Atom.readable(
   (get) => {
     const fleet = get(fleetStateAtom);
     fleetEnvironments = fleet.environments.map(({ environmentId }) => environmentId);

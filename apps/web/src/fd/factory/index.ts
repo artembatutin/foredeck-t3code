@@ -23,6 +23,7 @@ export {
 } from "./threadGroups";
 export { FactoryWorkRowSignal } from "./FactoryWorkRowSignal";
 export { useFactoryPaletteActions, useFactoryThreadStatus } from "./hooks";
+export { startFactoryNotifications } from "./notifications";
 
 /** Change streams other features follow to refresh what they show of Factory. */
 export { factoryEnvironment } from "./state";

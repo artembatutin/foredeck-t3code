@@ -803,6 +803,7 @@
     "packages/source-control-tanstack-source/src/server/driver.ts": "Removes the issue tracker wiring and issue URL parsing of this host, or renames the settings page in its messages: the upstream Issues feature is deleted, so Work is the only ticket system.",
     "packages/source-control-tanstack-source/src/shared/definition.test.ts": "Drops the cases and fakes for the upstream Issues feature, which Foredeck deleted so Work is the only ticket system.",
     "packages/source-control-tanstack-source/src/shared/definition.ts": "Removes the issue tracker wiring and issue URL parsing of this host, or renames the settings page in its messages: the upstream Issues feature is deleted, so Work is the only ticket system.",
-    "apps/web/src/components/workflows/WorkflowRunsView.browser.test.tsx": "Drops the cases and fakes for the upstream Issues feature, which Foredeck deleted so Work is the only ticket system."
+    "apps/web/src/components/workflows/WorkflowRunsView.browser.test.tsx": "Drops the cases and fakes for the upstream Issues feature, which Foredeck deleted so Work is the only ticket system.",
+    "apps/web/src/components/ThreadNotificationCoordinator.tsx": "Starts the fd Factory notifications beside thread notifications and presents them through the same notification setting, focus rule and dock badge, so a delivery that becomes blocked notifies like a thread that needs the owner."
   }
 }
