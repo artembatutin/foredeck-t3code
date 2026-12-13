@@ -23,7 +23,6 @@ import {
   factorySettingsDraft,
   type FactorySettingsDraft,
   factorySettingsDraftAdvanced,
-  factorySettingsDraftAfterSave,
   factorySettingsDraftChanged,
   factorySettingsDraftChangeKeys,
   factorySettingsDraftChanges,
@@ -34,7 +33,6 @@ import {
   rebaseFactorySettingsDraft,
   removeFactoryReviewer,
   setFactoryRoleOption,
-  settleFactoryRoleModel,
   updateFactoryReviewer,
 } from "./settingsDraft.ts";
 
@@ -378,20 +376,6 @@ describe("factorySettingsDraftChanges", () => {
     expect(factorySettingsDraftChanges(allBack)).toEqual([]);
     agrees(allBack);
   });
-
-  it("lists a role's model while its choice is pending", () => {
-    const draft = factorySettingsDraft(POPULATED);
-    const pending: FactorySettingsDraft = {
-      ...draft,
-      pendingRoles: { author: { selection: null } },
-    };
-    expect(factorySettingsDraftChanged(pending)).toBe(false);
-    expect(factorySettingsDraftChanges(pending)).toEqual(["Author model"]);
-    agrees(pending);
-    const settled = { ...pending, pendingRoles: {} };
-    expect(factorySettingsDraftChanges(settled)).toEqual([]);
-    agrees(settled);
-  });
 });
 
 describe("factorySettingsDraftChangeKeys and factorySettingsSaveReach", () => {
@@ -609,76 +593,76 @@ describe("role option controls", () => {
 });
 
 describe("changing a role's model", () => {
-  it("applies at once when the role has no saved options to lose", () => {
+  it("applies at once when the role has no saved options", () => {
     const draft = factorySettingsDraft(decode({ roles: { author: other } }));
     const next: ModelSelection = { instanceId, model: "with-options" };
-    const changed = chooseFactoryRoleModel(draft, "author", next);
+    const changed = chooseFactoryRoleModel(draft, "author", next, [EFFORT]);
     expect(changed.roles.author).toEqual(next);
-    expect(changed.pendingRoles).toEqual({});
-    expect(chooseFactoryRoleModel(draft, "author", null).roles.author).toBeNull();
+    expect(changed.droppedRoleOptions).toEqual({});
+    expect(chooseFactoryRoleModel(draft, "author", null, []).roles.author).toBeNull();
   });
 
-  it("holds the change, and saves the old value, while the owner has not chosen", () => {
-    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", other);
-    expect(draft.roles.author).toStrictEqual(withOptions);
-    expect(draft.pendingRoles.author).toEqual({ selection: other });
-    expect(valid(draft).roles.author).toStrictEqual(withOptions);
-    // It owes a choice, so it is the owner's, but a save would change nothing.
-    expect(factorySettingsDraftEdited(draft)).toBe(true);
-    expect(factorySettingsDraftChanged(draft)).toBe(false);
+  it("applies at once, keeping the offered option and dropping the one not offered", () => {
+    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", other, [EFFORT]);
+    expect(draft.roles.author).toStrictEqual({
+      ...other,
+      options: [{ id: "reasoningEffort", value: "high" }],
+    });
+    expect(draft.droppedRoleOptions.author).toEqual([{ id: "serviceTier", value: "priority" }]);
+    expect(valid(draft).roles.author).toStrictEqual(draft.roles.author);
+    expect(factorySettingsDraftChanged(draft)).toBe(true);
   });
 
-  it("moves every saved option only when the owner keeps them, even ones not offered", () => {
-    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", other);
-    const kept = settleFactoryRoleModel(draft, "author", "keep_options");
-    expect(kept.roles.author).toEqual({ ...other, options: withOptions.options });
-    expect(kept.pendingRoles).toEqual({});
-    expect(factoryRoleOptionControls(kept.roles.author, [EFFORT]).at(-1)?.unsupported).toBe(true);
+  it("drops a saved value the new model describes but does not offer", () => {
+    const narrow: ProviderOptionDescriptor = { ...EFFORT, options: [EFFORT.options[0]!] };
+    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", other, [
+      narrow,
+      SERVICE_TIER,
+    ]);
+    expect(draft.roles.author?.options).toEqual([{ id: "serviceTier", value: "priority" }]);
+    expect(draft.droppedRoleOptions.author).toEqual([{ id: "reasoningEffort", value: "high" }]);
   });
 
-  it("drops saved options only when the owner removes them", () => {
-    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", other);
-    const cleared = settleFactoryRoleModel(draft, "author", "clear_options");
-    expect(cleared.roles.author).toEqual(other);
-    expect(cleared.pendingRoles).toEqual({});
+  it("drops nothing and lists nothing when the new model offers every saved option", () => {
+    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", other, [
+      EFFORT,
+      SERVICE_TIER,
+    ]);
+    expect(draft.roles.author).toStrictEqual({ ...other, options: withOptions.options });
+    expect(draft.droppedRoleOptions).toEqual({});
   });
 
-  it("takes the change back, by choice and by picking the old model again", () => {
+  it("carries no options to the default model", () => {
+    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", null, []);
+    expect(draft.roles.author).toBeNull();
+    expect(draft.droppedRoleOptions.author).toEqual(withOptions.options);
+  });
+
+  it("brings the saved options back when the saved model is picked again before saving", () => {
     const initial = factorySettingsDraft(SAVED);
-    const draft = chooseFactoryRoleModel(initial, "author", other);
-    for (const back of [
-      settleFactoryRoleModel(draft, "author", "keep_model"),
-      chooseFactoryRoleModel(draft, "author", withOptions),
-    ]) {
-      expect(back.roles.author).toStrictEqual(withOptions);
-      expect(back.pendingRoles).toEqual({});
-      expect(factorySettingsDraftEdited(back)).toBe(false);
-    }
+    const away = chooseFactoryRoleModel(
+      chooseFactoryRoleModel(initial, "author", other, [EFFORT]),
+      "author",
+      null,
+      [],
+    );
+    expect(away.droppedRoleOptions.author).toEqual([
+      { id: "serviceTier", value: "priority" },
+      { id: "reasoningEffort", value: "high" },
+    ]);
+    const back = chooseFactoryRoleModel(away, "author", { instanceId, model: "with-options" }, []);
+    expect(back.roles.author).toStrictEqual(withOptions);
+    expect(back.droppedRoleOptions).toEqual({});
+    expect(factorySettingsDraftEdited(back)).toBe(false);
   });
 
-  it("never carries options to the default model, nor loses them on the way", () => {
-    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", null);
-    expect(draft.pendingRoles.author).toEqual({ selection: null });
-    expect(settleFactoryRoleModel(draft, "author", "keep_options")).toBe(draft);
-    expect(settleFactoryRoleModel(draft, "author", "clear_options").roles.author).toBeNull();
-  });
-
-  it("settles nothing that is not pending", () => {
-    const draft = factorySettingsDraft(SAVED);
-    expect(settleFactoryRoleModel(draft, "author", "clear_options")).toBe(draft);
-  });
-
-  it("keeps a pending choice through another client's save and through this form's own", () => {
-    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", other);
+  it("keeps the dropped list through another client's save; a fresh draft has none", () => {
+    const draft = chooseFactoryRoleModel(factorySettingsDraft(SAVED), "author", other, [EFFORT]);
     const moved = decode({ ...encode(SAVED), limits: { maxFixRounds: 9 } });
     const rebased = rebaseFactorySettingsDraft(draft, moved);
-    expect(rebased.pendingRoles.author).toEqual({ selection: other });
-    expect(rebased.limits.maxFixRounds).toBe(draft.limits.maxFixRounds);
-
-    const saved = factorySettingsDraftAfterSave(withLimit("maxFixRounds", "7", draft), moved);
-    expect(saved.pendingRoles.author).toEqual({ selection: other });
-    expect(saved.roles.author).toStrictEqual(withOptions);
-    expect(saved.limits.maxFixRounds).toBe("9");
+    expect(rebased.droppedRoleOptions).toEqual(draft.droppedRoleOptions);
+    expect(rebased.roles.author).toStrictEqual(draft.roles.author);
+    expect(factorySettingsDraft(moved).droppedRoleOptions).toEqual({});
   });
 
   it("takes options another client saved for a role this form left alone", () => {

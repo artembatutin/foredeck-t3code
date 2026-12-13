@@ -6494,6 +6494,7 @@
   "0b999b063d8c6d73": "Domyślne",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (niedostępny)"],
   "3ee773fb0fc10131": "Domyślny (model recenzenta)",
+  "2d40e763f16c867c": ["Usunięte, bo nowy model ich nie oferuje: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · z ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Uruchamiane, zanim każdy autor zacznie pracę.",
   "fa896de62a181e0c": "Uruchamiane, zanim każdy autor zacznie pracę. Zostaw puste, aby użyć polecenia instalacji z lockfile.",
@@ -24692,8 +24693,6 @@
   "428c610aa6c254a6": ["Niezapisane: ", ["settings"]],
   "5b5582adcd183dad": ["Zapisano: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Model: ", ["role"]],
-  "6e4eb80265881c6d": ["Zapisane opcje: ", ["role"]],
-  "1305dd60249b695e": "(nowy model tego nie oferuje)",
   "ada561ef9f57da03": [["role"], ": ", ["option"]],
   "bcaa54c44bc84fa7": ["Na przykład ", ["example"]],
   "8fe2382242e7cc7b": "Sprawdź",
@@ -24722,22 +24721,6 @@
   "b94f623bd6f87373": "Trwające dostawy używają pozostałych ustawień od swojego następnego kroku i zachowują potok oraz limity rund, z którymi się rozpoczęły.",
   "567d5003ab534eea": "Zmiana ustawień Factory wymaga aktywnego połączenia z uprawnieniem do ustawień.",
   "7f2d0b4bac21ef98": "To środowisko nie oferuje już tego modelu; pozostaje zapisany, dopóki go nie zmienisz.",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " nie został jeszcze zastosowany. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "pozostaje, dopóki nie zdecydujesz, co stanie się z jego zapisanymi opcjami:"
-  ],
-  "ae83ab1ff174e1b6": "Zachowaj te opcje",
-  "3c0356a444580db7": "Usuń je",
-  "a85c510959ca5d2c": "Zachowaj stary model",
   "43cc3f7a1466784b": "Ten model nie oferuje tej wartości. Pozostaje zapisana, dopóki jej nie zmienisz, a zrecenzowane dostarczenie się z nią nie uruchomi.",
   "640c521647959c95": "Jeden program i jego argumenty. Potoki, &&, zmienne i symbole wieloznaczne nie są wykonywane; umieść kilka kroków w skrypcie.",
   "20651c75821dc51a": "Bez pliku wykonywalnego zapisanie usuwa to polecenie i jego argumenty.",

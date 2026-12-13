@@ -5838,6 +5838,7 @@
   "0b999b063d8c6d73": "Standard",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (nicht verfügbar)"],
   "3ee773fb0fc10131": "Standard (Modell des Reviewers)",
+  "2d40e763f16c867c": ["Entfernt, da das neue Modell sie nicht anbietet: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · aus ", ["lockfile"]],
   "fa1ee63b19f0c51f": "Läuft, bevor jeder Autor beginnt.",
   "fa896de62a181e0c": "Läuft, bevor jeder Autor beginnt. Leer lassen, um den Installationsbefehl der Lockfile zu verwenden.",
@@ -7808,11 +7809,6 @@
   "9b5aaf076dc5f160": ["Modell für ", ["role"]],
   "133d9d64620c1517": "Modell",
   "748310684709d261": "Diese Umgebung bietet dieses Modell nicht mehr an; es bleibt gespeichert, bis du es änderst.",
-  "6e4eb80265881c6d": ["Gespeicherte Optionen für ", ["role"]],
-  "1305dd60249b695e": "(das neue Modell bietet das nicht an)",
-  "c8a300f725c00f6f": "Diese Optionen behalten",
-  "9d5279fddd761883": "Entfernen",
-  "ca3ab18d12757070": "Altes Modell behalten",
   "d047c86c8600b1e3": "Dieses Modell bietet diesen Wert nicht an. Er bleibt gespeichert, bis du ihn änderst, und eine geprüfte Lieferung startet nicht damit.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Die Phasen laufen in dieser Reihenfolge. Ein blockierender Befund eines Reviewers geht zurück an den Autor, und danach prüft jeder Reviewer die Korrektur.",
@@ -7857,19 +7853,6 @@
   "630b9b6c8666cdbe": "Solange im Projekt so viele Lieferungen wie bei „Lieferungen gleichzeitig“ laufen, beginnt weder ein automatischer noch ein geplanter Start ein nächstes Element. Eine Lieferung, die du selbst startest, ist nie begrenzt.",
   "a3e88b6093d7196f": "Eine blockierte Lieferung zählt nicht.",
   "e2d0914178fa1168": "Gespeichert",
-  "00365497a93aa3f6": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ist noch nicht angewendet. ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " ",
-    "bleibt, bis du auswählst, was mit seinen gespeicherten Optionen geschieht:"
-  ],
   "f4d9737c582d5afc": "Lieferphasen",
   "88cb43c754a224d2": "Liefern",
   "a069b8e067b76254": "Wartet auf dich",

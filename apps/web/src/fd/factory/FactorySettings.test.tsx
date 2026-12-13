@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, type ServerProvider } from "@t3tools/contracts";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
@@ -30,9 +30,24 @@ const SETTINGS = Schema.decodeSync(FactoryProjectSettings)({
   pipeline: { planApproval: "automatic" },
 });
 
+/** The author on a model with two saved options. */
+const WITH_OPTIONS = Schema.decodeSync(FactoryProjectSettings)({
+  roles: {
+    author: {
+      instanceId: "codex",
+      model: "both",
+      options: [
+        { id: "reasoningEffort", value: "high" },
+        { id: "serviceTier", value: "priority" },
+      ],
+    },
+  },
+});
+
 /** What the form reads: the settings, and whether this connection may run command discovery. */
 const world = {
   settings: SETTINGS as FactoryProjectSettings | null,
+  providers: [] as ReadonlyArray<ServerProvider>,
   discover: false,
   /** The settings read's error, once it failed. */
   error: null as string | null,
@@ -68,7 +83,7 @@ const save = vi.hoisted(() =>
 vi.mock("@effect/atom-react", () => ({
   // Every grant and feature on; command discovery only where a test turns it on.
   useAtomValue: (atom: unknown) =>
-    atom === "providers" ? [] : atom === "discover" ? world.discover : true,
+    atom === "providers" ? world.providers : atom === "discover" ? world.discover : true,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../../state/entities", () => ({ useServerConfigs: () => new Map() }));
@@ -212,6 +227,73 @@ describe("FactorySettings", () => {
     } finally {
       world.settings = SETTINGS;
       world.discover = false;
+    }
+  });
+
+  it("applies another author model at once and names only the options it dropped", () => {
+    const select = (id: string, label: string, value: string, valueLabel: string) => ({
+      id,
+      label,
+      type: "select" as const,
+      options: [{ id: value, label: valueLabel }],
+    });
+    const effort = select("reasoningEffort", "Effort", "high", "High");
+    const tier = select("serviceTier", "Service tier", "priority", "Priority");
+    world.providers = [
+      {
+        instanceId: "codex",
+        driver: "codex",
+        displayName: "Codex",
+        enabled: true,
+        installed: true,
+        version: null,
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt: "2026-12-10T09:00:00.000Z",
+        models: [
+          ["both", [effort, tier]],
+          ["effort-only", [effort]],
+        ].map(([slug, optionDescriptors]) => ({
+          slug,
+          name: String(slug).toUpperCase(),
+          isCustom: false,
+          capabilities: { optionDescriptors },
+        })),
+        slashCommands: [],
+        skills: [],
+      } as unknown as ServerProvider,
+    ];
+    world.settings = WITH_OPTIONS;
+    const value = (model: string) => JSON.stringify(["codex", model]);
+    const noDecisionButtons = (text: string) => {
+      expect(text).not.toContain("Keep these options");
+      expect(text).not.toContain("Remove them");
+      expect(text).not.toContain("Keep the old model");
+    };
+    try {
+      const renderer = render();
+      const authorModel = () =>
+        renderer.root.find(
+          (node) =>
+            typeof node.props.onValueChange === "function" &&
+            (node.props.value === value("both") || node.props.value === value("effort-only")),
+        );
+      noDecisionButtons(textOf(renderer));
+
+      act(() => authorModel().props.onValueChange(value("effort-only")));
+      expect(authorModel().props.value).toBe(value("effort-only"));
+      const changed = textOf(renderer);
+      expect(changed).toContain(
+        "Dropped, as the new model does not offer them: Service tier: Priority.",
+      );
+      noDecisionButtons(changed);
+
+      act(() => authorModel().props.onValueChange(value("both")));
+      expect(authorModel().props.value).toBe(value("both"));
+      expect(textOf(renderer)).not.toContain("Dropped,");
+    } finally {
+      world.providers = [];
+      world.settings = SETTINGS;
     }
   });
 
