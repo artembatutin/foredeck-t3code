@@ -5336,6 +5336,7 @@
   "2d74d407cd2fd25a": "Inconnu",
   "7f0b06c366e6383b": "En attente de la limite d'utilisation",
   "99391faa81375b01": "En attente d’un créneau",
+  "0c039e50e9088fcc": "Fusion",
   "4b15dad4e858851f": ["En attente de la limite d'utilisation du modèle · reprend ", ["time"]],
   "a3d961dec91e9e67": "Suivi de la pull request",
   "f53497a730f44493": "Factory traite ses retours et ne pousse que ce qui passe la vérification et la revue. Vous n’avez rien à faire.",
@@ -5487,9 +5488,9 @@
     "démarre quand la limite d'utilisation du modèle se réinitialise à ",
     ["time"]
   ],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    " : les éléments en file attendent que vous les démarriez, car Démarrage est réglé sur Vous."
+    ": les éléments en file attendent que vous les démarriez, car « Démarrer les éléments en file » est réglé sur Vous."
   ],
   "303170c3f76c97b7": [
     [
@@ -5732,7 +5733,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Fusion",
   "86a52e8462fecb8a": "vous",
   "d7db054b9152e5aa": "automatique",
   "b282dd6940e2503b": [
@@ -22902,7 +22902,6 @@
   ],
   "c1b0b1132276bd38": [["more"], " de plus dans Détails"],
   "b5bae6f8a3d35226": "Factory",
-  "54009b362769d59f": "Livrer",
   "dea2d1f52298fbc7": "Livrer à nouveau",
   "d2676480cdc88d77": "Détails",
   "dfa95006a455f527": "Tours utilisés",
@@ -23152,8 +23151,7 @@
   "29a0c5ba98134495": "Délai de vérification (minutes)",
   "14828fa28b150e1f": "Avancé",
   "77c70b2da4a8b9c6": "Commandes",
-  "b1cc3a49923bb122": "Modèles",
-  "2379b305ed4cc424": "Pipeline",
+  "90264c02ec14c189": "Modèles par rôle",
   "a3601fb989a2cba9": "Élevée",
   "9d1d4dddf374e2a7": "une gravité élevée bloque la revue",
   "fe4ffb4db6e8e173": "Moyenne",
@@ -23180,9 +23178,7 @@
     " modifications de Factory de retard sur main. Réinstallez-la pour les utiliser."
   ],
   "476f2c64188894cf": "Ce sont les valeurs par défaut des futures livraisons. Une livraison que vous avez vérifiée conserve ce que vous avez vérifié. Toute autre livraison les relit pendant son exécution, sauf ses limites de tours et son pipeline.",
-  "81d1d462953f8254": "Modèles des rôles",
   "f064d6e755fbeca0": "Modèles des fournisseurs de cet environnement. Par défaut utilise le modèle du projet ; celui du relecteur est par défaut celui de l’auteur. Les options de chaque modèle sont sous Avancé.",
-  "25adc12314cdb81f": "Limites",
   "39e9287a863ff4e5": "Une livraison conserve les limites de tours avec lesquelles elle a démarré.",
   "630b9b6c8666cdbe": "Tant que le projet a autant de livraisons en cours que la valeur de Livraisons simultanées, aucun démarrage automatique ou planifié ne lance d’élément suivant. Une livraison que vous démarrez vous-même n’est jamais limitée.",
   "a3e88b6093d7196f": "Une livraison bloquée ne compte pas.",
@@ -23213,6 +23209,7 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Étapes de la livraison",
+  "54009b362769d59f": "Livrer",
   "098babab93964418": [
     ["count"],
     " de cette livraison, ouvert tant que l’un d’eux est ouvert ou vous attend"
@@ -23261,13 +23258,19 @@
   "a124061a83d46f7b": ["Fusionner la pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Vous",
   "5b9452d8167d0e4b": "Automatique",
-  "7d2b827acb82f132": "Démarre seul les éléments en file, la priorité la plus haute d’abord.",
-  "6edade769f9f5e9c": "Attend que vous démarriez chaque élément.",
-  "ef3ed534739dc33f": "La revue intégrée de la modification.",
+  "2379b305ed4cc424": "Pipeline",
+  "723bdcb878ed76ee": "Un agent écrit la modification sur sa propre branche.",
+  "5a244dffde6364f3": "Exécute la commande de vérification ; un échec revient à l’auteur.",
+  "fed23b0337b1b4f9": "Ouvre la pull request.",
+  "e9849eca3d0efdbf": "Démarrer les éléments en file",
+  "7efe29a2e362f39e": "Un constat bloquant d’un relecteur revient à l’auteur, puis chaque relecteur vérifie la correction.",
+  "ef3ed534739dc33f": "The built-in review of the change.",
   "fbd4635eaf7e3b53": "Activé",
   "067ae63ae98144e9": "Désactivé",
   "5510039c82510cb5": "Fusionne la pull request une fois ses revues passées, et marque l’élément comme terminé.",
   "71581fbb39618f43": "Attend que vous fusionniez la pull request.",
+  "7d2b827acb82f132": "Démarre seul les éléments en file, la priorité la plus haute d’abord.",
+  "6edade769f9f5e9c": "Attend que vous démarriez chaque élément.",
   "eb605b38a0fb61ea": ["Relecteur ", ["position"]],
   "916287535ebfd8bc": ["Déplacer ", ["title"], " plus tôt"],
   "b30804b640cf193a": ["Déplacer ", ["title"], " plus tard"],
@@ -23277,11 +23280,9 @@
   "22691c65966d3d45": ["Instructions de ", ["title"]],
   "af567b93b6641665": "Ce que vérifie ce relecteur",
   "73c208c494de6616": ["Modèle de ", ["title"]],
-  "eb4bf13cf679da03": "Pipeline",
-  "467836165cdbbba8": "Les étapes s’exécutent dans cet ordre. Tout constat bloquant d’un relecteur revient à l’auteur, puis chaque relecteur vérifie la correction.",
-  "df91c0394c6d91d3": "Ouvrir les tâches planifiées",
   "913291e4422c96ee": "Ajouter un relecteur",
-  "40de93756f6708e6": "Auteur, vérification, pull request et suivi s’exécutent d’eux-mêmes entre les deux.",
+  "d4298490be7f5d6b": "Les étapes s’exécutent dans cet ordre, sous les noms qu’affiche la barre d’étapes d’un élément.",
+  "df91c0394c6d91d3": "Ouvrir les tâches planifiées",
   "c877e0082b29071d": "Nom",
   "b8c6dc406b2dfb75": "Instructions",
   "2d80fc749bfd5cf7": "Modèle",

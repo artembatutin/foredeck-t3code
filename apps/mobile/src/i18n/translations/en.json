@@ -5208,6 +5208,7 @@
   "2d74d407cd2fd25a": "Unknown",
   "7f0b06c366e6383b": "Waiting for usage limit",
   "99391faa81375b01": "Waiting for a slot",
+  "0c039e50e9088fcc": "Merge",
   "4b15dad4e858851f": ["Waiting for the model's usage limit · resumes ", ["time"]],
   "a3d961dec91e9e67": "Following up on the pull request",
   "f53497a730f44493": "Factory is working on its feedback, and pushes only what passes verify and review. Nothing is needed from you.",
@@ -5339,9 +5340,9 @@
   "e7f4608bd3e458f2": "starts when the main check passes",
   "433293bded5a2f8f": ["starts when the main check on ", ["commit"], " passes"],
   "e966f480d583252d": ["starts when the model's usage limit resets at ", ["time"]],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    ": queued items wait for you to start them, because Start is set to You."
+    ": queued items wait for you to start them, because Start queued items is set to You."
   ],
   "303170c3f76c97b7": [
     [
@@ -5582,7 +5583,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Merge",
   "86a52e8462fecb8a": "you",
   "d7db054b9152e5aa": "automatic",
   "b282dd6940e2503b": [

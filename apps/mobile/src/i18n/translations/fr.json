@@ -5336,6 +5336,7 @@
   "2d74d407cd2fd25a": "Inconnu",
   "7f0b06c366e6383b": "En attente de la limite d'utilisation",
   "99391faa81375b01": "En attente d’un créneau",
+  "0c039e50e9088fcc": "Fusion",
   "4b15dad4e858851f": ["En attente de la limite d'utilisation du modèle · reprend ", ["time"]],
   "a3d961dec91e9e67": "Suivi de la pull request",
   "f53497a730f44493": "Factory traite ses retours et ne pousse que ce qui passe la vérification et la revue. Vous n’avez rien à faire.",
@@ -5487,9 +5488,9 @@
     "démarre quand la limite d'utilisation du modèle se réinitialise à ",
     ["time"]
   ],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    " : les éléments en file attendent que vous les démarriez, car Démarrage est réglé sur Vous."
+    ": les éléments en file attendent que vous les démarriez, car « Démarrer les éléments en file » est réglé sur Vous."
   ],
   "303170c3f76c97b7": [
     [
@@ -5732,7 +5733,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Fusion",
   "86a52e8462fecb8a": "vous",
   "d7db054b9152e5aa": "automatique",
   "b282dd6940e2503b": [

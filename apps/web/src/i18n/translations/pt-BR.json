@@ -5319,6 +5319,7 @@
   "2d74d407cd2fd25a": "Desconhecido",
   "7f0b06c366e6383b": "Aguardando limite de uso",
   "99391faa81375b01": "Aguardando uma vaga",
+  "0c039e50e9088fcc": "Mesclagem",
   "4b15dad4e858851f": ["Aguardando o limite de uso do modelo · retoma ", ["time"]],
   "a3d961dec91e9e67": "Acompanhando o pull request",
   "f53497a730f44493": "O Factory está trabalhando no feedback e só envia o que passa na verificação e na revisão. Nada é necessário da sua parte.",
@@ -5467,9 +5468,9 @@
   "e7f4608bd3e458f2": "começa quando a verificação da main passar",
   "433293bded5a2f8f": ["começa quando a verificação da main em ", ["commit"], " passar"],
   "e966f480d583252d": ["começa quando o limite de uso do modelo for redefinido às ", ["time"]],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    ": os itens na fila esperam que você os inicie, porque Início está definido como Você."
+    ": os itens na fila esperam que você os inicie, porque “Iniciar itens da fila” está definido como Você."
   ],
   "303170c3f76c97b7": [
     [
@@ -5721,7 +5722,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Mesclagem",
   "86a52e8462fecb8a": "você",
   "d7db054b9152e5aa": "automático",
   "b282dd6940e2503b": [
@@ -22803,7 +22803,6 @@
   ],
   "c1b0b1132276bd38": [["more"], " a mais em Detalhes"],
   "b5bae6f8a3d35226": "Factory",
-  "54009b362769d59f": "Entregar",
   "dea2d1f52298fbc7": "Entregar novamente",
   "d2676480cdc88d77": "Detalhes",
   "dfa95006a455f527": "Rodadas usadas",
@@ -23053,8 +23052,7 @@
   "29a0c5ba98134495": "Tempo limite da verificação (minutos)",
   "14828fa28b150e1f": "Avançado",
   "77c70b2da4a8b9c6": "Comandos",
-  "b1cc3a49923bb122": "Modelos",
-  "2379b305ed4cc424": "Pipeline",
+  "90264c02ec14c189": "Modelos por função",
   "a3601fb989a2cba9": "Alta",
   "9d1d4dddf374e2a7": "alta bloqueia a revisão",
   "fe4ffb4db6e8e173": "Média",
@@ -23081,9 +23079,7 @@
     " alterações do Factory atrás de main. Reinstale para usá-las."
   ],
   "476f2c64188894cf": "Estes são os padrões para entregas futuras. Uma entrega que você revisou mantém o que você revisou. Qualquer outra entrega os lê novamente durante a execução, exceto os limites de rodadas e o pipeline.",
-  "81d1d462953f8254": "Modelos por função",
   "f064d6e755fbeca0": "Modelos dos provedores deste ambiente. Padrão usa o modelo do projeto; o padrão do revisor é o do autor. As opções de cada modelo ficam em Avançado.",
-  "25adc12314cdb81f": "Limites",
   "39e9287a863ff4e5": "Uma entrega mantém os limites de rodadas com que começou.",
   "630b9b6c8666cdbe": "Enquanto o projeto tiver Entregas simultâneas em andamento, nenhum início automático ou agendado começa o próximo item. Uma entrega que você inicia nunca é limitada.",
   "a3e88b6093d7196f": "Uma entrega bloqueada não conta.",
@@ -23114,6 +23110,7 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Etapas da entrega",
+  "54009b362769d59f": "Entregar",
   "098babab93964418": [
     ["count"],
     " desta entrega, aberto enquanto um deles estiver aberto ou aguardando você"
@@ -23161,13 +23158,19 @@
   "a124061a83d46f7b": ["Fazer merge do pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Você",
   "5b9452d8167d0e4b": "Automático",
-  "7d2b827acb82f132": "Inicia sozinho os itens da fila, primeiro os de maior prioridade.",
-  "6edade769f9f5e9c": "Aguarda você iniciar cada item.",
-  "ef3ed534739dc33f": "A revisão integrada da alteração.",
+  "2379b305ed4cc424": "Pipeline",
+  "723bdcb878ed76ee": "Um agente escreve a alteração em seu próprio branch.",
+  "5a244dffde6364f3": "Executa o comando de verificação; uma falha volta para o autor.",
+  "fed23b0337b1b4f9": "Abre o pull request.",
+  "e9849eca3d0efdbf": "Iniciar itens da fila",
+  "7efe29a2e362f39e": "Um apontamento bloqueante de qualquer revisor volta para o autor, e depois cada revisor verifica a correção.",
+  "ef3ed534739dc33f": "The built-in review of the change.",
   "fbd4635eaf7e3b53": "Ligado",
   "067ae63ae98144e9": "Desligado",
   "5510039c82510cb5": "Faz o merge do pull request quando as revisões passam e marca o item como concluído.",
   "71581fbb39618f43": "Aguarda você fazer o merge do pull request.",
+  "7d2b827acb82f132": "Inicia sozinho os itens da fila, primeiro os de maior prioridade.",
+  "6edade769f9f5e9c": "Aguarda você iniciar cada item.",
   "eb605b38a0fb61ea": ["Revisor ", ["position"]],
   "916287535ebfd8bc": ["Mover ", ["title"], " para antes"],
   "b30804b640cf193a": ["Mover ", ["title"], " para depois"],
@@ -23177,11 +23180,9 @@
   "22691c65966d3d45": ["Instruções de ", ["title"]],
   "af567b93b6641665": "O que este revisor verifica",
   "73c208c494de6616": ["Modelo de ", ["title"]],
-  "eb4bf13cf679da03": "Pipeline",
-  "467836165cdbbba8": "As etapas são executadas nesta ordem. Um apontamento bloqueante de qualquer revisor volta para o autor, e depois todos os revisores verificam a correção.",
-  "df91c0394c6d91d3": "Abrir tarefas agendadas",
   "913291e4422c96ee": "Adicionar revisor",
-  "40de93756f6708e6": "Autor, verificação, pull request e acompanhamento rodam sozinhos entre essas etapas.",
+  "d4298490be7f5d6b": "As etapas rodam nesta ordem, com os nomes que a barra de etapas de um item mostra.",
+  "df91c0394c6d91d3": "Abrir tarefas agendadas",
   "c877e0082b29071d": "Nome",
   "b8c6dc406b2dfb75": "Instruções",
   "2d80fc749bfd5cf7": "Modelo",

@@ -297,6 +297,28 @@ describe("FactorySettings", () => {
     }
   });
 
+  it("names each jump link as the heading it jumps to", () => {
+    const renderer = render();
+    const text = (node: ReactTestInstance): string =>
+      node.children.map((child) => (typeof child === "string" ? child : text(child))).join("");
+    const nav = renderer.root.findByProps({ "aria-label": "Factory settings" });
+    const links = nav.findAllByType("a");
+    expect(links.map(text)).toStrictEqual([
+      "Commands",
+      "Role models",
+      "Pipeline",
+      "Limits",
+      "Advanced",
+    ]);
+    for (const link of links) {
+      const target = renderer.root.find(
+        (node) =>
+          typeof node.type === "string" && node.props.id === String(link.props.href).slice(1),
+      );
+      expect(text(target)).toBe(text(link));
+    }
+  });
+
   describe("before the settings are read", () => {
     const fdStates = (renderer: ReactTestRenderer, state: string) =>
       renderer.root.findAll(

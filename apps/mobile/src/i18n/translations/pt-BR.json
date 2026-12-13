@@ -5319,6 +5319,7 @@
   "2d74d407cd2fd25a": "Desconhecido",
   "7f0b06c366e6383b": "Aguardando limite de uso",
   "99391faa81375b01": "Aguardando uma vaga",
+  "0c039e50e9088fcc": "Mesclagem",
   "4b15dad4e858851f": ["Aguardando o limite de uso do modelo · retoma ", ["time"]],
   "a3d961dec91e9e67": "Acompanhando o pull request",
   "f53497a730f44493": "O Factory está trabalhando no feedback e só envia o que passa na verificação e na revisão. Nada é necessário da sua parte.",
@@ -5467,9 +5468,9 @@
   "e7f4608bd3e458f2": "começa quando a verificação da main passar",
   "433293bded5a2f8f": ["começa quando a verificação da main em ", ["commit"], " passar"],
   "e966f480d583252d": ["começa quando o limite de uso do modelo for redefinido às ", ["time"]],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    ": os itens na fila esperam que você os inicie, porque Início está definido como Você."
+    ": os itens na fila esperam que você os inicie, porque “Iniciar itens da fila” está definido como Você."
   ],
   "303170c3f76c97b7": [
     [
@@ -5721,7 +5722,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Mesclagem",
   "86a52e8462fecb8a": "você",
   "d7db054b9152e5aa": "automático",
   "b282dd6940e2503b": [

@@ -5310,6 +5310,7 @@
   "2d74d407cd2fd25a": "Desconocido",
   "7f0b06c366e6383b": "Esperando el límite de uso",
   "99391faa81375b01": "Esperando un hueco",
+  "0c039e50e9088fcc": "Fusión",
   "4b15dad4e858851f": ["Esperando el límite de uso del modelo · se reanuda ", ["time"]],
   "a3d961dec91e9e67": "Dando seguimiento al pull request",
   "f53497a730f44493": "Factory está trabajando en sus comentarios y solo sube lo que pasa la verificación y la revisión. No tienes que hacer nada.",
@@ -5464,9 +5465,9 @@
     "empieza cuando el límite de uso del modelo se restablezca a las ",
     ["time"]
   ],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    ": los elementos en cola esperan a que los inicies, porque Inicio está en Tú."
+    ": los elementos en cola esperan a que los inicies, porque «Iniciar elementos en cola» está en Tú."
   ],
   "303170c3f76c97b7": [
     [
@@ -5718,7 +5719,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Fusión",
   "86a52e8462fecb8a": "tú",
   "d7db054b9152e5aa": "automático",
   "b282dd6940e2503b": [

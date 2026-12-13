@@ -1,6 +1,7 @@
 import {
   factorySettingsDraft,
   type FactorySettingsDraft,
+  factoryStageStrip,
 } from "@t3tools/client-runtime/fd/factory";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
@@ -81,7 +82,7 @@ const render = (
     );
   });
   if (renderer === undefined) throw new Error("Nothing rendered.");
-  return { root: renderer.root, onDraft, onOpenScheduledTasks };
+  return { renderer, root: renderer.root, onDraft, onOpenScheduledTasks };
 };
 
 const choose = (stage: string, value: ReadonlyArray<string>) => {
@@ -93,9 +94,45 @@ const choose = (stage: string, value: ReadonlyArray<string>) => {
   return onDraft;
 };
 
+const rows = (root: ReactTestRenderer["root"]) =>
+  root.findAll((node) => typeof node.type === "function" && node.type.name === "Stage");
+
+/** Each pipeline row's name, in order. */
+const rowNames = (root: ReactTestRenderer["root"]) =>
+  rows(root).map((row) => row.props.label as string);
+
 describe("PipelineEditor", () => {
+  it("lists the queue choice, then the stage strip's steps under its names and in its order", () => {
+    const strip = factoryStageStrip({ status: "running", stageRuns: [], childIds: [] }).map(
+      (step) => step.label,
+    );
+    expect(strip).toStrictEqual(["Author", "Verify", "Review", "Pull request", "Merge"]);
+    const { root } = render();
+    expect(rowNames(root)).toStrictEqual(["Start queued items", ...strip]);
+  });
+
+  it("says follow-through nowhere, as the strip does not", () => {
+    expect(JSON.stringify(render().renderer.toJSON())).not.toMatch(/follow-through/i);
+  });
+
+  it("puts the code review switch, the reviewers and Add reviewer in the Review row", () => {
+    const withReviewer = {
+      ...DRAFT,
+      pipeline: {
+        ...DRAFT.pipeline,
+        reviewers: [{ id: "r1", name: "Security", instructions: "Check auth.", model: null }],
+      },
+    };
+    const { root } = render(withReviewer);
+    const review = rows(root).find((row) => row.props.label === "Review");
+    if (review === undefined) throw new Error("No Review row.");
+    expect(review.findAllByProps({ "aria-label": "Code review" }).length).toBeGreaterThan(0);
+    expect(review.findAllByProps({ "aria-label": "Security name" }).length).toBeGreaterThan(0);
+    expect(review.findAllByProps({ children: "Add reviewer" }).length).toBeGreaterThan(0);
+  });
+
   it.each([
-    ["Start", "start"],
+    ["Start queued items", "start"],
     ["Merge", "merge"],
   ] as const)(
     "sets %s to who the owner chooses, leaving the other stages alone",
@@ -110,10 +147,13 @@ describe("PipelineEditor", () => {
     },
   );
 
-  it.each(["Start", "Merge"])("ignores an empty or unknown selection for %s", (stage) => {
-    expect(choose(stage, []).mock.calls).toStrictEqual([]);
-    expect(choose(stage, ["someone"]).mock.calls).toStrictEqual([]);
-  });
+  it.each(["Start queued items", "Merge"])(
+    "ignores an empty or unknown selection for %s",
+    (stage) => {
+      expect(choose(stage, []).mock.calls).toStrictEqual([]);
+      expect(choose(stage, ["someone"]).mock.calls).toStrictEqual([]);
+    },
+  );
 
   it("shows no Approve plan row and keeps the stored plan approval in the draft", () => {
     const stored = {
@@ -121,10 +161,7 @@ describe("PipelineEditor", () => {
       pipeline: { ...DRAFT.pipeline, planApproval: "automatic" as const },
     };
     const { root, onDraft } = render(stored);
-    const labels = root
-      .findAll((node) => typeof node.props.label === "string")
-      .map((node) => node.props.label);
-    expect([...new Set(labels)]).toEqual(["Start", "Code review", "Merge"]);
+    expect(rowNames(root)).not.toContain("Plan approval");
     act(() =>
       root
         .find((node) => typeof node.type !== "string" && node.props["aria-label"] === "Merge")

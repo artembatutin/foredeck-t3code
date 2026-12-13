@@ -478,7 +478,7 @@ describe("FactoryListScreen Up next", () => {
     await render(fleetOf([]));
 
     expect(container.textContent).toContain(
-      "Alpha: queued items wait for you to start them, because Start is set to You.",
+      "Alpha: queued items wait for you to start them, because Start queued items is set to You.",
     );
     expect(rowKeys()).toEqual(["1. fd-1 Item fd-1", "2. fd-2 Item fd-2", "3. fd-3 Item fd-3"]);
   });

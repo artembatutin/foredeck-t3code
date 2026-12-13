@@ -15,6 +15,7 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 export type ProjectSettingsSection =
   | "work-sources"
   | "factory"
+  | "factory-commands"
   | "factory-verify"
   | "factory-setup"
   | "factory-main-check"

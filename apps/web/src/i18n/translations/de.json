@@ -5374,6 +5374,7 @@
   "2d74d407cd2fd25a": "Unbekannt",
   "7f0b06c366e6383b": "Wartet auf Nutzungslimit",
   "99391faa81375b01": "Wartet auf einen Platz",
+  "0c039e50e9088fcc": "Zusammenführen",
   "4b15dad4e858851f": ["Wartet auf das Nutzungslimit des Modells · weiter um ", ["time"]],
   "a3d961dec91e9e67": "Pull Request wird nachverfolgt",
   "f53497a730f44493": "Factory arbeitet das Feedback ein und pusht nur, was Verifizierung und Review besteht. Von dir wird nichts gebraucht.",
@@ -5534,9 +5535,9 @@
     ["time"],
     " zurückgesetzt wird"
   ],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    ": Eingereihte Elemente warten, bis du sie startest, weil Starten auf Du gesetzt ist."
+    ": Eingereihte Elemente warten, bis du sie startest, weil „Eingereihte Elemente starten“ auf Du gesetzt ist."
   ],
   "303170c3f76c97b7": [
     [
@@ -5784,7 +5785,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Zusammenführen",
   "86a52e8462fecb8a": "du",
   "d7db054b9152e5aa": "automatisch",
   "b282dd6940e2503b": [
@@ -22872,7 +22872,6 @@
   ],
   "c1b0b1132276bd38": [["more"], " weitere unter Details"],
   "b5bae6f8a3d35226": "Factory",
-  "54009b362769d59f": "Liefern",
   "dea2d1f52298fbc7": "Erneut liefern",
   "d2676480cdc88d77": "Details",
   "dfa95006a455f527": "Verbrauchte Runden",
@@ -23122,8 +23121,7 @@
   "29a0c5ba98134495": "Verifizierungs-Timeout (Minuten)",
   "14828fa28b150e1f": "Erweitert",
   "77c70b2da4a8b9c6": "Befehle",
-  "b1cc3a49923bb122": "Modelle",
-  "2379b305ed4cc424": "Pipeline",
+  "90264c02ec14c189": "Rollenmodelle",
   "a3601fb989a2cba9": "Hoch",
   "9d1d4dddf374e2a7": "hoch blockiert Review",
   "fe4ffb4db6e8e173": "Mittel",
@@ -23150,9 +23148,7 @@
     " Factory-Änderungen hinter main. Installiere sie neu, um sie zu nutzen."
   ],
   "476f2c64188894cf": "Das sind Standardwerte für künftige Lieferungen. Eine Lieferung, die du geprüft hast, behält, was du geprüft hast. Jede andere Lieferung liest sie während des Laufs erneut, außer ihren Rundenlimits und ihrer Pipeline.",
-  "81d1d462953f8254": "Rollenmodelle",
   "f064d6e755fbeca0": "Modelle der Anbieter dieser Umgebung. „Standard“ verwendet das Modell des Projekts; der Reviewer verwendet standardmäßig das des Autors. Die Optionen jedes Modells stehen unter „Erweitert“.",
-  "25adc12314cdb81f": "Limits",
   "39e9287a863ff4e5": "Eine Lieferung behält die Rundenlimits, mit denen sie gestartet wurde.",
   "630b9b6c8666cdbe": "Solange im Projekt so viele Lieferungen wie bei „Lieferungen gleichzeitig“ laufen, beginnt weder ein automatischer noch ein geplanter Start ein nächstes Element. Eine Lieferung, die du selbst startest, ist nie begrenzt.",
   "a3e88b6093d7196f": "Eine blockierte Lieferung zählt nicht.",
@@ -23183,6 +23179,7 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Lieferphasen",
+  "54009b362769d59f": "Liefern",
   "098babab93964418": [
     ["count"],
     " unter dieser Lieferung, offen, solange einer davon geöffnet ist oder auf dich wartet"
@@ -23231,13 +23228,19 @@
   "a124061a83d46f7b": ["Pull Request von ", ["key"], " mergen"],
   "b77abfc5df4e6a2c": "Du",
   "5b9452d8167d0e4b": "Automatisch",
-  "7d2b827acb82f132": "Startet Elemente aus der Warteschlange von selbst, höchste Priorität zuerst.",
-  "6edade769f9f5e9c": "Wartet, bis du jedes Element startest.",
-  "ef3ed534739dc33f": "Das integrierte Review der Änderung.",
+  "2379b305ed4cc424": "Pipeline",
+  "723bdcb878ed76ee": "Ein Agent schreibt die Änderung auf einem eigenen Branch.",
+  "5a244dffde6364f3": "Führt den Verifizierungsbefehl aus; ein Fehlschlag geht zurück an den Autor.",
+  "fed23b0337b1b4f9": "Öffnet den Pull Request.",
+  "e9849eca3d0efdbf": "Eingereihte Elemente starten",
+  "7efe29a2e362f39e": "Ein blockierender Befund eines Reviewers geht zurück an den Autor, und danach prüft jeder Reviewer die Korrektur.",
+  "ef3ed534739dc33f": "The built-in review of the change.",
   "fbd4635eaf7e3b53": "An",
   "067ae63ae98144e9": "Aus",
   "5510039c82510cb5": "Mergt den Pull Request, sobald seine Reviews bestanden sind, und markiert das Element als erledigt.",
   "71581fbb39618f43": "Wartet darauf, dass du den Pull Request mergst.",
+  "7d2b827acb82f132": "Startet Elemente aus der Warteschlange von selbst, höchste Priorität zuerst.",
+  "6edade769f9f5e9c": "Wartet, bis du jedes Element startest.",
   "eb605b38a0fb61ea": ["Reviewer ", ["position"]],
   "916287535ebfd8bc": [["title"], " nach vorne verschieben"],
   "b30804b640cf193a": [["title"], " nach hinten verschieben"],
@@ -23247,11 +23250,9 @@
   "22691c65966d3d45": ["Anweisungen für ", ["title"]],
   "af567b93b6641665": "Was dieser Reviewer prüft",
   "73c208c494de6616": ["Modell für ", ["title"]],
-  "eb4bf13cf679da03": "Pipeline",
-  "467836165cdbbba8": "Die Phasen laufen in dieser Reihenfolge. Ein blockierender Befund eines Reviewers geht zurück an den Autor, und danach prüft jeder Reviewer die Korrektur.",
-  "df91c0394c6d91d3": "Geplante Aufgaben öffnen",
   "913291e4422c96ee": "Reviewer hinzufügen",
-  "40de93756f6708e6": "Autor, Verifizierung, Pull Request und Nachverfolgung laufen dazwischen von selbst.",
+  "d4298490be7f5d6b": "Die Schritte laufen in dieser Reihenfolge, unter den Namen, die die Phasenleiste eines Elements zeigt.",
+  "df91c0394c6d91d3": "Geplante Aufgaben öffnen",
   "c877e0082b29071d": "Name",
   "b8c6dc406b2dfb75": "Anweisungen",
   "2d80fc749bfd5cf7": "Modell",

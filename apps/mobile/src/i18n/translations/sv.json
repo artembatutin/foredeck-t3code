@@ -5281,6 +5281,7 @@
   "2d74d407cd2fd25a": "Okänd",
   "7f0b06c366e6383b": "Väntar på användningsgräns",
   "99391faa81375b01": "Väntar på en plats",
+  "0c039e50e9088fcc": "Sammanslagning",
   "4b15dad4e858851f": ["Väntar på modellens användningsgräns · fortsätter ", ["time"]],
   "a3d961dec91e9e67": "Följer upp pull requesten",
   "f53497a730f44493": "Factory arbetar med återkopplingen och pushar bara det som klarar verifiering och granskning. Du behöver inte göra något.",
@@ -5429,9 +5430,9 @@
   "e7f4608bd3e458f2": "startar när main-kontrollen går igenom",
   "433293bded5a2f8f": ["startar när main-kontrollen på ", ["commit"], " går igenom"],
   "e966f480d583252d": ["startar när modellens användningsgräns återställs ", ["time"]],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    ": köade objekt väntar på att du startar dem, eftersom Uppstart är satt till Du."
+    ": köade objekt väntar på att du startar dem, eftersom ”Starta köade objekt” är inställt på Du."
   ],
   "303170c3f76c97b7": [
     [
@@ -5679,7 +5680,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Sammanslagning",
   "86a52e8462fecb8a": "du",
   "d7db054b9152e5aa": "automatiskt",
   "b282dd6940e2503b": [

@@ -5310,6 +5310,7 @@
   "2d74d407cd2fd25a": "Desconocido",
   "7f0b06c366e6383b": "Esperando el límite de uso",
   "99391faa81375b01": "Esperando un hueco",
+  "0c039e50e9088fcc": "Fusión",
   "4b15dad4e858851f": ["Esperando el límite de uso del modelo · se reanuda ", ["time"]],
   "a3d961dec91e9e67": "Dando seguimiento al pull request",
   "f53497a730f44493": "Factory está trabajando en sus comentarios y solo sube lo que pasa la verificación y la revisión. No tienes que hacer nada.",
@@ -5464,9 +5465,9 @@
     "empieza cuando el límite de uso del modelo se restablezca a las ",
     ["time"]
   ],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    ": los elementos en cola esperan a que los inicies, porque Inicio está en Tú."
+    ": los elementos en cola esperan a que los inicies, porque «Iniciar elementos en cola» está en Tú."
   ],
   "303170c3f76c97b7": [
     [
@@ -5718,7 +5719,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Fusión",
   "86a52e8462fecb8a": "tú",
   "d7db054b9152e5aa": "automático",
   "b282dd6940e2503b": [
@@ -22789,7 +22789,6 @@
   ],
   "c1b0b1132276bd38": [["more"], " más en Detalles"],
   "b5bae6f8a3d35226": "Factory",
-  "54009b362769d59f": "Entregar",
   "dea2d1f52298fbc7": "Volver a entregar",
   "d2676480cdc88d77": "Detalles",
   "dfa95006a455f527": "Rondas usadas",
@@ -23039,8 +23038,7 @@
   "29a0c5ba98134495": "Tiempo límite de verificación (minutos)",
   "14828fa28b150e1f": "Avanzado",
   "77c70b2da4a8b9c6": "Comandos",
-  "b1cc3a49923bb122": "Modelos",
-  "2379b305ed4cc424": "Pipeline",
+  "90264c02ec14c189": "Modelos por rol",
   "a3601fb989a2cba9": "Alta",
   "9d1d4dddf374e2a7": "alta bloquea la revisión",
   "fe4ffb4db6e8e173": "Media",
@@ -23067,9 +23065,7 @@
     " cambios de Factory por detrás de main. Reinstálala para usarlos."
   ],
   "476f2c64188894cf": "Son los valores predeterminados para entregas futuras. Una entrega que revisaste conserva lo que revisaste. Cualquier otra entrega los vuelve a leer mientras se ejecuta, salvo sus límites de rondas y su pipeline.",
-  "81d1d462953f8254": "Modelos de rol",
   "f064d6e755fbeca0": "Modelos de los proveedores de este entorno. Predeterminado usa el modelo del proyecto; el del revisor es, por defecto, el del autor. Las opciones de cada modelo están en Avanzado.",
-  "25adc12314cdb81f": "Límites",
   "39e9287a863ff4e5": "Una entrega conserva los límites de rondas con los que empezó.",
   "630b9b6c8666cdbe": "Mientras el proyecto tenga en curso tantas entregas como indica Entregas a la vez, ningún inicio automático ni programado comienza el siguiente elemento. Una entrega que inicias tú nunca está limitada.",
   "a3e88b6093d7196f": "Una entrega bloqueada no cuenta.",
@@ -23100,6 +23096,7 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Fases de la entrega",
+  "54009b362769d59f": "Entregar",
   "098babab93964418": [
     ["count"],
     " de esta entrega, abierto mientras uno de ellos esté abierto o te espere"
@@ -23148,13 +23145,19 @@
   "a124061a83d46f7b": ["Fusionar la pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Tú",
   "5b9452d8167d0e4b": "Automático",
-  "7d2b827acb82f132": "Inicia por sí sola los elementos en cola, primero los de mayor prioridad.",
-  "6edade769f9f5e9c": "Espera a que inicies cada elemento.",
-  "ef3ed534739dc33f": "La revisión integrada del cambio.",
+  "2379b305ed4cc424": "Pipeline",
+  "723bdcb878ed76ee": "Un agente escribe el cambio en su propia rama.",
+  "5a244dffde6364f3": "Ejecuta el comando de verificación; un fallo vuelve al autor.",
+  "fed23b0337b1b4f9": "Abre la pull request.",
+  "e9849eca3d0efdbf": "Iniciar elementos en cola",
+  "7efe29a2e362f39e": "Un hallazgo bloqueante de cualquier revisor vuelve al autor, y después cada revisor comprueba la corrección.",
+  "ef3ed534739dc33f": "The built-in review of the change.",
   "fbd4635eaf7e3b53": "Activado",
   "067ae63ae98144e9": "Desactivado",
   "5510039c82510cb5": "Fusiona el pull request cuando pasan sus revisiones y marca el elemento como hecho.",
   "71581fbb39618f43": "Espera a que fusiones el pull request.",
+  "7d2b827acb82f132": "Inicia por sí sola los elementos en cola, primero los de mayor prioridad.",
+  "6edade769f9f5e9c": "Espera a que inicies cada elemento.",
   "eb605b38a0fb61ea": ["Revisor ", ["position"]],
   "916287535ebfd8bc": ["Mover ", ["title"], " antes"],
   "b30804b640cf193a": ["Mover ", ["title"], " después"],
@@ -23164,11 +23167,9 @@
   "22691c65966d3d45": ["Instrucciones de ", ["title"]],
   "af567b93b6641665": "Qué comprueba este revisor",
   "73c208c494de6616": ["Modelo de ", ["title"]],
-  "eb4bf13cf679da03": "Pipeline",
-  "467836165cdbbba8": "Las fases se ejecutan en este orden. Cualquier hallazgo bloqueante de un revisor vuelve al autor, y luego todos los revisores comprueban la corrección.",
-  "df91c0394c6d91d3": "Abrir tareas programadas",
   "913291e4422c96ee": "Añadir revisor",
-  "40de93756f6708e6": "Autor, verificar, pull request y seguimiento se ejecutan solos entre medias.",
+  "d4298490be7f5d6b": "Los pasos se ejecutan en este orden, con los nombres que muestra la barra de etapas de un elemento.",
+  "df91c0394c6d91d3": "Abrir tareas programadas",
   "c877e0082b29071d": "Nombre",
   "b8c6dc406b2dfb75": "Instrucciones",
   "2d80fc749bfd5cf7": "Modelo",

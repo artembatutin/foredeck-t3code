@@ -67,13 +67,14 @@ of those differs from its default or needs fixing:
   model or a provider for you. Each model has the
   options it describes, such as reasoning effort and service tier, and none where it
   describes none. An option is a request: the provider decides what it runs and how it bills.
-- **Pipeline** shows, in run order, the stages this project decides; author, verify, pull request
-  and follow-through always run by themselves in between. Start and Merge each choose between
-  **You** and **Automatic**; on mobile, Start
-  and Merge show the same choice as a switch named **Start automatically** and **Merge automatically**.
-  **Start** set to **Automatic**, the default, has Factory start the project's Ready items labeled
+- **Pipeline** lists **Start queued items**, then each step of an item's stage strip under the same
+  name and in the same order: Author, Verify, Review, Pull request and Merge. Author, Verify and
+  Pull request always run by themselves. Start queued items and Merge each choose between
+  **You** and **Automatic**; on mobile, they show the same choice as a switch named
+  **Start automatically** and **Merge automatically**.
+  **Start queued items** set to **Automatic**, the default, has Factory start the project's Ready items labeled
   `autopilot` by itself (see [Deliver automatically](#deliver-automatically)); **You** pauses that
-  queue. **Code review** turns the built-in
+  queue. Under **Review**, **Code review** turns the built-in
   review off.
   **Add reviewer** adds up to five reviewers of your own, each with a name, instructions saying what
   it checks, such as security or test quality, and optionally its own model. Reviewers run one
@@ -278,7 +279,7 @@ This starts new Factory deliveries; it does not import Looper's runtime state or
 
 Factory can deliver your Ready items one after another by itself: queueing an item is all it
 takes. Queueing adds the label `autopilot` to the item; the label is fixed, and items without it
-wait for you. **Start**, the first stage of the **Pipeline** in the project's Factory settings, is
+wait for you. **Start queued items**, the first row of the **Pipeline** in the project's Factory settings, is
 **Automatic** unless you change it. Set it to **You** to pause the queue: queued items keep their
 label but nothing starts by itself until you set it back.
 
@@ -288,18 +289,18 @@ label by hand does the same. The button shows on a `todo` item with no delivery 
 no result waiting on you, and only where the item's source lets Foredeck change labels.
 
 On web and desktop, a new item can be queued or delivered from the **New item** dialog itself.
-Where **Start** is **Automatic** and the source takes labels, **Create and queue** creates it with
+Where **Start queued items** is **Automatic** and the source takes labels, **Create and queue** creates it with
 the `autopilot` label. Elsewhere, **Create and deliver** creates it and starts its first delivery,
 as **Deliver** does; if Factory refuses, for example because the project has no verify command,
 the new item opens with the reason shown.
 
 On web and desktop, a `todo` item with no delivery always has a Factory section with **Deliver**,
-which starts its first delivery. While **Start** is set to **You**, the section offers no queue;
+which starts its first delivery. While **Start queued items** is set to **You**, the section offers no queue;
 a queued item says it does not start, and **Open Factory settings** takes you to that setting. On
 mobile, the section shows the same line and button for a queued item.
 
 Factory then starts the next Ready item labeled `autopilot` as soon as one can start: when you
-set **Start** to **Automatic**, when a delivery is done, cancelled or blocked, when a main check finishes, when
+set **Start queued items** to **Automatic**, when a delivery is done, cancelled or blocked, when a main check finishes, when
 something changes in Work, such as a new or edited item, and when the server starts. It picks
 items the same way as a scheduled run and starts as many as **Deliveries at once** allows. Every
 hold of [Deliver on a schedule](#deliver-on-a-schedule) applies: a failing main check, a main check

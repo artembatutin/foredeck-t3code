@@ -5374,6 +5374,7 @@
   "2d74d407cd2fd25a": "Unbekannt",
   "7f0b06c366e6383b": "Wartet auf Nutzungslimit",
   "99391faa81375b01": "Wartet auf einen Platz",
+  "0c039e50e9088fcc": "Zusammenführen",
   "4b15dad4e858851f": ["Wartet auf das Nutzungslimit des Modells · weiter um ", ["time"]],
   "a3d961dec91e9e67": "Pull Request wird nachverfolgt",
   "f53497a730f44493": "Factory arbeitet das Feedback ein und pusht nur, was Verifizierung und Review besteht. Von dir wird nichts gebraucht.",
@@ -5534,9 +5535,9 @@
     ["time"],
     " zurückgesetzt wird"
   ],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    ": Eingereihte Elemente warten, bis du sie startest, weil Starten auf Du gesetzt ist."
+    ": Eingereihte Elemente warten, bis du sie startest, weil „Eingereihte Elemente starten“ auf Du gesetzt ist."
   ],
   "303170c3f76c97b7": [
     [
@@ -5784,7 +5785,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Zusammenführen",
   "86a52e8462fecb8a": "du",
   "d7db054b9152e5aa": "automatisch",
   "b282dd6940e2503b": [

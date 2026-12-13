@@ -384,7 +384,7 @@ describe("factoryQueueHeldText", () => {
 
   it("names a start set to You", () => {
     expect(held({ start: "owner" })).toBe(
-      "Shop: queued items wait for you to start them, because Start is set to You.",
+      "Shop: queued items wait for you to start them, because Start queued items is set to You.",
     );
   });
 

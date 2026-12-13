@@ -69,6 +69,8 @@ export {
   type FactoryTimeline,
   type FactoryTimelineEntry,
   type FactoryStageStepKey,
+  FACTORY_STAGE_STEP_KEYS,
+  factoryStepLabel,
 } from "./model.ts";
 export {
   addFactoryPlanCriterion,

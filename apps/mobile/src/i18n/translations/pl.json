@@ -5943,6 +5943,7 @@
   "2d74d407cd2fd25a": "Nieznany",
   "7f0b06c366e6383b": "Czeka na limit użycia",
   "99391faa81375b01": "Czeka na wolne miejsce",
+  "0c039e50e9088fcc": "Scalenie",
   "4b15dad4e858851f": ["Czeka na limit użycia modelu · wznowienie ", ["time"]],
   "a3d961dec91e9e67": "Obsługa pull requesta",
   "f53497a730f44493": "Factory pracuje nad jego uwagami i wypycha tylko to, co przechodzi weryfikację i recenzję. Nic nie jest od Ciebie potrzebne.",
@@ -6115,9 +6116,9 @@
   "e7f4608bd3e458f2": "startuje, gdy przejdzie sprawdzenie main",
   "433293bded5a2f8f": ["startuje, gdy przejdzie sprawdzenie main na ", ["commit"]],
   "e966f480d583252d": ["rusza, gdy limit użycia modelu zresetuje się o ", ["time"]],
-  "b30f29ad195d4c87": [
+  "bff517a87c762727": [
     ["title"],
-    ": elementy w kolejce czekają, aż je uruchomisz, bo Rozpoczęcie jest ustawione na Ty."
+    ": elementy w kolejce czekają, aż je uruchomisz, bo „Uruchamiaj elementy z kolejki” ma wartość Ty."
   ],
   "303170c3f76c97b7": [
     [
@@ -6381,7 +6382,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Scalenie",
   "86a52e8462fecb8a": "ty",
   "d7db054b9152e5aa": "automatycznie",
   "b282dd6940e2503b": [
