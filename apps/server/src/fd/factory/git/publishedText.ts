@@ -14,7 +14,7 @@ export { namesAiTool };
  * Git reads it. Who a credit line names is judged apart, by who it names.
  */
 const aiAttribution =
-  /\b(generated|assisted)-by\b|\b(generated|made)-with[ \t]*:|(^|\n)\s*ai-[a-z-]+[ \t]*:|generated\s+with|\bai[- ](generated|assisted)\b|\b(generated|written|created|made)\s+(by|with|using)\s+(an?\s+)?ai\b/i;
+  /\b(generated|assisted)-by\b|\b(generated|made)-with[ \t]*:|(^|\n)\s*ai-[a-z-]+[ \t]*:|\bgenerated\s+with|\bai[- ](generated|assisted)\b|\b(generated|written|created|made)\s+(by|with|using)\s+(an?\s+)?ai\b/i;
 
 /** A name or address that is only an assistant's word, with a role word at most. */
 const ONLY_ASSISTANT = /^\W*(ai|assistant|llm)(\W*(ai|assistant|agent|bot|app))?\W*$/i;
