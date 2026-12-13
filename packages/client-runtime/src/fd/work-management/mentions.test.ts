@@ -48,6 +48,18 @@ describe("workMentionsIn", () => {
       ann,
     ]);
   });
+
+  it("finds a person whose name a Jira read escaped", () => {
+    const bot = { id: "1", label: "jira_bot" };
+    expect(workMentionsIn("hello @jira\\_bot", [bot])).toEqual([bot]);
+    expect(workMentionsIn("hello @jira_bot", [bot])).toEqual([bot]);
+    for (const label of ["a*b", "[ops]", "x~y", "c`d", "e<f", "g\\h"]) {
+      const person = { id: label, label };
+      const escaped = label.replace(/[\\`*_~[\]<]/g, "\\$&");
+      expect(workMentionsIn(`ping @${escaped}`, [person])).toEqual([person]);
+    }
+    expect(workMentionsIn("hello @jira\\_bat", [bot])).toEqual([]);
+  });
 });
 
 describe("workPeopleRanked", () => {
@@ -83,6 +95,36 @@ describe("workMentionMarkdown", () => {
   it("escapes Markdown in a name", () => {
     expect(workMentionMarkdown("@a_b [x]", [{ id: "x", label: "a_b [x]" }], href)).toBe(
       "[@a\\_b \\[x\\]](mention:0)",
+    );
+  });
+
+  it("links a name a Jira read escaped like the name as typed", () => {
+    const bot = { id: "1", label: "jira_bot" };
+    expect(workMentionMarkdown("@jira\\_bot said", [bot], href)).toBe(
+      "[@jira\\_bot](mention:0) said",
+    );
+    expect(workMentionMarkdown("@jira_bot said", [bot], href)).toBe(
+      "[@jira\\_bot](mention:0) said",
+    );
+    const ops = { id: "2", label: "[ops]*" };
+    expect(workMentionMarkdown("hi @\\[ops\\]\\*", [ops], href)).toBe(
+      "hi [@\\[ops\\]\\*](mention:0)",
+    );
+  });
+
+  it("leaves an escaped name in code and an escaped name followed by more of a word", () => {
+    const bot = { id: "1", label: "jira_bot" };
+    expect(workMentionMarkdown("see `@jira\\_bot`", [bot], href)).toBe("see `@jira\\_bot`");
+    expect(workMentionMarkdown("@jira\\_bot\\_x and x@jira\\_bot", [bot], href)).toBe(
+      "@jira\\_bot\\_x and x@jira\\_bot",
+    );
+  });
+
+  it("prefers the longest label when a Jira read escaped both", () => {
+    const a = { id: "a", label: "a_b" };
+    const ab = { id: "ab", label: "a_b_c" };
+    expect(workMentionMarkdown("@a\\_b\\_c and @a\\_b", [a, ab], href)).toBe(
+      "[@a\\_b\\_c](mention:1) and [@a\\_b](mention:0)",
     );
   });
 });
