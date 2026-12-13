@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
 import { type EnvironmentId, type ThreadId, WS_METHODS } from "@t3tools/contracts";
+import { Effect } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
@@ -13,6 +14,7 @@ import { useServerConfigs } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { pullRequestEnvironment } from "../../state/pullRequests";
 import { environmentThreadShells } from "../../state/threads";
+import { proposalFixRunning } from "./logic";
 
 /** Flips when the review thread starts or ends a run: the agent proposes, then ends its turn. */
 const threadActiveAtom = Atom.family((key: string) => {
@@ -35,6 +37,7 @@ export const agentReviewEnvironment = {
     staleTimeMs: 15_000,
     // A fix thread marks its concerns fixed from another thread; nothing announces it here.
     refreshIntervalMs: 30_000,
+    refreshIntervalWhile: proposalFixRunning,
     refreshTrigger: ({ environmentId, input }) =>
       threadActiveAtom(JSON.stringify({ environmentId, threadId: input.threadId })),
   }),
@@ -46,7 +49,6 @@ const command = <
     | typeof WS_METHODS.agentReviewEdit
     | typeof WS_METHODS.agentReviewSetDiscarded
     | typeof WS_METHODS.agentReviewPost
-    | typeof WS_METHODS.agentReviewFix
     | typeof WS_METHODS.agentReviewClose,
 >(
   label: string,
@@ -62,7 +64,20 @@ export const agentReviewCommands = {
   edit: command("edit", WS_METHODS.agentReviewEdit),
   setDiscarded: command("set-discarded", WS_METHODS.agentReviewSetDiscarded),
   post: command("post", WS_METHODS.agentReviewPost),
-  fix: command("fix", WS_METHODS.agentReviewFix),
+  // The interval reads while a concern is fixing, so the query must see the fix it started.
+  fix: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:agent-review:fix",
+    tag: WS_METHODS.agentReviewFix,
+    onSuccess: ({ environmentId }, registry, result) =>
+      Effect.sync(() =>
+        registry.refresh(
+          agentReviewEnvironment.proposal({
+            environmentId,
+            input: { threadId: result.proposal.threadId },
+          }),
+        ),
+      ),
+  }),
   close: command("close", WS_METHODS.agentReviewClose),
 };
 
