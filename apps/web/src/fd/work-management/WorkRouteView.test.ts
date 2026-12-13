@@ -490,7 +490,6 @@ describe("validateWorkSearch", () => {
     ).toEqual({
       project: "env:project",
       source: "s1",
-      view: "done",
       q: "sync",
       sortBy: "priority",
       item: "s1:fd-7k3qa2",
@@ -625,7 +624,7 @@ describe("the palette's New work item", () => {
   });
 });
 
-describe("following a Work item link under a saved Ready filter", () => {
+describe("following a Work item link under a stored Ready view", () => {
   const threadId = ThreadId.make("worker");
   const shell = {
     id: threadId,
@@ -678,25 +677,30 @@ describe("following a Work item link under a saved Ready filter", () => {
     },
   );
 
-  it("still hides those items for a plain visit, which reads the saved filter", async () => {
+  it("lists every open item under its group for a plain visit, ignoring the stored view", async () => {
     const view = await open({ project: "env-a:project-a" });
-    expect(lastListRead()?.statuses).toEqual(["todo"]);
-    expect(rows(view).map((row) => row.text)).toEqual([expect.stringContaining("fd-captured")]);
+    expect(lastListRead()?.statuses).toEqual(["todo", "in_progress", "unknown"]);
+    expect(groups(view).map(({ header, rows: listed }) => ({ header, rows: listed }))).toEqual([
+      { header: "In progress2", rows: ["fd-active", "fd-inprog"] },
+      { header: "Not started2", rows: ["fd-blocked", "fd-captured"] },
+      { header: "Done", rows: [] },
+    ]);
   });
 
-  it("saves the filter when the owner picks a view, keeping the other preferences", async () => {
-    const view = await open(linkTo("fd-done"));
-    const toggle = view.root.findAll(
-      (node) => node.props["data-views"] === true && node.props["aria-label"] === "View",
-    )[0]!;
-    await act(async () => toggle.props.onValueChange(["done"]));
-
-    expect(setItem).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toEqual({ view: "done", assignedToMe: true });
-    expect(world.navigate).toHaveBeenCalledWith({
-      to: "/work",
-      search: { ...linkTo("fd-done"), view: "done" },
-      replace: true,
+  it("shows no view tabs, and writes no view with the preferences it saves", async () => {
+    const view = await open({ project: "env-a:project-a" });
+    expect(
+      view.root.findAll(
+        (node) => node.props["data-views"] === true && node.props["aria-label"] !== "Layout",
+      ),
+    ).toEqual([]);
+    const layout = view.root.find(
+      (node) => node.props["data-views"] === true && node.props["aria-label"] === "Layout",
+    );
+    await act(async () => layout.props.onValueChange(["board"]));
+    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toEqual({
+      assignedToMe: true,
+      layout: "board",
     });
   });
 
@@ -807,14 +811,12 @@ describe("following a Work item link under a saved Ready filter", () => {
 
   it("shows loading rows, not an empty state, until the project's sources are read", async () => {
     world.sources.mockImplementation(() => null);
-    const unread = JSON.stringify(
-      (await open({ project: "env-a:project-a", view: "all" })).toJSON(),
-    );
+    const unread = JSON.stringify((await open({ project: "env-a:project-a" })).toJSON());
     expect(unread).not.toContain("No items");
     expect(unread).not.toContain("No Work sources");
 
     world.sources.mockImplementation(() => ({ sources: [] }));
-    const none = JSON.stringify((await open({ project: "env-a:project-a", view: "all" })).toJSON());
+    const none = JSON.stringify((await open({ project: "env-a:project-a" })).toJSON());
     expect(none).toContain("No Work sources");
   });
 
@@ -824,7 +826,7 @@ describe("following a Work item link under a saved Ready filter", () => {
       ...Array.from({ length: 60 }, (_, index) => item(`fd-closed-${index}`, { status: "done" })),
       ...Array.from({ length: 90 }, (_, index) => item(`fd-first-${index}`)),
     ];
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(lastListRead()?.pageCount).toBe(3);
     expect(lastClosedRead()).toBeUndefined();
     expect(rows(view)).toHaveLength(90);
@@ -833,7 +835,7 @@ describe("following a Work item link under a saved Ready filter", () => {
 
   it("lists an item whose status cannot be read with the open ones, Done still unread", async () => {
     world.items = [item("fd-broken", { status: "unknown" }), item("fd-done", { status: "done" })];
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(groups(view).map(({ header, rows: listed }) => ({ header, rows: listed }))).toEqual([
       { header: "Not started1", rows: ["fd-broken"] },
       { header: "Done", rows: [] },
@@ -844,23 +846,19 @@ describe("following a Work item link under a saved Ready filter", () => {
   it("asks a server without the unknown-status filter for the native open statuses alone", async () => {
     world.features = new Set(["sources"]);
     world.items = [item("fd-open"), item("fd-broken", { status: "unknown" })];
-    for (const view of ["all", "active"] as const) {
-      await open({ project: "env-a:project-a", view });
-      expect(lastListRead()?.statuses).toEqual(["todo", "in_progress"]);
-    }
-    const shown = await open({ project: "env-a:project-a", view: "all" });
+    const shown = await open({ project: "env-a:project-a" });
+    expect(lastListRead()?.statuses).toEqual(["todo", "in_progress"]);
     expect(groups(shown).find((group) => group.name === "Not started")?.rows).toEqual(["fd-open"]);
   });
 
-  it("reads further flat pages only while a filtered view comes up short", async () => {
+  it("reads further flat pages only while a filtered list comes up short", async () => {
     world.pageSize = 30;
     world.items = Array.from({ length: 90 }, (_, index) => item(`fd-first-${index}`));
-    await open({ project: "env-a:project-a", view: "ready" });
+    await open({ project: "env-a:project-a", q: "fd-first" });
     expect(lastListRead()?.pageCount).toBe(1);
   });
 
   it.each([
-    ["a filtered view", { view: "ready" }],
     ["a search", { q: "fd-first" }],
     ["another source", { source: "another-source" }],
   ])("leaves out an open item that %s has left out", async (_, narrowed) => {
@@ -870,7 +868,6 @@ describe("following a Work item link under a saved Ready filter", () => {
       item("fd-done", { status: "done" }),
     ];
     const view = await open({
-      view: "all",
       project: "env-a:project-a",
       item: `${sourceId}:fd-done`,
       ...narrowed,
@@ -886,7 +883,7 @@ describe("Work on a project without sources", () => {
     typeof node === "string" ? node : node.children.map(textOf).join("");
   const buttonReading = (view: ReactTestRenderer, label: string) =>
     view.root.findAllByType("button").find((node) => textOf(node) === label);
-  const openEmpty = () => open({ project: "env-a:project-a", view: "all" });
+  const openEmpty = () => open({ project: "env-a:project-a" });
 
   beforeEach(() => {
     world.sourcesWritable = true;
@@ -971,7 +968,7 @@ describe("a source that needs attention", () => {
 
   it("says what the source needs, then the server's message, and opens its settings", async () => {
     needingToken({ status: "auth_required", message: "The token was revoked." });
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     const alert = banner(view)!;
     expect(textOf(alert)).toContain("Tasks needs a token · The token was revoked.");
     expect(textOf(alert)).not.toContain("auth required");
@@ -987,7 +984,7 @@ describe("a source that needs attention", () => {
 
   it("says when the next try is when the health carries one", async () => {
     needingToken({ status: "rate_limited", retryAt: "2099-01-01T12:00:00.000Z" });
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(textOf(banner(view)!)).toMatch(/^Tasks is rate limited · Next try: \S/);
   });
 });
@@ -1316,7 +1313,6 @@ describe("the Work filter toolbar", () => {
       "button:Open search",
       "input:Search work",
       "div:Layout",
-      "div:View",
       "button:Sort: Updated",
       "button:Filter",
       "input:Find a filter",
@@ -1430,7 +1426,7 @@ describe("Work label and assignee filters", () => {
       ...Array.from({ length: 35 }, (_, index) => item(`other-${index}`, { assignee: "me" })),
       item("matching", { labels: ["later"], assignee: "me" }),
     ];
-    const view = await open({ project: "env-a:project-a", view: "ready" });
+    const view = await open({ project: "env-a:project-a" });
     const more = view.root
       .findAllByType("button")
       .find((node) => labelOf(node.props.children) === "Load more items")!;
@@ -1460,7 +1456,7 @@ describe("Work label and assignee filters", () => {
     expect(setItem).not.toHaveBeenCalled();
   });
 
-  it("saves an explicit assignment choice and retains the view preference", async () => {
+  it("saves an explicit assignment choice and writes no view", async () => {
     const view = await open({ project: "env-a:project-a" });
     await openFilterField(view, "assignee");
     const toggle = view.root
@@ -1471,10 +1467,7 @@ describe("Work label and assignee filters", () => {
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
     expect(rows(view)).toHaveLength(3);
-    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toEqual({
-      view: "ready",
-      assignedToMe: false,
-    });
+    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toEqual({ assignedToMe: false });
   });
 });
 
@@ -1535,7 +1528,7 @@ describe("the Work Filter menu", () => {
   });
 
   it("is one menu of assignee, type, status and labels, without an Assigned to me toggle", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
     // A status the listed items carry is offered above the fold of every other status.
     world.items = [
       item("PROJ-1", {
@@ -1561,7 +1554,7 @@ describe("the Work Filter menu", () => {
   });
 
   it("reads a stored Assigned to me as Assignee: Me", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: true })]]);
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: true })]]);
     const view = await open({ project: "env-a:project-a" });
     expect(chips(view)).toEqual(["Assignee: Me"]);
     await openFilterField(view, "assignee");
@@ -1570,7 +1563,7 @@ describe("the Work Filter menu", () => {
   });
 
   it("narrows the list to a person found by search, which replaces Me", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: true })]]);
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: true })]]);
     const view = await open({ project: "env-a:project-a" });
     await openFilterField(view, "assignee");
     const find = view.root.findByProps({ "aria-label": "Find a filter" });
@@ -1588,7 +1581,7 @@ describe("the Work Filter menu", () => {
   });
 
   it("removes one chip and leaves the other filters applied", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
     const view = await open({
       project: "env-a:project-a",
       assignee: "unassigned",
@@ -1621,7 +1614,7 @@ describe("the Work Filter menu", () => {
   });
 
   it("offers no status filter on the board, whose columns are the statuses", async () => {
-    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
     const view = await open({
       project: "env-a:project-a",
       layout: "board",
@@ -1670,7 +1663,7 @@ describe("the Work Filter menu", () => {
           },
         ],
       }));
-      stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+      stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
     });
     const versionLines = (view: ReactTestRenderer) =>
       view.root.findAll((node) => node.type === "aside" && node.props["data-version"] === true);
@@ -1732,7 +1725,7 @@ describe("the Work Filter menu", () => {
       } as Partial<TestItem>);
 
     beforeEach(() => {
-      stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+      stored = new Map([[PREFERENCES_KEY, JSON.stringify({ assignedToMe: false })]]);
     });
 
     it("lists every type of the project under a version filter, muting those it leaves out", async () => {
@@ -1914,7 +1907,7 @@ describe("a row holding an unsent comment", () => {
     useWorkCommentDrafts.setState({
       byKey: { [`env-a:${sourceId}:fd-a`]: { body: "half a thought", mentions: [] } },
     });
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(unsentMarks(view, "fd-a")).toHaveLength(1);
     expect(unsentMarks(view, "fd-b")).toHaveLength(0);
 
@@ -1929,8 +1922,8 @@ describe("Work list order", () => {
       item("fd-a", { updatedAt: "2026-12-02T00:00:00.000Z" }),
       item("fd-b", { updatedAt: "2026-12-01T00:00:00.000Z" }),
     ];
-    const search = validateWorkSearch({ project: "env-a:project-a", view: "all" });
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const search = validateWorkSearch({ project: "env-a:project-a" });
+    const view = await open({ project: "env-a:project-a" });
     expect(rows(view).map((row) => row.text)).toEqual([
       expect.stringContaining("fd-a"),
       expect.stringContaining("fd-b"),
@@ -1983,31 +1976,21 @@ describe("grouping the list by whose move it is", () => {
     ];
   });
 
-  it.each(["all", "active"] as const)(
-    "puts %s under counted headers in order, Done folded and the others open",
-    async (view) => {
-      const shown = await open({ project: "env-a:project-a", view });
-      const expected = [
-        { header: "Needs you1", open: true, rows: ["fd-asks"] },
-        { header: "In progress1", open: true, rows: ["fd-runs"] },
-      ];
-      expect(summary(shown)).toEqual(
-        view === "active"
-          ? expected
-          : [
-              ...expected,
-              { header: "Not started2", open: true, rows: ["fd-new", "fd-later"] },
-              // Unread until it is unfolded, so it counts nothing yet.
-              { header: "Done", open: false, rows: [] },
-            ],
-      );
-      expect(shown.root.findAll((node) => node.props.role === "list")).toHaveLength(1);
-      expect(lastClosedRead()).toBeUndefined();
-    },
-  );
+  it("puts items under counted headers in order, Done folded and the others open", async () => {
+    const shown = await open({ project: "env-a:project-a" });
+    expect(summary(shown)).toEqual([
+      { header: "Needs you1", open: true, rows: ["fd-asks"] },
+      { header: "In progress1", open: true, rows: ["fd-runs"] },
+      { header: "Not started2", open: true, rows: ["fd-new", "fd-later"] },
+      // Unread until it is unfolded, so it counts nothing yet.
+      { header: "Done", open: false, rows: [] },
+    ]);
+    expect(shown.root.findAll((node) => node.props.role === "list")).toHaveLength(1);
+    expect(lastClosedRead()).toBeUndefined();
+  });
 
   it("opens Done on click and folds it again", async () => {
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     await act(async () =>
       groups(view)
         .find((group) => group.name === "Done")!
@@ -2035,7 +2018,7 @@ describe("grouping the list by whose move it is", () => {
   it("counts every open item exactly, and Done n+ once read while more pages exist", async () => {
     // One item a page: the four open items fit the automatic budget of five.
     world.pageSize = 1;
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(groups(view).map((group) => group.header)).toEqual([
       "Needs you1",
       "In progress1",
@@ -2064,7 +2047,7 @@ describe("grouping the list by whose move it is", () => {
       item("fd-older", { updatedAt: "2026-10-31T03:00:00.000Z" }),
       item("fd-oldest", { updatedAt: "2026-10-31T02:00:00.000Z" }),
     ];
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(lastListRead()?.pageCount).toBe(5);
     expect(groups(view).map((group) => group.header)).toEqual([
       "Needs you1+",
@@ -2082,7 +2065,7 @@ describe("grouping the list by whose move it is", () => {
     ["a label filter", { labels: ["work"] }],
   ])("shows All as one flat list in one read while %s is on", async (_, filter) => {
     world.items = world.items.map((entry) => ({ ...entry, labels: ["work"] }));
-    const view = await open({ project: "env-a:project-a", view: "all", ...filter });
+    const view = await open({ project: "env-a:project-a", ...filter });
     expect(groups(view)).toEqual([]);
     expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual([
       "fd-done-1",
@@ -2100,19 +2083,19 @@ describe("grouping the list by whose move it is", () => {
       item("fd-newer", { title: "After fd-later", updatedAt: "2026-11-01T00:00:00.000Z" }),
       ...world.items,
     ];
-    const view = await open({ project: "env-a:project-a", view: "all", q: "fd-later" });
+    const view = await open({ project: "env-a:project-a", q: "fd-later" });
     expect(groups(view)).toEqual([]);
     expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-later", "fd-newer"]);
   });
 
   it("brings the groups and Done's fold back once the search is cleared", async () => {
-    const view = await open({ project: "env-a:project-a", view: "all", q: "fd-done" });
+    const view = await open({ project: "env-a:project-a", q: "fd-done" });
     expect(groups(view)).toEqual([]);
     expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-done-1"]);
     await act(async () =>
       view.update(
         createElement(WorkRouteView, {
-          search: validateWorkSearch({ project: "env-a:project-a", view: "all" }),
+          search: validateWorkSearch({ project: "env-a:project-a" }),
         }),
       ),
     );
@@ -2135,11 +2118,23 @@ describe("grouping the list by whose move it is", () => {
     ]);
   });
 
-  it("keeps a stored Ready view", async () => {
+  it("ignores a stored Ready view, grouping the list with Done folded and unread", async () => {
     stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "ready", assignedToMe: false })]]);
     const view = await open({ project: "env-a:project-a" });
-    expect(groups(view)).toEqual([]);
-    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-new", "fd-later"]);
+    expect(summary(view).map(({ header, open }) => ({ header, open }))).toEqual([
+      { header: "Needs you1", open: true },
+      { header: "In progress1", open: true },
+      { header: "Not started2", open: true },
+      { header: "Done", open: false },
+    ]);
+    expect(lastClosedRead()).toBeUndefined();
+    await act(async () =>
+      groups(view)
+        .find((group) => group.name === "Done")!
+        .toggle(),
+    );
+    expect(lastClosedRead()?.statuses).toEqual(["done", "cancelled"]);
+    expect(groups(view).at(-1)?.rows).toEqual(["fd-done-1", "fd-gone"]);
   });
 
   it("lists in-progress items no thread waits on under In progress", async () => {
@@ -2153,18 +2148,12 @@ describe("grouping the list by whose move it is", () => {
       item("fd-by-hand", { status: "in_progress", updatedAt: "2026-10-31T09:00:00.000Z" }),
       ...world.items,
     ];
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(groups(view)[0]).toMatchObject({ name: "Needs you", rows: ["fd-asks"] });
     // Whoever works on it moves it next, whether a thread once worked on it or it moved by hand.
     expect(groups(view).find((group) => group.name === "In progress")?.rows).toEqual(
       expect.arrayContaining(["fd-alone", "fd-by-hand"]),
     );
-  });
-
-  it.each(["ready", "done"] as const)("keeps %s one flat list", async (view) => {
-    const shown = await open({ project: "env-a:project-a", view });
-    expect(groups(shown)).toEqual([]);
-    expect(rows(shown).length).toBeGreaterThan(0);
   });
 
   it("places rows by the hint the injected row signal's module gives", async () => {
@@ -2184,7 +2173,7 @@ describe("grouping the list by whose move it is", () => {
     await act(async () => {
       view = create(
         createElement(WorkRouteView, {
-          search: validateWorkSearch({ project: "env-a:project-a", view: "all" }),
+          search: validateWorkSearch({ project: "env-a:project-a" }),
           rowSignal: rowSignal as never,
         }),
       );
@@ -2270,7 +2259,7 @@ describe("an item another item holds", () => {
   });
 
   it("says what its row waits on instead of Blocked", async () => {
-    const view = await show({ project: "env-a:project-a", view: "all" });
+    const view = await show({ project: "env-a:project-a" });
     const text = rowOf(view, "fd-held");
     expect(text).not.toContain("Blocked");
     expect(text).toContain("waits on fd-first");
@@ -2278,7 +2267,7 @@ describe("an item another item holds", () => {
   });
 
   it("names a queued row's blocker once, as its place", async () => {
-    const view = await show({ project: "env-a:project-a", view: "all" }, queueing(["fd-held"]));
+    const view = await show({ project: "env-a:project-a" }, queueing(["fd-held"]));
     const text = rowOf(view, "fd-held");
     expect(occurrences(text, "after fd-first")).toBe(1);
     expect(text).not.toContain("waits on");
@@ -2299,7 +2288,7 @@ describe("an item another item holds", () => {
   it("keeps the Blocked mark of a delivery that waits on the owner", async () => {
     world.items = [...world.items, item("fd-owner")];
     const view = await show(
-      { project: "env-a:project-a", view: "all" },
+      { project: "env-a:project-a" },
       queueing([], { key: "fd-owner", text: "Blocked" }),
     );
     expect(rowOf(view, "fd-owner")).toContain("Blocked");
@@ -2353,16 +2342,16 @@ describe("a new search while its read is out", () => {
   });
 
   it("narrows the rows on screen by title and label, with no skeleton, then takes the answer", async () => {
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     expect(keys(view)).toEqual(["fd-aaaaaa", "fd-bbbbbb", "fd-cccccc"]);
     const answer = holdSearchReads();
-    await visit(view, { project: "env-a:project-a", view: "all", q: "LOGIN" });
+    await visit(view, { project: "env-a:project-a", q: "LOGIN" });
     expect(lastListRead()?.search).toBe("LOGIN");
     expect(skeleton(view)).toBe(false);
     expect(keys(view)).toEqual(["fd-aaaaaa", "fd-bbbbbb"]);
     // The server matches titles alone here, so its answer drops the label match.
     answer();
-    await visit(view, { project: "env-a:project-a", view: "all", q: "login" });
+    await visit(view, { project: "env-a:project-a", q: "login" });
     expect(keys(view)).toEqual(["fd-aaaaaa"]);
   });
 
@@ -2374,18 +2363,18 @@ describe("a new search while its read is out", () => {
       }),
       ...world.items,
     ];
-    const view = await open({ project: "env-a:project-a", view: "all", q: "the" });
+    const view = await open({ project: "env-a:project-a", q: "the" });
     expect(keys(view)).toEqual(["fd-dddddd", "fd-aaaaaa", "fd-bbbbbb", "fd-cccccc"]);
     holdSearchReads();
-    await visit(view, { project: "env-a:project-a", view: "all", q: "fd-cccccc" });
+    await visit(view, { project: "env-a:project-a", q: "fd-cccccc" });
     expect(skeleton(view)).toBe(false);
     expect(keys(view)).toEqual(["fd-cccccc", "fd-dddddd"]);
   });
 
   it("keeps rows of another list out of a search's wait", async () => {
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a" });
     holdSearchReads();
-    await visit(view, { project: "env-a:project-a", view: "done", q: "login" });
+    await visit(view, { project: "env-a:project-a", labels: ["Login"], q: "login" });
     expect(keys(view)).toEqual([]);
     expect(skeleton(view)).toBe(true);
   });
@@ -2461,10 +2450,7 @@ describe("the board layout", () => {
 
   it("opens the layout this device kept when the link names none", async () => {
     world.items = [item("fd-aaaaaa")];
-    stored.set(
-      PREFERENCES_KEY,
-      JSON.stringify({ view: "all", assignedToMe: false, layout: "board" }),
-    );
+    stored.set(PREFERENCES_KEY, JSON.stringify({ assignedToMe: false, layout: "board" }));
     const view = await open({ project: "env-a:project-a" });
     expect(board(view)).toBeDefined();
 
@@ -2695,10 +2681,7 @@ describe("the page of projects", () => {
   });
 
   it("opens a chosen project in the layout last used, and Projects comes back", async () => {
-    stored.set(
-      PREFERENCES_KEY,
-      JSON.stringify({ view: "all", assignedToMe: false, layout: "board" }),
-    );
+    stored.set(PREFERENCES_KEY, JSON.stringify({ assignedToMe: false, layout: "board" }));
     const page = await open({});
     await act(async () => projectRows(page)[0]!.open());
     expect(world.navigate).toHaveBeenLastCalledWith({
@@ -2736,10 +2719,7 @@ describe("the page of projects", () => {
 
   it("keeps New work item on the project last used", async () => {
     world.writable = true;
-    stored.set(
-      PREFERENCES_KEY,
-      JSON.stringify({ view: "all", assignedToMe: false, project: `env-a:${beta}` }),
-    );
+    stored.set(PREFERENCES_KEY, JSON.stringify({ assignedToMe: false, project: `env-a:${beta}` }));
     const view = await open({ new: true });
     expect(projectRows(view)).toEqual([]);
     const dialog = view.root.findAllByType("aside").find((node) => node.props["data-create"]);
@@ -2755,7 +2735,7 @@ describe("a Work item just created", () => {
     assignee: null,
     nativeStatus: null,
   };
-  const list = { project: "env-a:project-a", view: "all" };
+  const list = { project: "env-a:project-a" };
   const create = async (view: ReactTestRenderer, search: Record<string, unknown> = list) => {
     const dialog = view.root.findAllByType("aside").find((node) => node.props["data-create"])!;
     await act(async () => dialog.props.onCreated(created));
@@ -2885,23 +2865,6 @@ describe("a Work item just created", () => {
     expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
   });
 
-  it("leaves when another tab is picked", async () => {
-    const filtered = { ...list, labels: ["urgent"] };
-    const view = await open(filtered);
-    read = { items: [], waiting: false, failed: false };
-    await create(view, filtered);
-    expect(rows(view)[0]?.text).toContain("PROJ-7");
-
-    await act(async () =>
-      view.update(
-        createElement(WorkRouteView, {
-          search: validateWorkSearch({ ...filtered, view: "done", item: `${sourceId}:PROJ-7` }),
-        }),
-      ),
-    );
-    expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
-  });
-
   it("is its live summary while kept, so a status change moves its card", async () => {
     const filtered = { ...list, labels: ["urgent"], layout: "board" };
     const view = await open(filtered);
@@ -3007,36 +2970,36 @@ describe("a row under Factory's group headers", () => {
   });
 
   it("shows a queued row's place under Queued without a Queued badge, and the badge in a search", async () => {
-    const grouped = await show({ view: "all" });
+    const grouped = await show({});
     expect(groupOf(grouped, "fd-queued")).toBe("Queued");
     const text = rowOf(grouped, "fd-queued");
     expect(text).toContain("Next");
     expect(text).not.toContain("Queued");
 
-    const found = await show({ view: "all", q: "Cache" });
+    const found = await show({ q: "Cache" });
     expect(groups(found)).toEqual([]);
     expect(rowOf(found, "fd-queued")).toContain("Queued");
   });
 
   it("shows a blocked delivery's reason under Needs you without a Blocked badge", async () => {
-    const view = await show({ view: "all" });
+    const view = await show({});
     expect(groupOf(view, "fd-blocked")).toBe("Needs you");
     const text = rowOf(view, "fd-blocked");
     expect(text).toContain("Tests fail on main.");
     expect(text).not.toContain("Blocked");
 
-    const found = await show({ view: "all", q: "Fix" });
+    const found = await show({ q: "Fix" });
     expect(rowOf(found, "fd-blocked")).toContain("Blocked");
   });
 
   it("names a running delivery's stage once under In progress", async () => {
-    const view = await show({ view: "all" });
+    const view = await show({});
     expect(groupOf(view, "fd-running")).toBe("In progress");
     const text = rowOf(view, "fd-running");
     expect(occurrences(text, "Author")).toBe(1);
     expect(text).not.toContain("Running");
 
-    const found = await show({ view: "all", q: "Port" });
+    const found = await show({ q: "Port" });
     expect(rowOf(found, "fd-running")).toContain("Running · Author");
   });
 });

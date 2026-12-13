@@ -7,12 +7,12 @@ import * as SecureStore from "expo-secure-store";
 
 const KEY = "foredeck.work.list-preferences.v1";
 
-/** The Work list's remembered view, assignee filter and project; All when none is stored or readable. */
+/** The Work list's remembered assignee filter and project. */
 export function loadWorkListPreferences(): WorkListPreferences {
   try {
-    return readWorkListPreferences(SecureStore.getItem(KEY), "all");
+    return readWorkListPreferences(SecureStore.getItem(KEY));
   } catch {
-    return readWorkListPreferences(null, "all");
+    return readWorkListPreferences(null);
   }
 }
 

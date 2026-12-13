@@ -1,10 +1,8 @@
-import { itemInView, type WorkView } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { type WorkItemSummary, workItemRefString } from "@t3tools/contracts/fd/work-management";
 import type { WorkAssigneeFilter } from "./WorkFilterMenu";
 
 export interface WorkShownFilters {
-  readonly view: WorkView;
   readonly term: string | undefined;
   readonly labels: ReadonlyArray<string>;
   readonly assignee: WorkAssigneeFilter | null;
@@ -16,11 +14,10 @@ export interface WorkShownFilters {
 const lower = (values: ReadonlyArray<string>) => values.map((value) => value.toLowerCase());
 
 /**
- * Whether the list's view, search or filters leave out an item just created. Only what the item
+ * Whether the list's search or filters leave out an item just created. Only what the item
  * itself shows counts: whose "me" is cannot be told here, so only an unassigned item misses it.
  */
 export const workFiltersHide = (item: WorkItemSummary, filters: WorkShownFilters): boolean => {
-  if (!itemInView(filters.view, item, [])) return true;
   const term = filters.term?.toLowerCase();
   if (term !== undefined && !`${item.key} ${item.title}`.toLowerCase().includes(term)) return true;
   const labels = lower(item.labels);

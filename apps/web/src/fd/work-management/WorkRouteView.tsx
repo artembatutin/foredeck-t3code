@@ -3,14 +3,12 @@ import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/envir
 import {
   compareWorkItems,
   holdWorkOrder,
-  itemInView,
   linksByItem,
   normalizeWorkLabels,
   workFilterSources,
   workSourceListFilters,
   readWorkListPreferences,
   refreshWork,
-  runStateOf,
   selectWorkProject,
   shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
@@ -20,7 +18,6 @@ import {
   WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_LAYOUTS,
   WORK_SORTS,
-  WORK_VIEWS,
   workBoardColumns,
   workBoardWorkflow,
   type WorkBoardWorkflows,
@@ -30,7 +27,6 @@ import {
   workListGroupCount,
   workListGroups,
   workListPhase,
-  workViewGrouped,
   workSearchFirst,
   workSearchMention,
   workStatusMark,
@@ -52,15 +48,12 @@ import {
   type WorkPagedSource,
   type WorkQueuePlace,
   type WorkRowActionHint,
-  type WorkRunState,
   type WorkSort,
-  type WorkView,
   workGroupedReads,
   workItemKeyLabel,
   workItemStatus,
   workListsUnknownStatus,
   workListsWaiting,
-  workViewStatuses,
   workWorkflowQuery,
   workSettingsLinkLabel,
   writeWorkListPreferences,
@@ -191,7 +184,6 @@ export interface WorkSearch {
   /** `<environmentId>:<projectId>`, the scoped project key. */
   readonly project?: string;
   readonly source?: string;
-  readonly view?: WorkView;
   /** List or board; absent for the one this device last showed. */
   readonly layout?: WorkLayout;
   readonly q?: string;
@@ -217,16 +209,15 @@ export interface WorkSearch {
 
 const readStoredPreferences = () => {
   try {
-    return readWorkListPreferences(window.localStorage.getItem(PREFERENCES_KEY), "all");
+    return readWorkListPreferences(window.localStorage.getItem(PREFERENCES_KEY));
   } catch {
-    return readWorkListPreferences(null, "all");
+    return readWorkListPreferences(null);
   }
 };
 
 export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
   const text = (value: unknown, max = 200) =>
     typeof value === "string" && value.length > 0 ? value.slice(0, max) : undefined;
-  const view = WORK_VIEWS.find((entry) => entry.value === raw.view)?.value;
   const layout = WORK_LAYOUTS.find((entry) => entry === raw.layout);
   const sort = WORK_SORTS.find((entry) => entry.value === raw.sortBy && entry.value !== "updated")
     ?.value as Exclude<WorkSort, "updated"> | undefined;
@@ -248,7 +239,6 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
   return {
     ...(text(raw.project, 400) === undefined ? {} : { project: text(raw.project, 400)! }),
     ...(text(raw.source) === undefined ? {} : { source: text(raw.source)! }),
-    ...(view === undefined ? {} : { view }),
     ...(layout === undefined ? {} : { layout }),
     ...(text(raw.q) === undefined ? {} : { q: text(raw.q)! }),
     ...(Array.isArray(raw.labels) && raw.labels.every((label) => typeof label === "string")
@@ -501,17 +491,14 @@ function WorkProjectView({
   useEffect(() => {
     if (projectKey !== null) rememberProjectFilters(projectKey, search);
   }, [projectKey, search]);
-  const chosenView = search.view ?? readStoredPreferences().view;
   const layout: WorkLayout = search.layout ?? readStoredPreferences().layout ?? "list";
   const board = layout === "board";
-  // The board's columns already split items by status, so it shows every view's items.
-  const view: WorkView = board ? "all" : chosenView;
   const sort: WorkSort = search.sortBy ?? "updated";
   const commitQuery = (q: string | undefined) => setSearch({ q });
   const [query, setQuery] = useWorkSearchInput(search, commitQuery);
   const [creating, setCreating] = useState<WorkSource | null>(null);
   // The item just created, listed while the list stays as it was, as the sources' reads can lag
-  // behind. A pressed Refresh, Dismiss, or another tab, filter, search or sort drops it.
+  // behind. A pressed Refresh, Dismiss, or another filter, search or sort drops it.
   const [created, setCreated] = useState<{
     readonly environmentId: EnvironmentId;
     readonly item: WorkItemSummary;
@@ -536,18 +523,6 @@ function WorkProjectView({
       // Storage is a convenience; the URL still carries the layout.
     }
     setSearch({ layout: next });
-  };
-
-  const setView = (next: WorkView) => {
-    try {
-      window.localStorage.setItem(
-        PREFERENCES_KEY,
-        writeWorkListPreferences({ ...readStoredPreferences(), view: next }),
-      );
-    } catch {
-      // Storage is a convenience; the URL still carries the view.
-    }
-    setSearch({ view: next });
   };
 
   const sourcesQuery = useEnvironmentQuery(
@@ -630,11 +605,11 @@ function WorkProjectView({
   const term = search.q?.trim() || undefined;
   const narrowed = appliedFilters.length > 0;
   const filtering = labels.length > 0 || assignedToMe || narrowed || term !== undefined;
-  // Filtered, every view is one flat list, so nothing found sits in a folded group.
-  const grouped = board || workViewGrouped(view, filtering);
+  // Filtered, the list is flat, so nothing found sits in a folded group.
+  const grouped = board || !filtering;
   // Pages loaded so far; any change to what the list shows starts again from the first page.
   // Everything the list shows but its search, whose rows a new search narrows while it is read.
-  const listScope = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${view}|${layout}|${JSON.stringify([labels, assigneeFilter, types, statusNames, fixVersions])}`;
+  const listScope = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${layout}|${JSON.stringify([labels, assigneeFilter, types, statusNames, fixVersions])}`;
   const listKey = `${listScope}|${term ?? ""}`;
   const [paging, setPaging] = useState({ key: listKey, pageCount: 1, closedPageCount: 1 });
   const pageCount = paging.key === listKey ? paging.pageCount : 1;
@@ -669,12 +644,12 @@ function WorkProjectView({
   const groupedReads = (closedPages: number) =>
     listBase === null
       ? null
-      : workGroupedReads(listBase, view, { openPages: pageCount, closedPages, listsUnknown });
+      : workGroupedReads(listBase, { openPages: pageCount, closedPages, listsUnknown });
   const openRead = grouped
     ? (groupedReads(0)?.open ?? null)
     : listBase === null
       ? null
-      : { ...listBase, statuses: workViewStatuses(view, listsUnknown), pageCount };
+      : { ...listBase, pageCount };
   const openAtom = openRead === null ? null : workEnvironment.pagedList(openRead);
   const openLists = useWorkSearchRows(
     `${listScope}|open`,
@@ -687,12 +662,11 @@ function WorkProjectView({
     selectedRef !== undefined &&
     selectedRef.sourceId === item.ref.sourceId &&
     selectedRef.itemId === item.ref.itemId;
-  // All leaves nothing out, so an item open beside it that it does not list is further down than
-  // this view reads by itself, however far that is. Its own read, the one the detail makes, lists
-  // it first until the pages reach it, and unfolds Done when it is done. A search or another source
+  // The list leaves nothing out, so an item open beside it that it does not list is further down
+  // than it reads by itself, however far that is. Its own read, the one the detail makes, lists it
+  // first until the pages reach it, and unfolds Done when it is done. A search or another source
   // can leave it out on purpose.
   const selectedReadable =
-    view === "all" &&
     term === undefined &&
     labels.length === 0 &&
     assigneeFilter === null &&
@@ -771,13 +745,6 @@ function WorkProjectView({
   );
   const shellOf = (threadId: ThreadId) => byThread.get(threadId);
   const itemLinks = linksByItem(linksQuery.data?.links ?? []);
-  const runStates = new Map<string, ReadonlyArray<WorkRunState>>();
-  for (const [key, links] of itemLinks) {
-    runStates.set(
-      key,
-      links.map((link) => runStateOf(shellOf(link.threadId))),
-    );
-  }
   // Until the links and the shells are both read, a row says nothing of its threads.
   const linksKnown = linksQuery.data !== null && projectsKnown;
 
@@ -792,7 +759,7 @@ function WorkProjectView({
     closedAtom !== null &&
     closedLists.length > 0 &&
     closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
-  const doneUnread = grouped && view === "all" && !closedLoaded;
+  const doneUnread = grouped && !closedLoaded;
   const lastRefreshed = Math.max(0, ...lists.map(({ pages }) => pages.updatedAt));
   const prioritySchemeOf = (item: WorkItemSummary) =>
     workflows.priorities.get(item.ref.sourceId) ?? null;
@@ -811,9 +778,6 @@ function WorkProjectView({
         listedKeys.add(key);
         return true;
       })
-      .filter(({ item }) =>
-        itemInView(view, item, runStates.get(workItemRefString(item.ref)) ?? []),
-      )
       .toSorted((left, right) => compare(left.item, right.item)),
     term,
     (entry) => entry.item.key,
@@ -828,10 +792,8 @@ function WorkProjectView({
     readonly releasedAt: number | null;
   }>({ key: heldKey, keys: [], releasedAt: null });
   const sameList = held.key === heldKey;
-  // The board shows every tab's items, so its tab is kept apart from the list read's key.
-  const createdKey = `${heldKey}|${chosenView}`;
-  if (created !== null && created.listKey !== createdKey) setCreated(null);
-  const kept = created !== null && created.listKey === createdKey ? created : null;
+  if (created !== null && created.listKey !== heldKey) setCreated(null);
+  const kept = created !== null && created.listKey === heldKey ? created : null;
   // Its own read, so a status changed since the create moves it to its group or column.
   const keptLive = useEnvironmentQuery(
     kept === null
@@ -885,7 +847,6 @@ function WorkProjectView({
   const createdHidden =
     createdShown !== null &&
     workFiltersHide(createdShown, {
-      view,
       term,
       labels,
       assignee: assigneeFilter,
@@ -893,7 +854,7 @@ function WorkProjectView({
       statusNames,
       fixVersions,
     });
-  // A grouped view reads its open items to their end, and a filtered view that came up short
+  // The grouped list reads its open items to their end, and a filtered list that came up short
   // reads further pages, both by themselves within a small budget. Adjusted during render: each
   // step raises the page count, so it settles within the budget.
   if (
@@ -947,7 +908,7 @@ function WorkProjectView({
   const supported = support.size > 0;
   const readable = readableEnvironments.length > 0;
 
-  const empty = workEmptyState({ view, term, labels, assignedToMe, narrowed }, messages);
+  const empty = workEmptyState({ term, labels, assignedToMe, narrowed }, messages);
   const phase = workListPhase({
     sourcesRead: sourcesQuery.data !== null,
     sourcesFailed: sourcesQuery.error !== null,
@@ -1112,7 +1073,7 @@ function WorkProjectView({
         signal={signal}
         rowSignal={rowSignal}
         group={group}
-        showStatus={workRowShowsStatus({ view, grouped, item }, messages)}
+        showStatus={workRowShowsStatus({ grouped, item }, messages)}
         sourceCount={sources.length}
         ownedLabels={ownedLabels}
         place={rowPlace(item, place)}
@@ -1358,7 +1319,6 @@ function WorkProjectView({
               setSearch({
                 project: undefined,
                 source: undefined,
-                view: undefined,
                 item: undefined,
               })
             }
@@ -1440,16 +1400,10 @@ function WorkProjectView({
           </EmptyHeader>
           {empty.action === null ? null : (
             <EmptyContent>
-              {empty.action === "show-all" ? (
-                <Button size="sm" variant="outline" onClick={() => setView("all")}>
-                  <T>Show all items</T>
-                </Button>
-              ) : (
-                <Button size="sm" variant="outline" onClick={clearFilters}>
-                  <XIcon />
-                  {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
-                </Button>
-              )}
+              <Button size="sm" variant="outline" onClick={clearFilters}>
+                <XIcon />
+                {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
+              </Button>
             </EmptyContent>
           )}
         </Empty>
@@ -1624,22 +1578,6 @@ function WorkProjectView({
                         onSource={(source) => setSearch({ source })}
                       />
                     ) : null}
-                    {board ? null : (
-                      <ToggleGroup
-                        aria-label={gt({ context: "noun, which work list view is shown" })`View`}
-                        value={[view]}
-                        onValueChange={(next) => {
-                          const value = WORK_VIEWS.find((entry) => entry.value === next[0]);
-                          if (value) setView(value.value);
-                        }}
-                      >
-                        {WORK_VIEWS.map((entry) => (
-                          <Toggle key={entry.value} value={entry.value}>
-                            {messages(entry.label)}
-                          </Toggle>
-                        ))}
-                      </ToggleGroup>
-                    )}
                     <WorkSortMenu
                       sort={sort}
                       onSort={(next) =>
@@ -1746,7 +1684,7 @@ function WorkProjectView({
           }}
           // Runs after the close in the same tick, so it clears the flag the close's stale search kept.
           onCreated={(item) => {
-            setCreated({ environmentId: selectedProject.environmentId, item, listKey: createdKey });
+            setCreated({ environmentId: selectedProject.environmentId, item, listKey: heldKey });
             setSearch({ item: workItemRefString(item.ref), new: undefined });
           }}
         />

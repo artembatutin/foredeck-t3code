@@ -206,7 +206,6 @@ describe("opening a linked item", () => {
       search: {
         project: "env-a:item-project",
         item: `${ownSource}:fd-aaaaaa`,
-        view: "all",
       },
     });
   });

@@ -19,7 +19,6 @@ import {
   type WorkSourceKind,
   type WorkSourceSaveInput,
   type WorkStatus,
-  workItemHeld,
   workItemRefString,
   workItemScopeChanged,
   workItemWaiting,
@@ -96,18 +95,6 @@ export const RUN_STATE_LABELS: Record<WorkRunState, string> = {
   missing: msg("Unavailable"),
 };
 
-const isOpen = (state: WorkRunState) =>
-  state === "working" || state === "needs-input" || state === "idle";
-
-export type WorkView = "ready" | "active" | "all" | "done";
-
-export const WORK_VIEWS: ReadonlyArray<{ readonly value: WorkView; readonly label: string }> = [
-  { value: "ready", label: msg("Ready") },
-  { value: "active", label: msg("Active") },
-  { value: "all", label: msg("All") },
-  { value: "done", label: msg("Done") },
-];
-
 export type WorkSort = "updated" | "created" | "priority";
 
 export const WORK_SORTS: ReadonlyArray<{ readonly value: WorkSort; readonly label: string }> = [
@@ -168,31 +155,6 @@ export const holdWorkOrder = <Entry>(
     .sort((left, right) => rank.get(keyOf(left))! - rank.get(keyOf(right))!);
   let next = 0;
   return sorted.map((entry) => (rank.has(keyOf(entry)) ? held[next++]! : entry));
-};
-
-/**
- * Which views an item belongs to. Ready is an unblocked todo nobody is working on and with no
- * result waiting on its owner; Active is in progress, has an open linked thread or holds such a
- * result, unless it is finished or cancelled; Done is finished or cancelled.
- */
-export const itemInView = (
-  view: WorkView,
-  item: Pick<WorkItemSummary, "status" | "blocked" | "held">,
-  states: ReadonlyArray<WorkRunState>,
-): boolean => {
-  const open = states.some(isOpen);
-  const held = workItemHeld(item);
-  switch (view) {
-    case "all":
-      return true;
-    case "done":
-      return item.status === "done" || item.status === "cancelled";
-    case "active":
-      if (item.status === "done" || item.status === "cancelled") return false;
-      return open || held || item.status === "in_progress";
-    case "ready":
-      return item.status === "todo" && !item.blocked && !open && !held;
-  }
 };
 
 /** What a Work row says of an item: what it waits on its owner for, or that a thread is running. */
@@ -274,13 +236,11 @@ export const WORK_STATUS_LABELS: Record<WorkStatus, string | Msg> = {
 };
 
 /**
- * Whether a Work row shows its status badge. Group headers (`grouped`) and the Ready and Done tabs
- * already say it, so only a flat All or Active list does, unless the source names the status
- * itself in words the default name does not.
+ * Whether a Work row shows its status badge. Group headers (`grouped`) already say it, so only a
+ * flat list does, unless the source names the status itself in words the default name does not.
  */
 export const workRowShowsStatus = (
   input: {
-    readonly view: WorkView;
     readonly grouped: boolean;
     readonly item: Pick<WorkItemSummary, "status" | "nativeStatus">;
   },
@@ -292,7 +252,7 @@ export const workRowShowsStatus = (
     read(WORK_STATUS_LABELS[item.status]).toLowerCase(),
   );
   if (native !== "" && !defaults.includes(native)) return true;
-  return !input.grouped && (input.view === "all" || input.view === "active");
+  return !input.grouped;
 };
 
 /** An item's key, with its tracker's own type beside it where it has one: `PROJ-12 · Epic`. */
@@ -471,13 +431,6 @@ export const WORK_LIST_GROUPS: ReadonlyArray<{
   { value: "not-started", label: msg({ context: "work list group header" })`Not started` },
   { value: "done", label: msg({ context: "work list group header" })`Done` },
 ];
-
-/**
- * The views listed under group headers; Ready and Done stay one flat list. A search or filter
- * (`filtered`) shows every view flat, so nothing it finds sits in a folded group.
- */
-export const workViewGrouped = (view: WorkView, filtered: boolean): boolean =>
-  !filtered && (view === "all" || view === "active");
 
 /** The shape of a Markdown item key, the one key a search can name across sources. */
 const WORK_KEY_SEARCH = /^fd-[0-9a-hjkmnp-tv-z]{6}$/i;
@@ -781,10 +734,7 @@ export const workItemOwningProject = (
   ref: Pick<WorkItemRef, "sourceId">,
 ): ProjectId | undefined => sources.find((source) => source.sourceId === ref.sourceId)?.projectId;
 
-/**
- * Where a link to one Work item opens on the web: its exact project and the All view, the one view
- * every item belongs to. The view travels in the URL, so the owner's saved filter stays as it was.
- */
+/** Where a link to one Work item opens on the web: its exact project, with the item open. */
 export const workItemLinkTarget = (input: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
@@ -794,7 +744,6 @@ export const workItemLinkTarget = (input: {
   search: {
     project: scopedProjectKey(scopeProjectRef(input.environmentId, input.projectId)),
     item: workItemRefString(input.ref),
-    view: "all" as const,
   },
 });
 
@@ -866,29 +815,14 @@ export const workListPhase = (input: {
 export interface WorkEmptyState {
   readonly title: string;
   readonly detail: string;
-  readonly action: "clear-search" | "clear-filters" | "show-all" | null;
+  readonly action: "clear-search" | "clear-filters" | null;
 }
-
-const VIEW_MEANINGS: Record<WorkView, string> = {
-  ready: msg(
-    "Ready shows unblocked to-do items that nobody is working on and that have no result waiting on you.",
-  ),
-  active: msg(
-    "Active shows items in progress, with an open linked thread or with a result waiting on you.",
-  ),
-  done: msg("Done shows finished and cancelled items."),
-  all: msg("Items from this project's Work sources appear here."),
-};
 
 const shortened = (text: string) => (text.length > 48 ? `${text.slice(0, 48)}…` : text);
 
-/**
- * Why a list is empty, by what narrowed it: a label or assignee filter is named before the view, so
- * an owner is never sent to another view for items their own filter is hiding.
- */
+/** Why a list is empty, by what narrowed it: a filter is named before the search. */
 export const workEmptyState = (
   input: {
-    readonly view: WorkView;
     readonly term?: string | undefined;
     readonly labels: ReadonlyArray<string>;
     readonly assignedToMe: boolean;
@@ -898,12 +832,10 @@ export const workEmptyState = (
   resolve: M = mFallback,
 ): WorkEmptyState => {
   const term = input.term?.trim() ?? "";
-  const viewEntry = WORK_VIEWS.find((entry) => entry.value === input.view);
-  const viewLabel = viewEntry === undefined ? input.view : resolve(viewEntry.label);
   if (input.narrowed === true) {
     return {
       title: resolve(msg("No items match these filters")),
-      detail: resolve(msg`Nothing the applied filters match is in ${{ view: viewLabel }}.`),
+      detail: resolve(msg("Try removing a filter.")),
       action: "clear-filters",
     };
   }
@@ -926,7 +858,7 @@ export const workEmptyState = (
       detail: resolve(
         msg({
           context: "filters are clauses such as matching a term or assigned to you",
-        })`Nothing ${{ filters: narrowed }} is in ${{ view: viewLabel }}.`,
+        })`Nothing found ${{ filters: narrowed }}.`,
       ),
       action: "clear-filters",
     };
@@ -938,13 +870,11 @@ export const workEmptyState = (
       action: "clear-search",
     };
   }
-  return input.view === "all"
-    ? { title: resolve(msg("No items")), detail: resolve(VIEW_MEANINGS.all), action: null }
-    : {
-        title: resolve(msg`Nothing in ${{ view: viewLabel }}`),
-        detail: resolve(VIEW_MEANINGS[input.view]),
-        action: "show-all",
-      };
+  return {
+    title: resolve(msg("No items")),
+    detail: resolve(msg("Items from this project's Work sources appear here.")),
+    action: null,
+  };
 };
 
 /**
@@ -978,7 +908,6 @@ export type WorkLayout = (typeof WORK_LAYOUTS)[number];
 
 /** List controls a client remembers between visits. */
 export const WorkListPreferences = Schema.Struct({
-  view: Schema.Literals(["ready", "active", "all", "done"]),
   assignedToMe: Schema.Boolean,
   /** The scoped key of the project last picked, `<environmentId>:<projectId>`. */
   project: Schema.optionalKey(Schema.String),
@@ -989,13 +918,10 @@ export type WorkListPreferences = typeof WorkListPreferences.Type;
 
 const decodePreferences = Schema.decodeUnknownOption(Schema.fromJsonString(WorkListPreferences));
 
-/** Stored preferences, else `view` with no assignee filter. */
-export const readWorkListPreferences = (
-  stored: string | null,
-  view: WorkListPreferences["view"] = "ready",
-): WorkListPreferences => {
+/** Stored preferences, else none; a `view` an older client stored is ignored. */
+export const readWorkListPreferences = (stored: string | null): WorkListPreferences => {
   const decoded = stored === null ? undefined : decodePreferences(stored);
-  return decoded?._tag === "Some" ? decoded.value : { view, assignedToMe: false };
+  return decoded?._tag === "Some" ? decoded.value : { assignedToMe: false };
 };
 
 export const writeWorkListPreferences = (preferences: WorkListPreferences): string =>

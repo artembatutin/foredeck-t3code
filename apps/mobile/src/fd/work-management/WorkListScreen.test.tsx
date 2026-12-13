@@ -7,7 +7,7 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 const world = vi.hoisted(() => ({
   navigate: vi.fn(),
   savePreferences: vi.fn(),
-  preferences: { view: "ready", assignedToMe: false },
+  preferences: { assignedToMe: false } as { view?: string; assignedToMe: boolean },
   pagedList: vi.fn(),
   /** The Work features env-a advertises. */
   features: new Set<string>(),
@@ -256,7 +256,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  world.preferences = { view: "ready", assignedToMe: false };
+  world.preferences = { assignedToMe: false };
   world.features = new Set(["sources", "items.unknown-status"]);
   world.sourceKinds = new Set(["markdown", "github"]);
   world.sourcesWritable = true;
@@ -313,7 +313,7 @@ describe("mobile Work filters", () => {
       assignee: "me",
       pageCount: 1,
     });
-    expect(world.savePreferences).toHaveBeenLastCalledWith({ view: "ready", assignedToMe: true });
+    expect(world.savePreferences).toHaveBeenLastCalledWith({ assignedToMe: true });
     press("Clear filters");
     expect(texts()).toContain("mine-ui");
     expect(texts()).toContain("theirs-auth");
@@ -349,7 +349,6 @@ describe("a mobile Work row another item holds", () => {
       row("mine-auth", "remote", ["auth"]),
       { ...row("mine-held", "remote", ["auth"]), blocked: true, blockedBy: ["mine-auth"] },
     ];
-    world.preferences = { view: "all", assignedToMe: false };
     render();
     expect(texts()).toContain("waits on mine-auth");
     expect(texts()).not.toContain("Blocked");
@@ -363,8 +362,7 @@ describe("mobile Work statuses", () => {
   it.each([
     ["a server that takes the unknown-status filter", true, ["todo", "in_progress", "unknown"]],
     ["an older server, which would refuse it", false, ["todo", "in_progress"]],
-  ])("asks %s for Active's open statuses", (_, advertised, statuses) => {
-    world.preferences = { view: "active", assignedToMe: false };
+  ])("asks %s for the open statuses", (_, advertised, statuses) => {
     world.features = new Set(advertised ? ["sources", "items.unknown-status"] : ["sources"]);
     render();
     expect(world.pagedList.mock.lastCall?.[0].statuses).toEqual(statuses);
@@ -427,7 +425,6 @@ describe("the mobile Work list's groups", () => {
     );
 
   beforeEach(() => {
-    world.preferences = { view: "all", assignedToMe: false };
     world.items = [
       row("todo-item", "remote", ["auth"]),
       { ...row("working-item", "remote", ["auth"]), status: "in_progress" },
@@ -440,7 +437,15 @@ describe("the mobile Work list's groups", () => {
     ];
   });
 
-  it("shows All under web's headers with their counts, Done folded until tapped", () => {
+  it("shows no view menu, and groups the list even under a stored Ready view", () => {
+    world.preferences = { view: "ready", assignedToMe: false };
+    render();
+    expect(container.querySelector('[aria-label="Choose a view"]')).toBeNull();
+    expect(headers()).toEqual(["Needs you, 1", "In progress, 1", "Not started, 1", "Done"]);
+    expect(texts()).toContain("todo-item");
+  });
+
+  it("shows the list under web's headers with their counts, Done folded until tapped", () => {
     render();
     expect(headers()).toEqual(["Needs you, 1", "In progress, 1", "Not started, 1", "Done"]);
     expect(texts()).toContain("held-item");
@@ -451,7 +456,7 @@ describe("the mobile Work list's groups", () => {
     expect(texts()).toContain("done-item");
   });
 
-  it("lists a searched or filtered view flat", () => {
+  it("lists a searched or filtered list flat", () => {
     render();
     change("Filter by labels", "\u0000other");
     change("Label to filter by", "auth");

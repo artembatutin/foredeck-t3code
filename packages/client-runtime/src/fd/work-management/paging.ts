@@ -11,8 +11,6 @@ import {
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 
-import type { WorkView } from "./model.ts";
-
 /**
  * Paging rules for Work lists, shared by web and mobile. A list is one query per page; page `n`
  * needs page `n - 1`'s cursor, so pages are read in order and the chain stops at the first page
@@ -31,7 +29,7 @@ export const workListsUnknownStatus = (
 ): boolean => support?.features.has("items.unknown-status") === true;
 
 /**
- * The statuses of items still to finish, which the grouped views read first and to their end.
+ * The statuses of items still to finish, which the grouped list reads first and to their end.
  * `unknown` is open too: an item whose status cannot be read stays listed so it can be fixed.
  */
 const workOpenStatuses = (listsUnknown: boolean): ReadonlyArray<WorkListStatus> =>
@@ -40,35 +38,12 @@ const workOpenStatuses = (listsUnknown: boolean): ReadonlyArray<WorkListStatus> 
 const WORK_CLOSED_STATUSES: ReadonlyArray<WorkListStatus> = ["done", "cancelled"];
 
 /**
- * The statuses a flat list asks the server for. Ready pushes `todo` down so a backlog of finished
- * or in-progress items cannot fill whole pages with nothing Ready; blocked and open-thread
- * filtering stay on the client because they depend on links and live thread state. Active reads
- * only the open statuses, which it alone shows; All reads every status.
- */
-export const workViewStatuses = (
-  view: WorkView,
-  listsUnknown: boolean,
-): ReadonlyArray<WorkListStatus> | undefined => {
-  switch (view) {
-    case "ready":
-      return ["todo"];
-    case "done":
-      return WORK_CLOSED_STATUSES;
-    case "active":
-      return workOpenStatuses(listsUnknown);
-    case "all":
-      return undefined;
-  }
-};
-
-/**
- * The two reads of a grouped view (All, Active), each carrying the same search and filters. Open
- * is read first and paged to its end, so every open group is complete however many done items
- * are newer; closed is read only for All, and only once Done is unfolded (`closedPages > 0`).
+ * The two reads of the grouped list, each carrying the same search and filters. Open is read first
+ * and paged to its end, so every open group is complete however many done items are newer; closed
+ * is read only once Done is unfolded (`closedPages > 0`).
  */
 export const workGroupedReads = <Base extends object>(
   base: Base,
-  view: WorkView,
   paging: {
     readonly openPages: number;
     readonly closedPages: number;
@@ -90,7 +65,7 @@ export const workGroupedReads = <Base extends object>(
     pageCount: Math.max(1, paging.openPages),
   },
   closed:
-    view === "all" && paging.closedPages > 0
+    paging.closedPages > 0
       ? { ...base, statuses: WORK_CLOSED_STATUSES, pageCount: paging.closedPages }
       : null,
 });

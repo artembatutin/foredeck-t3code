@@ -20,13 +20,10 @@ Choose a project to see its items from every source, in the layout you used last
 the top, or Escape when no item is open, takes you back. With only one project, Work opens it
 directly, and a link to a project or an item opens that project. The mobile app picks the project
 from a menu instead.
-On web and desktop, Work opens on **All**, with what waits on you first, until you pick another
-view; it then keeps the view you picked.
-**Ready** shows unblocked `todo` items nobody is working on and that have no
-result waiting on you, **Active** items that are in progress, have an open
-linked thread or have a result waiting on you, unless they are done or
-cancelled, **Done** finished or cancelled items, and **All** everything. All lists every open item
-first and reads done items only when you unfold **Done**. A row is marked when its item waits on you: a
+A project's items are one list, grouped by whose move it is: **Needs you**, **In progress**,
+**Queued**, **Not started** and **Done**, each header with its count. Done starts folded and reads
+its items only when you unfold it. A search or filter shows one flat list of what it finds, and
+clearing it brings the groups back. A row is marked when its item waits on you: a
 linked thread needs your input, its last run or delivery finished, failed or
 stopped, or a thread or delivery worked on the item and none is open while it is in progress. Select an item to read, edit, comment, change its status, start
 work on it or link a thread. **Add to prompt** opens a new thread in the item's project
@@ -66,7 +63,7 @@ under one **Settled** line that says whether it was delivered or cancelled. A pr
 missing verify command or author model and saves it as it delivers. Where the project's Factory
 [starts items automatically](./factory.md#deliver-automatically), the item's Factory section
 offers **Queue** on a `todo` item and says what a queued item is waiting for.
-All and Active list queued items under **Queued** in the order Factory will start them, the
+The list shows queued items under **Queued** in the order Factory will start them, the
 first marked **Next**; an item another item blocks comes last, after that item.
 
 Search by title, label or key. Typing an item's key, such as `PROJ-12` or `12` in a Jira project,
@@ -114,8 +111,7 @@ board has one column per status of the project's sources, in the order of their 
 project's own statuses, a Markdown source's [own statuses](#statuses-of-your-own) beside Work's, or
 To do, In progress, Done and Cancelled for sources without names of their own. A status two sources share, by name and meaning, is one column. Done and cancelled columns start
 folded and read their items when you open them. Search and **Filter** narrow the board as they
-narrow the list, except by status: the board shows every status, so it has no views and no status
-filter. While a search or filter is on, a done or cancelled column that holds a match opens by
+narrow the list, except by status: the board shows every status, so it has no status filter. While a search or filter is on, a done or cancelled column that holds a match opens by
 itself, and folds again when you clear it unless you had opened it.
 
 Drag a card to another column to change its status, or use the card's **Move to** menu. From the
@@ -145,7 +141,7 @@ thread, the details panel lists the thread's linked items; use **Link work item*
 there or in the command palette.
 
 On mobile, open **Work** from the **Foredeck** menu in the threads header (iOS) or
-toolbar (Android). The view and **Assigned to me** choices are remembered on the device. An item's **Details** rows change its status,
+toolbar (Android). It shows the same groups, and the **Assigned to me** choice is remembered on the device. An item's **Details** rows change its status,
 priority, assignee, labels, fix versions and relationships, and a Jira item that tracks time has
 a **Time** row (see [Time](#time)). A comment's **⋯** menu has **Reply**, which opens the comment
 box with the comment quoted, and **Edit** and **Delete** for your own, by the same rules as on
@@ -470,7 +466,7 @@ or it has focus; on the board, its time starts once the board has scrolled to th
 card. For thirty seconds after your latest change, even once its toast has gone, `mod+z` in Work
 undoes it when no text field has focus; rebind it as **Work: Undo last change** in Keybindings.
 
-Until you act, the item is held: it shows under **Active**, not **Ready**, and
+Until you act, the item is held: it does not show under **Not started**, and
 nothing delivers it again by itself, neither
 [automatic or scheduled start](./factory.md#deliver-automatically) nor the project
 assistant. This holds whether or not its thread is still open; settling or
@@ -481,7 +477,7 @@ deleting the thread does not free the item. Any of these ends the hold:
 - **Queue** in the Factory section of an item whose delivery was cancelled,
   which works like **Dismiss**;
 - **Dismiss**, offered once no open thread carries the result, which leaves the
-  status alone and returns a `todo` item to **Ready**. A SonarQube item, which
+  status alone and returns a `todo` item to **Not started**. A SonarQube item, which
   cannot be marked done by hand, offers only this, so settle its thread first.
 
 An agent you ask to start or deliver a named item does so as you would; only

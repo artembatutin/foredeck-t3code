@@ -3,19 +3,16 @@ import { LegendList } from "@legendapp/list/react-native";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   compareWorkItems,
-  itemInView,
   linksByItem,
   normalizeWorkLabels,
   parseWorkLabelFilter,
   workFilterSources,
   refreshWork,
-  runStateOf,
   selectWorkProject,
   shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
   WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_LIST_GROUPS,
-  WORK_VIEWS,
   workEmptyState,
   workGroupedReads,
   type WorkItemSignal,
@@ -25,12 +22,9 @@ import {
   type WorkListGroupHint,
   workItemKeyLabel,
   type WorkPagedSource,
-  type WorkRunState,
   workSentryFactsText,
   workShownLabels,
   workListsUnknownStatus,
-  workViewGrouped,
-  workViewStatuses,
   type WorkBreakdownProposal,
   workBreakdownProposalOf,
   workBreakdownThread,
@@ -179,7 +173,6 @@ export function WorkListScreen({
     selected ?? undefined,
     preferences.project,
   );
-  const view = preferences.view;
   const assignedToMe = preferences.assignedToMe;
   const remember = (next: typeof preferences) => {
     setPreferences(next);
@@ -221,7 +214,6 @@ export function WorkListScreen({
     project?.environmentId,
     project?.id,
     shownSources.map((source) => source.sourceId),
-    view,
     term,
     labels,
     filterAssignedToMe,
@@ -237,11 +229,11 @@ export function WorkListScreen({
     () => setPaging({ key: listKey, pageCount, closedPageCount: closedPageCount + 1 }),
     [closedPageCount, listKey, pageCount],
   );
-  // Filtered, every view is one flat list, so nothing found sits in a folded group, as on web.
-  const grouped = workViewGrouped(view, term.length > 0 || labels.length > 0 || filterAssignedToMe);
+  // Filtered, the list is flat, so nothing found sits in a folded group, as on web.
+  const grouped = !(term.length > 0 || labels.length > 0 || filterAssignedToMe);
   const [groupOpen, setGroupOpen] = useState<Partial<Record<WorkListGroup, boolean>>>({});
   const doneOpen = groupOpen.done ?? false;
-  // Grouped views read their open items first and to their end; done ones wait for Done to open.
+  // Grouped, the open items are read first and to their end; done ones wait for Done to open.
   const reads = useMemo(() => {
     if (project === undefined || shownSources.length === 0) return { open: null, closed: null };
     const listsUnknown = workListsUnknownStatus(support.get(project.environmentId));
@@ -253,13 +245,13 @@ export function WorkListScreen({
       assignee: filterAssignedToMe ? ("me" as const) : undefined,
     };
     return grouped
-      ? workGroupedReads(base, view, {
+      ? workGroupedReads(base, {
           openPages: pageCount,
           closedPages: doneOpen ? closedPageCount : 0,
           listsUnknown,
         })
       : {
-          open: { ...base, statuses: workViewStatuses(view, listsUnknown), pageCount },
+          open: { ...base, pageCount },
           closed: null,
         };
   }, [
@@ -273,7 +265,6 @@ export function WorkListScreen({
     shownSources,
     support,
     term,
-    view,
   ]);
   const openAtom = useMemo(
     () => (reads.open === null ? null : workEnvironment.pagedList(reads.open)),
@@ -318,20 +309,12 @@ export function WorkListScreen({
     // unattended meanwhile.
     const signalLinks = shellsKnown ? linksOf : null;
     const shellOf = (threadId: ThreadId) => byThread.get(threadId);
-    const states = new Map<string, ReadonlyArray<WorkRunState>>();
-    for (const [key, links] of linksOf ?? []) {
-      states.set(
-        key,
-        links.map((link) => runStateOf(byThread.get(link.threadId))),
-      );
-    }
     const sourceById = new Map(sources.map((source) => [source.sourceId, source] as const));
     return lists
       .flatMap(({ sourceId, pages }) => {
         const source = sourceById.get(sourceId);
         return source === undefined ? [] : pages.items.map((item) => ({ source, item }));
       })
-      .filter(({ item }) => itemInView(view, item, states.get(workItemRefString(item.ref)) ?? []))
       .sort((left, right) => compareWorkItems("updated")(left.item, right.item))
       .map(({ source, item }) => {
         const key = workItemRefString(item.ref);
@@ -350,7 +333,7 @@ export function WorkListScreen({
           ),
         };
       });
-  }, [linksQuery.data, lists, project, shells, shellsKnown, sources, view]);
+  }, [linksQuery.data, lists, project, shells, shellsKnown, sources]);
   const breakdownProposals = useAtomValue(
     project === undefined
       ? EMPTY_BREAKDOWN_PROPOSALS
@@ -392,7 +375,7 @@ export function WorkListScreen({
   const failures = lists.flatMap(({ sourceId, pages }) =>
     pages.failed ? [sources.find((source) => source.sourceId === sourceId)?.label ?? sourceId] : [],
   );
-  // A grouped view reads its open items to their end, and a filtered view that came up short
+  // The grouped list reads its open items to their end, and a filtered list that came up short
   // reads further pages, both by themselves within a small budget. Adjusted during render: each
   // step raises the page count, so it settles within the budget.
   if (
@@ -533,10 +516,9 @@ export function WorkListScreen({
     );
   }
 
-  const viewLabel = m(WORK_VIEWS.find((entry) => entry.value === view)?.label ?? "All");
   const filtered =
     labels.length > 0 || filterAssignedToMe || query.length > 0 || chosenSource !== undefined;
-  const empty = workEmptyState({ view, term, labels, assignedToMe: filterAssignedToMe }, m);
+  const empty = workEmptyState({ term, labels, assignedToMe: filterAssignedToMe }, m);
   const addLabels = () => {
     const added = parseWorkLabelFilter(labelText ?? "");
     setLabelText(null);
@@ -563,7 +545,7 @@ export function WorkListScreen({
         grouped,
         hintOf,
         open: (group) => (group === "done" ? doneOpen : (groupOpen[group] ?? true)),
-        doneUnread: grouped && view === "all" && !closedLoaded,
+        doneUnread: grouped && !closedLoaded,
         reads: { openMore: hasMore, closedRead: closedLoaded, closedMore },
       })}
       // One title line measures about 66pt, two about 86pt.
@@ -616,16 +598,11 @@ export function WorkListScreen({
             }
             {...(empty.action === null
               ? {}
-              : empty.action === "show-all"
-                ? {
-                    actionLabel: gt`Show all items`,
-                    onAction: () => remember({ ...preferences, view: "all" }),
-                  }
-                : {
-                    actionLabel:
-                      empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`,
-                    onAction: clearFilters,
-                  })}
+              : {
+                  actionLabel:
+                    empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`,
+                  onAction: clearFilters,
+                })}
           />
         )
       }
@@ -700,20 +677,6 @@ export function WorkListScreen({
                 }}
               />
             ) : null}
-            <ListFilterMenu
-              label={viewLabel}
-              accessibilityLabel={gt`Choose a view`}
-              active={view !== "all"}
-              actions={WORK_VIEWS.map((entry) => ({
-                id: entry.value,
-                title: m(entry.label),
-                state: entry.value === view ? ("on" as const) : ("off" as const),
-              }))}
-              onSelect={(event) => {
-                const next = WORK_VIEWS.find((entry) => entry.value === event);
-                if (next) remember({ ...preferences, view: next.value });
-              }}
-            />
             {sources.length > 1 ? (
               <ListFilterMenu
                 label={chosenSource?.label ?? gt`All sources`}
