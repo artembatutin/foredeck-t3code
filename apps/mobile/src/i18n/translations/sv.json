@@ -7911,7 +7911,6 @@
   "5e967ff6a8a89887": "Granska med agent",
   "dd0da2838ba51720": ["Ta bort länken till ", ["key"], "?"],
   "6238835f9a65ba3d": "Både objektet och tråden finns kvar; bara länken mellan dem tas bort.",
-  "b8570f41bcbc1a02": "Behåll länken",
   "924e0352121dc0b3": "Ta bort länk",
   "a2062fef31d25f9d": ["Det gick inte att ta bort länken till ", ["key"]],
   "8291edd601f8134e": "Projektet är inte tillgängligt",
@@ -8161,7 +8160,6 @@
     ["kind"],
     "-källor som delar den slutar läsa tills en ny token anges."
   ],
-  "aabf414a7007a326": "Behåll token",
   "e2125c2924d9f007": "Token borttagen för alla källor på den här webbplatsen och det här kontot.",
   "c692c133fd042255": "Koppla från",
   "38cff4f1fa314e4a": "Återställ",

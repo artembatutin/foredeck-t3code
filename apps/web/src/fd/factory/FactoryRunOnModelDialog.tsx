@@ -111,7 +111,7 @@ export function FactoryRunOnModelDialog({
         </div>
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" />}>
-            <T>Keep waiting</T>
+            <T>Cancel</T>
           </AlertDialogClose>
           <Button disabled={selected === undefined || running} onClick={() => void run()}>
             {running ? gt`Starting…` : gt`Run on this model`}

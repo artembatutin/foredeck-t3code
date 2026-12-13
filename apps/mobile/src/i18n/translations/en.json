@@ -7798,7 +7798,6 @@
   "5e967ff6a8a89887": "Review with agent",
   "dd0da2838ba51720": ["Unlink ", ["key"], "?"],
   "6238835f9a65ba3d": "The item and the thread both stay; only the link between them is removed.",
-  "b8570f41bcbc1a02": "Keep link",
   "924e0352121dc0b3": "Unlink",
   "a2062fef31d25f9d": ["Couldn't unlink ", ["key"]],
   "8291edd601f8134e": "Project unavailable",
@@ -8045,7 +8044,6 @@
     ["kind"],
     " source sharing it stops reading until a new token is set."
   ],
-  "aabf414a7007a326": "Keep token",
   "e2125c2924d9f007": "Token removed for every source on this site and account.",
   "c692c133fd042255": "Disconnect",
   "38cff4f1fa314e4a": "Restore",

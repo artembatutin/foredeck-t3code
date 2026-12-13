@@ -475,7 +475,7 @@ function LoadedItem({
       gt`Unlink “${{ title }}”?`,
       gt`The item and the thread both stay; only the link between them is removed.`,
       [
-        { text: gt`Keep link`, style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         {
           text: gt`Unlink`,
           style: "destructive",

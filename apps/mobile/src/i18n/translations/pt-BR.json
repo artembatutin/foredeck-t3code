@@ -7982,7 +7982,6 @@
   "5e967ff6a8a89887": "Revisar com agente",
   "dd0da2838ba51720": ["Desvincular ", ["key"], "?"],
   "6238835f9a65ba3d": "O item e a thread permanecem; só o vínculo entre eles é removido.",
-  "b8570f41bcbc1a02": "Manter vínculo",
   "924e0352121dc0b3": "Desvincular",
   "a2062fef31d25f9d": ["Não foi possível desvincular ", ["key"]],
   "8291edd601f8134e": "Projeto indisponível",
@@ -8236,7 +8235,6 @@
     ["kind"],
     " que o compartilham param de ler até que um novo token seja definido."
   ],
-  "aabf414a7007a326": "Manter token",
   "e2125c2924d9f007": "Token removido de todas as fontes deste site e desta conta.",
   "c692c133fd042255": "Desconectar",
   "38cff4f1fa314e4a": "Restaurar",

@@ -8028,7 +8028,6 @@
   "5e967ff6a8a89887": "Relire avec l'agent",
   "dd0da2838ba51720": ["Dissocier ", ["key"], " ?"],
   "6238835f9a65ba3d": "L’élément et le fil sont tous deux conservés ; seul le lien entre eux est retiré.",
-  "b8570f41bcbc1a02": "Conserver le lien",
   "924e0352121dc0b3": "Dissocier",
   "a2062fef31d25f9d": ["Impossible de dissocier ", ["key"]],
   "8291edd601f8134e": "Projet indisponible",
@@ -8282,7 +8281,6 @@
     ["kind"],
     " qui le partage cesse de lire jusqu’à ce qu’un nouveau jeton soit défini."
   ],
-  "aabf414a7007a326": "Conserver le jeton",
   "e2125c2924d9f007": "Jeton retiré pour toutes les sources de ce site et de ce compte.",
   "c692c133fd042255": "Déconnecter",
   "38cff4f1fa314e4a": "Restaurer",

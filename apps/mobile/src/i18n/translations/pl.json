@@ -8888,7 +8888,6 @@
   "5e967ff6a8a89887": "Przejrzyj z agentem",
   "dd0da2838ba51720": ["Usunąć powiązanie z ", ["key"], "?"],
   "6238835f9a65ba3d": "Element i wątek pozostają; usuwane jest tylko powiązanie między nimi.",
-  "b8570f41bcbc1a02": "Zachowaj powiązanie",
   "924e0352121dc0b3": "Odłącz",
   "a2062fef31d25f9d": ["Nie udało się usunąć powiązania z ", ["key"]],
   "8291edd601f8134e": "Projekt niedostępny",
@@ -9148,7 +9147,6 @@
     ["kind"],
     ", które go współdzieli, przestanie odczytywać, dopóki nie zostanie ustawiony nowy token."
   ],
-  "aabf414a7007a326": "Zachowaj token",
   "e2125c2924d9f007": "Usunięto token dla każdego źródła w tej witrynie i na tym koncie.",
   "c692c133fd042255": "Rozłącz",
   "38cff4f1fa314e4a": "Przywróć",

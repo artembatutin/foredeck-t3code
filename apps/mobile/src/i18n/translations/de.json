@@ -8045,7 +8045,6 @@
   "5e967ff6a8a89887": "Mit Agent prüfen",
   "dd0da2838ba51720": ["Verknüpfung mit ", ["key"], " aufheben?"],
   "6238835f9a65ba3d": "Element und Thread bleiben beide erhalten; nur die Verknüpfung zwischen ihnen wird entfernt.",
-  "b8570f41bcbc1a02": "Verknüpfung behalten",
   "924e0352121dc0b3": "Verknüpfung aufheben",
   "a2062fef31d25f9d": ["Verknüpfung mit ", ["key"], " konnte nicht aufgehoben werden"],
   "8291edd601f8134e": "Projekt nicht verfügbar",
@@ -8306,7 +8305,6 @@
     ["kind"],
     "-Quelle, die es teilt, liest nicht mehr, bis ein neues Token gesetzt ist."
   ],
-  "aabf414a7007a326": "Token behalten",
   "e2125c2924d9f007": "Token für jede Quelle auf dieser Site und mit diesem Konto entfernt.",
   "c692c133fd042255": "Trennen",
   "38cff4f1fa314e4a": "Wiederherstellen",
