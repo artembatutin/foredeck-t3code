@@ -356,11 +356,17 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkItemGetInput & { readonly withParent: boolean },
     ) => Effect.Effect<ReadonlyArray<WorkSourceDocument>, WorkDomainError>;
-    /** The type names a child of the item can be created as; undefined when the source cannot tell. */
+    /**
+     * The type names a child of the item can be created as, and whether the first that answers
+     * takes an estimate; undefined when the source cannot tell.
+     */
     readonly listChildTypes: (
       actor: WorkActor,
       input: WorkItemGetInput & { readonly type: { readonly id: string; readonly name: string } },
-    ) => Effect.Effect<ReadonlyArray<string> | undefined, WorkDomainError>;
+    ) => Effect.Effect<
+      { readonly types: ReadonlyArray<string>; readonly takesEstimate: boolean } | undefined,
+      WorkDomainError
+    >;
     /**
      * Whether an item created in the source as `type` (its default when omitted) takes an
      * estimate; undefined when the source has no estimates.
@@ -1757,7 +1763,16 @@ const make = Effect.gen(function* () {
     yield* requireGrants(actor, [AuthWorkReadScope]);
     const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
     if (adapter.childTypes === undefined) return undefined;
-    return yield* observed(input.ref.sourceId, adapter.childTypes(runtime, input.type));
+    const listed = yield* observed(
+      input.ref.sourceId,
+      adapter.childTypes(runtime, input.type, input.ref.itemId),
+    );
+    if (listed === undefined) return undefined;
+    // A failed estimate check says no and keeps the types.
+    const takesEstimate = yield* observed(input.ref.sourceId, listed.takesEstimate).pipe(
+      Effect.orElseSucceed(() => false),
+    );
+    return { types: listed.types, takesEstimate };
   });
 
   const takesEstimate: WorkService["Service"]["takesEstimate"] = Effect.fn(

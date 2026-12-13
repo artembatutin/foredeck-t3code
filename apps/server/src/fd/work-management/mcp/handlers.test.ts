@@ -1138,6 +1138,23 @@ describe("work MCP tools", () => {
         }).pipe(Effect.scoped),
       );
 
+      it.effect("asks for the project's issue types once while checking each child type", () =>
+        Effect.gen(function* () {
+          const { call, sourceId, paths } = yield* reading({
+            typed: "metadata",
+            timeTracking: false,
+          });
+          const read = yield* call("work_read", { item: "PROJ-5", sourceId });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          const list = "/rest/api/3/issue/createmeta/PROJ/issuetypes";
+          assert.strictEqual(paths.filter((path) => path === list).length, 1);
+          assert.deepStrictEqual(
+            paths.filter((path) => path.startsWith(`${list}/`)),
+            ["10001", "10002", "10003"].map((id) => `${list}/${id}`),
+          );
+        }).pipe(Effect.scoped),
+      );
+
       it.effect("returns the item and its childTypes when the time tracking read fails", () =>
         Effect.gen(function* () {
           const { call, sourceId, paths } = yield* reading({

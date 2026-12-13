@@ -193,13 +193,22 @@ export interface WorkSourceAdapter {
     options: { readonly withParent: boolean },
   ) => Effect.Effect<ReadonlyArray<WorkSourceDocument>, WorkDomainError>;
   /**
-   * The type names a child of an item of `type` can be created as; undefined when the source
-   * cannot tell. Absent where a source has no types.
+   * The type names a child of `parent`, an item of `type`, can be created as, and a check of
+   * whether the first of them that answers takes an estimate; it reuses what the listing read.
+   * Undefined when the source cannot tell. Absent where a source has no types.
    */
   readonly childTypes?: (
     runtime: WorkSourceRuntime,
     type: { readonly id: string; readonly name: string },
-  ) => Effect.Effect<ReadonlyArray<string> | undefined, WorkDomainError>;
+    parent: string,
+  ) => Effect.Effect<
+    | {
+        readonly types: ReadonlyArray<string>;
+        readonly takesEstimate: Effect.Effect<boolean, WorkDomainError>;
+      }
+    | undefined,
+    WorkDomainError
+  >;
   /**
    * Whether an item created as `type` (the source's default when omitted) takes an estimate.
    * Absent where a source has no estimates; the service refuses one there.
