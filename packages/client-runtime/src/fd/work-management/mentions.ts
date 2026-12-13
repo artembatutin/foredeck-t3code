@@ -33,6 +33,16 @@ export const workInsertMention = (
   };
 };
 
+/** What a Jira read puts a backslash before (`escapeText` in the server's Jira ADF reader). */
+const JIRA_ESCAPED = /[\\`*_~[\]<]/;
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A pattern for the label as typed or as a Jira read escapes it. */
+const labelPattern = (label: string) =>
+  Array.from(label, (char) => (JIRA_ESCAPED.test(char) ? "\\\\?" : "") + escapeRegExp(char)).join(
+    "",
+  );
+const unescapeJira = (value: string) => value.replace(/\\([\\`*_~[\]<])/g, "$1");
+
 /**
  * The people chosen for a body that still mention them in it, each once. A mention inside a quote,
  * such as a reply's quote of another comment, notifies no one.
@@ -47,7 +57,9 @@ export const workMentionsIn = (
     .join("\n");
   const seen = new Set<string>();
   return people.filter((person) => {
-    if (seen.has(person.id) || !own.includes(`@${person.label}`)) return false;
+    if (seen.has(person.id) || !new RegExp(`@${labelPattern(person.label)}`, "u").test(own)) {
+      return false;
+    }
     seen.add(person.id);
     return true;
   });
@@ -64,7 +76,6 @@ export const workPeopleRanked = <P extends WorkPerson>(
   return [...people.filter(starts), ...people.filter((person) => !starts(person))];
 };
 
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const escapeMarkdown = (value: string) => value.replace(/[\\`*_{}[\]()#+\-.!<>|~]/g, "\\$&");
 /** A fenced block or an inline code span, where a mention stays as typed. */
 const CODE = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
@@ -88,14 +99,15 @@ export const workMentionMarkdown = (
   if (indexByLabel.size === 0 || !text.includes("@")) return text;
   const labels = [...indexByLabel.keys()].sort((a, b) => b.length - a.length);
   const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}_])@(${labels.map(escapeRegExp).join("|")})(?![\\p{L}\\p{N}_])`,
+    `(?<![\\p{L}\\p{N}_])@(${labels.map(labelPattern).join("|")})(?!\\\\?[\\p{L}\\p{N}_])`,
     "gu",
   );
   const link = (prose: string) =>
-    prose.replace(
-      pattern,
-      (_, label: string) => `[@${escapeMarkdown(label)}](${href(indexByLabel.get(label)!)})`,
-    );
+    prose.replace(pattern, (whole, matched: string) => {
+      const label = indexByLabel.has(matched) ? matched : unescapeJira(matched);
+      const index = indexByLabel.get(label);
+      return index === undefined ? whole : `[@${escapeMarkdown(label)}](${href(index)})`;
+    });
   let out = "";
   let last = 0;
   for (const code of text.matchAll(CODE)) {
