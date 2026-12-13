@@ -5208,6 +5208,7 @@
   "2d74d407cd2fd25a": "Unknown",
   "7f0b06c366e6383b": "Waiting for usage limit",
   "99391faa81375b01": "Waiting for a slot",
+  "0c039e50e9088fcc": "Merge",
   "4b15dad4e858851f": ["Waiting for the model's usage limit · resumes ", ["time"]],
   "a3d961dec91e9e67": "Following up on the pull request",
   "f53497a730f44493": "Factory is working on its feedback, and pushes only what passes verify and review. Nothing is needed from you.",
@@ -5339,10 +5340,7 @@
   "e7f4608bd3e458f2": "starts when the main check passes",
   "433293bded5a2f8f": ["starts when the main check on ", ["commit"], " passes"],
   "e966f480d583252d": ["starts when the model's usage limit resets at ", ["time"]],
-  "b30f29ad195d4c87": [
-    ["title"],
-    ": queued items wait for you to start them, because Start is set to You."
-  ],
+  "268eff7ae7e09878": [["title"], ": Start queued items waits for you to start each item."],
   "303170c3f76c97b7": [
     [
       "count",
@@ -5582,7 +5580,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Merge",
   "86a52e8462fecb8a": "you",
   "d7db054b9152e5aa": "automatic",
   "b282dd6940e2503b": [
@@ -7568,25 +7565,19 @@
   "748310684709d261": "This environment no longer offers that model; it stays saved until you change it.",
   "d047c86c8600b1e3": "This model does not offer that value. It stays saved until you change it, and a reviewed delivery will not start with it.",
   "1b4f572fe5c14704": "Pipeline",
-  "689dbcd790aededc": "Stages run in this order. Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.",
-  "2f4ff045b8bba5da": "Start automatically",
+  "5232c6ddf006c430": "Steps run in this order, under the names an item's stage strip shows.",
+  "e9849eca3d0efdbf": "Start queued items",
   "7d2b827acb82f132": "Starts queued items by itself, highest priority first.",
   "6edade769f9f5e9c": "Waits for you to start each item.",
   "79c8393ac9e9f5cd": "Open scheduled tasks",
-  "aa8543a1cc86c9c4": "Author",
   "c76a2fb01e291b87": "Makes the change.",
-  "f607d87616653fc1": "Verify",
   "2c22bdc0a7ad571c": "Runs the verify command.",
-  "8b8da89e5087401d": "Code review",
+  "7efe29a2e362f39e": "Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.",
   "ef3ed534739dc33f": "The built-in review of the change.",
   "6a8c1f49d00c8fb6": "Add reviewer",
-  "1549d85e18cf0cb3": "Pull request",
   "9c70fa5cf69593ab": "Opens a pull request with the change.",
-  "c81e2244ccb783c7": "Merge automatically",
   "5510039c82510cb5": "Merges the pull request once its reviews pass, and marks the item done.",
   "71581fbb39618f43": "Waits for you to merge the pull request.",
-  "370d730f4ee96134": "Follow-through",
-  "9de1413350bd0636": "Watches the pull request until it is merged or closed.",
   "eb605b38a0fb61ea": ["Reviewer ", ["position"]],
   "7641f71739650816": ["Move ", ["reviewer"], " earlier"],
   "8dd95934bed25fa6": ["Move ", ["reviewer"], " later"],

@@ -28,6 +28,7 @@ import {
   currentDelivery,
   factoryAgoLabel,
   FACTORY_STAGE_LABELS,
+  FACTORY_STAGE_STEP_KEYS,
   factoryStageStepLabel,
   factoryStepInput,
   factoryCurrentStep,
@@ -1307,13 +1308,15 @@ export const factoryStageStrip = (
     pipeline.codeReview ||
     pipeline.reviewers.length > 0 ||
     ran.has("review");
-  const keys: ReadonlyArray<FactoryStageStepKey> = [
-    ...(parent ? (["plan", "approve_plan"] as const) : []),
-    "author",
-    "verify",
-    ...(reviews ? (["review"] as const) : []),
-    ...(delivery.parentId === undefined ? (["pr", "merge"] as const) : []),
-  ];
+  const keys = FACTORY_STAGE_STEP_KEYS.filter((key) =>
+    key === "plan" || key === "approve_plan"
+      ? parent
+      : key === "review"
+        ? reviews
+        : key === "pr" || key === "merge"
+          ? delivery.parentId === undefined
+          : true,
+  );
   const current = factoryCurrentStep(factoryStepInput(delivery));
   const finished =
     delivery.status === "done" ||

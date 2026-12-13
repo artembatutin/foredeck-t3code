@@ -5319,6 +5319,7 @@
   "2d74d407cd2fd25a": "Desconhecido",
   "7f0b06c366e6383b": "Aguardando limite de uso",
   "99391faa81375b01": "Aguardando uma vaga",
+  "0c039e50e9088fcc": "Mesclagem",
   "4b15dad4e858851f": ["Aguardando o limite de uso do modelo · retoma ", ["time"]],
   "a3d961dec91e9e67": "Acompanhando o pull request",
   "f53497a730f44493": "O Factory está trabalhando no feedback e só envia o que passa na verificação e na revisão. Nada é necessário da sua parte.",
@@ -5467,10 +5468,7 @@
   "e7f4608bd3e458f2": "começa quando a verificação da main passar",
   "433293bded5a2f8f": ["começa quando a verificação da main em ", ["commit"], " passar"],
   "e966f480d583252d": ["começa quando o limite de uso do modelo for redefinido às ", ["time"]],
-  "b30f29ad195d4c87": [
-    ["title"],
-    ": os itens na fila esperam que você os inicie, porque Início está definido como Você."
-  ],
+  "268eff7ae7e09878": [["title"], ": “Iniciar itens da fila” espera você iniciar cada item."],
   "303170c3f76c97b7": [
     [
       "count",
@@ -5721,7 +5719,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Mesclagem",
   "86a52e8462fecb8a": "você",
   "d7db054b9152e5aa": "automático",
   "b282dd6940e2503b": [
@@ -7748,25 +7745,19 @@
   "748310684709d261": "Este ambiente não oferece mais esse modelo; ele continua salvo até você alterá-lo.",
   "d047c86c8600b1e3": "Este modelo não oferece esse valor. Ele continua salvo até você alterá-lo, e uma entrega revisada não será iniciada com ele.",
   "1b4f572fe5c14704": "Pipeline",
-  "689dbcd790aededc": "As etapas são executadas nesta ordem. Um apontamento bloqueante de qualquer revisor volta para o autor, e depois todos os revisores verificam a correção.",
-  "2f4ff045b8bba5da": "Iniciar automaticamente",
+  "5232c6ddf006c430": "As etapas rodam nesta ordem, com os nomes que a barra de etapas de um item mostra.",
+  "e9849eca3d0efdbf": "Iniciar itens da fila",
   "7d2b827acb82f132": "Inicia sozinho os itens da fila, primeiro os de maior prioridade.",
   "6edade769f9f5e9c": "Aguarda você iniciar cada item.",
   "79c8393ac9e9f5cd": "Abrir tarefas agendadas",
-  "aa8543a1cc86c9c4": "Autor",
   "c76a2fb01e291b87": "Faz a alteração.",
-  "f607d87616653fc1": "Verificação",
   "2c22bdc0a7ad571c": "Executa o comando de verificação.",
-  "8b8da89e5087401d": "Revisão de código",
+  "7efe29a2e362f39e": "Um apontamento bloqueante de qualquer revisor volta para o autor, e depois cada revisor verifica a correção.",
   "ef3ed534739dc33f": "A revisão integrada da alteração.",
   "6a8c1f49d00c8fb6": "Adicionar revisor",
-  "1549d85e18cf0cb3": "Pull request",
   "9c70fa5cf69593ab": "Abre um pull request com a alteração.",
-  "c81e2244ccb783c7": "Fazer merge automaticamente",
   "5510039c82510cb5": "Faz o merge do pull request quando as revisões passam e marca o item como concluído.",
   "71581fbb39618f43": "Aguarda você fazer o merge do pull request.",
-  "370d730f4ee96134": "Acompanhamento",
-  "9de1413350bd0636": "Acompanha o pull request até ele ter merge ou ser fechado.",
   "eb605b38a0fb61ea": ["Revisor ", ["position"]],
   "7641f71739650816": ["Mover ", ["reviewer"], " para antes"],
   "8dd95934bed25fa6": ["Mover ", ["reviewer"], " para depois"],

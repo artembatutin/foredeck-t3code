@@ -5310,6 +5310,7 @@
   "2d74d407cd2fd25a": "Desconocido",
   "7f0b06c366e6383b": "Esperando el límite de uso",
   "99391faa81375b01": "Esperando un hueco",
+  "0c039e50e9088fcc": "Fusión",
   "4b15dad4e858851f": ["Esperando el límite de uso del modelo · se reanuda ", ["time"]],
   "a3d961dec91e9e67": "Dando seguimiento al pull request",
   "f53497a730f44493": "Factory está trabajando en sus comentarios y solo sube lo que pasa la verificación y la revisión. No tienes que hacer nada.",
@@ -5464,9 +5465,9 @@
     "empieza cuando el límite de uso del modelo se restablezca a las ",
     ["time"]
   ],
-  "b30f29ad195d4c87": [
+  "268eff7ae7e09878": [
     ["title"],
-    ": los elementos en cola esperan a que los inicies, porque Inicio está en Tú."
+    ": «Iniciar elementos en cola» espera a que inicies cada elemento."
   ],
   "303170c3f76c97b7": [
     [
@@ -5718,7 +5719,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Fusión",
   "86a52e8462fecb8a": "tú",
   "d7db054b9152e5aa": "automático",
   "b282dd6940e2503b": [
@@ -7754,25 +7754,19 @@
   "748310684709d261": "Este entorno ya no ofrece ese modelo; seguirá guardado hasta que lo cambies.",
   "d047c86c8600b1e3": "Este modelo no ofrece ese valor. Seguirá guardado hasta que lo cambies, y una entrega revisada no se iniciará con él.",
   "1b4f572fe5c14704": "Pipeline",
-  "689dbcd790aededc": "Las fases se ejecutan en este orden. Cualquier hallazgo bloqueante de un revisor vuelve al autor, y luego todos los revisores comprueban la corrección.",
-  "2f4ff045b8bba5da": "Iniciar automáticamente",
+  "5232c6ddf006c430": "Los pasos se ejecutan en este orden, con los nombres que muestra la barra de etapas de un elemento.",
+  "e9849eca3d0efdbf": "Iniciar elementos en cola",
   "7d2b827acb82f132": "Inicia por sí sola los elementos en cola, primero los de mayor prioridad.",
   "6edade769f9f5e9c": "Espera a que inicies cada elemento.",
   "79c8393ac9e9f5cd": "Abrir tareas programadas",
-  "aa8543a1cc86c9c4": "Autor",
   "c76a2fb01e291b87": "Hace el cambio.",
-  "f607d87616653fc1": "Verificar",
   "2c22bdc0a7ad571c": "Ejecuta el comando de verificación.",
-  "8b8da89e5087401d": "Revisión de código",
+  "7efe29a2e362f39e": "Un hallazgo bloqueante de cualquier revisor vuelve al autor, y después cada revisor comprueba la corrección.",
   "ef3ed534739dc33f": "La revisión integrada del cambio.",
   "6a8c1f49d00c8fb6": "Añadir revisor",
-  "1549d85e18cf0cb3": "Pull request",
   "9c70fa5cf69593ab": "Abre un pull request con el cambio.",
-  "c81e2244ccb783c7": "Fusionar automáticamente",
   "5510039c82510cb5": "Fusiona el pull request cuando pasan sus revisiones y marca el elemento como hecho.",
   "71581fbb39618f43": "Espera a que fusiones el pull request.",
-  "370d730f4ee96134": "Seguimiento",
-  "9de1413350bd0636": "Vigila el pull request hasta que se fusiona o se cierra.",
   "eb605b38a0fb61ea": ["Revisor ", ["position"]],
   "7641f71739650816": ["Mover ", ["reviewer"], " antes"],
   "8dd95934bed25fa6": ["Mover ", ["reviewer"], " después"],

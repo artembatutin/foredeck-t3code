@@ -1,6 +1,7 @@
 import {
   factorySettingsDraft,
   type FactorySettingsDraft,
+  factoryStageStrip,
 } from "@t3tools/client-runtime/fd/factory";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
@@ -9,6 +10,19 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { PipelineEditor } from "./PipelineEditor";
+
+const catalogs = import.meta.glob<Record<string, unknown>>("../../i18n/translations/*.json", {
+  eager: true,
+  import: "default",
+});
+const catalogOf = (locale: string) => catalogs[`../../i18n/translations/${locale}.json`] ?? {};
+const ENGLISH = catalogOf("en");
+const LOCALES = Object.fromEntries(
+  ["de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "sv", "zh"].map((locale) => [
+    locale,
+    catalogOf(locale),
+  ]),
+);
 
 // GT is initialized only in the browser; this resolves its hooks to English like `m()` does.
 vi.mock("gt-react", async (importOriginal) => {
@@ -81,7 +95,7 @@ const render = (
     );
   });
   if (renderer === undefined) throw new Error("Nothing rendered.");
-  return { root: renderer.root, onDraft, onOpenScheduledTasks };
+  return { renderer, root: renderer.root, onDraft, onOpenScheduledTasks };
 };
 
 const choose = (stage: string, value: ReadonlyArray<string>) => {
@@ -93,9 +107,79 @@ const choose = (stage: string, value: ReadonlyArray<string>) => {
   return onDraft;
 };
 
+const rows = (root: ReactTestRenderer["root"]) =>
+  root.findAll((node) => typeof node.type === "function" && node.type.name === "Stage");
+
+/** Each pipeline row's name, in order. */
+const rowNames = (root: ReactTestRenderer["root"]) =>
+  rows(root).map((row) => row.props.label as string);
+
 describe("PipelineEditor", () => {
+  it("lists the queue choice, then the stage strip's steps under its names and in its order", () => {
+    const strip = factoryStageStrip({ status: "running", stageRuns: [], childIds: [] }).map(
+      (step) => step.label,
+    );
+    expect(strip).toStrictEqual(["Author", "Verify", "Review", "Pull request", "Merge"]);
+    const { root } = render();
+    expect(rowNames(root)).toStrictEqual(["Start queued items", ...strip]);
+  });
+
+  it("gives the steps a project cannot change one line of what they do and no control", () => {
+    const { root, renderer } = render();
+    const fixed = rows(root).filter((row) =>
+      ["Author", "Verify", "Pull request"].includes(row.props.label),
+    );
+    expect(fixed.map((row) => row.props.label)).toStrictEqual(["Author", "Verify", "Pull request"]);
+    for (const row of fixed) {
+      expect(row.props.detail).toMatch(/\S/);
+      expect(row.props.control).toBeUndefined();
+      expect(row.props.children).toBeUndefined();
+      expect(row.findAll((node) => node.props["aria-label"] !== undefined)).toStrictEqual([]);
+    }
+    expect(JSON.stringify(renderer.toJSON())).not.toMatch(/by themselves in between/);
+  });
+
+  it("shows only lines each locale's catalog translates", () => {
+    const automatic = { ...DRAFT, pipeline: { ...DRAFT.pipeline, start: "automatic" as const } };
+    const shown = [render(DRAFT).renderer, render(automatic).renderer].flatMap((renderer) =>
+      renderer.root.findAllByType("p").flatMap((node) => node.children),
+    );
+    const lines = shown.filter(
+      (text): text is string => typeof text === "string" && text.endsWith("."),
+    );
+    expect(lines).toContain("The built-in review of the change.");
+    for (const [locale, catalog] of Object.entries(LOCALES)) {
+      const untranslated = lines.filter((line) =>
+        Object.entries(ENGLISH).every(
+          ([key, english]) => english !== line || catalog[key] === line,
+        ),
+      );
+      expect({ locale, untranslated }).toStrictEqual({ locale, untranslated: [] });
+    }
+  });
+
+  it("says follow-through nowhere, as the strip does not", () => {
+    expect(JSON.stringify(render().renderer.toJSON())).not.toMatch(/follow-through/i);
+  });
+
+  it("puts the code review switch, the reviewers and Add reviewer in the Review row", () => {
+    const withReviewer = {
+      ...DRAFT,
+      pipeline: {
+        ...DRAFT.pipeline,
+        reviewers: [{ id: "r1", name: "Security", instructions: "Check auth.", model: null }],
+      },
+    };
+    const { root } = render(withReviewer);
+    const review = rows(root).find((row) => row.props.label === "Review");
+    if (review === undefined) throw new Error("No Review row.");
+    expect(review.findAllByProps({ "aria-label": "Code review" }).length).toBeGreaterThan(0);
+    expect(review.findAllByProps({ "aria-label": "Security name" }).length).toBeGreaterThan(0);
+    expect(review.findAllByProps({ children: "Add reviewer" }).length).toBeGreaterThan(0);
+  });
+
   it.each([
-    ["Start", "start"],
+    ["Start queued items", "start"],
     ["Merge", "merge"],
   ] as const)(
     "sets %s to who the owner chooses, leaving the other stages alone",
@@ -110,10 +194,13 @@ describe("PipelineEditor", () => {
     },
   );
 
-  it.each(["Start", "Merge"])("ignores an empty or unknown selection for %s", (stage) => {
-    expect(choose(stage, []).mock.calls).toStrictEqual([]);
-    expect(choose(stage, ["someone"]).mock.calls).toStrictEqual([]);
-  });
+  it.each(["Start queued items", "Merge"])(
+    "ignores an empty or unknown selection for %s",
+    (stage) => {
+      expect(choose(stage, []).mock.calls).toStrictEqual([]);
+      expect(choose(stage, ["someone"]).mock.calls).toStrictEqual([]);
+    },
+  );
 
   it("shows no Approve plan row and keeps the stored plan approval in the draft", () => {
     const stored = {
@@ -121,10 +208,7 @@ describe("PipelineEditor", () => {
       pipeline: { ...DRAFT.pipeline, planApproval: "automatic" as const },
     };
     const { root, onDraft } = render(stored);
-    const labels = root
-      .findAll((node) => typeof node.props.label === "string")
-      .map((node) => node.props.label);
-    expect([...new Set(labels)]).toEqual(["Start", "Code review", "Merge"]);
+    expect(rowNames(root)).not.toContain("Plan approval");
     act(() =>
       root
         .find((node) => typeof node.type !== "string" && node.props["aria-label"] === "Merge")

@@ -6,11 +6,11 @@ You write or approve the items and decide how much each step waits for you.
 
 It is not a separate product. It is existing features wired together:
 
-| Piece                                   | What it does here                                                                 | Where it is                               |
-| --------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
-| [Work](../user/work.md) Markdown source | Holds the backlog as one Markdown file per item                                   | `.foredeck/work/` in the project checkout |
-| [Factory](../user/factory.md)           | Delivers one item: author → verify → reviewers → pull request → merge → close-out | Project settings → **Factory**            |
-| Factory **Start automatically**         | Starts the next Ready `autopilot` item as soon as one can start                   | Factory → Pipeline → **Start**            |
+| Piece                                   | What it does here                                                                 | Where it is                                 |
+| --------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------- |
+| [Work](../user/work.md) Markdown source | Holds the backlog as one Markdown file per item                                   | `.foredeck/work/` in the project checkout   |
+| [Factory](../user/factory.md)           | Delivers one item: author → verify → reviewers → pull request → merge → close-out | Project settings → **Factory**              |
+| Factory **Start queued items**          | Starts the next Ready `autopilot` item as soon as one can start                   | Factory → Pipeline → **Start queued items** |
 
 - [history.md](history.md): what each batch taught us, and the traps that still apply.
 - [next.md](next.md): the proposed next loop, with an independent rater and the project assistant.
@@ -19,7 +19,7 @@ It is not a separate product. It is existing features wired together:
 
 ```
 .foredeck/work/fd-xxxxxx-slug.md   status: todo, labels: autopilot
-        │  Start automatically: Factory starts the next one as soon as one can start
+        │  Start queued items on Automatic: Factory starts the next one as soon as one can start
         ▼
 Factory delivery (up to Deliveries at once)
   author thread ── commits on feature/fd-xxxxxx-… in its own worktree
@@ -27,7 +27,7 @@ Factory delivery (up to Deliveries at once)
   review ───────── built-in review + any custom reviewers, each on a fresh thread
   repair rounds ── failed verify or blocking findings go back to the author (limited)
   pull request ─── opened on the host with the criteria the review judged
-  merge ────────── by Factory if Merge automatically is on, else by you
+  merge ────────── by Factory if Merge is set to Automatic, else by you
   close-out ────── item status → done when the host reports the merge
 ```
 
@@ -44,9 +44,9 @@ Every gate is a project setting or a step you choose to do yourself. From most t
 | Which items exist             | You write item files, or approve drafts by adding the `autopilot` label | You write or approve each item  |
 | Which items run               | Only items labeled `autopilot` start by themselves                      | Label `autopilot`               |
 | A parent's plan               | Factory → Pipeline → **Approve plan**: Owner or Automatic               | Owner                           |
-| Whether a pull request merges | Factory → Pipeline → **Merge automatically**                            | On                              |
+| Whether a pull request merges | Factory → Pipeline → **Merge**: You or Automatic                        | Automatic                       |
 | How hard reviews block        | **Blocking severities**, extra **reviewers**, **Limits**                | High; 2 fix and 2 review rounds |
-| Whether the loop runs at all  | Factory → Pipeline → **Start automatically**, or a scheduled task       | Scheduled task every 10 minutes |
+| Whether the loop runs at all  | Factory → Pipeline → **Start queued items**, or a scheduled task        | Scheduled task every 10 minutes |
 
 A delivery keeps the pipeline and limits it started with. Changing a setting affects only
 deliveries started afterwards.
@@ -77,7 +77,7 @@ deliveries started afterwards.
 
 2. **Check the project.** Factory needs a verify command and an author model, and the repository
    needs a remote. For t3code the verify command is `vp run check:changed`.
-3. **Let Factory pick them up.** Turn on **Start automatically** in the project's Factory
+3. **Let Factory pick them up.** Set **Start queued items** to **Automatic** in the project's Factory
    Pipeline. Factory then starts the next Ready `autopilot` item, highest priority first, then
    oldest, as soon as one can start: after a delivery ends or blocks, after the main check that follows a
    merge passes, after a Work change, and at server start, up to **Deliveries at once**. No agent
@@ -115,7 +115,7 @@ deliveries started afterwards.
 ## When the loop goes quiet
 
 A start that finds no Ready item starts nothing; that is the normal idle state, not a failure.
-With **Start automatically**, adding or labeling an item starts it. With a scheduled task, each
+With **Start queued items** on **Automatic**, adding or labeling an item starts it. With a scheduled task, each
 run says so; add items, or pause the schedule. With **New thread each run** every idle run still leaves
 a thread behind; a one-thread destination with a fresh session per run avoids that.
 

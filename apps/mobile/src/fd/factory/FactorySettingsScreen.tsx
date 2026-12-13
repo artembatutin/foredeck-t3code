@@ -27,6 +27,7 @@ import {
   type FactorySettingsAccess,
   factorySettingsDraft,
   factoryScheduledStartNotice,
+  factoryStepLabel,
   factoryStartingScheduledTasks,
   type FactorySettingsDraft,
   factorySettingsDraftEdited,
@@ -744,7 +745,7 @@ export function RoleEditor({
   );
 }
 
-/** The delivery's stages in run order, with the ones a project can change editable in place. */
+/** The queue's choice, then each stage-strip step under the strip's name; only the steps a project decides hold a control. */
 function PipelineSection({
   draft,
   errors,
@@ -763,6 +764,7 @@ function PipelineSection({
   readonly onDraft: (draft: FactorySettingsDraft) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { pipeline } = draft;
   const setPipeline = (change: Partial<FactoryPipelineDraft>) =>
     onDraft({ ...draft, pipeline: { ...pipeline, ...change } });
@@ -773,10 +775,12 @@ function PipelineSection({
     <View className="gap-3">
       <ListSection
         title={gt({ context: "the ordered stages of a Factory delivery" })`Pipeline`}
-        footer={gt`Stages run in this order. Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.`}
+        footer={gt`Steps run in this order, under the names an item's stage strip shows.`}
       >
         <ListToggleRow
-          label={gt({ context: "Factory pipeline stage" })`Start automatically`}
+          label={gt({
+            context: "pipeline choice of who starts queued Work items",
+          })`Start queued items`}
           description={
             pipeline.start === "automatic"
               ? gt`Starts queued items by itself, highest priority first.`
@@ -798,19 +802,25 @@ function PipelineSection({
         ) : null}
         <View className="border-t border-border-subtle">
           <ListRowLayout
-            label={gt({ context: "Factory pipeline stage" })`Author`}
+            label={factoryStepLabel("author", messages)}
             description={gt`Makes the change.`}
           />
         </View>
         <View className="border-t border-border-subtle">
           <ListRowLayout
-            label={gt({ context: "Factory pipeline stage" })`Verify`}
+            label={factoryStepLabel("verify", messages)}
             description={gt`Runs the verify command.`}
           />
         </View>
         <View className="border-t border-border-subtle">
+          <ListRowLayout
+            label={factoryStepLabel("review", messages)}
+            description={gt`Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.`}
+          />
+        </View>
+        <View className="border-t border-border-subtle">
           <ListToggleRow
-            label={gt({ context: "Factory pipeline stage" })`Code review`}
+            label={gt`Code review`}
             description={gt`The built-in review of the change.`}
             disabled={disabled}
             value={pipeline.codeReview}
@@ -844,13 +854,13 @@ function PipelineSection({
         </View>
         <View className="border-t border-border-subtle">
           <ListRowLayout
-            label={gt({ context: "Factory pipeline stage" })`Pull request`}
+            label={factoryStepLabel("pr", messages)}
             description={gt`Opens a pull request with the change.`}
           />
         </View>
         <View className="border-t border-border-subtle">
           <ListToggleRow
-            label={gt({ context: "Factory pipeline stage" })`Merge automatically`}
+            label={factoryStepLabel("merge", messages)}
             description={
               pipeline.merge === "automatic"
                 ? gt`Merges the pull request once its reviews pass, and marks the item done.`
@@ -859,12 +869,6 @@ function PipelineSection({
             disabled={disabled}
             value={pipeline.merge === "automatic"}
             onValueChange={(automatic) => setPipeline({ merge: automatic ? "automatic" : "owner" })}
-          />
-        </View>
-        <View className="border-t border-border-subtle">
-          <ListRowLayout
-            label={gt({ context: "Factory pipeline stage" })`Follow-through`}
-            description={gt`Watches the pull request until it is merged or closed.`}
           />
         </View>
       </ListSection>

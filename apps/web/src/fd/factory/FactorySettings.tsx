@@ -61,7 +61,7 @@ import { factoryErrorText } from "./deliver";
 import { FactorySettingsHeading } from "./FactorySettingsHeading";
 import { useClearFactorySetupRefusal } from "./hooks";
 import { keepFactorySettingsDraft, takeFactorySettingsDraft } from "./keptSettingsDraft";
-import { PipelineEditor } from "./PipelineEditor";
+import { PIPELINE_LABEL, PipelineEditor } from "./PipelineEditor";
 import {
   type FactorySettingsAccess,
   type FactorySettingsForm,
@@ -117,23 +117,22 @@ const ADVANCED_LABEL = msg({ context: "Factory settings block" })`Advanced`;
 /** The fields under Advanced that can hold an error, which opens it. */
 const ADVANCED_ERROR_FIELDS = ["limits.verifyTimeoutMinutes", "highRiskEffort"] as const;
 
+const COMMANDS_ID = "factory-commands";
+const COMMANDS_LABEL = msg({ context: "Factory settings block" })`Commands`;
+const MODELS_LABEL = msg({ context: "Factory settings block" })`Role models`;
+const LIMITS_LABEL = msg("Limits");
+
+/** Each link reads as the heading it jumps to: both render the same label. */
 const SECTION_LINKS: ReadonlyArray<{
   readonly id: string;
   readonly label: string | Msg;
   /** Shown only when the server serves the pipeline. */
   readonly pipeline?: true;
 }> = [
-  {
-    id: COMMAND_HEADINGS.verifyCommand,
-    label: msg({ context: "Factory settings block" })`Commands`,
-  },
-  { id: "factory-models", label: msg({ context: "Factory settings block" })`Models` },
-  {
-    id: "factory-pipeline",
-    label: msg({ context: "the stages a delivery runs through" })`Pipeline`,
-    pipeline: true,
-  },
-  { id: "factory-limits", label: msg("Limits") },
+  { id: COMMANDS_ID, label: COMMANDS_LABEL },
+  { id: "factory-models", label: MODELS_LABEL },
+  { id: "factory-pipeline", label: PIPELINE_LABEL, pipeline: true },
+  { id: "factory-limits", label: LIMITS_LABEL },
   { id: ADVANCED_ID, label: ADVANCED_LABEL },
 ];
 
@@ -501,6 +500,7 @@ function SettingsEditor({
         </T>
       </p>
       <div className="space-y-3">
+        <FactorySettingsHeading id={COMMANDS_ID}>{messages(COMMANDS_LABEL)}</FactorySettingsHeading>
         {commandEditor(
           "verifyCommand",
           gt({ context: "Factory verify command" })`Verify`,
@@ -523,7 +523,7 @@ function SettingsEditor({
       ) : null}
       <div className="space-y-2">
         <FactorySettingsHeading id="factory-models">
-          <T>Role models</T>
+          {messages(MODELS_LABEL)}
         </FactorySettingsHeading>
         <p className="text-muted-foreground text-xs">
           <T>
@@ -560,7 +560,7 @@ function SettingsEditor({
       ) : null}
       <div className="space-y-2">
         <FactorySettingsHeading id="factory-limits">
-          <T>Limits</T>
+          {messages(LIMITS_LABEL)}
         </FactorySettingsHeading>
         <div className="grid gap-2 sm:grid-cols-3">{LIMITS.map(limitField)}</div>
         <p className="text-muted-foreground text-xs">

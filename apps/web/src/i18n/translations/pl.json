@@ -6000,6 +6000,7 @@
   "2d74d407cd2fd25a": "Nieznany",
   "7f0b06c366e6383b": "Czeka na limit użycia",
   "99391faa81375b01": "Czeka na wolne miejsce",
+  "0c039e50e9088fcc": "Scalenie",
   "4b15dad4e858851f": ["Czeka na limit użycia modelu · wznowienie ", ["time"]],
   "a3d961dec91e9e67": "Obsługa pull requesta",
   "f53497a730f44493": "Factory pracuje nad jego uwagami i wypycha tylko to, co przechodzi weryfikację i recenzję. Nic nie jest od Ciebie potrzebne.",
@@ -6172,9 +6173,9 @@
   "e7f4608bd3e458f2": "startuje, gdy przejdzie sprawdzenie main",
   "433293bded5a2f8f": ["startuje, gdy przejdzie sprawdzenie main na ", ["commit"]],
   "e966f480d583252d": ["rusza, gdy limit użycia modelu zresetuje się o ", ["time"]],
-  "b30f29ad195d4c87": [
+  "268eff7ae7e09878": [
     ["title"],
-    ": elementy w kolejce czekają, aż je uruchomisz, bo Rozpoczęcie jest ustawione na Ty."
+    ": „Uruchamiaj elementy z kolejki” czeka, aż uruchomisz każdy element."
   ],
   "303170c3f76c97b7": [
     [
@@ -6438,7 +6439,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Scalenie",
   "86a52e8462fecb8a": "ty",
   "d7db054b9152e5aa": "automatycznie",
   "b282dd6940e2503b": [
@@ -24419,7 +24419,6 @@
   ],
   "c1b0b1132276bd38": [["more"], " więcej w Szczegółach"],
   "b5bae6f8a3d35226": "Factory",
-  "54009b362769d59f": "Dostarcz",
   "dea2d1f52298fbc7": "Dostarcz ponownie",
   "d2676480cdc88d77": "Szczegóły",
   "dfa95006a455f527": "Wykorzystane rundy",
@@ -24677,8 +24676,7 @@
   "29a0c5ba98134495": "Limit czasu weryfikacji (minuty)",
   "14828fa28b150e1f": "Zaawansowane",
   "77c70b2da4a8b9c6": "Polecenia",
-  "b1cc3a49923bb122": "Modele",
-  "2379b305ed4cc424": "Potok",
+  "90264c02ec14c189": "Modele ról",
   "a3601fb989a2cba9": "Wysoka",
   "9d1d4dddf374e2a7": "wysoka waga blokuje recenzję",
   "fe4ffb4db6e8e173": "Średnia",
@@ -24705,9 +24703,7 @@
     ". Zainstaluj ją ponownie, aby ich użyć."
   ],
   "476f2c64188894cf": "To są wartości domyślne dla przyszłych dostarczeń. Zrecenzowane przez Ciebie dostarczenie zachowuje to, co zrecenzowano. Każde inne dostarczenie odczytuje je ponownie w trakcie działania, z wyjątkiem limitów rund i potoku.",
-  "81d1d462953f8254": "Modele ról",
   "f064d6e755fbeca0": "Modele od dostawców tego środowiska. Domyślny używa modelu projektu; domyślnym modelem recenzenta jest model autora. Opcje każdego modelu są w sekcji Zaawansowane.",
-  "25adc12314cdb81f": "Limity",
   "39e9287a863ff4e5": "Dostarczenie zachowuje limity rund, z którymi się rozpoczęło.",
   "630b9b6c8666cdbe": "Dopóki w projekcie trwa tyle dostarczeń, ile wynosi Dostarczenia jednocześnie, ani automatyczne, ani zaplanowane uruchomienie nie rozpoczyna kolejnego elementu. Dostarczenie rozpoczęte przez Ciebie nigdy nie jest ograniczane.",
   "a3e88b6093d7196f": "Zablokowane dostarczenie się nie liczy.",
@@ -24740,6 +24736,7 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Etapy dostarczenia",
+  "54009b362769d59f": "Dostarcz",
   "098babab93964418": [
     ["count"],
     " tego dostarczenia, otwarte, dopóki jeden z nich jest otwarty lub czeka na Ciebie"
@@ -24788,13 +24785,19 @@
   "a124061a83d46f7b": ["Scal pull request ", ["key"]],
   "b77abfc5df4e6a2c": "Ty",
   "5b9452d8167d0e4b": "Automatycznie",
-  "7d2b827acb82f132": "Sam uruchamia elementy z kolejki, zaczynając od najwyższego priorytetu.",
-  "6edade769f9f5e9c": "Czeka, aż rozpoczniesz każdy element.",
+  "2379b305ed4cc424": "Potok",
+  "723bdcb878ed76ee": "Agent pisze zmianę na własnej gałęzi.",
+  "5a244dffde6364f3": "Uruchamia polecenie weryfikacji; niepowodzenie wraca do autora.",
+  "fed23b0337b1b4f9": "Otwiera pull request.",
+  "e9849eca3d0efdbf": "Uruchamiaj elementy z kolejki",
+  "7efe29a2e362f39e": "Blokujące ustalenie dowolnego recenzenta wraca do autora, a potem każdy recenzent sprawdza poprawkę.",
   "ef3ed534739dc33f": "Wbudowana recenzja zmiany.",
   "fbd4635eaf7e3b53": "Wł.",
   "067ae63ae98144e9": "Wył.",
   "5510039c82510cb5": "Scala pull request, gdy przejdzie recenzje, i oznacza element jako ukończony.",
   "71581fbb39618f43": "Czeka, aż scalisz pull request.",
+  "7d2b827acb82f132": "Sam uruchamia elementy z kolejki, zaczynając od najwyższego priorytetu.",
+  "6edade769f9f5e9c": "Czeka, aż rozpoczniesz każdy element.",
   "eb605b38a0fb61ea": ["Recenzent ", ["position"]],
   "916287535ebfd8bc": ["Przenieś ", ["title"], " wcześniej"],
   "b30804b640cf193a": ["Przenieś ", ["title"], " później"],
@@ -24804,11 +24807,9 @@
   "22691c65966d3d45": ["Instrukcje: ", ["title"]],
   "af567b93b6641665": "Co sprawdza ten recenzent",
   "73c208c494de6616": ["Model: ", ["title"]],
-  "eb4bf13cf679da03": "Potok",
-  "467836165cdbbba8": "Etapy działają w tej kolejności. Blokujące ustalenie dowolnego recenzenta wraca do autora, a potem każdy recenzent sprawdza poprawkę.",
-  "df91c0394c6d91d3": "Otwórz zaplanowane zadania",
   "913291e4422c96ee": "Dodaj recenzenta",
-  "40de93756f6708e6": "Autor, weryfikacja, pull request i doprowadzenie do końca odbywają się pomiędzy nimi samoczynnie.",
+  "d4298490be7f5d6b": "Kroki działają w tej kolejności, pod nazwami z paska etapów elementu.",
+  "df91c0394c6d91d3": "Otwórz zaplanowane zadania",
   "c877e0082b29071d": "Nazwa",
   "b8c6dc406b2dfb75": "Instrukcje",
   "2d80fc749bfd5cf7": "Model",

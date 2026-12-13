@@ -22,15 +22,19 @@ const host = vi.hoisted(() => {
     navigate: vi.fn(),
     openDetail: vi.fn(),
     alert: vi.fn(),
-    permitted: { stop: true, resume: true, cancel: true, rejectPlan: true } as Record<
-      string,
-      boolean
-    >,
+    permitted: {
+      stop: true,
+      resume: true,
+      cancel: true,
+      rejectPlan: true,
+      runOnModel: true,
+    } as Record<string, boolean>,
     commands: {
       stop: succeed(),
       resume: succeed(),
       cancel: succeed(),
       updateItem: succeed(),
+      runOnModel: succeed(),
     } as Record<string, ReturnType<typeof succeed>>,
   };
 });
@@ -146,7 +150,9 @@ vi.mock("@effect/atom-react", () => ({
       ? host.permitted[atom.slice("permitted:".length)]
       : atom === "upNext"
         ? host.upNext
-        : host.fleet,
+        : atom === "providers"
+          ? []
+          : host.fleet,
   useAtomRefresh: () => host.refresh,
 }));
 vi.mock("@react-navigation/native", () => ({
@@ -185,6 +191,10 @@ vi.mock("../../native/NativeScrollViewMarker", () => ({ NativeScrollView: () => 
 vi.mock("../../state/entities", () => ({
   useProjects: () => host.projects,
   useQuietThreadShell: () => null,
+  useServerConfigs: () => new Map(),
+}));
+vi.mock("../../state/server", () => ({
+  serverEnvironment: { providersValueAtom: () => "providers" },
 }));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
 vi.mock("../../state/workspace", () => ({
@@ -224,6 +234,7 @@ vi.mock("./state", () => {
       resume: command("resume"),
       cancel: command("cancel"),
       rejectPlan: command("rejectPlan"),
+      runOnModel: command("runOnModel"),
     },
     factoryFleetAtom: "fleet",
     factoryUpNextAtom: () => "upNext",
@@ -478,7 +489,7 @@ describe("FactoryListScreen Up next", () => {
     await render(fleetOf([]));
 
     expect(container.textContent).toContain(
-      "Alpha: queued items wait for you to start them, because Start is set to You.",
+      "Alpha: Start queued items waits for you to start each item.",
     );
     expect(rowKeys()).toEqual(["1. fd-1 Item fd-1", "2. fd-2 Item fd-2", "3. fd-3 Item fd-3"]);
   });

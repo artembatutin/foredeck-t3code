@@ -284,9 +284,7 @@ export const factoryQueueHeldText = (
 ): string | null => {
   const { title } = project;
   if (project.start === "owner") {
-    return resolve(
-      msg`${{ title }}: queued items wait for you to start them, because Start is set to You.`,
-    );
+    return resolve(msg`${{ title }}: Start queued items waits for you to start each item.`);
   }
   const attempt = project.status?.attempt;
   if (attempt?.type === "at_limit") {

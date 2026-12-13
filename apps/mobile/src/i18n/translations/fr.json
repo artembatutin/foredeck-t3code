@@ -5336,6 +5336,7 @@
   "2d74d407cd2fd25a": "Inconnu",
   "7f0b06c366e6383b": "En attente de la limite d'utilisation",
   "99391faa81375b01": "En attente d’un créneau",
+  "0c039e50e9088fcc": "Fusion",
   "4b15dad4e858851f": ["En attente de la limite d'utilisation du modèle · reprend ", ["time"]],
   "a3d961dec91e9e67": "Suivi de la pull request",
   "f53497a730f44493": "Factory traite ses retours et ne pousse que ce qui passe la vérification et la revue. Vous n’avez rien à faire.",
@@ -5487,9 +5488,9 @@
     "démarre quand la limite d'utilisation du modèle se réinitialise à ",
     ["time"]
   ],
-  "b30f29ad195d4c87": [
+  "268eff7ae7e09878": [
     ["title"],
-    " : les éléments en file attendent que vous les démarriez, car Démarrage est réglé sur Vous."
+    ": « Démarrer les éléments en file » attend que vous démarriez chaque élément."
   ],
   "303170c3f76c97b7": [
     [
@@ -5732,7 +5733,6 @@
       }
     ]
   ],
-  "0c039e50e9088fcc": "Fusion",
   "86a52e8462fecb8a": "vous",
   "d7db054b9152e5aa": "automatique",
   "b282dd6940e2503b": [
@@ -7794,25 +7794,19 @@
   "748310684709d261": "Cet environnement ne propose plus ce modèle ; il reste enregistré jusqu’à ce que vous le changiez.",
   "d047c86c8600b1e3": "Ce modèle ne propose pas cette valeur. Elle reste enregistrée jusqu’à ce que vous la changiez, et une livraison vérifiée ne démarrera pas avec elle.",
   "1b4f572fe5c14704": "Pipeline",
-  "689dbcd790aededc": "Les étapes s’exécutent dans cet ordre. Tout constat bloquant d’un relecteur revient à l’auteur, puis chaque relecteur vérifie la correction.",
-  "2f4ff045b8bba5da": "Démarrer automatiquement",
+  "5232c6ddf006c430": "Les étapes s’exécutent dans cet ordre, sous les noms qu’affiche la barre d’étapes d’un élément.",
+  "e9849eca3d0efdbf": "Démarrer les éléments en file",
   "7d2b827acb82f132": "Démarre seul les éléments en file, la priorité la plus haute d’abord.",
   "6edade769f9f5e9c": "Attend que vous démarriez chaque élément.",
   "79c8393ac9e9f5cd": "Ouvrir les tâches planifiées",
-  "aa8543a1cc86c9c4": "Auteur",
   "c76a2fb01e291b87": "Effectue la modification.",
-  "f607d87616653fc1": "Vérification",
   "2c22bdc0a7ad571c": "Exécute la commande de vérification.",
-  "8b8da89e5087401d": "Revue de code",
+  "7efe29a2e362f39e": "Un constat bloquant d’un relecteur revient à l’auteur, puis chaque relecteur vérifie la correction.",
   "ef3ed534739dc33f": "La revue intégrée de la modification.",
   "6a8c1f49d00c8fb6": "Ajouter un relecteur",
-  "1549d85e18cf0cb3": "Pull request",
   "9c70fa5cf69593ab": "Ouvre une pull request avec la modification.",
-  "c81e2244ccb783c7": "Fusionner automatiquement",
   "5510039c82510cb5": "Fusionne la pull request une fois ses revues passées, et marque l’élément comme terminé.",
   "71581fbb39618f43": "Attend que vous fusionniez la pull request.",
-  "370d730f4ee96134": "Suivi",
-  "9de1413350bd0636": "Surveille la pull request jusqu’à ce qu’elle soit fusionnée ou fermée.",
   "eb605b38a0fb61ea": ["Relecteur ", ["position"]],
   "7641f71739650816": ["Déplacer ", ["reviewer"], " plus tôt"],
   "8dd95934bed25fa6": ["Déplacer ", ["reviewer"], " plus tard"],

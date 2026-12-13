@@ -898,7 +898,7 @@ check sees the first one's merge. The lock is in-process: one server owns a proj
 
 ## Follow-through reads the link core's sync stores
 
-Factory merges only when the delivery's pipeline has Merge automatically on, and it never asks the
+Factory merges only when the delivery's pipeline has Merge set to Automatic, and it never asks the
 host about its pull request. It learns of a merge or close from the snapshot core's
 [pull request sync](../../apps/server/src/orchestration-v2/PullRequestSyncReactor.ts) commits as
 `thread.pull-request-link-updated`, on the thread the PR stage linked the pull request to: the

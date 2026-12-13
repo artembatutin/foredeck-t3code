@@ -124,6 +124,17 @@ export type FactoryStageStepKey =
   | "pr"
   | "merge";
 
+/** Every strip step in run order; a delivery's strip shows the ones its shape and pipeline run. */
+export const FACTORY_STAGE_STEP_KEYS: ReadonlyArray<FactoryStageStepKey> = [
+  "plan",
+  "approve_plan",
+  "author",
+  "verify",
+  "review",
+  "pr",
+  "merge",
+];
+
 const MERGE_LABEL = msg({ context: "a delivery's last stage" })`Merge`;
 
 export const factoryStepLabel = (key: FactoryStageStepKey, resolve: M = mFallback) =>
