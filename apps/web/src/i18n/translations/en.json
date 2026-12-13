@@ -23451,6 +23451,17 @@
   "c9bc7d6407e185a1": "Other statuses",
   "b688f58410c13d79": "No Work sources. Add one in the project's settings.",
   "28a68977176234c3": "Work breadcrumb",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " project without Work sources"],
+        "other": [["count"], " projects without Work sources"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Projects without Work sources",
   "879ee89a91d4ecbf": "Work",
   "cc90c83fc96a6415": "Refreshing",
   "25ba554fbc8a2732": "Refresh work",

@@ -23650,6 +23650,17 @@
   "c9bc7d6407e185a1": "Andra statusar",
   "b688f58410c13d79": "Inga arbetskällor. Lägg till en i projektets inställningar.",
   "28a68977176234c3": "Sökväg i Arbete",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt utan arbetskällor"],
+        "other": [["count"], " projekt utan arbetskällor"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Projekt utan arbetskällor",
   "879ee89a91d4ecbf": "Arbete",
   "cc90c83fc96a6415": "Uppdaterar",
   "25ba554fbc8a2732": "Uppdatera arbete",

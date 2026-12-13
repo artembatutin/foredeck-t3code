@@ -2542,9 +2542,10 @@ describe("the page of projects", () => {
   it("lists every readable project with its counts when the link names none", async () => {
     const view = await open({});
     expect(projectRows(view).map(({ key, counts }) => ({ key, counts }))).toEqual([
-      { key: `env-a:${alpha}`, counts: "Needs you0In progress3To do2" },
+      // Each count is read out with its column's name, then shown as a number or a dash.
+      { key: `env-a:${alpha}`, counts: "Needs you 0–In progress 33To do 22" },
       // A count past what was read says so.
-      { key: `env-a:${beta}`, counts: "Needs you0+In progress0+To do1+" },
+      { key: `env-a:${beta}`, counts: "Needs you 0+0+In progress 0+0+To do 1+1+" },
     ]);
     expect(projectRows(view)[1]!.text).toContain("PROJ needs a token");
     // One environment: no row names it.

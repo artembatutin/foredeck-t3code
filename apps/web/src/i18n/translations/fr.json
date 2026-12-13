@@ -23915,6 +23915,17 @@
   "c9bc7d6407e185a1": "Autres statuts",
   "b688f58410c13d79": "Aucune source de Travail. Ajoutez-en une dans les paramètres du projet.",
   "28a68977176234c3": "Fil d’Ariane de Travail",
+  "3a7496bb8c1af4e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projet sans source de Travail"],
+        "other": [["count"], " projets sans source de Travail"]
+      }
+    ]
+  ],
+  "65526e4d15f80e36": "Projets sans source de Travail",
   "879ee89a91d4ecbf": "Travail",
   "cc90c83fc96a6415": "Actualisation",
   "25ba554fbc8a2732": "Actualiser le Travail",
