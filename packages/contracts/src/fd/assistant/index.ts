@@ -79,6 +79,14 @@ const AssistantWorkFacts = Schema.Struct({
   assignee: Schema.NullOr(Schema.String),
 });
 
+/** Who proposed a brief: the owner, or the rater (a scheduled task's run in the assistant's thread). */
+export const AssistantBriefOrigin = Schema.Literals(["owner", "rater"]);
+export type AssistantBriefOrigin = typeof AssistantBriefOrigin.Type;
+
+/** Who authorized a brief's execution: the owner, or the project's automatic intake. */
+export const AssistantBriefAuthorizer = Schema.Literals(["owner", "intake"]);
+export type AssistantBriefAuthorizer = typeof AssistantBriefAuthorizer.Type;
+
 /** The general step a blocked Factory assignment's mirrored note ends in, for every client. */
 export const FACTORY_BLOCKED_NOTE_STEP = "Resume it once that is fixed, or cancel.";
 
@@ -103,6 +111,10 @@ export const AssistantOverview = Schema.Struct({
       /** Its captured item's short title, or else the brief's. The goal stays whole in `goal`. */
       title: Schema.optionalKey(Schema.String),
       source: Schema.optionalKey(AssistantWorkFacts),
+      /** Absent from an older server, which knew only the owner's briefs. */
+      origin: Schema.optionalKey(AssistantBriefOrigin),
+      /** Present while it is authorized, once the server records who did. */
+      authorizedBy: Schema.optionalKey(AssistantBriefAuthorizer),
       /** Its captured item's latest Factory delivery, whoever started it; absent when unread. */
       delivery: Schema.optionalKey(
         Schema.Struct({
@@ -129,6 +141,9 @@ export const AssistantOverview = Schema.Struct({
       /** Absent until a Factory assignment is claimed, and after a retry clears its delivery. */
       factory: Schema.optionalKey(AssistantFactoryDelivery),
       workItem: Schema.optionalKey(AssistantWorkItem),
+      /** Who proposed and who authorized the brief this assignment was queued with. */
+      origin: Schema.optionalKey(AssistantBriefOrigin),
+      authorizedBy: Schema.optionalKey(AssistantBriefAuthorizer),
       /** Its current attempt runs under the owner's review receipt; absent or false otherwise. */
       reviewed: Schema.optionalKey(Schema.Boolean),
       /** Its Work item's short title, or else the brief's. The goal stays whole in `goal`. */

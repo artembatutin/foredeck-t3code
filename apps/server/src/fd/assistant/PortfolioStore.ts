@@ -1,4 +1,4 @@
-import { IsoDateTime, ProjectId } from "@t3tools/contracts";
+import { AssistantBriefAuthorizer, IsoDateTime, ProjectId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -55,6 +55,8 @@ const BriefDbRow = Schema.Struct({
   priorityReason: Schema.NullOr(Schema.String),
   openQuestions: StringList,
   executionAuthorized: Schema.BooleanFromBit,
+  proposedByTaskId: Schema.NullOr(Schema.String),
+  authorizedBy: Schema.NullOr(AssistantBriefAuthorizer),
   revision: Schema.Int,
   updatedAt: IsoDateTime,
 });
@@ -77,16 +79,27 @@ const toBrief = ({
   priorityReason,
   title,
   conversationNotes,
+  proposedByTaskId,
+  authorizedBy,
   ...row
 }: BriefDbRow): Portfolio.ProjectBrief => ({
   ...row,
   ...(title === null ? {} : { title }),
   ...(conversationNotes === null ? {} : { conversationNotes }),
+  ...(proposedByTaskId === null ? {} : { proposedBy: { scheduledTaskId: proposedByTaskId } }),
+  ...(authorizedBy === null || !row.executionAuthorized ? {} : { authorizedBy }),
   priority: priorityRank === null ? null : { rank: priorityRank, reason: priorityReason ?? "" },
 });
 
-const toBriefRow = ({ priority, ...brief }: Portfolio.ProjectBrief): BriefDbRow => ({
+const toBriefRow = ({
+  priority,
+  proposedBy,
+  authorizedBy,
+  ...brief
+}: Portfolio.ProjectBrief): BriefDbRow => ({
   ...brief,
+  proposedByTaskId: proposedBy?.scheduledTaskId ?? null,
+  authorizedBy: authorizedBy ?? null,
   title: brief.title ?? null,
   conversationNotes: brief.conversationNotes ?? null,
   ideaId: brief.ideaId ?? "legacy",
@@ -128,6 +141,8 @@ export class PortfolioStore extends Context.Service<
       readonly patch: Portfolio.BriefPatch;
       readonly reason?: string | null;
       readonly expectedRevision?: number;
+      /** Who revises it, as the server determined; the owner when absent. */
+      readonly actor?: Portfolio.BriefActor;
     }) => Effect.Effect<Portfolio.ProjectBrief, PortfolioStoreError | BriefRevisionStale>;
     /** Revisions oldest first, each with the previous and next value of every changed field. */
     readonly listRevisions: (
@@ -186,6 +201,8 @@ const make = Effect.gen(function* () {
         b.idea_id AS "ideaId",
         d.title,
         d.conversation_notes_json AS "conversationNotes",
+        d.proposed_by_task_id AS "proposedByTaskId",
+        d.authorized_by AS "authorizedBy",
         b.decisions_json AS decisions,
         b.goal,
         b.acceptance_criteria_json AS "acceptanceCriteria",
@@ -257,12 +274,23 @@ const make = Effect.gen(function* () {
         project_id,
         idea_id,
         title,
-        conversation_notes_json
+        conversation_notes_json,
+        proposed_by_task_id,
+        authorized_by
       )
-      VALUES (${row.projectId}, ${row.ideaId}, ${row.title}, ${row.conversationNotes})
+      VALUES (
+        ${row.projectId},
+        ${row.ideaId},
+        ${row.title},
+        ${row.conversationNotes},
+        ${row.proposedByTaskId},
+        ${row.authorizedBy}
+      )
       ON CONFLICT (project_id, idea_id) DO UPDATE SET
         title = excluded.title,
-        conversation_notes_json = excluded.conversation_notes_json
+        conversation_notes_json = excluded.conversation_notes_json,
+        proposed_by_task_id = excluded.proposed_by_task_id,
+        authorized_by = excluded.authorized_by
     `,
   });
 
@@ -412,12 +440,17 @@ const make = Effect.gen(function* () {
                 patch: input.patch,
                 reason: input.reason ?? null,
                 at,
+                ...(input.actor === undefined ? {} : { actor: input.actor }),
               });
               if (revision === undefined) return { brief, reranked: false };
               yield* upsertBrief(toBriefRow(brief));
               if (
+                (Option.isNone(current) && brief.proposedBy !== undefined) ||
                 revision.changes.some(
-                  ({ field }) => field === "title" || field === "conversationNotes",
+                  ({ field }) =>
+                    field === "title" ||
+                    field === "conversationNotes" ||
+                    field === "executionAuthorized",
                 )
               ) {
                 yield* upsertDetails(toBriefRow(brief));

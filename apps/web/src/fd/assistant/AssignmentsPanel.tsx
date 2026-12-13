@@ -47,6 +47,7 @@ import {
   portfolioRowTitle,
   type AssignmentAction,
   type WorkItemTarget,
+  briefProvenance,
 } from "@t3tools/client-runtime/fd/assistant";
 import { useFactoryCancelFamily, useOverviewEpochs } from "./assignmentReads";
 import { readOverview, controlAssignment } from "./commands";
@@ -306,6 +307,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
               const capture = ideaCaptureRow(idea, threadRef.environmentId, messages);
               const facts = ideaFacts(idea, ideaAssignment(idea, work), messages);
               const stage = ideaStage(idea, ideaAssignment(idea, work), messages);
+              const provenance = briefProvenance(idea, messages);
               const review = (
                 <Button
                   type="button"
@@ -365,6 +367,9 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                         <T>Approved to start</T>
                       </FdToneBadge>
                     ) : null}
+                    {provenance !== null ? (
+                      <p className="text-xs text-muted-foreground">{provenance}</p>
+                    ) : null}
                     {idea.priorityReason ? (
                       <p className="text-xs text-muted-foreground">{idea.priorityReason}</p>
                     ) : null}
@@ -404,6 +409,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
               // A delivery's own state, which reads true whatever the chat said while it ran.
               const next = row?.nextAction ?? null;
               const status = assignmentStatus(item, row, messages);
+              const provenance = briefProvenance(item, messages);
               const label = (
                 <>
                   <div className="min-w-0 flex-1">
@@ -430,6 +436,9 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                         <p className="text-xs text-muted-foreground">
                           <T>Runs on what you reviewed.</T>
                         </p>
+                      ) : null}
+                      {provenance !== null ? (
+                        <p className="text-xs text-muted-foreground">{provenance}</p>
                       ) : null}
                       <PendingActionsList
                         pending={row.pendingActions}

@@ -136,6 +136,15 @@ assistant can stop, resume, retry or cancel it. It runs two assignments at a tim
 environment; one that waits shows **Waiting for a project assistant slot** and starts by itself
 when a slot frees up. Agents on a handed-over delivery cannot start or message other work.
 
+**Let a rater propose work.** A scheduled task bound to the project assistant's thread (keep the
+same thread, not a fresh one) acts as a rater: ideas it saves there are marked **Proposed by the
+rater**, and it can never give the go-ahead itself. With **Authorize the rater's proposals** on
+**Automatic** in the pipeline settings, the assistant authorizes a rater's idea when it queues it,
+as long as the project's limits allow another delivery. An idea that changes Factory's own checks
+or settings, such as verify and check commands, reviews and which findings block, approvals,
+merge and start gates, limits, permissions, runtime modes, Factory's own code or the rater's
+rubric, still waits for you. Each idea and assignment says who proposed it and who authorized it.
+
 Either way, approving a parent's plan and merging stay yours.
 
 ## Follow a delivery

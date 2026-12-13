@@ -36,6 +36,32 @@ export const ASSIGNMENT_ACTION_LABELS: Record<AssignmentAction, string | Msg> = 
   cancel: msg({ context: "verb, cancels an assignment" })`Cancel`,
 };
 
+/**
+ * Who proposed a brief and who authorized it, as one line for an idea or the assignment queued
+ * from it. Null when an older server said neither.
+ */
+export function briefProvenance(
+  row: Pick<Assignment, "origin" | "authorizedBy">,
+  resolve: M = mFallback,
+): string | null {
+  if (row.origin === undefined) return null;
+  const rater = row.origin === "rater";
+  switch (row.authorizedBy) {
+    case "intake":
+      return resolve(msg`Proposed by the rater, authorized by automatic intake.`);
+    case "owner":
+      return resolve(
+        rater
+          ? msg`Proposed by the rater, authorized by you.`
+          : msg`Proposed and authorized by you.`,
+      );
+    default:
+      return resolve(
+        rater ? msg`Proposed by the rater, not authorized yet.` : msg`Proposed by you.`,
+      );
+  }
+}
+
 export type AssignmentTone = "success" | "error" | "warning" | "neutral";
 
 /**

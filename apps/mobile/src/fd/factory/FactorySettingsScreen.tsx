@@ -801,6 +801,23 @@ function PipelineSection({
           </View>
         ) : null}
         <View className="border-t border-border-subtle">
+          <ListToggleRow
+            label={gt({
+              context: "pipeline choice of who authorizes work the rater proposes",
+            })`Authorize the rater's proposals`}
+            description={
+              draft.intake === "automatic"
+                ? gt`The project assistant authorizes them within the project's limits. A proposal that changes Factory's own checks or settings still waits for you.`
+                : gt`Waits for you to authorize each proposal the rater makes.`
+            }
+            disabled={disabled}
+            value={draft.intake === "automatic"}
+            onValueChange={(automatic) =>
+              onDraft({ ...draft, intake: automatic ? "automatic" : "owner" })
+            }
+          />
+        </View>
+        <View className="border-t border-border-subtle">
           <ListRowLayout
             label={factoryStepLabel("author", messages)}
             description={gt`Makes the change.`}

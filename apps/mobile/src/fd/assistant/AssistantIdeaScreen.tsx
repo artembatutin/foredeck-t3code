@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   availableWorkerThread,
+  briefProvenance,
   ideaAssignment,
   ideaCaptureRow,
   ideaFacts,
@@ -73,6 +74,7 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
 
   const assignment = ideaAssignment(idea, overview?.assignments ?? []);
   const stage = ideaStage(idea, assignment, messages);
+  const provenance = briefProvenance(idea, messages);
   const capture = ideaCaptureRow(idea, environmentId, messages);
   const facts = ideaFacts(idea, assignment, messages);
   const workerThread = availableWorkerThread(assignment, environmentId, threads);
@@ -125,6 +127,7 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
             ...(capture ? [capture.text] : []),
             stage.detail,
             ...(idea.priorityReason ? [idea.priorityReason] : []),
+            ...(provenance === null ? [] : [provenance]),
           ]}
         />
       </ListSection>

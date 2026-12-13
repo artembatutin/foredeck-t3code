@@ -378,6 +378,19 @@ describe("factorySettingsDraftChanges", () => {
   });
 });
 
+describe("the rater's intake", () => {
+  it("names an edited intake, saves it, and drops it set back", () => {
+    const draft = factorySettingsDraft(DEFAULTS);
+    expect(draft.intake).toBe("owner");
+    const automatic: FactorySettingsDraft = { ...draft, intake: "automatic" };
+    expect(factorySettingsDraftChanges(automatic)).toEqual(["Intake"]);
+    expect(factorySettingsDraftChanged(automatic)).toBe(true);
+    const saved = factorySettingsFromDraft(automatic);
+    expect(saved._tag === "Valid" && saved.settings.intake).toBe("automatic");
+    expect(factorySettingsDraftChanges({ ...automatic, intake: "owner" })).toEqual([]);
+  });
+});
+
 describe("factorySettingsDraftChangeKeys and factorySettingsSaveReach", () => {
   const draft = factorySettingsDraft(POPULATED);
   const threeChanges: FactorySettingsDraft = withLimit("maxActiveDeliveries", "5", {

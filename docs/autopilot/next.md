@@ -85,7 +85,10 @@ The system may improve how it works, not loosen how it is checked.
    - Today the assistant needs the owner for every authorization, and it cannot call
      `factory_deliver` or schedule tasks. Phase 2 adds the intake setting: under Automatic, a brief
      that came from the rater and passes the caps is authorized without the owner.
-   - Open question: whether a scheduled task can post into the assistant's thread.
+   - A scheduled task can post into the assistant's thread: bind it to that thread in `continue`
+     mode, and its prompt arrives as a message carrying the task's id. The server reads that id
+     from the running turn, so a brief the turn creates is the rater's, and that turn can never
+     authorize. No new channel is needed.
 3. **Presets and caps in Factory settings.**
    - The three presets set the intake, plan and merge gates together.
    - Caps are enforced by the server, not by a prompt.

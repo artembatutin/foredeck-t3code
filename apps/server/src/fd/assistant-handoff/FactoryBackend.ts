@@ -255,6 +255,15 @@ export const make = Effect.gen(function* () {
         }),
       ),
     ),
+    intake: Effect.fn("HandoffFactory.intake")((projectId) =>
+      factory.projectOverview(projectId).pipe(
+        Effect.map(({ settings: project, holding }) => ({
+          intake: project.intake,
+          hold: Option.match(holding, { onNone: () => null, onSome: ({ type }) => type }),
+        })),
+        Effect.mapError(failed("intake")),
+      ),
+    ),
     get: Effect.fn("HandoffFactory.get")((deliveryId) =>
       factory
         .get(FactoryDeliveryId.make(deliveryId))

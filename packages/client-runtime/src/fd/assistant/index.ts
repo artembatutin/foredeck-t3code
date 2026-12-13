@@ -4,6 +4,7 @@ export {
   ASSIGNMENT_CANCEL_TEXT,
   type AssignmentTone,
   assignmentStatus,
+  briefProvenance,
   OVERVIEW_CHANGE_SETTLE_MS,
 } from "./labels.ts";
 export { resolveAssistantModelSelection } from "./modelSelection.ts";

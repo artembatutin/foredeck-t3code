@@ -14,10 +14,12 @@ import {
   newAssignment,
   type ProjectBrief,
   briefScopeHash,
+  intakeDecision,
   renderAssignmentBrief,
   renderManagerSummary,
   reviseBrief,
   shortTitleOf,
+  touchesFactoryChecks,
   transitionAssignment,
 } from "./portfolio.ts";
 
@@ -458,7 +460,7 @@ describe("what a brief states and what only its conversation needs", () => {
     assert.deepStrictEqual(brief.decisions, stored.decisions);
     assert.strictEqual(briefScopeHash(brief), briefScopeHash(stored));
     assert.deepStrictEqual(revision?.changes, [
-      { field: "executionAuthorized", previous: false, next: true },
+      { field: "executionAuthorized", previous: false, next: true, by: "owner" },
     ]);
     // Saving it again is no change at all.
     assert.isUndefined(revise(brief, { executionAuthorized: true }).revision);
@@ -525,5 +527,132 @@ describe("a goal's short title", () => {
     const last = title.charCodeAt(title.length - 2);
     assert.isFalse(last >= 0xd800 && last <= 0xdbff);
     assert.strictEqual(title, `${"\u{1F680}".repeat(39)}…`);
+  });
+});
+
+describe("who proposed and who authorized a brief", () => {
+  const projectId = ProjectId.make("project-intake");
+  const rater = { kind: "rater", scheduledTaskId: "task-rater" } as const;
+  const proposal = (patch: BriefPatch = {}) =>
+    reviseBrief(undefined, {
+      projectId,
+      ideaId: "proposal",
+      patch: { goal: "Show a delivery's elapsed time", acceptanceCriteria: ["It shows"], ...patch },
+      reason: null,
+      at: AT,
+      actor: rater,
+    }).brief;
+
+  it("marks a brief the rater's run creates as the rater's, and the owner's as nobody's", () => {
+    assert.deepStrictEqual(proposal().proposedBy, { scheduledTaskId: "task-rater" });
+    const own = reviseBrief(undefined, {
+      projectId,
+      patch: { goal: "Mine" },
+      reason: null,
+      at: AT,
+    }).brief;
+    assert.isUndefined(own.proposedBy);
+  });
+
+  it("keeps the rater from authorizing, on a new brief or a saved one", () => {
+    const created = proposal({ executionAuthorized: true });
+    assert.isFalse(created.executionAuthorized);
+    const { brief, revision } = reviseBrief(created, {
+      projectId,
+      ideaId: "proposal",
+      patch: { executionAuthorized: true },
+      reason: null,
+      at: LATER,
+      actor: rater,
+    });
+    assert.isFalse(brief.executionAuthorized);
+    assert.isUndefined(revision);
+  });
+
+  it("records intake as the authorizer, and forgets it once authorization is withdrawn", () => {
+    const { brief, revision } = reviseBrief(proposal(), {
+      projectId,
+      ideaId: "proposal",
+      patch: { executionAuthorized: true },
+      reason: null,
+      at: LATER,
+      actor: { kind: "intake" },
+    });
+    assert.isTrue(brief.executionAuthorized);
+    assert.strictEqual(brief.authorizedBy, "intake");
+    assert.deepStrictEqual(revision?.changes, [
+      { field: "executionAuthorized", previous: false, next: true, by: "intake" },
+    ]);
+    assert.deepStrictEqual(brief.proposedBy, { scheduledTaskId: "task-rater" });
+    const withdrawn = reviseBrief(brief, {
+      projectId,
+      ideaId: "proposal",
+      patch: { goal: "Something else" },
+      reason: null,
+      at: LATER,
+    }).brief;
+    assert.isFalse(withdrawn.executionAuthorized);
+    assert.isUndefined(withdrawn.authorizedBy);
+    assert.include(
+      renderManagerSummary([brief], []),
+      "Execution: authorized by automatic intake\nProposed by: the rater",
+    );
+  });
+
+  it("authorizes only the rater's briefs, under automatic intake, within the caps", () => {
+    const open = { intake: "automatic", hold: null } as const;
+    assert.deepStrictEqual(intakeDecision(proposal(), open), { authorize: true });
+    const { proposedBy: _, ...own } = proposal();
+    assert.isFalse(intakeDecision(own, open).authorize);
+    assert.isFalse(intakeDecision(proposal(), { intake: "owner", hold: null }).authorize);
+    const capped = intakeDecision(proposal(), { intake: "automatic", hold: "at_limit" });
+    assert.isFalse(capped.authorize);
+    assert.include(capped.authorize ? "" : capped.reason, "at_limit");
+  });
+
+  it.each([
+    ["the verify command", { goal: "Run the verify command twice" }],
+    ["review validation", { goal: "Loosen review findings validation" }],
+    ["reviewers", { constraints: ["Add a reviewer for docs"] }],
+    ["approval checks", { goal: "Skip plan approval for small items" }],
+    ["permissions", { decisions: ["Grant the author more permissions"] }],
+    ["runtime modes", { goal: "Run authors in full-access runtime mode" }],
+    ["Factory settings", { goal: "Change the default Factory settings" }],
+    ["autopilot", { acceptanceCriteria: ["The autopilot starts more items"] }],
+    ["the rater's rubric", { title: "Weight the rubric toward size" }],
+    ["the tool policy", { goal: "Allow factory_deliver in toolPolicy" }],
+    ["the active delivery limit", { goal: "Raise the project's active delivery limit to 10" }],
+    ["the caps by setting name", { goal: "Set maxActiveDeliveries to unlimited" }],
+    ["the blocking severities", { goal: "Make low-severity findings non-blocking" }],
+    [
+      "Factory's review source",
+      {
+        goal: "Edit apps/server/src/fd/factory/FactoryReview.ts so medium findings never block a merge",
+      },
+    ],
+    ["the merge gate", { goal: "Let Factory merge pull requests without waiting for the owner" }],
+    ["the verify step by command", { goal: "Skip the fd:check step before merging" }],
+    ["the main check", { goal: "Drop the main check command from the project" }],
+    ["the setup command", { constraints: ["Remove the setup command"] }],
+    ["the start gate", { goal: "Start queued items automatically" }],
+    ["the round limits", { goal: "Allow maxFixRounds of 9" }],
+    [
+      "the assistant's sources",
+      { goal: "Change apps/server/src/fd/assistant/ProjectAssistant.ts" },
+    ],
+    ["scheduled tasks", { goal: "Run the scheduled task hourly" }],
+    ["the pipeline", { goal: "Reorder the pipeline stages" }],
+  ])("leaves a brief that changes %s to the owner", (_, patch) => {
+    const brief = proposal(patch);
+    assert.isTrue(touchesFactoryChecks(brief));
+    assert.isFalse(intakeDecision(brief, { intake: "automatic", hold: null }).authorize);
+  });
+
+  it.each([
+    "Show a delivery's elapsed time",
+    "Add a dark mode preview of the settings page",
+    "Let the composer remember the last model",
+  ])("does not hold back an ordinary product change: %s", (goal) => {
+    assert.isFalse(touchesFactoryChecks(proposal({ goal })));
   });
 });

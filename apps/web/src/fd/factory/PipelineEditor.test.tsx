@@ -138,7 +138,11 @@ describe("PipelineEditor", () => {
     );
     expect(strip).toStrictEqual(["Author", "Verify", "Review", "Pull request", "Merge"]);
     const { root } = render();
-    expect(rowNames(root)).toStrictEqual(["Start queued items", ...strip]);
+    expect(rowNames(root)).toStrictEqual([
+      "Start queued items",
+      "Authorize the rater's proposals",
+      ...strip,
+    ]);
   });
 
   it("gives the steps a project cannot change one line of what they do and no control", () => {
@@ -157,7 +161,11 @@ describe("PipelineEditor", () => {
   });
 
   it("shows only lines each locale's catalog translates", () => {
-    const automatic = { ...DRAFT, pipeline: { ...DRAFT.pipeline, start: "automatic" as const } };
+    const automatic = {
+      ...DRAFT,
+      pipeline: { ...DRAFT.pipeline, start: "automatic" as const },
+      intake: "automatic" as const,
+    };
     const shown = [render(DRAFT).renderer, render(automatic).renderer].flatMap((renderer) =>
       renderer.root.findAllByType("p").flatMap((node) => node.children),
     );
@@ -211,13 +219,22 @@ describe("PipelineEditor", () => {
     },
   );
 
-  it.each(["Start queued items", "Merge"])(
+  it.each(["Start queued items", "Authorize the rater's proposals", "Merge"])(
     "ignores an empty or unknown selection for %s",
     (stage) => {
       expect(choose(stage, []).mock.calls).toStrictEqual([]);
       expect(choose(stage, ["someone"]).mock.calls).toStrictEqual([]);
     },
   );
+
+  it("sets who authorizes the rater's proposals on the project, leaving the pipeline alone", () => {
+    expect(DRAFT.intake).toBe("owner");
+    const stage = "Authorize the rater's proposals";
+    expect(choose(stage, ["automatic"]).mock.calls).toStrictEqual([
+      [{ ...DRAFT, intake: "automatic" }],
+    ]);
+    expect(choose(stage, ["owner"]).mock.calls).toStrictEqual([[{ ...DRAFT, intake: "owner" }]]);
+  });
 
   it("shows no Approve plan row and keeps the stored plan approval in the draft", () => {
     const stored = {

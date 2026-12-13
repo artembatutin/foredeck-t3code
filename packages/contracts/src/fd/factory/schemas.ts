@@ -464,6 +464,14 @@ export const FactoryProjectSettings = Schema.Struct({
   ),
   pipelineId: FactorySlug.pipe(Schema.withDecodingDefault(Effect.succeed("standard"))),
   pipeline: FactoryPipelineSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  /**
+   * `automatic` lets the project assistant authorize a brief the rater (a scheduled task's run)
+   * proposed, within the project's caps and unless it changes Factory's own checks. Every other
+   * brief, and every brief under `owner`, waits for the owner.
+   */
+  intake: Schema.Literals(["owner", "automatic"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("owner" as const)),
+  ),
 });
 export type FactoryProjectSettings = typeof FactoryProjectSettings.Type;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 
-import { assignmentStatus } from "./labels.ts";
+import { assignmentStatus, briefProvenance } from "./labels.ts";
 import { findAssistantThread } from "./opening.ts";
 
 describe("assignmentStatus", () => {
@@ -29,6 +29,22 @@ describe("assignmentStatus", () => {
     ["a-state-from-a-newer-server", "a-state-from-a-newer-server", "neutral"],
   ])("labels %s without a delivery", (state, label, tone) => {
     expect(assignmentStatus({ state }, null)).toEqual({ label, tone });
+  });
+});
+
+describe("briefProvenance", () => {
+  it.each([
+    [
+      { origin: "rater", authorizedBy: "intake" },
+      "Proposed by the rater, authorized by automatic intake.",
+    ],
+    [{ origin: "rater", authorizedBy: "owner" }, "Proposed by the rater, authorized by you."],
+    [{ origin: "rater" }, "Proposed by the rater, not authorized yet."],
+    [{ origin: "owner", authorizedBy: "owner" }, "Proposed and authorized by you."],
+    [{ origin: "owner" }, "Proposed by you."],
+    [{}, null],
+  ] as const)("says who proposed and authorized %j", (row, line) => {
+    expect(briefProvenance(row)).toBe(line);
   });
 });
 
