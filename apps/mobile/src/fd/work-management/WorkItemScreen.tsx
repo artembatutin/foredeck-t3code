@@ -1249,7 +1249,7 @@ function LoadedItem({
                 if (run.length === 1) return renderComment(first);
                 return (
                   <WorkCommentFold
-                    key={last.id}
+                    key={first.id}
                     summary={`${workCommentDisplayText(last.body)} · ${commentAge(last)}`}
                   >
                     {run.map(renderComment)}
