@@ -538,10 +538,10 @@ const make = Effect.gen(function* () {
   );
   const queueComment = (job: CommentJob) =>
     TxRef.update(outstanding, (count) => count + 1).pipe(Effect.andThen(commentLane.enqueue(job)));
-  // A cancelled delivery's branch is pushed, then its worktree removed, on a lane of its own, so a
-  // slow remote never holds up the cancel. Suspended: a port that has none never undoes a cancel.
-  // Its idle threads are settled as a finished delivery's are; this runs again as each of the
-  // family's runs ends (see `removeAfterCancelledRun`), so a thread is settled once it stopped.
+  // An ended delivery's branch is pushed, then its worktree removed and its idle threads settled,
+  // on a lane of its own, so a slow remote never holds up a cancel. Suspended: a port that has none
+  // never undoes a cancel. It runs again as each of a cancelled or done family's runs ends (see
+  // `removeAfterEndedRun`), so a thread, or a worktree it kept, is handled once it stopped.
   const endPushLane = yield* makeDrainableWorker(
     (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
       Effect.suspend(() => pullRequests.pushEnded(delivery)).pipe(
@@ -549,7 +549,7 @@ const make = Effect.gen(function* () {
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.interrupt
-            : Effect.logWarning("factory could not push a cancelled delivery's branch", cause),
+            : Effect.logWarning("factory could not push an ended delivery's branch", cause),
         ),
         Effect.andThen(Effect.suspend(() => settleFamily(delivery))),
         Effect.ensuring(TxRef.update(outstanding, (count) => count - 1)),
@@ -1639,10 +1639,11 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * A run on a thread a cancelled family launched has ended: its branch is pushed and its worktree
-   * removed once its threads have stopped (see `removeEndedWorktree`), so it is tried again here.
+   * A run on a thread a cancelled or done family launched has ended: its branch is pushed and its
+   * worktree removed once its threads have stopped (see `removeEndedWorktree`), so it is tried
+   * again here.
    */
-  const removeAfterCancelledRun = Effect.fn("FactoryWorker.removeAfterCancelledRun")(function* (
+  const removeAfterEndedRun = Effect.fn("FactoryWorker.removeAfterEndedRun")(function* (
     threadId: ThreadId,
   ) {
     const launchedBy = FactoryThreadEffects.launchDeliveryId(threadId);
@@ -1653,7 +1654,9 @@ const make = Effect.gen(function* () {
       launcher.parentId === null
         ? launcher
         : Option.getOrUndefined(yield* deliveries.get(launcher.parentId));
-    if (root?.state.status === "cancelled") yield* queueEndPush(root);
+    if (root?.state.status === "cancelled" || root?.state.status === "done") {
+      yield* queueEndPush(root);
+    }
   });
 
   /**
@@ -1688,7 +1691,7 @@ const make = Effect.gen(function* () {
       ),
       Effect.andThen(
         event.type === "run.finished" || event.type === "run.limited"
-          ? removeAfterCancelledRun(event.threadId)
+          ? removeAfterEndedRun(event.threadId)
           : Effect.void,
       ),
     );
