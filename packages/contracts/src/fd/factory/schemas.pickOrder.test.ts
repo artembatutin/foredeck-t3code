@@ -35,6 +35,21 @@ const lifted = (queued: ReadonlyArray<Queued>) =>
   );
 
 describe("factoryLiftedPickOrder", () => {
+  it("starts the oldest first and items created at the same time in id order", () => {
+    const queued = [
+      item("newest", null, [], "2026-12-03T09:00:00.000Z"),
+      item("b-same", null, [], "2026-12-02T09:00:00.000Z"),
+      item("a-same", null, [], "2026-12-02T09:00:00.000Z"),
+      item("oldest", null, [], "2026-12-01T09:00:00.000Z"),
+    ];
+    expect(picked(queued, ["newest", "b-same", "a-same", "oldest"])).toEqual([
+      "oldest",
+      "a-same",
+      "b-same",
+      "newest",
+    ]);
+  });
+
   it("starts a low item a high item waits on before a medium item", () => {
     const queued = [
       // The medium item is older, so it would go first at equal priority too.
