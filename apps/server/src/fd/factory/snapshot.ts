@@ -23,6 +23,7 @@ import {
   blockedOnConflict,
   FIX_COMMIT_TURNS,
   isAdvancing,
+  isTerminal,
   waitsOnLimit,
 } from "./pipeline/state.ts";
 import type {
@@ -338,8 +339,13 @@ export const needsYou = (state: FactoryDeliveryState): string | undefined => {
 };
 
 /** The code of a blocked delivery's `needsYou`; undefined unless it is blocked on a recorded block. */
-export const blockCode = (state: FactoryDeliveryState) =>
-  state.status === "blocked" && state.block !== null ? state.block.reason : undefined;
+export const blockCode = (state: FactoryDeliveryState) => {
+  const { block } = state;
+  if (state.status !== "blocked" || block === null) return undefined;
+  return block.reason === "effect_failed" && block.credentialScope !== undefined
+    ? ("credential_scope" as const)
+    : block.reason;
+};
 
 /** Whether the effect the delivery awaits is marked as waiting for a project assistant slot. */
 const awaitsCapacity = ({ awaiting, admissionWait }: FactoryDeliveryState) =>
@@ -426,6 +432,10 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(reason === undefined ? {} : { needsYou: reason }),
     ...(code === undefined ? {} : { blockReason: code }),
     ...(awaitsCapacity(state) ? { capacityWait: true } : {}),
+    // Only until its pull request opens: then the push it warns of has passed.
+    ...(state.note === undefined || isTerminal(state) || state.pullRequest !== null
+      ? {}
+      : { note: state.note }),
     ...(limitWait === undefined
       ? {}
       : {

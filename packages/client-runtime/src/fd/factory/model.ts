@@ -251,11 +251,13 @@ export const factoryNeedsYou = (
 export const FACTORY_CAPACITY_WAIT_NOTE = "Waiting for a project assistant slot";
 
 /**
- * The note of a delivery waiting for a project assistant slot, or undefined. Nothing is asked of
- * the owner, so it is never a reason the delivery needs them and changes no ordering.
+ * The note of a delivery waiting for a project assistant slot or its model's usage limit, else
+ * the server's own note on it, or undefined. Nothing is asked of the owner, so it is never a
+ * reason the delivery needs them and changes no ordering.
  */
 export const factoryCapacityNote = (
   delivery: Pick<FactoryDelivery, "capacityWait" | "limitWait"> & {
+    readonly note?: string | undefined;
     readonly status?: FactoryStatus | undefined;
   },
   resolve: M = mFallback,
@@ -265,7 +267,7 @@ export const factoryCapacityNote = (
     ? factoryLimitWaitNote(delivery.limitWait.resetAt, resolve, formatTime)
     : delivery.capacityWait === true
       ? FACTORY_CAPACITY_WAIT_NOTE
-      : undefined;
+      : delivery.note;
 
 /** A time as this device shows it: its weekday and clock time, in its own zone and locale. */
 export const factoryLocalTime = (iso: string): string =>
@@ -451,6 +453,12 @@ export const factoryBlockedNextStep = (
       return resolve(
         msg(
           "Resume allows as many follow-through rounds again: the pull request's thread merges its base and resolves the conflicts, and Factory verifies and reviews the branch before it merges. Or merge it yourself, or cancel it.",
+        ),
+      );
+    case "credential_scope":
+      return resolve(
+        msg(
+          "Run the command it names to add the scope, then Resume. Resume checks the scope first and pushes only once it is there; while it is still missing, the delivery stays blocked. Or cancel it.",
         ),
       );
     case "watch_ended":

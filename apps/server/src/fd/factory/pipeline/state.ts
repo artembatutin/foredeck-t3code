@@ -592,6 +592,8 @@ export interface FactoryResumeCheck {
    * `unrecordedPlannerLaunch`) has already ended; absent when it has none.
    */
   readonly unrecordedPlannerRunEnded?: boolean;
+  /** Set when the forge still reports the token scope a blocked push was refused for missing. */
+  readonly credentialScopeMissing?: true;
   /**
    * The worktree once the author has launched, or once a parent recorded the thread its pull
    * request is linked to; null before.
@@ -658,6 +660,8 @@ export type FactoryEvent =
       readonly runId: RunId;
       readonly worktreePath: string | null;
       readonly baseline: string;
+      /** An author launch's note for the owner, such as a push its credential will be refused. */
+      readonly note?: string;
     }
   /**
    * A `send_fix_commit_turn`, `send_plan_retry_turn`, `send_replan_turn`,
@@ -898,6 +902,7 @@ export type FactoryEvent =
       readonly detail: string;
       readonly unsent?: true;
       readonly hostRefused?: FactoryHostRefusal;
+      readonly credentialScope?: FactoryCredentialScope;
     }
   /**
    * The awaited effect waits for admission (see `FactoryAdmission`): its job ended without
@@ -931,6 +936,18 @@ export type FactoryEvent =
    * while the delivery waits on its pull request, where nothing else would show it.
    */
   | { readonly type: "reviewed.refused"; readonly detail: string };
+
+/**
+ * A push the forge refused because its credential lacks a token scope: the scope, the file that
+ * needs it when the forge named one, and the command that adds it (see `git/credentialScope.ts`).
+ * A resume checks the scope first and stays blocked while it is still missing.
+ */
+export interface FactoryCredentialScope {
+  readonly host: string;
+  readonly scope: string;
+  readonly file?: string;
+  readonly command: string;
+}
 
 /**
  * The mode a provider's host policy refused and what it could run instead. The block's `detail` is
@@ -974,6 +991,8 @@ export type FactoryBlock =
       readonly effect: FactoryEffect;
       readonly detail: string;
       readonly hostRefused?: FactoryHostRefusal;
+      /** Reported to clients as `credential_scope`; Resume pushes again only once it is held. */
+      readonly credentialScope?: FactoryCredentialScope;
     }
   | { readonly reason: "unsettled"; readonly problems: ReadonlyArray<string> }
   /**
@@ -1245,6 +1264,11 @@ export interface FactoryDeliveryState {
    * cancelled. Absent from rows stored before admission existed.
    */
   readonly admissionWait?: { readonly effectId: number };
+  /**
+   * What the latest author launch noted for its owner without blocking, such as a push its
+   * credential will be refused (see `git/credentialScope.ts`). Absent when it noted nothing.
+   */
+  readonly note?: string;
   /**
    * Set while the awaited run failed on its usage limit, until core's recovery or the owner's
    * choice of another model continues it (see `waitsOnLimit`). Absent from older rows.

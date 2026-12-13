@@ -4958,6 +4958,7 @@
   "6b1ab8f23fbd5e89": "워크트리에서 커밋되지 않은 변경 사항을 커밋하거나 버리세요. 그런 다음 재개하면 브랜치에 검증 및 검토된 커밋이 다시 있지 않은 한 검증부터 다시 시작합니다. 커밋되지 않은 변경 사항이 남아 있으면 남은 턴이 있는 경우 먼저 스레드에 커밋을 요청합니다. 또는 취소하세요.",
   "00fe7ab0ebe100f9": "재개하면 같은 횟수의 후속 처리 라운드가 다시 허용됩니다. 또는 취소하세요. 풀 리퀘스트에 사람이 남긴 새 댓글은 여전히 라운드를 시작합니다.",
   "ce00be29f1db55de": "재개하면 같은 횟수의 후속 처리 라운드가 다시 허용됩니다. 풀 리퀘스트의 스레드가 베이스를 병합하고 충돌을 해결하며, Factory는 병합하기 전에 브랜치를 검증하고 리뷰합니다. 또는 직접 병합하거나 취소하세요.",
+  "7331c7a419ad9013": "Run the command it names to add the scope, then Resume. Resume checks the scope first and pushes only once it is there; while it is still missing, the delivery stays blocked. Or cancel it.",
   "60c1191444486f4b": "재개하면 필요한 경우 먼저 브랜치를 검증하고 검토한 다음 Factory가 풀 리퀘스트를 다시 추적합니다. 취소할 수도 있습니다.",
   "a2bd0aca6c38aab7": "필요하면 지적된 내용을 수정한 다음 재개하거나 취소하세요.",
   "293f1af684b5212f": [
