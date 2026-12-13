@@ -14,12 +14,14 @@ describe("the mobile Work list's preferences", () => {
     stored.value = null;
   });
 
-  it("opens on All when no view is stored", () => {
-    expect(loadWorkListPreferences()).toEqual({ view: "all", assignedToMe: false });
+  it("reads no assignee filter when nothing is stored", () => {
+    expect(loadWorkListPreferences()).toEqual({ assignedToMe: false });
   });
 
-  it("keeps a stored view", () => {
-    saveWorkListPreferences({ view: "ready", assignedToMe: true });
-    expect(loadWorkListPreferences()).toEqual({ view: "ready", assignedToMe: true });
+  it("keeps a stored assignee filter, ignoring a view an older version stored", () => {
+    stored.value = JSON.stringify({ view: "ready", assignedToMe: true });
+    expect(loadWorkListPreferences()).toEqual({ assignedToMe: true });
+    saveWorkListPreferences(loadWorkListPreferences());
+    expect(JSON.parse(stored.value)).toEqual({ assignedToMe: true });
   });
 });

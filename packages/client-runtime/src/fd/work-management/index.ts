@@ -91,7 +91,6 @@ export {
   workListsUnread,
   workListsWaiting,
   workLocalSearch,
-  workViewStatuses,
   type WorkSourcePages,
 } from "./paging.ts";
 export {
@@ -128,7 +127,6 @@ export {
   factoryOwnsThread,
   compareWorkItems,
   holdWorkOrder,
-  itemInView,
   linkPrompts,
   workAssigneeSuggestions,
   linksByItem,
@@ -160,7 +158,6 @@ export {
   WORK_READ_SCOPE,
   WORK_SORTS,
   WORK_LAYOUTS,
-  WORK_VIEWS,
   workEmptyState,
   workListGroup,
   workListGroupCount,
@@ -176,7 +173,6 @@ export {
   workWaitsOnLabel,
   WORK_STATUS_LABELS,
   workListPhase,
-  workViewGrouped,
   workSearchFirst,
   workSearchMention,
   WORK_LIST_GROUPS,
@@ -203,7 +199,6 @@ export {
   type WorkThreadShell,
   type WorkSort,
   type WorkLayout,
-  type WorkView,
 } from "./model.ts";
 export {
   editWorkProposalEntry,

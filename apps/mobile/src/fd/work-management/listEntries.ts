@@ -22,7 +22,7 @@ export interface WorkListHeader {
 export type WorkListEntry<Row> = WorkListHeader | (Row & { readonly kind: "row" });
 
 /**
- * The rows of the mobile Work list: flat where the view is not grouped (`workViewGrouped`), else
+ * The rows of the mobile Work list: flat while a search or filter is on (`grouped` false), else
  * under web's group headers in web's order, each with its count, a folded group showing its header
  * alone. Done stays listed while its first page is unread (`doneUnread`), so it can be unfolded.
  */

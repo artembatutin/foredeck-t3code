@@ -634,10 +634,9 @@ describe("runWorkBoardMove", () => {
 
 describe("the layout preference", () => {
   it("round-trips, and reads as unset from preferences stored before it", () => {
-    const stored = writeWorkListPreferences({ view: "all", assignedToMe: false, layout: "board" });
+    const stored = writeWorkListPreferences({ assignedToMe: false, layout: "board" });
     expect(readWorkListPreferences(stored).layout).toBe("board");
-    expect(readWorkListPreferences(JSON.stringify({ view: "all", assignedToMe: true }))).toEqual({
-      view: "all",
+    expect(readWorkListPreferences(JSON.stringify({ assignedToMe: true }))).toEqual({
       assignedToMe: true,
     });
   });

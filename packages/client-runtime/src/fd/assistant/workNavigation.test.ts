@@ -288,7 +288,6 @@ describe("a Factory assignment's row", () => {
       search: {
         project: `local:project-a`,
         item: `${workItem.sourceId}:${workItem.itemId}`,
-        view: "all",
       },
     });
     expect(
@@ -486,7 +485,6 @@ describe("an idea's capture", () => {
         search: {
           project: "local:project-a",
           item: `${workItem.sourceId}:${workItem.itemId}`,
-          view: "all",
         },
       },
     });

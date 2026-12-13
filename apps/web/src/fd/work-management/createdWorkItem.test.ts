@@ -31,7 +31,6 @@ const created: WorkItemSummary = {
   invalid: null,
 };
 const none: WorkShownFilters = {
-  view: "all",
   term: undefined,
   labels: [],
   assignee: null,
@@ -45,7 +44,6 @@ describe("workFiltersHide", () => {
     expect(workFiltersHide(created, none)).toBe(false);
     expect(
       workFiltersHide(created, {
-        view: "ready",
         term: "release",
         labels: ["docs"],
         assignee: { kind: "unassigned" },
@@ -56,8 +54,7 @@ describe("workFiltersHide", () => {
     ).toBe(false);
   });
 
-  it("hides it from a view, search or filter it does not match", () => {
-    expect(workFiltersHide(created, { ...none, view: "done" })).toBe(true);
+  it("hides it from a search or filter it does not match", () => {
     expect(workFiltersHide(created, { ...none, term: "billing" })).toBe(true);
     expect(workFiltersHide(created, { ...none, labels: ["urgent"] })).toBe(true);
     expect(workFiltersHide(created, { ...none, assignee: { kind: "me" } })).toBe(true);
