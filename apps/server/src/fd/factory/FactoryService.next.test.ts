@@ -700,23 +700,65 @@ describe("FactoryService.startNext order", () => {
       ),
   );
 
-  it.live("starts equals in the order the source lists them", () =>
+  it.live("starts the next oldest when an older item is blocked or held", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-k00001", title: "Blocker", status: "in_progress", day: 9 },
+          { id: "fd-k00002", title: "Newest", status: "todo", day: 8, created: 4 },
+          { id: "fd-k00003", title: "Next oldest", status: "todo", day: 7, created: 3 },
+          { id: "fd-k00004", title: "Held", status: "todo", day: 6, created: 2 },
+          {
+            id: "fd-k00005",
+            title: "Blocked",
+            status: "todo",
+            day: 5,
+            created: 1,
+            blockedBy: "fd-k00001",
+          },
+        ]);
+        yield* work
+          .holdThreadResult({
+            ref: refOf(tasks, "fd-k00004"),
+            threadId: ThreadId.make("thread-settled"),
+            runStatus: "completed",
+            at: "2026-11-28T10:00:00.000Z",
+          })
+          .pipe(Effect.orDie);
+        assert.deepStrictEqual(
+          [yield* pickNext(world), yield* pickNext(world)],
+          [key(refOf(tasks, "fd-k00003")), key(refOf(tasks, "fd-k00002"))],
+        );
+      }),
+    ),
+  );
+
+  it.live("starts items created at the same time in id order, whatever the source's order", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
         const tasks = world.itemRef.sourceId;
         const equal = { status: "todo", priority: "medium", created: 1 } as const;
         yield* writeTasks(world, "tasks", [
-          { id: "fd-q00003", title: "No priority", status: "todo", day: 3, created: 1 },
-          // Listed by update time, so the later id comes first.
-          { ...equal, id: "fd-q00002", title: "Second id", day: 2 },
-          { ...equal, id: "fd-q00001", title: "First id", day: 1 },
+          { id: "fd-q00003", title: "No priority", status: "todo", day: 4, created: 1 },
+          // Listed by update time, so the later ids come first.
+          { ...equal, id: "fd-q00002", title: "Second id", day: 3 },
+          { ...equal, id: "fd-q00001", title: "First id", day: 2 },
+          { id: "fd-q00004", title: "Fourth id", status: "todo", day: 5, created: 1 },
         ]);
         assert.deepStrictEqual(
-          [yield* pickNext(world), yield* pickNext(world), yield* pickNext(world)],
           [
-            key(refOf(tasks, "fd-q00002")),
+            yield* pickNext(world),
+            yield* pickNext(world),
+            yield* pickNext(world),
+            yield* pickNext(world),
+          ],
+          [
             key(refOf(tasks, "fd-q00001")),
+            key(refOf(tasks, "fd-q00002")),
             key(refOf(tasks, "fd-q00003")),
+            key(refOf(tasks, "fd-q00004")),
           ],
         );
       }),

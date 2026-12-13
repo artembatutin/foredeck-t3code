@@ -286,11 +286,11 @@ export const FACTORY_NEXT_OVERLAP_CANDIDATES = 20;
 
 /**
  * The order Factory starts queued items in: highest priority first, then created first, an item
- * without a creation time last; equals keep the order they were listed in.
+ * without a creation time last, then by item id, so the order sources list items in never counts.
  */
 export const factoryNextPickOrder = (
-  left: Pick<WorkItemSummary, "priority" | "createdAt">,
-  right: Pick<WorkItemSummary, "priority" | "createdAt">,
+  left: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
+  right: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
 ): number => {
   const rank = (item: Pick<WorkItemSummary, "priority">) =>
     item.priority === null ? 3 : PRIORITY_RANK[item.priority];
@@ -299,7 +299,10 @@ export const factoryNextPickOrder = (
     return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
   };
   const [a, b] = [created(left), created(right)];
-  return rank(left) - rank(right) || (a === b ? 0 : a < b ? -1 : 1);
+  const [x, y] = [left.ref.itemId, right.ref.itemId];
+  return (
+    rank(left) - rank(right) || (a === b ? 0 : a < b ? -1 : 1) || (x === y ? 0 : x < y ? -1 : 1)
+  );
 };
 
 type PickItem = Pick<WorkItemSummary, "ref" | "priority" | "blockedBy">;
