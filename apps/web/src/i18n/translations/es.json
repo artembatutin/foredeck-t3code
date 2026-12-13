@@ -23666,6 +23666,7 @@
   "050c432ae2938f6a": [["key"], " marcado como terminado"],
   "881c988160be0cba": [["key"], ": resultado descartado"],
   "dd3028169e8c189e": ["Deshecho. El resultado de ", ["key"], " ha vuelto"],
+  "8341428fe131d0d8": "Hilo",
   "08ba96589368cf87": "Iniciar",
   "50d3203aa7b9d6fb": ["Entregas anteriores (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detalles de ", ["key"]],
@@ -23679,6 +23680,22 @@
   "94d8bea7a63ef1db": "Relaciones",
   "1fe14190112874fd": "Añadir elemento padre o bloqueador",
   "7f1c1de6a74fa8d5": "Padre",
+  "485f41b907cd0ad0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · última ejecución ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "d3aa56d5c1665e79": [
     "Última ejecución ",
     {

@@ -428,3 +428,24 @@ describe("an item signal", () => {
     expect(textOf(row(view, "fd-bbbbbb"))).not.toContain("Blocked");
   });
 });
+
+describe("a narrow Work card", () => {
+  it("never truncates the item's key; the badge and title give way first", async () => {
+    mocks.links = [link(ownSource, "fd-aaaaaa", "todo")];
+    mocks.sources.mockReturnValue(listed({ sourceId: ownSource, projectId: itemOwner }));
+    const rendered = await render();
+
+    const key = row(rendered, "fd-aaaaaa")
+      .findAllByType("span")
+      .find((span) => span.children[0] === "fd-aaaaaa")!;
+    const truncating: Array<string> = [];
+    for (let node: ReactTestInstance | null = key; node !== null; node = node.parent) {
+      const className = node.props.className;
+      if (typeof className === "string" && /\btruncate\b/.test(className)) {
+        truncating.push(className);
+      }
+    }
+    expect(truncating).toEqual([]);
+    expect(key.props.className).toContain("shrink-0");
+  });
+});

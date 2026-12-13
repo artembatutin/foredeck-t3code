@@ -23750,6 +23750,7 @@
   "050c432ae2938f6a": [["key"], " als erledigt markiert"],
   "881c988160be0cba": [["key"], ": Ergebnis verworfen"],
   "dd3028169e8c189e": ["Rückgängig gemacht. Das Ergebnis von ", ["key"], " ist zurück"],
+  "8341428fe131d0d8": "Thread",
   "08ba96589368cf87": "Starten",
   "50d3203aa7b9d6fb": ["Frühere Lieferungen (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Details zu ", ["key"]],
@@ -23763,6 +23764,22 @@
   "94d8bea7a63ef1db": "Beziehungen",
   "1fe14190112874fd": "Übergeordnetes Element oder Blocker hinzufügen",
   "7f1c1de6a74fa8d5": "Übergeordnet",
+  "485f41b907cd0ad0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · letzter Lauf ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "d3aa56d5c1665e79": [
     "Letzter Lauf ",
     {

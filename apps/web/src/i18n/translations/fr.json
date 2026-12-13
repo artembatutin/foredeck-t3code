@@ -23771,6 +23771,7 @@
   "050c432ae2938f6a": [["key"], " marqué comme terminé"],
   "881c988160be0cba": [["key"], " : résultat ignoré"],
   "dd3028169e8c189e": ["Annulé. Le résultat de ", ["key"], " est revenu"],
+  "8341428fe131d0d8": "Fil",
   "08ba96589368cf87": "Démarrer",
   "50d3203aa7b9d6fb": ["Livraisons précédentes (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Détails de ", ["key"]],
@@ -23784,6 +23785,22 @@
   "94d8bea7a63ef1db": "Relations",
   "1fe14190112874fd": "Ajouter un parent ou un bloquant",
   "7f1c1de6a74fa8d5": "Parent",
+  "485f41b907cd0ad0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · dernière exécution ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "d3aa56d5c1665e79": [
     "Dernière exécution ",
     {

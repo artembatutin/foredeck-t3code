@@ -23674,6 +23674,7 @@
   "050c432ae2938f6a": [["key"], " marcado como concluído"],
   "881c988160be0cba": [["key"], ": resultado dispensado"],
   "dd3028169e8c189e": ["Desfeito. O resultado de ", ["key"], " voltou"],
+  "8341428fe131d0d8": "Thread",
   "08ba96589368cf87": "Iniciar",
   "50d3203aa7b9d6fb": ["Entregas anteriores (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detalhes de ", ["key"]],
@@ -23687,6 +23688,22 @@
   "94d8bea7a63ef1db": "Relações",
   "1fe14190112874fd": "Adicionar item pai ou bloqueador",
   "7f1c1de6a74fa8d5": "Pai",
+  "485f41b907cd0ad0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · última execução ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "d3aa56d5c1665e79": [
     "Última execução ",
     {

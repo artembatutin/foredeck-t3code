@@ -25309,6 +25309,7 @@
   "050c432ae2938f6a": [["key"], " oznaczono jako gotowy"],
   "881c988160be0cba": [["key"], ": wynik odrzucony"],
   "dd3028169e8c189e": ["Cofnięto. Wynik ", ["key"], " wrócił"],
+  "8341428fe131d0d8": "Wątek",
   "08ba96589368cf87": "Rozpocznij",
   "50d3203aa7b9d6fb": ["Wcześniejsze dostarczenia (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Szczegóły ", ["key"]],
@@ -25322,6 +25323,22 @@
   "94d8bea7a63ef1db": "Relacje",
   "1fe14190112874fd": "Dodaj element nadrzędny lub blokujący",
   "7f1c1de6a74fa8d5": "Element nadrzędny",
+  "485f41b907cd0ad0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ostatnie uruchomienie ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "d3aa56d5c1665e79": [
     "Ostatnie uruchomienie ",
     {

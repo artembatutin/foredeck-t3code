@@ -963,6 +963,25 @@ describe("blocked delivery", () => {
     expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
   });
 
+  it("reads top-down: the stage strip, then the reason, then the buttons", async () => {
+    await mount();
+    const card = root().findAll(
+      (node) => node.props["aria-label"] === "What this delivery needs next",
+    )[0]!;
+    const strip = card.findAll(
+      (node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages",
+    )[0]!;
+    const reason = card.findAll(
+      (node) => node.type === "p" && textOf(node) === "Fix the check.",
+    )[0]!;
+    const resume = buttons(card, "Resume")[0]!;
+    expect(card.findAll((node) => node === strip || node === reason || node === resume)).toEqual([
+      strip,
+      reason,
+      resume,
+    ]);
+  });
+
   const blockedAtVerify = (overrides: Partial<FactoryDelivery>) => {
     destination.box.current = {
       ...destination.get(),

@@ -708,10 +708,14 @@ function LoadedWorkItem({
     const runStateBadge = (
       <Badge variant="outline">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</Badge>
     );
+    // A title such as "<item title> · <key>" repeats the panel's header, so the row names its role.
+    const namedAfterItem =
+      shell !== undefined && item.title.trim() !== "" && shell.title.startsWith(item.title);
+    const roleName = role ?? gt({ context: "a thread linked to a work item" })`Thread`;
     return (
       <div key={link.threadId} className="space-y-1 rounded-md border p-2">
         <div className="flex items-center gap-2">
-          {role === null ? null : (
+          {role === null || namedAfterItem ? null : (
             <span className="shrink-0 text-muted-foreground text-xs">{role}</span>
           )}
           <button
@@ -719,9 +723,22 @@ function LoadedWorkItem({
             className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
             onClick={() => openThread(link.threadId)}
           >
-            {shell?.title ?? link.threadId}
+            {!namedAfterItem ? (
+              (shell?.title ?? link.threadId)
+            ) : link.run ? (
+              <T>
+                <Var>{roleName}</Var> · last run{" "}
+                <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
+                <Var>
+                  <FdRelativeTime at={link.run.at} />
+                </Var>
+              </T>
+            ) : (
+              roleName
+            )}
           </button>
-          {ThreadSignal ? (
+          {/* A delivery's status shows once, at the Factory heading. */}
+          {ThreadSignal && role === null ? (
             <ThreadSignal environmentId={environmentId} threadId={link.threadId}>
               {runStateBadge}
             </ThreadSignal>
@@ -748,7 +765,7 @@ function LoadedWorkItem({
             </Button>
           )}
         </div>
-        {link.run ? (
+        {link.run && !namedAfterItem ? (
           <p className="text-muted-foreground text-xs">
             <T>
               Last run <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
