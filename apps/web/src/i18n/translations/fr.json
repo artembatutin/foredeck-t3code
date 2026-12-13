@@ -22865,6 +22865,7 @@
   "1b7c524fccf06537": "Vous attend",
   "622a159ad0eabdcb": "En cours",
   "55cb8763f39ee9f5": "Factory",
+  "6daa3c9d7835052a": "Chargement de Factory…",
   "babcd4b974e6ebd8": "Ouvrir la pull request",
   "8d2a8bd11f25c050": "Démarrage…",
   "aa9bd35439d94b81": "Ce dont cette livraison a besoin ensuite",
@@ -23769,6 +23770,7 @@
   "886cfb00dc1d677a": "Fermer l’élément",
   "780d89c2a0537a7b": [["key"], " : étiquette ", ["label"], " retirée"],
   "1757370ee123c14c": ["Annulé. ", ["key"], " a de nouveau l’étiquette ", ["label"]],
+  "1fe14190112874fd": "Ajouter un parent ou un bloquant",
   "f6654d0f2898de78": "Remettre…",
   "f7962fb1650138e8": ["Remettre dans ", ["status"]],
   "2e5a4ae243861624": [["key"], " est de retour dans ", ["status"]],
@@ -23787,7 +23789,6 @@
   "b441aa403089099b": "Description",
   "20d49aa2edfbeecd": "Aucune description.",
   "94d8bea7a63ef1db": "Relations",
-  "1fe14190112874fd": "Ajouter un parent ou un bloquant",
   "7f1c1de6a74fa8d5": "Parent",
   "485f41b907cd0ad0": [
     {

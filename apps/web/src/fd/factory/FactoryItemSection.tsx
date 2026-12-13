@@ -31,7 +31,7 @@ import { type WorkItemHold, workItemLinkTarget } from "@t3tools/client-runtime/f
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
-import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemDetail, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { ArrowUpRightIcon, FactoryIcon } from "lucide-react";
@@ -89,14 +89,17 @@ import {
 } from "./itemSection";
 import { factoryItemPlanGate } from "./planGate";
 import { factoryEnvironment } from "./state";
-import { FdInlineError } from "../states";
+import { FdInlineError, FdSectionLoading } from "../states";
+
+export const FACTORY_ITEM_SECTION_TEST_ID = "factory-item-section";
 
 interface FactoryItemSectionProps {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: FactoryQueueItem &
     Pick<WorkItemSummary, "key"> &
-    Partial<Pick<WorkItemSummary, "kind" | "nativeStatus" | "assignee">>;
+    Partial<Pick<WorkItemSummary, "kind" | "nativeStatus" | "assignee">> &
+    Partial<Pick<WorkItemDetail, "links">>;
   /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
   readonly onStart?: (() => void) | undefined;
   /** Whether a linked thread of the item is open, which Factory waits on before it starts it. */
@@ -354,11 +357,30 @@ function ItemSection({
   const sectionTitle = <T context="feature that delivers work items">Factory</T>;
   const sectionLabel = gt({ context: "feature that delivers work items" })`Factory`;
 
+  // The card would arrive above the item's threads and description and push them down. Only an
+  // item that can show it holds its place: one Deliver is offered on, or one Factory linked a
+  // thread to; a placeholder that then closes would move them up instead.
+  const loading =
+    destination.supported &&
+    destination.connected &&
+    deliveriesQuery.data === null &&
+    deliveriesQuery.error === null &&
+    (item.status === undefined ||
+      item.links === undefined ||
+      (item.status === "todo" && destination.startPermitted) ||
+      item.links.some((link) => link.origin === "factory"));
+  if (loading) {
+    return (
+      <FdSectionLoading label={gt`Loading Factory…`} data-testid={FACTORY_ITEM_SECTION_TEST_ID} />
+    );
+  }
+
   if (view === null) {
     return (
       <>
         {firstDelivery ? (
           <WorkPanelSection
+            data-testid={FACTORY_ITEM_SECTION_TEST_ID}
             title={sectionTitle}
             label={sectionLabel}
             actions={
@@ -517,6 +539,7 @@ function ItemSection({
 
   return (
     <WorkPanelSection
+      data-testid={FACTORY_ITEM_SECTION_TEST_ID}
       title={sectionTitle}
       label={sectionLabel}
       status={

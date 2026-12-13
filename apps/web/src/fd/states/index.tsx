@@ -78,9 +78,23 @@ export function FdListGhost({ rows = 4, label }: { rows?: number; label: string 
 }
 
 /** A section's first load: a skeleton of the section's height, `className` setting it. */
-export function FdSectionLoading({ label, className }: { label: string; className?: string }) {
+export function FdSectionLoading({
+  label,
+  className,
+  "data-testid": testId,
+}: {
+  label: string;
+  className?: string;
+  "data-testid"?: string;
+}) {
   return (
-    <div className="space-y-2" aria-busy aria-label={label} data-fd-state="section-loading">
+    <div
+      className="space-y-2"
+      aria-busy
+      aria-label={label}
+      data-fd-state="section-loading"
+      data-testid={testId}
+    >
       <Skeleton className="h-4 w-2/5" />
       <Skeleton className={cn("h-24 w-full", className)} shape="card" />
     </div>

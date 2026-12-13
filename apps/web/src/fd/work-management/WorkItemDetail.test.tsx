@@ -227,7 +227,11 @@ vi.mock("./WorkItemFields", () => ({
     </div>
   ),
 }));
-vi.mock("./WorkMarkdown", () => ({ WorkMarkdown: () => null }));
+vi.mock("./WorkMarkdown", () => ({
+  WorkMarkdown: ({ fold = false }: { fold?: boolean }) => (
+    <div data-work-markdown data-fold={fold} />
+  ),
+}));
 vi.mock("./WorkFixVersions", () => ({
   WorkFixVersionsRow: ({ writable }: { writable: boolean }) => (
     <div data-fix-versions={writable ? "writable" : "read-only"} />
@@ -388,14 +392,53 @@ const section = (view: ReactTestRenderer, label: string) =>
 const editors = (view: ReactTestRenderer) =>
   view.root.findAll((node) => node.type === "div" && node.props["data-editor"] !== undefined);
 
-it("shows one Add parent or blocker button, not the editors, until it is pressed", async () => {
+const sectionsNamed = (view: ReactTestRenderer, label: string) =>
+  view.root.findAll((node) => node.type === "section" && node.props["aria-label"] === label);
+/** The heading row of a panel section: its title, status and actions. */
+const headingRow = (view: ReactTestRenderer, label: string) =>
+  section(view, label).children[0] as ReactTestInstance;
+
+it("shows only an Add parent or blocker button on the Description's heading row with no relationships", async () => {
   const view = await renderDetail(detailItem());
-  const relationships = section(view, "Relationships");
-  expect(buttonsNamed(relationships, "Add parent or blocker")).toHaveLength(1);
+  expect(sectionsNamed(view, "Relationships")).toHaveLength(0);
+  expect(buttonsNamed(headingRow(view, "Description"), "Add parent or blocker")).toHaveLength(1);
+  expect(buttonsNamed(view.root, "Add parent or blocker")).toHaveLength(1);
   expect(editors(view)).toHaveLength(0);
-  await act(async () => buttonsNamed(relationships, "Add parent or blocker")[0]!.props.onClick());
+  await act(async () =>
+    buttonsNamed(headingRow(view, "Description"), "Add parent or blocker")[0]!.props.onClick(),
+  );
+  expect(sectionsNamed(view, "Relationships")).toHaveLength(1);
   expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["parent", "blockedBy"]);
   expect(buttonsNamed(view.root, "Add parent or blocker")).toHaveLength(0);
+  await act(async () => view.unmount());
+});
+
+it("keeps Relationships, with its add button, while the item has children", async () => {
+  const view = await renderDetail(
+    detailItem({
+      children: [
+        {
+          itemId: WorkItemId.make("fd-bbbbbb"),
+          key: "fd-bbbbbb",
+          title: "Write docs",
+          status: "todo",
+        },
+      ],
+    }),
+  );
+  expect(buttonsNamed(section(view, "Relationships"), "Add parent or blocker")).toHaveLength(1);
+  expect(buttonsNamed(headingRow(view, "Description"), "Add parent or blocker")).toHaveLength(0);
+  await act(async () => view.unmount());
+});
+
+it("folds a long description, as comments fold", async () => {
+  const view = await renderDetail(
+    detailItem({ body: Array.from({ length: 40 }, (_, line) => `Line ${line}`).join("\n") }),
+  );
+  const [markdown] = section(view, "Description").findAll(
+    (node) => node.type === "div" && node.props["data-work-markdown"] !== undefined,
+  );
+  expect(markdown?.props["data-fold"]).toBe(true);
   await act(async () => view.unmount());
 });
 

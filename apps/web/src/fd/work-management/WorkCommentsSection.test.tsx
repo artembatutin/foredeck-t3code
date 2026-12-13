@@ -170,6 +170,29 @@ afterEach(async () => {
   await act(async () => view.unmount());
 });
 
+it("folds one delivery's run of Factory comments with the shared fold, not a native details", async () => {
+  const update = (n: number) =>
+    `Delivery ${n}. Factory delivery 0f8e7d6c-5b4a-4392-8170-6e5d4c3b2a19, update ${n}.`;
+  await render(
+    item({
+      comments: [
+        comment("c1", update(1), { author: { id: "factory", label: "Factory" } }),
+        comment("c2", update(2), { author: { id: "factory", label: "Factory" } }),
+      ],
+    }),
+  );
+  expect(view.root.findAll((node) => node.type === "details")).toEqual([]);
+  const folds = view.root.findAll(
+    (node) => node.type === "div" && node.props["data-fd-fold"] !== undefined,
+  );
+  expect(folds).toHaveLength(1);
+  const toggle = folds[0]!.children[0] as ReactTestInstance;
+  expect(toggle.props["aria-expanded"]).toBe(false);
+  await act(async () => toggle.props.onClick());
+  expect(toggle.props["aria-expanded"]).toBe(true);
+  expect(rowIds()).toEqual(["c1", "c2"]);
+});
+
 it("replies by quoting the comment's first lines under its author, keeping what was typed", async () => {
   await render(item({ comments: [comment("c1", "Login fails on Safari.\nSteps below.")] }));
   await act(async () => box().props.onChange({ target: { value: "Also" } }));

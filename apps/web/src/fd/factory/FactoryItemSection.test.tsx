@@ -214,7 +214,7 @@ vi.mock("../../components/ui/alert-dialog", () => {
   };
 });
 
-import { FactoryItemSection } from "./FactoryItemSection";
+import { FACTORY_ITEM_SECTION_TEST_ID, FactoryItemSection } from "./FactoryItemSection";
 
 const environmentId = EnvironmentId.make("env-1");
 const projectId = ProjectId.make("p1");
@@ -716,6 +716,62 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
     expect(buttons(root(), "Queue again")).toEqual([]);
     expect(buttons(root(), "Deliver now")).toEqual([]);
     expect(buttons(root(), "Deliver again")).toHaveLength(1);
+  });
+});
+
+describe("while the deliveries load", () => {
+  const byTestId = () =>
+    root().findAll(
+      (node) =>
+        typeof node.type === "string" && node.props["data-testid"] === FACTORY_ITEM_SECTION_TEST_ID,
+    );
+
+  const pending = () => change(destination.get().deliveries, AsyncResult.initial(true));
+  const skeletons = () =>
+    root().findAll((node) => node.props["data-fd-state"] === "section-loading");
+  const factoryLink = { threadId: ThreadId.make("thread-author"), origin: "factory" };
+
+  it("holds the section's place with a skeleton, then draws the section there", async () => {
+    await mount("todo", { links: [] });
+    await change(destination.get().deliveries, AsyncResult.initial(true));
+    const [skeleton] = byTestId();
+    expect(skeleton?.props["data-fd-state"]).toBe("section-loading");
+    expect(buttons(root(), "Deliver")).toEqual([]);
+
+    await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
+    const [section] = byTestId();
+    expect(section?.type).toBe("section");
+    expect(buttons(section!, "Deliver")).toHaveLength(1);
+  });
+
+  it("holds no place on an item that will show no section: not To do, no thread from Factory", async () => {
+    await mount("in_progress", {
+      links: [{ threadId: ThreadId.make("thread-own") }],
+    });
+    await pending();
+    expect(skeletons()).toEqual([]);
+  });
+
+  it("holds no place on a To do item without the start grant and no thread from Factory", async () => {
+    await mount("todo", { links: [] });
+    await change(destination.get().permitted.start, false);
+    await pending();
+    expect(skeletons()).toEqual([]);
+  });
+
+  it("holds the place of an item Factory linked a thread to, whatever its status", async () => {
+    await mount("in_progress", { links: [factoryLink] });
+    await pending();
+    expect(skeletons()).toHaveLength(1);
+  });
+
+  it("drops the skeleton once the read fails", async () => {
+    await mount("todo");
+    await change(
+      destination.get().deliveries,
+      AsyncResult.failure(Cause.die(new Error("offline"))),
+    );
+    expect(root().findAll((node) => node.props["data-fd-state"] === "section-loading")).toEqual([]);
   });
 });
 
