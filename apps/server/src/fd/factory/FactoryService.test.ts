@@ -1223,6 +1223,60 @@ describe("FactoryService.get", () => {
       ),
     );
 
+    it.effect("says an item is done only on its newest ended delivery, even past the cap", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          yield* useVerify;
+          const template = yield* start(canonicalRef);
+          yield* drain;
+          const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+          const { state } = Option.getOrThrow(yield* store.get(template.deliveryId));
+          yield* storeStatus(template.deliveryId, "cancelled", "author");
+          const end = (id: string, itemId: string, status: "done" | "cancelled") =>
+            Effect.gen(function* () {
+              yield* TestClock.adjust("1 second");
+              return yield* store.insert({
+                deliveryId: FactoryDeliveryId.make(id),
+                projectId,
+                itemRef: { sourceId, itemId: WorkItemId.make(itemId) },
+                state: { ...state, status, awaiting: null },
+              });
+            });
+          // Cancelled, then delivered again and merged by Factory.
+          const redelivered = yield* end("redelivered-cancel", "fd-again", "cancelled");
+          const merged = yield* end("redelivered-done", "fd-again", "done");
+          // Cancelled twice, then merged by hand.
+          const firstCancel = yield* end("twice-first", "fd-twice", "cancelled");
+          const lastCancel = yield* end("twice-last", "fd-twice", "cancelled");
+          // Cancelled once, then merged by hand.
+          const byHand = yield* end("by-hand", "fd-hand", "cancelled");
+          // Newer done deliveries push the redelivery's done one past the cap.
+          for (let index = 0; index < 50; index++) {
+            yield* end(`newer-done-${index}`, `fd-newer${index}`, "done");
+          }
+          world.summaries = (itemIds) =>
+            Effect.succeed(itemIds.map((itemId) => summaryOf(itemId, { status: "done" })));
+
+          const finished = yield* finishedSince("1970-01-01T00:00:00.000Z");
+          const listed = new Map(
+            finished.deliveries.map((delivery) => [delivery.deliveryId, delivery] as const),
+          );
+          // The done delivery that shipped the item again is not listed.
+          assert.isFalse(listed.has(merged.deliveryId));
+          assert.notProperty(listed.get(redelivered.deliveryId), "itemDone");
+          assert.notProperty(listed.get(firstCancel.deliveryId), "itemDone");
+          assert.strictEqual(listed.get(lastCancel.deliveryId)?.itemDone, true);
+          assert.strictEqual(listed.get(byHand.deliveryId)?.itemDone, true);
+          // A delivery that ended done never carries it.
+          assert.isTrue(
+            finished.deliveries
+              .filter((delivery) => delivery.status === "done")
+              .every((delivery) => delivery.itemDone === undefined),
+          );
+        }),
+      ),
+    );
+
     it.effect(
       "keeps every cancelled delivery past the cap and counts the last 24 hours uncapped",
       () =>

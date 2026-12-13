@@ -1331,6 +1331,30 @@ const make = Effect.gen(function* () {
     const named = new Map(
       summaries.flat().map((summary) => [workItemRefString(summary.ref), summary] as const),
     );
+    // The item's status is its status now, and an item is delivered again after a cancel: a cancel
+    // reads as merged by hand only when it is the item's newest ended delivery, which a later done
+    // or cancelled one, listed under the cap or not, rules out.
+    const doneItems = new Map<string, WorkItemRef>();
+    for (const { itemRef, state } of ended) {
+      const ref = workItemRefString(itemRef);
+      if (state.status !== "done" && named.get(ref)?.status === "done") doneItems.set(ref, itemRef);
+    }
+    const newestEnded = new Map<string, FactoryDeliveryId>();
+    for (const [ref, itemRef] of doneItems) {
+      const newest = (yield* deliveries.listByItem(itemRef))
+        .filter(({ state }) => state.status === "done" || state.status === "cancelled")
+        .reduce<FactoryDeliveryStore.StoredFactoryDelivery | undefined>(
+          (latest, delivery) =>
+            latest === undefined ||
+            delivery.updatedAt > latest.updatedAt ||
+            (delivery.updatedAt === latest.updatedAt &&
+              delivery.deliveryId.localeCompare(latest.deliveryId) > 0)
+              ? delivery
+              : latest,
+          undefined,
+        );
+      if (newest !== undefined) newestEnded.set(ref, newest.deliveryId);
+    }
     const finished = ended.map(
       ({ deliveryId, projectId, itemRef, state, createdAt, updatedAt }) => {
         const summary = named.get(workItemRefString(itemRef));
@@ -1346,7 +1370,9 @@ const make = Effect.gen(function* () {
           startedAt: createdAt,
           endedAt: updatedAt,
           ...(state.stage === null ? {} : { stage: state.stage }),
-          ...(summary?.status === "done" ? { itemDone: true } : {}),
+          ...(newestEnded.get(workItemRefString(itemRef)) === deliveryId && state.status !== "done"
+            ? { itemDone: true }
+            : {}),
         } satisfies FactoryFinishedDelivery;
       },
     );
