@@ -870,9 +870,12 @@ const make = Effect.gen(function* () {
   ) {
     const stopped = !attemptOpen(after);
     // Each review pass is an attempt of its own; only a pass changes the round within the stage.
+    // A reviewer relaunched after its run ended without a review is an attempt of its own too.
+    const relaunched = after.reviewRelaunched !== before.reviewRelaunched;
     const advanced =
       after.stage !== before.stage ||
-      (after.stage === "review" && after.reviewRound !== before.reviewRound);
+      (after.stage === "review" && after.reviewRound !== before.reviewRound) ||
+      relaunched;
     const entered = advanced || (!attemptOpen(before) && !stopped);
     let active = (yield* stageRuns.listByDelivery(deliveryId)).findLast(
       (run) => run.outcome === null && run.stage === before.stage,
@@ -898,7 +901,7 @@ const make = Effect.gen(function* () {
       yield* stageRuns.finish({
         ...attemptOf(active),
         outcome: advanced
-          ? superseded
+          ? superseded || relaunched
             ? "cancelled"
             : wanting
               ? "failed"

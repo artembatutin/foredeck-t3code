@@ -1191,6 +1191,11 @@ export interface FactoryDeliveryState {
   readonly pipeline?: FactoryPipelineSettings;
   /** Which of `reviewPasses` the current review round runs, from 0; absent means 0. */
   readonly reviewPass?: number;
+  /**
+   * The review round whose reviewer run ended without a review and was launched once more; a
+   * second such end in that round blocks. Absent until a round's run is relaunched.
+   */
+  readonly reviewRelaunched?: number;
   /** A parent's current (or last) plan round, from 1; 0 before planning, and for a single item. */
   readonly planRound: number;
   /**

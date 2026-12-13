@@ -1309,6 +1309,26 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return unchanged(delivery);
       }
       if (event.status !== "completed") {
+        // A reviewer writes no code, so a review run that ended without a review runs once more
+        // on a fresh thread for the same commit; it spends no follow-up and is no new round.
+        if (
+          (event.status === "failed" || event.status === "interrupted") &&
+          delivery.status === "running" &&
+          delivery.stage === standardStages.review.name &&
+          acceptedReview(delivery) === undefined &&
+          delivery.reviewRelaunched !== delivery.reviewRound
+        ) {
+          const pass = currentReviewPass(delivery);
+          return issue(
+            { ...delivery, reviewRelaunched: delivery.reviewRound },
+            {
+              type: "launch_thread",
+              role: "reviewer",
+              workspace: launchWorkspace(delivery),
+              ...(pass === null ? {} : { reviewer: pass.id }),
+            },
+          );
+        }
         return blocked(delivery, {
           reason: "run_ended",
           threadId: event.threadId,

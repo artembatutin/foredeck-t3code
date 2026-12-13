@@ -319,6 +319,7 @@ const StoredDeliveryState = Schema.Struct({
   // the owner at the plan gate, and are in their first pass.
   pipeline: Schema.optionalKey(FactoryPipelineSettings),
   reviewPass: Schema.optionalKey(NonNegativeInt),
+  reviewRelaunched: Schema.optionalKey(NonNegativeInt),
   planRound: NonNegativeInt.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   plan: Schema.NullOr(StoredAcceptedPlan).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   // Added with plan approval: rows stored before it never had a plan approved.
