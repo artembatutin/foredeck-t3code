@@ -38,6 +38,16 @@ export const usageLimitOf = (
   };
 };
 
+/** How long past its reset a delivery waits on a limit before it blocks instead. */
+const LIMIT_WAIT_GRACE_MS = 30 * 60 * 1000;
+
+/**
+ * Whether a limit's reset is so long past that core's continuation is not coming (its thread has a
+ * pending request, was settled, or the gate declined it): the delivery blocks rather than waits.
+ */
+export const limitWaitOverdue = (limit: Pick<FactoryUsageLimit, "resetAt">, nowMs: number) =>
+  nowMs - Date.parse(limit.resetAt) > LIMIT_WAIT_GRACE_MS;
+
 /**
  * Arms core's recovery to continue the run at its reset whatever the owner's resume setting, since
  * Factory's stage waits on it. Keyed by run and reset, so arming again replays the first.
