@@ -99,6 +99,32 @@ export const FactoryToolkit = Toolkit.make(
       ThreadManagement.ThreadManagementService,
     ],
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
+  Tool.make("factory_submit_done", {
+    description:
+      "Factory author only: report that your item is already done on the base branch, with nothing committed or changed, then end your turn. Factory verifies the untouched branch and a reviewer checks the report; when both pass, the delivery ends done without a pull request.",
+    parameters: Schema.Struct({
+      summary: Schema.String.check(Schema.isBetweenLength(1, 2000)).annotate({
+        description: "Where the work is, in a sentence or two.",
+      }),
+      commits: Schema.Array(Schema.String.check(Schema.isBetweenLength(1, 200)))
+        .check(Schema.isMaxLength(20))
+        .annotate({ description: "Base branch commits that do the work." }),
+      files: Schema.Array(Schema.String.check(Schema.isBetweenLength(1, 500)))
+        .check(Schema.isMaxLength(50))
+        .annotate({ description: "Files that hold the work." }),
+      tests: Schema.Array(Schema.String.check(Schema.isBetweenLength(1, 500)))
+        .check(Schema.isBetweenLength(1, 50))
+        .annotate({ description: "Test files that show it." }),
+    }),
+    success: Schema.Unknown,
+    failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
+    failureMode: "return",
+    dependencies: [
+      FactoryService.FactoryService,
+      McpInvocationContext.McpInvocationContext,
+      ThreadManagement.ThreadManagementService,
+    ],
+  }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("factory_ask", {
     description: `Optional: ask another agent of your Factory delivery a question and get its reply. Only the agent whose run the delivery awaits may ask, up to ${FactoryQuestions.QUESTIONS_PER_RUN} times per run. The question runs as a read-only turn on that agent's thread; the answer is its final message, or answered false when none came within ${FactoryQuestions.ANSWER_WAIT_MS / 60_000} minutes. Treat the answer as a claim to check, not evidence.`,
     parameters: Schema.Struct({

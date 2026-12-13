@@ -109,6 +109,7 @@ import {
   type FactoryAcceptedReview,
   type FactoryBlock,
   type FactoryDeliveryKind,
+  type FactoryDoneReport,
   type FactoryEvent,
   type FactoryLaunchEffect,
   type FactoryResumeCheck,
@@ -221,6 +222,39 @@ export class FactoryPlanRefusedError extends Schema.TaggedError<FactoryPlanRefus
         return `The Factory plan of thread ${this.threadId} is not waiting for a submission.`;
       case "already_accepted":
         return `Factory already accepted this round's plan from thread ${this.threadId}.`;
+    }
+  }
+}
+
+/** Factory did not take an author's report that its item is already done; nothing was recorded. */
+export class FactoryDoneRefusedError extends Schema.TaggedError<FactoryDoneRefusedError>()(
+  "FactoryDoneRefusedError",
+  {
+    threadId: ThreadId,
+    /**
+     * `not_author`: no active delivery has this thread as its author. `done_not_offered`: its
+     * delivery is a parent's child, or already opened a pull request. `done_not_active`: it awaits
+     * no author run of the thread, or another than the one the thread is live in.
+     * `branch_changed`: the branch is no longer the untouched base.
+     */
+    reason: Schema.Literals([
+      "not_author",
+      "done_not_offered",
+      "done_not_active",
+      "branch_changed",
+    ]),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "not_author":
+        return `Thread ${this.threadId} is not the author of an active Factory delivery.`;
+      case "done_not_offered":
+        return "This delivery cannot end as already done: its work belongs to a planned parent, or to a pull request already open. Do the work instead.";
+      case "done_not_active":
+        return `The Factory delivery of thread ${this.threadId} is not waiting on this author turn.`;
+      case "branch_changed":
+        return "The branch has changes since the base: report the item already done only with nothing committed or changed. Do the work instead, or undo your own uncommitted changes and report again.";
     }
   }
 }
@@ -962,6 +996,19 @@ export class FactoryService extends Context.Service<
     }) => Effect.Effect<
       { readonly deliveryId: FactoryDeliveryId; readonly plan: FactoryAcceptedPlan },
       FactorySubmitPlanError
+    >;
+    /**
+     * A single item's author's `factory_submit_done`: the item is already done on the base branch.
+     * Taken only from the registered author's awaited run, before any pull request, with the branch
+     * still the untouched base; anything else is refused unchanged. The report acts when the run
+     * completes: verify and review judge the untouched branch.
+     */
+    readonly submitDone: (input: {
+      readonly threadId: ThreadId;
+      readonly report: FactoryDoneReport;
+    }) => Effect.Effect<
+      { readonly deliveryId: FactoryDeliveryId },
+      FactoryDoneRefusedError | ProjectionStore.ProjectionStoreV2Error | FactoryStoreError
     >;
     /**
      * Factory's change epoch: its value on subscribe, then each move. It moves after every
@@ -2026,6 +2073,60 @@ const make = Effect.gen(function* () {
         });
   });
 
+  const submitDone: FactoryService["Service"]["submitDone"] = Effect.fn(
+    "FactoryService.submitDone",
+  )(function* ({ threadId, report }) {
+    const refuse = (reason: FactoryDoneRefusedError["reason"]) =>
+      Effect.fail(new FactoryDoneRefusedError({ threadId, reason }));
+    const owner = (yield* deliveries.listActive()).find(
+      ({ state }) => state.threads.author === threadId,
+    );
+    if (owner === undefined) return yield* refuse("not_author");
+    const { deliveryId } = owner;
+    // Taken under the delivery's lock, so the run cannot end between these checks and the step.
+    const stepped = yield* worker.stepWith(deliveryId, (current) =>
+      Effect.gen(function* () {
+        const { state } = current;
+        const { awaiting } = state;
+        if (state.threads.author !== threadId) return yield* refuse("not_author");
+        if (state.kind !== "single" || state.pullRequest !== null) {
+          return yield* refuse("done_not_offered");
+        }
+        if (
+          !runsStages(state) ||
+          (state.stage !== "author" && state.stage !== "repair") ||
+          awaiting?.type !== "run" ||
+          awaiting.threadId !== threadId ||
+          (yield* threads.liveRun(threadId)) !== awaiting.runId
+        ) {
+          return yield* refuse("done_not_active");
+        }
+        // Verify and review judge the base as it is: a change of the author's would go unpublished.
+        const untouched =
+          state.worktreePath !== null &&
+          state.baseline !== null &&
+          (yield* readWorktreeState(state.worktreePath).pipe(
+            Effect.map(({ headSha, clean }) => clean && headSha === state.baseline),
+            Effect.catchTags({
+              FactoryWorktreeMissingError: () => Effect.succeed(false),
+              FactoryBranchReadError: () => Effect.succeed(false),
+            }),
+            Effect.provideContext(gitContext),
+          ));
+        if (!untouched) return yield* refuse("branch_changed");
+        const event: FactoryEvent = {
+          type: "done.reported",
+          threadId,
+          runId: awaiting.runId,
+          report,
+        };
+        return { event, value: undefined };
+      }),
+    );
+    if (Option.isNone(stepped)) return yield* refuse("not_author");
+    return { deliveryId };
+  });
+
   // Both decide and step under the delivery's lock, so no run end or effect result lands between
   // the status they check and the step.
   const stop: FactoryService["Service"]["stop"] = Effect.fn("FactoryService.stop")(
@@ -2615,6 +2716,7 @@ const make = Effect.gen(function* () {
     rejectPlan,
     replan,
     submitPlan,
+    submitDone,
     submitReview,
     subscribe: changes.changes,
     listingChanges: Stream.suspend(() =>

@@ -1825,6 +1825,7 @@ const make = Effect.gen(function* () {
                 receipt,
                 ...(pass === undefined ? {} : { reviewer: pass }),
                 pullRequestEvidence: evidence,
+                doneReport: state.doneClaim?.report,
               },
               rulesOverride,
             ),
@@ -1871,6 +1872,7 @@ const make = Effect.gen(function* () {
                 verifyCommand:
                   verifyCommand === null ? null : commandLine({ command: verifyCommand }),
                 rulesOverride,
+                offerAlreadyDone: state.kind === "single",
               }),
               interactionMode: "default" as const,
             };

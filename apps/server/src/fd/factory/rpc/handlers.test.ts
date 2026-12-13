@@ -303,6 +303,7 @@ describe("Factory RPC errors", () => {
       rejectPlan: () => unexpected,
       replan: () => unexpected,
       submitPlan: () => unexpected,
+      submitDone: () => unexpected,
       submitReview: () => unexpected,
       resolveReviewedExecution: () => unexpected,
       previewReviewedExecution: () => unexpected,

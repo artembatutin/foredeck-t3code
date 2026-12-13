@@ -21,7 +21,7 @@ export const readSettle = (state: FactoryDeliveryState) => {
   }
   return readBranchFacts({ worktreePath, baselineSha: baseline }).pipe(
     Effect.map((facts): FactorySettleResult => {
-      const evaluation = evaluateSettle(facts, state.branch);
+      const evaluation = evaluateSettle(facts, state.branch, state.doneClaim !== undefined);
       return evaluation.status === "settled"
         ? evaluation
         : {

@@ -5333,6 +5333,7 @@
   "d214d16d112f4268": "Retomar esquece a repetição e recomeça a partir da verificação na branch como ela está agora com o comando de verificação salvo agora. Ela mantém os revisores e os limites de rodadas com que começou; para usar os alterados, cancele-a e entregue o item de novo.",
   "20ffa7b1694cc0c4": "Faça commit ou descarte o que não foi commitado no worktree e não mexa nele enquanto a verificação é executada. Retomar então verifica de novo; com alterações ainda não commitadas, primeiro pede à thread para fazer commit delas, se restar um turno para isso. Ou cancele-a.",
   "d0e0839549f18f1f": "Retomar recomeça a partir da verificação e depois revisa a branch como ela está agora. Ela mantém os revisores e os limites de rodadas com que começou; para usar os alterados, cancele-a e entregue o item de novo.",
+  "d00ea5c95b54d161": "Retomar verifica e revisa de novo o relato do autor de que o item já está feito; se a revisão o recusar, o autor ganha uma rodada para fazer o trabalho. Ou cancele-a.",
   "fbbd8cc95514edb9": "Faça commit ou descarte o que não foi commitado no worktree e não mexa nele enquanto é revisado. Retomar então verifica e revisa de novo; com alterações ainda não commitadas, primeiro pede à thread para fazer commit delas, se restar um turno para isso. Ou cancele-a.",
   "aecffd31da23e58a": "Retomar pede uma nova, verificando a branch de novo quando necessário; ou cancele-a.",
   "c7250921952f5239": "Retomar pede um plano ao planejador novamente; cancele-a se o item não precisar de trabalho.",

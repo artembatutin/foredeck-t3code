@@ -220,6 +220,7 @@ describe("Factory setup before a single item's author", () => {
           item,
           branch: state.branch,
           verifyCommand: commandLine({ command: passingVerify }),
+          offerAlreadyDone: true,
         });
         const thread = yield* threadProjection(threadId).pipe(Effect.orDie);
         assert.deepStrictEqual(

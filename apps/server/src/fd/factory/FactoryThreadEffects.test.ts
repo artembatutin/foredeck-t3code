@@ -591,7 +591,12 @@ describe("FactoryThreadEffects launches", () => {
             [
               {
                 messageId: MessageId.make(`factory-launch-message:${deliveryId}:1`),
-                text: renderAuthorPrompt({ item, branch, verifyCommand: null }),
+                text: renderAuthorPrompt({
+                  item,
+                  branch,
+                  verifyCommand: null,
+                  offerAlreadyDone: true,
+                }),
                 attachments: [],
               },
             ],

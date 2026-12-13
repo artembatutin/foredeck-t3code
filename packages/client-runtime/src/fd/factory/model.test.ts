@@ -292,6 +292,8 @@ describe("a blocked delivery's next step", () => {
       "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
     merge_conflict:
       "Resume allows as many follow-through rounds again: the pull request's thread merges its base and resolves the conflicts, and Factory verifies and reviews the branch before it merges. Or merge it yourself, or cancel it.",
+    done_refused:
+      "Resume verifies and reviews the author's already-done report again; if the review refuses it, the author gets a round to do the work. Or cancel it.",
     // A newer server's reason.
     unknown: GENERAL,
   };
@@ -358,6 +360,7 @@ describe("factoryBlockedByReview", () => {
     expect(
       factoryBlockedByReview({ status: "blocked", blockReason: "review_changes_required" }),
     ).toBe(true);
+    expect(factoryBlockedByReview({ status: "blocked", blockReason: "done_refused" })).toBe(true);
     expect(
       factoryBlockedByReview({
         status: "blocked",

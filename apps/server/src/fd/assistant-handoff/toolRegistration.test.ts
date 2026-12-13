@@ -130,6 +130,7 @@ const fdTools = [
   "work_start_thread",
   "factory_submit_review",
   "factory_submit_plan",
+  "factory_submit_done",
   "factory_status",
   "factory_guide",
   "factory_deliver",

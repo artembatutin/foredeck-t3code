@@ -348,6 +348,28 @@ export type FactoryPlanJudgment =
   | { readonly type: "accepted"; readonly plan: Omit<FactoryAcceptedPlan, "round"> }
   | { readonly type: "invalid"; readonly problems: ReadonlyArray<string> };
 
+/**
+ * An author's report that its item is already done on the base branch, with no change of its own:
+ * where the work is and the tests that show it. Verify and review judge it on the untouched branch.
+ */
+export interface FactoryDoneReport {
+  /** Commits on the base branch that do the work. */
+  readonly commits: ReadonlyArray<string>;
+  /** Repository-relative files that hold the work. */
+  readonly files: ReadonlyArray<string>;
+  /** Repository-relative test files that show it. */
+  readonly tests: ReadonlyArray<string>;
+  /** Where the work is, in a sentence or two. */
+  readonly summary: string;
+}
+
+/** The report the author's run made; only that run's end acts on it. */
+export interface FactoryDoneClaim {
+  readonly threadId: ThreadId;
+  readonly runId: RunId;
+  readonly report: FactoryDoneReport;
+}
+
 /** A commit and its tree. */
 export interface FactoryCommit {
   readonly headSha: string;
@@ -722,6 +744,16 @@ export type FactoryEvent =
       readonly runId: RunId;
       readonly judgment: FactoryReviewJudgment;
     }
+  /**
+   * A single item's author's `factory_submit_done` call, taken while its run is going: the item is
+   * already done, with nothing for it to change.
+   */
+  | {
+      readonly type: "done.reported";
+      readonly threadId: ThreadId;
+      readonly runId: RunId;
+      readonly report: FactoryDoneReport;
+    }
   /** A `read_fallback_review` result. */
   | {
       readonly type: "review.read";
@@ -959,6 +991,11 @@ export type FactoryBlock =
    * integrate review blocks its branch, which has none; its full text is in its evidence.
    */
   | { readonly reason: "review_changes_required"; readonly summary: FactoryReviewSummary }
+  /**
+   * A review refused the author's report that the item is already done for the second time; the
+   * summary is that review's.
+   */
+  | { readonly reason: "done_refused"; readonly summary: FactoryReviewSummary }
   /** A review was submitted after HEAD moved from the verified receipt or the tree got dirty. */
   | { readonly reason: "code_changed"; readonly changes: ReadonlyArray<FactoryReceiptRefusal> }
   /**
@@ -1214,6 +1251,14 @@ export interface FactoryDeliveryState {
    * delivery's own change, so record approves that merge commit without a new review.
    */
   readonly refresh?: { readonly base: string; readonly branch: string };
+  /**
+   * Set while the author's report that the item is already done stands: from the run that made it
+   * until a repair turn. Its verify and review judge the untouched branch, and a passing review
+   * ends the delivery done without a pull request.
+   */
+  readonly doneClaim?: FactoryDoneClaim;
+  /** Reviews that refused such a report since the delivery started or last resumed. */
+  readonly doneRefusals?: number;
   /** Set while the delivery is blocked. */
   readonly block: FactoryBlock | null;
   /**

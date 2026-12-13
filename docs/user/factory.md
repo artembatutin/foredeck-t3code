@@ -160,7 +160,14 @@ true now.
 The delivery's status and the item's Work status are separate, and Factory never rewrites the
 item's fields to match. The item's status changes by itself only to in progress when a delivery
 starts (for a Markdown source with **Mark as in progress on start** on), back to To do when that
-delivery is cancelled while the item is still in progress, and to done when its pull request merges.
+delivery is cancelled while the item is still in progress, and to done when its pull request merges
+or the delivery finds the work already done.
+
+An item whose work is already on its base branch needs no pull request. Its author can report
+that instead of changing anything; Factory verifies the branch as it is and a reviewer checks the
+report against the item. When both pass, the delivery ends done, the item is set done, and one
+comment on it says where the work is. A report the reviewer refuses goes back to the author like
+any review, and a second refusal blocks the delivery for you.
 
 A delivery's agents can ask each other what a task, criterion, finding or change means; nothing
 needs setting up. The question appears as a turn on the asked agent's thread, where it can read

@@ -66,6 +66,37 @@ const withoutFreeText = (block: FactoryBlock): FactoryBlock => {
   }
 };
 
+const listed = (label: string, values: ReadonlyArray<string>) =>
+  values.length === 0 ? [] : [`${label}: ${values.join(", ")}.`];
+
+/**
+ * The item was already done, so no pull request carries the work: the comment says where it is,
+ * as the author reported and the review accepted it.
+ */
+const alreadyDone = (
+  after: FactoryDeliveryState,
+  { report }: NonNullable<FactoryDeliveryState["doneClaim"]>,
+): FactoryTransitionComment => {
+  const commit = after.receipts.at(-1)?.headSha;
+  const closing = `Verify and review passed${commit === undefined ? "" : ` on commit ${commit.slice(0, 7)}`}, so Factory opened no pull request and is done with it.`;
+  const where = [
+    ...listed("Commits", report.commits),
+    ...listed("Files", report.files),
+    ...listed("Tests", report.tests),
+  ];
+  const lead = "Factory found the work for this item already done on its base branch.";
+  return {
+    status: "done",
+    body: firstPublishable(
+      [
+        [lead, report.summary.trim(), ...where, closing].filter((part) => part !== "").join(" "),
+        [lead, ...where, closing].join(" "),
+      ],
+      `${lead} ${closing}`,
+    ),
+  };
+};
+
 const BLOCKED = "Factory is blocked on this item and needs you.";
 const BLOCKED_ACTION = "Resume or cancel the delivery in Foredeck.";
 const blockedBody = (reason: string | undefined) =>
@@ -153,7 +184,8 @@ export const transitionComment = (
       };
     }
     case "done": {
-      const { pullRequest } = after;
+      const { pullRequest, doneClaim } = after;
+      if (pullRequest === null && doneClaim !== undefined) return alreadyDone(after, doneClaim);
       // A child's work merged with its parent's pull request.
       if (pullRequest === null) {
         return {

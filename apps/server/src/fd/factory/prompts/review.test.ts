@@ -45,7 +45,7 @@ const prompt = renderReviewPrompt({ item, branch: "work/fd-aaaaaa", baseline, re
 describe("renderReviewPrompt", () => {
   it("takes the item and the verified commit, and nothing from the author thread", () => {
     expectTypeOf<keyof FactoryReviewPromptInput>().toEqualTypeOf<
-      "item" | "branch" | "baseline" | "receipt" | "reviewer" | "pullRequestEvidence"
+      "item" | "branch" | "baseline" | "receipt" | "reviewer" | "pullRequestEvidence" | "doneReport"
     >();
     expectTypeOf<keyof FactoryAuthorItem>().toEqualTypeOf<
       "ref" | "key" | "title" | "url" | "locator" | "body" | "bodyTruncated"
@@ -63,6 +63,29 @@ describe("renderReviewPrompt", () => {
     ]) {
       expect(prompt).toContain(expected);
     }
+  });
+
+  it("puts an already-done report to the reviewer as a claim to check against the item", () => {
+    const done = renderReviewPrompt({
+      item,
+      branch: "work/fd-aaaaaa",
+      baseline,
+      receipt,
+      doneReport: {
+        summary: "The export landed with the table rework.",
+        commits: ["abc1234"],
+        files: ["src/export.ts"],
+        tests: ["src/export.test.ts"],
+      },
+    });
+    expect(done).toContain(
+      "the author changed nothing and reports that this item is already done on the base branch",
+    );
+    expect(done).toContain("its Behavior wanted above all");
+    expect(done).toContain("- Where the work is: The export landed with the table rework.");
+    expect(done).toContain("- Tests: `src/export.test.ts`");
+    expect(done).not.toContain(`\`git diff ${baseline}..${receipt.headSha}\``);
+    expect(prompt).not.toContain("already done");
   });
 
   it("carries the pull request's check evidence only when there is some", () => {

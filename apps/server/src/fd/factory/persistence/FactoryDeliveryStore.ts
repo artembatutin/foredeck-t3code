@@ -233,6 +233,8 @@ const StoredBlock = Schema.Union([
   }),
   // Added with conflict rounds.
   Schema.Struct({ reason: Schema.Literal("merge_conflict"), files: Schema.Array(Schema.String) }),
+  // Added with already-done reports.
+  Schema.Struct({ reason: Schema.Literal("done_refused"), summary: FactoryReviewSummary }),
 ]);
 
 const StoredAcceptedReview = Schema.Struct({
@@ -381,6 +383,20 @@ const StoredDeliveryState = Schema.Struct({
   ),
   // Added with refresh rounds: absent outside one, and from older rows.
   refresh: Schema.optionalKey(Schema.Struct({ base: Schema.String, branch: Schema.String })),
+  // Added with already-done reports: absent while none stands, and from older rows.
+  doneClaim: Schema.optionalKey(
+    Schema.Struct({
+      threadId: ThreadId,
+      runId: RunId,
+      report: Schema.Struct({
+        commits: Schema.Array(Schema.String),
+        files: Schema.Array(Schema.String),
+        tests: Schema.Array(Schema.String),
+        summary: Schema.String,
+      }),
+    }),
+  ),
+  doneRefusals: Schema.optionalKey(NonNegativeInt),
   block: Schema.NullOr(StoredBlock),
   // Added with stop after step: rows stored before it name no checkpoint, even when stopped. The
   // stop request is the `stopping` status, which every stored row could already hold. A blocked

@@ -405,6 +405,12 @@ export const factoryBlockedNextStep = (
           "Resume starts again from verify, then reviews the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
         ),
       );
+    case "done_refused":
+      return resolve(
+        msg(
+          "Resume verifies and reviews the author's already-done report again; if the review refuses it, the author gets a round to do the work. Or cancel it.",
+        ),
+      );
     case "code_changed":
       return resolve(
         msg(
@@ -464,6 +470,7 @@ type FactoryVerifyBlockDelivery = Pick<FactoryDelivery, "status" | "blockReason"
 export const factoryBlockedByReview = (delivery: FactoryVerifyBlockDelivery): boolean =>
   delivery.status === "blocked" &&
   (delivery.blockReason === "review_changes_required" ||
+    delivery.blockReason === "done_refused" ||
     (delivery.blockReason === "repeated_failure" && delivery.stage?.name === "review"));
 
 /** Whether a delivery is blocked at its verify stage: a failed verify, or one that failed as before. */
