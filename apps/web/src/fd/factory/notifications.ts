@@ -42,6 +42,8 @@ const firstSentence = (text: string) => text.match(/^[\s\S]*?[.!?](?=\s|$)/)?.[0
 /**
  * Notifies once when a delivery becomes blocked, and withdraws it once the delivery is no longer
  * blocked. An environment's first read sets what is already blocked without notifying, as threads do.
+ * Web and desktop only: mobile's thread alerts are server relay pushes keyed on a thread
+ * (`RelayAgentActivityState`), which a delivery is not, so mobile is left alone.
  */
 export function startFactoryNotifications(
   registry: AtomRegistry.AtomRegistry,
