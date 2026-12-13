@@ -13,6 +13,7 @@ export {
   FactoryGroupedThreadLabel,
   FactoryThreadGroupRows,
   FactoryThreadGroupToggle,
+  useFactoryAuthorRow,
 } from "./FactoryThreadGroup";
 export {
   factorySearchableThreads,

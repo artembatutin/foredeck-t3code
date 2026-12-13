@@ -5,6 +5,12 @@ import { ListChecksIcon } from "lucide-react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useThreadWorkLinks, useWorkReadable } from "./state";
 
+/** Whether a thread links any Work item, so a row can tell if its badge shows anything. */
+export function useThreadWorkLinked(environmentId: EnvironmentId, threadId: ThreadId): boolean {
+  const readable = useWorkReadable(environmentId);
+  return useThreadWorkLinks(environmentId, threadId, readable).length > 0;
+}
+
 /** A thread row's linked Work items, read from one environment-wide links query. */
 export function ThreadWorkBadge({
   environmentId,

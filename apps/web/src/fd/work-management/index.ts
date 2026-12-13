@@ -8,7 +8,7 @@ export {
 export type { CreateWorkItemAction } from "./CreateWorkItemDialog";
 export { WorkSourcesSettings } from "./WorkSourcesSettings";
 export { LinkedWorkSection } from "./LinkedWorkSection";
-export { ThreadWorkBadge } from "./ThreadWorkBadge";
+export { ThreadWorkBadge, useThreadWorkLinked } from "./ThreadWorkBadge";
 export { LinkWorkItemDialogHost } from "./LinkWorkItemDialog";
 export { ThreadProposalCard } from "./ThreadProposalCard";
 /** A proposed item beside its thread, in the right panel's proposal tab. */
