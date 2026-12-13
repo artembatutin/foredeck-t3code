@@ -104,7 +104,7 @@ describe("Factory's queue block on the mobile item screen while Start is You", (
     host.settings = decode({ pipeline: { start: "owner" } });
     render(["backend", FACTORY_AUTOPILOT_LABEL]);
     expect(container.textContent).toContain(
-      "Queued for Factory, but automatic start is off, so it does not start.",
+      "Queued, but automatic start is off, so it does not start.",
     );
     expect(buttons()).toEqual(["Open Factory settings"]);
     act(() => container.querySelector("button")?.click());

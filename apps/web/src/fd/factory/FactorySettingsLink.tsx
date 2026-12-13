@@ -1,7 +1,4 @@
-import {
-  FACTORY_START_SETUP_TEXT,
-  FACTORY_VERIFY_SETTINGS_TEXT,
-} from "@t3tools/client-runtime/fd/factory";
+import { workSettingsLinkLabel } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
 
@@ -40,11 +37,7 @@ export function FactorySettingsLink({
       variant={text ? "link" : leads ? "default" : "outline"}
       onClick={() => openProjectSettings(project, section)}
     >
-      {messages(
-        section === "factory-verify"
-          ? FACTORY_VERIFY_SETTINGS_TEXT
-          : FACTORY_START_SETUP_TEXT.openSettings,
-      )}
+      {workSettingsLinkLabel(section === "factory-verify" ? section : "factory", messages)}
     </Button>
   );
 }

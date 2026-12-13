@@ -77,7 +77,7 @@ export const mobileFactoryItemSection = (
     readonly started: ReadonlyArray<FactoryStartedDelivery>;
     /** Whether the project starts deliveries by itself; undefined until its settings load. */
     readonly startsAutomatically?: boolean | undefined;
-    /** Whether this session may release the item's held result, which Queue again does. */
+    /** Whether this session may release the item's held result, which Queue does. */
     readonly queueAgainPermitted?: boolean;
     readonly nowMs?: number;
     /** Who merges the project's pull requests; undefined until its settings load. */

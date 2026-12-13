@@ -441,7 +441,7 @@ export function CreateWorkItemDialog({
       <DialogPopup className="max-w-lg" onKeyDown={createOnEnter(false)}>
         <DialogHeader>
           <DialogTitle>
-            <T>New work item</T>
+            <T>New item</T>
           </DialogTitle>
           <DialogDescription>
             <T context="the work source the new item is created in">

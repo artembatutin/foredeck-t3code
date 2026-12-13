@@ -432,7 +432,8 @@ describe("the proposed items sheet", () => {
       text: string;
       onPress?: () => void;
     }>;
-    await act(async () => choices.find((choice) => choice.text === "Close")?.onPress?.());
+    expect(choices.map((choice) => choice.text)).toEqual(["Cancel", "Close list"]);
+    await act(async () => choices.find((choice) => choice.text === "Close list")?.onPress?.());
     expect(world.close).toHaveBeenCalledWith({
       environmentId,
       input: { proposalId: "proposal-a" },

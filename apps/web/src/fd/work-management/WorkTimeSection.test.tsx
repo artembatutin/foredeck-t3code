@@ -380,7 +380,7 @@ it("says inside the delete dialog why a work log delete failed, and lets it be t
   await openDelete();
   const dialog = () => view.root.find((node) => node.props.role === "alertdialog");
   const confirm = () =>
-    dialog().find((node) => node.type === "button" && textOf(node) === "Delete");
+    dialog().find((node) => node.type === "button" && textOf(node) === "Delete work log");
   await act(async () => confirm().props.onClick());
   expect(mocks.other).toHaveBeenCalledTimes(1);
   expect(textOf(dialog().find((node) => node.props.role === "alert"))).toBe("Jira is down.");

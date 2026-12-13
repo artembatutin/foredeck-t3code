@@ -21,6 +21,7 @@ import {
   workProposalToCreate,
   workWriteOutcome,
   type WorkProposalDraft,
+  workSettingsLinkLabel,
 } from "@t3tools/client-runtime/fd/work-management";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -403,10 +404,10 @@ function ProposalCard({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Keep the list</T>
+              <T>Cancel</T>
             </AlertDialogClose>
             <Button disabled={pending !== null} onClick={() => void close()}>
-              <T>Close</T>
+              <T>Close list</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -431,6 +432,7 @@ function ChangeRequestPanel({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { prompts, openSettings } = useSavedPrompts(project);
   const thread = useThreadShell(threadRef);
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
@@ -482,7 +484,7 @@ function ChangeRequestPanel({
             <T>No saved prompts for this project yet.</T>
           </span>
           <Button size="xs" variant="link" onClick={openSettings}>
-            <T>Add them in project settings</T>
+            {workSettingsLinkLabel("project", messages)}
           </Button>
         </div>
       ) : (

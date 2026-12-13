@@ -85,7 +85,7 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
     expect(section({ delivery: unstaged })?.outOfQueue?.when).toBe("8m ago");
   });
 
-  it("leads with Queue again only with automatic start, the queue label and the grant", () => {
+  it("leads with Queue only with automatic start, the queue label and the grant", () => {
     expect(section()?.outOfQueue?.queueAgain).toBe(true);
     // Otherwise Deliver again stands alone.
     expect(section({ labels: ["backend"] })?.outOfQueue?.queueAgain).toBe(false);
@@ -109,7 +109,7 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
     ).toBeNull();
   });
 
-  it("answers Queue again with the item's key", () => {
+  it("answers Queue with the item's key", () => {
     expect(factoryQueuedAgainText("fd-7k3qa2")).toBe("fd-7k3qa2 queued again");
   });
 });
@@ -123,8 +123,8 @@ describe("factoryQueuedItemLine", () => {
 
   it("says what a queued item without an open thread waits for", () => {
     expect(factoryQueuedItemLine({ openThread: false, waiting: "Up next." })).toBe(
-      "Queued for Factory. Up next.",
+      "Queued. Up next.",
     );
-    expect(factoryQueuedItemLine({ openThread: false, waiting: null })).toBe("Queued for Factory.");
+    expect(factoryQueuedItemLine({ openThread: false, waiting: null })).toBe("Queued.");
   });
 });

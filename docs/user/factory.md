@@ -213,7 +213,7 @@ neither, it answers for the whole project: what runs, what holds the queue and w
 last 24 hours. Instead of reading again and again, agents wait with `factory_wait`, which answers
 when a delivery's status or stage changes, or when any delivery of the project starts, ends,
 blocks or stops. To queue items, or take them out of the queue, agents call `factory_queue`, which
-also releases an item held after a cancelled or failed delivery, as **Queue again** does, and
+also releases an item held after a cancelled or failed delivery, as **Queue** in its Factory section does, and
 answers each item's place in the queue or why it will not start. Agents stop, resume or cancel a
 delivery with `factory_control`, but never one they work on. Only you decide a parent's plan. Agents in plan mode and outside clients you approved as read-only can only read.
 A delivery's threads never run with broader permissions than those of the agent that started it.
@@ -281,12 +281,12 @@ wait for you. **Start**, the first stage of the **Pipeline** in the project's Fa
 **Automatic** unless you change it. Set it to **You** to pause the queue: queued items keep their
 label but nothing starts by itself until you set it back.
 
-To queue an item, use **Queue for Factory** in its Factory section, on web, desktop and mobile:
+To queue an item, use **Queue** in its Factory section, on web, desktop and mobile:
 it adds the `autopilot` label, and **Remove from queue** takes it off. Adding or removing the
 label by hand does the same. The button shows on a `todo` item with no delivery in progress and
 no result waiting on you, and only where the item's source lets Foredeck change labels.
 
-On web and desktop, a new item can be queued or delivered from the **New work item** dialog itself.
+On web and desktop, a new item can be queued or delivered from the **New item** dialog itself.
 Where **Start** is **Automatic** and the source takes labels, **Create and queue** creates it with
 the `autopilot` label. Elsewhere, **Create and deliver** creates it and starts its first delivery,
 as **Deliver** does; if Factory refuses, for example because the project has no verify command,
@@ -308,7 +308,7 @@ check, the next item starts after the check that follows a merge passes, not at 
 project's roles and modes, as one you start from Work does.
 
 When nothing starts, Factory says why after its last try: a queued item's Factory section shows
-it after **Queued for Factory.**, and the Factory view puts it on each project's **Up next**
+it after **Queued.**, and the Factory view puts it on each project's **Up next**
 heading, which lists the queued items numbered in the order they will start, such as "Up next ·
 starts when fd-a1b2c3 finishes". It names the delivery that holds the place, or says "starts after
 you merge fd-a1b2c3" when that delivery's pull request waits for you. A blocked delivery holds no
@@ -331,8 +331,8 @@ Each run starts at most one delivery, as a single item: an item Work shows as **
 unblocked `todo` item nobody is working on and with no result waiting on you, that has no delivery
 in progress. An item whose thread or delivery ended is skipped until you
 [act on its result](./work.md#when-work-on-an-item-ends), so a finished or cancelled delivery is
-never delivered again by itself. A cancelled item leaves the queue until you press **Queue again**
-or **Deliver now** in its Factory section; with the queue label still on it, **Queue again** puts
+never delivered again by itself. A cancelled item leaves the queue until you press **Queue**
+or **Deliver now** in its Factory section; with the queue label still on it, **Queue** puts
 it back in line without starting it. Factory also skips an item with an open linked thread, such as
 one you started yourself; its queue line says it starts once that thread is settled. Factory looks at the Ready items of all the project's Work
 sources and starts the one with the highest priority first, then the oldest: an item with no
@@ -545,9 +545,9 @@ to done once its pull request merges, as described under
 [When the pull request merges or closes](#when-the-pull-request-merges-or-closes). Once a
 delivery is done, the item itself says so and offers **Mark done**, where its source takes it, and
 **Dismiss**; the Factory section offers no **Deliver again**. A cancelled delivery's item says it is
-out of the queue in its Factory section instead, with **Queue again** and **Deliver now** when
+out of the queue in its Factory section instead, with **Queue** and **Deliver now** when
 automatic start is on and the item carries the queue label, and **Deliver again** otherwise.
-**Queue again** offers an Undo.
+**Queue** there offers an Undo.
 
 ## When the pull request gets feedback
 

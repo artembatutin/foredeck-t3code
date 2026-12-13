@@ -646,14 +646,14 @@ export function WorkTimeSection({
           )}
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Keep it</T>
+              <T>Cancel</T>
             </AlertDialogClose>
             <Button
               variant="destructive"
               disabled={pending !== null}
               onClick={() => void confirmDelete()}
             >
-              <T context="verb, deletes the work log">Delete</T>
+              <T>Delete work log</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

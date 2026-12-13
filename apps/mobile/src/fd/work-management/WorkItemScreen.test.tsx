@@ -408,11 +408,33 @@ describe("a comment's menu", () => {
       string,
       Array<{ text: string; onPress?: () => Promise<void> }>,
     ];
-    await act(async () => buttons.find((button) => button.text === "Delete")!.onPress!());
+    await act(async () => buttons.find((button) => button.text === "Delete comment")!.onPress!());
     expect(world.commands.deleteComment).toHaveBeenCalledWith({
       environmentId,
       input: { ref, commentId: "c1" },
     });
+  });
+
+  it("asks before unlinking a thread, with Cancel beside Unlink", async () => {
+    world.features.add("links");
+    render(
+      jira({
+        links: [
+          {
+            ref,
+            threadId: "thread-a",
+            source: "agent",
+            linkedAt: "2026-10-31T00:00:00.000Z",
+            snapshot: { key: "PROJ-1", title: "T", status: "todo", url: null, revision: "r1" },
+            run: null,
+          },
+        ],
+      } as unknown as Partial<WorkItemDetail>),
+    );
+    await press("Unlink");
+    expect(world.alert).toHaveBeenCalledTimes(1);
+    const [, , buttons] = world.alert.mock.calls[0] as [string, string, Array<{ text: string }>];
+    expect(buttons.map((button) => button.text)).toEqual(["Cancel", "Unlink"]);
   });
 
   it("offers no Edit or Delete for a comment Work posted, nor any entry without write access", () => {

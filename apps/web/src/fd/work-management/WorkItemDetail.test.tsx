@@ -1152,7 +1152,7 @@ it("deletes a log of the account's own only after a confirmation naming its dura
   expect(atomCommand).not.toHaveBeenCalled();
   const dialog = view.root.find((node) => node.props.role === "alertdialog");
   expect(textOf(dialog)).toContain("Delete the 2h work log?");
-  await act(async () => buttonsNamed(dialog, "Delete")[0]!.props.onClick());
+  await act(async () => buttonsNamed(dialog, "Delete work log")[0]!.props.onClick());
   const deleted = atomCommand.mock.calls[0]![0] as { readonly input: object };
   expect(deleted.input).toMatchObject({ ref, logId: "101" });
   // A deliberate delete gives the log's time back to the remaining estimate.

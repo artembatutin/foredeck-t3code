@@ -26,7 +26,10 @@ import {
   factoryVerifyBlockCard,
   factoryThreadDeliveries,
 } from "@t3tools/client-runtime/fd/factory";
-import type { WorkItemHold } from "@t3tools/client-runtime/fd/work-management";
+import {
+  type WorkItemHold,
+  workSettingsLinkLabel,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
@@ -500,7 +503,11 @@ function ItemSection({
         <>
           <ErrorBanner message={startFailure.message} />
           {startFailure.needsSetup ? (
-            <Button label={gt`Open Factory settings`} icon="gearshape" onPress={openSettings} />
+            <Button
+              label={workSettingsLinkLabel("factory", messages)}
+              icon="gearshape"
+              onPress={openSettings}
+            />
           ) : null}
         </>
       ) : null}

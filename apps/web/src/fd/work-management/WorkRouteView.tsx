@@ -62,6 +62,7 @@ import {
   workListsWaiting,
   workViewStatuses,
   workWorkflowQuery,
+  workSettingsLinkLabel,
   writeWorkListPreferences,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -1405,7 +1406,7 @@ function WorkProjectView({
                 variant="outline"
                 onClick={() => openProjectSettings(selectedProject, "work-sources")}
               >
-                <T>Open settings</T>
+                {workSettingsLinkLabel("work-sources", messages)}
               </Button>
             </AlertAction>
           </Alert>
@@ -1551,7 +1552,7 @@ function WorkProjectView({
               selectedProject === undefined
                 ? undefined
                 : {
-                    label: gt`Open Work sources settings`,
+                    label: workSettingsLinkLabel("work-sources", messages),
                     onOpen: () => openProjectSettings(selectedProject, "work-sources"),
                   }
             }
@@ -1767,6 +1768,7 @@ function NoSourcesEmpty({
   onOtherSources: () => void;
   onAdded: () => void;
 }) {
+  const messages = useMessages();
   const support = useWorkSupport();
   const offered =
     useWorkWritable(project.environmentId, workCommands.saveSource, "sources") &&
@@ -1842,7 +1844,7 @@ function NoSourcesEmpty({
             )}
           </Button>
           <Button size="sm" variant="outline" onClick={onOtherSources}>
-            <T>Other sources</T>
+            {workSettingsLinkLabel("work-sources", messages)}
           </Button>
         </div>
       </EmptyContent>

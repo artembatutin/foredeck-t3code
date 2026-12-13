@@ -155,9 +155,9 @@ export function WorkTimeSheet({
       gt`Delete the ${{ duration: workDurationLabel(log.seconds) }} work log?`,
       gt`Its time goes back to the remaining estimate in Jira.`,
       [
-        { text: gt`Keep it`, style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         {
-          text: gt({ context: "verb, deletes the work log" })`Delete`,
+          text: gt`Delete work log`,
           style: "destructive",
           onPress: () => void removeLog(log.id),
         },

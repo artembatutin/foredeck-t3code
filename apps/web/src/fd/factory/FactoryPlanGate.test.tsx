@@ -11,7 +11,7 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import type { ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -69,6 +69,7 @@ vi.mock("./state", async () => {
       planning: () => yes,
       deliveries: () => destination.get().deliveries,
       delivery: () => unread,
+      settings: () => unread,
       ...Object.fromEntries(
         [
           "start",
@@ -108,6 +109,12 @@ vi.mock("../../components/ui/badge", () => ({
 vi.mock("../../components/ui/input", () => ({ Input: (props: object) => <input {...props} /> }));
 vi.mock("../../components/ui/textarea", () => ({
   Textarea: (props: object) => <textarea {...props} />,
+}));
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children?: ReactNode }) => children,
+  TooltipPopup: () => null,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
 }));
 vi.mock("../../components/ui/alert-dialog", () => {
   const Part = ({ children }: { children: ReactNode }) => <>{children}</>;

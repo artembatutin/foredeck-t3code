@@ -562,10 +562,10 @@ export function WorkCommentsSection({
           )}
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Keep it</T>
+              <T>Cancel</T>
             </AlertDialogClose>
             <Button variant="destructive" disabled={pending} onClick={() => void confirmDelete()}>
-              <T context="verb, deletes the comment">Delete</T>
+              <T>Delete comment</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

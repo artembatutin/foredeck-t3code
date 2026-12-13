@@ -213,8 +213,8 @@ function ProposalSheet({
       gt`Close the proposed items?`,
       gt`Some selected items have not been created. Closing leaves them uncreated; the agent can propose again.`,
       [
-        { text: gt`Keep the list`, style: "cancel" },
-        { text: gt`Close`, style: "destructive", onPress: () => void close() },
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Close list`, style: "destructive", onPress: () => void close() },
       ],
     );
   };

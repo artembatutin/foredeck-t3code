@@ -274,3 +274,8 @@ export {
   type WorkStartEntry,
   type WorkStartModelChoice,
 } from "./startEntry.ts";
+export {
+  WORK_SETTINGS_LINK_TEXT,
+  type WorkSettingsLinkSection,
+  workSettingsLinkLabel,
+} from "./settingsLink.ts";

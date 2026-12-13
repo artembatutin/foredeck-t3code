@@ -22,6 +22,8 @@ import type { WorkItemRef, WorkStatus } from "@t3tools/contracts/fd/work-managem
 import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+import { WORK_SETTINGS_LINK_TEXT } from "../work-management/index.ts";
+
 /**
  * Pure Factory presentation rules shared by web and mobile, so both surfaces agree on what a
  * delivery's status means, when it needs its owner, which controls it offers and how its stage
@@ -381,7 +383,7 @@ export interface FactoryVerifyBlockCard {
   readonly line: string | null;
 }
 
-export const FACTORY_VERIFY_SETTINGS_TEXT = msg("Open verify settings");
+export const FACTORY_VERIFY_SETTINGS_TEXT = WORK_SETTINGS_LINK_TEXT["factory-verify"];
 
 /**
  * Whether Resume can change anything for a delivery blocked at verify, from the facts the server

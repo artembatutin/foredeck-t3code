@@ -1598,16 +1598,16 @@ export const factoryDeliveryInProgress = (
 
 /** The copy of an item's place in Factory's queue, shared by every client. */
 export const FACTORY_QUEUE_TEXT = {
-  queue: msg("Queue for Factory"),
+  queue: msg({ context: "verb, puts the item in Factory's queue" })`Queue`,
   queueNote: msg("Factory starts it when a delivery slot is free, highest priority first."),
-  queued: msg("Queued for Factory."),
+  queued: msg("Queued."),
   queuedOpenThread: msg("Queued. It starts once its open thread is settled."),
   queuing: msg("Queuing…"),
   remove: msg("Remove from queue"),
   removing: msg("Removing…"),
   blocked: msg("It starts after the items it is blocked by are done."),
   labelsUnsupported: msg("This source does not let Foredeck change labels."),
-  queuedOff: msg("Queued for Factory, but automatic start is off, so it does not start."),
+  queuedOff: msg("Queued, but automatic start is off, so it does not start."),
 };
 
 /**

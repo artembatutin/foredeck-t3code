@@ -65,7 +65,7 @@ from **Start**. While Factory is delivering the item, or the item is queued for 
 under one **Settled** line that says whether it was delivered or cancelled. A project's first delivery is set up there too: Start asks for a
 missing verify command or author model and saves it as it delivers. Where the project's Factory
 [starts items automatically](./factory.md#deliver-automatically), the item's Factory section
-offers **Queue for Factory** on a `todo` item and says what a queued item is waiting for.
+offers **Queue** on a `todo` item and says what a queued item is waiting for.
 All and Active list queued items under **Queued** in the order Factory will start them, the
 first marked **Next**; an item another item blocks comes last, after that item.
 
@@ -136,7 +136,7 @@ Factory by labelling it on the host.
 
 A project without sources starts with **Use .foredeck/work**, which adds a
 Markdown source on the `.foredeck/work` folder of its repository in one press;
-**New item** then writes the first task there. **Other sources** (on mobile,
+**New item** then writes the first task there. **Open Work sources settings** (on mobile,
 **Open project settings**) opens the project's settings at **Work sources**,
 where you add a GitHub repository, a Jira project, Sentry issues or another
 folder. Each source there also has **Close the item when its pull request
@@ -478,7 +478,7 @@ deleting the thread does not free the item. Any of these ends the hold:
 
 - changing the item's status yourself, or anyone setting it done or cancelled;
 - starting a thread on it, or **Deliver**, **Deliver again** and **Deliver now**;
-- **Queue again** in the Factory section of an item whose delivery was cancelled,
+- **Queue** in the Factory section of an item whose delivery was cancelled,
   which works like **Dismiss**;
 - **Dismiss**, offered once no open thread carries the result, which leaves the
   status alone and returns a `todo` item to **Ready**. A SonarQube item, which
