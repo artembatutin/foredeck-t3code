@@ -180,8 +180,8 @@ export const factoryItemPlanGate = (
 /**
  * What the item's Factory card tells Work of the item, or null until Factory can say: it holds
  * the item while a delivery is neither done nor cancelled, or while the item is queued. It offers
- * its own start where the card shows Deliver, Deliver again or Queue. `firstDeliver` says whether
- * the client's card offers Deliver for an item never delivered; without it the card offers Queue.
+ * its own start where the card shows Deliver again or Queue. `queueLeadsFirst` says whether the
+ * client's card leads with Queue for an item never delivered; otherwise Work's Start leads there.
  */
 export const factoryItemHold = (
   input: FactoryDeliverInput & {
@@ -189,7 +189,7 @@ export const factoryItemHold = (
       Partial<Pick<WorkItemSummary, "held">>;
     /** The project's settings; null or undefined until they load. */
     readonly settings: Pick<FactoryProjectSettings, "pipeline"> | null | undefined;
-    readonly firstDeliver: boolean;
+    readonly queueLeadsFirst: boolean;
   },
 ): WorkItemHold | null => {
   const deliveries = deliveriesWithStarted(input);
@@ -204,9 +204,7 @@ export const factoryItemHold = (
   const deliverable = factoryDeliverable(input);
   const offersStart =
     current === undefined
-      ? input.firstDeliver
-        ? input.item.status === "todo" && deliverable
-        : queue === "can_queue"
+      ? input.queueLeadsFirst && queue === "can_queue"
       : !inProgress && (queue === "can_queue" || (deliverable && current.status !== "done"));
   const launchedBy = factoryThreadDeliveries(deliveries, input.itemRef);
   return {

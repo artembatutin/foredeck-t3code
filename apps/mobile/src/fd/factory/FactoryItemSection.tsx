@@ -130,7 +130,7 @@ function FactoryItemHold({
       ...destination,
       item,
       settings: settings.data,
-      firstDeliver: false,
+      queueLeadsFirst: true,
     }),
   );
 }

@@ -331,6 +331,9 @@ const confirmCancel = () => {
   if (open === undefined) throw new Error("The confirmation is closed.");
   return press(buttons(open, "Cancel delivery")[0]);
 };
+const pipelineSettings = (start: "automatic" | "owner") => ({
+  pipeline: { start, codeReview: true, reviewers: [], planApproval: "owner", merge: "owner" },
+});
 const change = <A,>(atom: Atom.Writable<A>, value: A) => act(() => registry.set(atom, value));
 
 describe("Factory settings link", () => {
@@ -360,12 +363,12 @@ describe("Factory settings link", () => {
     expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
   });
 
-  it("opens the project's Factory settings from the header once Deliver was refused for setup", async () => {
-    await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
+  it("opens the project's Factory settings from the header once Deliver again was refused for setup", async () => {
     await mount("todo");
+    await withDelivery("cancelled");
     expect(buttons(root(), "Open Factory settings")).toEqual([]);
     host.startNeedsSetup = true;
-    await press(buttons(root(), "Deliver")[0]);
+    await press(buttons(root(), "Deliver again")[0]);
     const link = buttons(header() as ReactTestInstance, "Open Factory settings");
     expect(link).toHaveLength(1);
     await press(link[0]);
@@ -374,10 +377,10 @@ describe("Factory settings link", () => {
 
   it("is absent when the project is not known", async () => {
     host.projects = [{ id: ProjectId.make("p2"), environmentId }];
-    await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
     await mount("todo");
+    await withDelivery("cancelled");
     host.startNeedsSetup = true;
-    await press(buttons(root(), "Deliver")[0]);
+    await press(buttons(root(), "Deliver again")[0]);
     expect(buttons(root(), "Open Factory settings")).toEqual([]);
   });
 });
@@ -732,16 +735,23 @@ describe("while the deliveries load", () => {
   const factoryLink = { threadId: ThreadId.make("thread-author"), origin: "factory" };
 
   it("holds the section's place with a skeleton, then draws the section there", async () => {
-    await mount("todo", { links: [] });
+    host.settings = pipelineSettings("automatic");
+    await mount("todo", { links: [], labels: [] });
     await change(destination.get().deliveries, AsyncResult.initial(true));
     const [skeleton] = byTestId();
     expect(skeleton?.props["data-fd-state"]).toBe("section-loading");
-    expect(buttons(root(), "Deliver")).toEqual([]);
 
     await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
     const [section] = byTestId();
     expect(section?.type).toBe("section");
-    expect(buttons(section!, "Deliver")).toHaveLength(1);
+    expect(textOf(section!)).toContain("Queue block");
+  });
+
+  it("holds no place on a To do item with nothing to queue and no thread from Factory", async () => {
+    host.settings = pipelineSettings("owner");
+    await mount("todo", { links: [], labels: [] });
+    await pending();
+    expect(skeletons()).toEqual([]);
   });
 
   it("holds no place on an item that will show no section: not To do, no thread from Factory", async () => {
@@ -779,12 +789,72 @@ describe("first delivery", () => {
   const undelivered = () =>
     change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
 
-  it("offers Deliver on a To do item never delivered, which sends one start", async () => {
-    await mount("todo");
+  const automatic = pipelineSettings("automatic");
+  const sections = () =>
+    root().findAll(
+      (node) =>
+        node.type === "section" && node.props["data-testid"] === FACTORY_ITEM_SECTION_TEST_ID,
+    );
+  // The button mock passes `variant` through; a button without one, or `default`, is filled.
+  const filled = () =>
+    root().findAll(
+      (node) =>
+        node.type === "button" &&
+        (node.props.variant === undefined || node.props.variant === "default"),
+    );
+  const holdOf = async () => {
+    let answer: unknown;
+    let holder: ReactTestRenderer | undefined;
+    await act(() => {
+      holder = create(
+        <RegistryContext.Provider value={registry}>
+          <FactoryItemSection.Hold
+            environmentId={environmentId}
+            projectId={projectId}
+            item={{ ref: itemRef, status: "todo", labels: [] }}
+          >
+            {(hold) => {
+              answer = hold;
+              return null;
+            }}
+          </FactoryItemSection.Hold>
+        </RegistryContext.Provider>,
+      );
+    });
+    await act(() => holder?.unmount());
+    return answer as { readonly offersStart: boolean } | null;
+  };
+
+  it("offers no Deliver and no filled button on a To do item never delivered, leaving Work's Start to lead", async () => {
+    host.settings = automatic;
+    await mount("todo", { labels: [] });
     await undelivered();
-    expect(textOf(root())).toContain("Queue block");
-    await press(buttons(root(), "Deliver")[0]);
-    expect(destination.get().sent).toEqual([["start", { environmentId, input: { itemRef } }]]);
+    expect(sections()).toHaveLength(1);
+    expect(buttons(root(), "Deliver")).toEqual([]);
+    expect(filled()).toEqual([]);
+    expect((await holdOf())?.offersStart).toBe(false);
+  });
+
+  it("shows the queue block while automatic start is on", async () => {
+    host.settings = automatic;
+    await mount("todo", { labels: [] });
+    await undelivered();
+    expect(textOf(sections()[0]!)).toContain("Queue block");
+  });
+
+  it("renders no section while automatic start is off and the item carries no queue label", async () => {
+    host.settings = pipelineSettings("owner");
+    await mount("todo", { labels: [] });
+    await undelivered();
+    expect(sections()).toEqual([]);
+    expect(textOf(root())).not.toContain("Factory");
+  });
+
+  it("still says a queued item will not start while automatic start is off", async () => {
+    host.settings = pipelineSettings("owner");
+    await mount("todo", { labels: ["autopilot"] });
+    await undelivered();
+    expect(textOf(sections()[0]!)).toContain("Queue block");
   });
 
   it("offers no Deliver on an item that is not To do", async () => {
