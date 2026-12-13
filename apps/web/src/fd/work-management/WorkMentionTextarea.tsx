@@ -161,7 +161,8 @@ export function WorkMentionTextarea({
           role="listbox"
           aria-label={gt`Mention a person`}
           className={cn(
-            "max-h-56 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg",
+            // The Combobox popup's look, so this list reads as the same picker as the others.
+            "dropdown-glass max-h-56 overflow-y-auto rounded-lg p-1 text-foreground shadow-lg",
             above ? "absolute inset-x-0 bottom-full z-50 mb-1" : "mt-1",
           )}
         >
@@ -171,8 +172,8 @@ export function WorkMentionTextarea({
               role="option"
               aria-selected={index === highlighted}
               className={cn(
-                "flex cursor-default items-center gap-2 rounded-sm px-2 py-1 text-sm",
-                index === highlighted && "bg-accent text-accent-foreground",
+                "flex min-h-7 cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-sm",
+                index === highlighted && "bg-foreground/[0.09] text-accent-foreground",
               )}
               // Keeps the textarea focused, so its caret still marks the `@` being replaced.
               onMouseDown={(event) => event.preventDefault()}

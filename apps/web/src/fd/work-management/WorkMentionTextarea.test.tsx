@@ -250,6 +250,15 @@ it("opens the picker below the box, in the flow, where there is room for it", as
   expect(listbox().props.className).not.toContain("absolute");
 });
 
+it("draws the picker with the Combobox popup's look, not a border of its own", async () => {
+  const box = await render(true);
+  await box.type("@bo");
+  const className = String(listbox().props.className);
+  expect(className).toContain("dropdown-glass");
+  expect(className.split(" ")).not.toContain("border");
+  expect(className).not.toContain("bg-popover");
+});
+
 it("opens the picker above the box where there is less room below than its height", async () => {
   boxBottom = 700;
   const box = await render(true);

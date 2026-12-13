@@ -14,11 +14,11 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { Input } from "../../components/ui/input";
 import { useThreadShells } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { workCommandError } from "./shared";
 import { workCommands } from "./state";
+import { WorkSearchList } from "./WorkSearchPicker";
 
 /** Picks a thread of the item's project to link; the Work page has no current thread. */
 export function LinkThreadDialog({
@@ -73,32 +73,20 @@ export function LinkThreadDialog({
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-2">
-            <Input
-              aria-label={gt`Search threads`}
+            <WorkSearchList
+              rows={candidates.map((shell) => ({
+                key: shell.id,
+                label: shell.title,
+                disabled: pending,
+                threadId: shell.id,
+              }))}
+              query={query}
+              onQueryChange={setQuery}
+              onPick={(row) => void link(row.threadId)}
+              inputLabel={gt`Search threads`}
               placeholder={gt`Search threads`}
-              value={query}
-              autoFocus
-              onChange={(event) => setQuery(event.target.value)}
+              empty={gt`No matching threads.`}
             />
-            <ul className="max-h-72 space-y-0.5 overflow-y-auto">
-              {candidates.map((shell) => (
-                <li key={shell.id}>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    className="w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-64"
-                    onClick={() => void link(shell.id)}
-                  >
-                    {shell.title}
-                  </button>
-                </li>
-              ))}
-              {candidates.length === 0 ? (
-                <li className="px-2 py-1.5 text-muted-foreground text-sm">
-                  <T>No matching threads.</T>
-                </li>
-              ) : null}
-            </ul>
             {error ? <p className="text-destructive text-xs">{error}</p> : null}
           </div>
         </DialogPanel>

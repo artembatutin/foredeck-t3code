@@ -475,12 +475,14 @@ export function CreateWorkItemDialog({
             </div>
             {canAssign && source !== null ? (
               <div className="flex items-center gap-2">
-                <Label id={`${fieldId}-assignee`}>{gt`Assignee`}</Label>
+                <Label>{gt`Assignee`}</Label>
                 <WorkPersonPicker
                   environmentId={environmentId}
                   sourceId={source.sourceId}
                   searchable
-                  labelledBy={`${fieldId}-assignee`}
+                  chosen={
+                    assignee.kind === "person" ? { id: assignee.id, label: assignee.label } : null
+                  }
                   label={
                     assignee.kind === "me"
                       ? gt`Me`
@@ -496,11 +498,13 @@ export function CreateWorkItemDialog({
                     {
                       key: "me",
                       label: gt`Me`,
+                      chosen: assignee.kind === "me",
                       onSelect: () => setAssignee({ kind: "me" }),
                     },
                     {
                       key: "unassigned",
                       label: gt`Unassigned`,
+                      chosen: assignee.kind === "unassigned",
                       onSelect: () => setAssignee({ kind: "unassigned" }),
                     },
                   ]}
@@ -595,6 +599,9 @@ export function CreateWorkItemDialog({
                   sourceId={source.sourceId}
                   current={fixVersions}
                   onAdd={addVersion}
+                  onRemove={(name) =>
+                    setFixVersions((current) => current.filter((other) => other !== name))
+                  }
                   onCreate={(draft) => void createAndAddVersion(draft)}
                 />
               </div>
