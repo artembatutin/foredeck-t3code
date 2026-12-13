@@ -22,6 +22,18 @@ export const workReplyQuote = (comment: Pick<WorkComment, "body">, header: strin
   return [header, ...shown].map((line) => `> ${line}`).join("\n") + "\n\n";
 };
 
+const PREVIEW_CHARS = 80;
+
+/** A comment's first line of its own, past any quote it opens with, cut to about 80 characters. */
+export const workCommentPreview = (body: string): string => {
+  const lines = workCommentDisplayText(body)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const line = lines.find((each) => !each.startsWith(">")) ?? lines[0] ?? "";
+  return line.length > PREVIEW_CHARS ? `${line.slice(0, PREVIEW_CHARS).trimEnd()}…` : line;
+};
+
 /** Text compared across a tracker's round trip: Markdown escapes and line breaks may differ. */
 const comparable = (text: string): string =>
   text

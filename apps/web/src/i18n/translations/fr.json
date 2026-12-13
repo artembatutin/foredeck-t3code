@@ -23680,6 +23680,7 @@
     },
     ". Cette action est irréversible."
   ],
+  "bd8c053752b95ccc": "Suppression…",
   "56e8a277184dade8": "Supprimer le commentaire",
   "6182834e8e56266f": "Rechercher un responsable…",
   "8fd789dbe3c5fc20": "Rechercher une personne…",
@@ -24165,6 +24166,7 @@
     " ?"
   ],
   "920768a9bf1db71a": "Son temps revient à l’estimation restante dans Jira.",
+  "a02c50ca38335a9d": "Suppression…",
   "713f6763d092dfe5": "Supprimer le journal de travail",
   "03a411092bacbaf3": ["Tri : ", ["sort"]],
   "68f616beb44f7d1b": "Toutes les sources",
@@ -24234,6 +24236,8 @@
       "v": "v"
     }
   ],
+  "4bfa5fde31e7a13b": "Nom",
+  "3aab7b46c0e2ed84": "Date de publication",
   "d5ab66d923736091": "Ouvrir Travail",
   "14d64803e12bc236": "Nouvel élément de travail",
   "743335f793bb919c": "Lier l’élément de Travail au fil",

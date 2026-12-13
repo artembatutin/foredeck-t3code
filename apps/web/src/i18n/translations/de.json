@@ -23658,6 +23658,7 @@
     },
     " gelöscht. Das kann nicht rückgängig gemacht werden."
   ],
+  "bd8c053752b95ccc": "Wird gelöscht…",
   "56e8a277184dade8": "Kommentar löschen",
   "6182834e8e56266f": "Zugewiesene Person suchen…",
   "8fd789dbe3c5fc20": "Person suchen…",
@@ -24157,6 +24158,7 @@
     " löschen?"
   ],
   "920768a9bf1db71a": "Die Zeit geht in Jira zurück an die Restschätzung.",
+  "a02c50ca38335a9d": "Wird gelöscht…",
   "713f6763d092dfe5": "Arbeitsprotokoll löschen",
   "03a411092bacbaf3": ["Sortierung: ", ["sort"]],
   "68f616beb44f7d1b": "Alle Quellen",
@@ -24225,6 +24227,8 @@
     },
     " bearbeiten"
   ],
+  "4bfa5fde31e7a13b": "Name",
+  "3aab7b46c0e2ed84": "Veröffentlichungsdatum",
   "d5ab66d923736091": "„Arbeit“ öffnen",
   "14d64803e12bc236": "Neues Arbeitselement",
   "743335f793bb919c": "Arbeitselement mit Thread verknüpfen",

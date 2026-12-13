@@ -35,6 +35,7 @@ export {
 } from "./status.ts";
 export {
   workCommentActions,
+  workCommentPreview,
   workCommentsShown,
   workReplyDraft,
   workReplyQuote,

@@ -25214,6 +25214,7 @@
     },
     ". Tej operacji nie można cofnąć."
   ],
+  "bd8c053752b95ccc": "Usuwanie…",
   "56e8a277184dade8": "Usuń komentarz",
   "6182834e8e56266f": "Znajdź osobę przypisaną…",
   "8fd789dbe3c5fc20": "Znajdź osobę…",
@@ -25713,6 +25714,7 @@
     "?"
   ],
   "920768a9bf1db71a": "Jego czas wraca do pozostałego oszacowania w Jira.",
+  "a02c50ca38335a9d": "Usuwanie…",
   "713f6763d092dfe5": "Usuń wpis czasu pracy",
   "03a411092bacbaf3": ["Sortowanie: ", ["sort"]],
   "68f616beb44f7d1b": "Wszystkie źródła",
@@ -25782,6 +25784,8 @@
       "v": "v"
     }
   ],
+  "4bfa5fde31e7a13b": "Nazwa",
+  "3aab7b46c0e2ed84": "Data wydania",
   "d5ab66d923736091": "Otwórz Pracę",
   "14d64803e12bc236": "Nowy element pracy",
   "743335f793bb919c": "Powiąż element Pracy z wątkiem",

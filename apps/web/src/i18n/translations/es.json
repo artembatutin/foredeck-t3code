@@ -23574,6 +23574,7 @@
     },
     ". No se puede deshacer."
   ],
+  "bd8c053752b95ccc": "Eliminando…",
   "56e8a277184dade8": "Eliminar comentario",
   "6182834e8e56266f": "Buscar un responsable…",
   "8fd789dbe3c5fc20": "Buscar una persona…",
@@ -24072,6 +24073,7 @@
     "?"
   ],
   "920768a9bf1db71a": "Su tiempo vuelve a la estimación restante en Jira.",
+  "a02c50ca38335a9d": "Eliminando…",
   "713f6763d092dfe5": "Eliminar registro de trabajo",
   "03a411092bacbaf3": ["Orden: ", ["sort"]],
   "68f616beb44f7d1b": "Todos los orígenes",
@@ -24141,6 +24143,8 @@
       "v": "v"
     }
   ],
+  "4bfa5fde31e7a13b": "Nombre",
+  "3aab7b46c0e2ed84": "Fecha de publicación",
   "d5ab66d923736091": "Abrir Trabajo",
   "14d64803e12bc236": "Nuevo elemento de trabajo",
   "743335f793bb919c": "Vincular elemento de trabajo al hilo",

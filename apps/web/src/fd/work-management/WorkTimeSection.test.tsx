@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts";
@@ -30,7 +30,8 @@ vi.mock("../../components/ui/alert-dialog", () => {
   return {
     AlertDialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
       open ? <div role="alertdialog">{children}</div> : null,
-    AlertDialogClose: Pass,
+    AlertDialogClose: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+      cloneElement(render, {}, children),
     AlertDialogDescription: Pass,
     AlertDialogFooter: Pass,
     AlertDialogHeader: Pass,
@@ -392,6 +393,26 @@ it("says inside the delete dialog why a work log delete failed, and lets it be t
 
   await openDelete();
   expect(dialog().findAll((node) => node.props.role === "alert")).toHaveLength(0);
+});
+
+it("says a work log delete is running and lets neither button be pressed until it ends", async () => {
+  let finish!: (value: unknown) => void;
+  mocks.other.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await render(withMyLog);
+  await act(async () =>
+    view.root
+      .find((node) => node.type === "button" && node.props["aria-label"] === "Delete 1h work log")
+      .props.onClick(),
+  );
+  const dialog = () => view.root.find((node) => node.props.role === "alertdialog");
+  const named = (name: string) =>
+    dialog().find((node) => node.type === "button" && textOf(node) === name);
+  expect(named("Cancel").props.disabled).toBe(false);
+  await act(async () => named("Delete work log").props.onClick());
+  expect(named("Deleting…").props.disabled).toBe(true);
+  expect(named("Cancel").props.disabled).toBe(true);
+  await act(async () => finish({ _tag: "Success", value: undefined }));
+  expect(view.root.findAll((node) => node.props.role === "alertdialog")).toHaveLength(0);
 });
 
 it("keeps an untouched work log edit's Save disabled until the amount changes", async () => {

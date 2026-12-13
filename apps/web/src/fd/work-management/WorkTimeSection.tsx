@@ -624,7 +624,7 @@ export function WorkTimeSection({
       <AlertDialog
         open={deleting !== null}
         onOpenChange={(open) => {
-          if (!open) setDeleting(null);
+          if (!open && !pending) setDeleting(null);
         }}
       >
         <AlertDialogPopup>
@@ -644,7 +644,9 @@ export function WorkTimeSection({
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button size="sm" variant="outline" />}>
+            <AlertDialogClose
+              render={<Button size="sm" variant="outline" disabled={pending !== null} />}
+            >
               <T>Cancel</T>
             </AlertDialogClose>
             <Button
@@ -653,7 +655,11 @@ export function WorkTimeSection({
               disabled={pending !== null}
               onClick={() => void confirmDelete()}
             >
-              <T>Delete work log</T>
+              {pending !== null ? (
+                <T context="a work log delete is running">Deleting…</T>
+              ) : (
+                <T>Delete work log</T>
+              )}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

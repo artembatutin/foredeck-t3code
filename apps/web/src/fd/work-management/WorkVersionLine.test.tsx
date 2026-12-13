@@ -129,6 +129,14 @@ const confirm = (view: ReactTestRenderer, text: string) =>
       .find((node) => node.type === "button" && textOf(node) === text)
       .props.onClick(),
   );
+/** The input a visible label names, found through the label's `htmlFor`. */
+const field = (view: ReactTestRenderer, label: string) => {
+  const { htmlFor } = view.root.find(
+    (node) => node.type === "label" && textOf(node) === label,
+  ).props;
+  expect(htmlFor).toBeTruthy();
+  return view.root.find((node) => node.type === "input" && node.props.id === htmlFor);
+};
 const sent = () => world.updateVersion.mock.calls.map(([call]) => call.input as unknown);
 
 let views: Array<ReactTestRenderer> = [];
@@ -425,21 +433,24 @@ it("renames a version and changes its release date, following the new name", asy
   }));
   const view = await render();
   await press(view, "Edit");
+  await act(async () => field(view, "Name").props.onChange({ target: { value: " 1.4.1 " } }));
   await act(async () =>
-    view.root.findByProps({ "aria-label": "Version name" }).props.onChange({
-      target: { value: " 1.4.1 " },
-    }),
-  );
-  await act(async () =>
-    view.root.findByProps({ "aria-label": "Release date" }).props.onChange({
-      target: { value: "2027-01-15" },
-    }),
+    field(view, "Release date").props.onChange({ target: { value: "2027-01-15" } }),
   );
   await act(async () => view.root.findByType("form").props.onSubmit({ preventDefault() {} }));
   expect(sent()).toEqual([
     { sourceId, versionId: "201", name: "1.4.1", releaseDate: "2027-01-15" },
   ]);
   expect(onRenamed).toHaveBeenCalledWith("1.4.1");
+});
+
+it("labels the edit fields with visible text tied to their inputs", async () => {
+  world.versions = [version("201", "1.4", { releaseDate: "2027-01-10" })];
+  const view = await render();
+  await press(view, "Edit");
+  expect(field(view, "Name").props.value).toBe("1.4");
+  expect(field(view, "Release date").props).toMatchObject({ type: "date", value: "2027-01-10" });
+  expect(field(view, "Name").props.id).not.toBe(field(view, "Release date").props.id);
 });
 
 it("shows a connection without Work write access the line without its buttons", async () => {
@@ -583,7 +594,7 @@ it.each(["Unrelease", "Edit"] as const)(
     if (action === "Unrelease") await confirm(view, "Unrelease");
     else {
       await act(async () =>
-        view.root.findByProps({ "aria-label": "Version name" }).props.onChange({
+        field(view, "Name").props.onChange({
           target: { value: "1.3.1" },
         }),
       );
@@ -601,7 +612,7 @@ it("raises no toast for an edit", async () => {
   const view = await render();
   await press(view, "Edit");
   await act(async () =>
-    view.root.findByProps({ "aria-label": "Version name" }).props.onChange({
+    field(view, "Name").props.onChange({
       target: { value: "1.4.1" },
     }),
   );
@@ -735,7 +746,7 @@ it("follows a rename on one of several lines with the name it had", async () => 
   );
   const dialog = view.root.findByProps({ role: "dialog" });
   await act(async () =>
-    dialog.findByProps({ "aria-label": "Version name" }).props.onChange({
+    field(view, "Name").props.onChange({
       target: { value: "1.5.1" },
     }),
   );
