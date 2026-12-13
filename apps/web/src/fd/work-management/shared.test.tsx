@@ -10,6 +10,7 @@ import {
   WorkPriorityMark,
   WorkStatusBadge,
   WorkStatusMark,
+  workItemSignalTone,
 } from "./shared";
 
 // The badge names a tracker status by its own name, so no catalog is read.
@@ -127,5 +128,13 @@ describe("the priority marks", () => {
       "low",
       "lowest",
     ]);
+  });
+});
+
+describe("a row's signal tone", () => {
+  it("is active while working, neutral for a cancelled delivery and asks for attention otherwise", () => {
+    expect(workItemSignalTone("working", {})).toBe("active");
+    expect(workItemSignalTone("stopped", { held: { ended: "delivery" } as never })).toBe("neutral");
+    expect(workItemSignalTone("stopped", {})).toBe("attention");
   });
 });

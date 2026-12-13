@@ -22557,9 +22557,7 @@
   "b1a53ebd421cb75e": "Atribuições",
   "487c2f76789f0fc7": ["Abrir trabalho: ", ["title"]],
   "ad81fda97a9457cd": ["Gerenciar trabalho: ", ["title"]],
-  "1ff5ef2916ad2008": ["Cancelar a entrega de ", ["title"], "?"],
   "d57c057648d5481b": ["Cancelar ", ["title"], "?"],
-  "7dfddc44ebc6addf": "Verificando o que o cancelamento encerra…",
   "cf543f93f1e70b53": "Revisar",
   "e5a5d324c6449fa3": [
     "Fila P",
@@ -22574,7 +22572,6 @@
   "ecb840de2fc249ba": "Pull request",
   "185997e28760f6d2": "Conversa do worker indisponível.",
   "be3a82583ff1cbfb": "Manter",
-  "3060426f9f2a2610": "Cancelar entrega",
   "6f6d1f6089dbb4bf": "Cancelar atribuição",
   "1b7494da22e37c28": "Status indisponível",
   "1a6d9a8948094775": "Reconecte-se para atualizar o status do trabalho. As atribuições salvas não mudaram.",
@@ -22748,19 +22745,12 @@
   "91a6590cc81a1912": "Executar em outro modelo",
   "30e5685f395a35b8": "Abrir pull request",
   "196fdbad371c6631": "Abrir item",
-  "ebcec93a4d919b01": [
-    "Cancelar a entrega de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
   "1b7c524fccf06537": "Precisa de você",
   "622a159ad0eabdcb": "Em execução",
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Carregando Factory…",
   "babcd4b974e6ebd8": "Abrir pull request",
+  "ec7ea4b11b2d8383": "Mais ações da entrega",
   "309b41cb75948fe6": "Entregando…",
   "aa9bd35439d94b81": "Do que esta entrega precisa a seguir",
   "80bf071a846679dd": "Contagens da entrega",
@@ -23180,6 +23170,16 @@
   "6817c805eeb5398e": "Abrir Factory",
   "8a590279df9fe1ee": "Parar a entrega após esta etapa",
   "f1043493ec1eab15": "Entregar item de Trabalho",
+  "7dfddc44ebc6addf": "Verificando o que o cancelamento encerra…",
+  "ebcec93a4d919b01": [
+    "Cancelar a entrega de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "3060426f9f2a2610": "Cancelar entrega",
   "7c277a8e814ddfc6": "Snapshots da conversa · selecione um repositório para ler o diff",
   "86f77ff50bf1662e": [
     "Snapshots do turno ",

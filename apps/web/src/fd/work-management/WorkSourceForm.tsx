@@ -565,7 +565,7 @@ export function NewSourceForm({
       </div>
       {error ? <SourceNotice message={{ text: error, ok: false }} /> : null}
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => onDone()}>
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => onDone()}>
           <T>Cancel</T>
         </Button>
         <Button size="sm" disabled={pending || config === null} onClick={() => void submit()}>

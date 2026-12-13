@@ -420,7 +420,7 @@ export function WorkRelationshipEditor({
         <Button size="xs" disabled={conflict} onClick={() => void save()}>
           <T context="verb">Save</T>
         </Button>
-        <Button size="xs" variant="ghost" onClick={close}>
+        <Button size="xs" variant="outline" onClick={close}>
           <T>Cancel</T>
         </Button>
       </div>

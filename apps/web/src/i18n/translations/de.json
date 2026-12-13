@@ -22627,9 +22627,7 @@
   "b1a53ebd421cb75e": "Zuweisungen",
   "487c2f76789f0fc7": ["Arbeit öffnen: ", ["title"]],
   "ad81fda97a9457cd": ["Arbeit verwalten: ", ["title"]],
-  "1ff5ef2916ad2008": ["Lieferung von ", ["title"], " abbrechen?"],
   "d57c057648d5481b": [["title"], " abbrechen?"],
-  "7dfddc44ebc6addf": "Wird geprüft, was der Abbruch beendet…",
   "cf543f93f1e70b53": "Prüfen",
   "e5a5d324c6449fa3": [
     "Warteschlange P",
@@ -22644,7 +22642,6 @@
   "ecb840de2fc249ba": "Pull Request",
   "185997e28760f6d2": "Gespräch des Workers nicht verfügbar.",
   "be3a82583ff1cbfb": "Behalten",
-  "3060426f9f2a2610": "Lieferung abbrechen",
   "6f6d1f6089dbb4bf": "Zuweisung abbrechen",
   "1b7494da22e37c28": "Status nicht verfügbar",
   "1a6d9a8948094775": "Verbinde dich erneut, um den Arbeitsstatus zu aktualisieren. Gespeicherte Zuweisungen sind unverändert.",
@@ -22821,19 +22818,12 @@
   "91a6590cc81a1912": "Auf anderem Modell ausführen",
   "30e5685f395a35b8": "Pull Request öffnen",
   "196fdbad371c6631": "Element öffnen",
-  "ebcec93a4d919b01": [
-    "Lieferung von ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " abbrechen?"
-  ],
   "1b7c524fccf06537": "Braucht dich",
   "622a159ad0eabdcb": "Läuft",
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Factory wird geladen…",
   "babcd4b974e6ebd8": "Pull Request öffnen",
+  "ec7ea4b11b2d8383": "Weitere Aktionen der Lieferung",
   "309b41cb75948fe6": "Wird geliefert…",
   "aa9bd35439d94b81": "Was diese Lieferung als Nächstes braucht",
   "80bf071a846679dd": "Zähler der Lieferung",
@@ -23253,6 +23243,16 @@
   "6817c805eeb5398e": "Factory öffnen",
   "8a590279df9fe1ee": "Lieferung nach dieser Phase stoppen",
   "f1043493ec1eab15": "Arbeitselement liefern",
+  "7dfddc44ebc6addf": "Wird geprüft, was der Abbruch beendet…",
+  "ebcec93a4d919b01": [
+    "Lieferung von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " abbrechen?"
+  ],
+  "3060426f9f2a2610": "Lieferung abbrechen",
   "7c277a8e814ddfc6": "Gesprächs-Snapshots · wähle ein Repository, um seinen Diff zu lesen",
   "86f77ff50bf1662e": [
     "Snapshots von Runde ",

@@ -17,7 +17,7 @@ import type {
   WorkItemDetail as WorkItemDetailValue,
   WorkPerson,
 } from "@t3tools/contracts/fd/work-management";
-import { ExternalLinkIcon, Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -34,7 +34,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { isMacPlatform, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdFold, FdRelativeTime } from "../list-rows";
+import { FdExternalLinkIcon, FdFold, FdRelativeTime } from "../list-rows";
 import { EMPTY_DRAFT, useWorkCommentDraft } from "./commentDraft";
 import { SOURCE_KIND_LABELS } from "./shared";
 import { useWorkWritable, workCommands } from "./state";
@@ -365,7 +365,7 @@ export function WorkCommentsSection({
               variant="ghost"
               render={<a href={item.url} target="_blank" rel="noreferrer" />}
             >
-              <ExternalLinkIcon />
+              <FdExternalLinkIcon />
               <T>
                 Edit in <Var>{sourceName}</Var>
               </T>
@@ -374,7 +374,7 @@ export function WorkCommentsSection({
           {actions.delete ? (
             <Button
               size="icon-xs"
-              variant="ghost"
+              variant="ghost-destructive"
               aria-label={gt`Delete comment`}
               onClick={() => {
                 setDeleteError(null);
@@ -411,7 +411,7 @@ export function WorkCommentsSection({
               >
                 <T context="verb, saves the comment">Save</T>
               </Button>
-              <Button size="xs" variant="ghost" onClick={() => setEditing(null)}>
+              <Button size="xs" variant="outline" onClick={() => setEditing(null)}>
                 <T>Cancel</T>
               </Button>
             </div>
@@ -561,10 +561,15 @@ export function WorkCommentsSection({
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose render={<Button size="sm" variant="outline" />}>
               <T>Cancel</T>
             </AlertDialogClose>
-            <Button variant="destructive" disabled={pending} onClick={() => void confirmDelete()}>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={pending}
+              onClick={() => void confirmDelete()}
+            >
               <T>Delete comment</T>
             </Button>
           </AlertDialogFooter>

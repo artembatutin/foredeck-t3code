@@ -433,7 +433,7 @@ function ReplaceTokenForm({
       </div>
       {error ? <SourceNotice message={{ text: error, ok: false }} /> : null}
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => onDone(null)}>
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => onDone(null)}>
           <T>Cancel</T>
         </Button>
         <Button

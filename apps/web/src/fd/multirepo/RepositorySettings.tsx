@@ -153,7 +153,7 @@ export function RepositorySettings({
             {saving ? gt`Saving…` : gt`Save repositories`}
           </Button>
           {draft !== null ? (
-            <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
+            <Button size="sm" variant="outline" disabled={saving} onClick={() => setDraft(null)}>
               <T>Cancel</T>
             </Button>
           ) : null}

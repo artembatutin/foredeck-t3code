@@ -46,6 +46,7 @@ import { Input } from "../../components/ui/input";
 import { Radio, RadioGroup } from "../../components/ui/radio-group";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { FdCard } from "../list-rows";
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 import { useHeldVersionCounts } from "./versionCounts";
@@ -196,7 +197,7 @@ export function WorkVersionLine({
       role="group"
       aria-label={gt`Fix version ${{ version: version.name }}`}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm">
+      <FdCard className="flex flex-wrap items-center gap-x-3 gap-y-1 space-y-0 text-sm">
         <span className="font-medium">{version.name}</span>
         <span className="text-muted-foreground tabular-nums">
           {version.released
@@ -215,12 +216,12 @@ export function WorkVersionLine({
         <div className="min-w-0 flex-1" />
         {writable ? (
           <>
-            <Button size="sm" variant="ghost" onClick={() => openDialog("edit")}>
+            <Button size="xs" variant="ghost" onClick={() => openDialog("edit")}>
               <T context="verb, edits a fix version">Edit</T>
             </Button>
             {version.released ? (
               <Button
-                size="sm"
+                size="xs"
                 variant="outline"
                 onClick={() => {
                   setClearDate(datedOnRelease.has(sessionKey));
@@ -230,13 +231,13 @@ export function WorkVersionLine({
                 <T>Unrelease</T>
               </Button>
             ) : (
-              <Button size="sm" variant="outline" onClick={() => openDialog("release")}>
+              <Button size="xs" variant="outline" onClick={() => openDialog("release")}>
                 <T context="verb, releases a fix version">Release</T>
               </Button>
             )}
           </>
         ) : null}
-      </div>
+      </FdCard>
       {error ? <p className="text-destructive text-xs">{error}</p> : null}
       {dialog === "release" ? (
         <ReleaseDialog
@@ -279,10 +280,11 @@ export function WorkVersionLine({
           )}
           <WorkDialogError error={dialogError} className="mx-6 my-2 text-destructive text-xs" />
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
+            <AlertDialogClose render={<Button size="sm" variant="outline" disabled={pending} />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button
+              size="sm"
               disabled={pending}
               onClick={() =>
                 void run({
@@ -423,10 +425,11 @@ function ReleaseDialog({
           <WorkDialogError error={error} />
         </div>
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
+          <AlertDialogClose render={<Button size="sm" variant="outline" disabled={pending} />}>
             <T>Cancel</T>
           </AlertDialogClose>
           <Button
+            size="sm"
             disabled={pending || open === null || date === "" || (asks && move && target === null)}
             onClick={() => onRelease(date, moveOpenTo)}
           >
@@ -504,10 +507,11 @@ function EditDialog({
             </div>
           </DialogPanel>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
+            <DialogClose render={<Button size="sm" variant="outline" />}>
               <T>Cancel</T>
             </DialogClose>
             <Button
+              size="sm"
               type="submit"
               disabled={pending || trimmed === "" || Object.keys(patch).length === 0}
             >

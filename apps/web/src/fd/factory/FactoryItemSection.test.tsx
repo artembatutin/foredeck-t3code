@@ -190,6 +190,19 @@ vi.mock("./FactoryQueueBlock", () => ({
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
+// The card's … menu, flat: its items are buttons inside it, its trigger only names the menu.
+vi.mock("../../components/ui/menu", () => ({
+  Menu: ({ children }: { children: ReactNode }) => <div data-menu>{children}</div>,
+  MenuPopup: ({ children }: { children: ReactNode }) => <>{children}</>,
+  MenuTrigger: ({ render }: { render: ReactElement<{ "aria-label"?: string }> }) => (
+    <span data-menu-trigger={render.props["aria-label"]} />
+  ),
+  MenuItem: ({ children, ...props }: { children: ReactNode }) => (
+    <button data-menu-item {...props}>
+      {children}
+    </button>
+  ),
+}));
 vi.mock("../../components/ui/spinner", () => ({ Spinner: () => <svg /> }));
 vi.mock("../../components/ui/badge", () => ({
   Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
@@ -214,6 +227,7 @@ vi.mock("../../components/ui/alert-dialog", () => {
   };
 });
 
+import { CancelDeliveryDialog } from "../list-rows";
 import { FACTORY_ITEM_SECTION_TEST_ID, FactoryItemSection } from "./FactoryItemSection";
 
 const environmentId = EnvironmentId.make("env-1");
@@ -418,6 +432,19 @@ describe("Factory settings link", () => {
 });
 
 describe("cancel confirmation", () => {
+  it("is the shared cancel-delivery dialog, opened from the card's … menu", async () => {
+    await mount();
+    const cancel = buttons(root(), "Cancel delivery")[0]!;
+    expect(cancel.props["data-menu-item"]).toBe(true);
+    expect(
+      root().findAll((node) => node.props["data-menu-trigger"] === "More delivery actions"),
+    ).toHaveLength(1);
+    await openCancel();
+    const shared = root().findAllByType(CancelDeliveryDialog);
+    expect(shared).toHaveLength(1);
+    expect(shared[0]!.props).toMatchObject({ open: true, subject: "FD-12", family: "single" });
+  });
+
   it("cancels the delivery it was opened for", async () => {
     await mount();
     await openCancel();
@@ -1100,7 +1127,7 @@ describe("blocked delivery", () => {
     blockedAtVerify({ blockReason: "verify_failed", needsYou: "Fix the check." });
     await mount();
     const card = root().findAll(
-      (node) => node.props["aria-label"] === "What this delivery needs next",
+      (node) => node.type === "div" && node.props["aria-label"] === "What this delivery needs next",
     )[0]!;
     const settings = buttons(card, "Open verify settings");
     expect(settings).toHaveLength(1);
@@ -1219,6 +1246,29 @@ describe("blocked delivery", () => {
       expect(buttons(root(), "Open Factory settings")).toEqual([]);
     },
   );
+
+  it("holds at most one filled button, outlining Open pull request beside a filled Resume", async () => {
+    blockedAtVerify({
+      blockReason: "run_ended",
+      stage: { name: "author", kind: "agent" },
+      pullRequest: { number: 42, url: "https://github.com/acme/app/pull/42" },
+    });
+    await mount();
+    const card = root().findAll(
+      (node) => node.type === "div" && node.props["aria-label"] === "What this delivery needs next",
+    )[0]!;
+    const filled = card.findAll(
+      (node) =>
+        node.type === "button" &&
+        node.props.size !== undefined &&
+        (node.props.variant ?? "default") === "default",
+    );
+    expect(filled.map(textOf)).toEqual(["Resume"]);
+    const openPullRequest = card.find(
+      (node) => node.type === "button" && node.props["aria-label"] === "Open pull request",
+    );
+    expect(openPullRequest.props.variant).toBe("outline");
+  });
 
   it("keeps Resume filled beside Cancel when its run ended", async () => {
     blockedAtVerify({ blockReason: "run_ended", stage: { name: "author", kind: "agent" } });

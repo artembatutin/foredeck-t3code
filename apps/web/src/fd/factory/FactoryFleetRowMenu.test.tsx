@@ -56,7 +56,8 @@ vi.mock("./FactoryMergePullRequest", () => ({
   useFactoryMerge: () => ({ offered: false, merging: false, confirm: () => {}, dialog: null }),
   FactoryMergeButton: () => null,
 }));
-vi.mock("../list-rows", () => ({
+vi.mock("../list-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../list-rows")>()),
   FdListRow: ({ aside }: { aside?: { move?: ReactNode; menu?: ReactNode } }) => (
     <div>
       {aside?.move}
@@ -106,6 +107,7 @@ vi.mock("../../components/ui/alert-dialog", () => {
   };
 });
 
+import { CancelDeliveryDialog } from "../list-rows";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
 
 const environmentId = EnvironmentId.make("env-1");
@@ -213,6 +215,9 @@ describe("a Needs you row's menu", () => {
     expect(host.sent).toEqual([]);
     expect(textOf(dialog()!)).toContain("Cancel the delivery of FD-12?");
     expect(textOf(dialog()!)).toContain("It stops now and the item leaves the queue.");
+    const shared = root().findAllByType(CancelDeliveryDialog);
+    expect(shared).toHaveLength(1);
+    expect(shared[0]!.props).toMatchObject({ open: true, subject: "FD-12", family: "single" });
     const confirm = dialog()!
       .findAllByType("button")
       .find((node) => textOf(node) === "Cancel delivery");

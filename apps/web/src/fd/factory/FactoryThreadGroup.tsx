@@ -7,7 +7,8 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { ChevronRightIcon, CircleDotIcon, HammerIcon, ScanSearchIcon } from "lucide-react";
+import { CircleDotIcon, HammerIcon, ScanSearchIcon } from "lucide-react";
+import { FdDisclosureChevron } from "../list-rows";
 import type { ReactNode, SyntheticEvent } from "react";
 
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
@@ -52,7 +53,7 @@ function Toggle({ group }: { readonly group: FactoryThreadGroup }) {
       onDoubleClick={keepFromRow}
       className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-sm px-1 text-secondary-label text-xs hover:bg-sidebar-foreground/8 hover:text-foreground aria-disabled:cursor-default"
     >
-      <ChevronRightIcon aria-hidden className={cn("size-3 shrink-0", open && "rotate-90")} />
+      <FdDisclosureChevron open={open} />
       {group.threads.length}
     </button>
   );

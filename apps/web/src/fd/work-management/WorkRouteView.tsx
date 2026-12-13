@@ -13,7 +13,6 @@ import {
   shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
   workAssigneeSuggestions,
-  workItemSignalCancelled,
   workItemSignalLabel,
   WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_LAYOUTS,
@@ -105,7 +104,6 @@ import {
 } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
   Empty,
@@ -129,11 +127,17 @@ import { cn } from "../../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdListRow } from "../list-rows";
+import { FdListRow, FdToneBadge } from "../list-rows";
 import { FdListGhost } from "../states";
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 import { workCreatedCard, workFiltersHide } from "./createdWorkItem";
-import { WorkRepairNotice, WorkSourceGlyph, WorkStatusBadge, workCommandError } from "./shared";
+import {
+  WorkRepairNotice,
+  WorkSourceGlyph,
+  WorkStatusBadge,
+  workCommandError,
+  workItemSignalTone,
+} from "./shared";
 import {
   useReadableWorkEnvironments,
   useWorkSupport,
@@ -1816,17 +1820,9 @@ function WorkItemSignalMark({
   const messages = useMessages();
   const threadBadge =
     signal === null ? null : (
-      <Badge
-        variant={
-          signal === "working"
-            ? "info"
-            : workItemSignalCancelled(signal, item)
-              ? "outline"
-              : "warning"
-        }
-      >
+      <FdToneBadge tone={workItemSignalTone(signal, item)}>
         {messages(workItemSignalLabel(signal, item))}
-      </Badge>
+      </FdToneBadge>
     );
   return RowSignal ? (
     <RowSignal

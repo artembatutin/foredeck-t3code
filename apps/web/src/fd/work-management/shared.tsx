@@ -4,6 +4,8 @@ import {
   type WorkShownPriority,
   type WorkShownStatus,
   type WorkStatusMark as WorkStatusMarkKind,
+  type WorkItemSignal,
+  workItemSignalCancelled,
   workPriorityMark,
   workStatusMark,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -37,8 +39,16 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../componen
 import type { ComponentType, CSSProperties, SVGProps } from "react";
 import { m } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
+import type { FdTone } from "../list-rows";
 
 export const STATUS_LABELS = WORK_STATUS_LABELS;
+
+/** A row's signal tone: running is active, a cancelled delivery asks nothing, any other stop does. */
+export const workItemSignalTone = (
+  signal: WorkItemSignal,
+  item: Parameters<typeof workItemSignalCancelled>[1],
+): FdTone =>
+  signal === "working" ? "active" : workItemSignalCancelled(signal, item) ? "neutral" : "attention";
 
 type MarkIcon = ComponentType<SVGProps<SVGSVGElement>>;
 

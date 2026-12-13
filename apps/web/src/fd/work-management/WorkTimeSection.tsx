@@ -36,7 +36,7 @@ import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
 import { cn, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdRelativeTime } from "../list-rows";
+import { FdCard, FdRelativeTime } from "../list-rows";
 import { consumeEditEscape, useEditOpener } from "./editEscape";
 import { useWorkWritable, workCommands } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
@@ -445,15 +445,14 @@ export function WorkTimeSection({
                 <T context="verb, removes the estimate">Clear</T>
               </Button>
             )}
-            <Button size="xs" variant="ghost" onClick={() => setEstimateDraft(null)}>
+            <Button size="xs" variant="outline" onClick={() => setEstimateDraft(null)}>
               <T>Cancel</T>
             </Button>
           </div>
         </div>
       )}
       {logging ? (
-        <div
-          className="space-y-2 rounded-md border p-2"
+        <FdCard
           onKeyDown={(event) => {
             // The typed amount, day and note stay for the next Log time.
             if (!consumeEditEscape(event)) return;
@@ -489,7 +488,7 @@ export function WorkTimeSection({
           <div className="flex justify-end gap-2">
             <Button
               size="xs"
-              variant="ghost"
+              variant="outline"
               onClick={() => {
                 setLogging(false);
                 setError(null);
@@ -505,7 +504,7 @@ export function WorkTimeSection({
               <T context="verb, records the time">Log</T>
             </Button>
           </div>
-        </div>
+        </FdCard>
       ) : null}
       {error === null ? null : (
         <p role="alert" className="text-destructive text-xs">
@@ -516,9 +515,9 @@ export function WorkTimeSection({
         <ul className="space-y-1.5" aria-label={gt`Work logs`}>
           {time.logs.map((log) =>
             editing?.log.id === log.id ? (
-              <li
+              <FdCard
+                as="li"
                 key={log.id}
-                className="space-y-2 rounded-md border p-2"
                 onKeyDown={(event) => {
                   if (event.key !== "Escape") return;
                   event.preventDefault();
@@ -556,7 +555,7 @@ export function WorkTimeSection({
                   onChange={(event) => setEditing({ ...editing, note: event.target.value })}
                 />
                 <div className="flex justify-end gap-2">
-                  <Button size="xs" variant="ghost" onClick={closeEdit}>
+                  <Button size="xs" variant="outline" onClick={closeEdit}>
                     <T>Cancel</T>
                   </Button>
                   <Button
@@ -571,7 +570,7 @@ export function WorkTimeSection({
                     <T context="verb, saves the work log">Save</T>
                   </Button>
                 </div>
-              </li>
+              </FdCard>
             ) : (
               <li key={log.id} className="group flex items-start gap-2 text-sm">
                 <div className="min-w-0 flex-1">
@@ -601,7 +600,7 @@ export function WorkTimeSection({
                     </Button>
                     <Button
                       size="icon-xs"
-                      variant="ghost"
+                      variant="ghost-destructive"
                       aria-label={gt`Delete ${{ duration: workDurationLabel(log.seconds) }} work log`}
                       onClick={() => {
                         setDeleteError(null);
@@ -645,10 +644,11 @@ export function WorkTimeSection({
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose render={<Button size="sm" variant="outline" />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button
+              size="sm"
               variant="destructive"
               disabled={pending !== null}
               onClick={() => void confirmDelete()}

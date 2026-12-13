@@ -96,8 +96,8 @@ describe("WorkItemPanel", () => {
                       Open Factory settings
                     </Button>
                     <div className="flex-1" />
-                    <Button size="xs" variant="ghost">
-                      Cancel delivery
+                    <Button size="icon-xs" variant="ghost" aria-label="More delivery actions">
+                      …
                     </Button>
                   </div>
                 </div>

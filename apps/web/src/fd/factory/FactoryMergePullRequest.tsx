@@ -191,10 +191,11 @@ export function useFactoryMerge(input: {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" />}>
+          <AlertDialogClose render={<Button size="sm" variant="outline" />}>
             <T>Cancel</T>
           </AlertDialogClose>
           <Button
+            size="sm"
             disabled={merging || marking}
             onClick={() =>
               void (markDone === undefined
