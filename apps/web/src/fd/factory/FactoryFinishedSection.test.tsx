@@ -12,7 +12,8 @@ vi.mock("gt-react", async (importOriginal) => ({
   T: ({ children }: { children?: unknown }) => children ?? null,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
-vi.mock("../list-rows", () => ({
+vi.mock("../list-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../list-rows")>()),
   FdListRow: ({ title }: { title: ReactNode }) => <div data-row="">{title}</div>,
 }));
 vi.mock("./FactoryStatusBadge", () => ({ FactoryStatusBadge: () => null }));
@@ -69,40 +70,58 @@ const render = (finished: FactoryFinished) => {
   return renderer!;
 };
 
+/** What a reader sees: a folded subtree, hidden but kept in the document, is left out. */
 const textOf = (node: ReactTestInstance): string =>
-  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+  node.props.hidden === true
+    ? ""
+    : node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+
+const shown = (node: ReactTestInstance): boolean =>
+  node.parent === null ? true : node.parent.props.hidden !== true && shown(node.parent);
 
 const rows = (tree: ReactTestRenderer) =>
-  tree.root.findAll((node) => node.props["data-row"] !== undefined && node.type === "div");
+  tree.root.findAll(
+    (node) => node.props["data-row"] !== undefined && node.type === "div" && shown(node),
+  );
 
-/** The section's text outside its heading and its rows. */
+const fold = (tree: ReactTestRenderer) =>
+  tree.root.findAll((node) => node.type === "button" && node.props["aria-expanded"] !== undefined);
+
+/** The section's text outside its heading, its rows and its fold's summary. */
 const besideHeading = (tree: ReactTestRenderer) => {
   const all = textOf(tree.root);
   const heading = textOf(tree.root.findByType("h2"));
-  return rows(tree).reduce((text, row) => text.replace(textOf(row), ""), all.replace(heading, ""));
+  const summaries = fold(tree).map(textOf);
+  return [...rows(tree).map(textOf), ...summaries].reduce(
+    (text, part) => text.replace(part, ""),
+    all.replace(heading, ""),
+  );
 };
 
 describe("FinishedRecently", () => {
-  it("says what finished on one heading line, the fold closed, with no note before it opens", () => {
+  it("says what finished on one heading line, what merged folded, with no note before it opens", () => {
     const tree = render(truncated);
     expect(tree.root.findAllByType("h2").map(textOf)).toEqual([
-      "Finished in the last 24 hours· 60 merged · 1 cancelled· newest PR #9, 8m ago",
+      "Finished in the last 24 hours · 60 merged · 1 cancelled · newest PR #9, 8m ago",
     ]);
-    // Only what did not merge is listed, and nothing else is said beside the heading.
+    // Only what did not merge is shown, and nothing else is said beside the heading.
     expect(rows(tree).map(textOf)).toEqual(["gone"]);
+    expect(fold(tree).map((button) => button.props["aria-expanded"])).toEqual([false]);
     expect(besideHeading(tree)).toBe("");
+    expect(tree.root.findAll((node) => node.type === "details")).toEqual([]);
   });
 
   it("lists what merged and ends the opened list with the note that it is cut", () => {
     const tree = render(truncated);
-    const fold = tree.root.findByType("button");
-    expect(fold.props["aria-expanded"]).toBe(false);
-    act(() => fold.props.onClick());
-    expect(fold.props["aria-expanded"]).toBe(true);
+    const [merged] = fold(tree);
+    expect(textOf(merged!)).toBe("What merged");
+    act(() => merged!.props.onClick());
+    expect(merged!.props["aria-expanded"]).toBe(true);
     expect(rows(tree).map(textOf)).toEqual(["gone", "merged-1", "merged-2"]);
-    const section = tree.root.findByType("section");
-    const last = section.children.at(-1) as ReactTestInstance;
-    expect(textOf(last)).toBe("Showing the newest 3 of 61.");
+    expect(besideHeading(tree)).toBe("Showing the newest 3 of 61.");
+    expect(textOf(tree.root.findByType("section")).endsWith("Showing the newest 3 of 61.")).toBe(
+      true,
+    );
   });
 
   it("leaves the note out of an opened list the server did not cut", () => {
@@ -112,7 +131,7 @@ describe("FinishedRecently", () => {
         nowMs,
       ),
     );
-    act(() => tree.root.findByType("button").props.onClick());
+    act(() => fold(tree)[0]!.props.onClick());
     expect(rows(tree).map(textOf)).toEqual(["merged-1"]);
     expect(besideHeading(tree)).toBe("");
   });
@@ -126,7 +145,7 @@ describe("FinishedRecently", () => {
     );
     expect(tree.root.findAllByType("button")).toEqual([]);
     expect(tree.root.findAllByType("h2").map(textOf)).toEqual([
-      "Finished in the last 24 hours· 1 cancelled",
+      "Finished in the last 24 hours · 1 cancelled",
     ]);
   });
 });

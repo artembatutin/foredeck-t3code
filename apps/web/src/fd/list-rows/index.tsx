@@ -174,3 +174,5 @@ export function FdRelativeTime({ at, className }: { at: string; className?: stri
     </Tooltip>
   );
 }
+
+export { FdFold, FdListSection } from "./section";

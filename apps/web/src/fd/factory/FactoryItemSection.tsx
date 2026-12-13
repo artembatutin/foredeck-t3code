@@ -34,7 +34,7 @@ import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/f
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
-import { ArrowUpRightIcon, ChevronRightIcon, FactoryIcon } from "lucide-react";
+import { ArrowUpRightIcon, FactoryIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import {
@@ -53,7 +53,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/toolt
 import { useDiffPanelStore } from "../../diffPanelStore";
 import { cn } from "../../lib/utils";
 import { PendingActionsList } from "../approvals";
-import { FdRelativeTime } from "../list-rows";
+import { FdFold, FdRelativeTime } from "../list-rows";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -650,23 +650,15 @@ function ItemSection({
       {deliveriesQuery.error !== null ? (
         <FdInlineError>{deliveriesQuery.error}</FdInlineError>
       ) : null}
-      {/* Native, so the folded record stays in the document; a toggle is the person's only when
-          it differs from what was rendered. */}
-      <details
+      <FdFold
         key={delivery.deliveryId}
-        className="group/details text-xs"
+        className="text-xs"
+        summary={<T context="heading of a delivery's folded record">Details</T>}
         open={detailsOpen}
-        onToggle={(event) => {
-          const { open } = event.currentTarget;
-          if (open !== detailsOpen) {
-            setDetailsFold({ deliveryId: delivery.deliveryId, open, byPerson: true });
-          }
-        }}
+        onOpenChange={(open) =>
+          setDetailsFold({ deliveryId: delivery.deliveryId, open, byPerson: true })
+        }
       >
-        <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-          <ChevronRightIcon className="size-3.5 shrink-0 group-open/details:rotate-90" />
-          <T context="heading of a delivery's folded record">Details</T>
-        </summary>
         <div className="space-y-2 pt-2">
           {delivery.detailsNotes.map((note) => (
             <p key={note} className="text-muted-foreground">
@@ -793,7 +785,7 @@ function ItemSection({
           ) : null}
           <DeliveryRoles environmentId={environmentId} deliveryId={delivery.deliveryId} />
         </div>
-      </details>
+      </FdFold>
       {merge.dialog}
       <AlertDialog
         open={cancelling !== null}
@@ -891,11 +883,7 @@ function DeliveryRoles({
   if (view === null) return null;
   return (
     // Reference detail, so it stays folded until asked for.
-    <details className="group/roles text-xs">
-      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        <ChevronRightIcon className="size-3.5 shrink-0 group-open/roles:rotate-90" />
-        <T>What each role runs on</T>
-      </summary>
+    <FdFold className="text-xs" summary={<T>What each role runs on</T>}>
       <div className="space-y-1 pt-1">
         <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere">
           {view.roles.map((role) => (
@@ -921,14 +909,11 @@ function DeliveryRoles({
         </dl>
         <p className="text-muted-foreground">{view.note}</p>
       </div>
-    </details>
+    </FdFold>
   );
 }
 
 type TimestampFormat = Parameters<typeof formatDateTimeTimestamp>[1];
-
-const SUMMARY_CLASS =
-  "flex cursor-pointer list-none items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden";
 
 /**
  * A delivery's stages, one line each: a review opens to its notes, and a run of verify attempts
@@ -953,23 +938,25 @@ function StageHistory({
         {rows.map((row) => (
           <li key={row.key} className="space-y-1 px-2 py-1.5">
             {row.kind === "verify" ? (
-              <details className="group/verify">
-                <summary className={SUMMARY_CLASS}>
-                  <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground group-open/verify:rotate-90" />
-                  <HistoryLine
-                    title={row.title}
-                    round={null}
-                    outcome={row.outcome}
-                    outcomeTone={row.outcomeTone}
-                    detail={row.detail}
-                    startedAt={row.startedAt}
-                    duration={row.duration}
-                    usage={row.usage}
-                    thread={null}
-                    timestampFormat={timestampFormat}
-                    onOpenThread={onOpenThread}
-                  />
-                </summary>
+              <FdFold
+                summary={
+                  <span className="flex min-w-0 flex-1 text-foreground">
+                    <HistoryLine
+                      title={row.title}
+                      round={null}
+                      outcome={row.outcome}
+                      outcomeTone={row.outcomeTone}
+                      detail={row.detail}
+                      startedAt={row.startedAt}
+                      duration={row.duration}
+                      usage={row.usage}
+                      thread={null}
+                      timestampFormat={timestampFormat}
+                      onOpenThread={onOpenThread}
+                    />
+                  </span>
+                }
+              >
                 <ol className="mt-1 space-y-1 border-s ps-3 ms-1.5">
                   {row.attempts.map((attempt) => (
                     <li key={attempt.key} className="space-y-0.5">
@@ -990,7 +977,7 @@ function StageHistory({
                     </li>
                   ))}
                 </ol>
-              </details>
+              </FdFold>
             ) : (
               <>
                 <HistoryLine
@@ -1128,17 +1115,17 @@ function HistoryReviewNotes({ row }: { readonly row: FactoryHistoryRow }) {
     row.omitted !== undefined ? <p className="ps-3 text-muted-foreground">{row.omitted}</p> : null;
   if (count === 0) return omitted;
   return (
-    // Native and uncontrolled, so a reader's toggle stays until a newer review takes the open one.
-    <details className="group/notes" open={row.notesOpen}>
-      <summary className={cn(SUMMARY_CLASS, "text-muted-foreground")}>
-        <ChevronRightIcon className="size-3.5 shrink-0 group-open/notes:rotate-90" />
-        {gt`${plural({ count }, { one: part`${{ count }} note`, other: part`${{ count }} notes` })}`}
-      </summary>
+    // Keyed by where it starts, so a reader's toggle stays until a newer review takes the open one.
+    <FdFold
+      key={String(row.notesOpen)}
+      defaultOpen={row.notesOpen}
+      summary={gt`${plural({ count }, { one: part`${{ count }} note`, other: part`${{ count }} notes` })}`}
+    >
       <div className="space-y-1 pt-1">
         <ReviewNotesList notes={row.notes} />
         {omitted}
       </div>
-    </details>
+    </FdFold>
   );
 }
 

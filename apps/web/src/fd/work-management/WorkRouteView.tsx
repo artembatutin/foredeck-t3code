@@ -18,7 +18,6 @@ import {
   workAssigneeSuggestions,
   workItemSignalCancelled,
   workItemSignalLabel,
-  WORK_LIST_GROUPS,
   WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_LAYOUTS,
   WORK_SORTS,
@@ -76,7 +75,6 @@ import {
   type WorkOpenItem,
   type WorkPriorityOption,
   type WorkSource,
-  type WorkStatus,
   type WorkWorkflowStatus,
   workItemRefString,
   workSourceBoardColumns,
@@ -85,7 +83,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
-  ChevronRightIcon,
   CircleAlertIcon,
   InfoIcon,
   KanbanIcon,
@@ -160,7 +157,6 @@ import {
   WorkRepairNotice,
   WorkSourceGlyph,
   WorkStatusBadge,
-  WorkStatusMark,
   workCommandError,
 } from "./shared";
 import {
@@ -171,6 +167,7 @@ import {
   workEnvironment,
 } from "./state";
 import { workPriorityLabel } from "./WorkItemFields";
+import { WorkListGroupSection } from "./WorkListGroupSection";
 import {
   type WorkAssigneeFilter,
   type WorkFilterMenuView,
@@ -1219,7 +1216,7 @@ function WorkProjectView({
   };
   const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
     <div
-      className={cn("outline-none", grouped ? "space-y-3" : "space-y-0.5")}
+      className={cn("outline-none", grouped ? "space-y-4" : "space-y-0.5")}
       role="list"
       data-work-items
       tabIndex={-1}
@@ -1857,70 +1854,6 @@ const EMPTY_BREAKDOWN_PROPOSALS = Atom.make(
 function ListSkeleton() {
   const gt = useGT();
   return <FdListGhost label={gt`Loading work items…`} />;
-}
-
-/** The status a list group stands for, whose mark its header shows; the others are not statuses. */
-const GROUP_STATUS: Partial<Record<WorkListGroup, WorkStatus>> = {
-  "in-progress": "in_progress",
-  "not-started": "todo",
-  done: "done",
-};
-
-/** A group of the All and Active lists: a header naming whose move it is, then its rows. */
-function WorkListGroupSection({
-  group,
-  count,
-  more,
-  open,
-  onToggle,
-  footer,
-  children,
-}: {
-  group: WorkListGroup;
-  /** Null until the group's read has come back. */
-  count: number | null;
-  /** More pages exist, so the count is of the items loaded so far. */
-  more: boolean;
-  open: boolean;
-  onToggle: () => void;
-  /** Shown under the rows while the group is open. */
-  footer: ReactNode;
-  children: ReactNode;
-}) {
-  const messages = useMessages();
-  const label = messages(WORK_LIST_GROUPS.find((entry) => entry.value === group)!.label);
-  const groupStatus = GROUP_STATUS[group];
-  return (
-    <div role="group" aria-label={label}>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-      >
-        <ChevronRightIcon
-          aria-hidden
-          className={cn("size-3.5 transition-transform", open && "rotate-90")}
-        />
-        {groupStatus === undefined ? null : (
-          <WorkStatusMark status={groupStatus} className="size-3" />
-        )}
-        <span>{label}</span>
-        {count === null ? null : (
-          <span className="tabular-nums">
-            {count}
-            {more ? "+" : null}
-          </span>
-        )}
-      </button>
-      {open ? (
-        <>
-          <div className="space-y-0.5">{children}</div>
-          {footer}
-        </>
-      ) : null}
-    </div>
-  );
 }
 
 /** The item's own priority, as quiet meta text: a property of the item, not something waiting on you. */

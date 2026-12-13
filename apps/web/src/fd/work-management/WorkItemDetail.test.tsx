@@ -129,7 +129,10 @@ vi.mock("../../components/ui/alert-dialog", () => {
   };
 });
 vi.mock("../../threadRoutes", () => ({}));
-vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
+vi.mock("../list-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../list-rows")>()),
+  FdRelativeTime: () => null,
+}));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("./LinkThreadDialog", () => ({ LinkThreadDialog: () => null }));
 vi.mock("./shared", async (importOriginal) => {
@@ -520,12 +523,11 @@ it("folds the latest delivery's settled threads under one line saying how it end
   });
   const linked = section(view, "Threads");
   expect(textOf(linked)).not.toContain("None yet.");
-  const folds = linked.findAll((node) => node.type === "details");
+  const folds = linked.findAll((node) => node.props["data-fd-fold"] !== undefined);
   expect(folds).toHaveLength(1);
-  expect(folds[0]!.props.open).toBeUndefined();
-  expect(textOf(folds[0]!.find((node) => node.type === "summary"))).toBe(
-    "Settled · Author, Reviewer · delivered ",
-  );
+  const summary = folds[0]!.findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
+  expect(summary.props["aria-expanded"]).toBe(false);
+  expect(textOf(summary)).toBe("Settled · Author, Reviewer · delivered ");
   expect(
     folds[0]!.findAll((node) => node.type === "button" && textOf(node) === "author"),
   ).toHaveLength(1);

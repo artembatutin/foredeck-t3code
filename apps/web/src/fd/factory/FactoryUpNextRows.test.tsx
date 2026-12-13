@@ -23,7 +23,8 @@ vi.mock("gt-react", async (importOriginal) => {
     Var: passthrough,
   };
 });
-vi.mock("../list-rows", () => ({
+vi.mock("../list-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../list-rows")>()),
   FdListRow: ({
     reference,
     meta,
@@ -115,8 +116,13 @@ const render = (waitingOpen: boolean) => {
 
 const text = (node: ReactTestInstance | string): string =>
   typeof node === "string" ? node : node.children.map(text).join("");
+/** Folded rows stay in the document, hidden, so a row is shown when no ancestor hides it. */
+const shown = (node: ReactTestInstance): boolean =>
+  node.parent === null ? true : node.parent.props.hidden !== true && shown(node.parent);
 const rows = (root: ReactTestInstance) =>
-  root.findAll((node) => node.type === "div" && node.props["data-row"] !== undefined);
+  root.findAll(
+    (node) => node.type === "div" && node.props["data-row"] !== undefined && shown(node),
+  );
 
 describe("FactoryUpNextRows", () => {
   it("numbers the items that can start and folds the waiting ones under a count", () => {
@@ -154,7 +160,8 @@ describe("FactoryUpNextRows", () => {
   it("labels the remove control Remove from queue and shows it only on hover or focus", () => {
     const { root } = render(false);
     const removes = root.findAll(
-      (node) => node.type === "button" && node.props["aria-label"] === "Remove from queue",
+      (node) =>
+        node.type === "button" && node.props["aria-label"] === "Remove from queue" && shown(node),
     );
     expect(removes).toHaveLength(2);
     for (const remove of removes) {
@@ -169,7 +176,7 @@ describe("FactoryUpNextRows", () => {
         ]),
       );
     }
-    const tooltips = root.findAll((node) => node.props["data-tooltip"] === true);
+    const tooltips = root.findAll((node) => node.props["data-tooltip"] === true && shown(node));
     expect(tooltips.map(text)).toEqual(["Remove from queue", "Remove from queue"]);
   });
 });

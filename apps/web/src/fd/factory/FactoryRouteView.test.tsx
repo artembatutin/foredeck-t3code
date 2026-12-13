@@ -160,7 +160,8 @@ vi.mock("../work-management", () => ({
   workCommands: { updateItem: {} },
 }));
 // Rows are marked, so what the page says around them can be read apart from them.
-vi.mock("../list-rows", () => ({
+vi.mock("../list-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../list-rows")>()),
   FdListRow: ({ title }: { title: ReactNode }) => <div data-row="">{title}</div>,
   FdListRowGrid: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   FdListRowGridItem: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -226,11 +227,11 @@ const fdStates = (root: ReturnType<typeof render>, state: string) =>
 const textOf = (node: ReturnType<typeof render>): string =>
   node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
 
-/** The page's text outside its rows, one string per element. */
+/** The page's shown text outside its rows, one string per element; a folded part is hidden. */
 const textAroundRows = (node: ReactTestRendererJSON | string | null): Array<string> => {
   if (node === null) return [];
   if (typeof node === "string") return [node];
-  if (node.props["data-row"] !== undefined) return [];
+  if (node.props["data-row"] !== undefined || node.props.hidden === true) return [];
   return (node.children ?? []).flatMap(textAroundRows);
 };
 
@@ -245,13 +246,13 @@ describe("FactoryRouteView", () => {
     const json = renderer!.toJSON();
     const text = (Array.isArray(json) ? json : [json]).flatMap(textAroundRows).join(" ");
 
-    expect(text).toContain("3 need you");
+    expect(text).toMatch(/Needs you\s+3/);
     expect(timesSaid(text, 3)).toBe(1);
     expect(text).toContain("5 queued");
     expect(timesSaid(text, 5)).toBe(1);
     expect(text).toContain("7 merged");
     expect(timesSaid(text, 7)).toBe(1);
-    expect(text).toContain("4 running");
+    expect(text).toMatch(/Running\s+4/);
     expect(timesSaid(text, 4)).toBe(1);
   });
 

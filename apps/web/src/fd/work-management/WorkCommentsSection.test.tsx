@@ -42,7 +42,10 @@ vi.mock("../../lib/utils", () => ({
 }));
 const command = vi.hoisted(() => vi.fn());
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => command }));
-vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
+vi.mock("../list-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../list-rows")>()),
+  FdRelativeTime: () => null,
+}));
 vi.mock("./shared", () => ({ SOURCE_KIND_LABELS: { jira: "Jira", markdown: "Markdown" } }));
 vi.mock("./state", () => ({ useWorkWritable: () => true, workCommands: {} }));
 // The picker has its own tests; here it is the textarea, with the mention it reports.

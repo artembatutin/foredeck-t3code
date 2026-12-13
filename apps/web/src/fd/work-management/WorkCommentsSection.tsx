@@ -34,7 +34,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { isMacPlatform, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdRelativeTime } from "../list-rows";
+import { FdFold, FdRelativeTime } from "../list-rows";
 import { EMPTY_DRAFT, useWorkCommentDraft } from "./commentDraft";
 import { SOURCE_KIND_LABELS } from "./shared";
 import { useWorkWritable, workCommands } from "./state";
@@ -455,12 +455,16 @@ export function WorkCommentsSection({
             if (!first || !last) return null;
             if (run.length === 1) return renderComment(first);
             return (
-              <details key={last.id}>
-                <summary className="cursor-pointer truncate text-muted-foreground text-xs">
-                  {workCommentDisplayText(last.body)} · <FdRelativeTime at={last.createdAt} />
-                </summary>
-                <div className="mt-2 space-y-2">{run.map(renderComment)}</div>
-              </details>
+              <FdFold
+                key={last.id}
+                summary={
+                  <span className="min-w-0 truncate">
+                    {workCommentDisplayText(last.body)} · <FdRelativeTime at={last.createdAt} />
+                  </span>
+                }
+              >
+                <div className="space-y-2 pt-2">{run.map(renderComment)}</div>
+              </FdFold>
             );
           })
         )}

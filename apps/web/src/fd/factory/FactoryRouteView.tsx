@@ -14,7 +14,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { FactoryIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -22,7 +22,6 @@ import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { Button } from "../../components/ui/button";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { isElectron } from "../../env";
-import { cn } from "../../lib/utils";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -31,12 +30,13 @@ import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
+import { FdListSection } from "../list-rows";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
 import { removeWorkLabel, useWorkToasts, useWorkWritable, workCommands } from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
 import { FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
-import { FACTORY_SECTION_HEADING, FactoryFleetSections } from "./FactoryFleetSections";
+import { FactoryFleetSections } from "./FactoryFleetSections";
 import { FactoryProjectChips } from "./FactoryProjectChips";
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import { FactoryFleetRowMeta } from "./FactoryFleetRowMeta";
@@ -133,8 +133,9 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const { rows, upNext } = narrowed;
   const finished = factoryFinished(narrowed.finished, nowMs, messages);
   const anyFinished = finished.notMerged.length > 0 || finished.merged.length > 0;
-  // Finished's heading carries what merged, so the summary line leaves it out.
-  const summary = factorySummaryParts({ rows, upNext, merged: 0 }, messages);
+  // The section headings count what needs you, what runs and what merged, so the summary line
+  // leaves those out.
+  const summary = factorySummaryParts({ rows: [], upNext, merged: 0 }, messages);
   const projectDeliveries = (list: FactoryUpNextList) =>
     fleet.environments
       .find((entry) => entry.environmentId === list.environmentId)
@@ -423,54 +424,49 @@ function UpNextList({
       ? null
       : factoryUpNextReason(nextStatus.data, deliveries, messages);
   const writable = useWorkWritable(list.environmentId, workCommands.updateItem, "items.write");
-  const headingId = useId();
   return (
-    <section className="space-y-1" aria-labelledby={headingId}>
-      <h2 id={headingId} className={cn(FACTORY_SECTION_HEADING, "flex-wrap")}>
-        <T>Up next</T>
-        {title === undefined ? null : (
-          <span className="min-w-0 truncate font-normal text-muted-foreground">· {title}</span>
-        )}
-        {reason === null ? null : (
-          <span className="min-w-0 font-normal text-muted-foreground">· {reason}</span>
-        )}
-      </h2>
-      <FactoryUpNextRows
-        rows={list.rows}
-        waitingOpen={waitingOpen}
-        onWaitingOpenChange={onWaitingOpenChange}
-        removable={(source) => writable && source.capabilities.fields.includes("labels")}
-        onOpen={(ref) =>
-          void navigate(
-            workItemLinkTarget({
-              environmentId: list.environmentId,
-              projectId: list.projectId,
-              ref,
-            }),
-          )
-        }
-        onRemove={async (item) => {
-          const outcome = await removeWorkLabel({
-            label: FACTORY_AUTOPILOT_LABEL,
-            title: gt`${{ key: item.key }} removed from the queue`,
-            undoLabel: gt`Undo`,
-            undone: gt`Undone. ${{ key: item.key }} is queued again`,
-            changeLabels: (labels) =>
-              updateItem({
+    <FdListSection
+      label={<T>Up next</T>}
+      secondary={[title, reason].filter((part) => part !== undefined && part !== null)}
+    >
+      <div className="space-y-1">
+        <FactoryUpNextRows
+          rows={list.rows}
+          waitingOpen={waitingOpen}
+          onWaitingOpenChange={onWaitingOpenChange}
+          removable={(source) => writable && source.capabilities.fields.includes("labels")}
+          onOpen={(ref) =>
+            void navigate(
+              workItemLinkTarget({
                 environmentId: list.environmentId,
-                input: { ref: item.ref, labels },
-              }).then(workWriteOutcome),
-            toasts,
-          });
-          return outcome._tag === "failed" || outcome._tag === "stale" ? outcome.message : null;
-        }}
-      />
-      {list.more ? (
-        <p className="px-3 text-muted-foreground text-xs">
-          <T>More items are queued.</T>
-        </p>
-      ) : null}
-    </section>
+                projectId: list.projectId,
+                ref,
+              }),
+            )
+          }
+          onRemove={async (item) => {
+            const outcome = await removeWorkLabel({
+              label: FACTORY_AUTOPILOT_LABEL,
+              title: gt`${{ key: item.key }} removed from the queue`,
+              undoLabel: gt`Undo`,
+              undone: gt`Undone. ${{ key: item.key }} is queued again`,
+              changeLabels: (labels) =>
+                updateItem({
+                  environmentId: list.environmentId,
+                  input: { ref: item.ref, labels },
+                }).then(workWriteOutcome),
+              toasts,
+            });
+            return outcome._tag === "failed" || outcome._tag === "stale" ? outcome.message : null;
+          }}
+        />
+        {list.more ? (
+          <p className="px-3 text-muted-foreground text-xs">
+            <T>More items are queued.</T>
+          </p>
+        ) : null}
+      </div>
+    </FdListSection>
   );
 }
 

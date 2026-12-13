@@ -6,12 +6,12 @@ import type {
   WorkSource,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ChevronRightIcon, XIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { XIcon } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
-import { FdListRow } from "../list-rows";
+import { FdFold, FdListRow } from "../list-rows";
 import { PRIORITY_LABELS, WorkSourceGlyph } from "../work-management";
 import { FdInlineError } from "../states";
 
@@ -42,7 +42,6 @@ export function FactoryUpNextRows({
   /** Takes the item out of the queue; resolves to the error to show, or null. */
   onRemove: (item: WorkItemSummary) => Promise<string | null>;
 }) {
-  const foldId = useId();
   const ready = rows.filter(({ item }) => !item.blocked);
   const waiting = rows.filter(({ item }) => item.blocked);
   const keyOf = (ref: WorkItemRef) =>
@@ -67,33 +66,22 @@ export function FactoryUpNextRows({
         </div>
       ) : null}
       {waiting.length > 0 ? (
-        <div className="space-y-1">
-          <button
-            type="button"
-            aria-expanded={waitingOpen}
-            aria-controls={foldId}
-            onClick={() => onWaitingOpenChange(!waitingOpen)}
-            className="group/waiting mx-3 flex max-w-[calc(100%-1.5rem)] cursor-pointer items-center gap-2 rounded-sm py-0.5 text-left text-muted-foreground text-xs outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            {/* In the rows' glyph column, so the fold hangs off its section's rows. */}
-            <span className="flex w-4 shrink-0 justify-center">
-              <ChevronRightIcon
-                aria-hidden
-                className="size-3.5 group-aria-expanded/waiting:rotate-90"
-              />
-            </span>
+        <FdFold
+          inset
+          summary={
             <span className="min-w-0 truncate tabular-nums">
               <T>
                 <Var>{waiting.length}</Var> waiting on other items
               </T>
             </span>
-          </button>
-          {waitingOpen ? (
-            <div id={foldId} className="space-y-0.5" role="list">
-              {waiting.map((entry) => row(entry, null))}
-            </div>
-          ) : null}
-        </div>
+          }
+          open={waitingOpen}
+          onOpenChange={onWaitingOpenChange}
+        >
+          <div className="space-y-0.5 pt-1" role="list">
+            {waiting.map((entry) => row(entry, null))}
+          </div>
+        </FdFold>
       ) : null}
     </>
   );
