@@ -18,12 +18,15 @@ export function FactorySettingsLink({
   projectId,
   section = "factory",
   leads = false,
+  text = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly section?: Extract<ProjectSettingsSection, `factory${string}`>;
   /** Whether it is the step that can work, so it is the filled button. */
   readonly leads?: boolean;
+  /** A text link, for a sentence that names the setting it opens. */
+  readonly text?: boolean;
 }) {
   const messages = useMessages();
   const openProjectSettings = useOpenProjectSettings();
@@ -34,7 +37,7 @@ export function FactorySettingsLink({
   return (
     <Button
       size="xs"
-      variant={leads ? "default" : "outline"}
+      variant={text ? "link" : leads ? "default" : "outline"}
       onClick={() => openProjectSettings(project, section)}
     >
       {messages(

@@ -103,6 +103,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import {
   WorkspaceBreadcrumb,
@@ -111,7 +112,6 @@ import {
   WorkspaceBreadcrumbText,
 } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
-import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -124,17 +124,9 @@ import {
   EmptyTitle,
 } from "../../components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../components/ui/input-group";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Spinner } from "../../components/ui/spinner";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
-import { isElectron } from "../../env";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useClientSettings } from "~/hooks/useSettings";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
@@ -176,7 +168,9 @@ import {
   WorkFilterMenu,
   type WorkListFilters,
 } from "./WorkFilterMenu";
+import { FdPageHeader } from "../page-header";
 import { WorkRefreshButton } from "./WorkRefreshButton";
+import { WorkSortMenu, WorkSourceMenu } from "./WorkToolbarMenus";
 import { WorkVersionLines } from "./WorkVersionLine";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import { useWorkSearchRows } from "./useWorkSearchRows";
@@ -534,6 +528,10 @@ function WorkProjectView({
   const [groupOpen, setGroupOpen] = useState<Partial<Record<WorkListGroup, boolean>>>({});
   // Held here so a chip under the toolbar can open the Filter menu at its field.
   const [filterView, setFilterView] = useState<WorkFilterMenuView>(null);
+  // Where the toolbar is narrow the search is an icon; pressed, the field shows until it blurs.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchShown = searchOpen || query !== "";
 
   const setLayout = (next: WorkLayout) => {
     try {
@@ -1496,53 +1494,65 @@ function WorkProjectView({
               "@max-[52rem]/work:hidden",
           )}
         >
-          <WorkspacePageHeader electron={isElectron} className="bg-background">
-            <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
-              {onProjects === undefined ? (
-                <WorkspaceBreadcrumbItem current={selectedProject === undefined}>
-                  <h1 className="truncate">
-                    <T context="title of the work items page">Work</T>
-                  </h1>
-                </WorkspaceBreadcrumbItem>
-              ) : (
-                <WorkspaceBreadcrumbItem>
-                  <Button size="sm" variant="ghost" className="-ms-2" onClick={onProjects}>
-                    <T>Projects</T>
-                  </Button>
-                </WorkspaceBreadcrumbItem>
-              )}
-              {selectedProject === undefined ? null : (
-                <>
-                  <WorkspaceBreadcrumbSeparator />
-                  <WorkspaceBreadcrumbItem current>
-                    {onProjects === undefined ? (
-                      <WorkspaceBreadcrumbText>{selectedProject.title}</WorkspaceBreadcrumbText>
-                    ) : (
-                      <h1 className="truncate">{selectedProject.title}</h1>
-                    )}
+          <FdPageHeader
+            title={
+              <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
+                {onProjects === undefined ? (
+                  <WorkspaceBreadcrumbItem current={selectedProject === undefined}>
+                    <h1 className="truncate">
+                      <T context="title of the work items page">Work</T>
+                    </h1>
                   </WorkspaceBreadcrumbItem>
-                </>
-              )}
-            </WorkspaceBreadcrumb>
-            <div className="min-w-0 flex-1" />
-            {/* In the header so it holds its place whatever the filters below it show. */}
-            {createSource !== null ? (
-              <Button size="sm" variant="outline" onClick={() => setCreating(createSource)}>
-                <PlusIcon />
-                <T>New item</T>
-              </Button>
-            ) : null}
-            <WorkRefreshButton
-              lists={lists}
-              title={
-                lastRefreshed > 0
-                  ? gt`Refreshed ${{ time: formatDateTimeTimestamp(new Date(lastRefreshed).toISOString(), timestampFormat) }}`
-                  : undefined
-              }
-              disabled={environmentId === null}
-              onClick={refresh}
-            />
-          </WorkspacePageHeader>
+                ) : (
+                  <WorkspaceBreadcrumbItem>
+                    <Button size="sm" variant="ghost" className="-ms-2" onClick={onProjects}>
+                      <T>Projects</T>
+                    </Button>
+                  </WorkspaceBreadcrumbItem>
+                )}
+                {selectedProject === undefined ? null : (
+                  <>
+                    <WorkspaceBreadcrumbSeparator />
+                    <WorkspaceBreadcrumbItem current>
+                      {onProjects === undefined ? (
+                        <WorkspaceBreadcrumbText>{selectedProject.title}</WorkspaceBreadcrumbText>
+                      ) : (
+                        <h1 className="truncate">{selectedProject.title}</h1>
+                      )}
+                    </WorkspaceBreadcrumbItem>
+                  </>
+                )}
+              </WorkspaceBreadcrumb>
+            }
+            primary={
+              createSource === null ? null : (
+                <Button size="sm" variant="outline" onClick={() => setCreating(createSource)}>
+                  <PlusIcon />
+                  <T>New item</T>
+                </Button>
+              )
+            }
+            refresh={
+              <WorkRefreshButton
+                lists={lists}
+                title={
+                  lastRefreshed > 0
+                    ? gt`Refreshed ${{ time: formatDateTimeTimestamp(new Date(lastRefreshed).toISOString(), timestampFormat) }}`
+                    : undefined
+                }
+                disabled={environmentId === null}
+                onClick={refresh}
+              />
+            }
+            settings={
+              selectedProject === undefined
+                ? undefined
+                : {
+                    label: gt`Open Work sources settings`,
+                    onOpen: () => openProjectSettings(selectedProject, "work-sources"),
+                  }
+            }
+          />
           {/* The board takes the height under the controls, so its scroll bar sits at the bottom. */}
           <div className={cn("min-h-0 flex-1 overflow-y-auto", board && "flex flex-col")}>
             <WorkspacePageContainer
@@ -1550,120 +1560,110 @@ function WorkProjectView({
               className={cn("gap-4", board && "min-h-0 flex-1")}
             >
               {readable && selectedProject !== undefined ? (
-                <div className="flex flex-wrap items-center gap-2" data-work-controls>
-                  <InputGroup className="min-w-40 basis-full sm:basis-0 sm:flex-1">
-                    <InputGroupAddon>
-                      <SearchIcon aria-hidden />
-                    </InputGroupAddon>
-                    <InputGroupInput
-                      aria-label={gt`Search work`}
-                      placeholder={gt`Search by title, key or label`}
-                      type="search"
-                      size="sm"
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                    />
-                  </InputGroup>
-                  <ToggleGroup
-                    aria-label={gt({ context: "how the work page lays items out" })`Layout`}
-                    value={[layout]}
-                    onValueChange={(next) => {
-                      const value = WORK_LAYOUTS.find((entry) => entry === next[0]);
-                      if (value) setLayout(value);
-                    }}
-                  >
-                    <Toggle value="list" aria-label={gt`List`} title={gt`List`}>
-                      <ListIcon />
-                    </Toggle>
-                    <Toggle value="board" aria-label={gt`Board`} title={gt`Board`}>
-                      <KanbanIcon />
-                    </Toggle>
-                  </ToggleGroup>
-                  {sources.length > 1 ? (
-                    <Select
-                      value={search.source ?? "all"}
-                      onValueChange={(value) =>
-                        setSearch({ source: value === "all" ? undefined : (value as string) })
-                      }
-                    >
-                      <SelectTrigger
-                        aria-label={gt({ context: "work source filter" })`Source`}
-                        className="w-44"
-                        size="sm"
-                      >
-                        <SelectValue>
-                          {sources.find((source) => source.sourceId === search.source)?.label ??
-                            gt`All sources`}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectPopup>
-                        <SelectItem value="all">
-                          <T>All sources</T>
-                        </SelectItem>
-                        {sources.map((source) => (
-                          <SelectItem key={source.sourceId} value={source.sourceId}>
-                            {source.label}
-                          </SelectItem>
-                        ))}
-                      </SelectPopup>
-                    </Select>
-                  ) : null}
-                  {board ? null : (
-                    <ToggleGroup
-                      aria-label={gt({ context: "noun, which work list view is shown" })`View`}
-                      value={[view]}
-                      onValueChange={(next) => {
-                        const value = WORK_VIEWS.find((entry) => entry.value === next[0]);
-                        if (value) setView(value.value);
+                <div className="@container/work-toolbar">
+                  <div className="flex min-w-0 items-center gap-2" data-work-controls>
+                    {/* Below the width the row needs, the search folds to an icon until it is used. */}
+                    <Button
+                      size="icon-sm"
+                      variant="outline"
+                      aria-label={gt`Open search`}
+                      className={cn(
+                        "hidden",
+                        !searchShown && "@max-[38rem]/work-toolbar:inline-flex",
+                      )}
+                      onClick={() => {
+                        flushSync(() => setSearchOpen(true));
+                        searchRef.current?.focus();
                       }}
                     >
-                      {WORK_VIEWS.map((entry) => (
-                        <Toggle key={entry.value} value={entry.value}>
-                          {messages(entry.label)}
-                        </Toggle>
-                      ))}
-                    </ToggleGroup>
-                  )}
-                  <Select
-                    value={sort}
-                    onValueChange={(value) => {
-                      const next = WORK_SORTS.find((entry) => entry.value === value)?.value;
-                      if (next) setSearch({ sortBy: next === "updated" ? undefined : next });
-                    }}
-                  >
-                    <SelectTrigger
-                      aria-label={gt({ context: "how the work list is ordered" })`Sort`}
-                      className="w-32"
-                      size="sm"
-                    >
-                      <SelectValue>
-                        {messages(WORK_SORTS.find((entry) => entry.value === sort)!.label)}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectPopup>
-                      {WORK_SORTS.map((entry) => (
-                        <SelectItem key={entry.value} value={entry.value}>
-                          {messages(entry.label)}
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-                  <WorkFilterMenu
-                    key={JSON.stringify([search.project, search.source])}
-                    filters={listFilters}
-                    offers={filterOffers}
-                    onChange={setListFilters}
-                    view={filterView}
-                    onViewChange={setFilterView}
-                  />
-                  {/* Always laid out, so applying or clearing a filter moves no control. */}
-                  <div
-                    className={cn(!filtering && "invisible")}
-                    aria-hidden={filtering ? undefined : true}
-                  >
-                    <Button size="sm" variant="ghost" disabled={!filtering} onClick={clearFilters}>
-                      <T>Clear filters</T>
+                      <SearchIcon aria-hidden />
                     </Button>
+                    <InputGroup
+                      className={cn(
+                        "min-w-0 flex-1",
+                        !searchShown && "@max-[38rem]/work-toolbar:hidden",
+                      )}
+                    >
+                      <InputGroupAddon>
+                        <SearchIcon aria-hidden />
+                      </InputGroupAddon>
+                      <InputGroupInput
+                        ref={searchRef}
+                        aria-label={gt`Search work`}
+                        placeholder={gt`Search by title, key or label`}
+                        type="search"
+                        size="sm"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        onBlur={() => setSearchOpen(false)}
+                      />
+                    </InputGroup>
+                    <ToggleGroup
+                      aria-label={gt({ context: "how the work page lays items out" })`Layout`}
+                      value={[layout]}
+                      onValueChange={(next) => {
+                        const value = WORK_LAYOUTS.find((entry) => entry === next[0]);
+                        if (value) setLayout(value);
+                      }}
+                    >
+                      <Toggle value="list" aria-label={gt`List`} title={gt`List`}>
+                        <ListIcon />
+                      </Toggle>
+                      <Toggle value="board" aria-label={gt`Board`} title={gt`Board`}>
+                        <KanbanIcon />
+                      </Toggle>
+                    </ToggleGroup>
+                    {sources.length > 1 ? (
+                      <WorkSourceMenu
+                        sources={sources}
+                        source={search.source}
+                        onSource={(source) => setSearch({ source })}
+                      />
+                    ) : null}
+                    {board ? null : (
+                      <ToggleGroup
+                        aria-label={gt({ context: "noun, which work list view is shown" })`View`}
+                        value={[view]}
+                        onValueChange={(next) => {
+                          const value = WORK_VIEWS.find((entry) => entry.value === next[0]);
+                          if (value) setView(value.value);
+                        }}
+                      >
+                        {WORK_VIEWS.map((entry) => (
+                          <Toggle key={entry.value} value={entry.value}>
+                            {messages(entry.label)}
+                          </Toggle>
+                        ))}
+                      </ToggleGroup>
+                    )}
+                    <WorkSortMenu
+                      sort={sort}
+                      onSort={(next) =>
+                        setSearch({ sortBy: next === "updated" ? undefined : next })
+                      }
+                    />
+                    <WorkFilterMenu
+                      key={JSON.stringify([search.project, search.source])}
+                      filters={listFilters}
+                      offers={filterOffers}
+                      onChange={setListFilters}
+                      view={filterView}
+                      onViewChange={setFilterView}
+                    />
+                    {/* Always laid out, so applying or clearing a filter moves no control. */}
+                    <div
+                      className={cn(!filtering && "invisible")}
+                      aria-hidden={filtering ? undefined : true}
+                    >
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={!filtering}
+                        onClick={clearFilters}
+                      >
+                        <T>Clear filters</T>
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ) : null}

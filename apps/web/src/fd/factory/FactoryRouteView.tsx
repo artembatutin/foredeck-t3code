@@ -1,6 +1,7 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_FINISHED_WINDOW_MS,
+  FACTORY_START_SETUP_TEXT,
   factoryFinished,
   factoryFleet,
   factoryFleetGroups,
@@ -17,10 +18,8 @@ import { useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
-import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { Button } from "../../components/ui/button";
 import { SidebarInset } from "../../components/ui/sidebar";
-import { isElectron } from "../../env";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -30,7 +29,13 @@ import { useEnvironmentQuery } from "../../state/query";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdListSection } from "../list-rows";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
-import { useWorkToasts, useWorkWritable, workCommands } from "../work-management";
+import { FdPageHeader, FdPageRefreshButton } from "../page-header";
+import {
+  useOpenProjectSettings,
+  useWorkToasts,
+  useWorkWritable,
+  workCommands,
+} from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
 import { FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
@@ -129,6 +134,9 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     chosen,
   );
   const { rows, upNext } = narrowed;
+  // The chosen project's settings; with every project shown, the first one's.
+  const settingsProject = notices.available ? narrowed.projects[0] : undefined;
+  const openProjectSettings = useOpenProjectSettings();
   const finished = factoryFinished(narrowed.finished, nowMs, messages);
   const anyFinished = finished.notMerged.length > 0 || finished.merged.length > 0;
   // The section headings count what needs you, what runs and what merged, so the summary line
@@ -236,15 +244,34 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 flex-1 flex-col bg-background">
-        <WorkspacePageHeader electron={isElectron} className="bg-background">
-          <WorkspaceBreadcrumb ariaLabel={gt`Factory breadcrumb`}>
-            <WorkspaceBreadcrumbItem current>
-              <h1 className="truncate">
-                <T context="feature that delivers work items">Factory</T>
-              </h1>
-            </WorkspaceBreadcrumbItem>
-          </WorkspaceBreadcrumb>
-        </WorkspacePageHeader>
+        <FdPageHeader
+          title={
+            <WorkspaceBreadcrumb ariaLabel={gt`Factory breadcrumb`}>
+              <WorkspaceBreadcrumbItem current>
+                <h1 className="truncate">
+                  <T context="feature that delivers work items">Factory</T>
+                </h1>
+              </WorkspaceBreadcrumbItem>
+            </WorkspaceBreadcrumb>
+          }
+          refresh={
+            notices.available ? (
+              <FdPageRefreshButton
+                label={gt`Refresh deliveries`}
+                refreshing={fleet.loading}
+                onClick={refreshFleet}
+              />
+            ) : null
+          }
+          settings={
+            settingsProject === undefined
+              ? undefined
+              : {
+                  label: messages(FACTORY_START_SETUP_TEXT.openSettings),
+                  onOpen: () => openProjectSettings(settingsProject, "factory"),
+                }
+          }
+        />
         <div className="min-h-0 flex-1 overflow-y-auto">
           <WorkspacePageContainer width="expanded" className="gap-4">
             {notices.available && summary.length > 0 ? <FactorySummary parts={summary} /> : null}
@@ -296,7 +323,7 @@ function FactorySummary({ parts }: { parts: ReturnType<typeof factorySummaryPart
 }
 
 /**
- * Why a project's queued items do not start by themselves, with its Factory settings after it;
+ * Why a project's queued items do not start by themselves, with a link to the setting it names;
  * nothing while they do. A failed main check is left to `MainCheckHoldNotice`.
  */
 function QueueHeldNotice({
@@ -319,10 +346,24 @@ function QueueHeldNotice({
     messages,
   );
   if (text === null) return null;
+  // The header holds the page's settings; a sentence links them only when it names one.
+  const named =
+    list.start === "owner"
+      ? "factory"
+      : nextStatus.data?.attempt?.type === "at_limit"
+        ? "factory-limits"
+        : null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 text-sm">
       <p className="min-w-0 flex-1 text-warning-foreground">{text}</p>
-      <FactorySettingsLink environmentId={list.environmentId} projectId={list.projectId} />
+      {named === null ? null : (
+        <FactorySettingsLink
+          environmentId={list.environmentId}
+          projectId={list.projectId}
+          section={named}
+          text
+        />
+      )}
     </div>
   );
 }
@@ -370,7 +411,6 @@ function MainCheckHoldNotice({
       running={isRunning}
       noCommand={(settings.data?.mainCheckCommand ?? null) === null}
       className="px-3 text-sm"
-      after={<FactorySettingsLink environmentId={environmentId} projectId={projectId} />}
     >
       {isRunning ? (
         <p className="min-w-0 flex-1 text-muted-foreground">
