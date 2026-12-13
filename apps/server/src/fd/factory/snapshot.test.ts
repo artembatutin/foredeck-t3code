@@ -623,6 +623,32 @@ describe("toFactoryDelivery", () => {
     );
   });
 
+  it("says when the repair between two failed verifies changed no code", () => {
+    const failed = { ...receipt, code: 1 };
+    const blocked = (stage: "verify" | "review", secondHead: string) =>
+      toFactoryDelivery(
+        stored({
+          ...running,
+          status: "blocked",
+          stage,
+          receipts: [
+            failed,
+            { ...failed, headSha: secondHead, logPath: `${evidence}/verify-2.log` },
+          ],
+          block: { reason: "repeated_failure", stage },
+        }),
+      ).needsYou;
+    expect(blocked("verify", headSha)).toBe(
+      "Verify failed the same way after a repair that changed no code.",
+    );
+    expect(blocked("verify", "d".repeat(40))).toBe(
+      "Verify failed the same way after a repair, so Factory stopped repairing.",
+    );
+    expect(blocked("review", headSha)).toBe(
+      "The review blocked on the same findings after a repair, so Factory stopped repairing.",
+    );
+  });
+
   it("names the project reviewer whose review requires changes", () => {
     const snapshot = toFactoryDelivery(
       stored({
