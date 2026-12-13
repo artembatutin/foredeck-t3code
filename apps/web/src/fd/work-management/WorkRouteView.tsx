@@ -189,6 +189,7 @@ import {
   type WorkThreadDeliveries,
   type WorkThreadSignal,
 } from "./WorkItemDetail";
+import { workLabelCounts } from "./labelChoices";
 import { WorkItemPanel } from "./WorkItemPanel";
 import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { WorkBoard } from "./WorkBoard";
@@ -760,6 +761,7 @@ function WorkProjectView({
   );
   const refreshClosed = useAtomRefresh(closedAtom ?? EMPTY_LISTS_ATOM);
   const lists = closedAtom === null ? openLists : [...openLists, ...closedLists];
+  const loadedItems = lists.flatMap(({ pages }) => pages.items);
   const linksQuery = useEnvironmentQuery(
     selectedProject === undefined
       ? null
@@ -1037,11 +1039,13 @@ function WorkProjectView({
       ? {
           types: countBy((item) => item.nativeType?.name),
           statuses: countBy((item) => item.nativeStatus?.name),
+          labels: workLabelCounts(listedItems.map(({ item }) => item)),
         }
       : null,
     listedStatuses: pending
       ? null
       : [...new Set(listedItems.flatMap(({ item }) => item.nativeStatus?.name ?? []))],
+    listedLabels: pending ? null : [...new Set(listedItems.flatMap(({ item }) => item.labels))],
     statusMarks,
     statuses: !board && environmentId !== null && statusSources.length > 0,
     versions:
@@ -1697,10 +1701,8 @@ function WorkProjectView({
                 startAction={startAction}
                 threadSignal={threadSignal}
                 threadDeliveries={threadDeliveries}
-                assigneeSuggestions={workAssigneeSuggestions(
-                  lists.flatMap(({ pages }) => pages.items),
-                  selectedRef.sourceId,
-                )}
+                assigneeSuggestions={workAssigneeSuggestions(loadedItems, selectedRef.sourceId)}
+                labelSuggestions={workLabelCounts(loadedItems, selectedRef.sourceId)}
                 ownedLabels={ownedLabels}
                 onOpenItem={(ref) => setSearch({ item: workItemRefString(ref), assignedToMe })}
                 onClose={closeItem}
@@ -1714,6 +1716,9 @@ function WorkProjectView({
           environmentId={selectedProject.environmentId}
           projectId={selectedProject.id}
           source={dialogSource}
+          labelSuggestions={
+            dialogSource === null ? undefined : workLabelCounts(loadedItems, dialogSource.sourceId)
+          }
           // One type, version or assignee the list is filtered by is what a new item most likely needs.
           defaults={{
             type: types.length === 1 ? types[0] : undefined,

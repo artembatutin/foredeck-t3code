@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   types: { types: ["Story", "Bug"] } as { types: string[]; defaultType?: string },
   Select: ({ children }: { children?: ReactNode }) => children ?? null,
   VersionPicker: (_props: object) => null,
+  LabelPicker: (_props: object) => null,
   PersonPicker: (_props: object) => null,
   Dialog: ({ children }: { children?: ReactNode; onOpenChange?: (open: boolean) => void }) =>
     children ?? null,
@@ -99,6 +100,7 @@ vi.mock("./state", () => ({
   useWorkSupport: () => new Map([["env-a", { features: mocks.features }]]),
 }));
 vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: mocks.toast }) }));
+vi.mock("./WorkLabelPicker", () => ({ WorkLabelPicker: mocks.LabelPicker }));
 vi.mock("./WorkFixVersions", () => ({
   WorkVersionPicker: mocks.VersionPicker,
 }));
@@ -703,5 +705,67 @@ describe("creating from the keyboard and keeping what was typed", () => {
     await rerender(view, null);
     await rerender(view, source);
     expect(titleInput(view).props.value).toBe("");
+  });
+});
+
+describe("a new item's labels", () => {
+  const labelled = {
+    ...plain,
+    capabilities: { fields: ["labels"] },
+  } as unknown as WorkSource;
+  const suggestions = new Map([
+    ["android", 2],
+    ["store", 1],
+  ]);
+  const open = async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <CreateWorkItemDialog
+          environmentId={environmentId}
+          projectId={projectId}
+          source={labelled}
+          labelSuggestions={suggestions}
+          onOpenChange={() => {}}
+          onCreated={() => {}}
+        />,
+      );
+    });
+    views.push(view);
+    return view;
+  };
+  const labelPicker = (view: ReactTestRenderer) => view.root.findByType(mocks.LabelPicker);
+
+  it("are picked from the source's carried labels, with no comma-separated text field", async () => {
+    const view = await open();
+    expect(labelPicker(view).props).toMatchObject({
+      carried: suggestions,
+      applied: [],
+      canCreate: true,
+    });
+    expect(
+      view.root
+        .findAllByType("input")
+        .filter((node) => node.props.placeholder === "Comma-separated"),
+    ).toHaveLength(0);
+  });
+
+  it("creates the item with every label picked, a pasted pair included", async () => {
+    mocks.create.mockResolvedValue({ _tag: "Failure" });
+    const view = await open();
+    await act(async () => {
+      view.root.findByType("input").props.onChange({ target: { value: "Ship SSO" } });
+      labelPicker(view).props.onAdd(["a", "b"]);
+    });
+    await act(async () => labelPicker(view).props.onAdd(["android"]));
+    expect(labelPicker(view).props.applied).toEqual(["a", "b", "android"]);
+    await act(async () => labelPicker(view).props.onRemove("b"));
+    await act(async () => {
+      view.root
+        .findAllByType("button")
+        .find((node) => node.props.children === "Create")!
+        .props.onClick();
+    });
+    expect(mocks.create.mock.calls[0]?.[0].input.labels).toEqual(["a", "android"]);
   });
 });

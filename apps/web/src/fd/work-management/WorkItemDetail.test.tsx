@@ -235,6 +235,26 @@ vi.mock("./WorkFixVersions", () => ({
 const toastsAdded = vi.hoisted(() => vi.fn());
 vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: toastsAdded }) }));
 vi.mock("./removeWorkLabel", () => ({ removeWorkLabel: vi.fn() }));
+// The picker itself is tested on its own; here it offers each suggested label as a button.
+vi.mock("./WorkLabelPicker", () => ({
+  WorkLabelPicker: ({
+    carried,
+    applied,
+    onAdd,
+  }: {
+    carried: ReadonlyMap<string, number>;
+    applied: ReadonlyArray<string>;
+    onAdd: (labels: ReadonlyArray<string>) => void;
+  }) => (
+    <div data-label-picker data-applied={applied.join(",")}>
+      {[...carried.keys()].map((label) => (
+        <button key={label} data-suggested-label onClick={() => onAdd([label])}>
+          {label}
+        </button>
+      ))}
+    </div>
+  ),
+}));
 import { WorkBoard } from "./WorkBoard";
 import { DraftConflict, WorkItemDetail, type WorkItemSection } from "./WorkItemDetail";
 
@@ -327,20 +347,25 @@ const detailItem = (overrides: Partial<WorkItemDetailValue> = {}) =>
     ...overrides,
   }) as WorkItemDetailValue;
 
-const detail = (itemSection?: WorkItemSection) => (
+const detail = (itemSection?: WorkItemSection, labelSuggestions?: ReadonlyMap<string, number>) => (
   <WorkItemDetail
     environmentId={EnvironmentId.make("env")}
     projectId={ProjectId.make("project")}
     itemRef={ref}
     itemSection={itemSection}
+    labelSuggestions={labelSuggestions}
     onClose={vi.fn()}
   />
 );
-const renderDetail = async (item: WorkItemDetailValue, itemSection?: WorkItemSection) => {
+const renderDetail = async (
+  item: WorkItemDetailValue,
+  itemSection?: WorkItemSection,
+  labelSuggestions?: ReadonlyMap<string, number>,
+) => {
   shownItem = item;
   let view!: ReactTestRenderer;
   await act(async () => {
-    view = create(detail(itemSection));
+    view = create(detail(itemSection, labelSuggestions));
   });
   return view;
 };
@@ -534,7 +559,7 @@ it("folds the latest delivery's settled threads under one line saying how it end
   await act(async () => view.unmount());
 });
 
-it("shows the item's labels in the status row, with Add label revealing the label field", async () => {
+it("shows the item's labels in the status row, beside the label picker and no text field", async () => {
   const view = await renderDetail(detailItem({ labels: ["ui", "fd"] }));
   const status = view.root.find(
     (node) => node.props.role === "group" && node.props["aria-label"] === "Work status",
@@ -543,10 +568,29 @@ it("shows the item's labels in the status row, with Add label revealing the labe
   expect(textOf(status)).toContain("fd");
   expect(view.root.findAll((node) => node.props["aria-label"] === "Labels")).toHaveLength(0);
   expect(status.findAll((node) => node.type === "input")).toHaveLength(0);
-  await act(async () => buttonsNamed(status, "Add label")[0]!.props.onClick());
-  expect(
-    status.findAll((node) => node.type === "input" && node.props["aria-label"] === "Add label"),
-  ).toHaveLength(1);
+  const picker = status.find((node) => node.props["data-label-picker"] === true);
+  expect(picker.props["data-applied"]).toBe("ui,fd");
+  await act(async () => view.unmount());
+});
+
+it("sends a label picked from the source's suggestions to the label change", async () => {
+  atomCommand.mockReset();
+  atomCommand.mockResolvedValue({ _tag: "Failure", cause: Cause.fail("stop") });
+  const view = await renderDetail(
+    detailItem({ labels: ["ui"] }),
+    undefined,
+    new Map([
+      ["android", 2],
+      ["loop-check", 4],
+    ]),
+  );
+  const suggested = view.root.findAll((node) => node.props["data-suggested-label"] === true);
+  expect(suggested.map(textOf)).toEqual(["android", "loop-check"]);
+  await act(async () => suggested[0]!.props.onClick());
+  expect(atomCommand).toHaveBeenCalledTimes(1);
+  expect(atomCommand.mock.calls[0]![0]).toMatchObject({
+    input: { ref, labels: { add: ["android"], remove: [] } },
+  });
   await act(async () => view.unmount());
 });
 
@@ -1555,22 +1599,6 @@ describe("Escape in an edit box of the item panel", () => {
     expect(textOf(view.root.findByType("h2"))).toBe("Ship");
     expect(atomCommand).not.toHaveBeenCalled();
     expect(focused).toEqual([editTitle().props]);
-    await act(async () => view.unmount());
-  });
-
-  it("drops the label being added and keeps the key from closing the panel", async () => {
-    const view = await renderWithFocus(detailItem());
-    await act(async () => buttonsNamed(view.root, "Add label")[0]!.props.onClick());
-    await act(async () =>
-      inputLabelled(view, "Add label")[0]!.props.onChange({ target: { value: "ui" } }),
-    );
-    const event = escapeKey();
-    await act(async () => inputLabelled(view, "Add label")[0]!.props.onKeyDown(event));
-    expect(event.defaultPrevented).toBe(true);
-    expect(inputLabelled(view, "Add label")).toHaveLength(0);
-    expect(focused).toEqual([buttonsNamed(view.root, "Add label")[0]!.props]);
-    await act(async () => buttonsNamed(view.root, "Add label")[0]!.props.onClick());
-    expect(inputLabelled(view, "Add label")[0]!.props.value).toBe("");
     await act(async () => view.unmount());
   });
 

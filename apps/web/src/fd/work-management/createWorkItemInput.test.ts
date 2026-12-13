@@ -8,7 +8,7 @@ const fields = (overrides: Partial<CreateWorkItemFields> = {}): CreateWorkItemFi
   sourceId,
   title: "  Fix the login page  ",
   body: "",
-  labels: "",
+  labels: [],
   priority: "none",
   clientRequestId: "request-1",
   ...overrides,
@@ -48,17 +48,18 @@ describe("createWorkItemInput", () => {
     expect(Object.hasOwn(createWorkItemInput(fields({ type: "" })), "type")).toBe(false);
   });
 
-  it("splits and trims labels, dropping empty entries", () => {
-    expect(createWorkItemInput(fields({ labels: " bug,  ui ,, " })).labels).toStrictEqual([
+  it("trims labels, dropping empty entries", () => {
+    expect(createWorkItemInput(fields({ labels: [" bug", "ui ", ""] })).labels).toStrictEqual([
       "bug",
       "ui",
     ]);
-    expect(Object.hasOwn(createWorkItemInput(fields({ labels: " , " })), "labels")).toBe(false);
+    expect(Object.hasOwn(createWorkItemInput(fields({ labels: [" "] })), "labels")).toBe(false);
   });
 
   it("adds another feature's labels to the typed ones, each once", () => {
     expect(
-      createWorkItemInput(fields({ labels: "bug, autopilot", addedLabels: ["autopilot"] })).labels,
+      createWorkItemInput(fields({ labels: ["bug", "autopilot"], addedLabels: ["autopilot"] }))
+        .labels,
     ).toStrictEqual(["bug", "autopilot"]);
     expect(createWorkItemInput(fields({ addedLabels: ["autopilot"] })).labels).toStrictEqual([
       "autopilot",
