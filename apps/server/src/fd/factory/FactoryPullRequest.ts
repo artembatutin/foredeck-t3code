@@ -1119,7 +1119,7 @@ const make = Effect.gen(function* () {
 
       // A host's server error or dropped request is tried again; `create_pr` takes a pull request
       // already open for the branch first, so one the host did open is not asked for twice.
-      const result = yield* retryingHostFailures(
+      const createPr = retryingHostFailures(
         refusedOffTarget(
           delivery,
           gitWorkflow.runStackedAction(
@@ -1139,6 +1139,24 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
+      const first = yield* createPr;
+      const sentByFactory = first.pr.status === "created";
+      // The host created it, but core's lookup of its number failed or found nothing yet. Asked
+      // again, `create_pr` returns the pull request now open on the branch; a second ask that
+      // fails leaves the first answer, which blocks below.
+      const result =
+        sentByFactory && openedPullRequest(first) === undefined
+          ? yield* createPr.pipe(
+              Effect.catchCause((cause) =>
+                Cause.hasInterruptsOnly(cause)
+                  ? Effect.interrupt
+                  : Effect.logWarning(
+                      "factory could not look up the pull request it created",
+                      cause,
+                    ).pipe(Effect.as(first)),
+              ),
+            )
+          : first;
       const opened = openedPullRequest(result);
       if (opened === undefined) {
         return yield* new FactoryPullRequestNotOpenedError({
@@ -1171,7 +1189,7 @@ const make = Effect.gen(function* () {
               saved,
               expectedHead: target.branch,
               key: item.key,
-              ...(result.pr.status === "created" ? { sent: { title: prTitle, body: prBody } } : {}),
+              ...(sentByFactory ? { sent: { title: prTitle, body: prBody } } : {}),
             });
       return {
         pullRequest: opened,

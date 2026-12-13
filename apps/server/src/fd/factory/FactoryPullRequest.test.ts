@@ -669,6 +669,50 @@ describe("the PR stage", () => {
     ),
   );
 
+  const createdUnnumbered = stackedResult({
+    status: "created",
+    baseBranch: "main",
+    headBranch: branch,
+    title: "t",
+  });
+  let createAnswers = 0;
+
+  it.effect("opens with the pull request found when the host created it without its number", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        world.respond = () =>
+          Effect.succeed(
+            world.calls.length === 1
+              ? createdUnnumbered
+              : stackedResult({
+                  status: "opened_existing",
+                  url: prUrl,
+                  number: 7,
+                  baseBranch: "main",
+                  headBranch: branch,
+                  title: "feat: fd-aaaaaa Add the export button",
+                }),
+          );
+        const { deliveryId } = yield* reviewAccepted(world);
+
+        yield* runEnds(deliveryId, reviewer, reviewRun);
+
+        const state = yield* stateOf(deliveryId);
+        assert.strictEqual(state.status, "pr_open");
+        assert.isNull(state.block);
+        assert.deepStrictEqual(state.pullRequest, { number: 7, url: prUrl, headBranch: branch });
+        assert.deepStrictEqual(
+          world.calls.map((call) => call.action),
+          ["create_pr", "create_pr"],
+        );
+        assert.deepStrictEqual(
+          world.dispatched.map((command) => command.type),
+          ["thread.pull-request.link", "thread.pull-request.watch"],
+        );
+      }),
+    ),
+  );
+
   it.effect.each([
     {
       name: "the stacked action fails",
@@ -682,19 +726,42 @@ describe("the PR stage", () => {
         ),
       detail: () =>
         "Factory hit an unexpected error while trying to open the pull request: Git manager failed in runPrStep: remote: Permission to acme/alpha.git denied to ada (token [redacted]).",
+      calls: 1,
     },
     {
-      name: "the action reports a pull request without its number and URL",
-      respond: () =>
-        Effect.succeed(
-          stackedResult({ status: "created", baseBranch: "main", headBranch: branch, title: "t" }),
-        ),
+      name: "the action twice reports a pull request without its number and URL",
+      respond: () => Effect.succeed(createdUnnumbered),
       detail: (deliveryId: string) =>
         `Factory could not open the pull request. The pull request step for delivery ${deliveryId} ended created without a number and URL.`,
+      calls: 2,
+    },
+    {
+      name: "the action reports a created pull request, then fails to find it",
+      respond: (input: GitRunStackedActionInput) =>
+        input.action === "create_pr" && createAnswers++ === 0
+          ? Effect.succeed(createdUnnumbered)
+          : Effect.fail(
+              new GitManagerError({
+                operation: "runPrStep",
+                cwd: "/worktrees/item",
+                detail: "lookup failed",
+              }),
+            ),
+      detail: (deliveryId: string) =>
+        `Factory could not open the pull request. The pull request step for delivery ${deliveryId} ended created without a number and URL.`,
+      calls: 2,
+    },
+    {
+      name: "the action skips the pull request",
+      respond: () => Effect.succeed(stackedResult({ status: "skipped_not_requested" })),
+      detail: (deliveryId: string) =>
+        `Factory could not open the pull request. The pull request step for delivery ${deliveryId} ended skipped_not_requested without a number and URL.`,
+      calls: 1,
     },
   ] as const)("blocks with a sentence naming the cause when $name", (testCase) =>
     withWorld((world) =>
       Effect.gen(function* () {
+        createAnswers = 0;
         world.respond = testCase.respond;
         const { deliveryId } = yield* reviewAccepted(world);
 
@@ -711,7 +778,7 @@ describe("the PR stage", () => {
         // No credential reaches the stored state.
         assert.notInclude(JSON.stringify(state), "ghp_secret");
         assert.isNull(state.pullRequest);
-        assert.strictEqual(world.calls.length, 1);
+        assert.strictEqual(world.calls.length, testCase.calls);
         assert.deepStrictEqual(world.dispatched, []);
         assert.deepStrictEqual((yield* attemptsOf(deliveryId)).slice(-1), [
           { stage: "pr", outcome: "blocked" },
