@@ -9,6 +9,7 @@ import type {
   FactoryDeliveryState,
   FactoryEffect,
   FactoryEvent,
+  FactoryLaunchEffect,
   FactoryReviewJudgment,
   FactoryReviewSource,
 } from "./state.ts";
@@ -276,6 +277,120 @@ describe("a submission while the reviewer runs", () => {
   it("blocks when the reviewer thread is deleted", () => {
     expect(advance(reviewing, { type: "thread.deleted", threadId: reviewer })).toEqual(
       blockedState(reviewing, { reason: "thread_deleted", threadId: reviewer }),
+    );
+  });
+});
+
+describe("a review run that ends without a review", () => {
+  const relaunchRun = RunId.make("run-relaunch");
+  const relaunched = ThreadId.make("thread-reviewer-relaunched");
+  const launch: Omit<FactoryLaunchEffect, "id"> = {
+    type: "launch_thread",
+    role: "reviewer",
+    workspace: { type: "existing_worktree", worktreePath },
+  };
+  const relaunching = advance(reviewing, finished(reviewer, reviewRun, "interrupted")).delivery;
+  const rereviewing = run(relaunching, {
+    type: "thread.launched",
+    effectId: REVIEW_LAUNCH + 1,
+    threadId: relaunched,
+    runId: relaunchRun,
+    worktreePath,
+    baseline: head,
+  }).delivery;
+
+  it.each(["interrupted", "failed"] as const)(
+    "launches the reviewer once more on the same worktree when its run ends %s",
+    (status) => {
+      expect(advance(reviewing, finished(reviewer, reviewRun, status))).toEqual(
+        issued({ ...reviewing, reviewRelaunched: 1 }, { ...launch, id: REVIEW_LAUNCH + 1 }),
+      );
+    },
+  );
+
+  it("awaits the fresh reviewer in the same round and takes its review", () => {
+    expect(rereviewing).toMatchObject({
+      status: "running",
+      stage: "review",
+      reviewRound: 1,
+      threads: { author, reviewer: relaunched },
+      awaiting: { type: "run", threadId: relaunched, runId: relaunchRun },
+    });
+    const done = run(
+      rereviewing,
+      submitted(accepted("mcp", false), { threadId: relaunched, runId: relaunchRun }),
+      finished(relaunched, relaunchRun),
+    ).delivery;
+    expect(done.stage).toBe("record");
+  });
+
+  it("blocks with run_ended when the relaunched run ends without a review too", () => {
+    expect(advance(rereviewing, finished(relaunched, relaunchRun, "interrupted"))).toEqual(
+      blockedState(rereviewing, {
+        reason: "run_ended",
+        threadId: relaunched,
+        runId: relaunchRun,
+        runStatus: "interrupted",
+      }),
+    );
+  });
+
+  it("spends no review follow-up and starts no review round", () => {
+    const repaired = { ...reviewing, rounds: { fix: 1, review: 1 } };
+    const next = advance(repaired, finished(reviewer, reviewRun, "interrupted")).delivery;
+    expect(next.status).toBe("running");
+    expect(next.awaiting).toMatchObject({ type: "effect", effect: launch });
+    expect(next.rounds).toEqual(repaired.rounds);
+    expect(next.limits).toEqual(repaired.limits);
+    expect(next.reviewRound).toBe(repaired.reviewRound);
+    expect(next.reviews).toEqual(repaired.reviews);
+  });
+
+  it.each(["cancelled", "rolled_back"] as const)("blocks a %s reviewer run at once", (status) => {
+    expect(advance(reviewing, finished(reviewer, reviewRun, status))).toEqual(
+      blockedState(reviewing, {
+        reason: "run_ended",
+        threadId: reviewer,
+        runId: reviewRun,
+        runStatus: status,
+      }),
+    );
+  });
+
+  it("blocks an author run that ends at once", () => {
+    const authoring = run(
+      queuedDeliveryState({ branch: "fd/item-7", baseRef: "main" }),
+      {
+        type: "start",
+      },
+      {
+        type: "thread.launched",
+        effectId: 1,
+        threadId: author,
+        runId: authorRun,
+        worktreePath,
+        baseline,
+      },
+    ).delivery;
+    expect(advance(authoring, finished(author, authorRun, "interrupted"))).toEqual(
+      blockedState(authoring, {
+        reason: "run_ended",
+        threadId: author,
+        runId: authorRun,
+        runStatus: "interrupted",
+      }),
+    );
+  });
+
+  it("does not relaunch a delivery told to stop after its step", () => {
+    const stopping = { ...reviewing, status: "stopping" as const };
+    expect(advance(stopping, finished(reviewer, reviewRun, "interrupted"))).toEqual(
+      blockedState(stopping, {
+        reason: "run_ended",
+        threadId: reviewer,
+        runId: reviewRun,
+        runStatus: "interrupted",
+      }),
     );
   });
 });

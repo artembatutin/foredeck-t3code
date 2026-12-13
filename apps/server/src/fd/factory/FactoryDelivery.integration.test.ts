@@ -409,6 +409,56 @@ describe("Factory single-item delivery", () => {
       ),
   );
 
+  it.live("relaunches a reviewer whose run failed once, as an attempt of its own", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const author = yield* world.start;
+        yield* authorCommits(author.worktreePath, "feat: add the export button");
+        yield* world.endRun(author.runId, "completed");
+        const first = yield* awaitedRun(author.deliveryId);
+        assert.strictEqual(yield* world.endRun(first.runId, "failed"), "failed");
+
+        const relaunched = yield* stateOf(author.deliveryId);
+        assert.strictEqual(relaunched.status, "running");
+        assert.strictEqual(relaunched.stage, "review");
+        assert.strictEqual(relaunched.reviewRound, 1);
+        const second = yield* awaitedRun(author.deliveryId);
+        assert.notStrictEqual(second.threadId, first.threadId);
+        assert.strictEqual(relaunched.threads.reviewer, second.threadId);
+        const attempts = () =>
+          Effect.flatMap(FactoryStageRunStore.FactoryStageRunStore, (runs) =>
+            runs.listByDelivery(author.deliveryId),
+          ).pipe(
+            Effect.orDie,
+            Effect.map((rows) =>
+              rows
+                .filter(({ stage }) => stage === "review")
+                .map(({ attempt, runId, outcome }) => ({ attempt, runId, outcome })),
+            ),
+          );
+        assert.deepStrictEqual(yield* attempts(), [
+          { attempt: 1, runId: first.runId, outcome: "cancelled" },
+          { attempt: 2, runId: second.runId, outcome: null },
+        ]);
+
+        // The second run that ends without a review blocks as before.
+        yield* world.endRun(second.runId, "failed");
+        const state = yield* stateOf(author.deliveryId);
+        assert.strictEqual(state.status, "blocked");
+        assert.deepStrictEqual(state.block, {
+          reason: "run_ended",
+          threadId: second.threadId,
+          runId: second.runId,
+          runStatus: "failed",
+        });
+        assert.deepStrictEqual(yield* attempts(), [
+          { attempt: 1, runId: first.runId, outcome: "cancelled" },
+          { attempt: 2, runId: second.runId, outcome: "blocked" },
+        ]);
+      }),
+    ),
+  );
+
   it.live.each(["still pending", "already running"] as const)(
     "awaits the author run's restart continuation, its continuation %s as Factory boots, and goes on once it completes",
     (continuation) =>
