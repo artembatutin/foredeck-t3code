@@ -30,7 +30,7 @@ project's settings under **Factory**, and the defaults work:
   example to install dependencies. Left empty, a project with exactly one package manager's
   lockfile installs from it (such as `npm ci` or `pnpm install --frozen-lockfile`).
 - **Main check** is optional. After a pull request merges, it runs on the base branch's latest
-  commit in a fresh worktree. A failure runs once more on the same commit, and only the second
+  commit in a fresh worktree. A failure other than a timeout runs once more on the same commit, and only the second
   result counts. While the last main check failed, Factory starts nothing new by itself, so work
   does not pile onto a broken base branch; fix the branch, then **Check main now**.
 - **Role models** pick the author's and the reviewer's model and options, such as reasoning effort.
