@@ -18,6 +18,11 @@ not owner-authorized work in this fork.
   explicit feature entry points. Respect the runbook's [enforced fd boundary](docs/operations/foredeck-development.md#enforced-fd-boundary);
   keep necessary core integration edits small and declared. Do not bypass or weaken
   the boundary check to make a task pass.
+- Strings the fork adds or changes are English only. Wrap them as
+  [14_i18n.md](docs/internals/14_i18n.md) says and run `vp run i18n:generate` in each app that
+  changed, so every catalog holds the key with its English seed. Do not translate them, and do
+  not report an English seed or ask for a translation in a review. This overrides the Languages
+  line below for the fork's strings.
 - GitHub Actions is disabled for this fork; no hosted CI status is required to merge.
   Verify affected behavior locally, record commands and limitations, and fix relevant
   failures before integration. Repository-wide checks still require an explicit request.
