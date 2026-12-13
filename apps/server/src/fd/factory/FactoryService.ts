@@ -98,6 +98,7 @@ import { namedPathCandidates, orderAvoidingOverlap } from "./overlap.ts";
 import { blockedAtVerify } from "./snapshot.ts";
 import { boundBlockLog, readLogTail } from "./verify/logTail.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
+import { limitWaitOverdue } from "./usageLimit.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
@@ -2240,7 +2241,8 @@ const make = Effect.gen(function* () {
           return yield* new FactoryResumeRefusedError({ deliveryId, status });
         }
         // A run that failed on a usage limit core can still continue at its reset: running it
-        // again now would only fail the same way, so the delivery waits for the reset instead.
+        // again now would only fail the same way, so the delivery waits for the reset instead,
+        // unless that reset is so long past that the wait would only block again.
         const { block } = current.state;
         if (block?.reason === "run_ended" && block.runStatus === "failed") {
           const limit = yield* threads
@@ -2252,7 +2254,10 @@ const make = Effect.gen(function* () {
                 ),
               ),
             );
-          if (limit !== undefined) {
+          if (
+            limit !== undefined &&
+            !limitWaitOverdue(limit, DateTime.toEpochMillis(yield* DateTime.now))
+          ) {
             const event = {
               type: "run.limited",
               threadId: block.threadId,

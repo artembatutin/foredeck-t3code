@@ -33,7 +33,7 @@ import * as FactoryOwnership from "./FactoryOwnership.ts";
 import { isPendingApproval, launchDeliveryId } from "./FactoryThreadEffects.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import { type RunCreated, runCreated, wakeOf } from "./followThrough.ts";
-import { usageLimitOf } from "./usageLimit.ts";
+import { limitWaitOverdue, usageLimitOf } from "./usageLimit.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import {
@@ -42,6 +42,7 @@ import {
   followedThread,
   isTerminal,
   isTerminalRunStatus,
+  waitsOnLimit,
 } from "./pipeline/state.ts";
 
 /**
@@ -301,6 +302,30 @@ const make = Effect.gen(function* () {
   });
 
   /**
+   * Blocks a delivery still waiting on a usage limit long after its reset, as its run's failure
+   * did before waits: core sends no continuation for a thread with a pending request, a settled
+   * one, or one its gate declined, and the wait would hold the queue for good.
+   */
+  const blockOverdueLimitWait = Effect.fn("FactoryReactor.blockOverdueLimitWait")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+  ) {
+    const limit = waitsOnLimit(delivery.state);
+    if (
+      limit === undefined ||
+      !limitWaitOverdue(limit, DateTime.toEpochMillis(yield* DateTime.now))
+    )
+      return;
+    const { awaiting } = delivery.state;
+    if (awaiting?.type !== "run") return;
+    yield* worker.step(delivery.deliveryId, {
+      type: "run.finished",
+      threadId: awaiting.threadId,
+      runId: awaiting.runId,
+      status: "failed",
+    });
+  });
+
+  /**
    * Core's sync stops reading a settled thread's pull requests, so a delivery whose thread was
    * settled before its pull request merged would never hear of it: Factory asks the host itself.
    */
@@ -310,6 +335,9 @@ const make = Effect.gen(function* () {
         active,
         (delivery) =>
           Effect.gen(function* () {
+            yield* blockOverdueLimitWait(delivery).pipe(
+              Effect.catchCause(logSkipped("factory overdue limit wait check skipped")),
+            );
             if (!followsPullRequest(delivery)) return;
             const threadId = yield* pullRequestThread(delivery);
             if (threadId === undefined) return;
@@ -352,12 +380,18 @@ const make = Effect.gen(function* () {
         yield* takeRunEnd(awaiting.threadId, awaiting.runId, (event) =>
           worker.step(deliveryId, event),
         );
+        const waiting = yield* read;
+        if (waiting !== undefined) yield* blockOverdueLimitWait(waiting);
       } else {
-        // Blocked on a failed run before Factory knew a usage limit for a wait: it waits now.
+        // Blocked on a failed run before Factory knew a usage limit for a wait: it waits now,
+        // unless its reset is so long past that the wait would only block again.
         const block = (yield* read)?.state.block;
         if (block?.reason === "run_ended" && block.runStatus === "failed") {
+          const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
           yield* takeRunEnd(block.threadId, block.runId, (event) =>
-            event.type === "run.limited" ? worker.step(deliveryId, event) : Effect.void,
+            event.type === "run.limited" && !limitWaitOverdue(event.limit, nowMs)
+              ? worker.step(deliveryId, event)
+              : Effect.void,
           );
         }
       }

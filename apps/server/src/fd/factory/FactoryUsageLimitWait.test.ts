@@ -3,6 +3,7 @@ import { RunId, type ThreadId } from "@t3tools/contracts";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -241,6 +242,102 @@ describe("a stage run that hits a usage limit", () => {
             assert.strictEqual(state.limitWait?.runId, author.runId);
           }),
         );
+      }),
+    ),
+  );
+});
+
+describe("a usage-limit wait that core never continues", () => {
+  /**
+   * The run fails on a limit resetting `resetInMinutes` from now; the clock then moves to Factory's
+   * sweep 35 minutes on, with no continuation, since core's recovery does not run here.
+   */
+  const waitPastReset = (
+    world: Parameters<Parameters<typeof withProject>[1]>[0],
+    resetInMinutes: number,
+  ) =>
+    Effect.gen(function* () {
+      const author = yield* world.start;
+      yield* usageLimitFailure(author.threadId, author.runId, { resetInMinutes });
+      yield* drainFactory;
+      assert.strictEqual((yield* stateOf(author.deliveryId)).limitWait?.runId, author.runId);
+      yield* TestClock.adjust("35 minutes");
+      yield* drainFactory;
+      return author;
+    });
+
+  const blockedOnRun = (threadId: ThreadId, runId: RunId) =>
+    ({ reason: "run_ended", threadId, runId, runStatus: "failed" }) as const;
+
+  it.effect("blocks 31 minutes past the reset, and holds no new start", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const author = yield* waitPastReset(world, 4);
+
+        const state = yield* stateOf(author.deliveryId);
+        assert.strictEqual(state.status, "blocked");
+        assert.deepStrictEqual(state.block, blockedOnRun(author.threadId, author.runId));
+        assert.isUndefined(state.limitWait);
+        assert.isDefined((yield* snapshotOf(author.deliveryId)).needsYou);
+        const next = yield* Effect.flatMap(service, (factory) =>
+          factory.startNext({ projectId: world.projectId }),
+        ).pipe(Effect.orDie);
+        assert.notInclude(["usage_limited", "at_limit"], next.type);
+      }),
+    ),
+  );
+
+  it.effect("still waits 29 minutes past the reset", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const author = yield* waitPastReset(world, 6);
+        const resetAt = yield* resetOf(author.threadId, author.runId);
+
+        const state = yield* stateOf(author.deliveryId);
+        assert.strictEqual(state.status, "running");
+        assert.isNull(state.block);
+        assert.strictEqual(state.limitWait?.runId, author.runId);
+        const held = yield* Effect.flatMap(service, (factory) =>
+          factory.startNext({ projectId: world.projectId }),
+        ).pipe(Effect.orDie);
+        assert.deepStrictEqual(held, { type: "usage_limited", resetAt });
+      }),
+    ),
+  );
+
+  it.effect("stays blocked across a boot", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const author = yield* waitPastReset(world, 4);
+        assert.strictEqual((yield* stateOf(author.deliveryId)).status, "blocked");
+
+        yield* world.rebuild(
+          Effect.gen(function* () {
+            yield* drainFactory;
+            const state = yield* stateOf(author.deliveryId);
+            assert.strictEqual(state.status, "blocked");
+            assert.deepStrictEqual(state.block, blockedOnRun(author.threadId, author.runId));
+            assert.isUndefined(state.limitWait);
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("resumes as any failed run's block does, without waiting again", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const author = yield* waitPastReset(world, 4);
+        const runsBefore = (yield* threadProjection(author.threadId)).runs.length;
+
+        const resumed = yield* Effect.flatMap(service, (factory) =>
+          factory.resume(author.deliveryId),
+        ).pipe(Effect.orDie);
+        yield* drainFactory;
+        assert.strictEqual(resumed.state.status, "running");
+        assert.isNull(resumed.state.block);
+        assert.isUndefined(toFactoryDelivery(resumed).limitWait);
+        assert.isAbove((yield* threadProjection(author.threadId)).runs.length, runsBefore);
       }),
     ),
   );
