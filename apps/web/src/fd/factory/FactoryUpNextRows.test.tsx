@@ -6,7 +6,8 @@ import {
   type WorkSource,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
-import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -26,31 +27,39 @@ vi.mock("gt-react", async (importOriginal) => {
 vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
   FdListRow: ({
+    glyph,
     reference,
+    status,
     meta,
     actions,
   }: {
+    glyph?: ReactNode;
     reference?: ReactNode;
+    status?: ReactNode;
     meta?: ReactNode;
     actions?: ReactNode;
   }) => (
     <div data-row={reference} data-meta={meta}>
+      <span data-glyph>{glyph}</span>
+      <span data-status>{status}</span>
       {actions}
     </div>
   ),
 }));
 vi.mock("../work-management", () => ({
-  PRIORITY_LABELS: {},
-  WorkSourceGlyph: () => null,
-}));
-vi.mock("../../components/ui/button", () => ({
-  Button: (props: object) => <button {...props} />,
+  WorkSourceGlyph: () => <i data-source-glyph />,
+  WorkPriorityMark: ({ priority }: { priority: { level: string } }) => (
+    <i data-priority-mark={priority.level} />
+  ),
+  workPriorityLabel: (priority: { level: string }) => `priority ${priority.level}`,
 }));
 vi.mock("../../components/ui/tooltip", () => ({
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
-  TooltipTrigger: ({ render, children }: { render: ReactElement; children: ReactNode }) =>
-    cloneElement(render, {}, children),
-  TooltipPopup: ({ children }: { children: ReactNode }) => <span data-tooltip>{children}</span>,
+  TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
+  TooltipPopup: () => null,
+}));
+vi.mock("./FactoryUpNextRowMenu", () => ({
+  FactoryUpNextRowMenu: ({ item }: { item: { key: string } }) => <span data-menu={item.key} />,
 }));
 
 const { FactoryUpNextRows } = await import("./FactoryUpNextRows");
@@ -62,7 +71,11 @@ const source = {
   capabilities: { fields: ["labels"] },
 } as unknown as WorkSource;
 
-const item = (key: string, blockedBy: ReadonlyArray<string> = []): WorkItemSummary => ({
+const item = (
+  key: string,
+  blockedBy: ReadonlyArray<string> = [],
+  priority: WorkItemSummary["priority"] = null,
+): WorkItemSummary => ({
   ref: { sourceId, itemId: WorkItemId.make(`id-${key}`) },
   kind: "markdown",
   key,
@@ -70,7 +83,7 @@ const item = (key: string, blockedBy: ReadonlyArray<string> = []): WorkItemSumma
   status: "todo",
   nativeStatus: null,
   blocked: blockedBy.length > 0,
-  priority: null,
+  priority,
   labels: [FACTORY_AUTOPILOT_LABEL],
   assignee: null,
   parent: null,
@@ -83,7 +96,7 @@ const item = (key: string, blockedBy: ReadonlyArray<string> = []): WorkItemSumma
 });
 
 const queue = [
-  item("fd-ready1"),
+  item("fd-ready1", [], "high"),
   item("fd-wait01", ["id-fd-ready1"]),
   item("fd-ready2"),
   item("fd-wait02", ["id-fd-elsewh", "id-fd-ready2", "id-fd-ready1"]),
@@ -96,18 +109,23 @@ afterEach(() => {
   renderer = undefined;
 });
 
-const render = (waitingOpen: boolean) => {
+const render = (
+  waitingOpen: boolean,
+  entries: ReadonlyArray<{ item: WorkItemSummary; source: WorkSource; before?: string }> = queue,
+) => {
   const opened: Array<WorkItemRef> = [];
   const toggled: Array<boolean> = [];
   act(() => {
     renderer = create(
       <FactoryUpNextRows
-        rows={queue}
+        environmentId={EnvironmentId.make("environment-1")}
+        projectId={ProjectId.make("project-1")}
+        rows={entries}
         waitingOpen={waitingOpen}
         onWaitingOpenChange={(open) => toggled.push(open)}
         removable={() => true}
+        toasts={{ add: () => "toast", close: () => {} } as never}
         onOpen={(ref) => opened.push(ref)}
-        onRemove={() => Promise.resolve(null)}
       />,
     );
   });
@@ -124,16 +142,73 @@ const rows = (root: ReactTestInstance) =>
     (node) => node.type === "div" && node.props["data-row"] !== undefined && shown(node),
   );
 
+const part = (row: ReactTestInstance, name: string) =>
+  row.find((node) => node.type === "span" && node.props[name] === true);
+const placeOf = (row: ReactTestInstance) => text(part(row, "data-glyph"));
+const folds = (root: ReactTestInstance) =>
+  root.findAll((node) => node.type === "button" && node.props["aria-expanded"] !== undefined);
+
 describe("FactoryUpNextRows", () => {
-  it("numbers the items that can start and folds the waiting ones under a count", () => {
-    const { root, toggled } = render(false);
-    expect(rows(root).map((row) => [row.props["data-row"], row.props["data-meta"]])).toEqual([
+  it("draws each row on one line, its place first where the glyph sits and its priority mark last", () => {
+    const { root } = render(false);
+    const shownRows = rows(root);
+    expect(shownRows.map((row) => [row.props["data-row"], placeOf(row)])).toEqual([
       ["fd-ready1", "1"],
       ["fd-ready2", "2"],
     ]);
-    const fold = root.find(
-      (node) => node.type === "button" && node.props["aria-expanded"] !== undefined,
+    for (const row of shownRows) expect(row.props["data-meta"]).toBeUndefined();
+    const place = part(shownRows[0]!, "data-glyph").find(
+      (node) => node.props["data-up-next-place"] !== undefined,
     );
+    expect((place.props.className as string).split(" ")).toEqual(
+      expect.arrayContaining(["text-right", "tabular-nums"]),
+    );
+    expect(
+      part(shownRows[0]!, "data-status").findAll(
+        (node) => node.props["data-priority-mark"] !== undefined,
+      )[0]?.props["data-priority-mark"],
+    ).toBe("high");
+    expect(text(part(shownRows[0]!, "data-status"))).toBe("priority high");
+    expect(part(shownRows[1]!, "data-status").children).toEqual([]);
+  });
+
+  it("shows the first five that can start and folds the rest under how many more", () => {
+    const many = Array.from({ length: 7 }, (_, index) => ({
+      item: item(`fd-many0${index + 1}`),
+      source,
+    }));
+    const { root } = render(false, many);
+    expect(rows(root).map((row) => [row.props["data-row"], placeOf(row)])).toEqual([
+      ["fd-many01", "1"],
+      ["fd-many02", "2"],
+      ["fd-many03", "3"],
+      ["fd-many04", "4"],
+      ["fd-many05", "5"],
+    ]);
+    const [fold] = folds(root);
+    expect(text(fold!)).toBe("2 more");
+    act(() => fold!.props.onClick());
+    expect(rows(root).map((row) => [row.props["data-row"], placeOf(row)])).toEqual([
+      ["fd-many01", "1"],
+      ["fd-many02", "2"],
+      ["fd-many03", "3"],
+      ["fd-many04", "4"],
+      ["fd-many05", "5"],
+      ["fd-many06", "6"],
+      ["fd-many07", "7"],
+    ]);
+  });
+
+  it("still names the item a row moved ahead for, on its one line", () => {
+    const { root } = render(false, [{ item: item("fd-ahead1"), source, before: "fd-later1" }]);
+    const [row] = rows(root);
+    expect(row!.props["data-meta"]).toBeUndefined();
+    expect(text(row!)).toContain("before fd-later1");
+  });
+
+  it("folds the waiting ones under a count", () => {
+    const { root, toggled } = render(false);
+    const fold = folds(root).at(-1)!;
     expect(fold.props["aria-expanded"]).toBe(false);
     expect(text(fold)).toBe("3 waiting on other items");
     act(() => fold.props.onClick());
@@ -143,12 +218,21 @@ describe("FactoryUpNextRows", () => {
   it("names what each waiting row waits for by key, and the key opens that item", () => {
     const { root, opened } = render(true);
     const waiting = rows(root).slice(2);
-    expect(waiting.map((row) => [row.props["data-row"], row.props["data-meta"]])).toEqual([
-      ["fd-wait01", ""],
-      ["fd-wait02", ""],
-      ["fd-wait03", ""],
+    expect(waiting.map((row) => row.props["data-row"])).toEqual([
+      "fd-wait01",
+      "fd-wait02",
+      "fd-wait03",
     ]);
-    const after = waiting.map((row) => text(row.findAllByType("span")[0]!));
+    const after = waiting.map((row) =>
+      text(
+        row.find(
+          (node) =>
+            node.type === "span" &&
+            typeof node.props.className === "string" &&
+            node.props.className.includes("whitespace-nowrap"),
+        ),
+      ),
+    );
     expect(after).toEqual(["after fd-ready1", "after fd-ready2 and 2 more", "after fd-wait01"]);
     const blocker = waiting[0]!.find(
       (node) => node.type === "button" && text(node) === "fd-ready1",
@@ -157,26 +241,12 @@ describe("FactoryUpNextRows", () => {
     expect(opened).toEqual([{ sourceId, itemId: "id-fd-ready1" }]);
   });
 
-  it("labels the remove control Remove from queue and shows it only on hover or focus", () => {
-    const { root } = render(false);
-    const removes = root.findAll(
-      (node) =>
-        node.type === "button" && node.props["aria-label"] === "Remove from queue" && shown(node),
-    );
-    expect(removes).toHaveLength(2);
-    for (const remove of removes) {
-      let wrapper = remove.parent;
-      while (wrapper !== null && wrapper.type !== "span") wrapper = wrapper.parent;
-      const shown = wrapper!.props.className as string;
-      expect(shown.split(" ")).toEqual(
-        expect.arrayContaining([
-          "opacity-0",
-          "group-hover/up-next:opacity-100",
-          "focus-within:opacity-100",
-        ]),
-      );
-    }
-    const tooltips = root.findAll((node) => node.props["data-tooltip"] === true && shown(node));
-    expect(tooltips.map(text)).toEqual(["Remove from queue", "Remove from queue"]);
+  it("gives every row its menu", () => {
+    const { root } = render(true);
+    expect(
+      root
+        .findAll((node) => node.props["data-menu"] !== undefined)
+        .map((n) => n.props["data-menu"]),
+    ).toEqual(["fd-ready1", "fd-ready2", "fd-wait01", "fd-wait02", "fd-wait03"]);
   });
 });

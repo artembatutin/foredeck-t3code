@@ -22661,8 +22661,6 @@
   "9b9821869a1432e6": "Acceptance",
   "8ef0fae8e374c375": "Loading deliveries…",
   "1b351acea405d1d5": "Factory breadcrumb",
-  "4922bb99b6524009": [["key"], " removed from the queue"],
-  "d30b3f20bc399347": ["Undone. ", ["key"], " is queued again"],
   "04fa13268b1e6bd1": "Factory is not available",
   "a8176b7646549478": "Connect to a server that offers Factory.",
   "7dccce45019811f5": "Deliver an item from Work, or review and start an idea with the assistant, and its progress shows here.",
@@ -22778,6 +22776,16 @@
   "f256b358d2fca114": ["Show ", ["count"], " under this delivery"],
   "1cdd3218f6473ff6": "Threads under this delivery",
   "a069b8e067b76254": "Waiting for you",
+  "4922bb99b6524009": [["key"], " removed from the queue"],
+  "d30b3f20bc399347": ["Undone. ", ["key"], " is queued again"],
+  "f1e482bf8bf162c4": "Delivering…",
+  "bd3386b20bcef1b8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more"
+  ],
   "fb6385f868e7fcc5": [
     {
       "i": 1,

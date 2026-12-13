@@ -23092,8 +23092,6 @@
   "9b9821869a1432e6": "Akzeptanz",
   "8ef0fae8e374c375": "Zustellungen werden geladen…",
   "1b351acea405d1d5": "Factory-Navigationspfad",
-  "4922bb99b6524009": [["key"], " aus der Warteschlange entfernt"],
-  "d30b3f20bc399347": ["Rückgängig gemacht. ", ["key"], " ist wieder eingereiht"],
   "04fa13268b1e6bd1": "Factory ist nicht verfügbar",
   "a8176b7646549478": "Verbinde dich mit einem Server, der Factory anbietet.",
   "7dccce45019811f5": "Liefere ein Element aus „Arbeit“ oder prüfe und starte eine Idee mit dem Assistenten, und ihr Fortschritt erscheint hier.",
@@ -23208,6 +23206,16 @@
   "f256b358d2fca114": [["count"], " unter dieser Lieferung einblenden"],
   "1cdd3218f6473ff6": "Threads unter dieser Lieferung",
   "a069b8e067b76254": "Wartet auf dich",
+  "4922bb99b6524009": [["key"], " aus der Warteschlange entfernt"],
+  "d30b3f20bc399347": ["Rückgängig gemacht. ", ["key"], " ist wieder eingereiht"],
+  "f1e482bf8bf162c4": "Wird geliefert…",
+  "bd3386b20bcef1b8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " weitere"
+  ],
   "fb6385f868e7fcc5": [
     {
       "i": 1,
