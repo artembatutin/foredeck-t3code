@@ -23,10 +23,40 @@ vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
 vi.mock("../../components/ui/input", () => ({ Input: (props: object) => <input {...props} /> }));
-vi.mock("../../components/ui/popover", () => {
-  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
-  return { Popover: passthrough, PopoverPopup: passthrough, PopoverTrigger: passthrough };
-});
+// The real picker is a Combobox, driven in WorkVersionPicker.browser.test.tsx; here its rows are
+// plain buttons and its search a plain input.
+vi.mock("./WorkSearchPicker", () => ({
+  WorkSearchPicker: ({
+    rows,
+    query,
+    onQueryChange,
+    onPick,
+    inputLabel,
+    children,
+  }: {
+    rows: ReadonlyArray<{ key: string; label: string; detail?: string }>;
+    query: string;
+    onQueryChange: (query: string) => void;
+    onPick: (row: unknown) => void;
+    inputLabel: string;
+    children?: ReactNode;
+  }) =>
+    children ?? (
+      <>
+        <input
+          aria-label={inputLabel}
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+        />
+        {rows.map((row) => (
+          <button key={row.key} type="button" onClick={() => onPick(row)}>
+            {row.label}
+            {row.detail ?? ""}
+          </button>
+        ))}
+      </>
+    ),
+}));
 const world = vi.hoisted(() => ({
   versions: [] as Array<WorkVersion>,
   createVersion: vi.fn(),
@@ -118,7 +148,7 @@ it("removes a version by itself and adds back only that one on Undo", async () =
   expect(update).toHaveBeenLastCalledWith({ fixVersions: { add: ["1.4"], remove: [] } });
 });
 
-it("offers the unreleased versions the item does not have, filtered as you type", async () => {
+it("offers the item's versions, then the unreleased ones it lacks, filtered as you type", async () => {
   world.versions = [
     version("1.3", { released: true }),
     version("1.4"),
@@ -126,12 +156,14 @@ it("offers the unreleased versions the item does not have, filtered as you type"
     version("2.0"),
   ];
   const { view, update } = await render();
-  const offered = () => buttons(view).filter((text) => text !== "1.4");
-  // The item's own 1.4 is its chip, never an offer.
-  expect(buttons(view).filter((text) => text === "1.4")).toHaveLength(1);
-  expect(offered()).toEqual(["1.52027-01-15", "2.0"]);
+  const offered = () =>
+    view.root
+      .findAll((node) => node.type === "button" && node.props["aria-label"] === undefined)
+      .map((node) => textOf(node));
+  // The item's own 1.4 is listed once, chosen, before the versions it can add.
+  expect(offered()).toEqual(["1.4", "1.52027-01-15", "2.0"]);
   await type(view, "1.");
-  expect(offered()).toEqual(["1.52027-01-15", "Create 1."]);
+  expect(offered()).toEqual(["1.4", "1.52027-01-15", "Create version 1."]);
   await act(async () => button(view, "1.52027-01-15").props.onClick());
   expect(update).toHaveBeenCalledWith({ fixVersions: { add: ["1.5"], remove: [] } });
 });
@@ -195,10 +227,10 @@ it("ends with Create and the typed name, which opens a form and creates nothing 
   world.versions = [version("1.4"), version("1.5")];
   const { view, update } = await render();
   await type(view, "1.5");
-  expect(buttons(view)).not.toContain("Create 1.5");
+  expect(buttons(view)).not.toContain("Create version 1.5");
   await type(view, " 2.0 ");
-  expect(buttons(view).at(-1)).toBe("Create 2.0");
-  await act(async () => button(view, "Create 2.0").props.onClick());
+  expect(buttons(view).at(-1)).toBe("Create version 2.0");
+  await act(async () => button(view, "Create version 2.0").props.onClick());
   expect(field(view, "Version name").props.value).toBe("2.0");
   expect(field(view, "Release date").props.value).toBe("");
   expect(buttons(view)).toEqual(expect.arrayContaining(["Cancel", "Create"]));
@@ -206,20 +238,12 @@ it("ends with Create and the typed name, which opens a form and creates nothing 
   expect(update).not.toHaveBeenCalled();
 });
 
-it("Enter on a name no version has opens the form instead of creating", async () => {
-  const { view } = await render();
-  await type(view, "2.0");
-  await act(async () => field(view, "Find a version").props.onKeyDown({ key: "Enter" }));
-  expect(field(view, "Version name").props.value).toBe("2.0");
-  expect(world.createVersion).not.toHaveBeenCalled();
-});
-
 it("Create sends the checked name and date, keeps the version dimmed until it is read back", async () => {
   let resolve!: (value: unknown) => void;
   world.createVersion.mockReturnValue(new Promise((done) => (resolve = done)));
   const { view, update } = await render();
   await type(view, "2.O");
-  await act(async () => button(view, "Create 2.O").props.onClick());
+  await act(async () => button(view, "Create version 2.O").props.onClick());
   await act(async () => field(view, "Version name").props.onChange({ target: { value: "2.0" } }));
   await act(async () =>
     field(view, "Release date").props.onChange({ target: { value: "2027-02-01" } }),
@@ -245,7 +269,7 @@ it("Create without a date sends only the name", async () => {
   world.createVersion.mockResolvedValue({ _tag: "Success", value: version("2.0") });
   const { view, update } = await render();
   await type(view, "2.0");
-  await act(async () => button(view, "Create 2.0").props.onClick());
+  await act(async () => button(view, "Create version 2.0").props.onClick());
   await submit(view);
   expect(world.createVersion).toHaveBeenCalledWith({
     environmentId,
@@ -257,10 +281,10 @@ it("Create without a date sends only the name", async () => {
 it("Cancel goes back to the list and sends nothing", async () => {
   const { view, update } = await render();
   await type(view, "2.0");
-  await act(async () => button(view, "Create 2.0").props.onClick());
+  await act(async () => button(view, "Create version 2.0").props.onClick());
   await act(async () => button(view, "Cancel").props.onClick());
   expect(view.root.findAllByType("form")).toEqual([]);
-  expect(buttons(view)).toContain("Create 2.0");
+  expect(buttons(view)).toContain("Create version 2.0");
   expect(world.createVersion).not.toHaveBeenCalled();
   expect(update).not.toHaveBeenCalled();
 });

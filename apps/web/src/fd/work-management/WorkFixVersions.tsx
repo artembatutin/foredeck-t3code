@@ -17,13 +17,13 @@ import { useState } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { removeWorkLabel } from "./removeWorkLabel";
 import { useWorkToasts } from "./useWorkToasts";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
 import { withVersionCounts } from "./versionCounts";
+import { WorkSearchPicker } from "./WorkSearchPicker";
 
 type VersionsPatch = NonNullable<WorkItemPatch["fixVersions"]>;
 
@@ -167,6 +167,7 @@ export function WorkFixVersionsRow({
             sourceId={item.ref.sourceId}
             current={current}
             onAdd={(name) => void add(name)}
+            onRemove={(name) => void remove(name)}
             onCreate={(draft) => void createAndAdd(draft)}
           />
         ) : null}
@@ -183,21 +184,24 @@ export interface WorkVersionDraft {
 }
 
 /**
- * The Add version picker: the project's unreleased versions not in `current`, found by name. A
- * name none has opens a form to check it and date it before `onCreate`, since a created version
- * is shared with the whole project.
+ * The Add version picker: the item's versions first, picking one removes it, then the project's
+ * unreleased versions, found by name. A name none has offers a create row, which opens a form to
+ * check it and date it before `onCreate`, since a created version is shared with the whole
+ * project.
  */
 export function WorkVersionPicker({
   environmentId,
   sourceId,
   current,
   onAdd,
+  onRemove,
   onCreate,
 }: {
   environmentId: EnvironmentId;
   sourceId: WorkSourceId;
   current: ReadonlyArray<string>;
   onAdd: (name: string) => void;
+  onRemove: (name: string) => void;
   onCreate: (draft: WorkVersionDraft) => void;
 }) {
   const gt = useGT();
@@ -212,16 +216,38 @@ export function WorkVersionPicker({
   const { choices, create } = workVersionChoices(versions.data?.versions ?? [], current, search);
   // Only once the versions are read, so a name the project has is never created again.
   const creatable = canCreate && versions.data ? create : null;
+  const needle = search.trim().toLowerCase();
+  const rows = [
+    ...current
+      .filter((name) => name.toLowerCase().includes(needle))
+      .map((name) => ({
+        key: `chosen:${name}`,
+        label: name,
+        chosen: true,
+        pick: "remove" as const,
+      })),
+    ...choices.map((version) => ({
+      key: version.id,
+      label: version.name,
+      detail: version.releaseDate ?? undefined,
+      pick: "add" as const,
+    })),
+    ...(creatable === null
+      ? []
+      : [
+          {
+            key: "\u0000create",
+            label: gt`Create version ${{ version: creatable }}`,
+            create: true,
+            pick: "create" as const,
+          },
+        ]),
+  ];
 
-  const startCreate = (name: string) => setDraft({ name, releaseDate: "" });
   const closePicker = () => {
     setOpen(false);
     setSearch("");
     setDraft(null);
-  };
-  const add = (name: string) => {
-    closePicker();
-    onAdd(name);
   };
   const createAndAdd = (chosen: WorkVersionDraft) => {
     closePicker();
@@ -229,117 +255,74 @@ export function WorkVersionPicker({
   };
 
   return (
-    <Popover
+    <WorkSearchPicker
+      trigger={<Button size="sm" variant="ghost" />}
+      triggerLabel={gt`Add version`}
+      triggerContent={
+        <>
+          <PlusIcon />
+          {gt`Add version`}
+        </>
+      }
       open={open}
-      onOpenChange={(next) => {
-        if (next) setOpen(true);
-        else closePicker();
+      onOpenChange={(next) => (next ? setOpen(true) : closePicker())}
+      // The create row swaps the list for its form, in the same popup; other rows close it.
+      stayOpen
+      rows={rows}
+      query={search}
+      onQueryChange={setSearch}
+      onPick={(row) => {
+        if (row.pick === "create") return setDraft({ name: search.trim(), releaseDate: "" });
+        closePicker();
+        if (row.pick === "remove") onRemove(row.label);
+        else onAdd(row.label);
       }}
+      inputLabel={gt`Find a version`}
+      placeholder={gt`Find a version`}
+      empty={versions.data ? gt`No version matches.` : gt`Loading versions…`}
+      status={
+        versions.error ? <p className="text-destructive text-xs">{versions.error}</p> : undefined
+      }
     >
-      <PopoverTrigger render={<Button size="sm" variant="ghost" />}>
-        <PlusIcon />
-        {gt`Add version`}
-      </PopoverTrigger>
-      <PopoverPopup width="sm" align="start" padding="compact">
-        {draft !== null ? (
-          <form
-            className="space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const name = draft.name.trim();
-              if (name !== "") createAndAdd({ ...draft, name });
-            }}
-          >
-            <label className="block space-y-1">
-              <span className="text-muted-foreground text-xs">{gt`Name`}</span>
-              <Input
-                aria-label={gt`Version name`}
-                value={draft.name}
-                size="sm"
-                autoFocus
-                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-muted-foreground text-xs">{gt`Release date (optional)`}</span>
-              <Input
-                aria-label={gt`Release date`}
-                type="date"
-                value={draft.releaseDate}
-                size="sm"
-                onChange={(event) => setDraft({ ...draft, releaseDate: event.target.value })}
-              />
-            </label>
-            <div className="flex justify-end gap-2">
-              <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>
-                {gt`Cancel`}
-              </Button>
-              <Button type="submit" size="sm" disabled={draft.name.trim() === ""}>
-                {gt({ context: "create a fix version" })`Create`}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <div className="space-y-2">
+      {draft === null ? undefined : (
+        <form
+          className="space-y-2 p-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const name = draft.name.trim();
+            if (name !== "") createAndAdd({ ...draft, name });
+          }}
+        >
+          <label className="block space-y-1">
+            <span className="text-muted-foreground text-xs">{gt`Name`}</span>
             <Input
-              aria-label={gt`Find a version`}
-              placeholder={gt`Find a version`}
-              value={search}
+              aria-label={gt`Version name`}
+              value={draft.name}
               size="sm"
               autoFocus
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                const first = choices[0];
-                if (first !== undefined) add(first.name);
-                else if (creatable !== null) startCreate(creatable);
-              }}
+              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
             />
-            <div className="max-h-56 overflow-y-auto">
-              {choices.map((version) => (
-                <VersionRow
-                  key={version.id}
-                  label={version.name}
-                  detail={version.releaseDate ?? undefined}
-                  onSelect={() => add(version.name)}
-                />
-              ))}
-              {creatable !== null ? (
-                <VersionRow
-                  label={gt`Create ${{ version: creatable }}`}
-                  onSelect={() => startCreate(creatable)}
-                />
-              ) : null}
-              {versions.error ? (
-                <p className="px-2 text-destructive text-xs">{versions.error}</p>
-              ) : null}
-            </div>
+          </label>
+          <label className="block space-y-1">
+            <span className="text-muted-foreground text-xs">{gt`Release date (optional)`}</span>
+            <Input
+              aria-label={gt`Release date`}
+              type="date"
+              value={draft.releaseDate}
+              size="sm"
+              onChange={(event) => setDraft({ ...draft, releaseDate: event.target.value })}
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>
+              {gt`Cancel`}
+            </Button>
+            <Button type="submit" size="sm" disabled={draft.name.trim() === ""}>
+              {gt({ context: "create a fix version" })`Create`}
+            </Button>
           </div>
-        )}
-      </PopoverPopup>
-    </Popover>
-  );
-}
-
-function VersionRow({
-  label,
-  detail,
-  onSelect,
-}: {
-  label: string;
-  detail?: string | undefined;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-      onClick={onSelect}
-    >
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {detail === undefined ? null : (
-        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{detail}</span>
+        </form>
       )}
-    </button>
+    </WorkSearchPicker>
   );
 }

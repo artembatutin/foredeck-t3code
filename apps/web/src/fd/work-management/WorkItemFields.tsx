@@ -32,11 +32,11 @@ import {
   MenuRadioItemIndicator,
   MenuTrigger,
 } from "../../components/ui/menu";
-import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { useEnvironmentQuery } from "../../state/query";
 import { consumeEditEscape, useEditOpener } from "./editEscape";
 import { WorkPriorityMark } from "./shared";
 import { workEnvironment } from "./state";
+import { type WorkPickerRow, WorkSearchPicker } from "./WorkSearchPicker";
 
 /** The one wording of each priority, shared by the menu, its button, the read-only badge and rows. */
 const PRIORITY_LABELS: Record<WorkPriority | "none", string | Msg> = {
@@ -185,6 +185,7 @@ function AssigneePicker({
       searchable={item.capabilities.people}
       suggestions={suggestions}
       label={item.assignee?.label ?? gt`Unassigned`}
+      chosen={item.assignee}
       onChoose={(person) => void update({ assignee: person?.id ?? null })}
       unassign={item.assignee !== null}
     />
@@ -195,12 +196,22 @@ function AssigneePicker({
 export interface WorkPersonChoice {
   readonly key: string;
   readonly label: string;
+  /** The field's value now: listed first, with a check. */
+  readonly chosen?: boolean | undefined;
   readonly onSelect: () => void;
 }
 
+type PersonRow = WorkPickerRow &
+  (
+    | { readonly pick: "person"; readonly person: WorkPerson }
+    | { readonly pick: "choice"; readonly choice: WorkPersonChoice }
+    | { readonly pick: "keep" | "unassign" }
+  );
+
 /**
  * The person search of an assignee control: a source's people where it can search them, the
- * suggested and typed names elsewhere. `unassign` adds an Unassign button that chooses null.
+ * suggested names elsewhere, where a typed name is offered as its own row. `chosen` is listed
+ * first; `unassign` adds an Unassign row that chooses null.
  */
 export function WorkPersonPicker({
   environmentId,
@@ -209,7 +220,7 @@ export function WorkPersonPicker({
   searchable,
   suggestions = [],
   label,
-  labelledBy,
+  chosen = null,
   choices = [],
   unassign = false,
   onChoose,
@@ -220,7 +231,7 @@ export function WorkPersonPicker({
   searchable: boolean;
   suggestions?: ReadonlyArray<WorkPerson> | undefined;
   label: string;
-  labelledBy?: string | undefined;
+  chosen?: WorkPerson | null | undefined;
   choices?: ReadonlyArray<WorkPersonChoice> | undefined;
   unassign?: boolean | undefined;
   onChoose: (person: WorkPerson | null) => void;
@@ -251,94 +262,74 @@ export function WorkPersonPicker({
     setOpen(false);
     setSearch("");
   };
-  const choose = (person: WorkPerson | null) => {
-    close();
-    onChoose(person);
-  };
   const freeText = search.trim();
   const needle = freeText.toLowerCase();
-  const matches = suggestions.filter((person) => person.label.toLowerCase().includes(needle));
-  const offerFreeText = freeText.length > 0 && !matches.some((person) => person.label === freeText);
-  const shownChoices = choices.filter((choice) => choice.label.toLowerCase().includes(needle));
+  const found: ReadonlyArray<WorkPerson> = searchable
+    ? (people.data?.people ?? []).map((person) => ({ id: person.id, label: person.label }))
+    : suggestions.filter((person) => person.label.toLowerCase().includes(needle));
+  const offerFreeText =
+    !searchable &&
+    freeText.length > 0 &&
+    chosen?.label !== freeText &&
+    !found.some((person) => person.label === freeText);
+  const rows: Array<PersonRow> = [
+    ...(chosen !== null && chosen.label.toLowerCase().includes(needle)
+      ? [{ key: `chosen:${chosen.id}`, label: chosen.label, chosen: true, pick: "keep" as const }]
+      : []),
+    ...choices
+      .filter((choice) => choice.label.toLowerCase().includes(needle))
+      .map((choice) => ({
+        key: `choice:${choice.key}`,
+        label: choice.label,
+        chosen: choice.chosen,
+        pick: "choice" as const,
+        choice,
+      })),
+    ...found
+      .filter((person) => person.id !== chosen?.id)
+      .map((person) => ({ key: person.id, label: person.label, pick: "person" as const, person })),
+    // Only with no text typed, so Enter on a search that found no one never unassigns.
+    ...(unassign && freeText.length === 0
+      ? [{ key: "\u0000unassign", label: gt`Unassign`, pick: "unassign" as const }]
+      : []),
+    ...(offerFreeText
+      ? [
+          {
+            key: "\u0000create",
+            label: gt`Assign to ${{ person: freeText }}`,
+            create: true,
+            pick: "person" as const,
+            person: { id: freeText, label: freeText },
+          },
+        ]
+      : []),
+  ];
+  const pick = (row: PersonRow) => {
+    close();
+    if (row.pick === "person") onChoose(row.person);
+    else if (row.pick === "choice") row.choice.onSelect();
+    else if (row.pick === "unassign") onChoose(null);
+  };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={<Button size="sm" variant="outline" />}
-        {...(labelledBy === undefined ? {} : { "aria-labelledby": labelledBy })}
-      >
-        {label}
-      </PopoverTrigger>
-      <PopoverPopup width="sm" align="start" padding="compact">
-        <div className="space-y-2">
-          <Input
-            aria-label={gt`Find a person`}
-            placeholder={searchable ? gt`Find a person` : gt`Assignee`}
-            value={search}
-            size="sm"
-            autoFocus
-            onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !searchable && freeText.length > 0) {
-                choose({ id: freeText, label: freeText });
-              }
-            }}
-          />
-          <div className="max-h-56 overflow-y-auto">
-            {shownChoices.map((choice) => (
-              <PersonRow
-                key={choice.key}
-                label={choice.label}
-                onSelect={() => {
-                  close();
-                  choice.onSelect();
-                }}
-              />
-            ))}
-            {searchable ? (
-              (people.data?.people ?? []).map((person) => (
-                <PersonRow
-                  key={person.id}
-                  label={person.label}
-                  onSelect={() => choose({ id: person.id, label: person.label })}
-                />
-              ))
-            ) : (
-              <>
-                {matches.map((person) => (
-                  <PersonRow key={person.id} label={person.label} onSelect={() => choose(person)} />
-                ))}
-                {offerFreeText ? (
-                  <PersonRow
-                    label={gt`Assign to ${{ person: freeText }}`}
-                    onSelect={() => choose({ id: freeText, label: freeText })}
-                  />
-                ) : null}
-              </>
-            )}
-            {searchable && people.error ? (
-              <p className="px-2 text-destructive text-xs">{people.error}</p>
-            ) : null}
-          </div>
-          {unassign ? (
-            <Button size="sm" variant="outline" onClick={() => choose(null)}>
-              <T>Unassign</T>
-            </Button>
-          ) : null}
-        </div>
-      </PopoverPopup>
-    </Popover>
-  );
-}
-
-function PersonRow({ label, onSelect }: { label: string; onSelect: () => void }) {
-  return (
-    <button
-      type="button"
-      className="min-h-6 w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-      onClick={onSelect}
-    >
-      {label}
-    </button>
+    <WorkSearchPicker
+      trigger={<Button size="sm" variant="outline" />}
+      triggerLabel={gt`Assignee: ${{ person: label }}`}
+      triggerContent={label}
+      open={open}
+      onOpenChange={(next) => (next ? setOpen(true) : close())}
+      rows={rows}
+      query={search}
+      onQueryChange={setSearch}
+      onPick={pick}
+      inputLabel={gt`Find a person`}
+      placeholder={searchable ? gt`Find a person` : gt`Assignee`}
+      empty={gt`No person matches.`}
+      status={
+        searchable && people.error ? (
+          <p className="text-destructive text-xs">{people.error}</p>
+        ) : undefined
+      }
+    />
   );
 }
 

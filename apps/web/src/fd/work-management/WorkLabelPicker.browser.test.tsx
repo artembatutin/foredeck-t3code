@@ -38,11 +38,11 @@ function Harness({
   );
 }
 
-const findField = () => page.getByRole("textbox", { name: "Find a label" });
+const findField = () => page.getByRole("combobox", { name: "Find a label" });
 const rows = () =>
-  [...document.querySelectorAll<HTMLElement>("button[aria-pressed]")].map((row) => row.textContent);
+  [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((row) => row.textContent);
 const open = async () => {
-  await userEvent.click(page.getByRole("button", { name: "Add label" }));
+  await userEvent.click(page.getByRole("combobox", { name: "Add label" }));
   await expect.element(findField()).toHaveFocus();
 };
 
@@ -51,8 +51,8 @@ it("suggests the carried labels with their counts, applied ones first", async ()
   await open();
   expect(rows()).toEqual(["store 1", "android 2", "ui 3"]);
   await expect
-    .element(page.getByRole("button", { name: "store 1" }))
-    .toHaveAttribute("aria-pressed", "true");
+    .element(page.getByRole("option", { name: "store 1" }))
+    .toHaveAttribute("data-chosen", "true");
 });
 
 it("offers to create the typed label only where creating is allowed", async () => {
@@ -60,14 +60,14 @@ it("offers to create the typed label only where creating is allowed", async () =
     await using _screen = await render(<Harness canCreate />);
     await open();
     await userEvent.fill(findField(), "andr");
-    await expect.element(page.getByRole("button", { name: "Create “andr”" })).toBeVisible();
+    await expect.element(page.getByRole("option", { name: "Create “andr”" })).toBeVisible();
   }
   {
     await using _screen = await render(<Harness canCreate={false} />);
     await open();
     await userEvent.fill(findField(), "andr");
-    await expect.element(page.getByRole("button", { name: "android 2" })).toBeVisible();
-    expect(page.getByRole("button", { name: /Create/ }).elements()).toHaveLength(0);
+    await expect.element(page.getByRole("option", { name: "android 2" })).toBeVisible();
+    expect(page.getByRole("option", { name: /Create/ }).elements()).toHaveLength(0);
   }
 });
 
@@ -79,9 +79,11 @@ it("picks the highlighted row on Enter, moved with the arrow keys", async () => 
   await userEvent.keyboard("{ArrowDown}{Enter}");
   expect(onAdd).toHaveBeenLastCalledWith(["store"]);
   await expect.element(page.getByLabelText("Applied")).toHaveTextContent("store");
-  // The picker stays open, its text cleared, for the next label; ArrowUp wraps to the last row.
+  // The picker stays open, its text cleared, for the next label, with store now listed first;
+  // the highlight stays on the second row, so the next one down is ui.
   await expect.element(findField()).toHaveValue("");
-  await userEvent.keyboard("{ArrowUp}{Enter}");
+  await expect.poll(rows).toEqual(["store 1", "android 2", "ui 3"]);
+  await userEvent.keyboard("{ArrowDown}{Enter}");
   expect(onAdd).toHaveBeenLastCalledWith(["ui"]);
 });
 
@@ -98,13 +100,16 @@ it("adds two labels from a pasted “a, b”", async () => {
   await expect.element(page.getByLabelText("Applied")).toHaveTextContent("a,b");
 });
 
-it("adds each label of a typed “a, b” on Enter", async () => {
+it("adds each label of a typed “a, b” on Enter once its create row is highlighted", async () => {
   const onAdd = vi.fn();
   await using _screen = await render(<Harness canCreate onAdd={onAdd} />);
   await open();
   await userEvent.fill(findField(), "a, b");
-  await expect.element(page.getByRole("button", { name: "Add “a, b”" })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: "Add “a, b”" })).toBeVisible();
+  // Typed text never applies by itself.
   await userEvent.keyboard("{Enter}");
+  expect(onAdd).not.toHaveBeenCalled();
+  await userEvent.keyboard("{ArrowDown}{Enter}");
   expect(onAdd).toHaveBeenLastCalledWith(["a", "b"]);
 });
 
@@ -119,6 +124,6 @@ it("closes on Escape back to its button, without letting the key reach the page"
   await open();
   await userEvent.keyboard("{Escape}");
   await expect.element(findField()).not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Add label" })).toHaveFocus();
+  await expect.element(page.getByRole("combobox", { name: "Add label" })).toHaveFocus();
   expect(reachedPage).toHaveLength(0);
 });

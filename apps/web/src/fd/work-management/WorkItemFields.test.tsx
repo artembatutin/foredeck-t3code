@@ -40,10 +40,30 @@ vi.mock("../../components/ui/menu", () => {
     ),
   };
 });
-vi.mock("../../components/ui/popover", () => {
-  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
-  return { Popover: passthrough, PopoverPopup: passthrough, PopoverTrigger: passthrough };
-});
+// The real picker is a Combobox, driven in WorkPersonPicker.browser.test.tsx; here its rows are
+// plain buttons and its search a plain input.
+vi.mock("./WorkSearchPicker", () => ({
+  WorkSearchPicker: ({
+    rows,
+    query,
+    onQueryChange,
+    onPick,
+  }: {
+    rows: ReadonlyArray<{ key: string; label: string }>;
+    query: string;
+    onQueryChange: (query: string) => void;
+    onPick: (row: unknown) => void;
+  }) => (
+    <>
+      <input value={query} onChange={(event) => onQueryChange(event.target.value)} />
+      {rows.map((row) => (
+        <button key={row.key} type="button" onClick={() => onPick(row)}>
+          {row.label}
+        </button>
+      ))}
+    </>
+  ),
+}));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
 vi.mock("./state", () => ({ workEnvironment: {} }));
 import { WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
