@@ -104,6 +104,7 @@ const FRESH: Readonly<Record<FactoryEffect["type"], boolean>> = {
   create_children: true,
   open_pr: true,
   merge_pr: false,
+  refresh_base: false,
   check_settle: false,
   run_command: false,
   read_fallback_plan: false,

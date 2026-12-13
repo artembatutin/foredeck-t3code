@@ -85,8 +85,12 @@ of those differs from its default or needs fixing:
   whole-branch review stays the built-in one. **Merge** set to **Automatic** has Factory merge each pull
   request as soon as it opens, which it does only after every review passed, at the commit those
   reviews judged, and marks the item done when the merge lands, whatever its Work source's
-  **Close the item when its pull request merges** says. If the host refuses, for example over a
-  conflict or a required check, the delivery blocks: merge it yourself, or **Resume** to try again.
+  **Close the item when its pull request merges** says. When the base branch moved since verify
+  passed, Factory first brings in its latest changes with a merge commit and verifies again; this
+  needs no new review, a verify failure starts a fix round, and a conflict sends the author a turn to resolve it.
+  A project's deliveries merge one at a time, so each is verified on top of the one before. If the
+  host refuses, for example over a required check, the delivery blocks: merge it yourself, or
+  **Resume** to try again.
   A delivery keeps the setting it started with. A delivery you
   [reviewed and started](#review-and-start) runs every reviewer on the reviewer model you reviewed,
   not on a reviewer's own.

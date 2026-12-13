@@ -880,6 +880,20 @@ answers only to the rules. It is published by then, so a mismatch or failed read
 resume pushes to it rather than opening another, and blocks without starting a watch. Nothing is
 edited on the host, and a host the pull request service cannot read blocks here on every delivery.
 
+## A merge verifies on the base's latest changes
+
+Before an automatic merge, [`FactoryPullRequest`](../../apps/server/src/fd/factory/FactoryPullRequest.ts)
+fetches the base and asks whether the approved commit already holds it. When it does not, the
+delivery enters `refresh`: Factory merges the base into the branch (a merge commit, never a rebase,
+so the reviewed commit stays in the pull request), runs verify on it and records it without a new
+review. [`FactoryRecord`](../../apps/server/src/fd/factory/FactoryRecord.ts) accepts that unreviewed
+HEAD only while `refresh` is set and only when its parents are exactly the reviewed commit and the
+base it merged; any other new commit is still refused. A base Factory cannot read blocks rather
+than merging unchecked. Projects without a verify command skip the check and merge as before.
+
+`FactoryWorker` runs merges of one project under a per-project lock, so the second merge's base
+check sees the first one's merge. The lock is in-process: one server owns a project's deliveries.
+
 ## Follow-through reads the link core's sync stores
 
 Factory merges only when the delivery's pipeline has Merge automatically on, and it never asks the

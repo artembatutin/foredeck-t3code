@@ -1021,10 +1021,28 @@ const plainLine = (row: FactoryTimelineRow) => ({
   attempts: [],
 });
 
+const REFRESHED = msg({
+  context: "a delivery's base branch moved before its merge, and Factory merged it in",
+})`Brought in the base branch's latest changes and verified again`;
+
+/** What a refresh attempt did, in the owner's words; undefined for any other attempt. */
+const refreshDetail = (entry: FactoryTimelineEntry, resolve: M): string | undefined => {
+  if (entry.stage !== "refresh") return undefined;
+  if (entry.outcome === "passed") return resolve(REFRESHED);
+  return entry.outcome === "failed"
+    ? resolve(
+        msg({
+          context: "a delivery's base branch moved before its merge, and verify failed on it",
+        })`Brought in the base branch's latest changes, and verify failed on them`,
+      )
+    : undefined;
+};
+
 const stageLine = ({ entry, row }: TimelineAttempt, resolve: M): FactoryHistoryRow => ({
   ...plainLine(row),
   key: row.key,
   kind: "stage",
+  detail: refreshDetail(entry, resolve),
   title:
     entry.stage === "follow_through"
       ? resolve(msg({ context: "the Follow-through stage in a delivery's stage history" })`Merge`)
@@ -1244,7 +1262,8 @@ const DECIDER_LABELS: Record<FactoryPipelineSettings["merge"], string | Msg> = {
 
 /**
  * The strip step a stage belongs to. A repair is an author turn answering the verify or review
- * before it, record and integrate settle what review admitted, and follow-through waits on the merge.
+ * before it, record and integrate settle what review admitted, and follow-through waits on the merge,
+ * as a refresh (the base merged in and verified again) and the record after it do.
  */
 const stripStepOf = (
   stage: FactoryStage,
@@ -1261,10 +1280,11 @@ const stripStepOf = (
     case "repair":
       return previous === "review" ? "review" : "verify";
     case "record":
-      return previous === "verify" ? "verify" : "review";
+      return previous === "verify" || previous === "merge" ? previous : "review";
     case "integrate":
       return "review";
     case "follow_through":
+    case "refresh":
       return "merge";
     case "unknown":
       return previous;
@@ -1365,11 +1385,23 @@ export const factoryStageStrip = (
         : key === "approve_plan"
           ? pipeline?.planApproval
           : undefined;
+    const decided = decider === undefined ? undefined : resolve(DECIDER_LABELS[decider]);
+    const refreshed =
+      key === "merge" &&
+      delivery.stageRuns.some((run) => run.stage === "refresh" && run.outcome === "passed")
+        ? resolve(
+            msg({
+              context: "the Merge step's note once Factory merged the moved base in",
+            })`brought in the latest base and verified again`,
+          )
+        : undefined;
     const note =
       key === "merge" || key === "approve_plan"
-        ? decider === undefined
-          ? undefined
-          : resolve(DECIDER_LABELS[decider])
+        ? refreshed === undefined
+          ? decided
+          : decided === undefined
+            ? refreshed
+            : `${decided} · ${refreshed}`
         : key === "pr" && pullRequest !== undefined
           ? `#${pullRequest.number}`
           : repaired === undefined

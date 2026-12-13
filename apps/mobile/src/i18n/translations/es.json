@@ -5698,6 +5698,8 @@
   ],
   "be0c161c8a8fa711": "Fase actual",
   "cd87684b53d5a27b": "En curso",
+  "27b2ed33946205c9": "Se incorporaron los últimos cambios de la rama base y se verificó de nuevo",
+  "e9477f1340a02f76": "Se incorporaron los últimos cambios de la rama base, y la verificación falló con ellos",
   "eb01ee4b288f9003": "Fusión",
   "2f0a515ff26a7f6a": "Cambios solicitados",
   "c1c6f639c6d69495": "Reemplazada",
@@ -5730,6 +5732,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "se incorporó la base más reciente y se verificó de nuevo",
   "637545e91220e31e": ["tardó ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planificador",
   "b2fbb1396b639e33": "Autor",

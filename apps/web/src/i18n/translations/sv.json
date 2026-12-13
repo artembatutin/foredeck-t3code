@@ -5659,6 +5659,8 @@
   ],
   "be0c161c8a8fa711": "Aktuell fas",
   "cd87684b53d5a27b": "Pågår",
+  "27b2ed33946205c9": "Hämtade in basgrenens senaste ändringar och verifierade igen",
+  "e9477f1340a02f76": "Hämtade in basgrenens senaste ändringar, och verifieringen misslyckades på dem",
   "eb01ee4b288f9003": "Sammanslagning",
   "2f0a515ff26a7f6a": "Ändringar begärda",
   "c1c6f639c6d69495": "Ersatt",
@@ -5691,6 +5693,7 @@
       }
     ]
   ],
+  "262e1cf014389559": "hämtade in den senaste basen och verifierade igen",
   "637545e91220e31e": ["tog ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planerare",
   "b2fbb1396b639e33": "Författare",

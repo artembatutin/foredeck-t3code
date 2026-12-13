@@ -365,6 +365,21 @@ export class FactoryPullRequestBaseUnreadableError extends Schema.TaggedError<Fa
   }
 }
 
+/**
+ * Factory could not merge the base into the delivery's branch, or found the merge conflicting;
+ * the merge was aborted, so the worktree holds the approved commit as before.
+ */
+export class FactoryPullRequestBaseMergeError extends Schema.TaggedError<FactoryPullRequestBaseMergeError>()(
+  "FactoryPullRequestBaseMergeError",
+  { deliveryId: FactoryDeliveryId, baseBranch: Schema.String, conflicted: Schema.Boolean },
+) {
+  override get message(): string {
+    return this.conflicted
+      ? `Bringing ${this.baseBranch}'s latest changes into the branch conflicts. Resume to try again.`
+      : `Factory could not bring ${this.baseBranch}'s latest changes into the branch. Resume to try again.`;
+  }
+}
+
 /** A parent's child delivery is not stored, so its Work item is unknown; no item was set done. */
 export class FactoryCloseOutChildMissingError extends Schema.TaggedError<FactoryCloseOutChildMissingError>()(
   "FactoryCloseOutChildMissingError",
@@ -437,6 +452,7 @@ export type FactoryPullRequestError =
   | FactoryPullRequestMergeError
   | FactoryPullRequestConflictError
   | FactoryPullRequestBaseUnreadableError
+  | FactoryPullRequestBaseMergeError
   | FactoryPullRequestUnwatchableError
   | FactoryPullRequestUnapprovedError
   | FactoryPullRequestNotOpenedError
@@ -449,6 +465,15 @@ export type FactoryPullRequestError =
   | FactoryStoreError
   | WorkDomainError
   | GitManagerServiceError;
+
+/**
+ * What a merge came to: the host merged the pull request, or took the merge in (`merged` false),
+ * or, asked to verify on its base first, Factory found the base `branch` moved to `base`, which the
+ * approved commit does not hold and which merges into it cleanly, and asked the host for nothing.
+ */
+export type FactoryMergeResult =
+  | { readonly type: "merged"; readonly merged: boolean }
+  | { readonly type: "base_moved"; readonly base: string; readonly branch: string };
 
 /**
  * The delivery's published pull request and the thread core's watch wakes (a parent's last
@@ -518,13 +543,23 @@ export class FactoryPullRequest extends Context.Service<
       threadId: ThreadId,
     ) => Effect.Effect<FactoryPullRequestOutcome | undefined>;
     /**
-     * Merges the delivery's open pull request, refused by the host unless its head is still the
-     * commit the delivery was approved for. Reports whether the host now holds it merged: a merge
-     * queue may only take it in, and the watch reports that merge later.
+     * Merges the open pull request only at the approved commit; `merged` is false when a merge
+     * queue only took it in. With `verifiesOnBase`, a fetched base the approved commit does not
+     * hold is reported moved, or fails as a conflict, instead of merged.
      */
     readonly merge: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
-    ) => Effect.Effect<boolean, FactoryPullRequestError>;
+      options: { readonly verifiesOnBase: boolean },
+    ) => Effect.Effect<FactoryMergeResult, FactoryPullRequestError>;
+    /**
+     * Merges the base tip the effect names into the approved commit in the delivery's worktree,
+     * as a merge commit with a Conventional Commits subject under the identity that committed the
+     * approved commit, and returns it. Rewrites nothing; a merge that fails is aborted.
+     */
+    readonly refreshBase: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+      effect: Extract<FactoryEffect, { readonly type: "refresh_base" }>,
+    ) => Effect.Effect<string, FactoryPullRequestError>;
     /**
      * The base branch the delivery's open pull request merges into, fetched now into its worktree,
      * with the paths a merge of its tip would leave conflicted, for a conflict round to resolve.
@@ -1902,8 +1937,26 @@ const make = Effect.gen(function* () {
     return state === "merged" || state === "closed" ? state : undefined;
   });
 
+  /**
+   * Whether the approved commit holds `base`: exit 0 says it does, 1 that it does not. Null when
+   * that cannot be read.
+   */
+  const holdsCommit = (worktreePath: string, commit: string, base: string) =>
+    git
+      .execute({
+        operation: "FactoryPullRequest.holdsBase",
+        cwd: worktreePath,
+        args: ["merge-base", "--is-ancestor", base, commit],
+        allowNonZeroExit: true,
+        timeoutMs: 30_000,
+      })
+      .pipe(
+        Effect.map(({ exitCode }) => (exitCode === 0 ? true : exitCode === 1 ? false : null)),
+        Effect.catchTags({ GitCommandError: () => Effect.succeed(null) }),
+      );
+
   const merge: FactoryPullRequest["Service"]["merge"] = Effect.fn("FactoryPullRequest.merge")(
-    function* (delivery) {
+    function* (delivery, options) {
       const { deliveryId, state } = delivery;
       const { pullRequest } = state;
       if (pullRequest === null)
@@ -1912,7 +1965,7 @@ const make = Effect.gen(function* () {
         state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
       // A merge a restart cut short before its result was stored is not asked for again.
       const saved = yield* readSaved(delivery, pullRequest, basis.author);
-      if (saved?.state === "merged") return true;
+      if (saved?.state === "merged") return { type: "merged", merged: true } as const;
       const conflicted: Effect.Effect<never, FactoryPullRequestConflictError> = Effect.gen(
         function* () {
           const base =
@@ -1932,6 +1985,37 @@ const make = Effect.gen(function* () {
       );
       // The host would refuse it: the branch has to take in its base first.
       if (saved?.mergeability === "conflicting") return yield* conflicted;
+      // Verified alone, the approved commit is merged only on top of everything the base holds.
+      if (options.verifiesOnBase) {
+        const base =
+          saved === null
+            ? null
+            : yield* readBaseConflict({
+                worktreePath: basis.worktreePath,
+                branch: state.branch,
+                baseBranch: saved.baseBranch,
+              }).pipe(Effect.provideContext(context));
+        const held =
+          base === null
+            ? null
+            : yield* holdsCommit(basis.worktreePath, basis.approvedSha, base.sha);
+        if (base === null || held === null) {
+          return yield* new FactoryPullRequestBaseUnreadableError({
+            deliveryId,
+            number: pullRequest.number,
+          });
+        }
+        if (!held) {
+          if (base.files.length > 0) {
+            return yield* new FactoryPullRequestConflictError({
+              deliveryId,
+              number: pullRequest.number,
+              files: [...base.files],
+            });
+          }
+          return { type: "base_moved", base: base.sha, branch: base.branch } as const;
+        }
+      }
       const key = yield* pullRequestKey(basis.author, pullRequest).pipe(
         Effect.orElseSucceed(() => null),
       );
@@ -1971,8 +2055,86 @@ const make = Effect.gen(function* () {
                 ),
         ),
       );
-      return (yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged";
+      const merged = (yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged";
+      return { type: "merged", merged } as const;
     },
+  );
+
+  const refreshBase: FactoryPullRequest["Service"]["refreshBase"] = Effect.fn(
+    "FactoryPullRequest.refreshBase",
+  )(
+    function* (delivery, effect) {
+      const { deliveryId, state } = delivery;
+      const basis =
+        state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
+      yield* requireApproved(deliveryId, basis);
+      const cwd = basis.worktreePath;
+      const run = (operation: string, args: ReadonlyArray<string>) =>
+        git.execute({
+          operation: `FactoryPullRequest.refreshBase.${operation}`,
+          cwd,
+          args,
+          allowNonZeroExit: true,
+          timeoutMs: 300_000,
+          maxOutputBytes: 1_000_000,
+        });
+      const failed = (conflicted: boolean) =>
+        new FactoryPullRequestBaseMergeError({
+          deliveryId,
+          baseBranch: effect.branch,
+          conflicted,
+        });
+      // The approved commit's committer makes the merge, as the branch's commits are made.
+      const committer = (yield* run("committer", [
+        "log",
+        "-1",
+        "--format=%cn%x00%ce",
+        "HEAD",
+      ])).stdout
+        .trim()
+        .split("\0");
+      const [name, email] = committer;
+      if (committer.length !== 2 || !name || !email) return yield* failed(false);
+      const merged = yield* run("merge", [
+        "-c",
+        `user.name=${name}`,
+        "-c",
+        `user.email=${email}`,
+        "merge",
+        "--no-ff",
+        "--no-edit",
+        "-m",
+        `chore: bring in ${effect.branch}'s latest changes`,
+        effect.base,
+      ]);
+      if (merged.exitCode !== 0) {
+        const unmerged = yield* run("unmerged", ["diff", "--name-only", "--diff-filter=U"]);
+        yield* run("abort", ["merge", "--abort"]);
+        return yield* failed(unmerged.stdout.trim().length > 0);
+      }
+      const head = (yield* run("head", ["rev-parse", "--verify", "HEAD^{commit}"])).stdout.trim();
+      if (head.length === 0) return yield* failed(false);
+      yield* Effect.logInfo("Brought in the base branch's latest changes; verifying again", {
+        deliveryId,
+        baseBranch: effect.branch,
+        base: effect.base,
+        headSha: head,
+      });
+      return head;
+    },
+    (self, delivery, effect) =>
+      self.pipe(
+        Effect.catchTags({
+          GitCommandError: () =>
+            Effect.fail(
+              new FactoryPullRequestBaseMergeError({
+                deliveryId: delivery.deliveryId,
+                baseBranch: effect.branch,
+                conflicted: false,
+              }),
+            ),
+        }),
+      ),
   );
 
   const readBase: FactoryPullRequest["Service"]["readBase"] = Effect.fn(
@@ -2004,6 +2166,7 @@ const make = Effect.gen(function* () {
   return FactoryPullRequest.of({
     open,
     merge,
+    refreshBase,
     readBase,
     readOutcome,
     watch,

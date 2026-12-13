@@ -34,9 +34,12 @@ import type {
   FactoryRecordDifference,
 } from "./pipeline/state.ts";
 
-/** Repair is a turn on the author thread, so it runs as an agent stage. */
+/**
+ * Repair is a turn on the author thread, so it runs as an agent stage; a refresh runs the verify
+ * command on the base merged in.
+ */
 const stageKind = (stage: FactoryStageName): FactoryStageKind =>
-  stage === "repair" ? "agent" : standardStages[stage].kind;
+  stage === "repair" ? "agent" : stage === "refresh" ? "command" : standardStages[stage].kind;
 
 // `FactoryEvidence` names a numbered run's files `<prefix>-<n>.<extension>`: a receipt's log and
 // JSON share their verify run's number, and an accepted review's JSON has a number of its own.

@@ -187,6 +187,17 @@ describe("transitionComment", () => {
     );
   });
 
+  it("says a refresh round brought its base in and verified the merge commit again", () => {
+    const refreshing = {
+      ...inStatus("running"),
+      refresh: { base: "d".repeat(40), branch: "main" },
+    };
+    expect(transitionComment(refreshing, { ...inStatus("approved"), pullRequest })).toEqual({
+      status: "approved",
+      body: "Factory brought in main's latest changes and verified commit aaaaaaa again, and is updating the pull request.",
+    });
+  });
+
   it("names no AI agent, model or provider and carries no attribution in any rendered text", () => {
     const rendered = [
       ...Object.values(everyBlock).map(

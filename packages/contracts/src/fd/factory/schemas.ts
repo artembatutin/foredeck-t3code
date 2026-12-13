@@ -89,6 +89,7 @@ const FACTORY_STAGE_NAMES = [
   "integrate",
   "pr",
   "follow_through",
+  "refresh",
 ] as const;
 const FACTORY_STAGE_KINDS = ["agent", "command", "gate", "integrate", "pr"] as const;
 const FACTORY_STAGE_OUTCOMES = ["passed", "failed", "blocked", "cancelled"] as const;

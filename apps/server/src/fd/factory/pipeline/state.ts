@@ -164,6 +164,12 @@ export type FactoryEffectRequest =
    */
   | { readonly type: "merge_pr" }
   /**
+   * The base moved since the delivery's approved commit was verified: merge its tip `base`, as
+   * fetched from `branch`, into the delivery branch in its worktree with a merge commit, never
+   * rewriting it, and report the new HEAD.
+   */
+  | { readonly type: "refresh_base"; readonly base: string; readonly branch: string }
+  /**
    * Follow-through after the delivery's pull request merged: set its Work item done, after every
    * child item for a parent, and remove its worktree when it is clean, keeping the branch.
    */
@@ -238,6 +244,7 @@ const REPEATABLE: Readonly<Record<FactoryEffect["type"], boolean>> = {
   record_approval: false,
   open_pr: false,
   merge_pr: false,
+  refresh_base: false,
   close_out: false,
   create_children: false,
   start_child: false,
@@ -819,6 +826,19 @@ export type FactoryEvent =
       readonly effectId: number;
       readonly files: ReadonlyArray<string>;
     }
+  /**
+   * A `merge_pr` result for a delivery with a verify command: its base `branch` moved to `base`,
+   * which its approved commit does not hold and which merges into it cleanly, so Factory asked the
+   * host for nothing; it brings the base in and verifies again first.
+   */
+  | {
+      readonly type: "pr.base_moved";
+      readonly effectId: number;
+      readonly base: string;
+      readonly branch: string;
+    }
+  /** A `refresh_base` result: the base is merged in, and `headSha` is the merge commit. */
+  | { readonly type: "base.refreshed"; readonly effectId: number; readonly headSha: string }
   /** A `close_out` result: the items are done and the worktree is removed, or kept. */
   | { readonly type: "closed_out"; readonly effectId: number }
   /** A merged parent's close-out finished: its approved child is done with it. */
@@ -1188,6 +1208,12 @@ export interface FactoryDeliveryState {
    * choice of another model continues it (see `waitsOnLimit`). Absent from older rows.
    */
   readonly limitWait?: FactoryUsageLimit & { readonly runId: RunId };
+  /**
+   * Set while a `refresh` round brings the base tip `base` of `branch` into an approved commit and
+   * verifies it, until the merge commit is approved or the round fails. The review passed the
+   * delivery's own change, so record approves that merge commit without a new review.
+   */
+  readonly refresh?: { readonly base: string; readonly branch: string };
   /** Set while the delivery is blocked. */
   readonly block: FactoryBlock | null;
   /**
