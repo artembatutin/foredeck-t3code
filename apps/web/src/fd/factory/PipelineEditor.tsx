@@ -26,9 +26,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select";
-import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
+import { FdSwitchRow } from "../settings-rows";
 import { FactorySettingsHeading } from "./FactorySettingsHeading";
 import { factoryReviewerModelChoice } from "./settingsSection";
 
@@ -94,25 +94,14 @@ export function PipelineEditor({
             detail={gt`Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.`}
           >
             <ol className="divide-y rounded-md border">
-              <li className="flex items-center justify-between gap-3 p-3">
-                <div>
-                  <p className="font-medium">{gt`Code review`}</p>
-                  <p className="text-muted-foreground">{gt`The built-in review of the change.`}</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-muted-foreground">
-                    {pipeline.codeReview
-                      ? gt({ context: "state of an on/off switch" })`On`
-                      : gt({ context: "state of an on/off switch" })`Off`}
-                  </span>
-                  <Switch
-                    size="sm"
-                    aria-label={gt`Code review`}
-                    disabled={disabled}
-                    checked={pipeline.codeReview}
-                    onCheckedChange={(checked) => setPipeline({ codeReview: Boolean(checked) })}
-                  />
-                </div>
+              <li className="p-3">
+                <FdSwitchRow
+                  label={<span className="font-medium">{gt`Code review`}</span>}
+                  help={gt`The built-in review of the change.`}
+                  disabled={disabled}
+                  checked={pipeline.codeReview}
+                  onCheckedChange={(codeReview) => setPipeline({ codeReview })}
+                />
               </li>
               {pipeline.reviewers.map((reviewer, index) => (
                 <li key={reviewer.id} className="p-3">

@@ -70,6 +70,19 @@ export function MarkdownStatusesField({
           </T>
         </p>
       </div>
+      {/* The fields carry their own names; this row only shows them once, above their column. */}
+      <div aria-hidden className="flex items-center gap-1.5 text-muted-foreground text-xs">
+        <span className="w-15.5 shrink-0 sm:w-13.5" />
+        <span className="w-40 shrink-0">
+          <T>Name</T>
+        </span>
+        <span className="w-36 shrink-0">
+          <T>Id in the file</T>
+        </span>
+        <span className="w-36 shrink-0">
+          <T>Counts as</T>
+        </span>
+      </div>
       <ol className="space-y-1.5">
         {drafts.map((draft, index) => {
           const builtIn = isBuiltInStatus(draft);

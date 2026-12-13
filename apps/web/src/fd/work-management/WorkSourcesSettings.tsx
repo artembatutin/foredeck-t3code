@@ -11,6 +11,7 @@ import { SettingsRow, SettingsSection } from "../../components/settings/settings
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
+import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -42,11 +43,16 @@ export function WorkSourcesSettings({
   const gt = useGT();
   const support = workSupport(serverConfig);
   const readable = useEnvironmentScope(project.environmentId, WORK_READ_SCOPE);
+  const namesEnvironment = useConnectedEnvironmentIds().length > 1;
   if (support === undefined) return null;
   return (
     <SettingsSection
       id="work-sources"
-      title={gt`Work sources · ${{ environment: environmentLabel }}`}
+      title={
+        namesEnvironment
+          ? gt`Work sources · ${{ environment: environmentLabel }}`
+          : gt`Work sources`
+      }
     >
       {readable ? (
         <SourcesEditor

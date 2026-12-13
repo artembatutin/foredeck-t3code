@@ -21,6 +21,8 @@ import { workBoardColumns, workBoardLayout } from "@t3tools/client-runtime/fd/wo
 const mocks = vi.hoisted(() => ({
   sources: [] as Array<unknown>,
   features: new Set<string>(),
+  closeOnMergeKinds: new Set<string>(),
+  connected: ["env-a"] as ReadonlyArray<string>,
   workflow: [] as ReadonlyArray<unknown>,
   save: vi.fn(),
 }));
@@ -41,7 +43,7 @@ vi.mock("@t3tools/client-runtime/fd/work-management", async (importOriginal) => 
   ...(await importOriginal<typeof import("@t3tools/client-runtime/fd/work-management")>()),
   workSupport: () => ({
     sourceKinds: ["markdown"],
-    closeOnMergeKinds: new Set(),
+    closeOnMergeKinds: mocks.closeOnMergeKinds,
     features: mocks.features,
   }),
 }));
@@ -51,7 +53,6 @@ vi.mock("~/hooks/useSettings", () => ({
     select({ timestampFormat: "24-hour" }),
 }));
 vi.mock("../../components/settings/settingsLayout", () => {
-  const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
   const SettingsRow = ({
     title,
     status,
@@ -61,7 +62,9 @@ vi.mock("../../components/settings/settingsLayout", () => {
     status?: ReactNode;
     children?: ReactNode;
   }) => createElement("div", null, title, status, children);
-  return { SettingsRow, SettingsSection: passthrough };
+  const SettingsSection = ({ title, children }: { title?: ReactNode; children?: ReactNode }) =>
+    createElement("section", null, createElement("h2", null, title), children);
+  return { SettingsRow, SettingsSection };
 });
 vi.mock("../../components/ui/alert", () => {
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
@@ -113,13 +116,16 @@ vi.mock("../../components/ui/switch", () => ({
   Switch: ({
     checked,
     onCheckedChange,
+    "aria-labelledby": labelledBy,
   }: {
     checked: boolean;
     onCheckedChange: (checked: boolean) => void;
+    "aria-labelledby"?: string;
   }) =>
     createElement("button", {
       role: "switch",
       "aria-checked": checked,
+      "aria-labelledby": labelledBy,
       onClick: () => onCheckedChange(!checked),
     }),
 }));
@@ -133,6 +139,9 @@ vi.mock("../../state/query", () => ({
     error: null,
     isPending: false,
   }),
+}));
+vi.mock("../../state/environments", () => ({
+  useConnectedEnvironmentIds: () => mocks.connected,
 }));
 vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
 vi.mock("../../state/use-atom-command", () => ({
@@ -430,6 +439,58 @@ describe("WorkSourcesSettings", () => {
       const view = await render();
       expect(JSON.stringify(view.toJSON())).not.toContain("Board columns");
       expect(checkboxes(view)).toHaveLength(0);
+    });
+  });
+  describe("the close-on-merge switch", () => {
+    afterEach(() => mocks.closeOnMergeKinds.clear());
+
+    it("sits after its label, which names it", async () => {
+      mocks.closeOnMergeKinds.add("markdown");
+      const source = markdownSource(1);
+      mocks.sources = [{ ...source, capabilities: { fields: [], closeOnMerge: true } }];
+      let view!: ReactTestRenderer;
+      await act(async () => {
+        view = create(element());
+      });
+      views.push(view);
+      const order = drawn(view, () => true);
+      const label = order.find(
+        (node) => textOf(node) === "Close the item when its pull request merges",
+      );
+      expect(label).toBeDefined();
+      const named = order.filter(
+        (node) =>
+          node.props.role === "switch" &&
+          label!.props.id !== undefined &&
+          node.props["aria-labelledby"] === label!.props.id,
+      );
+      expect(named).toHaveLength(1);
+      expect(order.indexOf(label!)).toBeLessThan(order.indexOf(named[0]!));
+    });
+  });
+
+  describe("the section title", () => {
+    afterEach(() => {
+      mocks.connected = ["env-a"];
+    });
+    const title = async () => {
+      mocks.sources = [];
+      let view!: ReactTestRenderer;
+      await act(async () => {
+        view = create(element());
+      });
+      views.push(view);
+      return drawn(view, (node) => node.type === "h2").map(textOf);
+    };
+
+    it("leaves the environment out with one environment connected", async () => {
+      mocks.connected = ["env-a"];
+      expect(await title()).toEqual(["Work sources"]);
+    });
+
+    it("names the environment with several connected", async () => {
+      mocks.connected = ["env-a", "env-b"];
+      expect(await title()).toEqual(["Work sources · Local"]);
     });
   });
 });
