@@ -16,9 +16,16 @@ it("tells an agent which words are scope and that authorization is only authoriz
   assert.include(capture, "never its conversation notes");
   assert.include(capture, "at most 80 characters");
   assert.include(capture, "keeps its title");
+  // Factory refuses a parent delivery, so neither offers one; both name Factory's way to split.
+  assert.notMatch(capture, /kind parent|, parent\b|a parent's plan/);
+  assert.include(capture, "Pass kind single");
+  assert.include(capture, "Break down in Work");
   const role = assistantInstructionsForThread("fd-assistant-owner") ?? "";
   assert.include(role, "conversationNotes");
   assert.include(role, "never as a decision or constraint");
+  assert.notMatch(role, /kind parent|, parent\b|a parent's plan|Markdown sources only/);
+  assert.include(role, "as kind single.");
+  assert.include(role, "Break down in Work");
   // The owner's start is theirs: no tool of the assistant's reaches it.
   assert.isFalse(Object.keys(AssistantToolkit.tools).some((name) => name.includes("authoriz")));
   assert.isFalse(Object.keys(AssistantToolkit.tools).some((name) => name.includes("review")));

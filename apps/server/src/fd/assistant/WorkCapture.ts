@@ -50,6 +50,7 @@ export class WorkCaptureRefused extends Schema.TaggedError<WorkCaptureRefused>()
       "source_changed",
       "source_inactive",
       "tracker_parent",
+      "parent_retired",
       "item_missing",
       "item_closed",
       "item_invalid",
@@ -87,6 +88,8 @@ export class WorkCaptureRefused extends Schema.TaggedError<WorkCaptureRefused>()
         return "The Work source this idea was captured in is not active. Restore it in Project settings → Work sources, or abandon the capture.";
       case "tracker_parent":
         return `Only an item in a Markdown source can be delivered as a parent, because its tasks become task files there; nothing was copied. Capture it as single${this.sources?.length ? `, or in one of this project's Markdown sources: ${sources}` : ", or add a Markdown source in Project settings → Work sources"}.`;
+      case "parent_retired":
+        return "Factory no longer starts a parent delivery, so nothing was captured. Capture it as single, and ask the owner to split the item with Break down in Work, then deliver the items they create.";
       case "item_missing":
         return "The captured Work item no longer exists in its source. Abandon the capture to capture the idea again.";
       case "item_closed":
@@ -1092,6 +1095,8 @@ const make = Effect.gen(function* () {
   const capture: WorkCapture["Service"]["capture"] = Effect.fn("WorkCapture.capture")(
     function* (input) {
       const threadId = yield* assistantOnly(input.caller);
+      // The schema still decodes `parent` for stored captures and older callers.
+      if (input.kind === "parent") return yield* refused("parent_retired");
       const writer = yield* writerOf(input.caller);
       const capturingRun = yield* activeRunOf(input.caller.threads, threadId).pipe(
         Effect.mapError(storageFailed),
