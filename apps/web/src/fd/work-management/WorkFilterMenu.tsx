@@ -103,35 +103,46 @@ const appliedFirst = (names: ReadonlyArray<string>, applied: ReadonlyArray<strin
 /** How many values a field shows at the first level before its "More…". */
 const PREVIEW_SIZE = 6;
 
-/** A field at the first level: what was applied and counted when the menu opened, and its full list. */
+/** A field at the first level: its applied values as the menu opened, and its full list. */
 interface Preview {
   readonly applied: ReadonlyArray<string>;
   readonly counts: ReadonlyMap<string, number> | null;
+  /** Whether a pick was made since the menu opened, which fixes the order until it closes. */
+  readonly steady: boolean;
   readonly onMore: () => void;
 }
 
 /**
- * A field's first-level values: those applied when the menu opened, then the most held, then by
- * name. The order is read from the menu's opening, so a pick never moves a row under the pointer;
- * a value applied since, from the field's full list, stays in view.
+ * A field's first-level values: those applied as the menu opened, then the most held, then by
+ * name. From the first pick the order holds, so the reload a pick causes never moves a row under
+ * the pointer; values it brings go under "More…", and one applied from the full list stays shown.
  */
-const previewed = (
+function usePreviewed(
   names: ReadonlyArray<string>,
-  preview: Preview,
+  preview: Preview | null,
   applied: ReadonlyArray<string>,
-) => {
-  const counts = preview.counts;
-  const ranked = appliedFirst(
-    [...new Set(names)].toSorted(
-      (left, right) =>
-        (counts?.get(right) ?? 0) - (counts?.get(left) ?? 0) || byTypeName(left, right),
-    ),
-    preview.applied,
-  );
-  const top = ranked.slice(0, PREVIEW_SIZE);
+) {
+  const counts = preview?.counts ?? null;
+  const ranked =
+    preview === null
+      ? []
+      : appliedFirst(
+          [...new Set(names)].toSorted(
+            (left, right) =>
+              (counts?.get(right) ?? 0) - (counts?.get(left) ?? 0) || byTypeName(left, right),
+          ),
+          preview.applied,
+        );
+  const steady = preview?.steady === true;
+  const [kept, setKept] = useState<ReadonlyArray<string> | null>(null);
+  if (steady && kept === null) setKept(ranked);
+  else if (!steady && kept !== null) setKept(null);
+  if (preview === null) return null;
+  const order = (steady ? kept : null) ?? ranked;
+  const top = order.slice(0, PREVIEW_SIZE);
   const shown = [...top, ...applied.filter((name) => !top.includes(name))];
-  return { shown, more: ranked.some((name) => !shown.includes(name)) };
-};
+  return { shown, more: [...order, ...names].some((name) => !shown.includes(name)) };
+}
 
 const appliedValues = (filters: WorkListFilters, field: Exclude<WorkFilterField, "assignee">) =>
   field === "type"
@@ -237,18 +248,15 @@ export function WorkFilterMenu({
   const newLabels = (offers.listedLabels ?? []).filter((label) => !seenLabels.includes(label));
   if (newLabels.length > 0) setSeenLabels([...seenLabels, ...newLabels]);
   const field = view?.field ?? null;
-  // What was applied and counted as the menu opened orders the first level until it closes.
-  const [opened, setOpened] = useState<{
-    filters: WorkListFilters;
-    counts: WorkFilterCounts | null;
-  } | null>(null);
-  if (view !== null && opened === null) setOpened({ filters, counts: offers.counts });
+  // What was applied as the menu opened, and whether a pick was made since, order the first level.
+  const [opened, setOpened] = useState<{ filters: WorkListFilters; picked: boolean } | null>(null);
+  if (view !== null && opened === null) setOpened({ filters, picked: false });
   else if (view === null && opened !== null) setOpened(null);
-  else if (opened !== null && opened.counts === null && offers.counts !== null) {
-    setOpened({ ...opened, counts: offers.counts });
-  }
   const openedFilters = opened?.filters ?? filters;
-  const openedCounts = opened?.counts ?? offers.counts;
+  const change = (next: WorkListFilters) => {
+    if (opened !== null && !opened.picked) setOpened({ ...opened, picked: true });
+    onChange(next);
+  };
   // The text belongs to the level it was typed at, so moving between levels starts empty.
   const [typed, setTyped] = useState<{ field: WorkFilterField | null; text: string }>({
     field: null,
@@ -321,7 +329,7 @@ export function WorkFilterMenu({
               : gt`Find a filter…`;
   const assignee = filters.assignee;
   const setAssignee = (next: WorkAssigneeFilter) =>
-    onChange({
+    change({
       ...filters,
       assignee:
         assignee !== null &&
@@ -339,7 +347,12 @@ export function WorkFilterMenu({
     counts: ReadonlyMap<string, number> | null,
   ): Preview | null =>
     grouped && !finding
-      ? { applied: appliedValues(openedFilters, shown), counts, onMore: () => openField(shown) }
+      ? {
+          applied: appliedValues(openedFilters, shown),
+          counts,
+          steady: opened?.picked === true,
+          onMore: () => openField(shown),
+        }
       : null;
   return (
     <Popover
@@ -405,10 +418,10 @@ export function WorkFilterMenu({
               names={[...seenTypes, ...newTypes]}
               query={query}
               heading={grouped}
-              preview={preview("type", openedCounts?.types ?? null)}
+              preview={preview("type", offers.counts?.types ?? null)}
               counts={offers.counts?.types ?? null}
               selected={filters.types}
-              onToggle={(type) => onChange({ ...filters, types: toggled(filters.types, type) })}
+              onToggle={(type) => change({ ...filters, types: toggled(filters.types, type) })}
             />
           ) : null}
           {offers.statuses && shows("status") ? (
@@ -416,12 +429,12 @@ export function WorkFilterMenu({
               names={[...seenStatuses, ...newStatuses]}
               query={query}
               heading={grouped}
-              preview={preview("status", openedCounts?.statuses ?? null)}
+              preview={preview("status", offers.counts?.statuses ?? null)}
               counts={offers.counts?.statuses ?? null}
               marks={offers.statusMarks ?? NO_MARKS}
               selected={filters.statusNames}
               onToggle={(name) =>
-                onChange({ ...filters, statusNames: toggled(filters.statusNames, name) })
+                change({ ...filters, statusNames: toggled(filters.statusNames, name) })
               }
             />
           ) : null}
@@ -436,7 +449,7 @@ export function WorkFilterMenu({
               preview={preview("version", null)}
               selected={filters.fixVersions}
               onToggle={(name) =>
-                onChange({ ...filters, fixVersions: toggled(filters.fixVersions, name) })
+                change({ ...filters, fixVersions: toggled(filters.fixVersions, name) })
               }
             />
           ) : null}
@@ -445,11 +458,11 @@ export function WorkFilterMenu({
               names={[...seenLabels, ...newLabels]}
               query={query}
               heading={grouped}
-              preview={preview("labels", openedCounts?.labels ?? null)}
+              preview={preview("labels", offers.counts?.labels ?? null)}
               counts={offers.counts?.labels ?? null}
               selected={filters.labels}
               onToggle={(label) =>
-                onChange({
+                change({
                   ...filters,
                   labels: normalizeWorkLabels(toggled(filters.labels, label)),
                 })
@@ -709,6 +722,7 @@ function TypeOptions({
       ? null
       : workEnvironment.types({ environmentId, input: { sourceId } }),
   );
+  const shown = usePreviewed(names, preview, selected);
   if (sourceId !== undefined) {
     return (
       <TypeOptions
@@ -724,7 +738,6 @@ function TypeOptions({
       />
     );
   }
-  const shown = preview === null ? null : previewed(names, preview, selected);
   const offered =
     shown?.shown ??
     appliedFirst([...new Set(names)].toSorted(byTypeName), selected).filter((type) =>
@@ -777,7 +790,7 @@ function StatusOptions({
   onToggle: (name: string) => void;
 }) {
   const gt = useGT();
-  const shown = preview === null ? null : previewed(names, preview, selected);
+  const shown = usePreviewed(names, preview, selected);
   const offered =
     shown?.shown ??
     appliedFirst(names.toSorted(byTypeName), selected).filter((name) => matches(query, name));
@@ -959,8 +972,8 @@ function LabelOptions({
   onToggle: (label: string) => void;
 }) {
   const gt = useGT();
-  if (preview !== null) {
-    const shown = previewed(names, preview, selected);
+  const shown = usePreviewed(names, preview, selected);
+  if (preview !== null && shown !== null) {
     return (
       <FilterSection title={gt`Labels`} heading onOpen={preview.onMore}>
         {shown.shown.map((label) => (

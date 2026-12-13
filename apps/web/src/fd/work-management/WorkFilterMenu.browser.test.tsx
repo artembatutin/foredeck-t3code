@@ -221,6 +221,59 @@ it("applies a value from the first level in one click, and stays open for the ne
   await expect.element(findField()).toBeVisible();
 });
 
+it("keeps the first level's rows in place when the reload after a pick brings new values", async () => {
+  const labelOffers = (listedLabels: ReadonlyArray<string>) =>
+    offers({ me: false, assignee: false, types: null, listedLabels });
+  const onChange = vi.fn();
+  await using screen = await render(
+    <Harness
+      initial={noFilters}
+      offers={labelOffers(["alpha", "bravo", "charlie", "delta", "echo", "foxtrot"])}
+      onChange={onChange}
+    />,
+  );
+  await openMenu();
+  const labels = page.getByRole("region", { name: "Labels" });
+  await userEvent.click(labels.getByRole("button", { name: "delta" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, labels: ["delta"] });
+
+  // The narrowed list reads further and carries a label that sorts first: it waits under More….
+  await screen.rerender(
+    <Harness
+      initial={noFilters}
+      offers={labelOffers(["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "aardvark"])}
+      onChange={onChange}
+    />,
+  );
+  await expect.element(moreRow("Labels")).toBeVisible();
+  expect(sectionValues("Labels")).toEqual([
+    "alpha",
+    "bravo",
+    "charlie",
+    "delta",
+    "echo",
+    "foxtrot",
+    "More…",
+  ]);
+  await userEvent.click(labels.getByRole("button", { name: "foxtrot" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, labels: ["delta", "foxtrot"] });
+
+  // Opened again, the menu orders by what is known now.
+  await userEvent.keyboard("{Escape}");
+  await expect.element(findField()).not.toBeInTheDocument();
+  await openMenu();
+  await expect.element(moreRow("Labels")).toBeVisible();
+  expect(sectionValues("Labels")).toEqual([
+    "delta",
+    "foxtrot",
+    "aardvark",
+    "alpha",
+    "bravo",
+    "charlie",
+    "More…",
+  ]);
+});
+
 it("shows a long field's six most held values, then More… opens its whole list", async () => {
   const counts = new Map(typeNames.map((name, index) => [name, index]));
   const onChange = vi.fn();
