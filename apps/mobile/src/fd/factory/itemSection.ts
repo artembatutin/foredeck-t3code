@@ -11,6 +11,8 @@ import {
   factoryPendingActionDestination,
   factoryPendingActionTarget,
   type FactoryPullRequestThread,
+  factoryResumeMoves,
+  type FactoryVerifyBlockCard,
   type FactoryStartedDelivery,
   factoryWithStageUsage,
 } from "@t3tools/client-runtime/fd/factory";
@@ -129,6 +131,24 @@ export const mobilePendingActionRows = (
     ),
     destination: factoryPendingActionDestination(row, input.shownItem),
   }));
+};
+
+/**
+ * The card's one filled action: the pull request once there is one, else the verify settings while
+ * Resume would run the verify that blocked it again, else Resume when it waits on its owner and
+ * can move the delivery. Null when none leads.
+ */
+export const mobileNextActionLead = (input: {
+  readonly view: Pick<FactoryDeliveryView, "nextAction" | "controls">;
+  readonly verifyCard: FactoryVerifyBlockCard | null;
+  readonly delivery: Pick<FactoryDelivery, "blockReason"> | undefined;
+}): "pull_request" | "settings" | "resume" | null => {
+  const { nextAction, controls } = input.view;
+  if (nextAction.pullRequestUrl !== null) return "pull_request";
+  if (input.verifyCard?.lead === "settings") return "settings";
+  return controls.resume && nextAction.forYou && factoryResumeMoves(input.delivery?.blockReason)
+    ? "resume"
+    : null;
 };
 
 /** What an open cancel confirmation was opened for: a delivery, and what it said cancelling ends. */

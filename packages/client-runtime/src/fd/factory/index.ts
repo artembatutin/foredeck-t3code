@@ -42,6 +42,7 @@ export {
   factoryBlockedAtVerify,
   factoryBlockedByReview,
   factoryBlockedOnVerifyText,
+  factoryResumeMoves,
   FACTORY_VERIFY_SETTINGS_TEXT,
   factoryVerifyBlockCard,
   type FactoryVerifyBlockCard,

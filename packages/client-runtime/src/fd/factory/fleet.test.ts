@@ -601,6 +601,17 @@ describe("factoryFleetRowAction", () => {
     );
   });
 
+  it.each(["unsupported_stage", "allowance_exhausted"] as const)(
+    "offers nothing for a delivery blocked by %s, which Resume cannot move",
+    (blockReason) => {
+      expect(action({ status: "blocked", blockReason })).toBeNull();
+    },
+  );
+
+  it("offers resume for a delivery blocked by run_ended", () => {
+    expect(action({ status: "blocked", blockReason: "run_ended" })).toBe("resume");
+  });
+
   it("offers review_plan for a delivery waiting at its plan gate", () => {
     expect(action({ status: "waiting", stage: { name: "approve_plan", kind: "gate" } })).toBe(
       "review_plan",
