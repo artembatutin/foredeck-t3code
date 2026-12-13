@@ -1215,6 +1215,55 @@ describe("what a delivery changed", () => {
     ).toBe("8m ago, in Author");
     expect(view({ deliveries: [cancelled] })?.endedWhen).toBe("Author");
   });
+
+  it("names the stage a cancelled delivery stopped in by its strip's step", () => {
+    const cancelled = delivery("d1", {
+      status: "cancelled",
+      stage: { name: "repair", kind: "agent" },
+      stageRuns: [
+        { stage: "author", attempt: 1, outcome: "passed", startedAt: "2026-10-21T09:00:00.000Z" },
+        { stage: "verify", attempt: 1, outcome: "failed", startedAt: "2026-10-21T09:05:00.000Z" },
+        { stage: "repair", attempt: 1, outcome: null, startedAt: "2026-10-21T09:10:00.000Z" },
+      ],
+      updatedAt: "2026-10-21T10:00:00.000Z",
+    });
+    expect(
+      view({ deliveries: [cancelled], nowMs: Date.parse("2026-10-21T10:08:00.000Z") })?.endedWhen,
+    ).toBe("8m ago, in Verify");
+  });
+
+  it("names a running repair after a review by the strip's Review step, in its header and facts", () => {
+    const shown = view({
+      deliveries: [
+        delivery("d1", {
+          stage: { name: "repair", kind: "agent" },
+          stageRuns: [
+            {
+              stage: "author",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-21T09:00:00.000Z",
+            },
+            {
+              stage: "verify",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-21T09:05:00.000Z",
+            },
+            {
+              stage: "review",
+              attempt: 1,
+              outcome: "failed",
+              startedAt: "2026-10-21T09:10:00.000Z",
+            },
+            { stage: "repair", attempt: 1, outcome: null, startedAt: "2026-10-21T09:15:00.000Z" },
+          ],
+        }),
+      ],
+    });
+    expect(shown?.stage).toBe("Review");
+    expect(shown?.facts.find((fact) => fact.key === "delivery")?.value).toBe("Running · Review");
+  });
 });
 
 describe("the item's facts", () => {

@@ -114,6 +114,69 @@ export const FACTORY_STAGE_LABELS: Record<FactoryStage, string> = {
   unknown: "Unknown stage",
 };
 
+/** A step of a delivery's stage strip; see `factoryStageStrip`. */
+export type FactoryStageStepKey =
+  | "plan"
+  | "approve_plan"
+  | "author"
+  | "verify"
+  | "review"
+  | "pr"
+  | "merge";
+
+const MERGE_LABEL = msg({ context: "a delivery's last stage" })`Merge`;
+
+export const factoryStepLabel = (key: FactoryStageStepKey, resolve: M = mFallback) =>
+  key === "merge" ? resolve(MERGE_LABEL) : FACTORY_STAGE_LABELS[key];
+
+/**
+ * The strip step a stage belongs to. A repair is an author turn answering the verify or review
+ * before it, record and integrate settle what review admitted, and follow-through waits on the merge,
+ * as a refresh (the base merged in and verified again) and the record after it do.
+ */
+export const factoryStripStepOf = (
+  stage: FactoryStage,
+  previous: FactoryStageStepKey | undefined,
+): FactoryStageStepKey | undefined => {
+  switch (stage) {
+    case "plan":
+    case "approve_plan":
+    case "author":
+    case "verify":
+    case "review":
+    case "pr":
+      return stage;
+    case "repair":
+      return previous === "review" ? "review" : "verify";
+    case "record":
+      return previous === "verify" || previous === "merge" ? previous : "review";
+    case "integrate":
+      return "review";
+    case "follow_through":
+    case "refresh":
+      return "merge";
+    case "unknown":
+      return previous;
+  }
+};
+
+/**
+ * A delivery's stage as every surface names it: the strip step it belongs to, read after the
+ * attempts it has run. Its stage history still names each stage.
+ */
+export const factoryStageStepLabel = (
+  stage: FactoryStage,
+  stageRuns: FactoryDelivery["stageRuns"],
+  resolve: M = mFallback,
+): string => {
+  let previous: FactoryStageStepKey | undefined;
+  for (const entry of factoryTimeline({ stageRuns, receipts: [], reviews: [] }).entries) {
+    previous = factoryStripStepOf(entry.stage, previous) ?? previous;
+  }
+  const key = stage === "unknown" ? undefined : factoryStripStepOf(stage, previous);
+  return key === undefined ? FACTORY_STAGE_LABELS[stage] : factoryStepLabel(key, resolve);
+};
+
 const NEEDS_YOU_FALLBACK: Partial<Record<FactoryStatus, string>> = {
   blocked: "Factory blocked this delivery.",
   waiting: "Factory is waiting for your decision.",
@@ -700,6 +763,8 @@ export const factoryItemFacts = (
       | {
           readonly status: FactoryStatus;
           readonly stage?: FactoryStage | null | undefined;
+          /** The attempts it ran, which say whether a repair answers Verify or Review. */
+          readonly stageRuns?: FactoryDelivery["stageRuns"] | undefined;
           readonly capacityWait?: boolean | undefined;
           readonly limitWait?: FactoryLimitWait | undefined;
         }
@@ -746,7 +811,7 @@ export const factoryItemFacts = (
       value:
         delivery === null || delivery === undefined
           ? resolve(msg({ context: "Factory delivery" })`Not started`)
-          : `${factoryDeliveryWord(delivery, resolve)}${stage === undefined ? "" : ` · ${FACTORY_STAGE_LABELS[stage]}`}`,
+          : `${factoryDeliveryWord(delivery, resolve)}${stage === undefined ? "" : ` · ${factoryStageStepLabel(stage, delivery?.stageRuns ?? [], resolve)}`}`,
     },
   ];
 };
