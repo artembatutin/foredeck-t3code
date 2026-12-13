@@ -1182,6 +1182,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const threads = useQuietThreadShells()
     .filter((thread) => !isProjectAssistantThread(thread.id))
     .map(labelRetiredAssistant);
+  // A row names its machine only when the list mixes machines; one machine's name says nothing.
+  const listsSeveralEnvironments = new Set(threads.map((thread) => thread.environmentId)).size > 1;
+  const rowEnvironmentLabel = (environmentId: EnvironmentId) =>
+    listsSeveralEnvironments ? (environmentLabelById.get(environmentId) ?? null) : null;
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -3544,7 +3548,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             `${thread.environmentId}:${thread.projectId}`,
                           ) ?? null
                         }
-                        environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
+                        environmentLabel={rowEnvironmentLabel(thread.environmentId)}
                         environmentMachine={
                           environmentMachineById.get(thread.environmentId) ?? "server"
                         }
@@ -3735,7 +3739,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           isRouteThread={routeThreadKey === threadKey}
                           readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                           jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
-                          environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
+                          environmentLabel={rowEnvironmentLabel(thread.environmentId)}
                           environmentMachine={
                             environmentMachineById.get(thread.environmentId) ?? "server"
                           }
