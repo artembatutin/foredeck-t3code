@@ -1,3 +1,4 @@
+import { factoryStageStrip } from "@t3tools/client-runtime/fd/factory";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
 import { act, type ReactNode } from "react";
@@ -215,6 +216,38 @@ describe("FactorySettingsScreen", () => {
     expect(text).toContain("the reviewer's default is the author's");
     expect(text).not.toMatch(/planner/i);
     expect(text).not.toMatch(/approve plan/i);
+  });
+
+  it("lists the queue choice, then the stage strip's steps under its names, and no Follow-through", () => {
+    act(() => root.render(screen));
+    // Each mocked row draws its label as its first line; the section draws its title first.
+    const firstLine = (node: Element) =>
+      node.firstChild?.nodeType === Node.TEXT_NODE
+        ? node.firstChild.textContent?.split("\n")[0]
+        : "";
+    const section = [...container.querySelectorAll("div")].find(
+      (node) => firstLine(node) === "Pipeline",
+    );
+    if (section === undefined) throw new Error("No Pipeline section.");
+    const rows = [...section.querySelectorAll("div")]
+      .map(firstLine)
+      .filter((row): row is string => Boolean(row));
+    const strip = factoryStageStrip({ status: "running", stageRuns: [], childIds: [] }).map(
+      (step) => step.label,
+    );
+    expect(strip).toStrictEqual(["Author", "Verify", "Review", "Pull request", "Merge"]);
+    expect(rows).toStrictEqual([
+      "Start queued items",
+      "Author",
+      "Verify",
+      "Review",
+      "Code review",
+      "Add reviewer",
+      "Pull request",
+      "Merge",
+    ]);
+    expect(rows.filter((row) => strip.includes(row))).toStrictEqual(strip);
+    expect(section.textContent).not.toMatch(/follow-through/i);
   });
 
   it("names the project's own script an empty Verify field runs, else says it is required", async () => {

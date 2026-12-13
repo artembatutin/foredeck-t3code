@@ -11,6 +11,19 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { PipelineEditor } from "./PipelineEditor";
 
+const catalogs = import.meta.glob<Record<string, unknown>>("../../i18n/translations/*.json", {
+  eager: true,
+  import: "default",
+});
+const catalogOf = (locale: string) => catalogs[`../../i18n/translations/${locale}.json`] ?? {};
+const ENGLISH = catalogOf("en");
+const LOCALES = Object.fromEntries(
+  ["de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "sv", "zh"].map((locale) => [
+    locale,
+    catalogOf(locale),
+  ]),
+);
+
 // GT is initialized only in the browser; this resolves its hooks to English like `m()` does.
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
@@ -109,6 +122,40 @@ describe("PipelineEditor", () => {
     expect(strip).toStrictEqual(["Author", "Verify", "Review", "Pull request", "Merge"]);
     const { root } = render();
     expect(rowNames(root)).toStrictEqual(["Start queued items", ...strip]);
+  });
+
+  it("gives the steps a project cannot change one line of what they do and no control", () => {
+    const { root, renderer } = render();
+    const fixed = rows(root).filter((row) =>
+      ["Author", "Verify", "Pull request"].includes(row.props.label),
+    );
+    expect(fixed.map((row) => row.props.label)).toStrictEqual(["Author", "Verify", "Pull request"]);
+    for (const row of fixed) {
+      expect(row.props.detail).toMatch(/\S/);
+      expect(row.props.control).toBeUndefined();
+      expect(row.props.children).toBeUndefined();
+      expect(row.findAll((node) => node.props["aria-label"] !== undefined)).toStrictEqual([]);
+    }
+    expect(JSON.stringify(renderer.toJSON())).not.toMatch(/by themselves in between/);
+  });
+
+  it("shows only lines each locale's catalog translates", () => {
+    const automatic = { ...DRAFT, pipeline: { ...DRAFT.pipeline, start: "automatic" as const } };
+    const shown = [render(DRAFT).renderer, render(automatic).renderer].flatMap((renderer) =>
+      renderer.root.findAllByType("p").flatMap((node) => node.children),
+    );
+    const lines = shown.filter(
+      (text): text is string => typeof text === "string" && text.endsWith("."),
+    );
+    expect(lines).toContain("The built-in review of the change.");
+    for (const [locale, catalog] of Object.entries(LOCALES)) {
+      const untranslated = lines.filter((line) =>
+        Object.entries(ENGLISH).every(
+          ([key, english]) => english !== line || catalog[key] === line,
+        ),
+      );
+      expect({ locale, untranslated }).toStrictEqual({ locale, untranslated: [] });
+    }
   });
 
   it("says follow-through nowhere, as the strip does not", () => {

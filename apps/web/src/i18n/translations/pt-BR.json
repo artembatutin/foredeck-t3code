@@ -5468,10 +5468,7 @@
   "e7f4608bd3e458f2": "começa quando a verificação da main passar",
   "433293bded5a2f8f": ["começa quando a verificação da main em ", ["commit"], " passar"],
   "e966f480d583252d": ["começa quando o limite de uso do modelo for redefinido às ", ["time"]],
-  "bff517a87c762727": [
-    ["title"],
-    ": os itens na fila esperam que você os inicie, porque “Iniciar itens da fila” está definido como Você."
-  ],
+  "268eff7ae7e09878": [["title"], ": “Iniciar itens da fila” espera você iniciar cada item."],
   "303170c3f76c97b7": [
     [
       "count",
@@ -23164,7 +23161,7 @@
   "fed23b0337b1b4f9": "Abre o pull request.",
   "e9849eca3d0efdbf": "Iniciar itens da fila",
   "7efe29a2e362f39e": "Um apontamento bloqueante de qualquer revisor volta para o autor, e depois cada revisor verifica a correção.",
-  "ef3ed534739dc33f": "The built-in review of the change.",
+  "ef3ed534739dc33f": "A revisão integrada da alteração.",
   "fbd4635eaf7e3b53": "Ligado",
   "067ae63ae98144e9": "Desligado",
   "5510039c82510cb5": "Faz o merge do pull request quando as revisões passam e marca o item como concluído.",

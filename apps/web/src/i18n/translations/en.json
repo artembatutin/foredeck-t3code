@@ -5340,10 +5340,7 @@
   "e7f4608bd3e458f2": "starts when the main check passes",
   "433293bded5a2f8f": ["starts when the main check on ", ["commit"], " passes"],
   "e966f480d583252d": ["starts when the model's usage limit resets at ", ["time"]],
-  "bff517a87c762727": [
-    ["title"],
-    ": queued items wait for you to start them, because Start queued items is set to You."
-  ],
+  "268eff7ae7e09878": [["title"], ": Start queued items waits for you to start each item."],
   "303170c3f76c97b7": [
     [
       "count",

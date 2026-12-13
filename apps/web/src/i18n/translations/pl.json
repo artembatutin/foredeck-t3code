@@ -6173,9 +6173,9 @@
   "e7f4608bd3e458f2": "startuje, gdy przejdzie sprawdzenie main",
   "433293bded5a2f8f": ["startuje, gdy przejdzie sprawdzenie main na ", ["commit"]],
   "e966f480d583252d": ["rusza, gdy limit użycia modelu zresetuje się o ", ["time"]],
-  "bff517a87c762727": [
+  "268eff7ae7e09878": [
     ["title"],
-    ": elementy w kolejce czekają, aż je uruchomisz, bo „Uruchamiaj elementy z kolejki” ma wartość Ty."
+    ": „Uruchamiaj elementy z kolejki” czeka, aż uruchomisz każdy element."
   ],
   "303170c3f76c97b7": [
     [
@@ -24791,7 +24791,7 @@
   "fed23b0337b1b4f9": "Otwiera pull request.",
   "e9849eca3d0efdbf": "Uruchamiaj elementy z kolejki",
   "7efe29a2e362f39e": "Blokujące ustalenie dowolnego recenzenta wraca do autora, a potem każdy recenzent sprawdza poprawkę.",
-  "ef3ed534739dc33f": "The built-in review of the change.",
+  "ef3ed534739dc33f": "Wbudowana recenzja zmiany.",
   "fbd4635eaf7e3b53": "Wł.",
   "067ae63ae98144e9": "Wył.",
   "5510039c82510cb5": "Scala pull request, gdy przejdzie recenzje, i oznacza element jako ukończony.",

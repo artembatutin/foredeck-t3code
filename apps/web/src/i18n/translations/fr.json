@@ -5488,9 +5488,9 @@
     "démarre quand la limite d'utilisation du modèle se réinitialise à ",
     ["time"]
   ],
-  "bff517a87c762727": [
+  "268eff7ae7e09878": [
     ["title"],
-    ": les éléments en file attendent que vous les démarriez, car « Démarrer les éléments en file » est réglé sur Vous."
+    ": « Démarrer les éléments en file » attend que vous démarriez chaque élément."
   ],
   "303170c3f76c97b7": [
     [
@@ -23264,7 +23264,7 @@
   "fed23b0337b1b4f9": "Ouvre la pull request.",
   "e9849eca3d0efdbf": "Démarrer les éléments en file",
   "7efe29a2e362f39e": "Un constat bloquant d’un relecteur revient à l’auteur, puis chaque relecteur vérifie la correction.",
-  "ef3ed534739dc33f": "The built-in review of the change.",
+  "ef3ed534739dc33f": "La revue intégrée de la modification.",
   "fbd4635eaf7e3b53": "Activé",
   "067ae63ae98144e9": "Désactivé",
   "5510039c82510cb5": "Fusionne la pull request une fois ses revues passées, et marque l’élément comme terminé.",

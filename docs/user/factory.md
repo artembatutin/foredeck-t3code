@@ -70,8 +70,8 @@ of those differs from its default or needs fixing:
 - **Pipeline** lists **Start queued items**, then each step of an item's stage strip under the same
   name and in the same order: Author, Verify, Review, Pull request and Merge. Author, Verify and
   Pull request always run by themselves. Start queued items and Merge each choose between
-  **You** and **Automatic**; on mobile, they show the same choice as a switch named
-  **Start automatically** and **Merge automatically**.
+  **You** and **Automatic**; on mobile, each shows the same choice as a switch under the same
+  name, on for **Automatic**.
   **Start queued items** set to **Automatic**, the default, has Factory start the project's Ready items labeled
   `autopilot` by itself (see [Deliver automatically](#deliver-automatically)); **You** pauses that
   queue. Under **Review**, **Code review** turns the built-in

@@ -5465,9 +5465,9 @@
     "empieza cuando el límite de uso del modelo se restablezca a las ",
     ["time"]
   ],
-  "bff517a87c762727": [
+  "268eff7ae7e09878": [
     ["title"],
-    ": los elementos en cola esperan a que los inicies, porque «Iniciar elementos en cola» está en Tú."
+    ": «Iniciar elementos en cola» espera a que inicies cada elemento."
   ],
   "303170c3f76c97b7": [
     [
@@ -23151,7 +23151,7 @@
   "fed23b0337b1b4f9": "Abre la pull request.",
   "e9849eca3d0efdbf": "Iniciar elementos en cola",
   "7efe29a2e362f39e": "Un hallazgo bloqueante de cualquier revisor vuelve al autor, y después cada revisor comprueba la corrección.",
-  "ef3ed534739dc33f": "The built-in review of the change.",
+  "ef3ed534739dc33f": "La revisión integrada del cambio.",
   "fbd4635eaf7e3b53": "Activado",
   "067ae63ae98144e9": "Desactivado",
   "5510039c82510cb5": "Fusiona el pull request cuando pasan sus revisiones y marca el elemento como hecho.",

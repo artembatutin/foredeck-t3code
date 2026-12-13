@@ -5535,9 +5535,9 @@
     ["time"],
     " zurückgesetzt wird"
   ],
-  "bff517a87c762727": [
+  "268eff7ae7e09878": [
     ["title"],
-    ": Eingereihte Elemente warten, bis du sie startest, weil „Eingereihte Elemente starten“ auf Du gesetzt ist."
+    ": „Eingereihte Elemente starten“ wartet, bis du jedes Element startest."
   ],
   "303170c3f76c97b7": [
     [
@@ -23234,7 +23234,7 @@
   "fed23b0337b1b4f9": "Öffnet den Pull Request.",
   "e9849eca3d0efdbf": "Eingereihte Elemente starten",
   "7efe29a2e362f39e": "Ein blockierender Befund eines Reviewers geht zurück an den Autor, und danach prüft jeder Reviewer die Korrektur.",
-  "ef3ed534739dc33f": "The built-in review of the change.",
+  "ef3ed534739dc33f": "Das integrierte Review der Änderung.",
   "fbd4635eaf7e3b53": "An",
   "067ae63ae98144e9": "Aus",
   "5510039c82510cb5": "Mergt den Pull Request, sobald seine Reviews bestanden sind, und markiert das Element als erledigt.",
