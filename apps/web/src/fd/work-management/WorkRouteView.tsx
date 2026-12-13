@@ -123,13 +123,10 @@ import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useClientSettings } from "~/hooks/useSettings";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useEscapeToGoBack } from "./useEscapeToGoBack";
+import { useWorkProjects } from "./workProjects";
 import { isEditableFocused } from "../../lib/editableFocus";
 import { cn } from "../../lib/utils";
-import {
-  useAllEnvironmentShellsBootstrapped,
-  useProjects,
-  useThreadShells,
-} from "../../state/entities";
+import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListRow } from "../list-rows";
@@ -362,14 +359,6 @@ interface WorkRouteViewProps {
   rowSignal?: WorkRowSignal;
   threadSignal?: WorkThreadSignal;
   threadDeliveries?: WorkThreadDeliveries;
-}
-
-/** The projects Work can read and offers, by title: readable environments, no scratch projects. */
-function useWorkProjects() {
-  const readableEnvironments = useReadableWorkEnvironments();
-  return useProjects()
-    .filter((project) => readableEnvironments.includes(project.environmentId) && !project.isScratch)
-    .toSorted((left, right) => left.title.localeCompare(right.title));
 }
 
 const rememberWorkProject = (key: string) => {

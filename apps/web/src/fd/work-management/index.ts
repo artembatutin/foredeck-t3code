@@ -15,6 +15,8 @@ export { ThreadProposalCard } from "./ThreadProposalCard";
 export { ProposalItemPanel, proposalItemTabTitle } from "./ProposalItemPanel";
 export { WorkSidebarItem } from "./WorkSidebarItem";
 export { workPaletteActions } from "./commands";
+/** The palette's Work items group: items of Work's projects matching the typed key or title. */
+export { useWorkPaletteItems } from "./paletteItems";
 export { type ProjectSettingsSection, useOpenProjectSettings } from "./projectSettingsLink";
 
 /** Settings openers land on the open thread's project when it has one. */
