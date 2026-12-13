@@ -74,6 +74,7 @@ export interface FactorySettingsDraft {
   readonly blockingSeverities: FactoryProjectSettings["blockingSeverities"];
   readonly highRiskEffort: string;
   readonly pipeline: FactoryPipelineDraft;
+  readonly intake: FactoryProjectSettings["intake"];
   /** Options a model change took off a role because its new model does not offer them. */
   readonly droppedRoleOptions: Partial<
     Record<FactoryRoleName, ReadonlyArray<ProviderOptionSelection>>
@@ -132,6 +133,7 @@ export const factorySettingsDraft = (settings: FactoryProjectSettings): FactoryS
         : String(settings.limits.maxActiveDeliveries),
   },
   pipeline: pipelineDraft(settings.pipeline),
+  intake: settings.intake,
   droppedRoleOptions: {},
 });
 
@@ -308,6 +310,7 @@ export const factorySettingsFromDraft = (
       blockingSeverities,
       highRiskEffort,
       pipeline,
+      intake: draft.intake,
     },
   };
 };
@@ -379,6 +382,7 @@ export type FactorySettingKey =
   | "authorModel"
   | "reviewerModel"
   | "start"
+  | "intake"
   | "planApproval"
   | "codeReview"
   | "reviewers"
@@ -395,6 +399,7 @@ const factorySettingLabels = {
   authorModel: factoryRoleModelLabels.author,
   reviewerModel: factoryRoleModelLabels.reviewer,
   start: msg({ context: "delivery stage that starts an item" })`Start`,
+  intake: msg({ context: "who authorizes the rater's proposed work" })`Intake`,
   planApproval: msg("Approve plan"),
   codeReview: msg("Code review"),
   reviewers: msg("Reviewers"),
@@ -424,6 +429,7 @@ const factorySettingsComparison = (
       key: `${role}Model` as const,
     })),
     { differs: pipeline.start !== unedited.pipeline.start, key: "start" },
+    { differs: draft.intake !== unedited.intake, key: "intake" },
     { differs: pipeline.planApproval !== unedited.pipeline.planApproval, key: "planApproval" },
     { differs: pipeline.codeReview !== unedited.pipeline.codeReview, key: "codeReview" },
     {
@@ -455,6 +461,7 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
     !sameCommand(draft.setupCommand, unedited.setupCommand) ||
     !sameCommand(draft.mainCheckCommand, unedited.mainCheckCommand) ||
     draft.highRiskEffort !== unedited.highRiskEffort ||
+    draft.intake !== unedited.intake ||
     (["high", "medium", "low"] as const).some(
       (severity) =>
         draft.blockingSeverities.includes(severity) !==

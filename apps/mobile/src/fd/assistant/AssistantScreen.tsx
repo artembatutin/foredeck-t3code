@@ -85,6 +85,7 @@ function AssistantOverviewPage({
   const gt = useGT();
   const messages = useMessages();
   const navigation = useNavigation();
+  const fromRater = gt({ context: "an idea the rater proposed" })`From the rater`;
   const { environmentId, connected } = environment;
   const scratchRoot = useAtomValue(environmentServerConfigsAtom).get(
     environmentId,
@@ -108,15 +109,14 @@ function AssistantOverviewPage({
   const { open, pending, failure } = useOpenAssistant();
   const ideas = overview?.ideas.filter((idea) => idea.projectId === projectId) ?? [];
   const assignments = overview?.assignments.filter((item) => item.projectId === projectId) ?? [];
+  const subtitle = [project?.title, environments.length > 1 ? environment.label : null]
+    .filter((part) => part != null)
+    .join(" · ");
 
   return (
     <AssistantPage
       title={gt`Assistant`}
-      subtitle={
-        [project?.title, environments.length > 1 ? environment.label : null]
-          .filter((part) => part != null)
-          .join(" · ") || null
-      }
+      subtitle={subtitle === "" ? null : subtitle}
       menus={[
         ...(projects.length > 1
           ? [
@@ -225,6 +225,7 @@ function AssistantOverviewPage({
                     {idea.authorized ? (
                       <TonePill label={gt`Approved to start`} tone="success" />
                     ) : null}
+                    {idea.origin === "rater" ? <TonePill label={fromRater} tone="neutral" /> : null}
                   </View>
                 }
                 onPress={() =>

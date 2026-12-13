@@ -67,6 +67,7 @@ describe("FactorySettings", () => {
           merge: "owner",
           reviewers: [],
         },
+        intake: "owner",
       });
       assert.strictEqual(yield* settingsRows, 0);
 

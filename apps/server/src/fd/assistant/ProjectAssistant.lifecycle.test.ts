@@ -98,6 +98,7 @@ type Fakes = ReturnType<typeof makeFakes>;
 
 const factoryPort = (fakes: Fakes): typeof HandoffBackend.HandoffFactory.Service => ({
   verifyConfigured: () => Effect.succeed(true),
+  intake: () => Effect.succeed({ intake: "owner", hold: null }),
   latestOf: () => Effect.succeedNone,
   get: (id) =>
     Effect.sync(() => {

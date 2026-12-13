@@ -238,6 +238,7 @@ describe("FactorySettingsScreen", () => {
     expect(strip).toStrictEqual(["Author", "Verify", "Review", "Pull request", "Merge"]);
     expect(rows).toStrictEqual([
       "Start queued items",
+      "Authorize the rater's proposals",
       "Author",
       "Verify",
       "Review",

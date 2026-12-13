@@ -83,6 +83,9 @@ export function PipelineEditor({
   const startLabel = gt({
     context: "pipeline choice of who starts queued Work items",
   })`Start queued items`;
+  const intakeLabel = gt({
+    context: "pipeline choice of who authorizes work the rater proposes",
+  })`Authorize the rater's proposals`;
   const step = (key: FactoryStageStepKey) => {
     const label = factoryStepLabel(key, messages);
     switch (key) {
@@ -206,6 +209,22 @@ export function PipelineEditor({
             </div>
           ) : null}
         </Stage>
+        <Stage
+          label={intakeLabel}
+          detail={
+            draft.intake === "automatic"
+              ? gt`The project assistant authorizes them within the project's limits. A proposal that changes Factory's own checks or settings still waits for you.`
+              : gt`Waits for you to authorize each proposal the rater makes.`
+          }
+          control={
+            <StepRunnerChoice
+              label={intakeLabel}
+              value={draft.intake}
+              disabled={disabled}
+              onChange={(intake) => onDraft({ ...draft, intake })}
+            />
+          }
+        />
         {PIPELINE_STEPS.map(step)}
       </ol>
     </div>

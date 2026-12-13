@@ -147,6 +147,7 @@ describe("FactoryProjectSettings", () => {
         reviewers: [],
         merge: "owner",
       },
+      intake: "owner",
     });
   });
 

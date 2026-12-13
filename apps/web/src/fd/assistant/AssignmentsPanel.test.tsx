@@ -257,6 +257,40 @@ it("offers a Factory row only what the server accepts, and refreshes after it", 
   await act(async () => view.unmount());
 });
 
+it("says who proposed and who authorized an idea and its delivery", async () => {
+  const success = factoryOverview("running", "running");
+  mocks.read.mockResolvedValue({
+    ...success,
+    value: {
+      ideas: [
+        {
+          projectId: ProjectId.make("p"),
+          ideaId: "i-2",
+          goal: "Show elapsed time",
+          brief: "",
+          authorized: false,
+          priority: null,
+          priorityReason: "",
+          origin: "rater",
+        },
+      ],
+      assignments: success.value.assignments.map((item) => ({
+        ...item,
+        origin: "rater",
+        authorizedBy: "intake",
+      })),
+    },
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(<AssignmentsPanel threadRef={threadRef} />);
+  });
+  const lines = view.root.findAllByType("p").map((node) => node.props.children);
+  expect(lines).toContain("Proposed by the rater, authorized by automatic intake.");
+  expect(lines).toContain("Proposed by the rater, not authorized yet.");
+  await act(async () => view.unmount());
+});
+
 it("opens a Factory row's Work item from the row", async () => {
   mocks.read.mockResolvedValue(factoryOverview("running", "running"));
   let view!: ReactTestRenderer;

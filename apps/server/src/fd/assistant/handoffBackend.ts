@@ -411,6 +411,7 @@ export class HandoffFactoryError extends Schema.TaggedError<HandoffFactoryError>
       "runState",
       "requests",
       "review",
+      "intake",
     ]),
     cause: Schema.optionalKey(Schema.Defect()),
   },
@@ -431,6 +432,17 @@ const factoryUnavailable = (operation: HandoffFactoryError["operation"]) =>
 export class HandoffFactory extends Context.Reference<{
   /** Whether the project has the verify command a delivery needs. */
   readonly verifyConfigured: (projectId: ProjectId) => Effect.Effect<boolean, HandoffFactoryError>;
+  /**
+   * The project's Factory intake setting, and what holds its next start as `next` judges it (its
+   * caps and pauses), by kind; null when nothing does.
+   */
+  readonly intake: (projectId: ProjectId) => Effect.Effect<
+    {
+      readonly intake: "owner" | "automatic";
+      readonly hold: string | null;
+    },
+    HandoffFactoryError
+  >;
   readonly get: (
     deliveryId: string,
   ) => Effect.Effect<Option.Option<HandoffDelivery>, HandoffFactoryError>;
@@ -493,6 +505,7 @@ export class HandoffFactory extends Context.Reference<{
 }>("t3/fd/assistant/HandoffFactory", {
   defaultValue: () => ({
     verifyConfigured: () => factoryUnavailable("verify"),
+    intake: () => factoryUnavailable("intake"),
     get: () => factoryUnavailable("get"),
     latestOf: () => factoryUnavailable("latest"),
     start: () => factoryUnavailable("start"),
