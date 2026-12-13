@@ -171,6 +171,67 @@ describe("FactoryAutoStart", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("forgets only the failing project's answer, until an attempt answers again", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals } = yield* world(
+        [
+          { type: "at_limit", active: 1, limit: 1 },
+          { type: "nothing_ready", incomplete: true },
+          "fails",
+          { type: "nothing_ready", incomplete: false },
+        ],
+        [alpha, beta],
+      );
+      const status = (projectId: ProjectId) =>
+        autoStart.status(projectId).pipe(Effect.map(Option.getOrNull));
+      const changes = yield* Queue.unbounded<number>();
+      yield* autoStart.statusChanges.pipe(
+        Stream.runForEach((value) => Queue.offer(changes, value)),
+        Effect.forkScoped,
+      );
+      assert.strictEqual(yield* Queue.take(changes), 0);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      yield* signals.signal(beta);
+      yield* signals.drain;
+      yield* settle;
+      assert.deepStrictEqual(yield* Queue.clear(changes), [1, 2]);
+
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      yield* settle;
+      assert.isNull(yield* status(alpha));
+      assert.deepStrictEqual(yield* Queue.clear(changes), [3]);
+      assert.deepStrictEqual((yield* status(beta))?.attempt, {
+        type: "nothing_ready",
+        incomplete: true,
+      });
+
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.deepStrictEqual((yield* status(alpha))?.attempt, {
+        type: "nothing_ready",
+        incomplete: false,
+      });
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("forgets the answer when an attempt fails after starting items", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals } = yield* world([
+        { type: "at_limit", active: 1, limit: 1 },
+        started(1),
+        "fails",
+      ]);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.isTrue(Option.isSome(yield* autoStart.status(alpha)));
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.isTrue(Option.isNone(yield* autoStart.status(alpha)));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("tries once Work has been quiet for the debounce, however many changes came", () =>
     Effect.gen(function* () {
       const { autoStart, signals, calls, take, epoch } = yield* world();

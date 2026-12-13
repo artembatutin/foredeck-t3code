@@ -46,7 +46,10 @@ export class FactoryAutoStart extends Context.Service<
      * its first attempt since the server started.
      */
     readonly status: (projectId: ProjectId) => Effect.Effect<Option.Option<FactoryNextStatus>>;
-    /** A counter that moves whenever an attempt's answer differs from its project's last one. */
+    /**
+     * A counter that moves whenever an attempt's answer differs from its project's last one, or a
+     * failed attempt forgets it.
+     */
     readonly statusChanges: Stream.Stream<number>;
   }
 >()("t3/fd/factory/FactoryAutoStart") {}
@@ -117,6 +120,17 @@ const make = Effect.gen(function* () {
     }
   });
 
+  /** After a failed attempt the last answer may no longer be true, so clients show none. */
+  const forget = Effect.fn("FactoryAutoStart.forget")(function* (projectId: ProjectId) {
+    const removed = yield* Ref.modify(statuses, (current) => {
+      if (!current.has(projectId)) return [false, current] as const;
+      const next = new Map(current);
+      next.delete(projectId);
+      return [true, next] as const;
+    });
+    if (removed) yield* SubscriptionRef.update(statusEpoch, (epoch) => epoch + 1);
+  });
+
   /** Starts the project's next items until one does not start. Never fails. */
   const attempt = Effect.fn("FactoryAutoStart.attempt")(
     function* (projectId: ProjectId) {
@@ -146,10 +160,14 @@ const make = Effect.gen(function* () {
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.interrupt
-            : Effect.logWarning("factory could not start the next item by itself", {
-                projectId,
-                cause,
-              }),
+            : forget(projectId).pipe(
+                Effect.andThen(
+                  Effect.logWarning("factory could not start the next item by itself", {
+                    projectId,
+                    cause,
+                  }),
+                ),
+              ),
         ),
       ),
   );
