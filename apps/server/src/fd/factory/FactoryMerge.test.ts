@@ -772,9 +772,11 @@ describe("Factory's close-out keeps what it must and is safe to run again", () =
         const running = (yield* threadProjection(author)).runs.find(({ id }) => id === own);
         assert.isFalse(running === undefined || isTerminalRunStatus(running.status));
 
-        // The turn ends as its owner's: the worktree and the delivery stay as they are.
+        // The turn ends as its owner's: the delivery stays as it is, and the worktree, clean and
+        // on origin with nothing working in it any more, goes.
         assert.strictEqual(yield* world.endRun(own, "completed"), "completed");
-        assert.isTrue(yield* world.exists(worktreePath));
+        assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
+        assert.isFalse(yield* world.exists(worktreePath));
         assert.deepStrictEqual(yield* stateOf(deliveryId), done);
       }),
     ),
