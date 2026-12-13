@@ -2,7 +2,7 @@ import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environ
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { PenIcon, SettingsIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { memo } from "react";
@@ -12,51 +12,13 @@ import {
   hasUnseenCompletion,
   resolveSidebarRowStatus,
   resolveThreadLastVisitedAt,
-  type SidebarThreadStatus,
 } from "~/components/Sidebar.logic";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip";
 import { useFactoryThreadStatus } from "~/fd/factory";
+import { ThreadStatusMarkIcon, threadStatusMark } from "~/fd/thread-status-mark";
 import { settingsNavigationFor } from "~/fd/work-management";
 import { cn } from "~/lib/utils";
 import { useUiStateStore } from "~/uiStateStore";
-
-const STATUS_DOTS: Partial<
-  Record<SidebarThreadStatus, { readonly label: string | Msg; readonly className: string }>
-> = {
-  preparing: {
-    label: msg({ context: "thread status" })`Setting up`,
-    className: "bg-info-foreground",
-  },
-  working: {
-    label: msg({ context: "thread status" })`Working`,
-    className: "bg-info-foreground",
-  },
-  waiting: {
-    label: msg({ context: "thread status" })`Waiting`,
-    className: "bg-muted-foreground",
-  },
-  approval: {
-    label: msg({ context: "thread status" })`Needs approval`,
-    className: "bg-warning-foreground",
-  },
-  input: {
-    label: msg({ context: "thread status" })`Needs input`,
-    className: "bg-indigo-600 dark:bg-indigo-300",
-  },
-  request: {
-    label: msg({ context: "thread status, a guest request is pending" })`Request`,
-    className: "bg-guest-foreground",
-  },
-  limited: {
-    label: msg({ context: "thread status, a usage limit was reached" })`Limited`,
-    className: "bg-warning-foreground",
-  },
-  failed: { label: msg({ context: "thread status" })`Failed`, className: "bg-error-foreground" },
-};
-const DONE_DOT = {
-  label: msg({ context: "thread status" })`Done`,
-  className: "bg-success-foreground",
-};
 
 const railButtonClassName =
   "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground outline-none transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
@@ -87,22 +49,16 @@ const RailThread = memo(function RailThread(props: {
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
   const status = resolveSidebarRowStatus({ ...thread, lastVisitedAt });
   const factoryStatus = useFactoryThreadStatus(thread.environmentId, thread.id);
-  const ownDot = status === "waiting" && factoryStatus !== null ? undefined : STATUS_DOTS[status];
-  const dot =
-    ownDot ??
-    (factoryStatus !== null
-      ? {
-          label: factoryStatus.word,
-          className:
-            factoryStatus.tone === "yours" ? "bg-warning-foreground" : "bg-muted-foreground",
-        }
-      : hasUnseenCompletion({ ...thread, lastVisitedAt })
-        ? DONE_DOT
-        : null);
+  const mark = threadStatusMark({
+    status,
+    isWoke: false,
+    isUnread: hasUnseenCompletion({ ...thread, lastVisitedAt }),
+    factoryStatus,
+  });
+  const markWord =
+    mark === null ? null : typeof mark.label === "string" ? mark.label : messages(mark.label);
   const title = thread.title.trim() || gt`New thread`;
-  const label = [title, props.projectName, dot ? messages(dot.label) : null]
-    .filter(Boolean)
-    .join(", ");
+  const label = [title, props.projectName, markWord].filter(Boolean).join(", ");
 
   return (
     <li className="list-none">
@@ -113,6 +69,12 @@ const RailThread = memo(function RailThread(props: {
             {props.projectName || thread.branch ? (
               <span className="truncate text-muted-foreground">
                 {[props.projectName, thread.branch].filter(Boolean).join(" · ")}
+              </span>
+            ) : null}
+            {mark !== null ? (
+              <span className="flex items-center gap-1">
+                <ThreadStatusMarkIcon kind={mark.kind} />
+                {markWord}
               </span>
             ) : null}
           </span>
@@ -137,14 +99,13 @@ const RailThread = memo(function RailThread(props: {
               {(props.projectName ?? title).slice(0, 1).toUpperCase()}
             </span>
           )}
-          {dot ? (
+          {mark !== null ? (
             <span
-              aria-hidden
-              className={cn(
-                "absolute top-1 right-1 size-2 rounded-full ring-2 ring-sidebar",
-                dot.className,
-              )}
-            />
+              data-thread-status-mark={mark.kind}
+              className="absolute top-0 right-0 flex size-3.5 items-center justify-center rounded-full bg-sidebar"
+            >
+              <ThreadStatusMarkIcon kind={mark.kind} className="size-3" />
+            </span>
           ) : null}
         </button>
       </RailTooltip>
