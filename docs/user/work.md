@@ -114,6 +114,11 @@ folded and read their items when you open them. Search and **Filter** narrow the
 narrow the list, except by status: the board shows every status, so it has no status filter. While a search or filter is on, a done or cancelled column that holds a match opens by
 itself, and folds again when you clear it unless you had opened it.
 
+The board takes the whole width and height of the Work area, and its columns share that width. A
+column with no cards narrows to its name and count, and widens again while you drag a card over it.
+**Load more** sits at the foot of the column it fills: done items' at the foot of Done. The board is
+on the web and desktop apps; the mobile app shows a project's Work as the list.
+
 Drag a card to another column to change its status, or use the card's **Move to** menu. From the
 keyboard, focus a card's handle, press Space, move between columns with the arrow keys and press
 Space again. A Jira card, or a Markdown card of a source with statuses of its own, moves by the transition that leads to that status; when none does, or that

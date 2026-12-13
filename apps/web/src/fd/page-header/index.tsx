@@ -6,19 +6,23 @@ import { Button } from "../../components/ui/button";
 import { RefreshIcon } from "../../components/ui/refresh-icon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { isElectron } from "../../env";
+import { cn } from "../../lib/utils";
 
 /**
  * The header the fd pages (Work, Factory) share: the title or breadcrumb at the left and the page's
  * actions at the right, in one order: its primary action, refresh, then its settings. The row is
- * as wide as the page's expanded content column, so the actions line up with the list's edge.
+ * as wide as the page's expanded content column, or the whole page when `wide`, so the actions
+ * line up with the content's edge.
  */
 export function FdPageHeader({
   title,
   primary,
   refresh,
   settings,
+  wide = false,
 }: {
   readonly title: ReactNode;
+  readonly wide?: boolean;
   readonly primary?: ReactNode;
   readonly refresh?: ReactNode;
   readonly settings?: FdPageSettings | undefined;
@@ -26,7 +30,12 @@ export function FdPageHeader({
   return (
     <WorkspacePageHeader electron={isElectron} className="bg-background">
       {/* The column's text edge: the expanded container's width less its padding beyond the gutter. */}
-      <div className="mx-auto flex w-full min-w-0 max-w-[69.5rem] items-center gap-3 px-2 sm:px-1">
+      <div
+        className={cn(
+          "mx-auto flex w-full min-w-0 items-center gap-3 px-2 sm:px-1",
+          !wide && "max-w-[69.5rem]",
+        )}
+      >
         <div className="min-w-0 flex-1">{title}</div>
         <div className="flex shrink-0 items-center gap-1.5" data-fd-page-actions>
           {primary}

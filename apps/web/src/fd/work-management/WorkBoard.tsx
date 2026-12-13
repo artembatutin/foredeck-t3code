@@ -1,6 +1,7 @@
 import {
   DndContext,
   type DragEndEvent,
+  type DragOverEvent,
   DragOverlay,
   type DragStartEvent,
   KeyboardSensor,
@@ -154,6 +155,46 @@ const columnCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
 };
 
 /**
+ * Gives Load more its column: open items' to the first open column holding cards (else the first
+ * open one), done items' to the unfolded Done column (else the first unfolded closed one, else the
+ * last unfolded column, so a search can still read further done items while they all stay folded).
+ */
+const withLoadMore = <
+  Shown extends {
+    readonly column: WorkBoardColumn;
+    readonly folded: boolean;
+    readonly shown: ReadonlyArray<unknown>;
+  },
+>(
+  shown: ReadonlyArray<Shown>,
+  loadMore: { readonly open?: ReactNode; readonly closed?: ReactNode } | undefined,
+): ReadonlyArray<Shown & { readonly foot?: ReactNode }> => {
+  const unfolded = shown.filter(({ column, folded }) => !folded && column.other !== true);
+  const open = unfolded.filter(({ column }) => !column.closed);
+  const closed = unfolded.filter(({ column }) => column.closed);
+  const openAt = (open.find((entry) => entry.shown.length > 0) ?? open[0])?.column.key;
+  const closedAt = (
+    closed.find(({ column }) => column.status === "done") ??
+    closed[0] ??
+    unfolded.at(-1)
+  )?.column.key;
+  return shown.map((entry) => {
+    const openFoot = entry.column.key === openAt ? loadMore?.open : undefined;
+    const closedFoot = entry.column.key === closedAt ? loadMore?.closed : undefined;
+    if (openFoot == null && closedFoot == null) return entry;
+    return {
+      ...entry,
+      foot: (
+        <>
+          {openFoot}
+          {closedFoot}
+        </>
+      ),
+    };
+  });
+};
+
+/**
  * Where a key takes focus from the card at `index` of `column`, given each column's card count
  * (a folded column counts none): null leaves it where it is.
  */
@@ -205,6 +246,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   onToggleColumn,
   matchKey,
   counts,
+  loadMore,
   isSelected,
   onSelect,
   metaOf,
@@ -240,6 +282,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     readonly closedLoaded: boolean;
     readonly closedMore: boolean;
   };
+  /**
+   * Load more for open items, shown at the foot of the first open column holding cards, and for
+   * done items, at the foot of the Done column.
+   */
+  loadMore?: { readonly open?: ReactNode; readonly closed?: ReactNode } | undefined;
   isSelected: (item: WorkItemSummary) => boolean;
   onSelect: (item: WorkItemSummary) => void;
   /** The item's list row meta: its place or blockers, priority, then labels. */
@@ -267,6 +314,9 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   });
   const [pending, setPending] = useState<ReadonlyMap<string, WorkBoardPendingMove>>(new Map());
   const [dragging, setDragging] = useState<string | null>(null);
+  // Empty columns the held card has been over: they stay wide until it is let go, so a column
+  // never narrows back out from under the pointer.
+  const [widened, setWidened] = useState<ReadonlySet<string>>(NO_COLUMNS);
   // Several transitions lead where the card went: the owner picks one, as in the panel.
   const [choice, setChoice] = useState<{
     readonly entry: Entry;
@@ -838,8 +888,16 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   };
 
   const onDragStart = ({ active }: DragStartEvent) => setDragging(String(active.id));
-  const onDragEnd = ({ active, over, activatorEvent }: DragEndEvent) => {
+  const onDragOver = ({ over }: DragOverEvent) => {
+    if (over === null || widened.has(String(over.id))) return;
+    setWidened(new Set(widened).add(String(over.id)));
+  };
+  const endDrag = () => {
     setDragging(null);
+    setWidened(NO_COLUMNS);
+  };
+  const onDragEnd = ({ active, over, activatorEvent }: DragEndEvent) => {
+    endDrag();
     const entry = entryByKey.get(String(active.id));
     const column = over === null ? undefined : columnByKey.get(String(over.id));
     const fromKeyboard = activatorEvent.type.startsWith("key");
@@ -886,7 +944,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       sensors={sensors}
       collisionDetection={boardCollision}
       onDragStart={onDragStart}
-      onDragCancel={() => setDragging(null)}
+      onDragOver={onDragOver}
+      onDragCancel={endDrag}
       onDragEnd={onDragEnd}
       accessibility={{
         screenReaderInstructions: {
@@ -921,103 +980,107 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         tabIndex={-1}
         onKeyDown={onBoardKeyDown}
       >
-        {layout
-          .map(({ column, entries: shown }) => {
-            const matched = matchKey !== undefined && column.closed && shown.length > 0;
-            const folded =
-              column.closed &&
-              (matched ? shutColumns.has(column.key) : !openColumns.has(column.key));
-            return { column, shown, matched, folded };
-          })
-          // Folded columns follow the open ones, which share the board's width between them.
-          .toSorted((left, right) => Number(left.folded) - Number(right.folded))
-          .map(({ column, shown, matched, folded }) => {
-            const accepts =
-              draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
-            const count = column.other
-              ? `${shown.length}${counts.openMore ? "+" : ""}`
-              : column.closed
-                ? counts.closedLoaded
-                  ? `${shown.length}${counts.closedMore ? "+" : ""}`
-                  : null
-                : `${shown.length}${counts.openMore ? "+" : ""}`;
-            return (
-              <WorkBoardColumnView
-                key={column.key}
-                column={column}
-                name={columnName(column)}
-                mark={workStatusMark(workColumnStatus(column), columns)}
-                count={count}
-                folded={folded}
-                compact={compact}
-                holding={draggedSource !== null}
-                accepts={accepts}
-                onToggle={() => {
-                  if (!matched) return onToggleColumn(column);
-                  const next = new Set(shutColumns);
-                  if (!next.delete(column.key)) {
-                    next.add(column.key);
-                    // Folded here, it stays folded once the search clears.
-                    if (openColumns.has(column.key)) onToggleColumn(column);
-                  }
-                  setShut({ matchKey, columns: next });
-                }}
-              >
-                {folded
-                  ? null
-                  : shown.map((entry) => {
-                      const own = statusColumnOf(entry, column);
-                      return (
-                        <WorkBoardCard
-                          key={keyOf(entry)}
-                          environmentId={environmentId}
-                          id={keyOf(entry)}
-                          item={entry.item}
-                          status={
-                            own.key !== column.key || column.other
-                              ? {
-                                  name:
-                                    own.key !== column.key
-                                      ? columnName(own)
-                                      : (entry.item.nativeStatus?.name ??
-                                        messages(STATUS_LABELS[entry.item.status])),
-                                  mark: workStatusMark(workItemStatus(entry.item), columns),
-                                }
-                              : undefined
+        {withLoadMore(
+          layout
+            .map(({ column, entries: shown }) => {
+              const matched = matchKey !== undefined && column.closed && shown.length > 0;
+              const folded =
+                column.closed &&
+                (matched ? shutColumns.has(column.key) : !openColumns.has(column.key));
+              return { column, shown, matched, folded };
+            })
+            // Folded columns follow the open ones, which share the board's width between them.
+            .toSorted((left, right) => Number(left.folded) - Number(right.folded)),
+          loadMore,
+        ).map(({ column, shown, matched, folded, foot }) => {
+          const accepts =
+            draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
+          const count = column.other
+            ? `${shown.length}${counts.openMore ? "+" : ""}`
+            : column.closed
+              ? counts.closedLoaded
+                ? `${shown.length}${counts.closedMore ? "+" : ""}`
+                : null
+              : `${shown.length}${counts.openMore ? "+" : ""}`;
+          return (
+            <WorkBoardColumnView
+              key={column.key}
+              column={column}
+              name={columnName(column)}
+              mark={workStatusMark(workColumnStatus(column), columns)}
+              count={count}
+              folded={folded}
+              empty={shown.length === 0 && !widened.has(column.key)}
+              foot={foot}
+              compact={compact}
+              holding={draggedSource !== null}
+              accepts={accepts}
+              onToggle={() => {
+                if (!matched) return onToggleColumn(column);
+                const next = new Set(shutColumns);
+                if (!next.delete(column.key)) {
+                  next.add(column.key);
+                  // Folded here, it stays folded once the search clears.
+                  if (openColumns.has(column.key)) onToggleColumn(column);
+                }
+                setShut({ matchKey, columns: next });
+              }}
+            >
+              {folded
+                ? null
+                : shown.map((entry) => {
+                    const own = statusColumnOf(entry, column);
+                    return (
+                      <WorkBoardCard
+                        key={keyOf(entry)}
+                        environmentId={environmentId}
+                        id={keyOf(entry)}
+                        item={entry.item}
+                        status={
+                          own.key !== column.key || column.other
+                            ? {
+                                name:
+                                  own.key !== column.key
+                                    ? columnName(own)
+                                    : (entry.item.nativeStatus?.name ??
+                                      messages(STATUS_LABELS[entry.item.status])),
+                                mark: workStatusMark(workItemStatus(entry.item), columns),
+                              }
+                            : undefined
+                        }
+                        movable={canMove && entry.item.invalid === null}
+                        dragging={dragging === keyOf(entry)}
+                        selected={isSelected(entry.item)}
+                        meta={metaOf?.(entry) ?? NO_META}
+                        signal={renderSignal(entry)}
+                        priorityScheme={prioritySchemeOf?.(entry.item) ?? null}
+                        move={workMoveTargets(
+                          columns,
+                          entry.item.ref.sourceId,
+                          own,
+                          knownTransitions(entry),
+                          columnName,
+                        )}
+                        reading={reading.has(keyOf(entry))}
+                        onMenuOpen={() => {
+                          if (
+                            reachableFrom(entry, own) === null &&
+                            entry.source.capabilities.transitions
+                          ) {
+                            void loadTransitions(entry);
                           }
-                          movable={canMove && entry.item.invalid === null}
-                          dragging={dragging === keyOf(entry)}
-                          selected={isSelected(entry.item)}
-                          meta={metaOf?.(entry) ?? NO_META}
-                          signal={renderSignal(entry)}
-                          priorityScheme={prioritySchemeOf?.(entry.item) ?? null}
-                          move={workMoveTargets(
-                            columns,
-                            entry.item.ref.sourceId,
-                            own,
-                            knownTransitions(entry),
-                            columnName,
-                          )}
-                          reading={reading.has(keyOf(entry))}
-                          onMenuOpen={() => {
-                            if (
-                              reachableFrom(entry, own) === null &&
-                              entry.source.capabilities.transitions
-                            ) {
-                              void loadTransitions(entry);
-                            }
-                          }}
-                          onMove={(targetKey) => {
-                            const target = columnByKey.get(targetKey);
-                            if (target !== undefined) void move(entry, target, true);
-                          }}
-                          onSelect={() => onSelect(entry.item)}
-                        />
-                      );
-                    })}
-              </WorkBoardColumnView>
-            );
-          })}
+                        }}
+                        onMove={(targetKey) => {
+                          const target = columnByKey.get(targetKey);
+                          if (target !== undefined) void move(entry, target, true);
+                        }}
+                        onSelect={() => onSelect(entry.item)}
+                      />
+                    );
+                  })}
+            </WorkBoardColumnView>
+          );
+        })}
       </div>
       <DragOverlay dropAnimation={null}>
         {draggedEntry === undefined ? null : (
@@ -1115,6 +1178,8 @@ function WorkBoardColumnView({
   mark,
   count,
   folded,
+  empty,
+  foot,
   compact,
   holding,
   accepts,
@@ -1127,6 +1192,10 @@ function WorkBoardColumnView({
   /** Null until the column's items have been read. */
   count: string | null;
   folded: boolean;
+  /** Holds no card and no held card has been over it, so it narrows to its header. */
+  empty: boolean;
+  /** Load more, at the foot of its cards. */
+  foot?: ReactNode;
   compact: boolean;
   /** True while a card is being dragged. */
   holding: boolean;
@@ -1136,6 +1205,7 @@ function WorkBoardColumnView({
   children: ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.key, disabled: !accepts });
+  const narrow = !folded && empty && foot == null;
   const header = (
     <>
       <WorkStatusMark mark={mark} />
@@ -1149,14 +1219,18 @@ function WorkBoardColumnView({
       role="listitem"
       aria-label={name}
       data-board-column={column.key}
+      data-narrow={narrow ? true : undefined}
       aria-disabled={accepts ? undefined : true}
       className={cn(
         "flex min-h-0 snap-start flex-col rounded-lg transition-opacity",
-        // Open columns share the board up to a comfortable card width, scrolling below their minimum.
-        // A folded one is only its header, and a full-height drop zone while it can take the card.
+        // Open columns share the board's whole width, scrolling below a readable minimum. An empty
+        // one narrows to its header and count, widening once a held card is over it. A folded one
+        // is only its header, and a full-height drop zone while it can take the card.
         folded
           ? cn("max-w-48 shrink-0", holding && accepts ? "bg-muted/40" : "self-start")
-          : cn("max-w-[26rem] flex-1 basis-0 bg-muted/40", compact ? "min-w-56" : "min-w-72"),
+          : narrow
+            ? "w-40 shrink-0 bg-muted/40"
+            : cn("flex-1 basis-0 bg-muted/40", compact ? "min-w-56" : "min-w-72"),
         !accepts && "opacity-40",
         isOver && accepts && "ring-1 ring-ring",
       )}
@@ -1177,6 +1251,7 @@ function WorkBoardColumnView({
       {folded ? null : (
         <div className="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2">
           {children}
+          {foot}
         </div>
       )}
     </section>

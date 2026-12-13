@@ -1109,7 +1109,7 @@ function WorkProjectView({
     closeItem();
   };
   const loadMoreRow = (label: ReactNode, onClick: () => void, waiting: boolean) => (
-    <div className="flex justify-center py-3 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 py-3 text-center text-xs text-muted-foreground">
       {waiting ? (
         <span className="flex items-center gap-2">
           <Spinner aria-hidden size="sm" />
@@ -1121,7 +1121,7 @@ function WorkProjectView({
         </Button>
       )}
       {sort === "updated" ? null : (
-        <span className="ms-3 self-center">
+        <span>
           <T>Sorted among the items loaded so far.</T>
         </span>
       )}
@@ -1256,6 +1256,15 @@ function WorkProjectView({
         }}
         matchKey={filtering ? listKey : undefined}
         counts={{ openMore: hasMore, closedLoaded, closedMore }}
+        loadMore={{
+          open: hasMore
+            ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
+            : undefined,
+          closed:
+            doneOpen && closedMore
+              ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
+              : undefined,
+        }}
         isSelected={isSelected}
         onSelect={selectItem}
         metaOf={boardMeta(hintOf)}
@@ -1403,23 +1412,17 @@ function WorkProjectView({
           )}
         </Empty>
       ) : board ? (
-        <>
-          {BoardHints === undefined ? (
-            renderBoard(NO_GROUP_HINT)
-          ) : (
-            <BoardHints
-              environmentId={selectedProject.environmentId}
-              projectId={selectedProject.id}
-              items={rowEntries.map(({ item }) => item)}
-            >
-              {renderBoard}
-            </BoardHints>
-          )}
-          {hasMore ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending) : null}
-          {doneOpen && closedMore
-            ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
-            : null}
-        </>
+        BoardHints === undefined ? (
+          renderBoard(NO_GROUP_HINT)
+        ) : (
+          <BoardHints
+            environmentId={selectedProject.environmentId}
+            projectId={selectedProject.id}
+            items={rowEntries.map(({ item }) => item)}
+          >
+            {renderBoard}
+          </BoardHints>
+        )
       ) : GroupHints === undefined ? (
         renderList(NO_GROUP_HINT)
       ) : (
@@ -1448,6 +1451,7 @@ function WorkProjectView({
           )}
         >
           <FdPageHeader
+            wide={board}
             title={
               <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
                 {onProjects === undefined ? (
@@ -1506,11 +1510,11 @@ function WorkProjectView({
                   }
             }
           />
-          {/* The board takes the height under the controls, so its scroll bar sits at the bottom. */}
+          {/* The board takes the width and the height under the controls, its scroll bar at the bottom. */}
           <div className={cn("min-h-0 flex-1 overflow-y-auto", board && "flex flex-col")}>
             <WorkspacePageContainer
               width="expanded"
-              className={cn("gap-4", board && "min-h-0 flex-1")}
+              className={cn("gap-4", board && "min-h-0 max-w-none flex-1 pb-3")}
             >
               {readable && selectedProject !== undefined ? (
                 <div className="@container/work-toolbar">
