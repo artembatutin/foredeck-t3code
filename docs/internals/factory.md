@@ -887,8 +887,10 @@ fetches the base and asks whether the approved commit already holds it. When it 
 delivery enters `refresh`: Factory merges the base into the branch (a merge commit, never a rebase,
 so the reviewed commit stays in the pull request), runs verify on it and records it without a new
 review. [`FactoryRecord`](../../apps/server/src/fd/factory/FactoryRecord.ts) accepts that unreviewed
-HEAD only while `refresh` is set and only when its parents are exactly the reviewed commit and the
-base it merged; any other new commit is still refused. A base Factory cannot read blocks rather
+HEAD only while `refresh` is set and only when its parents are exactly the last approved commit
+and the base it merged. The base can move again while a refresh verifies (the merge lock does not
+cover it), so a second refresh builds on the first one's approved merge, not the reviewed commit.
+Any other new commit is still refused. A base Factory cannot read blocks rather
 than merging unchecked. Projects without a verify command skip the check and merge as before.
 
 `FactoryWorker` runs merges of one project under a per-project lock, so the second merge's base

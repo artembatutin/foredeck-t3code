@@ -40,6 +40,30 @@ const failsOnBase: FactoryCommand = {
   args: ["-e", "process.exit(require('node:fs').existsSync('base.txt') ? 3 : 0)"],
 };
 
+/**
+ * A verify command that passes, and that, run on the first refresh (the worktree holds `base.txt`),
+ * lands `later.txt` on the remote's main, as another merge would while verify runs.
+ */
+const movesBaseOnRefresh: FactoryCommand = {
+  executable: "sh",
+  args: [
+    "-c",
+    [
+      "set -e",
+      "[ -f base.txt ] || exit 0",
+      "git fetch -q origin main",
+      "git cat-file -e FETCH_HEAD:later.txt 2>/dev/null && exit 0",
+      'export GIT_INDEX_FILE="$(git rev-parse --git-dir)/later-index"',
+      "git read-tree FETCH_HEAD",
+      "blob=$(echo 'landed later' | git hash-object -w --stdin)",
+      'git update-index --add --cacheinfo "100644,$blob,later.txt"',
+      'commit=$(GIT_AUTHOR_NAME=Grace GIT_AUTHOR_EMAIL=grace@example.com GIT_COMMITTER_NAME=Grace GIT_COMMITTER_EMAIL=grace@example.com git commit-tree "$(git write-tree)" -p FETCH_HEAD -m "feat: land a later change")',
+      'rm -f "$GIT_INDEX_FILE"',
+      'git push -q origin "$commit:refs/heads/main"',
+    ].join("\n"),
+  ],
+};
+
 /** Someone lands `base.txt` on the remote's main while the delivery works; its new tip. */
 const baseMoves = (root: string) =>
   Effect.gen(function* () {
@@ -155,6 +179,46 @@ describe("Factory's automatic merge of a delivery whose base moved", () => {
           assert.strictEqual(state.pullRequest?.outcome, "merged");
           const attempts = yield* attemptsOf(author.deliveryId);
           assert.include(attempts, "refresh:passed");
+          assert.lengthOf(
+            attempts.filter((attempt) => attempt.startsWith("review:")),
+            1,
+          );
+        }),
+      automatic,
+    ),
+  );
+
+  it.live("brings the base in again when it moved while the first refresh verified", () =>
+    withProject(
+      movesBaseOnRefresh,
+      (world) =>
+        Effect.gen(function* () {
+          const author = yield* world.start;
+          const baseTip = yield* baseMoves(world.root);
+          yield* deliver(world, author);
+          yield* drainFactory;
+
+          const state = yield* stateOf(author.deliveryId);
+          assert.strictEqual(state.status, "done");
+          assert.lengthOf(state.reviews, 1);
+          const reviewed = state.reviews[0]?.summary.headSha ?? assert.fail("No review.");
+          assert.lengthOf(world.hostedMerges, 1);
+          const mergedHead = world.hostedMerges[0]?.expectedHeadSha ?? assert.fail("No head.");
+          // The host merged the second refresh's commit, on top of the first one's.
+          yield* git(world.root, ["fetch", "-q", "origin", "main"]);
+          const laterTip = (yield* git(world.root, ["rev-parse", "FETCH_HEAD"])).trim();
+          const [firstRefresh, mergedBase] = yield* parentsOf(world.root, mergedHead);
+          assert.strictEqual(mergedBase, laterTip);
+          assert.deepStrictEqual(yield* parentsOf(world.root, firstRefresh ?? ""), [
+            reviewed,
+            baseTip,
+          ]);
+          assert.strictEqual(state.receipts.at(-1)?.headSha, mergedHead);
+          const attempts = yield* attemptsOf(author.deliveryId);
+          assert.lengthOf(
+            attempts.filter((attempt) => attempt === "refresh:passed"),
+            2,
+          );
           assert.lengthOf(
             attempts.filter((attempt) => attempt.startsWith("review:")),
             1,

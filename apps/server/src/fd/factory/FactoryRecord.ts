@@ -99,7 +99,7 @@ export const readBranchApproval = Effect.fn("FactoryRecord.readBranchApproval")(
 
 /**
  * Approves only when HEAD and its tree are the last receipt's, HEAD is the reviewed commit (or a
- * refresh round's merge of the base into it), and the worktree is clean. A task writes
+ * refresh round's merge of the base into the last approved one), and the worktree is clean. A task writes
  * `approval-<taskId>.json`, a parent `approval.json`; any difference writes nothing and blocks.
  */
 export class FactoryRecord extends Context.Service<
@@ -117,6 +117,9 @@ const make = Effect.gen(function* () {
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
   const stageRuns = yield* FactoryStageRunStore.FactoryStageRunStore;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
+  const evidenceContext = yield* Effect.context<
+    FileSystem.FileSystem | FactoryEvidence.FactoryEvidence
+  >();
 
   /** What the approval covers: the verified commit, its receipt's and review's evidence. */
   const basisOf = Effect.fn("FactoryRecord.basis")(function* (delivery: StoredFactoryDelivery) {
@@ -162,16 +165,16 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * Whether HEAD is the refresh round's merge commit: its first parent the commit the review
-   * passed, its second the base tip the round merged. Its review is that commit's.
+   * Whether HEAD is the refresh round's merge commit: its first parent the commit last approved
+   * (the reviewed one, or an earlier refresh's merge of it), its second the base tip it merged.
    */
   const isRefreshOf = Effect.fn("FactoryRecord.isRefreshOf")(function* (
     delivery: StoredFactoryDelivery,
     worktreePath: string,
-    reviewedSha: string,
+    approvedSha: string | null,
   ) {
     const { refresh } = delivery.state;
-    if (refresh === undefined) return false;
+    if (refresh === undefined || approvedSha === null) return false;
     const git = yield* GitVcsDriver.GitVcsDriver;
     const parents = yield* git
       .execute({
@@ -185,7 +188,7 @@ const make = Effect.gen(function* () {
         Effect.map(({ exitCode, stdout }) => (exitCode === 0 ? stdout.trim().split(" ") : [])),
         Effect.catchTags({ GitCommandError: () => Effect.succeed([]) }),
       );
-    return parents.length === 3 && parents[1] === reviewedSha && parents[2] === refresh.base;
+    return parents.length === 3 && parents[1] === approvedSha && parents[2] === refresh.base;
   });
 
   const record: FactoryRecord["Service"]["record"] = Effect.fn("FactoryRecord.record")(
@@ -202,13 +205,19 @@ const make = Effect.gen(function* () {
       const differences: Array<FactoryRecordDifference> = [];
       if (current.headSha !== receipt.headSha) differences.push("head_changed");
       if (current.tree !== receipt.tree) differences.push("tree_changed");
-      if (
-        current.headSha !== basis.review.summary.headSha &&
-        !(yield* isRefreshOf(delivery, basis.worktreePath, basis.review.summary.headSha).pipe(
-          Effect.provideContext(gitContext),
-        ))
-      ) {
-        differences.push("not_reviewed");
+      if (current.headSha !== basis.review.summary.headSha) {
+        const approvedSha =
+          task === null
+            ? Option.getOrUndefined(
+                yield* readBranchApproval(deliveryId).pipe(Effect.provideContext(evidenceContext)),
+              )?.headSha
+            : task.lastReviewedSha;
+        const refreshed = yield* isRefreshOf(
+          delivery,
+          basis.worktreePath,
+          approvedSha ?? null,
+        ).pipe(Effect.provideContext(gitContext));
+        if (!refreshed) differences.push("not_reviewed");
       }
       if (!current.clean) differences.push("tree_dirty");
       if (differences.length > 0) {
