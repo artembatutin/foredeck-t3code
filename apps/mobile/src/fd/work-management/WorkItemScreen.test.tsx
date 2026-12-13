@@ -459,6 +459,45 @@ describe("a comment's menu", () => {
   });
 });
 
+describe("Factory comments", () => {
+  const deliveryId = "0f1e2d3c-4b5a-4968-8776-655443322110";
+  const factory = (id: string, text: string, update: number) =>
+    comment({
+      id,
+      author: { id: "factory", label: "Factory" },
+      body: `${text} Factory delivery ${deliveryId}, update ${update}.`,
+    });
+  const shownComments = () =>
+    [...container.querySelectorAll("section[aria-label='Comments'] p")].map(
+      (node) => node.textContent,
+    );
+
+  it("fold one delivery's run into one line, never a person's comment, and open to the run", async () => {
+    render(
+      jira({
+        comments: [
+          factory("f1", "Started.", 1),
+          factory("f2", "Plan approved.", 2),
+          factory("f3", "Pull request opened.", 3),
+          comment({ id: "c9", body: "Looks good to me." }),
+        ],
+      }),
+    );
+
+    const fold = byLabel(container, "Pull request opened. · 1m ago");
+    expect(fold?.tagName).toBe("BUTTON");
+    expect(shownComments()).toEqual(["Looks good to me."]);
+
+    await press("Pull request opened. · 1m ago");
+    expect(shownComments()).toEqual([
+      "Started.",
+      "Plan approved.",
+      "Pull request opened.",
+      "Looks good to me.",
+    ]);
+  });
+});
+
 describe("older comments", () => {
   it("load from the top of the list, kept with the ones shown", async () => {
     const latest = comment({ id: "c2", body: "Latest" });

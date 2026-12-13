@@ -10,6 +10,7 @@ import {
   type FactoryStageStep,
   factorySummaryParts,
   type FactorySummaryPart,
+  factoryTitleRestatesStatus,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
@@ -33,8 +34,8 @@ export interface MobileFleetRow {
   readonly project: string;
   /** The Work item the delivery is for: its title, or its id when its source could not be read. */
   readonly item: string;
-  /** What it comes to now. */
-  readonly nextAction: string;
+  /** What it comes to now; undefined where it would only repeat the status. */
+  readonly nextAction: string | undefined;
   readonly status: string;
   /** The current stage by its strip's name. */
   readonly stage: string | undefined;
@@ -173,7 +174,9 @@ const mobileFleetRowNamer = (
         ? `${title} · ${environmentLabels.get(row.environmentId) ?? row.environmentId}`
         : title,
       item: row.title,
-      nextAction: row.nextAction.title,
+      nextAction: factoryTitleRestatesStatus(row.deliveryStatus, row.nextAction.title, resolve)
+        ? undefined
+        : row.nextAction.title,
       status: row.status,
       stage: factoryFleetRowStage(row),
       stages: row.stages,

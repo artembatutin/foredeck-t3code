@@ -291,9 +291,11 @@ export function FactoryFleetRow({
                 >
                   {row.item}
                 </Text>
-                <Text className="text-sm text-foreground-muted" numberOfLines={1}>
-                  {row.nextAction}
-                </Text>
+                {row.nextAction !== undefined ? (
+                  <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+                    {row.nextAction}
+                  </Text>
+                ) : null}
                 {row.line !== undefined ? (
                   <Text
                     className={
