@@ -1360,8 +1360,39 @@ describe("the Work filter toolbar", () => {
   it("reserves a disabled Clear filters without a filter and enables it with one", async () => {
     const plain = await open({ project: "env-a:project-a" });
     expect(clearButton(plain)?.props.disabled).toBe(true);
+    world.items = [item("fd-aaaaaa", { title: "Fix the box", labels: ["bug"] })];
     const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
     expect(clearButton(filtered)?.props.disabled).toBe(false);
+  });
+
+  it("leaves one visible clear control when a search matches nothing, and the toolbar's when it matches", async () => {
+    const visibleClears = (view: ReactTestRenderer) =>
+      view.root
+        .findAllByType("button")
+        .filter(
+          (node) =>
+            /^Clear (search|filters)$/.test(textOf(node)) &&
+            !node.props.disabled &&
+            !hiddenByAncestor(node),
+        );
+    const hiddenByAncestor = (node: ReactTestInstance): boolean =>
+      node.parent !== null &&
+      (node.parent.props["aria-hidden"] === true ||
+        String(node.parent.props.className ?? "")
+          .split(/\s+/)
+          .includes("invisible") ||
+        hiddenByAncestor(node.parent));
+    world.items = [item("fd-aaaaaa", { title: "Fix the login form" })];
+
+    const nothing = await open({ project: "env-a:project-a", q: "zzzz" });
+    expect(JSON.stringify(nothing.toJSON())).toContain("Nothing matches");
+    expect(visibleClears(nothing).map(textOf)).toEqual(["Clear search"]);
+    // The toolbar's stays laid out, so nothing moves.
+    expect(clearButton(nothing)).toBeDefined();
+
+    const found = await open({ project: "env-a:project-a", q: "login" });
+    expect(visibleClears(found).map(textOf)).toEqual(["Clear filters"]);
+    expect(clearButton(found)?.props.disabled).toBe(false);
   });
 
   it("lists an applied label's chip outside the controls row", async () => {

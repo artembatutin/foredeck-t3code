@@ -912,6 +912,8 @@ function WorkProjectView({
     // its columns, unless a search or filter matches nothing.
     itemCount: items.length + ((doneUnread && !openPending) || (board && !filtering) ? 1 : 0),
   });
+  // An empty list offers its own clear button, so the toolbar's steps aside.
+  const toolbarClears = filtering && !(phase === "empty" && empty.action !== null);
   const clearFilters = () => {
     setQuery("");
     setSearch({
@@ -1587,13 +1589,13 @@ function WorkProjectView({
                     />
                     {/* Always laid out, so applying or clearing a filter moves no control. */}
                     <div
-                      className={cn(!filtering && "invisible")}
-                      aria-hidden={filtering ? undefined : true}
+                      className={cn(!toolbarClears && "invisible")}
+                      aria-hidden={toolbarClears ? undefined : true}
                     >
                       <Button
                         size="sm"
                         variant="ghost"
-                        disabled={!filtering}
+                        disabled={!toolbarClears}
                         onClick={clearFilters}
                       >
                         <T>Clear filters</T>
