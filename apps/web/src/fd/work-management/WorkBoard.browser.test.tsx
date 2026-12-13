@@ -85,6 +85,10 @@ const card = (itemId: string): WorkBoardEntry => ({
     invalid: null,
   } as unknown as WorkItemSummary,
 });
+const started = (itemId: string): WorkBoardEntry => ({
+  ...card(itemId),
+  item: { ...card(itemId).item, status: "in_progress" } as unknown as WorkItemSummary,
+});
 
 const appStyles = () => {
   const style = document.createElement("style");
@@ -179,15 +183,24 @@ describe("the Work board", () => {
     // Low in the page, far under the empty column's header.
     const x = column.left + column.width / 2;
     const y = page.bottom - 30;
+    // Empty, it is narrow until the card is over it.
+    expect(column.width).toBe(160);
 
     // Outside act(): dnd-kit measures the columns in effects between the pointer's moves.
     held.dispatchEvent(pointer("pointerdown", start.left + 10, start.top + 10));
     held.dispatchEvent(pointer("pointermove", start.left + 30, start.top + 10));
     await vi.waitFor(() => expect(held.className).toContain("opacity-40"));
     held.dispatchEvent(pointer("pointermove", x, y));
+    // Once the card is over it, it widens for the rest of the drag; the pointer follows it there.
+    await vi.waitFor(() =>
+      expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(288),
+    );
+    const widened = target.getBoundingClientRect();
+    const dropX = widened.left + widened.width / 2;
+    held.dispatchEvent(pointer("pointermove", dropX, y));
     // The column shows the card is over it once the board has measured it under the pointer.
     await vi.waitFor(() => expect(target.className).toContain("ring-1"));
-    held.dispatchEvent(pointer("pointerup", x, y));
+    held.dispatchEvent(pointer("pointerup", dropX, y));
 
     expect(setStatus).toHaveBeenCalledTimes(1);
     expect(setStatus.mock.calls[0]![0].input).toMatchObject({ status: "in_progress" });
@@ -250,17 +263,17 @@ describe("the Work board", () => {
     using _styles = appStyles();
     await using screen = await renderBoard([card("fd-1")], { width: 416, compact: true });
     const folded = columnNamed(screen.container, "Done");
-    const open = columnNamed(screen.container, "In progress");
+    const open = columnNamed(screen.container, "To do");
     const header = folded.querySelector("button")!;
 
     expect(folded.getBoundingClientRect().width).toBeLessThan(open.getBoundingClientRect().width);
     expect(folded.getBoundingClientRect().width).toBe(header.getBoundingClientRect().width);
   });
 
-  it("lets its open columns share a wide board beside an open item, up to a comfortable width", async () => {
+  it("lets its open columns share a wide board beside an open item, with no maximum", async () => {
     using _styles = appStyles();
-    await using screen = await renderBoard([card("fd-1")], {
-      width: 1000,
+    await using screen = await renderBoard([card("fd-1"), started("fd-2")], {
+      width: 1400,
       compact: true,
       board: markdownColumns,
     });
@@ -274,7 +287,8 @@ describe("the Work board", () => {
       todo.getBoundingClientRect().width,
       0,
     );
-    expect(getComputedStyle(todo).maxWidth).toBe("416px");
+    expect(getComputedStyle(todo).maxWidth).toBe("none");
+    expect(todo.getBoundingClientRect().width).toBeGreaterThan(416);
     expect(board.scrollWidth).toBeLessThanOrEqual(board.clientWidth);
     // No empty band between the last column and the board's edge.
     const edge =
@@ -291,6 +305,22 @@ describe("the Work board", () => {
     expect(columnNamed(screen.container, "To do").getBoundingClientRect().width).toBeGreaterThan(
       288,
     );
+  });
+
+  it("narrows an empty column to its header and count, leaving the width to the others", async () => {
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1"), card("fd-2")], { width: 2000 });
+    const board = screen.getByRole("list").element() as HTMLElement;
+    const empty = columnNamed(screen.container, "Review");
+    const header = empty.querySelector("h3")!;
+
+    expect(empty.getBoundingClientRect().width).toBe(160);
+    expect(header.textContent).toBe("Review0");
+    expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+    expect(columnNamed(screen.container, "To do").getBoundingClientRect().width).toBeGreaterThan(
+      1000,
+    );
+    expect(board.scrollWidth).toBeLessThanOrEqual(board.clientWidth);
   });
 
   it("puts folded columns after the open ones", async () => {
