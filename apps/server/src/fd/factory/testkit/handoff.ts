@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 
 import { assert } from "@effect/vitest";
 import {
+  AuthSessionId,
   AuthWorkReadScope,
   AuthWorkWriteScope,
   CommandId,
@@ -489,7 +490,6 @@ export const startAssistantThread = (world: World) =>
 export const agreeAndCapture = (world: World, idea: string, kind: "single" | "parent" = "single") =>
   Effect.gen(function* () {
     const assistant = yield* ProjectAssistant.ProjectAssistant;
-    const captures = yield* WorkCapture.WorkCapture;
     yield* assistant.revise({
       projectId: world.projectId,
       ideaId: idea,
@@ -498,12 +498,7 @@ export const agreeAndCapture = (world: World, idea: string, kind: "single" | "pa
         acceptanceCriteria: [`Check ${idea}`],
       },
     });
-    const { item } = yield* captures.capture({
-      caller: assistantCaller,
-      projectId: world.projectId,
-      ideaId: idea,
-      kind,
-    });
+    const { item } = yield* captureIdea(world, idea, kind);
     yield* assistant.revise({
       projectId: world.projectId,
       ideaId: idea,
@@ -1215,8 +1210,28 @@ export const agree = (world: World, idea: string) =>
 /** The assistant's capture of the idea's brief, as its thread asks for it. */
 export const captureIdea = (world: World, idea: string, kind: "single" | "parent" = "single") =>
   Effect.flatMap(WorkCapture.WorkCapture, (captures) =>
-    captures.capture({ caller: assistantCaller, projectId: world.projectId, ideaId: idea, kind }),
+    kind === "parent"
+      ? // The assistant can no longer capture a parent: this stands in for one captured before.
+        captures.captureAsOwner({
+          owner: ownerSession,
+          projectId: world.projectId,
+          ideaId: idea,
+          kind,
+        })
+      : captures.capture({
+          caller: assistantCaller,
+          projectId: world.projectId,
+          ideaId: idea,
+          kind,
+        }),
   );
+
+const ownerScopes = [AuthWorkReadScope, AuthWorkWriteScope];
+const ownerSession = {
+  sessionId: AuthSessionId.make("owner-session"),
+  scopes: ownerScopes,
+  current: Effect.succeed(ownerScopes),
+};
 
 /** The owner gives, or withdraws, the execution grant on the idea's brief. */
 export const authorizeIdea = (world: World, idea: string, executionAuthorized = true) =>

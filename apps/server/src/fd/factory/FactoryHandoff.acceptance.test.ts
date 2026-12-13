@@ -1119,7 +1119,7 @@ describe("what the handoff refuses, writing nothing", () => {
     );
   });
 
-  it.live("a parent of a tracker source is refused, naming the supported paths", () => {
+  it.live("a parent, even of a tracker source, is refused, naming Break down", () => {
     const spy = spyOnFactoryPort();
     return withProject(
       verifyCommands.passes,
@@ -1158,8 +1158,12 @@ describe("what the handoff refuses, writing nothing", () => {
             }),
           );
           assert.strictEqual(refused._tag, "WorkCaptureRefused");
+          assert.strictEqual(
+            refused._tag === "WorkCaptureRefused" ? refused.reason : undefined,
+            "parent_retired",
+          );
           assert.include(refused.message, "Capture it as single");
-          assert.include(refused.message, String(world.itemRef.sourceId));
+          assert.include(refused.message, "Break down in Work");
           assert.deepStrictEqual(yield* writtenRows, before);
           assert.strictEqual(yield* itemCount(world), items);
           assert.strictEqual(yield* countOf("fd_assistant_work_captures"), 0);

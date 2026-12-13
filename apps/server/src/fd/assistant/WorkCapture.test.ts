@@ -1,5 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthSessionId,
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -98,6 +104,19 @@ const input = (overrides: Partial<WorkCapture.CaptureInput> = {}): WorkCapture.C
   kind: "single",
   ...overrides,
 });
+
+/** The owner capturing for themselves, the one path that still captures a parent. */
+const asOwner = (overrides: Partial<WorkCapture.CaptureInput> = {}) => {
+  const { caller: _caller, ...rest } = input(overrides);
+  return {
+    ...rest,
+    owner: {
+      sessionId: AuthSessionId.make("owner-session"),
+      scopes: [],
+      current: Effect.succeed([]),
+    } satisfies HandoffBackend.HandoffOwner,
+  };
+};
 
 const agreed: BriefPatch = {
   goal: "Add the export button\nIt belongs in the toolbar.",
@@ -639,7 +658,7 @@ describe("an item's title", () => {
           yield* revise({ title: edit });
           yield* revise({ executionAuthorized: true });
 
-          const parent = yield* service.capture(input({ kind: "parent" }));
+          const parent = yield* service.captureAsOwner(asOwner({ kind: "parent" }));
           assert.strictEqual(parent.outcome, "updated");
           assert.strictEqual(parent.kind, "parent");
           assert.isFalse(parent.executionAuthorized);
@@ -772,31 +791,40 @@ describe("refusals before any write", () => {
     ),
   );
 
-  it.effect("refuses a GitHub or Jira parent and names the supported paths", () =>
+  it.effect("refuses a parent on any source, naming Break down, and captures a single", () =>
     withDatabase(
       Effect.gen(function* () {
         yield* revise(agreed);
-        const mixed = makeWork([issues, tasks, plans]);
-        const withMarkdown = yield* instance(fakeBackend(mixed));
-        const github = yield* refusedWith(
-          "tracker_parent",
-          mixed,
-          withMarkdown.service.capture(input({ kind: "parent", sourceId: issues.sourceId })),
+        const markdown = makeWork([tasks]);
+        const onMarkdown = yield* instance(fakeBackend(markdown));
+        const refusal = yield* refusedWith(
+          "parent_retired",
+          markdown,
+          onMarkdown.service.capture(input({ kind: "parent" })),
         );
-        assert.include(github.message, "Capture it as single");
-        assert.include(github.message, `${tasks.sourceId} (markdown, Tasks)`);
-        assert.include(github.message, `${plans.sourceId} (markdown, Plans)`);
-        assert.notInclude(github.message, issues.sourceId);
+        assert.include(refusal.message, "Factory no longer starts a parent delivery");
+        assert.include(refusal.message, "Break down in Work");
+        assert.include(refusal.message, "Capture it as single");
 
-        const onlyJira = makeWork([tickets]);
-        const trackerOnly = yield* instance(fakeBackend(onlyJira));
-        const jira = yield* refusedWith(
-          "tracker_parent",
-          onlyJira,
-          trackerOnly.service.capture(input({ kind: "parent" })),
+        const github = makeWork([issues, tasks]);
+        const onGithub = yield* instance(fakeBackend(github));
+        yield* refusedWith(
+          "parent_retired",
+          github,
+          onGithub.service.capture(input({ kind: "parent", sourceId: issues.sourceId })),
         );
-        assert.include(jira.message, "Capture it as single");
-        assert.include(jira.message, "add a Markdown source in Project settings → Work sources");
+        const jira = makeWork([tickets]);
+        const onJira = yield* instance(fakeBackend(jira));
+        yield* refusedWith(
+          "parent_retired",
+          jira,
+          onJira.service.capture(input({ kind: "parent" })),
+        );
+
+        const single = yield* onMarkdown.service.capture(input());
+        assert.strictEqual(single.outcome, "created");
+        assert.strictEqual(single.kind, "single");
+        assert.strictEqual(markdown.calls.create, 1);
       }),
     ),
   );
@@ -1393,12 +1421,19 @@ describe("updating a captured item", () => {
         assert.strictEqual(same.outcome, "unchanged");
         assert.isTrue(same.executionAuthorized);
         // Delivering it as a parent instead is recorded, and needs authorizing again.
-        const parent = yield* service.capture(input({ kind: "parent" }));
+        const parent = yield* service.captureAsOwner(asOwner({ kind: "parent" }));
         assert.strictEqual(parent.outcome, "updated");
         assert.strictEqual(parent.kind, "parent");
         assert.isFalse(parent.executionAuthorized);
         assert.deepStrictEqual(work.calls.update, []);
         assert.strictEqual(work.items[0]!.revision, 1);
+        // A parent captured earlier keeps its kind; the assistant cannot capture it as one again.
+        const again = yield* Effect.flip(service.capture(input({ kind: "parent" })));
+        assert.strictEqual(
+          again._tag === "WorkCaptureRefused" ? again.reason : again._tag,
+          "parent_retired",
+        );
+        assert.strictEqual((yield* captureOf())?.kind, "parent");
         assert.deepStrictEqual(yield* eventsOf(created.captureId), [
           "claimed",
           "created",
