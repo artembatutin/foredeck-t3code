@@ -604,6 +604,16 @@ describe("running delivery's stages", () => {
   });
 });
 
+/** The delivery's Details fold, its folded record kept in the document. */
+const detailsFold = () =>
+  root().find(
+    (node) =>
+      node.props["data-fd-fold"] !== undefined &&
+      node.findAll(
+        (child) => child.props["aria-expanded"] !== undefined && textOf(child) === "Details",
+      ).length > 0,
+  );
+
 describe("queued after an ended delivery", () => {
   const cancelled = () =>
     change(
@@ -618,8 +628,7 @@ describe("queued after an ended delivery", () => {
     );
 
   const outsideDetails = () => {
-    const details = root().find((node) => node.type === "details");
-    return textOf(root()).replace(textOf(details), "");
+    return textOf(root()).replace(textOf(detailsFold()), "");
   };
 
   it("heads the card with the ended delivery's status, its sentence under Details", async () => {
@@ -628,7 +637,7 @@ describe("queued after an ended delivery", () => {
     expect(status()).toContain("Cancelled");
     expect(status()).not.toContain("Queued");
     expect(outsideDetails()).not.toContain(sentence);
-    expect(textOf(root().find((node) => node.type === "details"))).toContain(sentence);
+    expect(textOf(detailsFold())).toContain(sentence);
   });
 
   it("heads the card with Queued and drops the ended delivery's sentence once queued", async () => {
@@ -1169,7 +1178,7 @@ describe("the card says each thing once", () => {
       destination.get().deliveries,
       AsyncResult.success({ deliveries: [delivery("delivery-a", overrides)] }),
     );
-  const details = () => root().find((node) => node.type === "details");
+  const details = detailsFold;
   const card = () =>
     root().find((node) => node.props["aria-label"] === "What this delivery needs next");
 
@@ -1183,7 +1192,8 @@ describe("the card says each thing once", () => {
   ])("starts Details closed for a delivery %s", async (_name, overrides) => {
     await mount();
     await showing(overrides);
-    expect(details().props.open).toBe(false);
+    const summary = details().findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
+    expect(summary.props["aria-expanded"]).toBe(false);
   });
 
   it("shows a running delivery's badge and strip with no sentence under them", async () => {

@@ -92,7 +92,7 @@ import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { FdRelativeTime } from "../list-rows";
+import { FdFold, FdRelativeTime } from "../list-rows";
 import { FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { LinkThreadDialog } from "./LinkThreadDialog";
 import { workBackToTodoMove } from "./backToTodoMove";
@@ -837,24 +837,22 @@ function LoadedWorkItem({
           </p>
         ) : null}
         {groups.settled === null ? null : (
-          <details>
-            <summary className="cursor-pointer text-muted-foreground text-xs">
+          <FdFold
+            summary={
               <SettledSummary
                 roles={groups.settled.roles.join(", ")}
                 ended={groups.settled.ended}
               />
-            </summary>
-            <div className="mt-2 space-y-2">{groups.settled.rows.map(renderLinkRow)}</div>
-          </details>
+            }
+          >
+            <div className="space-y-2 pt-2">{groups.settled.rows.map(renderLinkRow)}</div>
+          </FdFold>
         )}
         {groups.shown.map(renderLinkRow)}
         {groups.earlier.length > 0 ? (
-          <details>
-            <summary className="cursor-pointer text-muted-foreground text-xs">
-              {gt`Earlier deliveries (${{ count: groups.earlier.length }})`}
-            </summary>
-            <div className="mt-2 space-y-2">{groups.earlier.map(renderLinkRow)}</div>
-          </details>
+          <FdFold summary={gt`Earlier deliveries (${{ count: groups.earlier.length }})`}>
+            <div className="space-y-2 pt-2">{groups.earlier.map(renderLinkRow)}</div>
+          </FdFold>
         ) : null}
       </WorkPanelSection>
     );

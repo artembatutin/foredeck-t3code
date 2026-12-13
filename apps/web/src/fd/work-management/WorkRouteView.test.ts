@@ -311,13 +311,13 @@ const rows = (view: ReactTestRenderer) =>
     }));
 const groups = (view: ReactTestRenderer) =>
   view.root
-    .findAll((node) => node.type === "div" && node.props.role === "group")
+    .findAll((node) => node.type === "section" && node.props["aria-labelledby"] !== undefined)
     .map((group) => {
-      const header = group.findAll(
-        (node) => node.type === "button" && "aria-expanded" in node.props,
-      )[0]!;
+      const header = group
+        .findByType("h2")
+        .findAll((node) => node.type === "button" && "aria-expanded" in node.props)[0]!;
       return {
-        name: group.props["aria-label"] as string,
+        name: String(header.findAllByType("span")[0]!.children.join("")),
         header: header
           .findAllByType("span")
           .flatMap((span) => span.children)
@@ -1418,7 +1418,9 @@ describe("the Work Filter menu", () => {
     return spans.length > 1 ? textOf(spans[1]!) : undefined;
   };
   const sections = (view: ReactTestRenderer) =>
-    view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]);
+    view.root
+      .findAll((node) => node.type === "section" && node.props["aria-label"] !== undefined)
+      .map((node) => node.props["aria-label"]);
   const follow = async (view: ReactTestRenderer) => {
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
