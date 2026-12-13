@@ -387,6 +387,61 @@ describe("work MCP tools", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("never says a settled thread's requirements changed, and still lists it", () =>
+    Effect.gen(function* () {
+      const { call, item, harness, shells, provide } = yield* setup({
+        runtimeMode: "full-access",
+      });
+      const open = ThreadId.make("open-thread");
+      const settled = ThreadId.make("settled-thread");
+      for (const threadId of [open, settled]) {
+        const shell = liveThreadShell(threadId, { activeRunId: null });
+        harness.threads.set(threadId, shell);
+        shells.set(threadId, shell);
+      }
+      yield* Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const links = yield* WorkLinkStore.WorkLinkStore;
+        for (const threadId of [open, settled]) {
+          yield* work.setLink(owner, { ref: item.ref, threadId, action: "link" });
+        }
+        yield* links.updateRun(item.ref.sourceId, item.ref.itemId, settled, {
+          status: "completed",
+          at,
+        });
+        const settledShell = {
+          ...liveThreadShell(settled, { activeRunId: null }),
+          settledAt: DateTime.makeUnsafe(at),
+        };
+        harness.threads.set(settled, settledShell);
+        shells.set(settled, settledShell);
+        assert.isTrue(yield* links.settle(item.ref.sourceId, item.ref.itemId, settled));
+      }).pipe(provide);
+      yield* call("work_update", {
+        item: refOf(item),
+        title: "Ship it soon",
+        expectedRevision: item.revision,
+      });
+
+      const read = (yield* call("work_read", { item: refOf(item) })).result as {
+        readonly links: ReadonlyArray<{
+          readonly threadId: string;
+          readonly state: string;
+          readonly lastRun: unknown;
+          readonly changedSinceStart: boolean;
+        }>;
+      };
+      const byThread = new Map(read.links.map((link) => [link.threadId, link]));
+      assert.strictEqual(read.links.length, 2);
+      assert.isTrue(byThread.get(open)?.changedSinceStart);
+      assert.deepInclude(byThread.get(settled), {
+        state: "settled",
+        lastRun: { status: "completed", at },
+        changedSinceStart: false,
+      });
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("signs agent comments and disarms bot handles", () =>
     Effect.gen(function* () {
       const { call, item, markdown } = yield* setup({ runtimeMode: "full-access" });
