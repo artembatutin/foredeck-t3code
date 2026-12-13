@@ -1,4 +1,8 @@
-import { FACTORY_CANCEL_TEXT } from "@t3tools/client-runtime/fd/factory";
+import {
+  FACTORY_CANCEL_TEXT,
+  type FactoryDeliveryView,
+  type FactoryVerifyBlockCard,
+} from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   type FactoryDelivery,
@@ -17,6 +21,7 @@ import {
   type MobileFactoryDestination,
   mobileCancelTarget,
   mobileFactorySection,
+  mobileNextActionLead,
   mobilePendingActionRows,
 } from "./itemSection";
 
@@ -502,5 +507,49 @@ describe("what the section lists as pending", () => {
     });
     expect(row?.destination).toEqual({ type: "item", item: childItem });
     expect(row?.target).toBe("Project: p1");
+  });
+});
+
+describe("mobileNextActionLead", () => {
+  const view = (
+    overrides: { forYou?: boolean; pullRequestUrl?: string | null; resume?: boolean } = {},
+  ) => ({
+    nextAction: {
+      forYou: overrides.forYou ?? true,
+      pullRequestUrl: overrides.pullRequestUrl ?? null,
+    } as FactoryDeliveryView["nextAction"],
+    controls: { stop: false, resume: overrides.resume ?? true, cancel: true },
+  });
+  const lead = (
+    blockReason: FactoryDelivery["blockReason"],
+    verifyCard: FactoryVerifyBlockCard | null = null,
+    overrides: Parameters<typeof view>[0] = {},
+  ) => mobileNextActionLead({ view: view(overrides), verifyCard, delivery: { blockReason } });
+
+  it.each(["unsupported_stage", "allowance_exhausted"] as const)(
+    "does not lead with Resume on a delivery blocked by %s, which Resume cannot move",
+    (blockReason) => {
+      expect(lead(blockReason)).toBeNull();
+    },
+  );
+
+  it.each(["run_ended", "review_changes_required", undefined] as const)(
+    "leads with Resume on a delivery blocked by %s, as before",
+    (blockReason) => {
+      expect(lead(blockReason)).toBe("resume");
+    },
+  );
+
+  it("leads with the verify settings while Resume would run the same verify", () => {
+    expect(lead("verify_failed", { lead: "settings", line: null })).toBe("settings");
+    expect(lead("verify_failed", { lead: "resume", line: null })).toBe("resume");
+  });
+
+  it("leads with the pull request once there is one, and with nothing that waits on no one", () => {
+    expect(lead("run_ended", null, { pullRequestUrl: "https://example.com/pr/1" })).toBe(
+      "pull_request",
+    );
+    expect(lead("run_ended", null, { forYou: false })).toBeNull();
+    expect(lead("run_ended", null, { resume: false })).toBeNull();
   });
 });

@@ -357,10 +357,42 @@ describe("Factory settings link", () => {
     expect(buttons(root(), "Open Factory settings")).toEqual([]);
   });
 
-  it("is on a blocked card", async () => {
+  it.each([undefined, "review_changes_required", "run_ended"] as const)(
+    "is absent from a card blocked by %s, which settings cannot change",
+    async (blockReason) => {
+      await mount("in_progress");
+      await change(
+        destination.get().deliveries,
+        AsyncResult.success({
+          deliveries: [
+            delivery("delivery-a", {
+              status: "blocked",
+              ...(blockReason === undefined ? {} : { blockReason }),
+            }),
+          ],
+        }),
+      );
+      expect(buttons(root(), "Resume")).toHaveLength(1);
+      expect(buttons(root(), "Open Factory settings")).toEqual([]);
+      expect(buttons(root(), "Open verify settings")).toEqual([]);
+    },
+  );
+
+  it("is on a card blocked at verify, opening its verify settings", async () => {
     await mount("in_progress");
-    await withDelivery("blocked");
-    expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({
+        deliveries: [
+          delivery("delivery-a", {
+            status: "blocked",
+            blockReason: "verify_failed",
+            stage: { name: "verify", kind: "command" },
+          }),
+        ],
+      }),
+    );
+    expect(buttons(root(), "Open verify settings")).toHaveLength(1);
   });
 
   it("opens the project's Factory settings from the header once Deliver again was refused for setup", async () => {
@@ -1064,19 +1096,20 @@ describe("blocked delivery", () => {
     };
   });
 
-  it("puts Open Factory settings in the card's button row, above the log, with Cancel last", async () => {
+  it("puts Open verify settings in the card's button row, above the log, with Cancel last", async () => {
+    blockedAtVerify({ blockReason: "verify_failed", needsYou: "Fix the check." });
     await mount();
     const card = root().findAll(
       (node) => node.props["aria-label"] === "What this delivery needs next",
     )[0]!;
-    const settings = buttons(card, "Open Factory settings");
+    const settings = buttons(card, "Open verify settings");
     expect(settings).toHaveLength(1);
     let row = settings[0]!.parent!;
     while (row.type !== "div") row = row.parent!;
     expect(row.parent).toBe(card);
     const labels = row.findAll((node) => node.type === "button").map(textOf);
     expect(labels.indexOf("Resume")).toBeGreaterThanOrEqual(0);
-    expect(labels.indexOf("Resume")).toBeLessThan(labels.indexOf("Open Factory settings"));
+    expect(labels.indexOf("Resume")).toBeLessThan(labels.indexOf("Open verify settings"));
     expect(labels.at(-1)).toBe("Cancel delivery");
     const log = card.findAll((node) => node.type === "pre")[0]!;
     expect(textOf(log)).toBe("verify failed");
@@ -1086,7 +1119,7 @@ describe("blocked delivery", () => {
     expect(card.findAll((node) => node.type === "button")).toEqual(
       row.findAll((node) => node.type === "button"),
     );
-    expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
+    expect(buttons(root(), "Open verify settings")).toHaveLength(1);
   });
 
   it("reads top-down: the stage strip, then the reason, then the buttons", async () => {
@@ -1176,10 +1209,26 @@ describe("blocked delivery", () => {
     expect(textOf(root())).not.toContain("Resume would run the same command");
   });
 
-  it("opens the Factory section when another reason blocked it", async () => {
+  it.each(["unsupported_stage", "allowance_exhausted"] as const)(
+    "outlines Resume, which cannot move a delivery blocked by %s",
+    async (blockReason) => {
+      blockedAtVerify({ blockReason, stage: { name: "review", kind: "agent" } });
+      await mount();
+      expect(variantOf("Resume")).toBe("outline");
+      expect(buttons(root(), "Cancel delivery")).toHaveLength(1);
+      expect(buttons(root(), "Open Factory settings")).toEqual([]);
+    },
+  );
+
+  it("keeps Resume filled beside Cancel when its run ended", async () => {
+    blockedAtVerify({ blockReason: "run_ended", stage: { name: "author", kind: "agent" } });
     await mount();
-    await press(buttons(root(), "Open Factory settings")[0]);
-    expect(host.openProjectSettings).toHaveBeenCalledWith(host.projects[0], "factory");
+    expect(variantOf("Resume")).toBe("default");
+    const labels = root()
+      .findAll((node) => node.props["aria-label"] === "What this delivery needs next")[0]!
+      .findAll((node) => node.type === "button")
+      .map(textOf);
+    expect(labels).toEqual(["Resume", "Cancel delivery"]);
   });
 });
 

@@ -223,6 +223,13 @@ const followingUp = (resolve: M) =>
 type FactoryBlockReason = NonNullable<FactoryDelivery["blockReason"]>;
 
 /**
+ * Whether Resume can move a delivery blocked for this reason. It cannot for a stage this server
+ * does not run, nor once its review allowance is spent: Resume blocks it again.
+ */
+export const factoryResumeMoves = (code: FactoryBlockReason | null | undefined): boolean =>
+  code !== "unsupported_stage" && code !== "allowance_exhausted";
+
+/**
  * What to do about a blocked delivery's reason, without the reason itself. Each sentence says only
  * what Resume does in the server's engine for it; a reason whose server text ends in its own
  * instruction gets none (null), and one this build does not know, or an older server's, the

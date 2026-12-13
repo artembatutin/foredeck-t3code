@@ -65,6 +65,7 @@ import {
   type MobileCancelConfirmation,
   mobileCancelTarget,
   mobileFactoryItemSection,
+  mobileNextActionLead,
   mobilePendingActionRows,
 } from "./itemSection";
 import { mobilePlanGate } from "./planGate";
@@ -621,11 +622,9 @@ function NextAction({
   const detailClassName = forYou
     ? "text-xs text-warning-foreground"
     : "text-xs text-foreground-muted";
-  // One primary action: the pull request once there is one, else the verify settings while Resume
-  // would run the verify that blocked it again, else resuming what waits on you.
-  const settingsIsPrimary = pullRequestUrl === null && verifyCard?.lead === "settings";
-  const resumeIsPrimary =
-    pullRequestUrl === null && controls.resume && forYou && !settingsIsPrimary;
+  const lead = mobileNextActionLead({ view, verifyCard, delivery });
+  const settingsIsPrimary = lead === "settings";
+  const resumeIsPrimary = lead === "resume";
   const secondary = [
     ...(nextAction.reviewThread !== null
       ? [

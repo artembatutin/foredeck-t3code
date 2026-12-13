@@ -20,6 +20,7 @@ import {
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
   factoryQueueState,
+  factoryResumeMoves,
   factoryReviewNotes,
   type FactoryReviewNote,
   factoryStageStrip,
@@ -436,11 +437,12 @@ function ItemSection({
           messages,
         );
   const settingsLeads = verifyCard?.lead === "settings";
-  const blockedSettingsLink = blocked ? (
+  // Settings can change the outcome only of a delivery blocked at its verify.
+  const blockedSettingsLink = atVerify ? (
     <FactorySettingsLink
       environmentId={environmentId}
       projectId={projectId}
-      section={atVerify ? "factory-verify" : "factory"}
+      section="factory-verify"
       leads={settingsLeads}
     />
   ) : null;
@@ -500,8 +502,14 @@ function ItemSection({
           <Button
             size="xs"
             // The one way on for a delivery at rest; taking a stop back is the lesser choice, and
-            // so is a Resume that would run the verify that blocked it again.
-            variant={delivery.nextAction.forYou && !settingsLeads ? "default" : "outline"}
+            // so is a Resume that would run the verify that blocked it again, or that cannot move it.
+            variant={
+              delivery.nextAction.forYou &&
+              !settingsLeads &&
+              factoryResumeMoves(listed?.blockReason)
+                ? "default"
+                : "outline"
+            }
             disabled={busy}
             onClick={() => control("resume")}
           >

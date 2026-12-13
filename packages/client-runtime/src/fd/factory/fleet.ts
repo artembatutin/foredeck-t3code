@@ -22,6 +22,7 @@ import {
   factoryNeedsYou,
   factoryNextAction,
   type FactoryNextAction,
+  factoryResumeMoves,
   factoryStatusPresentation,
   type FactoryStatusPresentation,
   factoryStatusWord,
@@ -142,10 +143,9 @@ const readOnly = (delivery: Pick<FactoryDelivery, "status" | "stage">) =>
   delivery.stage?.kind === "unknown";
 
 /**
- * The action a fleet row offers for its delivery, only when the next move is its owner's and this
- * build can read it: resume a blocked or stopped one, review the plan of one waiting at its gate,
- * merge a pull request ready for review, open the thread where a decision asked on it is made.
- * Null otherwise, a stopping delivery included.
+ * The owner's move a fleet row offers, when this build can read it: resume a blocked or stopped
+ * one that Resume can move, review a plan at its gate, merge a pull request ready for review, or
+ * open the thread where a decision is asked. Null otherwise, a stopping delivery included.
  */
 export const factoryFleetRowAction = (
   delivery: FactoryDelivery,
@@ -158,7 +158,7 @@ export const factoryFleetRowAction = (
     (delivery.status === "blocked" || delivery.status === "stopped") &&
     factoryControls(delivery).resume
   ) {
-    return "resume";
+    return factoryResumeMoves(delivery.blockReason) ? "resume" : null;
   }
   if (delivery.status === "waiting") return "review_plan";
   if (nextAction.readyForReview) return "merge";
