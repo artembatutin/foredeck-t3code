@@ -147,7 +147,7 @@ function UpNextRow({
     waitingOn === null ? null : (
       <button
         type="button"
-        className="cursor-pointer rounded-sm font-mono text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+        className="cursor-pointer rounded-sm font-mono text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         onClick={() => onOpen(waitingOn.ref)}
       >
         {waitingOn.key}
@@ -185,12 +185,12 @@ function UpNextRow({
         actions={
           <>
             {before === undefined ? null : (
-              <span className="whitespace-nowrap text-muted-foreground text-xs">
+              <span className="whitespace-nowrap text-2xs text-muted-foreground">
                 {workQueueBeforeLabel(before, messages)}
               </span>
             )}
             {waitingOn === null ? null : (
-              <span className="whitespace-nowrap text-muted-foreground text-xs">
+              <span className="whitespace-nowrap text-2xs text-muted-foreground">
                 {waitingOn.more === 0 ? (
                   <T>
                     after <Var>{blocker}</Var>

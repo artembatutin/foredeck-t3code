@@ -298,7 +298,7 @@ function ConnectionEditor({
               >
                 <T>Test connection</T>
               </Button>
-              <Button type="button" size="xs" variant="ghost" onClick={() => setEditing(false)}>
+              <Button type="button" size="xs" variant="outline" onClick={() => setEditing(false)}>
                 <T>Cancel</T>
               </Button>
             </div>

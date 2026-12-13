@@ -2,13 +2,12 @@ import { T, Var, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
-import { FACTORY_CANCEL_TEXT, type FactoryItemFact } from "@t3tools/client-runtime/fd/factory";
+import type { FactoryItemFact } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AssistantOverview, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { isProjectAssistantThread } from "@t3tools/shared/fd/assistant";
 import {
   BriefcaseBusinessIcon,
-  ChevronRightIcon,
   ArrowUpRightIcon,
   EllipsisIcon,
   LightbulbIcon,
@@ -20,7 +19,6 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
-import { Badge } from "~/components/ui/badge";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
 import {
   AlertDialog,
@@ -54,25 +52,33 @@ import { useFactoryCancelFamily, useOverviewEpochs } from "./assignmentReads";
 import { readOverview, controlAssignment } from "./commands";
 import { ReviewStartCard, type ReviewTarget } from "./ReviewStartCard";
 import { PendingActionsList } from "../approvals";
+import {
+  CancelDeliveryDialog,
+  FD_DIALOG_BUTTON_SIZE,
+  FdDisclosureChevron,
+  FdExternalLinkIcon,
+  FdToneBadge,
+  type FdTone,
+} from "../list-rows";
 
 type Assignment = AssistantOverview["assignments"][number];
 
 export { OVERVIEW_CHANGE_SETTLE_MS };
 
-const STATUS_VARIANTS = {
+export const ASSIGNMENT_STATUS_TONE = {
   success: "success",
-  error: "error",
-  warning: "warning",
-  neutral: "secondary",
-} as const;
+  error: "danger",
+  warning: "attention",
+  neutral: "neutral",
+} as const satisfies Record<ReturnType<typeof assignmentStatus>["tone"], FdTone>;
 
-const STAGE_VARIANTS = {
-  discussion: "outline",
-  capturing: "secondary",
-  captured: "secondary",
-  unconfirmed: "warning",
-  delivery: "info",
-} as const satisfies Record<IdeaStage["stage"], string>;
+export const IDEA_STAGE_TONE = {
+  discussion: "neutral",
+  capturing: "neutral",
+  captured: "neutral",
+  unconfirmed: "attention",
+  delivery: "active",
+} as const satisfies Record<IdeaStage["stage"], FdTone>;
 
 /** A row's facts, each labelled as itself. */
 function ItemFacts({ facts }: { facts: ReadonlyArray<FactoryItemFact> }) {
@@ -247,6 +253,12 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
   const cancelTitle = confirmingCancel
     ? portfolioRowTitle(confirmingCancel, confirmingCancel.assignmentId)
     : "";
+  const confirmCancel = () => {
+    if (confirmingCancel === null) return;
+    const item = confirmingCancel;
+    setCancelTarget(null);
+    void runAction(item, "cancel");
+  };
   const runAction = async (item: Assignment, action: AssignmentAction) => {
     setBusy(item.assignmentId);
     await control({
@@ -317,15 +329,13 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                     </p>
                   </div>
                   {idea.priority !== null ? (
-                    <Badge variant="outline" size="sm">
+                    <FdToneBadge tone="neutral">
                       <T>
                         Queue P<Var>{idea.priority}</Var>
                       </T>
-                    </Badge>
+                    </FdToneBadge>
                   ) : null}
-                  <Badge variant={STAGE_VARIANTS[stage.stage]} size="sm">
-                    {stage.label}
-                  </Badge>
+                  <FdToneBadge tone={IDEA_STAGE_TONE[stage.stage]}>{stage.label}</FdToneBadge>
                 </>
               );
               return threadId ? (
@@ -344,16 +354,16 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
               ) : (
                 <details key={`${idea.projectId}:${idea.ideaId}`} className="group/idea py-2">
                   <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                    <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground group-open/idea:rotate-90" />
+                    <FdDisclosureChevron className="group-open/idea:rotate-90" />
                     {label}
                   </summary>
                   <div className="space-y-2 px-2 pb-1 text-sm">
                     {capture ? <p className="text-xs">{capture.text}</p> : null}
                     <p className="text-xs text-muted-foreground">{stage.detail}</p>
                     {idea.authorized ? (
-                      <Badge variant="success" size="sm">
+                      <FdToneBadge tone="success">
                         <T>Approved to start</T>
-                      </Badge>
+                      </FdToneBadge>
                     ) : null}
                     {idea.priorityReason ? (
                       <p className="text-xs text-muted-foreground">{idea.priorityReason}</p>
@@ -402,9 +412,9 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                       {projectName(item.projectId)}
                     </p>
                   </div>
-                  <Badge variant={STATUS_VARIANTS[status.tone]} size="sm">
+                  <FdToneBadge tone={ASSIGNMENT_STATUS_TONE[status.tone]}>
                     {status.label}
-                  </Badge>
+                  </FdToneBadge>
                 </>
               );
               return (
@@ -497,7 +507,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                             }
                           >
                             <T>Pull request</T>
-                            <ArrowUpRightIcon />
+                            <FdExternalLinkIcon />
                           </Button>
                         ) : null}
                       </div>
@@ -515,7 +525,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                   ) : (
                     <details className="group/work min-w-0 flex-1 py-2">
                       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                        <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground group-open/work:rotate-90" />
+                        <FdDisclosureChevron className="group-open/work:rotate-90" />
                         {label}
                       </summary>
                       <div className="space-y-2 px-2 pt-2 text-sm">
@@ -578,44 +588,38 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
           }
         </PortfolioPopover>
       ) : null}
+      <CancelDeliveryDialog
+        open={confirmingCancel !== null && cancelDeliveryId !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancelTarget(null);
+        }}
+        subject={cancelTitle}
+        family={cancelFamily}
+        disabled={!allowed || busy !== null}
+        onConfirm={confirmCancel}
+      />
       <AlertDialog
-        open={confirmingCancel !== null}
+        open={confirmingCancel !== null && cancelDeliveryId === null}
         onOpenChange={(open) => {
           if (!open) setCancelTarget(null);
         }}
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {cancelDeliveryId !== null
-                ? gt`Cancel the delivery of ${{ title: cancelTitle }}?`
-                : gt`Cancel ${{ title: cancelTitle }}?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {cancelDeliveryId !== null
-                ? cancelFamily === null
-                  ? gt`Checking what cancelling it ends…`
-                  : messages(FACTORY_CANCEL_TEXT[cancelFamily])
-                : messages(ASSIGNMENT_CANCEL_TEXT)}
-            </AlertDialogDescription>
+            <AlertDialogTitle>{gt`Cancel ${{ title: cancelTitle }}?`}</AlertDialogTitle>
+            <AlertDialogDescription>{messages(ASSIGNMENT_CANCEL_TEXT)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose render={<Button size={FD_DIALOG_BUTTON_SIZE} variant="outline" />}>
               <T>Keep it</T>
             </AlertDialogClose>
             <Button
+              size={FD_DIALOG_BUTTON_SIZE}
               variant="destructive"
-              disabled={
-                !allowed || busy !== null || (cancelDeliveryId !== null && cancelFamily === null)
-              }
-              onClick={() => {
-                if (confirmingCancel === null) return;
-                const item = confirmingCancel;
-                setCancelTarget(null);
-                void runAction(item, "cancel");
-              }}
+              disabled={!allowed || busy !== null}
+              onClick={confirmCancel}
             >
-              {cancelDeliveryId !== null ? <T>Cancel delivery</T> : <T>Cancel assignment</T>}
+              <T>Cancel assignment</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

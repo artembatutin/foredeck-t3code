@@ -308,7 +308,7 @@ function ProposalItem({
               </Button>
               <Button
                 size="icon-xs"
-                variant="ghost"
+                variant="ghost-destructive"
                 aria-label={gt`Remove item ${{ position: place.position }}`}
                 disabled={!workProposalRemovable(draft, id)}
                 onClick={() => edit((current) => removeWorkProposalEntry(current, id))}

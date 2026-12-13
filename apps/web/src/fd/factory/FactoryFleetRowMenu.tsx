@@ -1,26 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  FACTORY_CANCEL_TEXT,
-  type FactoryDeliveryFamily,
-  type FactoryFleetRow,
-} from "@t3tools/client-runtime/fd/factory";
+import type { FactoryDeliveryFamily, FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var } from "gt-react";
-import { ArrowUpRightIcon, EllipsisIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
+import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogPopup,
-  AlertDialogTitle,
-} from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { CancelDeliveryDialog, FdExternalLinkIcon } from "../list-rows";
 import { factoryErrorText } from "./deliver";
 import { FactoryRunOnModelDialog } from "./FactoryRunOnModelDialog";
 import { factoryEnvironment } from "./state";
@@ -43,7 +31,6 @@ export function FactoryFleetRowMenu({
   onError: (error: string | null) => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
   const navigate = useNavigate();
   const { environmentId, deliveryId, controls } = row;
   const permitted = {
@@ -104,7 +91,7 @@ export function FactoryFleetRowMenu({
           {pullRequestUrl === undefined ? null : (
             <MenuItem render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
               <T>Open pull request</T>
-              <ArrowUpRightIcon />
+              <FdExternalLinkIcon />
             </MenuItem>
           )}
           {threadId === undefined ? null : (
@@ -136,41 +123,20 @@ export function FactoryFleetRowMenu({
       {choosingModel ? (
         <FactoryRunOnModelDialog row={row} open onOpenChange={setChoosingModel} onError={onError} />
       ) : null}
-      <AlertDialog
+      <CancelDeliveryDialog
         open={cancelling}
         onOpenChange={(open) => {
           if (!open) setConfirming(null);
         }}
-      >
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <T>
-                Cancel the delivery of <Var>{row.itemKey ?? row.title}</Var>?
-              </T>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {messages(FACTORY_CANCEL_TEXT[confirming ?? "single"])}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Keep it</T>
-            </AlertDialogClose>
-            <Button
-              variant="destructive"
-              disabled={!cancelling || busy}
-              onClick={() => {
-                if (!cancelling) return;
-                setConfirming(null);
-                void run("cancel");
-              }}
-            >
-              <T>Cancel delivery</T>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
+        subject={row.itemKey ?? row.title}
+        family={confirming ?? "single"}
+        disabled={!cancelling || busy}
+        onConfirm={() => {
+          if (!cancelling) return;
+          setConfirming(null);
+          void run("cancel");
+        }}
+      />
     </>
   );
 }

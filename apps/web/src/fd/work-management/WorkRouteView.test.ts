@@ -239,7 +239,8 @@ vi.mock("./WorkBoard", () => ({
 vi.mock("./WorkItemDetail", () => ({
   WorkItemDetail: (props: object) => createElement("section", { ...props, "data-detail": true }),
 }));
-vi.mock("./shared", () => ({
+vi.mock("./shared", async (importOriginal) => ({
+  workItemSignalTone: (await importOriginal<typeof import("./shared")>()).workItemSignalTone,
   SOURCE_KIND_LABELS: { markdown: "Markdown" },
   WorkRepairNotice: () => null,
   WorkSourceGlyph: () => null,

@@ -22201,9 +22201,7 @@
   "b1a53ebd421cb75e": "Assignments",
   "487c2f76789f0fc7": ["Open work: ", ["title"]],
   "ad81fda97a9457cd": ["Manage work: ", ["title"]],
-  "1ff5ef2916ad2008": ["Cancel the delivery of ", ["title"], "?"],
   "d57c057648d5481b": ["Cancel ", ["title"], "?"],
-  "7dfddc44ebc6addf": "Checking what cancelling it ends…",
   "cf543f93f1e70b53": "Review",
   "e5a5d324c6449fa3": [
     "Queue P",
@@ -22218,7 +22216,6 @@
   "ecb840de2fc249ba": "Pull request",
   "185997e28760f6d2": "Worker conversation unavailable.",
   "be3a82583ff1cbfb": "Keep it",
-  "3060426f9f2a2610": "Cancel delivery",
   "6f6d1f6089dbb4bf": "Cancel assignment",
   "1b7494da22e37c28": "Status unavailable",
   "1a6d9a8948094775": "Reconnect to refresh work status. Saved assignments are unchanged.",
@@ -22388,19 +22385,12 @@
   "91a6590cc81a1912": "Run on another model",
   "30e5685f395a35b8": "Open pull request",
   "196fdbad371c6631": "Open item",
-  "ebcec93a4d919b01": [
-    "Cancel the delivery of ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
   "1b7c524fccf06537": "Needs you",
   "622a159ad0eabdcb": "Running",
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Loading Factory…",
   "babcd4b974e6ebd8": "Open pull request",
+  "ec7ea4b11b2d8383": "More delivery actions",
   "309b41cb75948fe6": "Delivering…",
   "aa9bd35439d94b81": "What this delivery needs next",
   "80bf071a846679dd": "Delivery counts",
@@ -22820,6 +22810,16 @@
   "6817c805eeb5398e": "Open Factory",
   "8a590279df9fe1ee": "Stop delivery after this stage",
   "f1043493ec1eab15": "Deliver work item",
+  "7dfddc44ebc6addf": "Checking what cancelling it ends…",
+  "ebcec93a4d919b01": [
+    "Cancel the delivery of ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "3060426f9f2a2610": "Cancel delivery",
   "7c277a8e814ddfc6": "Conversation snapshots · select a repository to read its diff",
   "86f77ff50bf1662e": ["Turn ", ["turn"], " snapshots · select a repository to read its diff"],
   "41b709f1c3eb106c": "Historical repository groups",

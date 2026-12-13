@@ -51,7 +51,7 @@ export function FdListRow({
       aria-current={selected ? "true" : undefined}
       onClick={onSelect}
       className={cn(
-        "@container/fd-row flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+        "@container/fd-row flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         aside === undefined && (selected ? "bg-accent" : "hover:bg-accent/60"),
       )}
     >
@@ -177,3 +177,13 @@ export function FdRelativeTime({ at, className }: { at: string; className?: stri
 }
 
 export { FdFold, FdListSection } from "./section";
+export { CancelDeliveryDialog } from "./CancelDeliveryDialog";
+export {
+  FD_DIALOG_BUTTON_SIZE,
+  FD_TONE_BADGE_VARIANT,
+  FdCard,
+  FdDisclosureChevron,
+  FdExternalLinkIcon,
+  FdToneBadge,
+  type FdTone,
+} from "./kit";

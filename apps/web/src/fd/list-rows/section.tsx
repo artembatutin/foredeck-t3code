@@ -1,7 +1,7 @@
-import { ChevronRightIcon } from "lucide-react";
 import { Fragment, type ReactNode, useId, useState } from "react";
 
 import { cn } from "../../lib/utils";
+import { FdDisclosureChevron } from "./kit";
 
 /**
  * A section of an fd list page (Work's groups, Factory's sections): a heading a step above the
@@ -72,10 +72,7 @@ export function FdListSection({
             className="group/fd-section flex min-w-0 cursor-pointer flex-wrap items-center gap-x-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             {heading}
-            <ChevronRightIcon
-              aria-hidden
-              className="size-3.5 shrink-0 text-muted-foreground group-aria-expanded/fd-section:rotate-90"
-            />
+            <FdDisclosureChevron open={open} />
           </button>
         )}
       </h2>
@@ -131,10 +128,7 @@ export function FdFold({
         )}
       >
         <span className="flex w-4 shrink-0 justify-center">
-          <ChevronRightIcon
-            aria-hidden
-            className="size-3.5 group-aria-expanded/fd-fold:rotate-90"
-          />
+          <FdDisclosureChevron open={shown} className="text-current" />
         </span>
         <span className="flex min-w-0 flex-1 items-center">{summary}</span>
       </button>

@@ -314,10 +314,10 @@ export function WorkVersionPicker({
             />
           </label>
           <div className="flex justify-end gap-2">
-            <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>
+            <Button type="button" size="xs" variant="outline" onClick={() => setDraft(null)}>
               {gt`Cancel`}
             </Button>
-            <Button type="submit" size="sm" disabled={draft.name.trim() === ""}>
+            <Button type="submit" size="xs" disabled={draft.name.trim() === ""}>
               {gt({ context: "create a fix version" })`Create`}
             </Button>
           </div>

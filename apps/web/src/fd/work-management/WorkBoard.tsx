@@ -49,7 +49,8 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowRightLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ArrowRightLeftIcon } from "lucide-react";
+import { FdDisclosureChevron } from "../list-rows";
 import {
   type KeyboardEvent,
   type KeyboardEventHandler,
@@ -1165,12 +1166,9 @@ function WorkBoardColumnView({
           type="button"
           aria-expanded={!folded}
           onClick={onToggle}
-          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          <ChevronRightIcon
-            aria-hidden
-            className={cn("size-3.5 shrink-0 text-muted-foreground", !folded && "rotate-90")}
-          />
+          <FdDisclosureChevron open={!folded} />
           {header}
         </button>
       ) : (

@@ -56,6 +56,8 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Textarea } from "../../components/ui/textarea";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { FdCard } from "../list-rows";
+import { WorkPanelSection } from "../work-management";
 import { factoryErrorText } from "./deliver";
 import { factoryEnvironment } from "./state";
 
@@ -166,212 +168,212 @@ export function FactoryPlanGate({
   const offered = gate.offered;
   const tasks = draft.tasks;
   return (
-    <section
-      className="space-y-3 rounded-lg border border-border/60 bg-card/40 p-3"
-      aria-label={gt({ context: "noun, a delivery's plan" })`Plan`}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <h4 className="font-medium text-sm">
-          <T context="noun, a delivery's plan">Plan</T>
-        </h4>
-        <span className="text-muted-foreground text-xs">
-          {gt`${plural({ count: tasks.length }, { one: part`${{ count: tasks.length }} task, delivered in this order`, other: part`${{ count: tasks.length }} tasks, delivered in this order` })}`}
-        </span>
-      </div>
-      {draft.base.note !== undefined ? (
-        <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
-          {draft.base.note}
-        </p>
-      ) : null}
-      {state === "changed" ? (
-        <Alert variant="warning">
-          <TriangleAlertIcon />
-          <AlertDescription>
-            <T>
-              The plan changed while you were editing it. Keep your edits over the new plan, or use
-              the new plan as it is.
-            </T>
-          </AlertDescription>
-          <AlertAction>
-            <div className="flex flex-wrap gap-2">
+    <FdCard>
+      <WorkPanelSection
+        title={<T context="noun, a delivery's plan">Plan</T>}
+        label={gt({ context: "noun, a delivery's plan" })`Plan`}
+        status={
+          <span className="text-muted-foreground text-xs">
+            {gt`${plural({ count: tasks.length }, { one: part`${{ count: tasks.length }} task, delivered in this order`, other: part`${{ count: tasks.length }} tasks, delivered in this order` })}`}
+          </span>
+        }
+      >
+        {draft.base.note !== undefined ? (
+          <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
+            {draft.base.note}
+          </p>
+        ) : null}
+        {state === "changed" ? (
+          <Alert variant="warning">
+            <TriangleAlertIcon />
+            <AlertDescription>
+              <T>
+                The plan changed while you were editing it. Keep your edits over the new plan, or
+                use the new plan as it is.
+              </T>
+            </AlertDescription>
+            <AlertAction>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={pending !== null}
+                  onClick={() => edit(reapplyFactoryPlanEdits)}
+                >
+                  <T>Keep my edits</T>
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={pending !== null}
+                  onClick={() => edit(discardFactoryPlanEdits)}
+                >
+                  <T>Use the new plan</T>
+                </Button>
+              </div>
+            </AlertAction>
+          </Alert>
+        ) : null}
+        {refusal !== null ? (
+          <Alert variant="error">
+            <CircleAlertIcon />
+            <AlertDescription>{refusal.message}</AlertDescription>
+          </Alert>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {offered.approve ? (
+            <Button
+              size="xs"
+              disabled={pending !== null || !actions.approve}
+              onClick={() => ask("approve")}
+            >
+              <T>Approve plan</T>
+            </Button>
+          ) : null}
+          {offered.update ? (
+            <>
               <Button
                 size="xs"
-                variant="outline"
-                disabled={pending !== null}
-                onClick={() => edit(reapplyFactoryPlanEdits)}
+                // Approving is the gate's decision; saving edits is the step before it.
+                variant={offered.approve ? "outline" : "default"}
+                disabled={pending !== null || save._tag !== "Save"}
+                onClick={() => void submit()}
               >
-                <T>Keep my edits</T>
+                {pending === "save" ? gt`Saving…` : gt`Save plan`}
               </Button>
               <Button
                 size="xs"
                 variant="ghost"
-                disabled={pending !== null}
-                onClick={() => edit(discardFactoryPlanEdits)}
+                disabled={pending !== null || state !== "edited"}
+                onClick={() => edit((current) => factoryPlanDraft(gate.destination, current.base))}
               >
-                <T>Use the new plan</T>
+                <T>Discard edits</T>
               </Button>
-            </div>
-          </AlertAction>
-        </Alert>
-      ) : null}
-      {refusal !== null ? (
-        <Alert variant="error">
-          <CircleAlertIcon />
-          <AlertDescription>{refusal.message}</AlertDescription>
-        </Alert>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        {offered.approve ? (
-          <Button
-            size="xs"
-            disabled={pending !== null || !actions.approve}
-            onClick={() => ask("approve")}
-          >
-            <T>Approve plan</T>
-          </Button>
-        ) : null}
-        {offered.update ? (
-          <>
-            <Button
-              size="xs"
-              // Approving is the gate's decision; saving edits is the step before it.
-              variant={offered.approve ? "outline" : "default"}
-              disabled={pending !== null || save._tag !== "Save"}
-              onClick={() => void submit()}
-            >
-              {pending === "save" ? gt`Saving…` : gt`Save plan`}
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={pending !== null || state !== "edited"}
-              onClick={() => edit((current) => factoryPlanDraft(gate.destination, current.base))}
-            >
-              <T>Discard edits</T>
-            </Button>
-          </>
-        ) : null}
-        {actions.replan ? (
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pending !== null || note !== null}
-            onClick={() => setNote("")}
-          >
-            <T>Replan</T>
-          </Button>
-        ) : null}
-        {actions.reject ? (
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={pending !== null}
-            onClick={() => ask("reject")}
-          >
-            <T>Reject plan</T>
-          </Button>
-        ) : null}
-      </div>
-      {offered.approve && !actions.approve ? (
-        <p className="text-muted-foreground text-xs">
-          {state === "unedited"
-            ? gt`Approve once the saved plan has loaded.`
-            : gt`Save or discard your edits to approve.`}
-        </p>
-      ) : null}
-      {!offered.update && !offered.approve && !offered.reject && !offered.replan ? (
-        <p className="text-muted-foreground text-xs">
-          <T>Acting on the plan needs a live connection allowed to run agents.</T>
-        </p>
-      ) : null}
-      {note !== null && replanning !== null ? (
-        <div className="space-y-1">
-          <Textarea
-            size="sm"
-            aria-label={gt`What the planner should change`}
-            placeholder={gt`What should the planner change?`}
-            disabled={pending !== null}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          {replanning._tag === "Invalid" && note.trim().length > 0 ? (
-            <p className="text-destructive text-xs">{replanning.message}</p>
+            </>
           ) : null}
-          <div className="flex gap-2">
+          {actions.replan ? (
             <Button
               size="xs"
-              disabled={pending !== null || replanning._tag !== "Send"}
-              onClick={() => void sendReplan()}
+              variant="outline"
+              disabled={pending !== null || note !== null}
+              onClick={() => setNote("")}
             >
-              {pending === "replan" ? gt`Sending…` : gt`Send to planner`}
+              <T>Replan</T>
             </Button>
+          ) : null}
+          {actions.reject ? (
             <Button
               size="xs"
               variant="ghost"
               disabled={pending !== null}
-              onClick={() => setNote(null)}
+              onClick={() => ask("reject")}
             >
-              <T>Cancel</T>
+              <T>Reject plan</T>
             </Button>
-          </div>
+          ) : null}
         </div>
-      ) : null}
-      <ol className="space-y-2" aria-label={gt`Planned tasks`}>
-        {tasks.map((task, position) => (
-          <PlanTask
-            key={task.base.id}
-            task={task}
-            position={position}
-            count={tasks.length}
-            errors={factoryPlanTaskErrors(ownErrors, refusal, task.base.id)}
-            refused={refusal?.tasks[task.base.id]}
-            disabled={!editable}
-            edit={edit}
-          />
-        ))}
-      </ol>
-      <AlertDialog
-        open={confirming !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirming(null);
-        }}
-      >
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirming?.decision === "reject" ? (
-                <T>
-                  Reject the plan of <Var>{itemKey}</Var>?
-                </T>
-              ) : (
-                <T>
-                  Approve the plan of <Var>{itemKey}</Var>?
-                </T>
-              )}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirming?.decision === "reject"
-                ? factoryPlanRejectText(messages)
-                : gt`${plural({ count: tasks.length }, { "=1": "Factory creates a child item in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.", other: part`Factory creates ${{ count: tasks.length }} child items in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.` })}`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Cancel</T>
-            </AlertDialogClose>
-            <Button
-              variant={confirming?.decision === "reject" ? "destructive" : "default"}
-              disabled={confirming === null || pending !== null}
-              onClick={() => {
-                if (confirming !== null) void decide(confirming.decision, confirming);
-              }}
-            >
-              {confirming?.decision === "reject" ? gt`Reject plan` : gt`Approve plan`}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
-    </section>
+        {offered.approve && !actions.approve ? (
+          <p className="text-muted-foreground text-xs">
+            {state === "unedited"
+              ? gt`Approve once the saved plan has loaded.`
+              : gt`Save or discard your edits to approve.`}
+          </p>
+        ) : null}
+        {!offered.update && !offered.approve && !offered.reject && !offered.replan ? (
+          <p className="text-muted-foreground text-xs">
+            <T>Acting on the plan needs a live connection allowed to run agents.</T>
+          </p>
+        ) : null}
+        {note !== null && replanning !== null ? (
+          <div className="space-y-1">
+            <Textarea
+              size="sm"
+              aria-label={gt`What the planner should change`}
+              placeholder={gt`What should the planner change?`}
+              disabled={pending !== null}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+            {replanning._tag === "Invalid" && note.trim().length > 0 ? (
+              <p className="text-destructive text-xs">{replanning.message}</p>
+            ) : null}
+            <div className="flex gap-2">
+              <Button
+                size="xs"
+                disabled={pending !== null || replanning._tag !== "Send"}
+                onClick={() => void sendReplan()}
+              >
+                {pending === "replan" ? gt`Sending…` : gt`Send to planner`}
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={pending !== null}
+                onClick={() => setNote(null)}
+              >
+                <T>Cancel</T>
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        <ol className="space-y-2" aria-label={gt`Planned tasks`}>
+          {tasks.map((task, position) => (
+            <PlanTask
+              key={task.base.id}
+              task={task}
+              position={position}
+              count={tasks.length}
+              errors={factoryPlanTaskErrors(ownErrors, refusal, task.base.id)}
+              refused={refusal?.tasks[task.base.id]}
+              disabled={!editable}
+              edit={edit}
+            />
+          ))}
+        </ol>
+        <AlertDialog
+          open={confirming !== null}
+          onOpenChange={(open) => {
+            if (!open) setConfirming(null);
+          }}
+        >
+          <AlertDialogPopup>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {confirming?.decision === "reject" ? (
+                  <T>
+                    Reject the plan of <Var>{itemKey}</Var>?
+                  </T>
+                ) : (
+                  <T>
+                    Approve the plan of <Var>{itemKey}</Var>?
+                  </T>
+                )}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {confirming?.decision === "reject"
+                  ? factoryPlanRejectText(messages)
+                  : gt`${plural({ count: tasks.length }, { "=1": "Factory creates a child item in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.", other: part`Factory creates ${{ count: tasks.length }} child items in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.` })}`}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogClose render={<Button size="sm" variant="outline" />}>
+                <T>Cancel</T>
+              </AlertDialogClose>
+              <Button
+                size="sm"
+                variant={confirming?.decision === "reject" ? "destructive" : "default"}
+                disabled={confirming === null || pending !== null}
+                onClick={() => {
+                  if (confirming !== null) void decide(confirming.decision, confirming);
+                }}
+              >
+                {confirming?.decision === "reject" ? gt`Reject plan` : gt`Approve plan`}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogPopup>
+        </AlertDialog>
+      </WorkPanelSection>
+    </FdCard>
   );
 }
 
@@ -421,7 +423,7 @@ function PlanTask({
     entry.criterion >= 1 && entry.criterion <= criteria ? [] : [index],
   );
   return (
-    <li className="space-y-2.5 rounded-md border border-border/60 bg-background p-3 text-xs">
+    <FdCard as="li" className="text-xs">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-foreground text-sm">
           <T>
@@ -456,7 +458,7 @@ function PlanTask({
         </Button>
         <Button
           size="icon-xs"
-          variant="ghost"
+          variant="ghost-destructive"
           aria-label={gt`Remove task ${{ number }} from the plan`}
           disabled={disabled || count === 1}
           onClick={() => edit((draft) => removeFactoryPlanTask(draft, id))}
@@ -514,7 +516,7 @@ function PlanTask({
                 />
                 <Button
                   size="icon-xs"
-                  variant="ghost"
+                  variant="ghost-destructive"
                   aria-label={gt`Remove criterion ${{ criterion }} and its tests`}
                   disabled={disabled}
                   onClick={() => edit((draft) => removeFactoryPlanCriterion(draft, id, criterion))}
@@ -591,7 +593,7 @@ function PlanTask({
           </T>
         </p>
       ) : null}
-    </li>
+    </FdCard>
   );
 }
 
@@ -634,7 +636,7 @@ function TestPlanEntry({
         />
         <Button
           size="icon-xs"
-          variant="ghost"
+          variant="ghost-destructive"
           aria-label={gt`Remove this test for criterion ${{ criterion: entry.criterion }}`}
           disabled={disabled}
           onClick={() => edit((draft) => removeFactoryTestPlanEntry(draft, taskId, index))}
@@ -662,7 +664,7 @@ function TestPlanEntry({
           />
           <Button
             size="icon-xs"
-            variant="ghost"
+            variant="ghost-destructive"
             aria-label={gt`Remove evidence path ${{ position: at + 1 }}`}
             disabled={disabled}
             onClick={() => setPaths(entry.paths.filter((_, other) => other !== at))}

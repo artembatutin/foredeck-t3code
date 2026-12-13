@@ -150,7 +150,7 @@ export function MarkdownStatusesField({
               {builtIn ? null : (
                 <Button
                   size="icon-xs"
-                  variant="ghost"
+                  variant="ghost-destructive"
                   aria-label={gt`Remove ${{ status: name }}`}
                   disabled={disabled}
                   onClick={() =>

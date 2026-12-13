@@ -154,7 +154,7 @@ function LinkedWorkRow({
         }}
         className="min-w-0 flex-1"
       >
-        <ListChecksIcon aria-hidden className="size-4 shrink-0 self-start" />
+        <ListChecksIcon aria-hidden className="size-3.5 shrink-0 self-start" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1">
             <span className="shrink-0 text-muted-foreground text-xs">{link.snapshot.key}</span>

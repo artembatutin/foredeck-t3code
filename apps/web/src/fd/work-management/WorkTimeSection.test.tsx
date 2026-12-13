@@ -43,7 +43,10 @@ vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) =>
     command === "setEstimate" ? mocks.setEstimate : mocks.other,
 }));
-vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
+vi.mock("../list-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../list-rows")>()),
+  FdRelativeTime: () => null,
+}));
 vi.mock("./state", () => ({
   useWorkWritable: () => true,
   workCommands: { setEstimate: "setEstimate" },

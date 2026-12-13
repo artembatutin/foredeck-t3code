@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   currentDelivery,
-  FACTORY_CANCEL_TEXT,
   FACTORY_OUT_OF_QUEUE_TEXT,
   factoryBlockedAtVerify,
   factoryBlockedByReview,
@@ -36,26 +35,24 @@ import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/f
 import type { WorkItemDetail, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
-import { ArrowUpRightIcon, FactoryIcon } from "lucide-react";
+import { EllipsisIcon, FactoryIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogPopup,
-  AlertDialogTitle,
-} from "../../components/ui/alert-dialog";
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useDiffPanelStore } from "../../diffPanelStore";
 import { cn } from "../../lib/utils";
 import { PendingActionsList } from "../approvals";
-import { FdFold, FdRelativeTime } from "../list-rows";
+import {
+  CancelDeliveryDialog,
+  FdCard,
+  FdExternalLinkIcon,
+  FdFold,
+  FdRelativeTime,
+  FdToneBadge,
+} from "../list-rows";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -69,7 +66,7 @@ import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from ".
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { FactoryStageStrip } from "./FactoryStageStrip";
-import { FactoryStatusBadge } from "./FactoryStatusBadge";
+import { FACTORY_OUTCOME_TONE, FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
   FactoryQueueBlock,
   type FactoryQueueItem,
@@ -162,14 +159,6 @@ function FactoryItemHold({
 FactoryItemSection.Hold = FactoryItemHold;
 
 type Action = "start" | "stop" | "resume" | "cancel";
-
-const OUTCOME_VARIANTS = {
-  success: "success",
-  error: "error",
-  warning: "warning",
-  active: "info",
-  neutral: "outline",
-} as const;
 
 function ItemSection({
   environmentId,
@@ -464,14 +453,27 @@ function ItemSection({
       ? "text-xs"
       : "text-muted-foreground text-xs";
   const pullRequestUrl = delivery.nextAction.pullRequestUrl;
-  // Filled when it is the one way on, so it leads its row; beside Merge it is an outlined icon.
+  // The one way on for a delivery at rest; taking a stop back is the lesser choice, and so is a
+  // Resume that would run the verify that blocked it again, or that cannot move it.
+  const resumeLeads =
+    delivery.controls.resume &&
+    delivery.nextAction.forYou &&
+    !settingsLeads &&
+    !merge.offered &&
+    factoryResumeMoves(listed?.blockReason);
+  // Filled when it is the one way on, so it leads its row; beside a filled move it is an outlined
+  // icon, as a card holds at most one filled button.
   const pullRequestFilled =
-    pullRequestUrl !== null && !merge.offered && !delivery.mergesAutomatically;
+    pullRequestUrl !== null &&
+    !merge.offered &&
+    !delivery.mergesAutomatically &&
+    !resumeLeads &&
+    !settingsLeads;
   const openPullRequest =
     pullRequestUrl === null ? null : pullRequestFilled ? (
       <Button size="xs" render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
         <T>Open pull request</T>
-        <ArrowUpRightIcon />
+        <FdExternalLinkIcon />
       </Button>
     ) : (
       <Button
@@ -481,7 +483,7 @@ function ItemSection({
         title={gt`Open pull request`}
         render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}
       >
-        <ArrowUpRightIcon />
+        <FdExternalLinkIcon />
       </Button>
     );
   const actions =
@@ -501,15 +503,7 @@ function ItemSection({
         {delivery.controls.resume ? (
           <Button
             size="xs"
-            // The one way on for a delivery at rest; taking a stop back is the lesser choice, and
-            // so is a Resume that would run the verify that blocked it again, or that cannot move it.
-            variant={
-              delivery.nextAction.forYou &&
-              !settingsLeads &&
-              factoryResumeMoves(listed?.blockReason)
-                ? "default"
-                : "outline"
-            }
+            variant={resumeLeads ? "default" : "outline"}
             disabled={busy}
             onClick={() => control("resume")}
           >
@@ -539,9 +533,25 @@ function ItemSection({
         {cancelOffered ? (
           <>
             <div className="flex-1" />
-            <Button size="xs" variant="ghost" disabled={busy} onClick={confirmCancel}>
-              {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
-            </Button>
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={gt`More delivery actions`}
+                    disabled={busy}
+                  />
+                }
+              >
+                <EllipsisIcon />
+              </MenuTrigger>
+              <MenuPopup align="end">
+                <MenuItem variant="destructive" disabled={busy} onClick={confirmCancel}>
+                  {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
+                </MenuItem>
+              </MenuPopup>
+            </Menu>
           </>
         ) : null}
       </div>
@@ -622,10 +632,7 @@ function ItemSection({
       ) : null}
       {delivery.ended ? <DeliverySummary parts={delivery.summaryParts} /> : null}
       {!delivery.ended ? (
-        <div
-          className="space-y-1 rounded-md border p-2 text-sm"
-          aria-label={gt`What this delivery needs next`}
-        >
+        <FdCard className="text-sm" aria-label={gt`What this delivery needs next`}>
           {/* A card waiting on the owner says why and what to do before its buttons. */}
           {delivery.nextAction.forYou ? null : actions}
           <FactoryStageStrip steps={stageStrip} />
@@ -655,7 +662,7 @@ function ItemSection({
           {delivery.capacityNote !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.capacityNote}</p>
           ) : null}
-        </div>
+        </FdCard>
       ) : null}
       {delivery.ended ? queueBlock : null}
       {errorLine}
@@ -719,7 +726,7 @@ function ItemSection({
               }
             >
               <T>Open pull request</T>
-              <ArrowUpRightIcon />
+              <FdExternalLinkIcon />
             </Button>
           ) : null}
           {delivery.counters === null ? null : (
@@ -779,10 +786,7 @@ function ItemSection({
             />
           ) : null}
           {delivery.receipts.length > 0 || delivery.reviews.length > 0 ? (
-            <div
-              className="space-y-0.5 rounded-md border p-2 text-xs"
-              aria-label={gt`Receipts and reviews`}
-            >
+            <FdCard className="text-xs" aria-label={gt`Receipts and reviews`}>
               <p className="text-muted-foreground">
                 <T>Receipts and reviews</T>
               </p>
@@ -796,7 +800,7 @@ function ItemSection({
               {delivery.reviews.map((review) => (
                 <ReviewEvidence key={review.key} review={review} />
               ))}
-            </div>
+            </FdCard>
           ) : null}
           {unshownFacts.length > 0 || delivery.branch !== undefined ? (
             <div className="space-y-1">
@@ -828,44 +832,23 @@ function ItemSection({
         </div>
       </FdFold>
       {merge.dialog}
-      <AlertDialog
+      <CancelDeliveryDialog
         open={cancelling !== null}
         onOpenChange={(open) => {
           if (!open) setConfirmingCancel(null);
         }}
-      >
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <T>
-                Cancel the delivery of <Var>{item.key}</Var>?
-              </T>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {messages(FACTORY_CANCEL_TEXT[confirmingCancel?.family ?? "single"])}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Keep it</T>
-            </AlertDialogClose>
-            <Button
-              variant="destructive"
-              disabled={cancelling === null || busy}
-              onClick={() => {
-                if (cancelling === null) return;
-                setConfirmingCancel(null);
-                void run(
-                  "cancel",
-                  command(() => cancel({ environmentId, input: { deliveryId: cancelling } })),
-                );
-              }}
-            >
-              <T>Cancel delivery</T>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
+        subject={item.key}
+        family={confirmingCancel?.family ?? "single"}
+        disabled={cancelling === null || busy}
+        onConfirm={() => {
+          if (cancelling === null) return;
+          setConfirmingCancel(null);
+          void run(
+            "cancel",
+            command(() => cancel({ environmentId, input: { deliveryId: cancelling } })),
+          );
+        }}
+      />
     </WorkPanelSection>
   );
 }
@@ -1081,7 +1064,7 @@ function HistoryLine({
           </T>
         </span>
       ) : null}
-      <Badge variant={OUTCOME_VARIANTS[outcomeTone]}>{outcome}</Badge>
+      <FdToneBadge tone={FACTORY_OUTCOME_TONE[outcomeTone]}>{outcome}</FdToneBadge>
       {detail !== undefined ? (
         <span className="min-w-0 truncate text-muted-foreground">{detail}</span>
       ) : null}
@@ -1264,6 +1247,8 @@ function ReviewerNotesForYou({ notes }: { readonly notes: ReadonlyArray<FactoryR
  * The delivery card's buttons, on one row while they fit, so a change of state changes what it
  * says, not where it is; a panel too narrow for them wraps them rather than scrolling sideways.
  */
+// Cancel delivery, the least used move, sits in the … menu so the row keeps to one line; wrapping
+// stays only as the fallback that spares a narrow panel a sideways scroll.
 export const FACTORY_DELIVERY_ACTIONS_CLASS = "flex flex-wrap items-center gap-2";
 
 /** The delivery's one line of facts; see the view's `summary`. */

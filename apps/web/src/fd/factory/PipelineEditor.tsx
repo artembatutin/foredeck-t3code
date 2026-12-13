@@ -323,7 +323,7 @@ function ReviewerEditor({
           </Button>
           <Button
             size="icon-xs"
-            variant="ghost"
+            variant="ghost-destructive"
             aria-label={gt`Remove ${{ title }}`}
             disabled={disabled}
             onClick={onRemove}

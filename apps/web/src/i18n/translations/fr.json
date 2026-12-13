@@ -22655,9 +22655,7 @@
   "b1a53ebd421cb75e": "Affectations",
   "487c2f76789f0fc7": ["Ouvrir le travail : ", ["title"]],
   "ad81fda97a9457cd": ["Gérer le travail : ", ["title"]],
-  "1ff5ef2916ad2008": ["Annuler la livraison de ", ["title"], " ?"],
   "d57c057648d5481b": ["Annuler ", ["title"], " ?"],
-  "7dfddc44ebc6addf": "Vérification de ce à quoi l’annulation met fin…",
   "cf543f93f1e70b53": "Vérifier",
   "e5a5d324c6449fa3": [
     "File P",
@@ -22672,7 +22670,6 @@
   "ecb840de2fc249ba": "Pull request",
   "185997e28760f6d2": "Conversation de l’exécutant indisponible.",
   "be3a82583ff1cbfb": "La conserver",
-  "3060426f9f2a2610": "Annuler la livraison",
   "6f6d1f6089dbb4bf": "Annuler l’affectation",
   "1b7494da22e37c28": "État indisponible",
   "1a6d9a8948094775": "Reconnectez-vous pour actualiser l’état du travail. Les affectations enregistrées sont inchangées.",
@@ -22846,19 +22843,12 @@
   "91a6590cc81a1912": "Exécuter sur un autre modèle",
   "30e5685f395a35b8": "Ouvrir la pull request",
   "196fdbad371c6631": "Ouvrir l’élément",
-  "ebcec93a4d919b01": [
-    "Annuler la livraison de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ?"
-  ],
   "1b7c524fccf06537": "Vous attend",
   "622a159ad0eabdcb": "En cours",
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Chargement de Factory…",
   "babcd4b974e6ebd8": "Ouvrir la pull request",
+  "ec7ea4b11b2d8383": "Autres actions de la livraison",
   "309b41cb75948fe6": "Livraison…",
   "aa9bd35439d94b81": "Ce dont cette livraison a besoin ensuite",
   "80bf071a846679dd": "Compteurs de la livraison",
@@ -23279,6 +23269,16 @@
   "6817c805eeb5398e": "Ouvrir Factory",
   "8a590279df9fe1ee": "Arrêter la livraison après cette étape",
   "f1043493ec1eab15": "Livrer l’élément de Travail",
+  "7dfddc44ebc6addf": "Vérification de ce à quoi l’annulation met fin…",
+  "ebcec93a4d919b01": [
+    "Annuler la livraison de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ?"
+  ],
+  "3060426f9f2a2610": "Annuler la livraison",
   "7c277a8e814ddfc6": "Instantanés de la conversation · sélectionnez un dépôt pour lire son diff",
   "86f77ff50bf1662e": [
     "Instantanés du tour ",

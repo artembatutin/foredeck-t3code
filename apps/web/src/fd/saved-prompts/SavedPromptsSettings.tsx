@@ -92,7 +92,7 @@ function SavedPromptsSection({ label }: { label: string }) {
                   <Button
                     type="button"
                     size="icon-xs"
-                    variant="ghost-muted"
+                    variant="ghost-destructive"
                     disabled={!writable}
                     aria-label={gt`Remove ${{ name: entry.name }}`}
                     onClick={() =>

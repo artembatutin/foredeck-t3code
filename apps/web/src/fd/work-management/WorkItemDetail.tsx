@@ -64,7 +64,6 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  ExternalLinkIcon,
   LinkIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
@@ -92,7 +91,7 @@ import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { FdFold, FdRelativeTime } from "../list-rows";
+import { FdCard, FdExternalLinkIcon, FdFold, FdRelativeTime, FdToneBadge } from "../list-rows";
 import { FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { LinkThreadDialog } from "./LinkThreadDialog";
 import { workBackToTodoMove } from "./backToTodoMove";
@@ -717,21 +716,21 @@ function LoadedWorkItem({
         ? { backToTodo: false, markDone: false }
         : linkPrompts(link, item);
     const runStateBadge = (
-      <Badge variant="outline">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</Badge>
+      <FdToneBadge tone="neutral">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</FdToneBadge>
     );
     // A title such as "<item title> · <key>" repeats the panel's header, so the row names its role.
     const namedAfterItem =
       shell !== undefined && item.title.trim() !== "" && shell.title.startsWith(item.title);
     const roleName = role ?? gt({ context: "a thread linked to a work item" })`Thread`;
     return (
-      <div key={link.threadId} className="space-y-1 rounded-md border p-2">
+      <FdCard key={link.threadId}>
         <div className="flex items-center gap-2">
           {role === null || namedAfterItem ? null : (
             <span className="shrink-0 text-muted-foreground text-xs">{role}</span>
           )}
           <button
             type="button"
-            className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+            className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onClick={() => openThread(link.threadId)}
           >
             {!namedAfterItem ? (
@@ -816,7 +815,7 @@ function LoadedWorkItem({
             </Button>
           </div>
         ) : null}
-      </div>
+      </FdCard>
     );
   };
 
@@ -984,7 +983,7 @@ function LoadedWorkItem({
               aria-label={gt`Open in ${{ source: SOURCE_KIND_LABELS[item.kind] }}`}
               render={<a href={item.url} target="_blank" rel="noreferrer" />}
             >
-              <ExternalLinkIcon />
+              <FdExternalLinkIcon />
             </Button>
           ) : null}
           <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
@@ -1052,10 +1051,10 @@ function LoadedWorkItem({
                   statusTrigger.current?.focus();
                 }}
               />
-              <Button size="sm" type="submit" disabled={acceptReason.trim().length === 0}>
+              <Button size="xs" type="submit" disabled={acceptReason.trim().length === 0}>
                 <T context="accept SonarQube issues as won't fix">Accept</T>
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setAcceptReason(null)}>
+              <Button size="xs" variant="outline" onClick={() => setAcceptReason(null)}>
                 <T>Cancel</T>
               </Button>
             </form>
@@ -1278,7 +1277,7 @@ function LoadedWorkItem({
                 >
                   <T context="verb">Save</T>
                 </Button>
-                <Button size="xs" variant="ghost" onClick={() => setBodyDraft(null)}>
+                <Button size="xs" variant="outline" onClick={() => setBodyDraft(null)}>
                   <T>Cancel</T>
                 </Button>
               </div>
@@ -1349,7 +1348,7 @@ function LoadedWorkItem({
                 {onOpenItem ? (
                   <button
                     type="button"
-                    className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     onClick={() =>
                       onOpenItem({ sourceId: item.ref.sourceId, itemId: child.itemId })
                     }
@@ -1443,7 +1442,7 @@ export function DraftConflict({
   const gt = useGT();
   const loaded = workDraftConflictReady(draft, item.revision);
   return (
-    <div className="space-y-2 rounded-md border p-2 text-xs" role="alert">
+    <FdCard className="text-xs" role="alert">
       <p className="font-medium">
         <T>
           <Var>{item.key}</Var> changed while you were editing.
@@ -1479,7 +1478,7 @@ export function DraftConflict({
           <T>Discard my edit</T>
         </Button>
       </div>
-    </div>
+    </FdCard>
   );
 }
 
@@ -1495,7 +1494,7 @@ function WorkParentLink({
   if (!parent) return null;
   const text = `${parent.key} ${parent.title}`;
   const linkClass =
-    "min-w-0 break-words rounded-sm text-left text-xs hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
+    "min-w-0 break-words rounded-sm text-left text-xs hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
   const parentId = item.parent;
   return (
     <span className="flex min-w-0 items-center gap-2">

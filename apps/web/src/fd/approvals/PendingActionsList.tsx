@@ -8,6 +8,7 @@ import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
 
 import { Button } from "~/components/ui/button";
+import { FdCard } from "~/fd/list-rows";
 
 /**
  * What a delivery waits on someone for, one place on each surface that follows it. Each row says
@@ -42,7 +43,7 @@ export function PendingActionsList({
         {pending.rows.map((row) => {
           const destination = factoryPendingActionDestination(row, shownItem);
           return (
-            <li key={row.key} className="space-y-0.5 rounded-md border p-2 text-xs">
+            <FdCard as="li" key={row.key} className="text-xs">
               <p className="font-medium">{row.label}</p>
               <p className="whitespace-pre-wrap break-words">{row.reason}</p>
               <p className="text-muted-foreground">{row.provenance}</p>
@@ -70,7 +71,7 @@ export function PendingActionsList({
                   <T>Open its Work item to decide</T>
                 </Button>
               ) : null}
-            </li>
+            </FdCard>
           );
         })}
       </ul>

@@ -7,6 +7,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type { WorkSourceId, WorkVersion } from "@t3tools/contracts/fd/work-management";
 import { part, plural, T, useGT } from "gt-react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ListFilterIcon, XIcon } from "lucide-react";
+import { FdDisclosureChevron } from "../list-rows";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
@@ -427,7 +428,7 @@ function FieldRow({
       type="button"
       data-filter-option
       data-filter-field={field}
-      className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent data-active:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+      className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent data-active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       onClick={onOpen}
     >
       <span className="shrink-0">{title}</span>
@@ -485,7 +486,7 @@ function FilterOption({
       data-filter-option
       data-muted={muted ? true : undefined}
       className={cn(
-        "flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent data-active:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+        "flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent data-active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         muted && "text-muted-foreground",
       )}
       onClick={onSelect}
@@ -705,10 +706,10 @@ function FoldToggle({
     <button
       type="button"
       aria-expanded={open}
-      className="flex min-h-6 w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-muted-foreground text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+      className="flex min-h-6 w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-muted-foreground text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       onClick={onToggle}
     >
-      <ChevronRightIcon aria-hidden className={open ? "size-3.5 rotate-90" : "size-3.5"} />
+      <FdDisclosureChevron open={open} className="text-current" />
       {children}
     </button>
   );
