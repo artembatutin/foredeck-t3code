@@ -135,13 +135,13 @@ export function FactoryPlanGate({
         gt`Approve the plan of ${{ item: itemKey }}?`,
         gt`Factory creates ${plural({ count }, { "=1": "a child item", other: part`${{ count }} child items` })} in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.`,
         [
-          { text: gt`Keep waiting`, style: "cancel" },
+          { text: gt`Cancel`, style: "cancel" },
           { text: gt`Approve plan`, onPress: press },
         ],
       );
     } else {
       Alert.alert(gt`Reject the plan of ${{ item: itemKey }}?`, factoryPlanRejectText(messages), [
-        { text: gt`Keep waiting`, style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         { text: gt`Reject plan`, style: "destructive", onPress: press },
       ]);
     }

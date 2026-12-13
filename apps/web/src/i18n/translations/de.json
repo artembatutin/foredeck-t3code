@@ -5354,7 +5354,7 @@
   "1c5bbc27975de5fd": [["count"], " T."],
   "c43bf503e3b39e97": ["blockiert seit ", ["elapsed"]],
   "533a8dfdd44cd3b7": "Aus der Warteschlange, bis du es wieder einreihst oder erneut lieferst.",
-  "589c24a8766383b3": "Wieder einreihen",
+  "be96ae9e6127946b": "Einreihen",
   "8696f5b4541ae22f": "Jetzt liefern",
   "dfe1ca604b1b2764": [["key"], " wieder eingereiht"],
   "09fb5121811eb64e": [["ago"], ", in ", ["stage"]],
@@ -5411,7 +5411,6 @@
       }
     ]
   ],
-  "7587587f2dc9c0cb": "Verifizierungseinstellungen öffnen",
   "0dee2fa2b0f7d4a6": "Fortsetzen würde denselben Befehl auf demselben Commit ausführen.",
   "25d24992946c7c5a": [
     "Der Verifizierungsbefehl wurde ",
@@ -5812,16 +5811,15 @@
   "08ee43d0baf2c769": "Standardwerte des Anbieters",
   "8813870c22d38c3f": "Reviewte Werte bleiben so, wie du sie reviewt hast, egal was die Projekteinstellungen später sagen. Eine Aufgabe mit hohem Risiko oder eine spätere Runde kann den reviewten Aufwand bei hohem Risiko anfordern, und eine Runde für einen Korrektur-Commit fordert nur für diese Runde mittel an, daher kann eine Anfrage davon abweichen. Das sind Anfragen: Der Anbieter entscheidet, was er ausführt und wie er abrechnet.",
   "6635eb236ccdb98c": "Sie wurde ohne Review gestartet, daher ist das, was ihre letzte Runde angefordert hat oder was ihr Start jetzt lesen würde, und eine Änderung der Einstellungen kann ihren nächsten Schritt ändern. Das sind Anfragen: Der Anbieter entscheidet, was er ausführt und wie er abrechnet.",
-  "b781b96f55122ee7": "Für Factory einreihen",
   "2858efc6b08d62ef": "Factory startet es, sobald ein Lieferplatz frei ist, höchste Priorität zuerst.",
-  "dc0985926a88d4da": "Für Factory eingereiht.",
+  "c9f8587415510ffc": "Eingereiht.",
   "fbb5e090bb57c3c9": "Eingereiht. Es startet, sobald sein offener Thread abgeschlossen ist.",
   "2068c5a6ecc5eb0a": "Wird eingereiht…",
   "c868b348e6b2f4b0": "Aus der Warteschlange entfernen",
   "f0d321812ac7d718": "Wird entfernt…",
   "2362b407329a3358": "Es startet, sobald die Elemente erledigt sind, die es blockieren.",
   "1fc0701c013bf711": "Diese Quelle lässt Foredeck keine Labels ändern.",
-  "27363553cd8c8b1e": "Für Factory eingereiht, aber der automatische Start ist aus, daher startet es nicht.",
+  "b4314f884ef8b688": "Eingereiht, aber der automatische Start ist aus, daher startet es nicht.",
   "9e587f71b046ef83": "Planer-Modell",
   "3319e8b3f7dfc9cc": "Autor-Modell",
   "7183c9128b366d76": "Reviewer-Modell",
@@ -5904,7 +5902,6 @@
   "181e4f87f7b044de": "Factory braucht ein Modell für den Autor, bevor es liefern kann.",
   "48d5008ad8dbea27": "Speichern und liefern",
   "cc9b8da8f26cb298": "Diese Verbindung kann die Factory-Einstellungen nicht ändern.",
-  "06669f3e10e8ad3e": "Factory-Einstellungen öffnen",
   "44faca1620404c24": "Läuft nach jeder Änderung im Worktree der Lieferung.",
   "036dd66cc5001142": "Vor dem Liefern erforderlich.",
   "668fc69e1c299549": [
@@ -6091,6 +6088,10 @@
     ]
   ],
   "c5cea9a757454a19": ["Nicht versucht: Element ", ["dependency"], " wurde nicht erstellt."],
+  "b7910ed88559f1bb": "Projekteinstellungen öffnen",
+  "59265a95361e094f": "Einstellungen der Arbeitsquellen öffnen",
+  "06669f3e10e8ad3e": "Factory-Einstellungen öffnen",
+  "7587587f2dc9c0cb": "Verifizierungseinstellungen öffnen",
   "0ebb35826b8e0d77": "In einem Thread daran arbeiten",
   "1c4b01aa9d72854d": "Ein Agent arbeitet in einem Thread an dem Element, den du verfolgen und steuern kannst.",
   "5ba2a2cea2146d45": "Aufteilen",
@@ -22838,7 +22839,7 @@
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Factory wird geladen…",
   "babcd4b974e6ebd8": "Pull Request öffnen",
-  "8d2a8bd11f25c050": "Wird gestartet…",
+  "309b41cb75948fe6": "Wird geliefert…",
   "aa9bd35439d94b81": "Was diese Lieferung als Nächstes braucht",
   "80bf071a846679dd": "Zähler der Lieferung",
   "2ca32e16a77907b8": "Token-Nutzung",
@@ -23005,7 +23006,6 @@
     },
     " genehmigen?"
   ],
-  "5795cf0d69970712": "Weiter warten",
   "c28d4e1b3d6ac0ad": [
     "Aufgabe ",
     {
@@ -23117,6 +23117,7 @@
   ],
   "fbb3116daa1e3169": "Die Stufe startet jetzt neu auf dem gewählten Modell, nur für diese Auslieferung. Die Projekteinstellungen bleiben unverändert.",
   "fc2f4a0c25cd9950": "Diese Umgebung bietet kein anderes Modell an.",
+  "5795cf0d69970712": "Weiter warten",
   "cc84de5aae856d4e": "Kein Limit",
   "29a0c5ba98134495": "Verifizierungs-Timeout (Minuten)",
   "14828fa28b150e1f": "Erweitert",
@@ -23419,7 +23420,6 @@
   "7c6c7436da35b2ca": "Einige ausgewählte Anmerkungen wurden weder gepostet noch behoben. Beim Schließen bleiben sie zurück; du kannst den Pull Request erneut prüfen.",
   "ab692d734351f15e": "Review behalten",
   "bf50856dec356007": "Für dieses Projekt sind noch keine Prompts gespeichert.",
-  "64d66182378132f9": "In den Projekteinstellungen hinzufügen",
   "243c27cd6093cbf4": "Der Agent arbeitet. Sende, sobald er fertig ist.",
   "a73196bdf6b1cf0b": "Wähle einen gespeicherten Prompt oder schreibe, was geändert werden soll.",
   "7b7374a7218acc7f": ["Behoben in ", ["commit"]],
@@ -23500,7 +23500,7 @@
     },
     " zum Erstellen"
   ],
-  "700b83e0de90853f": "Neues Arbeitselement",
+  "484ae57d4c6f76e8": "Neues Element",
   "a2bdbaac4b12ba4e": [
     "In ",
     {
@@ -23555,6 +23555,7 @@
   "8ef2c320a3350495": "Arbeitet im Haupt-Checkout des Projekts.",
   "75c31febdd7180d7": "Zusätzliche Anweisungen",
   "8698f8f9a498e3ac": "Zusätzliche Anweisungen (optional)",
+  "8d2a8bd11f25c050": "Wird gestartet…",
   "9271f6464e102e5a": "Thread starten",
   "44bced00786bf337": "Startweg",
   "69e3c06e8954a323": "Projekt-Checkout",
@@ -23579,7 +23580,7 @@
   "0906fdbfcdecf100": "Neue Liste übernehmen",
   "e0b5ba233bd9c732": "Vorgeschlagene Elemente schließen?",
   "4a46a50d9f40dcc3": "Einige ausgewählte Elemente wurden nicht erstellt. Beim Schließen bleiben sie unerstellt; der Agent kann erneut vorschlagen.",
-  "0fd40505582c058b": "Liste behalten",
+  "89abf8bb7d1a52d5": "Liste schließen",
   "998dee76b7d39f15": ["Verknüpfte Arbeit: ", ["keys"]],
   "18575c359aa5a19e": "Andere Status",
   "9404a4c69078a7fd": ["In ", ["source"], " öffnen"],
@@ -23670,7 +23671,7 @@
     },
     " gelöscht. Das kann nicht rückgängig gemacht werden."
   ],
-  "2b9ad43b118cf566": "Löschen",
+  "56e8a277184dade8": "Kommentar löschen",
   "6182834e8e56266f": "Zugewiesene Person suchen…",
   "8fd789dbe3c5fc20": "Person suchen…",
   "7b210f09c66df950": "Typ suchen…",
@@ -23946,7 +23947,6 @@
   "7396d44bd1e6a2d7": "Suche leeren",
   "edbf20fd9c940163": "Filter zurücksetzen",
   "305c6d9be41b94f6": ["Aktualisiert ", ["time"]],
-  "59265a95361e094f": "Einstellungen der Arbeitsquellen öffnen",
   "a79fcdffa7d74d5d": "Suche öffnen",
   "e0cd72282aadea88": "Arbeit durchsuchen",
   "91856fb9cdf4773e": "Nach Titel, Schlüssel oder Label suchen",
@@ -23967,7 +23967,6 @@
   "3e8c76289c9b95cb": "Anderes Projekt öffnen",
   "56a35a99f908382f": "Keine Projekte",
   "a85af1aef729f35a": "Füge ein Projekt hinzu, um seine Arbeit zu verfolgen.",
-  "46dd1c4eaaa202a0": "Einstellungen öffnen",
   "dfed176740027824": [
     "Ein Filter blendet ",
     {
@@ -23978,14 +23977,12 @@
   ],
   "78ecbaa429a6444e": "Alle Elemente anzeigen",
   "0b1034cba43f1eb3": "Weitere Elemente laden",
-  "484ae57d4c6f76e8": "Neues Element",
   "3fe9728594a7340c": "Filter zurücksetzen",
   "8a7c410410603e66": "Keine Arbeitsquellen",
   "9dc61c4d451ce179": "Füge diesem Projekt einen Ordner mit Markdown-Aufgaben, ein GitHub-Repository, ein Jira-Projekt oder Sentry-Issues hinzu.",
   "2253352adc39d2b0": "Die Arbeit dieses Projekts verfolgen",
   "1d16f116211ddf94": "Aufgaben sind Markdown-Dateien in einem Ordner des Repositorys. Factory liefert sie aus.",
   "844d0b58acce190d": "Wird hinzugefügt…",
-  "da6a8592f464822e": "Andere Quellen",
   "a992ae5f423f73cb": "Arbeit",
   "4af59d8ba9c897f2": "Arbeit",
   "583524f59e05bf41": "Issue-Suche",
@@ -24175,7 +24172,7 @@
     " löschen?"
   ],
   "920768a9bf1db71a": "Die Zeit geht in Jira zurück an die Restschätzung.",
-  "84eda2652a95d8f1": "Löschen",
+  "713f6763d092dfe5": "Arbeitsprotokoll löschen",
   "03a411092bacbaf3": ["Sortierung: ", ["sort"]],
   "68f616beb44f7d1b": "Alle Quellen",
   "81acfed961085694": ["Quelle: ", ["source"]],

@@ -44,11 +44,11 @@ export interface FactoryItemPermissions extends FactoryControlPermissions {
 /** The copy of a cancelled delivery whose result holds its item out of the queue. */
 export const FACTORY_OUT_OF_QUEUE_TEXT = {
   line: msg("Out of the queue until you queue or deliver it again."),
-  queueAgain: msg("Queue again"),
+  queueAgain: msg({ context: "verb, puts the item in Factory's queue" })`Queue`,
   deliverNow: msg("Deliver now"),
 };
 
-/** The toast a Queue again answers with, beside its Undo. */
+/** The toast a Queue answers with, beside its Undo. */
 export const factoryQueuedAgainText = (key: string, resolve: M = mFallback) =>
   resolve(
     msg({
@@ -62,7 +62,7 @@ export interface FactoryOutOfQueueView {
   readonly when: string;
   readonly line: string;
   /**
-   * Whether Queue again leads, releasing the held result, with Deliver now beside it: the project
+   * Whether Queue leads, releasing the held result, with Deliver now beside it: the project
    * starts deliveries by itself and the item carries the queue label. Otherwise Deliver again alone.
    */
   readonly queueAgain: boolean;
@@ -105,7 +105,7 @@ export function factoryItemSection(
       Partial<Pick<WorkItemSummary, "held" | "labels">>;
     /** Whether the project starts deliveries by itself; undefined until its settings load. */
     readonly startsAutomatically?: boolean | undefined;
-    /** Whether this session may release the item's held result, which Queue again does. */
+    /** Whether this session may release the item's held result, which Queue does. */
     readonly queueAgainPermitted?: boolean;
     /** Now, for how long ago a cancel was; without it the section names only the stage. */
     readonly nowMs?: number;

@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from "react";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import {
@@ -53,7 +53,7 @@ vi.mock("../../components/ui/dialog", () => {
     DialogHeader: passthrough,
     DialogPanel: passthrough,
     DialogPopup: mocks.DialogPopup,
-    DialogTitle: passthrough,
+    DialogTitle: ({ children }: { children?: ReactNode }) => createElement("h2", null, children),
   };
 });
 vi.mock("../../components/ui/input", () => ({
@@ -168,6 +168,15 @@ afterEach(async () => {
   });
   views = [];
   vi.resetAllMocks();
+});
+
+describe("the dialog's title", () => {
+  it("reads New item, as the Work page's button that opens it", async () => {
+    const view = await render(plain);
+    const words = (node: ReactTestInstance | string): string =>
+      typeof node === "string" ? node : node.children.map(words).join("");
+    expect(words(view.root.findByType("h2"))).toBe("New item");
+  });
 });
 
 describe("a new item's description", () => {

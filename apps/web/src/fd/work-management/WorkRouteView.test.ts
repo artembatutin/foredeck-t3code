@@ -919,12 +919,12 @@ describe("Work on a project without sources", () => {
     await act(async () => buttonReading(view, "Use .foredeck/work")!.props.onClick());
     expect(text(view)).toContain("The folder is not writable.");
     expect(buttonReading(view, "Use .foredeck/work")?.props.disabled).toBe(false);
-    expect(buttonReading(view, "Other sources")).toBeDefined();
+    expect(buttonReading(view, "Open Work sources settings")).toBeDefined();
   });
 
-  it("opens Settings at Work sources from Other sources", async () => {
+  it("opens Settings at Work sources from Open Work sources settings", async () => {
     const view = await openEmpty();
-    await act(async () => buttonReading(view, "Other sources")!.props.onClick());
+    await act(async () => buttonReading(view, "Open Work sources settings")!.props.onClick());
     expect(world.openProjectSettings).toHaveBeenCalledWith(
       expect.objectContaining({ environmentId: envA, id: projectId }),
       "work-sources",
@@ -977,7 +977,7 @@ describe("a source that needs attention", () => {
     expect(textOf(alert)).not.toContain("auth required");
     const settings = alert
       .findAllByType("button")
-      .find((node) => textOf(node) === "Open settings")!;
+      .find((node) => textOf(node) === "Open Work sources settings")!;
     await act(async () => settings.props.onClick());
     expect(world.openProjectSettings).toHaveBeenCalledWith(
       expect.objectContaining({ environmentId: envA, id: projectId }),

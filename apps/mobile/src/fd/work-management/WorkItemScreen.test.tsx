@@ -408,7 +408,7 @@ describe("a comment's menu", () => {
       string,
       Array<{ text: string; onPress?: () => Promise<void> }>,
     ];
-    await act(async () => buttons.find((button) => button.text === "Delete")!.onPress!());
+    await act(async () => buttons.find((button) => button.text === "Delete comment")!.onPress!());
     expect(world.commands.deleteComment).toHaveBeenCalledWith({
       environmentId,
       input: { ref, commentId: "c1" },

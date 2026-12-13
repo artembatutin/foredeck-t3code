@@ -378,7 +378,7 @@ interface QueueWritten {
 
 /**
  * Puts one item in the queue or takes it out: the label alone, written only when it changes,
- * and for add the held result released as the item panel's Queue again does. Its status stays.
+ * and for add the held result released as the item panel's Queue does. Its status stays.
  */
 const queueOne = Effect.fn("handlers.queueOne")(function* (input: {
   readonly item: string;

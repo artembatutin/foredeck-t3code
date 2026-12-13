@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { workSettingsLinkLabel } from "@t3tools/client-runtime/fd/work-management";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   type AtomCommandResult,
@@ -17,7 +18,7 @@ import type {
   AgentReviewProposal,
   AgentReviewWriteResult,
 } from "@t3tools/contracts/fd/agent-review";
-import { select, T, useGT } from "gt-react";
+import { select, T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -615,6 +616,7 @@ function ChangeRequestPanel({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { prompts, openSettings } = useSavedPrompts(project);
   const thread = useThreadShell(threadRef);
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
@@ -665,7 +667,7 @@ function ChangeRequestPanel({
             <T>No saved prompts for this project yet.</T>
           </span>
           <Button size="xs" variant="link" onClick={openSettings}>
-            <T>Add them in project settings</T>
+            {workSettingsLinkLabel("project", messages)}
           </Button>
         </div>
       ) : (

@@ -613,7 +613,7 @@ it("links a project without saved prompts to its settings and still sends a note
   const card = await render();
   await act(async () => button(card, "Ask for changes").props.onClick());
   expect(textOf(askPanel(card))).toContain("No saved prompts for this project yet.");
-  await act(async () => button(card, "Add them in project settings").props.onClick());
+  await act(async () => button(card, "Open project settings").props.onClick());
   expect(mocks.openSavedPromptSettings).toHaveBeenCalledTimes(1);
 
   await typeNote(card, "Use one item.");

@@ -461,7 +461,7 @@ function LoadedItem({
   const confirmStatus = (status: WorkNativeStatus) => {
     if (status !== "cancelled") return void changeStatus({ status });
     Alert.alert(gt`Cancel ${{ key: item.key }}?`, gt`It stays in the source as cancelled.`, [
-      { text: gt`Keep item`, style: "cancel" },
+      { text: gt`Keep it`, style: "cancel" },
       {
         text: gt`Cancel item`,
         style: "destructive",
@@ -636,9 +636,9 @@ function LoadedItem({
       gt`Delete this comment?`,
       gt`It is deleted in ${{ source: m(SOURCE_NAMES[item.kind]) }} too. This cannot be undone.`,
       [
-        { text: gt`Keep it`, style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         {
-          text: gt({ context: "verb, deletes the comment" })`Delete`,
+          text: gt`Delete comment`,
           style: "destructive",
           onPress: async () => {
             const outcome = report(

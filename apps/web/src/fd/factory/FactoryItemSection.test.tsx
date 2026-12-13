@@ -497,7 +497,7 @@ describe("deliver again", () => {
     expect(buttons(root(), "Deliver again")).toHaveLength(1);
   });
 
-  it("reads Starting… and stays disabled while its start runs", async () => {
+  it("reads Delivering… and stays disabled while its start runs", async () => {
     await change(
       destination.get().deliveries,
       AsyncResult.success({ deliveries: [delivery("delivery-a", { status: "cancelled" })] }),
@@ -506,7 +506,7 @@ describe("deliver again", () => {
     host.startHangs = true;
     await press(buttons(root(), "Deliver again")[0]);
     expect(buttons(root(), "Deliver again")).toEqual([]);
-    const starting = buttons(root(), "Starting…");
+    const starting = buttons(root(), "Delivering…");
     expect(starting).toHaveLength(1);
     expect(starting[0]!.props.disabled).toBe(true);
     expect(destination.get().sent).toEqual([["start", { environmentId, input: { itemRef } }]]);
@@ -673,7 +673,7 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
         .children[0] as ReactTestInstance,
     );
 
-  it("says it is out of the queue and leads with Queue again, which releases the result", async () => {
+  it("says it is out of the queue and leads with Queue, which releases the result", async () => {
     host.settings = {
       pipeline: {
         start: "automatic",
@@ -695,7 +695,7 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
     expect(textOf(root())).toContain("Out of the queue until you queue or deliver it again.");
     expect(buttons(root(), "Deliver again")).toEqual([]);
     expect(buttons(root(), "Deliver now")).toHaveLength(1);
-    await press(buttons(root(), "Queue again")[0]);
+    await press(buttons(root(), "Queue")[0]);
     expect(released).toEqual(["FD-12 queued again"]);
     expect(destination.get().sent).toEqual([]);
   });
@@ -713,7 +713,7 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
     await mount("todo", { ...held, labels: [] }, { onReleaseResult: () => undefined });
     await cancelledInAuthor();
     expect(textOf(root())).toContain("Out of the queue until you queue or deliver it again.");
-    expect(buttons(root(), "Queue again")).toEqual([]);
+    expect(buttons(root(), "Queue")).toEqual([]);
     expect(buttons(root(), "Deliver now")).toEqual([]);
     expect(buttons(root(), "Deliver again")).toHaveLength(1);
   });

@@ -357,7 +357,7 @@ export function FactoryPlanGate({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Keep waiting</T>
+              <T>Cancel</T>
             </AlertDialogClose>
             <Button
               variant={confirming?.decision === "reject" ? "destructive" : "default"}

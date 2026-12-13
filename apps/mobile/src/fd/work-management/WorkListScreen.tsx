@@ -30,6 +30,7 @@ import {
   workBreakdownThread,
   workRowSignal,
   workWaitingLink,
+  workSettingsLinkLabel,
   workWaitsOnLabel,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -751,6 +752,7 @@ function NoSourcesState({
   readonly onAdded: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const support = useWorkSupport();
   const offered =
     useWorkWritable(project.environmentId, workCommands.saveSource, "sources") &&
@@ -798,7 +800,7 @@ function NoSourcesState({
             disabled={adding}
             onPress={() => void add()}
           />
-          <Button label={gt`Open project settings`} onPress={onOpenSettings} />
+          <Button label={workSettingsLinkLabel("project", messages)} onPress={onOpenSettings} />
         </View>
       }
     />
