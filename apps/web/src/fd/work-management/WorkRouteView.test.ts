@@ -1353,10 +1353,11 @@ describe("Work label and assignee filters", () => {
     expect(lastListRead()?.pageCount).toBe(2);
     await openFilterField(view, "labels");
     const input = view.root.findByProps({ "aria-label": "Find a filter" });
-    await act(async () => input.props.onChange({ target: { value: " later, later " } }));
+    await act(async () => input.props.onChange({ target: { value: "lat" } }));
+    // The label the second page's item carries is offered with its count.
     const add = view.root
       .findAllByType("button")
-      .find((node) => node.props["aria-pressed"] === false && textOf(node) === "Add “later”")!;
+      .find((node) => node.props["aria-pressed"] === false && textOf(node) === "later1")!;
     await act(async () => add.props.onClick());
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));

@@ -54,11 +54,13 @@ import { holdVersionCounts } from "./versionCounts";
 import { byTypeName } from "./WorkFilterMenu";
 import { type WorkVersionDraft, WorkVersionPicker } from "./WorkFixVersions";
 import { WorkPersonPicker, workPriorityChoices, workPriorityLabel } from "./WorkItemFields";
+import { WorkLabelPicker } from "./WorkLabelPicker";
 
 /** The Type choice that leaves the issue type to the source. */
 const DEFAULT_TYPE = "";
 // About six lines; a fixed height keeps the dialog and the fields below still while typing.
 const DESCRIPTION_HEIGHT = "calc(6lh + 2 * (var(--spacing) * 1.5 - 1px))";
+const NO_LABELS: ReadonlyMap<string, number> = new Map();
 
 /** A second way to finish the dialog that another feature offers beside Create. */
 export interface CreateWorkItemFinish {
@@ -97,7 +99,7 @@ export interface CreateWorkItemDefaults {
 interface CreateWorkItemDraft {
   readonly title: string;
   readonly typedBody: string | null;
-  readonly labels: string;
+  readonly labels: ReadonlyArray<string>;
   /** The chosen priority's value among `workPriorityChoices`. */
   readonly priority: string;
   readonly type: string;
@@ -134,6 +136,7 @@ export function CreateWorkItemDialog({
   projectId,
   source,
   defaults,
+  labelSuggestions = NO_LABELS,
   action: Action,
   onOpenChange,
   onCreated,
@@ -142,6 +145,8 @@ export function CreateWorkItemDialog({
   projectId: ProjectId;
   source: WorkSource | null;
   defaults?: CreateWorkItemDefaults | undefined;
+  /** The labels the source's loaded items carry, with how many carry each. */
+  labelSuggestions?: ReadonlyMap<string, number> | undefined;
   action?: CreateWorkItemAction | undefined;
   onOpenChange: (open: boolean) => void;
   onCreated: (item: WorkItemSummary) => void;
@@ -161,7 +166,7 @@ export function CreateWorkItemDialog({
     (source === null ? undefined : drafts.get(draftKey(environmentId, source))) ?? {
       title: "",
       typedBody: null,
-      labels: "",
+      labels: [],
       priority: "none",
       type: defaults?.type ?? DEFAULT_TYPE,
       fixVersions: defaults?.fixVersion === undefined ? [] : [defaults.fixVersion],
@@ -208,6 +213,8 @@ export function CreateWorkItemDialog({
   }
 
   const body = workNewItemBody(typedBody, source);
+  const removeLabel = (label: string) =>
+    setLabels((current) => current.filter((other) => other !== label));
   const canLabel = source?.capabilities.fields.includes("labels") ?? false;
   const canPrioritize = source?.capabilities.fields.includes("priority") ?? false;
   // A source that names people by free text, as Markdown does, keeps its own default.
@@ -368,7 +375,7 @@ export function CreateWorkItemDialog({
   const close = (keep: boolean) => {
     if (source !== null) {
       const key = draftKey(environmentId, source);
-      const typed = title !== "" || typedBody !== null || labels !== "" || estimate !== "";
+      const typed = title !== "" || typedBody !== null || labels.length > 0 || estimate !== "";
       if (keep && typed) {
         drafts.set(key, {
           title,
@@ -592,68 +599,80 @@ export function CreateWorkItemDialog({
                 />
               </div>
             ) : null}
-            {canLabel || canPrioritize ? (
-              <div className="flex flex-wrap gap-3">
-                {canLabel ? (
-                  <div className="min-w-48 flex-1 space-y-1.5">
-                    <Label htmlFor={`${fieldId}-labels`}>
-                      {gt({ context: "work item labels field" })`Labels`}
-                    </Label>
-                    <Input
-                      id={`${fieldId}-labels`}
-                      placeholder={gt`Comma-separated`}
-                      value={labels}
-                      onChange={(event) => setLabels(event.target.value)}
-                    />
-                  </div>
-                ) : null}
-                {canPrioritize ? (
-                  <div className="w-40 space-y-1.5">
-                    <Label id={`${fieldId}-priority`}>
-                      <T context="work item priority field">Priority</T>
-                    </Label>
-                    <Select
-                      items={priorityChoices.map((choice) => ({
-                        value: choice.value,
-                        label: workPriorityLabel(choice.priority, messages),
-                      }))}
-                      value={chosenPriority?.value ?? "none"}
-                      onValueChange={(value) => {
-                        if (typeof value === "string") setPriority(value);
-                      }}
-                    >
-                      <SelectTrigger aria-labelledby={`${fieldId}-priority`}>
-                        <SelectValue>
-                          <span className="flex min-w-0 items-center gap-2">
-                            <WorkPriorityMark
-                              priority={chosenPriority?.priority ?? "none"}
-                              scheme={priorityScheme}
-                            />
-                            <span className="truncate">
-                              {workPriorityLabel(
-                                chosenPriority?.priority ?? { level: null },
-                                messages,
-                              )}
-                            </span>
-                          </span>
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectPopup>
-                        {priorityChoices.map((choice) => (
-                          <SelectItem key={choice.value} value={choice.value}>
-                            <span className="flex min-w-0 items-center gap-2">
-                              <WorkPriorityMark
-                                priority={choice.priority}
-                                scheme={priorityScheme}
-                              />
-                              {workPriorityLabel(choice.priority, messages)}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectPopup>
-                    </Select>
-                  </div>
-                ) : null}
+            {canLabel ? (
+              <div
+                className="flex min-w-0 flex-wrap items-center gap-2"
+                role="group"
+                aria-label={gt({ context: "work item labels field" })`Labels`}
+              >
+                <span className="shrink-0 text-muted-foreground text-xs">
+                  {gt({ context: "work item labels field" })`Labels`}
+                </span>
+                {labels.map((label) => (
+                  <Badge
+                    key={label}
+                    variant="secondary"
+                    size="control"
+                    render={
+                      <button
+                        type="button"
+                        aria-label={gt`Remove ${{ label }}`}
+                        onClick={() => removeLabel(label)}
+                      />
+                    }
+                  >
+                    {label}
+                    <XIcon aria-hidden />
+                  </Badge>
+                ))}
+                <WorkLabelPicker
+                  carried={labelSuggestions}
+                  applied={labels}
+                  canCreate
+                  onAdd={(added) => setLabels((current) => [...new Set([...current, ...added])])}
+                  onRemove={removeLabel}
+                />
+              </div>
+            ) : null}
+            {canPrioritize ? (
+              <div className="w-40 space-y-1.5">
+                <Label id={`${fieldId}-priority`}>
+                  <T context="work item priority field">Priority</T>
+                </Label>
+                <Select
+                  items={priorityChoices.map((choice) => ({
+                    value: choice.value,
+                    label: workPriorityLabel(choice.priority, messages),
+                  }))}
+                  value={chosenPriority?.value ?? "none"}
+                  onValueChange={(value) => {
+                    if (typeof value === "string") setPriority(value);
+                  }}
+                >
+                  <SelectTrigger aria-labelledby={`${fieldId}-priority`}>
+                    <SelectValue>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <WorkPriorityMark
+                          priority={chosenPriority?.priority ?? "none"}
+                          scheme={priorityScheme}
+                        />
+                        <span className="truncate">
+                          {workPriorityLabel(chosenPriority?.priority ?? { level: null }, messages)}
+                        </span>
+                      </span>
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {priorityChoices.map((choice) => (
+                      <SelectItem key={choice.value} value={choice.value}>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <WorkPriorityMark priority={choice.priority} scheme={priorityScheme} />
+                          {workPriorityLabel(choice.priority, messages)}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
               </div>
             ) : null}
             {error ? <p className="text-destructive text-xs">{error}</p> : null}

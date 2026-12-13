@@ -112,6 +112,7 @@ import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "
 import { withStatusVersionCounts } from "./versionCounts";
 import { consumeEditEscape, useEditOpener } from "./editEscape";
 import { WorkItemFieldControls, workPriorityLabel, WorkRelationshipEditor } from "./WorkItemFields";
+import { WorkLabelPicker } from "./WorkLabelPicker";
 import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
 import { WorkPanelSection } from "./WorkPanelSection";
@@ -172,6 +173,8 @@ export type WorkThreadDeliveries = ComponentType<{
   readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
 }>;
 
+const NO_LABELS: ReadonlyMap<string, number> = new Map();
+
 /**
  * The inline detail of one Work item: everything an owner can do with it. `startAction` joins
  * the start dialog's actions; `threadSignal` wraps each linked thread's run state;
@@ -186,6 +189,7 @@ export function WorkItemDetail({
   threadSignal,
   threadDeliveries,
   assigneeSuggestions,
+  labelSuggestions = NO_LABELS,
   ownedLabels = [],
   onOpenItem,
   onClose,
@@ -199,6 +203,8 @@ export function WorkItemDetail({
   threadDeliveries?: WorkThreadDeliveries | undefined;
   /** People already assigned on the loaded list, for a source that cannot search people. */
   assigneeSuggestions?: ReadonlyArray<WorkPerson> | undefined;
+  /** The labels the source's loaded items carry, with how many carry each. */
+  labelSuggestions?: ReadonlyMap<string, number> | undefined;
   /** Labels another feature shows as its own state; not shown as chips, still added by hand. */
   ownedLabels?: ReadonlyArray<string> | undefined;
   /** Opens another item of the panel's source, such as a child; without it children are text. */
@@ -249,6 +255,7 @@ export function WorkItemDetail({
       threadSignal={threadSignal}
       threadDeliveries={threadDeliveries}
       assigneeSuggestions={assigneeSuggestions}
+      labelSuggestions={labelSuggestions}
       ownedLabels={ownedLabels}
       onOpenItem={onOpenItem}
       refreshing={query.isPending}
@@ -277,6 +284,7 @@ function LoadedWorkItem({
   threadSignal: ThreadSignal,
   threadDeliveries: ThreadDeliveries,
   assigneeSuggestions,
+  labelSuggestions,
   ownedLabels,
   onOpenItem,
   refreshing,
@@ -294,6 +302,7 @@ function LoadedWorkItem({
   threadSignal: WorkThreadSignal | undefined;
   threadDeliveries: WorkThreadDeliveries | undefined;
   assigneeSuggestions: ReadonlyArray<WorkPerson> | undefined;
+  labelSuggestions: ReadonlyMap<string, number>;
   ownedLabels: ReadonlyArray<string>;
   onOpenItem: ((ref: WorkItemRef) => void) | undefined;
   refreshing: boolean;
@@ -324,15 +333,12 @@ function LoadedWorkItem({
   // Each draft keeps the revision it was started from; refreshes below never touch it.
   const [titleDraft, setTitleDraft] = useState<WorkDraft | null>(null);
   const [bodyDraft, setBodyDraft] = useState<WorkDraft | null>(null);
-  const [labelDraft, setLabelDraft] = useState("");
-  const [labelOpen, setLabelOpen] = useState(false);
   const [relationshipsOpen, setRelationshipsOpen] = useState(false);
   const {
     attach: attachTitleOpener,
     returnFocus: returnToTitleOpener,
     returning: returningToTitleOpener,
   } = useEditOpener();
-  const { attach: attachLabelOpener, returnFocus: returnToLabelOpener } = useEditOpener();
   const { attach: attachBodyOpener, returnFocus: returnToBodyOpener } = useEditOpener();
   const [error, setError] = useState<string | null>(null);
   // An Undo answered with transitions finishes on the one picked, result and all.
@@ -1076,42 +1082,13 @@ function LoadedWorkItem({
             ),
           )}
           {can("labels") ? (
-            labelOpen ? (
-              <Input
-                className="w-40"
-                aria-label={gt`Add label`}
-                placeholder={gt`Add label`}
-                value={labelDraft}
-                size="sm"
-                autoFocus
-                onChange={(event) => setLabelDraft(event.target.value)}
-                onBlur={() => {
-                  if (labelDraft.trim().length === 0) setLabelOpen(false);
-                }}
-                onKeyDown={(event) => {
-                  if (consumeEditEscape(event)) {
-                    returnToLabelOpener();
-                    setLabelDraft("");
-                    setLabelOpen(false);
-                    return;
-                  }
-                  if (event.key !== "Enter" || labelDraft.trim().length === 0) return;
-                  void changeLabels({ add: [labelDraft.trim()], remove: [] }).then((result) => {
-                    if (result._tag === "success") setLabelDraft("");
-                  });
-                }}
-              />
-            ) : (
-              <Button
-                ref={attachLabelOpener}
-                size="sm"
-                variant="ghost"
-                onClick={() => setLabelOpen(true)}
-              >
-                <PlusIcon />
-                {gt`Add label`}
-              </Button>
-            )
+            <WorkLabelPicker
+              carried={labelSuggestions}
+              applied={item.labels}
+              canCreate
+              onAdd={(labels) => void changeLabels({ add: labels, remove: [] })}
+              onRemove={(label) => void removeLabel(label)}
+            />
           ) : null}
         </div>
 

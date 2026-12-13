@@ -1,6 +1,5 @@
 import {
   normalizeWorkLabels,
-  parseWorkLabelFilter,
   type WorkStatusMark as WorkStatusMarkKind,
   workVersionFilterChoices,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -16,6 +15,7 @@ import { Input } from "../../components/ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
+import { workLabelChoices } from "./labelChoices";
 import { WorkStatusMark } from "./shared";
 import { workEnvironment } from "./state";
 
@@ -54,6 +54,8 @@ export interface WorkFilterOffers {
   readonly counts: WorkFilterCounts | null;
   /** The statuses the listed items carry; null while the list reads. */
   readonly listedStatuses: ReadonlyArray<string> | null;
+  /** The labels the listed items carry; null while the list reads. */
+  readonly listedLabels: ReadonlyArray<string> | null;
   /** The mark of each listed status, by name. */
   readonly statusMarks?: ReadonlyMap<string, WorkStatusMarkKind> | undefined;
   /** Whether a shown source filters by status. */
@@ -68,6 +70,7 @@ export interface WorkFilterOffers {
 export interface WorkFilterCounts {
   readonly types: ReadonlyMap<string, number>;
   readonly statuses: ReadonlyMap<string, number>;
+  readonly labels: ReadonlyMap<string, number>;
 }
 
 type WorkFilterField = "assignee" | "type" | "status" | "version" | "labels";
@@ -178,8 +181,8 @@ export function WorkFilterMenu({
   onViewChange: (next: WorkFilterMenuView) => void;
 }) {
   const gt = useGT();
-  // Types and statuses once offered stay offered, so a reload or a narrower result that drops
-  // them moves nothing in the menu.
+  // Types, statuses and labels once offered stay offered, so a reload or a narrower result that
+  // drops them moves nothing in the menu.
   const [seenTypes, setSeenTypes] = useState<ReadonlyArray<string>>([]);
   const newTypes = (offers.types ?? []).filter((type) => !seenTypes.includes(type));
   if (newTypes.length > 0) setSeenTypes([...seenTypes, ...newTypes]);
@@ -188,6 +191,9 @@ export function WorkFilterMenu({
     (status) => !seenStatuses.includes(status),
   );
   if (newStatuses.length > 0) setSeenStatuses([...seenStatuses, ...newStatuses]);
+  const [seenLabels, setSeenLabels] = useState<ReadonlyArray<string>>([]);
+  const newLabels = (offers.listedLabels ?? []).filter((label) => !seenLabels.includes(label));
+  if (newLabels.length > 0) setSeenLabels([...seenLabels, ...newLabels]);
   const field = view?.field ?? null;
   // The text belongs to the level it was typed at, so moving between levels starts empty.
   const [typed, setTyped] = useState<{ field: WorkFilterField | null; text: string }>({
@@ -257,7 +263,7 @@ export function WorkFilterMenu({
           : field === "version"
             ? gt`Find a version…`
             : field === "labels"
-              ? gt`Add a label…`
+              ? gt`Find a label…`
               : gt`Find a filter…`;
   const assignee = filters.assignee;
   const setAssignee = (next: WorkAssigneeFilter) =>
@@ -380,13 +386,17 @@ export function WorkFilterMenu({
           ) : null}
           {shows("labels") ? (
             <LabelOptions
-              labels={filters.labels}
+              names={[...seenLabels, ...newLabels]}
               query={query}
               heading={grouped}
-              onApply={(labels) => {
-                if (field === "labels") changeQuery("");
-                onChange({ ...filters, labels });
-              }}
+              counts={offers.counts?.labels ?? null}
+              selected={filters.labels}
+              onToggle={(label) =>
+                onChange({
+                  ...filters,
+                  labels: normalizeWorkLabels(toggled(filters.labels, label)),
+                })
+              }
             />
           ) : null}
           {/* Rows load inside each section, so their absence is read from the rendered rows. */}
@@ -794,47 +804,49 @@ function VersionOptions({
 }
 
 /**
- * Labels are typed in, not found: inside the field the text is offered as a row that adds it, and
- * each applied label is a row that removes it.
+ * The labels the listed items carry, applied ones first, as the label picker lists them. Only a
+ * carried label is offered, so a typo cannot filter the list to nothing.
  */
 function LabelOptions({
-  labels,
+  names,
   query,
   heading,
-  onApply,
+  counts,
+  selected,
+  onToggle,
 }: {
-  labels: ReadonlyArray<string>;
+  names: ReadonlyArray<string>;
   query: string;
   heading: boolean;
-  onApply: (labels: ReadonlyArray<string>) => void;
+  counts: ReadonlyMap<string, number> | null;
+  selected: ReadonlyArray<string>;
+  onToggle: (label: string) => void;
 }) {
   const gt = useGT();
-  const added = heading ? [] : parseWorkLabelFilter(query);
-  const applied = labels.filter((label) => matches(query, label) || added.includes(label));
-  if (heading && applied.length === 0) return null;
-  const text = added.join(", ");
+  const offered = workLabelChoices({
+    carried: names,
+    counts,
+    applied: selected,
+    query,
+    create: false,
+  }).flatMap((choice) => (choice.kind === "label" ? [choice] : []));
+  if (heading && offered.length === 0) return null;
   return (
     <FilterSection title={gt`Labels`} heading={heading}>
-      {added.every((label) => labels.includes(label)) ? null : (
+      {offered.map((choice) => (
         <FilterOption
-          label={gt`Add “${{ label: text }}”`}
-          selected={false}
-          onSelect={() => onApply(normalizeWorkLabels([...labels, ...added]))}
-        />
-      )}
-      {applied.map((label) => (
-        <FilterOption
-          key={label}
-          label={label}
-          selected
-          onSelect={() => onApply(labels.filter((other) => other !== label))}
+          key={choice.label}
+          label={choice.label}
+          count={choice.count}
+          selected={choice.applied}
+          onSelect={() => onToggle(choice.label)}
         />
       ))}
-      {heading || added.length > 0 || labels.length > 0 ? null : (
+      {offered.length === 0 && query.trim() === "" ? (
         <p className="px-2 py-1.5 text-muted-foreground text-xs">
-          <T>Type a label and press Enter to filter by it.</T>
+          <T>No listed item has a label.</T>
         </p>
-      )}
+      ) : null}
     </FilterSection>
   );
 }

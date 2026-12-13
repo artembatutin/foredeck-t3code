@@ -114,6 +114,7 @@ const offers = (overrides: Partial<WorkFilterOffers>): WorkFilterOffers => ({
   typeSources: null,
   counts: null,
   listedStatuses: null,
+  listedLabels: null,
   statuses: false,
   versions: null,
   ...overrides,
@@ -230,6 +231,7 @@ it("opens the menu on Status from its chip, with the applied statuses first", as
             ["Backlog", 1],
             ["In Progress", 3],
           ]),
+          labels: new Map(),
         },
       }}
     />,
@@ -358,27 +360,72 @@ it("opens a field from the keyboard at the first level", async () => {
   expect(valueRows()).toEqual(["Bug", "Story"]);
 });
 
-it("adds a typed label inside Labels on Enter and lists it to remove", async () => {
+// A Markdown source filters by nothing but labels, which its items carry.
+const markdownOffers = offers({
+  me: false,
+  assignee: false,
+  types: null,
+  listedLabels: ["store", "loop-check", "android", "error-states"],
+  counts: {
+    types: new Map(),
+    statuses: new Map(),
+    labels: new Map([
+      ["store", 1],
+      ["loop-check", 4],
+      ["android", 2],
+      ["error-states", 1],
+    ]),
+  },
+});
+
+it("lists a Markdown source's carried labels with their counts under its one find field", async () => {
   const onChange = vi.fn();
   await using _screen = await render(
-    <Harness initial={noFilters} offers={jiraOffers} onChange={onChange} />,
+    <Harness initial={noFilters} offers={markdownOffers} onChange={onChange} />,
   );
   await openField("labels");
-  await userEvent.fill(findField(), "auth");
+  await expect.element(page.getByRole("button", { name: "android2" })).toBeVisible();
+  expect(page.getByRole("textbox").elements()).toHaveLength(1);
+  await expect.element(findField()).toHaveAttribute("placeholder", "Find a label…");
+  expect(valueRows()).toEqual(["android2", "error-states1", "loop-check4", "store1"]);
+
+  await userEvent.fill(findField(), "loop");
+  expect(valueRows()).toEqual(["loop-check4"]);
   await userEvent.keyboard("{Enter}");
-  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, labels: ["auth"] });
-  await expect.element(findField()).toHaveValue("");
-  await expect
-    .element(page.getByRole("button", { name: "auth" }))
-    .toHaveAttribute("aria-pressed", "true");
-  await userEvent.click(page.getByRole("button", { name: "auth" }));
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, labels: ["loop-check"] });
+  // The applied label leads, and picking it again removes it.
+  await userEvent.fill(findField(), "");
+  expect(valueRows()[0]).toBe("loop-check4");
+  await userEvent.click(page.getByRole("button", { name: "loop-check4" }));
   expect(onChange).toHaveBeenLastCalledWith(noFilters);
+});
+
+it("offers no row adding a typed label no item carries", async () => {
+  const onChange = vi.fn();
+  await using _screen = await render(
+    <Harness initial={noFilters} offers={markdownOffers} onChange={onChange} />,
+  );
+  await openField("labels");
+  await userEvent.fill(findField(), "andriod");
+  await expect.element(page.getByText("Nothing matches “andriod”")).toBeVisible();
+  expect(valueRows()).toEqual([]);
+  await userEvent.keyboard("{Enter}");
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it("finds a carried label at the first level under Labels", async () => {
+  await using _screen = await render(<Harness initial={noFilters} offers={markdownOffers} />);
+  await openMenu();
+  await userEvent.fill(findField(), "store");
+  await expect
+    .element(page.getByRole("region", { name: "Labels" }).getByRole("button", { name: "store1" }))
+    .toBeVisible();
 });
 
 it("keeps the Type field and the scroll position while the list reloads", async () => {
   using _styles = appStyles();
   const loaded = offers({
-    counts: { types: new Map([["Type 29", 2]]), statuses: new Map() },
+    counts: { types: new Map([["Type 29", 2]]), statuses: new Map(), labels: new Map() },
   });
   await using screen = await render(<Harness initial={filters} offers={loaded} />);
   await openField("type");
