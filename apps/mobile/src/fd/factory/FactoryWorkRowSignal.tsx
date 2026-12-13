@@ -1,11 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import { factoryWorkRowSignal } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { factoryWorkListGroupHint, factoryWorkRowSignal } from "@t3tools/client-runtime/fd/factory";
+import type { WorkListGroupHint } from "@t3tools/client-runtime/fd/work-management";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import type { ReactNode } from "react";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { factoryFleetRowsAtom } from "./state";
+import { useEnvironmentQuery } from "../../state/query";
+import { factoryEnvironment, factoryFleetAtom, factoryFleetRowsAtom } from "./state";
 
 /**
  * What a Work list row says of its item's delivery when that waits on the owner, in the Factory
@@ -30,5 +33,46 @@ export function FactoryWorkRowSignal({
   );
 }
 
+/**
+ * Whose move each listed Work item is by Factory, handed to `children` as one lookup for the
+ * list's group headers, as web's list reads it. Reads the project's settings only while an item
+ * carries the autopilot label.
+ */
+function FactoryWorkGroupHints({
+  environmentId,
+  projectId,
+  items,
+  children,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly items: ReadonlyArray<Pick<WorkItemSummary, "status" | "labels">>;
+  readonly children: (
+    hintOf: (
+      item: Pick<WorkItemSummary, "ref" | "status" | "labels" | "held">,
+    ) => WorkListGroupHint | null,
+  ) => ReactNode;
+}) {
+  const fleet = useAtomValue(factoryFleetAtom);
+  const rows = useAtomValue(factoryFleetRowsAtom);
+  const fleetRead =
+    (fleet.environments.find((entry) => entry.environmentId === environmentId)?.deliveries ??
+      null) !== null;
+  const queueable =
+    fleetRead &&
+    items.some((item) => item.status === "todo" && item.labels.includes(FACTORY_AUTOPILOT_LABEL));
+  const settings = useEnvironmentQuery(
+    queueable ? factoryEnvironment.settings({ environmentId, input: { projectId } }) : null,
+  );
+  return children((item) =>
+    factoryWorkListGroupHint(rows, {
+      environmentId,
+      ref: item.ref,
+      ...(fleetRead ? { queue: { item, settings: settings.data } } : {}),
+    }),
+  );
+}
+
+FactoryWorkRowSignal.GroupHints = FactoryWorkGroupHints;
 // The row's Factory status says what the queue label would.
 FactoryWorkRowSignal.ownedLabels = [FACTORY_AUTOPILOT_LABEL] as ReadonlyArray<string>;

@@ -34,21 +34,28 @@ const world = vi.hoisted(() => ({
     updatedAt: null;
     priority: null;
     assignee: { id: string; label: string };
+    held?: { outcome: string; ended: string };
   }>,
 }));
 const { Button } = vi.hoisted(() => ({
   Button: ({
     children,
     accessibilityLabel,
+    accessibilityState,
     label,
     onPress,
   }: {
     children?: ReactNode;
     accessibilityLabel?: string;
+    accessibilityState?: { expanded?: boolean };
     label?: string;
     onPress?: () => void;
   }) => (
-    <button aria-label={accessibilityLabel ?? label} onClick={onPress}>
+    <button
+      aria-label={accessibilityLabel ?? label}
+      aria-expanded={accessibilityState?.expanded}
+      onClick={onPress}
+    >
       {children}
     </button>
   ),
@@ -173,8 +180,12 @@ vi.mock("./preferences", () => ({
 vi.mock("./shared", () => ({
   WorkRepairNotice: () => null,
   workCommandError: (result: { cause: string }) => result.cause,
-  STATUS_LABELS: { todo: "To do" },
-  STATUS_SYMBOLS: { todo: { icon: "circle", tint: "" } },
+  STATUS_LABELS: { todo: "To do", in_progress: "In progress", done: "Done" },
+  STATUS_SYMBOLS: {
+    todo: { icon: "circle", tint: "" },
+    in_progress: { icon: "circle", tint: "" },
+    done: { icon: "circle", tint: "" },
+  },
 }));
 vi.mock("./state", () => ({
   useWorkSupport: () =>
@@ -264,12 +275,15 @@ beforeEach(() => {
         items: world.items.filter(
           (item) =>
             item.ref.sourceId === source.sourceId &&
+            (input.statuses === undefined ||
+              input.statuses.some((status) => status === item.status)) &&
             (input.labels ?? []).every((label) => item.labels.includes(label)) &&
             (input.assignee !== "me" || item.assignee.id === "me"),
         ),
         waiting: false,
         nextCursor: null,
         failed: false,
+        updatedAt: 1,
       },
     })),
   );
@@ -403,5 +417,57 @@ describe("mobile Work without sources", () => {
     expect(emptyText()).toContain("No Work sources");
     expect(container.querySelector('button[aria-label="Use .foredeck/work"]')).toBeNull();
     expect(container.querySelector('button[aria-label="Open project settings"]')).not.toBeNull();
+  });
+});
+
+describe("the mobile Work list's groups", () => {
+  const headers = () =>
+    [...container.querySelectorAll("button[aria-expanded]")].map((button) =>
+      button.getAttribute("aria-label"),
+    );
+
+  beforeEach(() => {
+    world.preferences = { view: "all", assignedToMe: false };
+    world.items = [
+      row("todo-item", "remote", ["auth"]),
+      { ...row("working-item", "remote", ["auth"]), status: "in_progress" },
+      {
+        ...row("held-item", "remote", ["auth"]),
+        status: "in_progress",
+        held: { outcome: "finished", ended: "delivery" },
+      },
+      { ...row("done-item", "remote", []), status: "done" },
+    ];
+  });
+
+  it("shows All under web's headers with their counts, Done folded until tapped", () => {
+    render();
+    expect(headers()).toEqual(["Needs you, 1", "In progress, 1", "Not started, 1", "Done"]);
+    expect(texts()).toContain("held-item");
+    expect(texts()).not.toContain("done-item");
+    press("Done");
+    expect(world.pagedList.mock.lastCall?.[0].statuses).toEqual(["done", "cancelled"]);
+    expect(headers()).toEqual(["Needs you, 1", "In progress, 1", "Not started, 1", "Done, 1"]);
+    expect(texts()).toContain("done-item");
+  });
+
+  it("lists a searched or filtered view flat", () => {
+    render();
+    change("Filter by labels", "\u0000other");
+    change("Label to filter by", "auth");
+    press("Apply label");
+    expect(texts()).toContain("held-item");
+    expect(texts()).toContain("todo-item");
+    expect(headers()).toEqual([]);
+    press("Clear filters");
+    expect(headers()).not.toEqual([]);
+  });
+
+  it("calls a merged delivery Merged on its row", () => {
+    render();
+    const held = container.querySelector('button[aria-label^="held-item"]');
+    expect(held?.textContent).toContain("Merged");
+    expect(held?.getAttribute("aria-label")).toContain("Merged");
+    expect(held?.textContent).not.toContain("Finished, review");
   });
 });
