@@ -633,6 +633,18 @@ compaction; inherited native effort is read before overriding it rather than gue
 defaults ([`FactoryThreadEffects.ts`](../../apps/server/src/fd/factory/FactoryThreadEffects.ts),
 [`ProjectionMaintenance.ts`](../../apps/server/src/orchestration-v2/ProjectionMaintenance.ts)).
 
+## An already-done item ends without a pull request
+
+A single item's author may find the work already on its base and report that with
+`factory_submit_done` instead of committing. The report stands only for an untouched branch: the
+tool refuses a changed one, settle drops `no_new_commit` and treats a commit beside the report as
+unrepairable, since Factory cannot tell which of the two stands. The review's verified criteria
+then cite existing files, not changed ones. A passing review issues the merge's `close_out` with
+the item set done; no record or PR stage runs, as there is nothing to publish. A refused report is
+an ordinary fix-review round that drops it; a second refusal blocks `done_refused` before
+`repair` would, since an unchanged branch repeats the first refusal's fingerprint and would read as
+a repeated failure. A child never reports: its work is its parent's approved plan.
+
 ## Record checks the worktree again
 
 Record is the gate the server passes on its own. It reads the worktree again instead of trusting

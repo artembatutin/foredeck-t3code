@@ -107,12 +107,21 @@ export const itemSections = (item: FactoryAuthorItem, heading: string): Array<st
   return sections;
 };
 
+/**
+ * How an author ends a delivery whose item is already done. Outside the rules, which a project may
+ * replace: the tool is Factory's, not the project's.
+ */
+export const ALREADY_DONE =
+  "If the item is already done on the base branch, with nothing for you to change, commit nothing: call the `factory_submit_done` tool once with the commits and files that do the work, the test files that show it and a sentence on where it is, then end your turn. Factory verifies the untouched branch and a reviewer checks your report against the item's Behavior wanted; when both pass, the delivery ends done without a pull request. A refused report comes back to you as a review round, where you do the work or report again; a second refusal blocks the delivery.";
+
 export const renderAuthorPrompt = (input: {
   readonly item: FactoryAuthorItem;
   readonly branch: string;
   /** The delivery's verify command as one line; null when the project has none. */
   readonly verifyCommand: string | null;
   readonly rulesOverride?: string | undefined;
+  /** Whether the author may report the item already done: a single item's, never a child's. */
+  readonly offerAlreadyDone?: boolean;
 }): string => {
   const { item, verifyCommand } = input;
   const sections = itemSections(
@@ -122,6 +131,7 @@ export const renderAuthorPrompt = (input: {
   sections.push(
     `Your task: implement this Work item on branch \`${input.branch}\` in this worktree.`,
     "Optional: if you have the `factory_ask` tool, you may ask this delivery's planner or reviewers what a task, criterion or finding means. Do not ask what you can read yourself.",
+    ...(input.offerAlreadyDone === true ? [ALREADY_DONE] : []),
   );
   const rules = [
     ...RULES.map((rule) =>

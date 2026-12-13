@@ -33,6 +33,7 @@ export type FactorySettleRule =
   | "dirty_worktree"
   | "baseline_not_ancestor"
   | "no_new_commit"
+  | "commit_after_done_report"
   | FactoryCommitRule;
 
 export interface FactorySettleProblem<Rule extends FactorySettleRule = FactorySettleRule> {
@@ -99,10 +100,15 @@ const commitProblems = (commit: FactoryBranchCommit) => {
   return problems;
 };
 
-/** Evaluates every settle rule against the facts and reports all problems together. */
+/**
+ * Evaluates every settle rule against the facts and reports all problems together. With
+ * `alreadyDone`, the author reported the item done with nothing to change, so the branch settles
+ * untouched, and a commit contradicts the report: Factory cannot tell which one stands.
+ */
 export const evaluateSettle = (
   facts: FactoryBranchFacts,
   expectedBranch: string,
+  alreadyDone = false,
 ): FactorySettleEvaluation => {
   const problems: FactorySettleProblem[] = [];
   if (facts.branch !== expectedBranch) {
@@ -126,7 +132,13 @@ export const evaluateSettle = (
       description: "The task baseline is no longer an ancestor of HEAD.",
     });
   }
-  if (facts.commits.length === 0) {
+  if (alreadyDone && facts.commits.length > 0) {
+    problems.push({
+      rule: "commit_after_done_report",
+      description:
+        "The author reported the item already done but added commits since the baseline.",
+    });
+  } else if (!alreadyDone && facts.commits.length === 0) {
     problems.push({
       rule: "no_new_commit",
       description: "No commit was added since the baseline.",
@@ -136,7 +148,9 @@ export const evaluateSettle = (
 
   if (problems.length === 0) return { status: "settled" };
   return {
-    status: problems.some((problem) => problem.rule === "ai_identity")
+    status: problems.some(
+      (problem) => problem.rule === "ai_identity" || problem.rule === "commit_after_done_report",
+    )
       ? "unrepairable"
       : "repairable",
     problems,

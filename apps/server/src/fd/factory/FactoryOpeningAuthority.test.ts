@@ -328,6 +328,7 @@ describe("a managed root's new-worktree launches", () => {
               item: yield* readItem(world.itemRef),
               branch: state.branch,
               verifyCommand: commandLine({ command: verifyCommands.passes }),
+              offerAlreadyDone: true,
             });
             const thread = yield* threadProjection(threadId).pipe(Effect.orDie);
             assert.deepStrictEqual(

@@ -54,6 +54,9 @@ import { stageHandler } from "./stages/registry.ts";
  */
 const SUBMISSION_RETRIES = 1;
 
+/** Reviews that may refuse an author's report that the item is already done before it blocks. */
+const DONE_REFUSALS = 1;
+
 /** A step that issues no effect; `issue` makes the steps that do. */
 const step = (delivery: FactoryDeliveryState): FactoryAdvance => ({ delivery, effects: [] });
 
@@ -186,7 +189,9 @@ const repair = (
     );
   }
   const round = spent + 1;
-  return enter(recorded, "repair", (current) =>
+  // The repair turn is a new answer: a report that the item was already done no longer stands.
+  const { doneClaim: _, ...repairing } = recorded;
+  return enter(repairing, "repair", (current) =>
     issue(
       {
         ...current,
@@ -242,6 +247,7 @@ const resumed = (delivery: FactoryDeliveryState): FactoryDeliveryState => ({
     ? { fixCommitTurns: 0, rounds: { fix: 0, review: 0 } }
     : {}),
   fingerprints: [],
+  ...(delivery.doneRefusals === undefined ? {} : { doneRefusals: 0 }),
   // The owner's resume is the decision to watch the pull request again (see `pr.opened`).
   ...(delivery.followThrough === undefined
     ? {}
@@ -673,9 +679,19 @@ const concludePlan = (delivery: FactoryDeliveryState, plan: FactoryAcceptedPlan)
 const concludeReview = (delivery: FactoryDeliveryState, review: FactoryAcceptedReview) => {
   if (!review.summary.blocking) {
     const nextPass = (delivery.reviewPass ?? 0) + 1;
-    return delivery.stage === standardStages.review.name && nextPass < reviewPasses(delivery).length
-      ? enter(delivery, "review", (current) => beginPass(current, nextPass))
-      : enter(delivery, "record", (current) => begin(current, standardStages.record));
+    if (delivery.stage === standardStages.review.name && nextPass < reviewPasses(delivery).length) {
+      return enter(delivery, "review", (current) => beginPass(current, nextPass));
+    }
+    // The item was already done: nothing to publish, so the delivery closes out as a merge would,
+    // with its item set done.
+    return delivery.doneClaim === undefined
+      ? enter(delivery, "record", (current) => begin(current, standardStages.record))
+      : enter(delivery, "record", (current) =>
+          issue(
+            { ...current, stage: standardStages.record.name, closeItemOnMerge: true },
+            { type: "close_out" },
+          ),
+        );
   }
   // The fingerprint names only the tree, and passes judge one tree: a repeat is one reviewer's.
   const by = review.summary.reviewer?.id;
@@ -683,13 +699,23 @@ const concludeReview = (delivery: FactoryDeliveryState, review: FactoryAcceptedR
     review.fingerprint === undefined || by === undefined
       ? review.fingerprint
       : `${review.fingerprint}:${by}`;
-  return delivery.stage === standardStages.integrate.name
-    ? blocked(delivery, { reason: "review_changes_required", summary: review.summary })
-    : repair(delivery, {
-        stage: "review",
-        fingerprint,
-        exhausted: { reason: "review_changes_required", summary: review.summary },
-      });
+  if (delivery.stage === standardStages.integrate.name) {
+    return blocked(delivery, { reason: "review_changes_required", summary: review.summary });
+  }
+  // A refused report goes back to the author as a round, once; the same report on the same
+  // tree would only be refused again.
+  const doneRefusals = (delivery.doneRefusals ?? 0) + 1;
+  if (delivery.doneClaim !== undefined && doneRefusals > DONE_REFUSALS) {
+    return blocked(
+      { ...delivery, doneRefusals },
+      { reason: "done_refused", summary: review.summary },
+    );
+  }
+  return repair(delivery.doneClaim === undefined ? delivery : { ...delivery, doneRefusals }, {
+    stage: "review",
+    fingerprint,
+    exhausted: { reason: "review_changes_required", summary: review.summary },
+  });
 };
 
 /** Whether the delivery is in a review round: a task's review, or a parent's integrate review. */
@@ -1463,6 +1489,22 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
           issue(counted, { type: "send_plan_retry_turn", threadId: read.threadId, problems }),
       });
     }
+
+    case "done.reported":
+      // Only a single item's author run, before any pull request: a child's work is its parent's
+      // plan, and an open pull request already carries work.
+      return delivery.kind !== "single" ||
+        delivery.pullRequest !== null ||
+        (delivery.stage !== "author" && delivery.stage !== "repair") ||
+        delivery.threads.author !== event.threadId ||
+        awaiting?.type !== "run" ||
+        awaiting.threadId !== event.threadId ||
+        awaiting.runId !== event.runId
+        ? unchanged(delivery)
+        : step({
+            ...delivery,
+            doneClaim: { threadId: event.threadId, runId: event.runId, report: event.report },
+          });
 
     case "review.submitted": {
       // Only the round's reviewer run, while it runs, and only until one review is accepted.

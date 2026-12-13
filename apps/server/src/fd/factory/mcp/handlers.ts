@@ -655,6 +655,29 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
       };
     }),
   ),
+  // The author's own report, taken only from the registered author's live run.
+  factory_submit_done: McpToolAccess.actsAsCaller(({ summary, commits, files, tests }) =>
+    Effect.gen(function* () {
+      const { thread } = yield* requireThreadScope((yield* loadCaller()).scope, "This tool");
+      const service = yield* FactoryService.FactoryService;
+      const accepted = yield* service
+        .submitDone({ threadId: thread.threadId, report: { summary, commits, files, tests } })
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "FactoryDoneRefusedError"
+              ? new FactoryMcpFailure({ code: error.reason, message: error.message })
+              : new FactoryMcpFailure({
+                  code: "unavailable",
+                  message: "Factory could not take the report; nothing was recorded.",
+                }),
+          ),
+        );
+      return {
+        deliveryId: accepted.deliveryId,
+        next: "End your turn. Factory verifies the branch and a reviewer checks your report.",
+      };
+    }),
+  ),
   // Acts as the calling thread while its run is live, under the submit tools' rule: a reviewer or
   // planner asks from plan mode, and the question it sends runs read-only.
   factory_ask: McpToolAccess.actsAsCaller(({ to, question }) =>

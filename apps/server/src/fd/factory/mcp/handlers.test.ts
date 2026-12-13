@@ -287,6 +287,7 @@ describe("factory MCP tools", () => {
       [
         "factory_submit_review",
         "factory_submit_plan",
+        "factory_submit_done",
         "factory_ask",
         "factory_status",
         "factory_guide",

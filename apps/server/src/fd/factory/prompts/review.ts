@@ -1,5 +1,7 @@
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
+import type { FactoryDoneReport } from "../pipeline/state.ts";
+
 import { type FactoryAuthorItem, factoryThreadTitle, itemSections } from "./author.ts";
 
 /**
@@ -9,7 +11,8 @@ import { type FactoryAuthorItem, factoryThreadTitle, itemSections } from "./auth
 
 /**
  * What a first-round reviewer reads: the item and the verified commit. Nothing from the author
- * thread, so the review never starts from the author's account of its own work.
+ * thread, so the review never starts from the author's account of its own work, except a report
+ * that the item is already done, which is all there is to judge and is put as a claim to check.
  */
 export interface FactoryReviewPromptInput {
   readonly item: FactoryAuthorItem;
@@ -25,6 +28,8 @@ export interface FactoryReviewPromptInput {
    * flags. Absent on a first review, which runs before the pull request exists.
    */
   readonly pullRequestEvidence?: string | undefined;
+  /** The author's report that the item is already done, with no commit of its own. */
+  readonly doneReport?: FactoryDoneReport | undefined;
 }
 
 /** `Review: <title> · <key>`, or `<reviewer> review: <title> · <key>`, cut to the title limit. */
@@ -131,6 +136,24 @@ export const reviewInstructionSections = (
   `${SUBMIT}\n\n${EXAMPLE}`,
 ];
 
+const list = (values: ReadonlyArray<string>) =>
+  values.length === 0 ? "none named" : values.map((value) => `\`${value}\``).join(", ");
+
+/**
+ * The task of a review of an already-done report: the branch is untouched, so the reviewer checks
+ * the item's behavior in the code as it already is.
+ */
+const doneReportSection = (branch: string, report: FactoryDoneReport) =>
+  [
+    `Your task: the author changed nothing and reports that this item is already done on the base branch. Branch \`${branch}\` in this worktree is the base, untouched. Check the report against the item's description, its Behavior wanted above all: pass only when the code here already does what the item asks and tests here show it; otherwise require changes, naming what is missing.`,
+    "The author's report, a claim to check:",
+    `- Where the work is: ${report.summary.trim()}`,
+    `- Commits: ${list(report.commits)}`,
+    `- Files: ${list(report.files)}`,
+    `- Tests: ${list(report.tests)}`,
+    "Cite existing files of this worktree as each criterion's `paths`; nothing on this branch changed, so none has to be a changed file.",
+  ].join("\n");
+
 export const renderReviewPrompt = (
   input: FactoryReviewPromptInput,
   rulesOverride?: string,
@@ -139,7 +162,9 @@ export const renderReviewPrompt = (
   const range = `${input.baseline}..${receipt.headSha}`;
   const sections = itemSections(item, `Factory review of Work item ${item.key}: ${item.title}`);
   sections.push(
-    `Your task: review the work for this item on branch \`${input.branch}\` in this worktree, the commits in \`${range}\` (for example \`git log ${range}\` and \`git diff ${range}\`).`,
+    input.doneReport === undefined
+      ? `Your task: review the work for this item on branch \`${input.branch}\` in this worktree, the commits in \`${range}\` (for example \`git log ${range}\` and \`git diff ${range}\`).`
+      : doneReportSection(input.branch, input.doneReport),
     verifiedCommitSection(receipt),
     ...pullRequestEvidenceSections(input.pullRequestEvidence),
     ...(input.reviewer === undefined

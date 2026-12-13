@@ -281,6 +281,10 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
         ? `${review} of the whole branch requires changes ${counts}.`
         : `${review} requires changes with no review round left ${counts}.`;
     }
+    case "done_refused": {
+      const { high, medium, low } = block.summary.findings;
+      return `${theReview(block.summary)} refused the author's report that the item is already done, for the second time (${high} high, ${medium} medium, ${low} low).`;
+    }
     case "code_changed":
       return block.changes.length === 0
         ? "The code changed during review."
