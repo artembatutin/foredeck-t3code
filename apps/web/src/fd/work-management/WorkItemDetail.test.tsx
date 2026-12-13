@@ -1421,7 +1421,7 @@ describe("the status menu", () => {
           `${textOf(row).replace("Not reachable from here", "")}: ${statusMarks(row).join(", ")}`,
       );
 
-  it("marks every row and the status button with the kind of the tracker's own status", async () => {
+  it("marks every row and the status button by the tracker status's name and place", async () => {
     const view = await renderDetail(jiraItem);
     expect(
       markedRows(
@@ -1432,9 +1432,9 @@ describe("the status menu", () => {
     ).toEqual([
       "To Do: todo",
       "To Do: todo",
-      "Backlog: todo",
-      "In Review: in_progress",
-      "Refinement: in_progress",
+      "Backlog: draft",
+      "In Review: review",
+      "Refinement: progress-half",
       "Done: done",
     ]);
     await act(async () => view.unmount());
@@ -1460,17 +1460,17 @@ describe("the status menu", () => {
     expect(marked).toEqual({
       columns: [
         "To Do1: todo",
-        "Backlog0: todo",
-        "Refinement0: in_progress",
-        "In Review0: in_progress",
+        "Backlog0: draft",
+        "Refinement0: progress-half",
+        "In Review0: review",
         "Done0: done",
       ],
       priority: ["high"],
       rows: [
         "To Do: todo",
-        "Backlog: todo",
-        "In Review: in_progress",
-        "Refinement: in_progress",
+        "Backlog: draft",
+        "In Review: review",
+        "Refinement: progress-half",
         "Done: done",
       ],
     });

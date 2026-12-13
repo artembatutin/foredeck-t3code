@@ -1,6 +1,7 @@
 import {
   normalizeWorkLabels,
   parseWorkLabelFilter,
+  type WorkStatusMark as WorkStatusMarkKind,
   workVersionFilterChoices,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -15,6 +16,7 @@ import { Input } from "../../components/ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
+import { WorkStatusMark } from "./shared";
 import { workEnvironment } from "./state";
 
 /** Whose items a list shows: the signed-in account's, one person's or nobody's. */
@@ -52,6 +54,8 @@ export interface WorkFilterOffers {
   readonly counts: WorkFilterCounts | null;
   /** The statuses the listed items carry; null while the list reads. */
   readonly listedStatuses: ReadonlyArray<string> | null;
+  /** The mark of each listed status, by name. */
+  readonly statusMarks?: ReadonlyMap<string, WorkStatusMarkKind> | undefined;
   /** Whether a shown source filters by status. */
   readonly statuses: boolean;
   /** The sources whose versions to offer; null where no shown source has versions. */
@@ -353,6 +357,7 @@ export function WorkFilterMenu({
               query={query}
               heading={grouped}
               counts={offers.counts?.statuses ?? null}
+              marks={offers.statusMarks ?? NO_MARKS}
               selected={filters.statusNames}
               onToggle={(name) =>
                 onChange({ ...filters, statusNames: toggled(filters.statusNames, name) })
@@ -446,12 +451,15 @@ function FilterSection({
 
 function FilterOption({
   label,
+  mark,
   selected,
   onSelect,
   count,
   detail,
 }: {
   label: string;
+  /** A status's mark, drawn before its name. */
+  mark?: WorkStatusMarkKind | undefined;
   selected: boolean;
   onSelect: () => void;
   /** Items of the current result with this value; absent where unknown. */
@@ -472,7 +480,12 @@ function FilterOption({
       )}
       onClick={onSelect}
     >
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {mark === undefined ? null : (
+          <WorkStatusMark mark={mark} className="me-2 inline-block align-[-0.125em]" />
+        )}
+        {label}
+      </span>
       {/* The space keeps the label and the detail apart in the button's accessible name. */}
       {detail === undefined ? null : " "}
       {detail === undefined ? null : (
@@ -625,6 +638,8 @@ function TypeOptions({
   );
 }
 
+const NO_MARKS: ReadonlyMap<string, WorkStatusMarkKind> = new Map();
+
 /**
  * The statuses the listed items carry, applied ones first. A status no item has is not offered,
  * however long the source's workflow, unless it is applied.
@@ -634,6 +649,7 @@ function StatusOptions({
   query,
   heading,
   counts,
+  marks,
   selected,
   onToggle,
 }: {
@@ -641,6 +657,7 @@ function StatusOptions({
   query: string;
   heading: boolean;
   counts: ReadonlyMap<string, number> | null;
+  marks: ReadonlyMap<string, WorkStatusMarkKind>;
   selected: ReadonlyArray<string>;
   onToggle: (name: string) => void;
 }) {
@@ -655,6 +672,7 @@ function StatusOptions({
         <FilterOption
           key={name}
           label={name}
+          mark={marks.get(name)}
           count={counts === null ? undefined : (counts.get(name) ?? 0)}
           selected={selected.includes(name)}
           onSelect={() => onToggle(name)}
@@ -827,10 +845,12 @@ function LabelOptions({
  */
 export function WorkFilterChips({
   filters,
+  statusMarks,
   onChange,
   onOpen,
 }: {
   filters: WorkListFilters;
+  statusMarks?: ReadonlyMap<string, WorkStatusMarkKind> | undefined;
   onChange: (next: WorkListFilters) => void;
   onOpen: (field: WorkFilterField) => void;
 }) {
@@ -857,11 +877,19 @@ export function WorkFilterChips({
         ];
   });
   if (chips.length === 0) return null;
+  const [onlyStatus] = filters.statusNames;
+  const statusMark =
+    filters.statusNames.length === 1 && onlyStatus !== undefined
+      ? statusMarks?.get(onlyStatus)
+      : undefined;
   return (
     <ul className="flex flex-wrap items-center gap-1" aria-label={gt`Applied filters`}>
       {chips.map((chip) => (
         <li key={chip.field}>
           <Badge variant="secondary" size="control">
+            {chip.field === "status" && statusMark !== undefined ? (
+              <WorkStatusMark mark={statusMark} className="size-3" />
+            ) : null}
             <button
               type="button"
               className="cursor-pointer rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"

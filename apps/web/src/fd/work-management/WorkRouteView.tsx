@@ -35,6 +35,7 @@ import {
   workViewGrouped,
   workSearchFirst,
   workSearchMention,
+  workStatusMark,
   workItemSignal,
   workRowAction,
   workRowMeta,
@@ -59,6 +60,7 @@ import {
   type WorkView,
   workGroupedReads,
   workItemKeyLabel,
+  workItemStatus,
   workListsUnknownStatus,
   workListsWaiting,
   workViewStatuses,
@@ -75,6 +77,7 @@ import {
   type WorkPriorityOption,
   type WorkSource,
   type WorkStatus,
+  type WorkWorkflowStatus,
   workItemRefString,
   workSourceBoardColumns,
 } from "@t3tools/contracts/fd/work-management";
@@ -991,6 +994,23 @@ function WorkProjectView({
     }
     return counts;
   };
+  // Each listed tracker status's mark, which the Filter menu and its chip draw beside its name.
+  const statusMarks = new Map(
+    listedItems.flatMap(({ item }) => {
+      const name = item.nativeStatus?.name;
+      return name === undefined
+        ? []
+        : [
+            [
+              name,
+              workStatusMark(
+                { status: item.status, name },
+                workflows.statuses.get(item.ref.sourceId) ?? null,
+              ),
+            ] as const,
+          ];
+    }),
+  );
   const filterOffers: WorkFilterOffers = {
     me: canFilterAssignee,
     assignee: filterSources("assignee").length > 0,
@@ -1025,6 +1045,7 @@ function WorkProjectView({
     listedStatuses: pending
       ? null
       : [...new Set(listedItems.flatMap(({ item }) => item.nativeStatus?.name ?? []))],
+    statusMarks,
     statuses: !board && environmentId !== null && statusSources.length > 0,
     versions:
       environmentId === null || versionSources.length === 0
@@ -1102,6 +1123,7 @@ function WorkProjectView({
         markDone={markDone}
         mention={workSearchMention(item, term)}
         priorityScheme={prioritySchemeOf(item)}
+        statusWorkflow={workflows.statuses.get(item.ref.sourceId) ?? null}
         onMarkDone={markItemDone}
         selected={isSelected(item)}
         onSelect={selectItem}
@@ -1643,6 +1665,7 @@ function WorkProjectView({
               {readable && selectedProject !== undefined ? (
                 <WorkFilterChips
                   filters={listFilters}
+                  statusMarks={statusMarks}
                   onChange={setListFilters}
                   onOpen={(field) => setFilterView({ field })}
                 />
@@ -2017,6 +2040,7 @@ const WorkItemRow = memo(function WorkItemRow({
   markDone,
   mention,
   priorityScheme,
+  statusWorkflow,
   onMarkDone,
   selected,
   onSelect,
@@ -2040,6 +2064,8 @@ const WorkItemRow = memo(function WorkItemRow({
   mention: string | null;
   /** The source's own priorities, which place a name Work does not know. */
   priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
+  /** The source's own statuses, which place an in-progress status's mark. */
+  statusWorkflow: ReadonlyArray<WorkWorkflowStatus> | null;
   onMarkDone: (environmentId: EnvironmentId, item: WorkItemSummary) => Promise<void>;
   selected: boolean;
   onSelect: (item: WorkItemSummary) => void;
@@ -2090,10 +2116,7 @@ const WorkItemRow = memo(function WorkItemRow({
       }
       status={
         showStatus ? (
-          <WorkStatusBadge
-            status={item.status}
-            {...(item.nativeStatus ? { label: item.nativeStatus.name } : {})}
-          />
+          <WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />
         ) : undefined
       }
       meta={

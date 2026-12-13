@@ -2,13 +2,17 @@ import {
   WORK_STATUS_LABELS,
   type WorkPriorityMark as WorkPriorityMarkKind,
   type WorkShownPriority,
+  type WorkShownStatus,
+  type WorkStatusMark as WorkStatusMarkKind,
   workPriorityMark,
+  workStatusMark,
 } from "@t3tools/client-runtime/fd/work-management";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type {
   WorkPriorityOption,
   WorkSourceKind,
   WorkStatus,
+  WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { msg, T, useMessages } from "gt-react";
 import {
@@ -16,15 +20,13 @@ import {
   ChevronDownIcon,
   ChevronsDownIcon,
   ChevronsUpIcon,
-  CircleCheckIcon,
+  CircleDashedIcon,
   CircleHelpIcon,
   CircleIcon,
-  CircleSlashIcon,
-  ContrastIcon,
+  CircleXIcon,
   EqualIcon,
   FileTextIcon,
   GithubIcon,
-  type LucideIcon,
   MinusIcon,
   ShieldCheckIcon,
   TicketIcon,
@@ -32,37 +34,11 @@ import {
 
 import { Badge } from "../../components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
-import type { ComponentType, SVGProps } from "react";
+import type { ComponentType, CSSProperties, SVGProps } from "react";
 import { m } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 
 export const STATUS_LABELS = WORK_STATUS_LABELS;
-
-const STATUS_VARIANTS: Record<
-  WorkStatus,
-  "outline" | "info" | "success" | "secondary" | "warning"
-> = {
-  todo: "outline",
-  in_progress: "info",
-  done: "success",
-  cancelled: "secondary",
-  unknown: "warning",
-};
-
-interface WorkMark {
-  readonly icon: LucideIcon;
-  readonly className: string;
-}
-
-/** The one mark of each status kind; each differs in shape, so colour is never the only cue. */
-export const STATUS_MARKS: Record<WorkStatus, WorkMark> = {
-  todo: { icon: CircleIcon, className: "text-muted-foreground" },
-  // Contrast's half is an outline in lucide; filling it makes the half-done circle.
-  in_progress: { icon: ContrastIcon, className: "text-info [&_path]:fill-current" },
-  done: { icon: CircleCheckIcon, className: "text-success" },
-  cancelled: { icon: CircleSlashIcon, className: "text-muted-foreground" },
-  unknown: { icon: CircleHelpIcon, className: "text-warning" },
-};
 
 type MarkIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -85,6 +61,104 @@ const CriticalIcon: MarkIcon = (props) => (
   </svg>
 );
 
+const RING = <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" />;
+
+// An in-progress status's ring holds a wedge from twelve o'clock, larger the further it has come.
+const progressIcon =
+  (wedge: string): MarkIcon =>
+  (props) => (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      {RING}
+      <path d={wedge} />
+    </svg>
+  );
+
+const ProgressQuarterIcon = progressIcon("M12 12V6a6 6 0 0 1 6 6Z");
+const ProgressHalfIcon = progressIcon("M12 12V6a6 6 0 0 1 0 12Z");
+const ProgressThreeQuartersIcon = progressIcon("M12 12V6a6 6 0 1 1-6 6Z");
+
+const ReviewIcon: MarkIcon = (props) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+    {RING}
+    <circle cx="12" cy="12" r="5" />
+  </svg>
+);
+
+const TestingIcon: MarkIcon = (props) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+    {RING}
+    <path d="M12 5.5 18.5 12 12 18.5 5.5 12Z" />
+  </svg>
+);
+
+const StatusBlockedIcon: MarkIcon = (props) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+    <path fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20ZM6.5 10.5v3h11v-3Z" />
+  </svg>
+);
+
+const StatusDoneIcon: MarkIcon = (props) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+    <path
+      fillRule="evenodd"
+      d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20ZM6.3 12.4l1.4-1.4 2.8 2.8 5.8-5.8 1.4 1.4-7.2 7.2Z"
+    />
+  </svg>
+);
+
+/**
+ * The one mark of each status mark kind, at the priority marks' size and stroke. Shape changes
+ * wherever colour does, so colour is never the only cue; `tone` tints the status's badge.
+ */
+export const STATUS_MARKS: Record<
+  WorkStatusMarkKind,
+  { icon: MarkIcon; className: string; tone: string }
+> = {
+  draft: {
+    icon: CircleDashedIcon,
+    className: "text-muted-foreground",
+    tone: "var(--color-muted-foreground)",
+  },
+  todo: { icon: CircleIcon, className: "text-work-mark-slate", tone: "var(--work-mark-slate)" },
+  "progress-quarter": {
+    icon: ProgressQuarterIcon,
+    className: "text-work-mark-amber",
+    tone: "var(--work-mark-amber)",
+  },
+  "progress-half": {
+    icon: ProgressHalfIcon,
+    className: "text-work-mark-amber",
+    tone: "var(--work-mark-amber)",
+  },
+  "progress-three-quarters": {
+    icon: ProgressThreeQuartersIcon,
+    className: "text-work-mark-amber",
+    tone: "var(--work-mark-amber)",
+  },
+  review: { icon: ReviewIcon, className: "text-work-mark-violet", tone: "var(--work-mark-violet)" },
+  testing: {
+    icon: TestingIcon,
+    className: "text-work-mark-violet",
+    tone: "var(--work-mark-violet)",
+  },
+  blocked: {
+    icon: StatusBlockedIcon,
+    className: "text-work-mark-red",
+    tone: "var(--work-mark-red)",
+  },
+  done: { icon: StatusDoneIcon, className: "text-work-mark-green", tone: "var(--work-mark-green)" },
+  cancelled: {
+    icon: CircleXIcon,
+    className: "text-muted-foreground",
+    tone: "var(--color-muted-foreground)",
+  },
+  unknown: {
+    icon: CircleHelpIcon,
+    className: "text-muted-foreground",
+    tone: "var(--color-muted-foreground)",
+  },
+};
+
 /**
  * The one mark of each priority, at the status marks' size and stroke. Shape changes wherever
  * colour does, so neither carries it alone.
@@ -99,14 +173,26 @@ export const PRIORITY_MARKS: Record<WorkPriorityMarkKind, { icon: MarkIcon; clas
   none: { icon: MinusIcon, className: "text-muted-foreground" },
 };
 
-/** A status kind's mark; it sits beside the status's name, so it is hidden from assistive tech. */
-export function WorkStatusMark({ status, className }: { status: WorkStatus; className?: string }) {
-  const { icon: Icon, className: tone } = STATUS_MARKS[status];
+/**
+ * A status's mark, by its tracker's own name where it has one and its place in `workflow`, or the
+ * `mark` already picked; it sits beside the status's name, so it is hidden from assistive tech.
+ */
+export function WorkStatusMark(
+  props: { className?: string | undefined } & (
+    | { mark: WorkStatusMarkKind }
+    | {
+        status: WorkStatus | WorkShownStatus;
+        workflow?: ReadonlyArray<Pick<WorkWorkflowStatus, "name" | "status">> | null | undefined;
+      }
+  ),
+) {
+  const mark = "mark" in props ? props.mark : workStatusMark(props.status, props.workflow);
+  const { icon: Icon, className: tone } = STATUS_MARKS[mark];
   return (
     <Icon
       aria-hidden
-      data-status-mark={status}
-      className={cn("size-3.5 shrink-0", tone, className)}
+      data-status-mark={mark}
+      className={cn("size-3.5 shrink-0", tone, props.className)}
     />
   );
 }
@@ -135,12 +221,22 @@ export function WorkPriorityMark({
   );
 }
 
-export function WorkStatusBadge({ status, label }: { status: WorkStatus; label?: string }) {
+/** A status's name in its mark's colour: the tracker's name where it has one. */
+export function WorkStatusBadge({
+  status,
+  workflow,
+}: {
+  status: WorkStatus | WorkShownStatus;
+  workflow?: ReadonlyArray<Pick<WorkWorkflowStatus, "name" | "status">> | null | undefined;
+}) {
   const messages = useMessages();
+  const shown = typeof status === "string" ? { status } : status;
+  const mark = workStatusMark(shown, workflow);
+  const { tone } = STATUS_MARKS[mark];
   return (
-    <Badge variant={STATUS_VARIANTS[status]}>
-      <WorkStatusMark status={status} className="size-3" />
-      {label ?? messages(STATUS_LABELS[status])}
+    <Badge variant="label" style={{ "--label": tone } as CSSProperties}>
+      <WorkStatusMark mark={mark} className="size-3" />
+      {shown.name ?? messages(STATUS_LABELS[shown.status])}
     </Badge>
   );
 }

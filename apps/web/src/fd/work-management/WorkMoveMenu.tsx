@@ -1,13 +1,12 @@
 import {
   type WorkBoardColumn,
+  type WorkStatusMark as WorkStatusMarkKind,
   workBoardAccepts,
   workBoardReachable,
+  workColumnStatus,
+  workStatusMark,
 } from "@t3tools/client-runtime/fd/work-management";
-import type {
-  WorkSourceId,
-  WorkStatus,
-  WorkTransition,
-} from "@t3tools/contracts/fd/work-management";
+import type { WorkSourceId, WorkTransition } from "@t3tools/contracts/fd/work-management";
 import { T } from "gt-react";
 import { CheckIcon } from "lucide-react";
 
@@ -23,8 +22,8 @@ import { WorkStatusMark } from "./shared";
 export interface WorkMoveTarget {
   readonly key: string;
   readonly name: string;
-  /** The status kind, whose mark the row shows; a tracker's own status takes its kind's. */
-  readonly status: WorkStatus;
+  /** The mark the row shows, by the status's name and place in the board's workflow. */
+  readonly mark: WorkStatusMarkKind;
 }
 
 /** What a status menu offers an item: where it is, where it can go, and which of those it reaches. */
@@ -54,16 +53,23 @@ export const workMoveTargets = (
   from: WorkBoardColumn | null,
   transitions: ReadonlyArray<WorkTransition> | null,
   nameOf: (column: WorkBoardColumn) => string,
-): WorkMoveTargets => ({
-  current: from === null ? null : { key: from.key, name: nameOf(from), status: from.status },
-  targets: columns
-    .filter((column) => column.key !== from?.key && workBoardAccepts(column, sourceId))
-    .map((column) => ({ key: column.key, name: nameOf(column), status: column.status })),
-  reachable:
-    transitions === null
-      ? null
-      : workBoardReachable(columns, sourceId, transitions, from).map((column) => column.key),
-});
+): WorkMoveTargets => {
+  const target = (column: WorkBoardColumn): WorkMoveTarget => ({
+    key: column.key,
+    name: nameOf(column),
+    mark: workStatusMark(workColumnStatus(column), columns),
+  });
+  return {
+    current: from === null ? null : target(from),
+    targets: columns
+      .filter((column) => column.key !== from?.key && workBoardAccepts(column, sourceId))
+      .map(target),
+    reachable:
+      transitions === null
+        ? null
+        : workBoardReachable(columns, sourceId, transitions, from).map((column) => column.key),
+  };
+};
 
 export const workMoveRows = ({ targets, reachable }: WorkMoveTargets): WorkMoveRows => ({
   known: reachable !== null,
@@ -108,7 +114,7 @@ export function WorkMoveMenuItems({
   ];
   const menuItem = (target: WorkMoveTarget, unreachable = false) => (
     <MenuItem key={target.key} onClick={() => onMove(target.key)}>
-      <WorkStatusMark status={target.status} />
+      <WorkStatusMark mark={target.mark} />
       {target.name}
       {unreachable ? (
         <MenuItemDetail data-unreachable>
@@ -124,7 +130,7 @@ export function WorkMoveMenuItems({
       {current === null ? null : (
         <>
           <MenuItem data-current aria-current="true">
-            <WorkStatusMark status={current.status} />
+            <WorkStatusMark mark={current.mark} />
             {current.name}
             <CheckIcon className="ms-auto" />
           </MenuItem>

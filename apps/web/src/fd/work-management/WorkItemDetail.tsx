@@ -47,6 +47,7 @@ import {
   workBoardTransition,
   workBoardWorkflow,
   workItemPriority,
+  workItemStatus,
   workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -977,7 +978,7 @@ function LoadedWorkItem({
             >
               {pendingStatus === null ? (
                 <>
-                  <WorkStatusMark status={item.status} />
+                  <WorkStatusMark status={workItemStatus(item)} workflow={columns} />
                   {item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status])}
                 </>
               ) : (
@@ -1514,7 +1515,12 @@ function WorkParentLink({
       ) : (
         <span className="min-w-0 break-words text-xs">{text}</span>
       )}
-      <WorkStatusBadge status={parent.status} />
+      <WorkStatusBadge
+        status={{
+          status: parent.status,
+          ...(parent.statusName === undefined ? {} : { name: parent.statusName }),
+        }}
+      />
     </span>
   );
 }
