@@ -476,7 +476,11 @@ opens. A pull request closed without merging cancels it.
 ## Follow a delivery
 
 The item's Factory section shows the delivery's status, its buttons and a strip of its stages with
-the current one marked, and says nothing those already say: a delivery that is queued, running or
+the current one marked. The strip's steps are Plan, Plan approval, Author, Verify, Review, Pull
+request and Merge, and every other place that names where a delivery is, such as its Work row, its
+Factory page row and the mobile list, uses the same step: a repair counts as the Verify or Review it
+answers, recording and integrating as Review, and following the pull request through as Merge. The
+section says nothing those already say: a delivery that is queued, running or
 opening its pull request shows no sentence under them. Once its pull request is open and nothing
 else is running, it offers **Open pull request** and **Review changes**, with the reviewer's notes
 and one line such as `PR #9 · 3 files, +40 −2 · verify passed · review: no findings`: verify says
@@ -661,7 +665,7 @@ Factory checks the pull request on its host instead, within about five minutes.
 
 A delivery that is done or cancelled does not reopen: deliver the item again instead, from
 **Start** after a done one. A done one shows its status and one line such as `PR #9 merged 8m ago · 3 files, +40 −2`;
-a cancelled one shows when and in which stage it was cancelled beside its status. Its record stays
+a cancelled one shows when and in which step it was cancelled beside its status. Its record stays
 folded under **Details**. Where a control is not offered, Details says why, such as a lost connection or a session without the permission.
 
 ## When a delivery needs you

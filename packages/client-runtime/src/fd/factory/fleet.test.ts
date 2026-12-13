@@ -25,6 +25,7 @@ import {
   factoryWorkRowSignal,
   factoryWorkRowStatus,
 } from "./fleet.ts";
+import { factoryFleetRowStage } from "./fleetRow.ts";
 
 const decodeSettings = Schema.decodeSync(FactoryProjectSettings);
 const envA = EnvironmentId.make("env-a");
@@ -348,6 +349,44 @@ describe("factoryFleetGroups", () => {
   });
 });
 
+describe("a Factory view row's stage", () => {
+  it("names follow-through by the strip's Merge step", () => {
+    const [row] = factoryFleet([
+      env(envA, [
+        delivery("follow", "2026-10-26T10:00:00.000Z", {
+          stage: { name: "follow_through", kind: "agent" },
+          stageRuns: [
+            { stage: "pr", attempt: 1, outcome: "passed", startedAt: "2026-10-26T10:00:00.000Z" },
+            {
+              stage: "follow_through",
+              attempt: 1,
+              outcome: null,
+              startedAt: "2026-10-26T10:05:00.000Z",
+            },
+          ],
+        }),
+      ]),
+    ]);
+    expect(row?.stage).toBe("Merge");
+    expect(row === undefined ? undefined : factoryFleetRowStage(row)).toBe("Merge");
+  });
+
+  it("names an open pull request by the strip's Merge step, in its row and facts", () => {
+    const [row] = factoryFleet([
+      env(envA, [
+        delivery("open", "2026-10-26T10:00:00.000Z", {
+          status: "pr_open",
+          proceeding: false,
+          stage: { name: "pr", kind: "pr" },
+          pullRequest: { number: 7, url: "https://example.test/pull/7" },
+        }),
+      ]),
+    ]);
+    expect(row?.stage).toBe("Merge");
+    expect(row?.facts.find((fact) => fact.key === "delivery")?.value).toBe("PR open · Merge");
+  });
+});
+
 describe("factoryWorkRowSignal", () => {
   const item = (id: string) => ({ sourceId, itemId: WorkItemId.make(`item-${id}`) });
   const rows = factoryFleet([
@@ -465,6 +504,44 @@ describe("factoryWorkRowStatus", () => {
       word: "Blocked",
       tone: "yours",
     });
+  });
+
+  it("names a running stage by its strip's step, as the item's card does", () => {
+    const recording = factoryFleet([
+      env(envA, [
+        delivery("record", "2026-10-26T10:00:00.000Z", {
+          stage: { name: "record", kind: "command" },
+          stageRuns: [
+            {
+              stage: "author",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:00:00.000Z",
+            },
+            {
+              stage: "verify",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:05:00.000Z",
+            },
+            {
+              stage: "review",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:10:00.000Z",
+            },
+            { stage: "record", attempt: 1, outcome: null, startedAt: "2026-10-26T10:15:00.000Z" },
+          ],
+        }),
+      ]),
+    ]);
+    expect(factoryWorkRowStatus(recording, { environmentId: envA, ref: item("record") })).toEqual({
+      word: "Running · Review",
+      tone: "working",
+    });
+    expect(recording[0]?.facts.find((fact) => fact.key === "delivery")?.value).toBe(
+      "Running · Review",
+    );
   });
 
   it("says nothing of an item neither delivered nor queued", () => {
@@ -728,6 +805,14 @@ describe("factoryFinishedRows", () => {
       presentation: { word: "Cancelled", tone: "idle" },
       meta: "cancelled 12m ago in Author · after 8m 0s",
     });
+  });
+
+  it("names the stage a delivery was cancelled in by its strip's step", () => {
+    const [row] = factoryFinishedRows(
+      [{ environmentId: envB, deliveries: [{ ...cancelled, stage: "integrate" }] }],
+      nowMs,
+    );
+    expect(row?.meta).toBe("cancelled 12m ago in Review · after 8m 0s");
   });
 
   it("says how long a cancelled delivery ran, with or without its stage", () => {

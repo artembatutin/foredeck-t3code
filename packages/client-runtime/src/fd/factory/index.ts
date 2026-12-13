@@ -68,6 +68,7 @@ export {
   factoryStatusWord,
   type FactoryTimeline,
   type FactoryTimelineEntry,
+  type FactoryStageStepKey,
 } from "./model.ts";
 export {
   addFactoryPlanCriterion,
@@ -160,7 +161,6 @@ export {
   type FactoryReviewLine,
   type FactoryRoleExecutionLine,
   type FactoryStageStep,
-  type FactoryStageStepKey,
   type FactoryStageStepState,
   type FactoryStageStripDelivery,
   type FactoryThreadTarget,

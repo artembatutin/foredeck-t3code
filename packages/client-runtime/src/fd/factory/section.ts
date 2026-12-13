@@ -28,8 +28,13 @@ import {
   currentDelivery,
   factoryAgoLabel,
   FACTORY_STAGE_LABELS,
+  factoryStageStepLabel,
+  factoryStepInput,
+  factoryCurrentStep,
+  type FactoryStageStepKey,
+  factoryStepLabel,
+  factoryStripStepOf,
   factoryCapacityNote,
-  type FactoryStage,
   type FactoryControls,
   factoryControls,
   factoryEnded,
@@ -887,6 +892,8 @@ export function factoryDeliveryView(
         delivery: {
           status: current.status,
           stage: current.stage?.name,
+          stageRuns: current.stageRuns,
+          hasPullRequest: current.pullRequest !== undefined,
           capacityWait: current.capacityWait,
           limitWait: current.limitWait,
         },
@@ -898,8 +905,7 @@ export function factoryDeliveryView(
     controlsNote,
     needsYou: factoryNeedsYou(current),
     capacityNote: factoryCapacityNote(current, resolve),
-    stage:
-      ended || current.stage === undefined ? undefined : FACTORY_STAGE_LABELS[current.stage.name],
+    stage: ended ? undefined : factoryStageStepLabel(factoryStepInput(current), resolve),
     rounds: current.rounds,
     branch: current.branch,
     controls: {
@@ -916,7 +922,7 @@ export function factoryDeliveryView(
 
 /** When a cancelled delivery stopped and the stage it was in: "8m ago, in Author". */
 const cancelledWhen = (
-  delivery: Pick<FactoryDelivery, "stage" | "updatedAt">,
+  delivery: Pick<FactoryDelivery, "status" | "stage" | "stageRuns" | "pullRequest" | "updatedAt">,
   nowMs: number | undefined,
   resolve: M,
 ): string | undefined => {
@@ -925,7 +931,10 @@ const cancelledWhen = (
       ? undefined
       : factoryAgoLabel(Math.max(0, nowMs - Date.parse(delivery.updatedAt)), resolve);
   const name = delivery.stage?.name;
-  const stage = name === undefined || name === "unknown" ? undefined : FACTORY_STAGE_LABELS[name];
+  const stage =
+    name === undefined || name === "unknown"
+      ? undefined
+      : factoryStageStepLabel(factoryStepInput(delivery), resolve);
   if (stage === undefined) return ago;
   return ago === undefined
     ? stage
@@ -1220,16 +1229,6 @@ const stageHistory = (
   });
 };
 
-/** A step of a delivery's stage strip; see `factoryStageStrip`. */
-export type FactoryStageStepKey =
-  | "plan"
-  | "approve_plan"
-  | "author"
-  | "verify"
-  | "review"
-  | "pr"
-  | "merge";
-
 export type FactoryStageStepState = "done" | "current" | "pending" | "failed";
 
 export interface FactoryStageStep {
@@ -1251,8 +1250,6 @@ export type FactoryStageStripDelivery = Pick<
   >;
 };
 
-const MERGE_LABEL = msg({ context: "a delivery's last stage" })`Merge`;
-
 const DECIDER_LABELS: Record<FactoryPipelineSettings["merge"], string | Msg> = {
   owner: msg({ context: "who decides a delivery's stage: its owner" })`you`,
   automatic: msg({
@@ -1261,46 +1258,15 @@ const DECIDER_LABELS: Record<FactoryPipelineSettings["merge"], string | Msg> = {
 };
 
 /**
- * The strip step a stage belongs to. A repair is an author turn answering the verify or review
- * before it, record and integrate settle what review admitted, and follow-through waits on the merge,
- * as a refresh (the base merged in and verified again) and the record after it do.
- */
-const stripStepOf = (
-  stage: FactoryStage,
-  previous: FactoryStageStepKey | undefined,
-): FactoryStageStepKey | undefined => {
-  switch (stage) {
-    case "plan":
-    case "approve_plan":
-    case "author":
-    case "verify":
-    case "review":
-    case "pr":
-      return stage;
-    case "repair":
-      return previous === "review" ? "review" : "verify";
-    case "record":
-      return previous === "verify" || previous === "merge" ? previous : "review";
-    case "integrate":
-      return "review";
-    case "follow_through":
-    case "refresh":
-      return "merge";
-    case "unknown":
-      return previous;
-  }
-};
-
-/**
  * What each strip step's attempts add up to: how long they took and, for Verify, how many repairs
- * answered it; and the step the newest attempt belongs to.
+ * answered it.
  */
 const stripRuns = (delivery: Pick<FactoryDelivery, "stage" | "stageRuns">) => {
   const { entries } = factoryTimeline({ ...delivery, receipts: [], reviews: [] });
   const ran = new Map<FactoryStageStepKey, { ms: number; timed: boolean; fixes: number }>();
   let previous: FactoryStageStepKey | undefined;
   for (const entry of entries) {
-    const key = stripStepOf(entry.stage, previous);
+    const key = factoryStripStepOf(entry.stage, previous);
     if (key === undefined) continue;
     const step = ran.get(key) ?? { ms: 0, timed: false, fixes: 0 };
     const ms = attemptMs(entry);
@@ -1311,7 +1277,7 @@ const stripRuns = (delivery: Pick<FactoryDelivery, "stage" | "stageRuns">) => {
     });
     previous = key;
   }
-  return { ran, previous };
+  return { ran };
 };
 
 /** How many repairs answered a failed verify, as the strip's Verify step counts them. */
@@ -1327,7 +1293,7 @@ export const factoryStageStrip = (
   delivery: FactoryStageStripDelivery,
   resolve: M = mFallback,
 ): ReadonlyArray<FactoryStageStep> => {
-  const { ran, previous } = stripRuns(delivery);
+  const { ran } = stripRuns(delivery);
   const { pipeline, pullRequest } = delivery;
   const parent =
     delivery.childIds.length > 0 ||
@@ -1348,14 +1314,7 @@ export const factoryStageStrip = (
     ...(reviews ? (["review"] as const) : []),
     ...(delivery.parentId === undefined ? (["pr", "merge"] as const) : []),
   ];
-  const stage = delivery.stage?.name;
-  // An open pull request waits on its merge, whatever stage last ran.
-  const current =
-    (delivery.status === "pr_open" && pullRequest !== undefined) || stage === undefined
-      ? pullRequest === undefined
-        ? undefined
-        : "merge"
-      : stripStepOf(stage, previous);
+  const current = factoryCurrentStep(factoryStepInput(delivery));
   const finished =
     delivery.status === "done" ||
     delivery.status === "approved" ||
@@ -1411,7 +1370,7 @@ export const factoryStageStrip = (
               : `${duration} · ${repaired}`;
     return {
       key,
-      label: key === "merge" ? resolve(MERGE_LABEL) : FACTORY_STAGE_LABELS[key],
+      label: factoryStepLabel(key, resolve),
       state,
       note,
     };

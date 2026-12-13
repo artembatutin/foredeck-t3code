@@ -1,6 +1,10 @@
 import * as NodeFS from "node:fs";
 
-import type { FactoryFleetEnvironment } from "@t3tools/client-runtime/fd/factory";
+import {
+  type FactoryFleetEnvironment,
+  factoryFleet,
+  factoryWorkRowStatus,
+} from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
@@ -255,6 +259,44 @@ describe("mobileFleetRows", () => {
     });
     // A status this build does not know stays listed: the delivery may still be running.
     expect(rows[2]).toMatchObject({ status: "Unknown", stage: undefined, line: undefined });
+  });
+
+  it("names a delivery's stage with the same word as its Work row on web", () => {
+    const environments = [
+      env(envA, [
+        delivery("record", "2026-10-26T10:00:00.000Z", {
+          stage: { name: "record", kind: "command" },
+          stageRuns: [
+            {
+              stage: "author",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:00:00.000Z",
+            },
+            {
+              stage: "verify",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:05:00.000Z",
+            },
+            {
+              stage: "review",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-26T10:10:00.000Z",
+            },
+            { stage: "record", attempt: 1, outcome: null, startedAt: "2026-10-26T10:15:00.000Z" },
+          ],
+        }),
+      ]),
+    ];
+    const [row] = mobileFleetRows(environments, LABELS, m, Date.parse("2026-10-26T11:00:00.000Z"));
+    const web = factoryWorkRowStatus(factoryFleet(environments), {
+      environmentId: envA,
+      ref: { sourceId, itemId: WorkItemId.make("item-record") },
+    });
+    expect(row?.stage).toBe("Review");
+    expect(web).toEqual({ word: `Running · ${row?.stage}`, tone: "working" });
   });
 
   it("orders environments' rows as the shared fleet does and names each environment", () => {
