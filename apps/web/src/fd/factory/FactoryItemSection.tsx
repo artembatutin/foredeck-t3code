@@ -19,6 +19,7 @@ import {
   type FactoryOutcomeTone,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
+  factoryQueueState,
   factoryReviewNotes,
   type FactoryReviewNote,
   factoryStageStrip,
@@ -110,9 +111,9 @@ interface FactoryItemSectionProps {
 
 /**
  * The Work item detail's Factory section: the current delivery, its record in a Details fold, and
- * Deliver again once it ended short of done. A To do item never delivered gets Deliver and `FactoryQueueBlock`;
- * otherwise an undelivered item shows nothing, and the section stays mounted, reporting its item to
- * the palette's Deliver commands.
+ * Deliver again once it ended short of done. An item never delivered starts from Work's Start, so
+ * it gets only a `FactoryQueueBlock` with something to say; the section stays mounted regardless,
+ * reporting its item to the palette's Deliver commands.
  */
 export function FactoryItemSection(props: FactoryItemSectionProps) {
   // A pending action, error or start belongs to one destination and item.
@@ -152,7 +153,7 @@ function FactoryItemHold({
       ...destination,
       item,
       settings: settings.data,
-      firstDeliver: true,
+      queueLeadsFirst: false,
     }),
   );
 }
@@ -289,6 +290,15 @@ function ItemSection({
           },
   });
   const busy = pending !== null || merge.merging;
+  // What the queue block of an item never delivered says; it renders nothing while `none`.
+  const firstQueue =
+    item.status === undefined || item.labels === undefined
+      ? "none"
+      : factoryQueueState({
+          item: { ...item, status: item.status, labels: item.labels },
+          settings: settings.data,
+          deliveryInProgress: false,
+        });
   const firstDelivery =
     view === null &&
     item.status === "todo" &&
@@ -358,7 +368,7 @@ function ItemSection({
   const sectionLabel = gt({ context: "feature that delivers work items" })`Factory`;
 
   // The card would arrive above the item's threads and description and push them down. Only an
-  // item that can show it holds its place: one Deliver is offered on, or one Factory linked a
+  // item that can show it holds its place: one with a queue block to show, or one Factory linked a
   // thread to; a placeholder that then closes would move them up instead.
   const loading =
     destination.supported &&
@@ -367,7 +377,7 @@ function ItemSection({
     deliveriesQuery.error === null &&
     (item.status === undefined ||
       item.links === undefined ||
-      (item.status === "todo" && destination.startPermitted) ||
+      (item.status === "todo" && destination.startPermitted && firstQueue !== "none") ||
       item.links.some((link) => link.origin === "factory"));
   if (loading) {
     return (
@@ -378,20 +388,12 @@ function ItemSection({
   if (view === null) {
     return (
       <>
-        {firstDelivery ? (
+        {firstDelivery && (firstQueue !== "none" || error !== null) ? (
           <WorkPanelSection
             data-testid={FACTORY_ITEM_SECTION_TEST_ID}
             title={sectionTitle}
             label={sectionLabel}
-            actions={
-              <>
-                {queueLinks ? null : settingsLink}
-                <Button size="xs" disabled={busy} onClick={deliver}>
-                  <FactoryIcon />
-                  <T>Deliver</T>
-                </Button>
-              </>
-            }
+            actions={queueLinks || settingsLink === null ? undefined : settingsLink}
           >
             {queueBlock}
             {errorLine}

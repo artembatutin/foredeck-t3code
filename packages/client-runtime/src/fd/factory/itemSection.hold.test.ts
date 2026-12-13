@@ -41,7 +41,7 @@ const hold = (
     readonly deliveries?: ReadonlyArray<FactoryDelivery> | null;
     readonly labels?: ReadonlyArray<string>;
     readonly status?: "todo" | "in_progress" | "done";
-    readonly firstDeliver?: boolean;
+    readonly queueLeadsFirst?: boolean;
   } = {},
 ) =>
   factoryItemHold({
@@ -54,7 +54,7 @@ const hold = (
     started: [],
     item: { status: overrides.status ?? "todo", labels: overrides.labels ?? [] },
     settings: automatic,
-    firstDeliver: overrides.firstDeliver ?? true,
+    queueLeadsFirst: overrides.queueLeadsFirst ?? false,
   });
 
 describe("factoryItemHold", () => {
@@ -85,8 +85,10 @@ describe("factoryItemHold", () => {
     expect(hold({ deliveries: [delivery(status)], status: "in_progress" })?.held).toBe(false);
   });
 
-  it("offers its own start where the card shows Deliver, Deliver again or Queue", () => {
-    expect(hold()?.offersStart).toBe(true);
+  it("offers its own start where the card shows Deliver again or Queue", () => {
+    // Work's Start is the one start of an item never delivered, with or without the queue.
+    expect(hold()?.offersStart).toBe(false);
+    expect(hold({ labels: [FACTORY_AUTOPILOT_LABEL] })?.offersStart).toBe(false);
     expect(hold({ deliveries: [delivery("cancelled")], status: "in_progress" })?.offersStart).toBe(
       true,
     );
@@ -95,9 +97,9 @@ describe("factoryItemHold", () => {
       false,
     );
     expect(hold({ deliveries: [delivery("done")] })?.offersStart).toBe(true);
-    // A card without a first Deliver offers only Queue for an item never delivered.
-    expect(hold({ firstDeliver: false })?.offersStart).toBe(true);
-    expect(hold({ firstDeliver: false, status: "in_progress" })?.offersStart).toBe(false);
+    // A card that leads with Queue for an item never delivered offers it as its start.
+    expect(hold({ queueLeadsFirst: true })?.offersStart).toBe(true);
+    expect(hold({ queueLeadsFirst: true, status: "in_progress" })?.offersStart).toBe(false);
   });
 
   it("says nothing until the deliveries load", () => {
