@@ -1,9 +1,9 @@
 import { OrchestratorMcpFailure, type ProjectId, type ThreadId } from "@t3tools/contracts";
 import {
+  changedSinceLink,
   WorkItemId,
   type WorkItemParent,
   type WorkItemRef,
-  workItemScopeChanged,
   workItemWaiting,
   type WorkLinkThreadState,
   WorkMcpFailure,
@@ -308,7 +308,7 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         linkedAt: link.linkedAt,
         state: states.get(link.threadId),
         lastRun: link.run === null ? null : { status: link.run.status, at: link.run.at },
-        changedSinceStart: workItemScopeChanged(link, detail),
+        changedSinceStart: changedSinceLink(link, detail),
       }));
       const parentSummary =
         params.withParent === true && detail.parent !== null

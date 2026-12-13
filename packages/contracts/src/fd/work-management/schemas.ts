@@ -888,6 +888,18 @@ export const workItemScopeChanged = (
   item.scopeFingerprint !== undefined &&
   link.snapshot.scopeFingerprint !== item.scopeFingerprint;
 
+/**
+ * Whether the requirements changed since the thread was started from the item, as every surface
+ * and agent reads it: a settled thread will never act on an edit, so its link never claims one.
+ */
+export const changedSinceLink = (
+  link: {
+    readonly settledAt?: string | undefined;
+    readonly snapshot: { readonly scopeFingerprint?: string | undefined };
+  },
+  item: { readonly scopeFingerprint?: string | undefined },
+): boolean => link.settledAt === undefined && workItemScopeChanged(link, item);
+
 export const WorkItemChild = Schema.Struct({
   itemId: WorkItemId,
   key: Schema.String,

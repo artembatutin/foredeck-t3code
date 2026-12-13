@@ -76,6 +76,7 @@ export {
   WorkThreadLinkResult,
   WorkThreadLink,
   workItemScopeChanged,
+  changedSinceLink,
   WorkItemChild,
   WorkItemParent,
   WorkItemDetail,

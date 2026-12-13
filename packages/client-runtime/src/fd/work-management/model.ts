@@ -7,7 +7,6 @@ import {
 } from "@t3tools/contracts";
 import {
   parseWorkItemRefString,
-  type WorkItemDetail,
   type WorkItemRef,
   type WorkItemSummary,
   type WorkJiraMoveMoment,
@@ -20,7 +19,6 @@ import {
   type WorkSourceSaveInput,
   type WorkStatus,
   workItemRefString,
-  workItemScopeChanged,
   workItemWaiting,
   workLinkWaiting,
   workManagementSupport,
@@ -653,14 +651,7 @@ export const workItemReferenceText = (
   return `Work item ${item.key}: ${item.title}${where === undefined || where === null ? "" : ` (${where})`}. Read it with work_read ${workItemRefString(item.ref)}`;
 };
 
-/**
- * Whether the requirements changed since the thread was started from the item, as every surface
- * and agent reads it: Factory's progress comments and a status change are not requirements.
- */
-export const changedSinceLink = (
-  link: Pick<WorkThreadLink, "snapshot" | "settledAt">,
-  item: Pick<WorkItemDetail, "scopeFingerprint">,
-): boolean => link.settledAt === undefined && workItemScopeChanged(link, item);
+export { changedSinceLink } from "@t3tools/contracts/fd/work-management";
 
 /** Factory drives a thread it launched; git actions from its rail would move the branch under it. */
 export const factoryOwnsThread = (links: ReadonlyArray<Pick<WorkThreadLink, "origin">>): boolean =>
