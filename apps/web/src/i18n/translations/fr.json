@@ -5326,6 +5326,28 @@
   "0cb3ef0a31d378bd": [["count"], " h"],
   "1c5bbc27975de5fd": [["count"], " j"],
   "c43bf503e3b39e97": ["bloqué depuis ", ["elapsed"]],
+  "11a79e2a909f81a2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnItem"], " waits on another item"],
+        "other": [["waitOnItem"], " wait on another item"]
+      }
+    ]
+  ],
+  "3237c57fd6136e2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnOwner"], " waits on you"],
+        "other": [["waitOnOwner"], " wait on you"]
+      }
+    ]
+  ],
+  "eedd67c70bd2339a": [["open"], " open, none queued."],
+  "ea8274fe8c4a9f57": [["open"], " open, none queued: ", ["reasons"], "."],
   "533a8dfdd44cd3b7": "Hors de la file jusqu’à ce que vous le remettiez en file ou le livriez à nouveau.",
   "be96ae9e6127946b": "Mettre en file",
   "8696f5b4541ae22f": "Livrer maintenant",
@@ -23166,6 +23188,7 @@
   "04fa13268b1e6bd1": "Factory n’est pas disponible",
   "a8176b7646549478": "Connectez-vous à un serveur qui propose Factory.",
   "80dfb3287e18cb1f": "Nothing running",
+  "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "Ouvrir Travail",
   "7dccce45019811f5": "Livrez un élément depuis Travail, ou vérifiez et démarrez une idée avec l’assistant, et sa progression s’affiche ici.",
   "5e688ee237421cf6": [

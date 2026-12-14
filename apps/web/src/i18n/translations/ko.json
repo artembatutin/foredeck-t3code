@@ -4911,6 +4911,28 @@
   "0cb3ef0a31d378bd": [["count"], "시간"],
   "1c5bbc27975de5fd": [["count"], "일"],
   "c43bf503e3b39e97": ["차단됨 ", ["elapsed"]],
+  "11a79e2a909f81a2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnItem"], " waits on another item"],
+        "other": [["waitOnItem"], " wait on another item"]
+      }
+    ]
+  ],
+  "3237c57fd6136e2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnOwner"], " waits on you"],
+        "other": [["waitOnOwner"], " wait on you"]
+      }
+    ]
+  ],
+  "eedd67c70bd2339a": [["open"], " open, none queued."],
+  "ea8274fe8c4a9f57": [["open"], " open, none queued: ", ["reasons"], "."],
   "533a8dfdd44cd3b7": "다시 대기열에 추가하거나 전달할 때까지 대기열에서 빠집니다.",
   "be96ae9e6127946b": "대기열에 추가",
   "8696f5b4541ae22f": "지금 전달",
@@ -21925,6 +21947,7 @@
   "04fa13268b1e6bd1": "Factory를 사용할 수 없음",
   "a8176b7646549478": "Factory를 제공하는 서버에 연결하세요.",
   "80dfb3287e18cb1f": "Nothing running",
+  "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "작업 열기",
   "7dccce45019811f5": "작업에서 항목을 전달하거나 어시스턴트와 아이디어를 검토하고 시작하면 진행 상황이 여기에 표시됩니다.",
   "5e688ee237421cf6": [

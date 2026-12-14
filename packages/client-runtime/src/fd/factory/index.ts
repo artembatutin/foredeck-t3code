@@ -274,6 +274,7 @@ export {
 export { factoryCommandFromLine, factoryCommandLine } from "./commandLine.ts";
 export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
 export { factoryNeedsOwner, factoryQueuedPlaces, factoryWaitingOn } from "./upNext.ts";
+export { createFactoryIdleAtoms, type FactoryIdleCounts, factoryIdleReason } from "./idle.ts";
 export {
   createFactoryUpNextAtoms,
   type FactoryUpNextList,

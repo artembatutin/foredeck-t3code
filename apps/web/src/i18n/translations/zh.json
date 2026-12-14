@@ -4766,6 +4766,28 @@
   "0cb3ef0a31d378bd": [["count"], " 小时"],
   "1c5bbc27975de5fd": [["count"], " 天"],
   "c43bf503e3b39e97": ["已阻塞 ", ["elapsed"]],
+  "11a79e2a909f81a2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnItem"], " waits on another item"],
+        "other": [["waitOnItem"], " wait on another item"]
+      }
+    ]
+  ],
+  "3237c57fd6136e2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnOwner"], " waits on you"],
+        "other": [["waitOnOwner"], " wait on you"]
+      }
+    ]
+  ],
+  "eedd67c70bd2339a": [["open"], " open, none queued."],
+  "ea8274fe8c4a9f57": [["open"], " open, none queued: ", ["reasons"], "."],
   "533a8dfdd44cd3b7": "已移出队列，直到你重新加入队列或重新交付。",
   "be96ae9e6127946b": "加入队列",
   "8696f5b4541ae22f": "立即交付",
@@ -21447,6 +21469,7 @@
   "04fa13268b1e6bd1": "Factory 不可用",
   "a8176b7646549478": "请连接到提供 Factory 的服务器。",
   "80dfb3287e18cb1f": "Nothing running",
+  "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "打开工作项",
   "7dccce45019811f5": "从工作项中交付一个项，或与助手审阅并开始一个想法，其进度会显示在这里。",
   "5e688ee237421cf6": [

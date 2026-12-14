@@ -1,6 +1,7 @@
 import {
   createFactoryEnvironmentAtoms,
   createFactoryFleetAtom,
+  createFactoryIdleAtoms,
   createFactoryUpNextAtoms,
   FACTORY_FLEET_INPUT,
   factoryFleet,
@@ -58,4 +59,10 @@ export const factoryUpNextAtom = createFactoryUpNextAtoms({
   deliveries: (query) => factoryEnvironment.deliveries(query),
   pagedList: (input) => workEnvironment.pagedList(input),
   nextStatus: (query) => factoryEnvironment.nextStatus(query),
+});
+
+/** What the given projects' open items wait on, for the empty state that says why nothing runs. */
+export const factoryIdleAtom = createFactoryIdleAtoms({
+  sources: (query) => workEnvironment.sources(query),
+  pagedList: (input) => workEnvironment.pagedList(input),
 });
