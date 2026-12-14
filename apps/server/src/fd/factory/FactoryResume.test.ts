@@ -777,6 +777,7 @@ const threadState = (threadId: ThreadId) =>
   ).pipe(
     Effect.provide(
       FactoryThreadEffects.layer.pipe(
+        Layer.provide(FactoryEvidence.layer),
         Layer.provide(ProviderRegistryMock.layer()),
         Layer.provide(Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({})),
       ),

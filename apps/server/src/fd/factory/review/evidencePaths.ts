@@ -5,7 +5,7 @@ import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
-import { validateReview } from "./validate.ts";
+import { checkedInReview, validateReview } from "./validate.ts";
 import type {
   FactoryReviewContext,
   FactoryReviewProblem,
@@ -115,7 +115,12 @@ export const checkChangedEvidence = (
   // Review paths decode normalized, as git names files: no `.` segment or trailing slash.
   const changed = new Set(changedPaths);
   return review.acceptance
-    .filter((check) => check.status === "verified" && !check.paths.some((p) => changed.has(p)))
+    .filter(
+      (check) =>
+        check.status === "verified" &&
+        checkedInReview(check) &&
+        !check.paths.some((p) => changed.has(p)),
+    )
     .map((check) => ({
       rule: "evidence_not_changed",
       description: `Criterion ${check.criterion} is verified, but none of its paths is a file this branch changed; cite a changed file that proves it, such as its test, or mark it untested.`,

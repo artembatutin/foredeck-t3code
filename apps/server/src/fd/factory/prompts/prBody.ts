@@ -2,6 +2,7 @@ import type { FactoryReviewSummary, FactoryVerifyReceipt } from "@t3tools/contra
 import { type WorkItemDetail, workItemClosingLine } from "@t3tools/contracts/fd/work-management";
 
 import type { FactoryBranchCommit } from "../git/branchFacts.ts";
+import type { FactoryLeftCriterion } from "../pipeline/state.ts";
 import { conventionalSubject, PULL_REQUEST_TITLE_MAX_CHARS } from "../git/publishedText.ts";
 import { commandLine, describeResult } from "./review.ts";
 
@@ -18,8 +19,15 @@ export type FactoryPullRequestItem = Pick<WorkItemDetail, "kind" | "key" | "titl
 export interface FactoryPullRequestEvidence {
   /** The passing verify run of the approved commit. */
   readonly receipt: FactoryVerifyReceipt;
-  /** The accepted review of that commit, and the round it closed. */
-  readonly review: { readonly round: number; readonly summary: FactoryReviewSummary };
+  /**
+   * The accepted review of that commit, the round it closed, and the criteria its reviews left to
+   * the pull request or the owner.
+   */
+  readonly review: {
+    readonly round: number;
+    readonly summary: FactoryReviewSummary;
+    readonly left?: ReadonlyArray<FactoryLeftCriterion>;
+  };
 }
 
 /** An accepted task, a parent's child item among them, and what its approval rests on. */
@@ -120,9 +128,45 @@ export const renderPullRequestTitle = (
   return `${head(bare)} ${summary}`;
 };
 
+/**
+ * A criterion left to the pull request or the owner as its body lists it, without the indent: its
+ * number, which the criteria as reviewed state, and the reviewer's evidence.
+ */
+const leftCriterionLine = ({ criterion, evidence }: FactoryLeftCriterion) =>
+  `${criterion}. ${oneLine(evidence)}`;
+
+const leftLines = (
+  left: ReadonlyArray<FactoryLeftCriterion>,
+  leftFor: FactoryLeftCriterion["leftFor"],
+  label: string,
+  indent: string,
+) => {
+  const entries = left.filter((entry) => entry.leftFor === leftFor);
+  return entries.length === 0
+    ? []
+    : [`${indent}- ${label}`, ...entries.map((entry) => `${indent}  ${leftCriterionLine(entry)}`)];
+};
+
+/**
+ * The criteria left to the pull request whose line the body does not hold, as a body cut to the
+ * host's limit can lose them. The pull request stage checks each such criterion here.
+ */
+export const missingPullRequestCriteria = (
+  body: string,
+  evidence: ReadonlyArray<FactoryPullRequestEvidence>,
+): ReadonlyArray<number> =>
+  evidence.flatMap(({ review }) =>
+    (review.left ?? [])
+      .filter(
+        (entry) => entry.leftFor === "pull_request" && !body.includes(leftCriterionLine(entry)),
+      )
+      .map((entry) => entry.criterion),
+  );
+
 const evidenceLines = ({ receipt, review }: FactoryPullRequestEvidence, indent: string) => {
   const { high, medium, low } = review.summary.findings;
   const criteria = review.summary.criteria ?? [];
+  const left = review.left ?? [];
   return [
     `${indent}- Verified commit: \`${receipt.headSha}\``,
     `${indent}- Verify command: \`${cut(commandLine(receipt), COMMAND_MAX_CHARS)}\`, ${describeResult(receipt)}`,
@@ -136,6 +180,8 @@ const evidenceLines = ({ receipt, review }: FactoryPullRequestEvidence, indent: 
             ({ criterion, requirement }) => `${indent}  ${criterion}. ${oneLine(requirement)}`,
           ),
         ]),
+    ...leftLines(left, "pull_request", "Checked in this pull request:", indent),
+    ...leftLines(left, "owner", "Left for you to check:", indent),
   ];
 };
 

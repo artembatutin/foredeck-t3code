@@ -1129,7 +1129,10 @@ const SEVERITY_LABELS: Record<FactoryFindingSeverity, string> = {
 /** One thing a review raised: a finding, a criterion it did not verify, or missing evidence. */
 export interface FactoryReviewNote {
   readonly key: string;
-  /** A finding's severity, "Criterion 2 failed", "Criterion 3 untested" or "Missing evidence". */
+  /**
+   * A finding's severity, "Criterion 2 failed", "Criterion 3 untested", "Criterion 4 left for you
+   * to check" or "Missing evidence".
+   */
   readonly label: string;
   /** Whether the reviewer marked the finding required. */
   readonly required: boolean;
@@ -1177,10 +1180,15 @@ export const factoryReviewNotes = (
     ...details.criteria.map((criterion) => ({
       key: `criterion:${criterion.criterion}`,
       label: resolve(
-        msg`Criterion ${{ criterion: criterion.criterion }} ${{ status: criterion.status }}`,
+        criterion.leftFor === "owner"
+          ? msg`Criterion ${{ criterion: criterion.criterion }} left for you to check`
+          : criterion.leftFor === "pull_request"
+            ? msg`Criterion ${{ criterion: criterion.criterion }} checked in the pull request`
+            : msg`Criterion ${{ criterion: criterion.criterion }} ${{ status: criterion.status }}`,
       ),
       required: false,
-      blocking: true,
+      // Review leaves these to the pull request or the owner; they never block the commit.
+      blocking: criterion.leftFor === undefined,
       location: undefined,
       detail: criterion.detail,
     })),

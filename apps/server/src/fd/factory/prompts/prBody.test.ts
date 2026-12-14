@@ -2,7 +2,11 @@ import type { FactoryReviewSummary, FactoryVerifyReceipt } from "@t3tools/contra
 import { describe, expect, it } from "vite-plus/test";
 
 import { pullRequestTextProblems } from "../git/publishedText.ts";
-import { renderPullRequestBody, renderPullRequestTitle } from "./prBody.ts";
+import {
+  missingPullRequestCriteria,
+  renderPullRequestBody,
+  renderPullRequestTitle,
+} from "./prBody.ts";
 
 const commits = (...subjects: ReadonlyArray<string>) => subjects.map((subject) => ({ subject }));
 const item = (title: string, key = "fd-aaaaaa") => ({ key, title });
@@ -183,30 +187,31 @@ describe("renderPullRequestBody", () => {
     expect(body("jira")).not.toContain("Fixes");
   });
 
+  const receipt: FactoryVerifyReceipt = {
+    version: 1,
+    headSha: "a".repeat(40),
+    tree: "c".repeat(40),
+    startedAt: "2026-10-24T10:00:00.000Z",
+    finishedAt: "2026-10-24T10:00:10.000Z",
+    code: 0,
+    timedOut: false,
+    durationMs: 10_000,
+    command: { executable: "npm", args: ["run", "test"] },
+    settingsHash: "settings-1",
+    platform: "darwin-arm64",
+    logPath: "/t3/userdata/fd-factory/delivery-1/verify-1.log",
+    outputHash: "output-1",
+  };
+  const summary = (criteria?: FactoryReviewSummary["criteria"]): FactoryReviewSummary => ({
+    headSha: receipt.headSha,
+    verdict: "pass",
+    blocking: false,
+    findings: { high: 0, medium: 0, low: 0 },
+    reviewedAt: "2026-10-24T10:01:00.000Z",
+    ...(criteria === undefined ? {} : { criteria }),
+  });
+
   it("lists the criteria the review judged, so an item without any shows what was inferred", () => {
-    const receipt: FactoryVerifyReceipt = {
-      version: 1,
-      headSha: "a".repeat(40),
-      tree: "c".repeat(40),
-      startedAt: "2026-10-24T10:00:00.000Z",
-      finishedAt: "2026-10-24T10:00:10.000Z",
-      code: 0,
-      timedOut: false,
-      durationMs: 10_000,
-      command: { executable: "npm", args: ["run", "test"] },
-      settingsHash: "settings-1",
-      platform: "darwin-arm64",
-      logPath: "/t3/userdata/fd-factory/delivery-1/verify-1.log",
-      outputHash: "output-1",
-    };
-    const summary = (criteria?: FactoryReviewSummary["criteria"]): FactoryReviewSummary => ({
-      headSha: receipt.headSha,
-      verdict: "pass",
-      blocking: false,
-      findings: { high: 0, medium: 0, low: 0 },
-      reviewedAt: "2026-10-24T10:01:00.000Z",
-      ...(criteria === undefined ? {} : { criteria }),
-    });
     const body = (criteria?: FactoryReviewSummary["criteria"]) =>
       renderPullRequestBody({
         item: { kind: "markdown", key: "fd-1", title: "Add subtract", url: null },
@@ -223,5 +228,38 @@ describe("renderPullRequestBody", () => {
       "   - Acceptance criteria, as reviewed:\n     1. subtract(5, 3) returns 2.\n     2. A test covers subtract.",
     );
     expect(body()).not.toContain("Acceptance criteria");
+  });
+
+  it("writes the criteria left to it and to the owner, and finds each one it must hold", () => {
+    const left = [
+      {
+        criterion: 2,
+        leftFor: "owner" as const,
+        requirement: "One real web client pass.",
+        evidence: "The author reports a real web client pass.",
+      },
+      {
+        criterion: 3,
+        leftFor: "pull_request" as const,
+        requirement: "The pull request says whether mobile is covered.",
+        evidence: "Mobile is not covered; a follow-up item tracks it.",
+      },
+    ];
+    const task = {
+      title: "Add subtract",
+      receipt,
+      review: { round: 1, summary: summary(), left },
+    };
+    const written = renderPullRequestBody({
+      item: { kind: "markdown", key: "fd-1", title: "Add subtract", url: null },
+      tasks: [task],
+    });
+    expect(written).toContain(
+      "   - Checked in this pull request:\n     3. Mobile is not covered; a follow-up item tracks it.\n   - Left for you to check:\n     2. The author reports a real web client pass.",
+    );
+    expect(missingPullRequestCriteria(written, [task])).toEqual([]);
+    // A body that lost the line, as one cut to the host's limit would, is caught.
+    const cut = written.slice(0, written.indexOf("   - Checked in this pull request:"));
+    expect(missingPullRequestCriteria(cut, [task])).toEqual([3]);
   });
 });

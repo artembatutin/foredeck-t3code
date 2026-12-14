@@ -268,12 +268,8 @@ const makeLayer = (world: World) =>
         Layer.mock(FactoryReview.FactoryReview)({}),
       ),
     ),
-    Layer.provide(
-      FactoryVerifyRunner.layer.pipe(
-        Layer.provide(ProcessRunner.layer),
-        Layer.provide(FactoryEvidence.layer),
-      ),
-    ),
+    Layer.provide(FactoryVerifyRunner.layer.pipe(Layer.provide(ProcessRunner.layer))),
+    Layer.provideMerge(FactoryEvidence.layer),
     Layer.provideMerge(fakes(world)),
     Layer.provideMerge(ServerSettings.layerTest()),
     Layer.provideMerge(FactorySettings.layer),
@@ -1313,6 +1309,7 @@ describe("Factory fix-commit effort", () => {
             const effects = yield* FactoryThreadEffects.FactoryThreadEffects.pipe(
               Effect.provide(
                 FactoryThreadEffects.layer.pipe(
+                  Layer.provide(FactoryEvidence.layer),
                   Layer.provide(
                     Layer.mergeAll(
                       Layer.mock(ProviderRegistry.ProviderRegistry)({}),

@@ -318,6 +318,105 @@ describe("validateReview structural problems", () => {
   });
 });
 
+describe("criteria classed when the delivery started", () => {
+  const classed: FactoryReviewContext = {
+    ...planned,
+    criteriaCount: 3,
+    criterionClasses: [
+      { criterion: 1, check: "review" },
+      { criterion: 2, check: "owner" },
+      { criterion: 3, check: "pull_request" },
+    ],
+  };
+  const realClient = check(2, {
+    status: "untested",
+    evidence: "The author reports a real web client pass.",
+    paths: [],
+    checked_at: "owner",
+  });
+  const prNote = check(3, {
+    status: "untested",
+    evidence: "Mobile is not covered; a follow-up item tracks it.",
+    paths: [],
+    checked_at: "pull_request",
+  });
+
+  it("passes a review whose only unverified criteria are classed for the owner or the pull request", () => {
+    expect(validateReview(review({ acceptance: [check(1), realClient, prNote] }), classed)).toEqual(
+      {
+        status: "passing",
+        findings: { high: 0, medium: 0, low: 0 },
+      },
+    );
+  });
+
+  it("still blocks on an unverified criterion classed for review", () => {
+    const result = validateReview(
+      review({ acceptance: [check(1, { status: "untested" }), realClient, prNote] }),
+      classed,
+    );
+    expect(result.status === "blocking" && result.reasons.map(({ rule }) => rule)).toEqual([
+      "criterion_not_verified",
+    ]);
+  });
+
+  it("refuses a review that gives a criterion another class than the delivery's", () => {
+    const relabelled = check(1, { status: "untested", paths: [], checked_at: "owner" });
+    const result = validateReview(
+      review({ acceptance: [relabelled, realClient, prNote] }),
+      classed,
+    );
+    expect(result.status === "invalid" && result.problems).toEqual([
+      {
+        rule: "criterion_class_mismatch",
+        description:
+          'Criterion 1 is classed "review" for this delivery since it started; set its checked_at to "review".',
+      },
+    ]);
+    // Leaving the owner's criterion to review is refused too, so its class never drifts.
+    const dropped = check(2, { status: "untested", paths: [] });
+    expect(
+      validateReview(review({ acceptance: [check(1), dropped, prNote] }), classed).status,
+    ).toBe("invalid");
+  });
+
+  it("refuses a class on a review without classes: every criterion is review's", () => {
+    const result = validateReview(review({ acceptance: [check(1), realClient] }), planned);
+    expect(result.status === "invalid" && result.problems.map(({ rule }) => rule)).toEqual([
+      "criterion_class_mismatch",
+    ]);
+  });
+
+  it("refuses published evidence that names an AI tool", () => {
+    const named = check(3, { ...prNote, evidence: "Checked by hand in Claude Code." });
+    const result = validateReview(review({ acceptance: [check(1), realClient, named] }), classed);
+    expect(result.status === "invalid" && result.problems.map(({ rule }) => rule)).toEqual([
+      "evidence_names_ai_tool",
+    ]);
+  });
+
+  it("asks the owner only about unmet criteria classed for review", () => {
+    const decided = check(3, {
+      status: "failed",
+      evidence: "Only the owner can pick the copy.",
+      owner_decision: "Pick the button copy.",
+    });
+    const context: FactoryReviewContext = {
+      ...classed,
+      criterionClasses: [
+        { criterion: 2, check: "owner" },
+        { criterion: 3, check: "review" },
+      ],
+    };
+    const judged = review({ acceptance: [check(1), realClient, decided] });
+    const validation = validateReview(judged, context);
+    if (validation.status !== "blocking") throw new Error("Expected a blocking review.");
+    expect(ownerDecisions(judged, validation.reasons)).toEqual([
+      "Criterion 3 (Criterion 3 holds.): Pick the button copy.",
+    ]);
+  });
+});
+
 describe("ownerDecisions", () => {
   const blockingReasons = (judged: FactoryReview) => {
     const validation = validateReview(judged, planned);

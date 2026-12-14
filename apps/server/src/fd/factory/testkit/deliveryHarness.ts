@@ -1804,6 +1804,8 @@ export const withProject = <A, E>(
     readonly providers?: ReadonlyArray<ServerProvider>;
     /** The title of the item the project's source holds; the export button by default. */
     readonly itemTitle?: string;
+    /** The description of the item the project's source holds; none by default. */
+    readonly itemBody?: string;
     /** Wraps the Work service the server runs with, to fail some of its calls. */
     readonly work?: (service: WorkServiceShape) => WorkServiceShape;
     /** What a pull request's checks hand its reviewer; nothing when absent. */
@@ -1940,6 +1942,7 @@ export const withProject = <A, E>(
       const item = yield* workService.createItem(owner, {
         sourceId: source.sourceId,
         title: options.itemTitle ?? "Add the export button",
+        ...(options.itemBody === undefined ? {} : { body: options.itemBody }),
       });
       yield* git(root, ["add", "-A"]);
       yield* git(root, [...identity, "commit", "--no-verify", "-m", "docs: add the export task"]);

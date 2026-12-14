@@ -1,5 +1,7 @@
 import { type WorkItemDetail, workItemRefString } from "@t3tools/contracts/fd/work-management";
 
+import { classedCriteriaLines, type FactoryClassedCriterion } from "../review/criteriaClasses.ts";
+
 /**
  * The first message of an author thread: the Work item it implements and Looper's author rules,
  * condensed. Pure, so the exact text an author receives is tested rather than inferred.
@@ -121,6 +123,30 @@ export const ALREADY_DONE =
 export const ASK_OWNER =
   "If you cannot go further without something only the owner can decide or supply (a choice the item leaves open, an approval, credentials, an asset), commit no workaround: call the `factory_ask_owner` tool once with your questions, each with the options you see, then end your turn. The delivery waits for the owner, and their answer comes back to you as your next turn.";
 
+/** How the author reads each class of the item's criteria. */
+const AUTHOR_CLASS_HEADINGS: ReadonlyArray<readonly [FactoryClassedCriterion["check"], string]> = [
+  ["review", "Checked in review; each blocks until tests or the code show it:"],
+  [
+    "pull_request",
+    "Checked at the pull request stage, against its body; they do not block. End your final message with the note the pull request must carry for each; the reviewer takes it into the body:",
+  ],
+  [
+    "owner",
+    "Left for the owner to check; they do not block. Say in your final message what you checked for each, such as a real-client pass:",
+  ],
+];
+
+/** The section that tells the author how its item's criteria were classed; none when unclassed. */
+const classedCriteriaSection = (criteria: ReadonlyArray<FactoryClassedCriterion>) =>
+  criteria.length === 0
+    ? []
+    : [
+        [
+          `Factory classed this item's "Done when" criteria when the delivery started:`,
+          ...classedCriteriaLines(criteria, AUTHOR_CLASS_HEADINGS),
+        ].join("\n"),
+      ];
+
 export const renderAuthorPrompt = (input: {
   readonly item: FactoryAuthorItem;
   readonly branch: string;
@@ -129,6 +155,8 @@ export const renderAuthorPrompt = (input: {
   readonly rulesOverride?: string | undefined;
   /** Whether the author may report the item already done: a single item's, never a child's. */
   readonly offerAlreadyDone?: boolean;
+  /** The item's "Done when" criteria as classed when the delivery started. */
+  readonly criteria?: ReadonlyArray<FactoryClassedCriterion> | undefined;
 }): string => {
   const { item, verifyCommand } = input;
   const sections = itemSections(
@@ -137,6 +165,7 @@ export const renderAuthorPrompt = (input: {
   );
   sections.push(
     `Your task: implement this Work item on branch \`${input.branch}\` in this worktree.`,
+    ...classedCriteriaSection(input.criteria ?? []),
     "Optional: if you have the `factory_ask` tool, you may ask this delivery's planner or reviewers what a task, criterion or finding means. Do not ask what you can read yourself.",
     ...(input.offerAlreadyDone === true ? [ALREADY_DONE] : []),
     ASK_OWNER,

@@ -1,6 +1,7 @@
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
 import type { FactoryDoneReport } from "../pipeline/state.ts";
+import { classedCriteriaLines, type FactoryClassedCriterion } from "../review/criteriaClasses.ts";
 
 import { type FactoryAuthorItem, factoryThreadTitle, itemSections } from "./author.ts";
 
@@ -30,6 +31,8 @@ export interface FactoryReviewPromptInput {
   readonly pullRequestEvidence?: string | undefined;
   /** The author's report that the item is already done, with no commit of its own. */
   readonly doneReport?: FactoryDoneReport | undefined;
+  /** The item's "Done when" criteria as classed when the delivery started; none when it has none. */
+  readonly criteria?: ReadonlyArray<FactoryClassedCriterion> | undefined;
 }
 
 /** `Review: <title> · <key>`, or `<reviewer> review: <title> · <key>`, cut to the title limit. */
@@ -58,6 +61,7 @@ const shape = (criteria: string) =>
     '- `verdict`: "pass" only when nothing should block this commit, otherwise "changes-required".',
     '- `findings`: each with a short stable `id` (letters, digits, `.`, `_`, `-`), a `severity` of "high", "medium" or "low", `required` (whether the commit must change for it), the repository-relative `file`, the `line` or null, and the causal `detail`.',
     `- \`acceptance\`: ${criteria}. Each has the \`requirement\`, the criterion in one sentence, a \`status\` of "verified", "failed" or "untested", the \`evidence\` you checked, and \`paths\`: repository-relative files in this worktree that prove it, such as its tests. Mark a criterion verified only with such evidence, at least one of its paths a file this branch changed. The owner reads each \`requirement\` in the pull request to see how the item was understood. A \`requirement\` names no AI agent, model or provider, not even inside a file name, scope value or domain. Only on a criterion no change to this branch can meet, because only the owner can decide or supply what it needs (a choice the item leaves to them, an approval, an asset), add \`owner_decision\`: what the owner must decide or supply, with the options you see. When those criteria are all that block the commit, Factory asks the owner instead of sending the author another round.`,
+    '- `checked_at` on each acceptance entry: the class Factory gave the criterion when the delivery started, as the first message of this review lists them: "review", "pull_request" or "owner". A criterion it gave no class is "review". A review that gives a criterion another class is refused. Only "review" criteria block the commit; leave the others at the status you found, usually untested, and pass when nothing else blocks. On a "pull_request" criterion put in `evidence` the note the pull request must carry, in the author\'s words where it gave one, and Factory writes it into the body and checks it there; on an "owner" criterion put in `evidence` what the author reported for it, such as its real-client pass, and Factory leaves it for the owner. Their `evidence` is published, so it names no AI agent, model or provider.',
     "- `missing_evidence`: what you needed to judge the work and could not find; empty when nothing is missing. Every entry blocks the commit. The requirement text above is complete, so a task file absent from this worktree is not missing evidence. The server's verify result above is established, so not running the command again yourself is not missing evidence either.",
   ].join("\n");
 
@@ -154,11 +158,27 @@ const doneReportSection = (branch: string, report: FactoryDoneReport) =>
     "Cite existing files of this worktree as each criterion's `paths`; nothing on this branch changed, so none has to be a changed file.",
   ].join("\n");
 
+const CLASS_HEADINGS: ReadonlyArray<readonly [FactoryClassedCriterion["check"], string]> = [
+  ["review", 'Checked in review ("review"); each blocks the commit until verified:'],
+  [
+    "pull_request",
+    'Checked at the pull request stage ("pull_request"), against the body Factory writes; they do not block. Put in `evidence` the note the pull request must carry, from the author (ask it with `factory_ask` when its commits do not say):',
+  ],
+  [
+    "owner",
+    'Left for the owner to check ("owner"); they do not block. Put in `evidence` what the author reported for each:',
+  ],
+];
+
+const CLASSED_CRITERIA =
+  "one entry per criterion Factory classed above, numbered as listed there, with the `checked_at` of its class";
+
 export const renderReviewPrompt = (
   input: FactoryReviewPromptInput,
   rulesOverride?: string,
 ): string => {
   const { item, receipt } = input;
+  const classed = input.criteria ?? [];
   const range = `${input.baseline}..${receipt.headSha}`;
   const sections = itemSections(item, `Factory review of Work item ${item.key}: ${item.title}`);
   sections.push(
@@ -172,8 +192,19 @@ export const renderReviewPrompt = (
       : [
           `This review is the project reviewer "${input.reviewer.name}". Besides the rules below, judge the work by its instructions:\n\n${input.reviewer.instructions}`,
         ]),
+    ...(classed.length === 0
+      ? []
+      : [
+          [
+            `Factory classed this item's "Done when" criteria when the delivery started. Those classes are fixed: give each acceptance entry the \`checked_at\` of its class.`,
+            ...classedCriteriaLines(classed, CLASS_HEADINGS),
+          ].join("\n"),
+        ]),
     "Optional: if you have the `factory_ask` tool, you may ask the author why something was done, or another reviewer about its finding, before you file a finding. An answer is a claim: check it in the code.",
-    ...reviewInstructionSections(undefined, rulesOverride),
+    ...reviewInstructionSections(
+      classed.length === 0 ? undefined : CLASSED_CRITERIA,
+      rulesOverride,
+    ),
   );
   return sections.join("\n\n");
 };

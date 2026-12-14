@@ -62,21 +62,24 @@ export const reviewDetails = (
           SEVERITY_ORDER[left.severity] - SEVERITY_ORDER[right.severity],
       ),
   );
+  // A criterion left to the pull request or the owner is listed whatever review found, since its
+  // evidence is what they read; review did not test it, so a verified one reads as untested.
   const criteria = capped(
-    review.acceptance.flatMap((check) =>
-      check.status === "verified"
-        ? []
-        : [
-            {
-              criterion: check.criterion,
-              status: check.status,
-              detail: truncated(check.evidence),
-              ...(check.owner_decision === undefined
-                ? {}
-                : { ownerDecision: truncated(check.owner_decision) }),
-            },
-          ],
-    ),
+    review.acceptance.flatMap((check) => {
+      const leftFor = check.checked_at === "review" ? undefined : check.checked_at;
+      if (check.status === "verified" && leftFor === undefined) return [];
+      return [
+        {
+          criterion: check.criterion,
+          status: check.status === "verified" ? ("untested" as const) : check.status,
+          detail: truncated(check.evidence),
+          ...(check.owner_decision === undefined
+            ? {}
+            : { ownerDecision: truncated(check.owner_decision) }),
+          ...(leftFor === undefined ? {} : { leftFor }),
+        },
+      ];
+    }),
   );
   const missingEvidence = capped(review.missing_evidence.map(truncated));
   return {
