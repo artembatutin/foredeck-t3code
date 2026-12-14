@@ -34,6 +34,7 @@ import {
   FactoryTaskId,
   factoryLiftedPickOrder,
   FACTORY_NEXT_OVERLAP_CANDIDATES,
+  FACTORY_NEEDS_OWNER_LABEL,
 } from "@t3tools/contracts/fd/factory";
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
 import {
@@ -593,6 +594,8 @@ export type FactoryStartNextResult =
 export type FactoryQueueSkip = { readonly item: WorkItemSummary } & (
   | { readonly reason: "blocked"; readonly blockedBy: ReadonlyArray<WorkItemId> }
   | { readonly reason: "held"; readonly outcome: WorkHeldOutcome }
+  /** Labeled `FACTORY_NEEDS_OWNER_LABEL`; it starts once the owner removes the label. */
+  | { readonly reason: "needs_owner" }
   | { readonly reason: "delivering"; readonly deliveryId: FactoryDeliveryId }
   | { readonly reason: "open_thread"; readonly threadId: ThreadId }
   | { readonly reason: "start_failed"; readonly failure: FactoryNotStarted }
@@ -1744,6 +1747,10 @@ const make = Effect.gen(function* () {
           // A result of the item waits on the owner: nothing is delivered again until they act.
           if (workItemHeld(item) && item.held !== undefined) {
             skipped.push({ item, reason: "held", outcome: item.held.outcome });
+            continue;
+          }
+          if (item.labels.includes(FACTORY_NEEDS_OWNER_LABEL)) {
+            skipped.push({ item, reason: "needs_owner" });
             continue;
           }
           const deliveryId = active.get(workItemRefString(item.ref));

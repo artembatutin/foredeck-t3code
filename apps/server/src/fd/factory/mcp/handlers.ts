@@ -238,6 +238,8 @@ const skipReasonOf = (skip: FactoryService.FactoryQueueSkip) => {
       return { reason: skip.reason, blockedBy: skip.blockedBy };
     case "held":
       return { reason: skip.reason, outcome: skip.outcome };
+    case "needs_owner":
+      return { reason: skip.reason };
     case "delivering":
       return { reason: skip.reason, deliveryId: skip.deliveryId };
     case "open_thread":

@@ -1,3 +1,4 @@
+import { factoryNeedsOwner } from "@t3tools/client-runtime/fd/factory";
 import { msg } from "gt-react";
 import { FactoryIcon, PauseIcon, PlayIcon, XIcon } from "lucide-react";
 
@@ -15,6 +16,8 @@ import {
 /** The item the Work page's detail shows, as its Factory section reports it. */
 export interface FactoryOpenItem extends FactoryDeliverTarget {
   readonly key: string;
+  /** The item's labels, so a Deliver of one waiting on its owner asks first. */
+  readonly labels?: ReadonlyArray<string> | undefined;
   /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
   readonly openStart?: (() => void) | undefined;
   /** Present only while the item's delivery offers the control; run like the section's buttons. */
@@ -92,7 +95,7 @@ export function factoryDeliveryPaletteActions(
 
 /**
  * The palette's Factory action: Deliver, for the item open in the Work page's detail when the
- * shared Deliver rule allows it. A start refused for a missing
+ * shared Deliver rule allows it, asking first for one waiting on its owner. A start refused for a missing
  * verify command or model opens the Start dialog to set it up; any other refusal is reported.
  */
 export function factoryPaletteActions(
@@ -101,6 +104,8 @@ export function factoryPaletteActions(
     /** What the Deliver rule reads of the open item's environment and project. */
     readonly destination: Omit<FactoryDeliverInput, "environmentId" | "itemRef">;
     readonly deliver: (target: FactoryDeliverTarget) => Promise<FactoryStartFailure | null>;
+    /** Asks the owner a question; Deliver of an item waiting on them goes ahead only on yes. */
+    readonly confirm: (question: string) => Promise<boolean>;
     readonly report: (message: string) => void;
   },
   resolve: MessageResolver = m,
@@ -112,6 +117,12 @@ export function factoryPaletteActions(
   if (!factoryDeliverable(destination)) return [];
   const target = { environmentId, projectId, itemRef };
   const deliver = async () => {
+    if (
+      factoryNeedsOwner(openItem) &&
+      !(await input.confirm(resolve(msg("This item waits on you. Deliver anyway?"))))
+    ) {
+      return;
+    }
     const text = factoryStartRefusalText(await input.deliver(target), openItem.openStart);
     if (text !== null) input.report(text);
   };

@@ -266,13 +266,14 @@ export const workShownLabels = (
 
 /**
  * A queued item's place in the order the feature driving it starts items: next, a number from 2,
- * or after the item blocking it, which leaves it unnumbered. `before` names the item waiting on it
- * whose priority moved it up.
+ * after the item blocking it, or waiting on its owner; the last two leave it unnumbered. `before`
+ * names the item waiting on it whose priority moved it up.
  */
 export type WorkQueuePlace =
   | { readonly kind: "next"; readonly before?: string }
   | { readonly kind: "number"; readonly place: number; readonly before?: string }
-  | { readonly kind: "after"; readonly key: string };
+  | { readonly kind: "after"; readonly key: string }
+  | { readonly kind: "owner" };
 
 /** Why a queued item starts ahead of its own priority: `before fd-x`, the item waiting on it. */
 export const workQueueBeforeLabel = (key: string, resolve: M = mFallback): string =>
@@ -283,6 +284,11 @@ export const workQueueBeforeLabel = (key: string, resolve: M = mFallback): strin
   );
 
 export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallback): string => {
+  if (place.kind === "owner") {
+    return resolve(
+      msg({ context: "a queued work item waits for its owner to decide" })`Waits on you`,
+    );
+  }
   if (place.kind === "after") {
     return resolve(
       msg({

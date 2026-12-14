@@ -1,5 +1,5 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import { FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
 import {
   WorkItemId,
   type WorkItemSummary,
@@ -25,6 +25,20 @@ const host = vi.hoisted(() => ({
   started: [] as Array<unknown>,
   sent: [] as Array<readonly [unknown, unknown]>,
   toasts: [] as Array<{ title: string; undo: { run: () => Promise<boolean> } }>,
+  /** The questions the confirmation asked, and what the owner answers. */
+  asked: [] as Array<string>,
+  confirms: true,
+}));
+
+vi.mock("../../localApi", () => ({
+  readLocalApi: () => ({
+    dialogs: {
+      confirm: (question: string) => {
+        host.asked.push(question);
+        return Promise.resolve(host.confirms);
+      },
+    },
+  }),
 }));
 
 vi.mock("./hooks", () => ({
@@ -107,13 +121,20 @@ beforeEach(() => {
   host.started.length = 0;
   host.sent.length = 0;
   host.toasts.length = 0;
+  host.asked.length = 0;
+  host.confirms = true;
 });
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = undefined;
 });
 
-const render = (removable = true) => {
+const waitingOnOwner = {
+  ...item,
+  labels: [FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL],
+} as WorkItemSummary;
+
+const render = (removable = true, shownItem: WorkItemSummary = item) => {
   const errors: Array<string | null> = [];
   const opened: Array<true> = [];
   act(() => {
@@ -121,7 +142,7 @@ const render = (removable = true) => {
       <FactoryUpNextRowMenu
         environmentId={environmentId}
         projectId={projectId}
-        item={item}
+        item={shownItem}
         removable={removable}
         toasts={
           {
@@ -199,5 +220,52 @@ describe("FactoryUpNextRowMenu", () => {
   it("offers no Remove from queue where the session may not change the item's labels", () => {
     const { root } = render(false);
     expect(items(root).map(text)).toEqual(["Open item", "Deliver now"]);
+  });
+
+  it("offers an item waiting on its owner to let Factory start it, which takes that label off", async () => {
+    const { root, errors } = render(true, waitingOnOwner);
+    expect(items(root).map(text)).toEqual([
+      "Open item",
+      "Deliver now",
+      "Let Factory start it",
+      "Remove from queue",
+    ]);
+    await act(async () => itemNamed(root, "Let Factory start it").props.onClick());
+    expect(host.sent).toEqual([
+      [
+        workCommands.updateItem,
+        {
+          environmentId,
+          input: { ref, labels: { add: [], remove: [FACTORY_NEEDS_OWNER_LABEL] } },
+        },
+      ],
+    ]);
+    expect(errors.at(-1)).toBeNull();
+    expect(host.toasts.map((toast) => toast.title)).toEqual(["fd-queued no longer waits on you"]);
+    await act(async () => void (await host.toasts[0]!.undo.run()));
+    expect(host.sent.at(-1)).toEqual([
+      workCommands.updateItem,
+      { environmentId, input: { ref, labels: { add: [FACTORY_NEEDS_OWNER_LABEL], remove: [] } } },
+    ]);
+  });
+
+  it("asks before Deliver now of an item waiting on its owner, and starts nothing when declined", async () => {
+    host.confirms = false;
+    const { root } = render(true, waitingOnOwner);
+    await act(async () => itemNamed(root, "Deliver now").props.onClick());
+    expect(host.asked).toEqual(["This item waits on you. Deliver anyway?"]);
+    expect(host.started).toEqual([]);
+
+    host.confirms = true;
+    await act(async () => itemNamed(root, "Deliver now").props.onClick());
+    expect(host.started).toEqual([{ environmentId, projectId, itemRef: ref }]);
+  });
+
+  it("asks nothing before Deliver now of an item that does not wait on its owner", async () => {
+    const { root } = render();
+    expect(items(root).map(text)).not.toContain("Let Factory start it");
+    await act(async () => itemNamed(root, "Deliver now").props.onClick());
+    expect(host.asked).toEqual([]);
+    expect(host.started).toHaveLength(1);
   });
 });

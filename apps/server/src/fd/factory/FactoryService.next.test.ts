@@ -10,6 +10,8 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import {
+  FACTORY_AUTOPILOT_LABEL,
+  FACTORY_NEEDS_OWNER_LABEL,
   type FactoryCommand,
   FactoryDeliveryId,
   FactoryProjectSettings,
@@ -404,6 +406,47 @@ describe("FactoryService.startNext picks", () => {
         const named = yield* factory.start({ itemRef: world.itemRef }).pipe(Effect.orDie);
         yield* world.launched(named.deliveryId);
         assert.isUndefined(yield* held(world.itemRef));
+      }),
+    ),
+  );
+
+  it.live("skips an autopilot item that needs its owner, until they remove the label", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const factory = yield* FactoryService.FactoryService;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-h00002",
+            title: "Owner decides",
+            status: "todo",
+            day: 9,
+            labels: `${FACTORY_AUTOPILOT_LABEL}, ${FACTORY_NEEDS_OWNER_LABEL}`,
+          },
+        ]);
+        const waiting = refOf(world.itemRef.sourceId, "fd-h00002");
+        const input = { projectId: world.projectId, label: FACTORY_AUTOPILOT_LABEL };
+        assert.deepStrictEqual(yield* startNext(input), {
+          type: "nothing_ready",
+          incomplete: false,
+        });
+        const listed = yield* factory.queue({ ...input, limit: 10 }).pipe(Effect.orDie);
+        assert.deepStrictEqual(listed.queue, []);
+        assert.deepStrictEqual(
+          listed.notStarting.map(({ item, reason }) => ({ item: key(item.ref), reason })),
+          [{ item: key(waiting), reason: "needs_owner" }],
+        );
+        assert.deepStrictEqual(yield* deliveredItems(world), []);
+
+        yield* work
+          .updateItem(owner, {
+            ref: waiting,
+            labels: { add: [], remove: [FACTORY_NEEDS_OWNER_LABEL] },
+          })
+          .pipe(Effect.orDie);
+        const next = started(yield* startNext(input));
+        assert.strictEqual(key(next.itemRef), key(waiting));
+        yield* world.launched(next.deliveryId);
       }),
     ),
   );

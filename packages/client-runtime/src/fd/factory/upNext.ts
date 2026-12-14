@@ -1,5 +1,6 @@
 import {
   FACTORY_AUTOPILOT_LABEL,
+  FACTORY_NEEDS_OWNER_LABEL,
   FACTORY_NEXT_OVERLAP_CANDIDATES,
   type FactoryDelivery,
   factoryLiftedPickOrder,
@@ -15,6 +16,10 @@ import {
 import { type WorkQueuePlace, workWaitingOn } from "../work-management/index.ts";
 
 import { factoryDeliveryInProgress } from "./section.ts";
+
+/** Whether the item waits on its owner: Factory never starts it until they remove the label. */
+export const factoryNeedsOwner = (item: { readonly labels?: ReadonlyArray<string> | undefined }) =>
+  item.labels?.includes(FACTORY_NEEDS_OWNER_LABEL) === true;
 
 /**
  * The items Factory may pick in the order it tries them: its pick order, except that of the first
@@ -38,10 +43,9 @@ const startOrder = <Item extends Pick<WorkItemSummary, "ref" | "priority" | "cre
 };
 
 /**
- * A project's queued items as Factory would start them: the ones it may pick, in the order it
- * tries them (`overlapping` as its last attempt reported), then the ones another item blocks. It
- * applies `startNext`'s filter to a listing, except that an item with an open thread stays listed,
- * since a listing does not show links; Factory skips it.
+ * A project's queued items as Factory would start them: those it may pick in its order
+ * (`overlapping` as its last attempt reported), then those another item blocks. Items with an open
+ * thread (a listing shows no links) or waiting on their owner stay listed; Factory skips both.
  */
 export const factoryUpNext = <
   Item extends Pick<
@@ -100,14 +104,14 @@ export const factoryLiftedBefore = (
 
 /**
  * A queued group as Factory starts it, each item with its place: by Factory's pick order, the first
- * Next and the rest numbered from 2, each that starts ahead of its own priority naming the item
- * waiting on it, then the items another item blocks, unnumbered and after their first blocker
- * `keyOf` names (its id when none does).
+ * Next and the rest numbered from 2 (one waiting on its owner stays in place unnumbered, as Factory
+ * never starts it), each moved ahead of its priority naming who waits on it, then the items another
+ * item blocks, after their first blocker `keyOf` names (its id when none does).
  */
 export const factoryQueuedPlaces = <
   Item extends Pick<
     WorkItemSummary,
-    "ref" | "key" | "blocked" | "blockedBy" | "priority" | "createdAt"
+    "ref" | "key" | "labels" | "blocked" | "blockedBy" | "priority" | "createdAt"
   >,
 >(
   items: ReadonlyArray<Item>,
@@ -122,14 +126,16 @@ export const factoryQueuedPlaces = <
     const lift = lifts.get(workItemRefString(item.ref));
     return lift === undefined ? {} : { before: keyOf(lift.before.ref) ?? lift.before.key };
   };
+  let numbered = 0;
+  const placeOf = (item: Item): WorkQueuePlace => {
+    if (factoryNeedsOwner(item)) return { kind: "owner" };
+    numbered += 1;
+    return numbered === 1
+      ? { kind: "next", ...before(item) }
+      : { kind: "number", place: numbered, ...before(item) };
+  };
   return [
-    ...free.map((item, index) => ({
-      item,
-      place:
-        index === 0
-          ? ({ kind: "next", ...before(item) } as const)
-          : { kind: "number" as const, place: index + 1, ...before(item) },
-    })),
+    ...free.map((item) => ({ item, place: placeOf(item) })),
     ...blocked.map((item) => ({ item, place: { kind: "after" as const, key: blocker(item) } })),
   ];
 };

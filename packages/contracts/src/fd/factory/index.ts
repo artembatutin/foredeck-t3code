@@ -27,6 +27,7 @@ export {
   FactoryNotStarted,
   FactoryStartFailureReason,
   FACTORY_AUTOPILOT_LABEL,
+  FACTORY_NEEDS_OWNER_LABEL,
   factoryNextPickOrder,
   factoryPickLifts,
   factoryLiftedPickOrder,

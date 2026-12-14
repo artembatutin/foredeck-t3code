@@ -1,4 +1,5 @@
 import {
+  factoryNeedsOwner,
   factoryQueueHeldText,
   type FactoryUpNextList,
   factoryUpNextReason,
@@ -71,6 +72,11 @@ export function FactoryUpNext({
   const rows = list?.rows ?? [];
   const ready = rows.filter(({ item }) => !item.blocked);
   const shown = ready.slice(0, SHOWN);
+  // Factory starts none waiting on the owner, so the numbers count only the others.
+  const positions = new Map<WorkItemSummary, number>();
+  for (const { item } of ready) {
+    if (!factoryNeedsOwner(item)) positions.set(item, positions.size + 1);
+  }
   const more = ready.length - shown.length;
   const waiting = rows.length - ready.length;
   const fold =
@@ -97,12 +103,12 @@ export function FactoryUpNext({
           </Text>
         ) : null}
       </View>
-      {shown.map(({ item, source, before }, index) => (
+      {shown.map(({ item, source, before }) => (
         <UpNextRow
           key={`${item.ref.sourceId}:${item.ref.itemId}`}
           environmentId={environmentId}
           item={item}
-          position={index + 1}
+          position={positions.get(item) ?? null}
           before={before === undefined ? null : workQueueBeforeLabel(before, messages)}
           removable={source.capabilities.fields.includes("labels")}
           onOpen={() => onOpen(item.ref)}
@@ -131,8 +137,11 @@ function UpNextRow({
 }: {
   readonly environmentId: EnvironmentId;
   readonly item: WorkItemSummary;
-  /** Where it stands in the order Factory starts the project's items, from 1. */
-  readonly position: number;
+  /**
+   * Where it stands in the order Factory starts the project's items, from 1; null when it waits on
+   * its owner.
+   */
+  readonly position: number | null;
   /** Why it starts ahead of its own priority (`before fd-x`); null when it does not. */
   readonly before: string | null;
   /** Whether its source edits labels. */
@@ -145,6 +154,7 @@ function UpNextRow({
   const updateItem = useAtomCommand(workCommands.updateItem, { reportFailure: false });
   const writable = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const [error, setError] = useState<string | null>(null);
+  const waitsOnYou = gt`Waits on you`;
   const remove = async () => {
     setError(null);
     const outcome = await removeWorkLabel({
@@ -161,14 +171,20 @@ function UpNextRow({
   const row = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${position}. ${item.key} ${item.title}`}
+      accessibilityLabel={
+        position === null
+          ? `${item.key} ${item.title}, ${waitsOnYou}`
+          : `${position}. ${item.key} ${item.title}`
+      }
       onPress={onOpen}
       className="flex-row items-center gap-3 bg-screen px-4 py-2"
     >
       <Text className="w-4 text-xs text-foreground-tertiary tabular-nums">{position}</Text>
       <View className="min-w-0 flex-1">
         <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-          {before === null ? item.key : `${item.key} · ${before}`}
+          {[item.key, position === null ? waitsOnYou : null, before]
+            .filter((part) => part !== null)
+            .join(" · ")}
         </Text>
         <Text className="text-sm text-foreground" numberOfLines={1}>
           {item.title}

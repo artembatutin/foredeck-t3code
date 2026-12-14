@@ -5351,6 +5351,7 @@
   "2858efc6b08d62ef": "딜리버리 자리가 비면 우선순위가 높은 것부터 Factory가 시작합니다.",
   "c9f8587415510ffc": "대기열에 추가됨.",
   "fbb5e090bb57c3c9": "대기열에 추가됨. 열린 스레드가 정리되면 시작합니다.",
+  "d0a38b260e5b2bf6": "Queued, but it waits on you. Factory starts it once you remove needs-owner.",
   "2068c5a6ecc5eb0a": "대기열에 추가하는 중…",
   "c868b348e6b2f4b0": "대기열에서 제거",
   "f0d321812ac7d718": "제거 중…",
@@ -5513,6 +5514,7 @@
   "c7eee0dc6ca34974": "취소됨",
   "b677f985b6935ff9": "알 수 없음",
   "59abfaf45647c146": [["key"], " 이전"],
+  "c6b95b5e2277db08": "Waits on you",
   "134892abcf853ebb": [["key"], " 다음"],
   "d09e51ec3cc7ad40": "다음",
   "316c51f5ae60085f": [["key"], " 대기 중"],
@@ -21636,6 +21638,7 @@
   "196fdbad371c6631": "항목 열기",
   "1b7c524fccf06537": "확인 필요",
   "622a159ad0eabdcb": "실행 중",
+  "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Factory 불러오는 중…",
   "babcd4b974e6ebd8": "풀 리퀘스트 열기",
@@ -21982,9 +21985,13 @@
   "f256b358d2fca114": ["이 전달의 ", ["count"], " 보기"],
   "1cdd3218f6473ff6": "이 전달의 스레드",
   "a069b8e067b76254": "내 차례",
+  "1e6b05bea2c7e71a": [["key"], " no longer waits on you"],
+  "2d6b67d1f15c1565": ["Undone. ", ["key"], " waits on you again"],
   "4922bb99b6524009": [["key"], "을(를) 대기열에서 제거했습니다"],
   "d30b3f20bc399347": ["실행 취소됨. ", ["key"], "이(가) 다시 대기열에 있습니다"],
   "f1e482bf8bf162c4": "전달 중…",
+  "537d2001dca6b769": "Letting Factory start it…",
+  "fa289d0943696417": "Let Factory start it",
   "bd3386b20bcef1b8": [
     {
       "i": 1,
@@ -22000,6 +22007,7 @@
     },
     "개"
   ],
+  "1cdbdb6e059110f2": "Waits on you",
   "69961bb44d534f58": [
     {
       "i": 1,

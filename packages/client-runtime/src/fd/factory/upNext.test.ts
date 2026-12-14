@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts";
 import {
   FACTORY_AUTOPILOT_LABEL,
+  FACTORY_NEEDS_OWNER_LABEL,
   type FactoryDelivery,
   FactoryDeliveryId,
 } from "@t3tools/contracts/fd/factory";
@@ -236,6 +237,29 @@ describe("factoryQueuedPlaces", () => {
     expect(
       places([item("fd-block1", { blocked: true, blockedBy: [WorkItemId.make("x")] })]),
     ).toEqual(["fd-block1 after x"]);
+  });
+
+  it("keeps an item waiting on its owner in place, unnumbered, and numbers the rest past it", () => {
+    const owner = [FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL];
+    expect(
+      places([
+        item("fd-medium", { priority: "medium" }),
+        item("fd-owner1", { priority: "high", labels: owner }),
+        item("fd-low001", { priority: "low" }),
+        item("fd-owner2", { priority: "low", labels: owner }),
+      ]),
+    ).toEqual([
+      "fd-owner1 Waits on you",
+      "fd-medium Next",
+      "fd-low001 2",
+      "fd-owner2 Waits on you",
+    ]);
+  });
+
+  it("names no Next when every free queued item waits on its owner", () => {
+    expect(
+      places([item("fd-owner1", { labels: [FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL] })]),
+    ).toEqual(["fd-owner1 Waits on you"]);
   });
 });
 
