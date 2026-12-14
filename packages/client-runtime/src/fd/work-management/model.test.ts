@@ -24,6 +24,7 @@ import {
   runStateOf,
   selectWorkProject,
   WORK_DEFAULT_MARKDOWN_SOURCE,
+  WORK_STATUS_LABELS,
   type WorkThreadShell,
   workBranchPreview,
   workCloseOnMerge,
@@ -395,7 +396,7 @@ describe("workItemSignal", () => {
     const label = (...args: Parameters<typeof workItemSignalLabel>) =>
       mFallback(workItemSignalLabel(...args));
     expect(workItemSignal(cancelled, [], idle)).toBe("stopped");
-    expect(label("stopped", cancelled)).toBe("Cancelled");
+    expect(label("stopped", cancelled)).toBe("Delivery cancelled");
     expect(workItemSignalCancelled("stopped", cancelled)).toBe(true);
     expect(workItemSignal(stoppedRun, [], idle)).toBe("stopped");
     expect(label("stopped", stoppedRun)).toBe("Stopped");
@@ -1136,6 +1137,15 @@ describe("a Work row's one badge", () => {
       "Finished, review",
     );
     expect(label("finished", {})).toBe("Finished, review");
+  });
+
+  it("names a cancelled delivery apart from the item status Cancelled", () => {
+    const label = (...args: Parameters<typeof workItemSignalLabel>) =>
+      mFallback(workItemSignalLabel(...args));
+    expect(label("stopped", { held: { ended: "delivery", outcome: "stopped", at } })).toBe(
+      "Delivery cancelled",
+    );
+    expect(mFallback(WORK_STATUS_LABELS.cancelled)).toBe("Cancelled");
   });
 });
 

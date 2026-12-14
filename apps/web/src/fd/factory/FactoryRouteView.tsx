@@ -1,8 +1,8 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
-  FACTORY_FINISHED_WINDOW_MS,
   FACTORY_START_SETUP_TEXT,
   factoryFinished,
+  factoryFinishedSince,
   factoryFleet,
   factoryFleetGroups,
   factoryQueueHeldText,
@@ -84,10 +84,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const refreshFleet = useRefreshFactoryFleet();
   useLiveRefresh(refreshFleet, { key: "factory-fleet" });
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
-  // On the hour, so the read is not keyed anew, refetched and blanked every minute.
-  const allFinished = useFactoryFinished(
-    new Date(Math.floor((nowMs - FACTORY_FINISHED_WINDOW_MS) / HOUR_MS) * HOUR_MS).toISOString(),
-  );
+  const allFinished = useFactoryFinished(factoryFinishedSince(nowMs));
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const projects = useProjects();
   const { environments } = useEnvironments();
@@ -527,5 +524,3 @@ function UpNextList({
     </FdListSection>
   );
 }
-
-const HOUR_MS = 60 * 60 * 1000;

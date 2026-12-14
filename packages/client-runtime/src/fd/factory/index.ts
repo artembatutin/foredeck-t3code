@@ -2,9 +2,10 @@ export { createFactoryEnvironmentAtoms, type EnvironmentTarget } from "./atoms.t
 export { factoryCreateFinish, type FactoryCreateFinish } from "./createFinish.ts";
 export {
   FACTORY_FINISHED_SHOWN,
-  FACTORY_FINISHED_WINDOW_MS,
   FACTORY_FLEET_INPUT,
+  factoryCancelledDeliveryNote,
   factoryFinished,
+  factoryFinishedSince,
   factoryFleet,
   factoryFleetGroups,
   factoryNeedsYouCount,
