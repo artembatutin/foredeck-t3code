@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 
 import { WorkUnavailable } from "./errors.ts";
 import type { WorkSourceAdapter } from "./sources/WorkSourceAdapter.ts";
@@ -65,6 +66,32 @@ describe("WorkService openItems", () => {
       assert.isFalse(source.reads[1]!.interactive);
     }).pipe(Effect.provide(harness.layer));
   });
+
+  it.effect(
+    "lets an item closed behind Work's back leave the counts when it leaves the list",
+    () => {
+      const markdown = fakeAdapter("markdown");
+      const harness = makeHarness([markdown.adapter]);
+      harness.projects.set(alpha, projectRow(alpha, "/projects/alpha"));
+      return Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const { sourceId } = yield* work.saveSource(owner, {
+          projectId: alpha,
+          label: "Tasks",
+          config: markdownConfig("tasks"),
+        });
+        const item = yield* work.createItem(owner, { sourceId, title: "Open one" });
+        assert.strictEqual((yield* work.openItems(owner, { sourceId })).items.length, 1);
+
+        // A merge on disk that no watcher reported: no cache generation moves.
+        markdown.edit(item.ref.itemId, { status: "done" });
+        yield* TestClock.adjust("1 minute");
+        const listed = yield* work.listItems(owner, { sourceId, limit: 50, statuses: ["todo"] });
+        assert.deepStrictEqual(listed.items, []);
+        assert.deepStrictEqual((yield* work.openItems(owner, { sourceId })).items, []);
+      }).pipe(Effect.provide(harness.layer));
+    },
+  );
 
   it.effect("stops at the list's own page budget and says there are more", () => {
     const markdown = fakeAdapter("markdown");

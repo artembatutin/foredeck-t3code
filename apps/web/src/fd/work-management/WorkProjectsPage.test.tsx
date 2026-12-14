@@ -1,5 +1,6 @@
+import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { cloneElement, createElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -15,7 +16,10 @@ interface FakeSource {
 const fixture = vi.hoisted(() => ({
   sources: new Map<string, ReadonlyArray<FakeSource>>(),
   needsYou: new Map<string, number>(),
+  toDo: new Map<string, number>(),
   atoms: new Map<string, unknown>(),
+  /** The live refresh each mounted row registered, by its view key. */
+  liveRefresh: new Map<string, (() => unknown) | null>(),
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -52,9 +56,12 @@ vi.mock("./state", () => ({
       const key = `open:${sourceIds.join(",")}`;
       if (!fixture.atoms.has(key)) {
         const projectId = sourceIds[0]!.replace(/^source-/, "");
-        const items = Array.from({ length: fixture.needsYou.get(projectId) ?? 0 }, (_, index) => ({
+        const items = [
+          ...Array.from({ length: fixture.needsYou.get(projectId) ?? 0 }, () => "needs-you"),
+          ...Array.from({ length: fixture.toDo.get(projectId) ?? 0 }, () => "not-started"),
+        ].map((group, index) => ({
           ref: { sourceId: sourceIds[0], itemId: `item-${index}` },
-          group: "needs-you",
+          group,
         }));
         fixture.atoms.set(key, Atom.make({ items, more: false, waiting: false }));
       }
@@ -71,6 +78,11 @@ vi.mock("../../state/query", () => ({
 }));
 vi.mock("../../state/entities", () => ({ useThreadShells: () => [] }));
 vi.mock("../../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));
+vi.mock("../../hooks/useLiveRefresh", () => ({
+  useLiveRefresh: (refresh: (() => unknown) | null, options: { key: string }) => {
+    fixture.liveRefresh.set(options.key, refresh);
+  },
+}));
 vi.mock("./useEscapeToGoBack", () => ({ useEscapeToGoBack: () => undefined }));
 vi.mock("../../env", () => ({ isElectron: false }));
 vi.mock("./WorkSourceHealth", () => ({ WorkSourceHealthSentence: () => null }));
@@ -107,7 +119,10 @@ vi.mock("../list-rows", async (importOriginal) => ({
 const { WorkProjectsPage } = await import("./WorkProjectsPage");
 
 const environmentId = EnvironmentId.make("env-a");
-const project = (name: string, options: { needsYou?: number; sources?: boolean } = {}) => {
+const project = (
+  name: string,
+  options: { needsYou?: number; toDo?: number; sources?: boolean } = {},
+) => {
   const id = name.toLowerCase();
   fixture.sources.set(
     id,
@@ -116,21 +131,31 @@ const project = (name: string, options: { needsYou?: number; sources?: boolean }
       : [{ sourceId: `source-${id}`, kind: "markdown", label: "", health: { status: "ok" } }],
   );
   fixture.needsYou.set(id, options.needsYou ?? 0);
+  fixture.toDo.set(id, options.toDo ?? 0);
   return { environmentId, id: ProjectId.make(id), title: name };
 };
 
 let view: ReactTestRenderer | undefined;
+let registry = AtomRegistry.make();
 afterEach(() => {
   act(() => view?.unmount());
   view = undefined;
+  registry.dispose();
+  registry = AtomRegistry.make();
   fixture.sources.clear();
   fixture.needsYou.clear();
+  fixture.toDo.clear();
   fixture.atoms.clear();
+  fixture.liveRefresh.clear();
 });
 
 const render = (projects: ReadonlyArray<ReturnType<typeof project>>) => {
   act(() => {
-    view = create(<WorkProjectsPage projects={projects} onOpen={() => undefined} />);
+    view = create(
+      <RegistryContext.Provider value={registry}>
+        <WorkProjectsPage projects={projects} onOpen={() => undefined} />
+      </RegistryContext.Provider>,
+    );
   });
   return view!.root;
 };
@@ -173,18 +198,45 @@ describe("WorkProjectsPage", () => {
     expect(visibleText(header)).toBe("Needs youIn progressTo do");
   });
 
-  it("shows a zero as a quiet dash and keeps Needs you above zero emphasised", () => {
+  const cell = (root: ReactTestInstance, key: string) =>
+    root.find((node) => node.props["data-work-count"] === key && node.type === "span");
+
+  it("leaves a zero cell empty and keeps Needs you above zero emphasised", () => {
     const root = render([project("Alpha", { needsYou: 5 })]);
     const row = root.find((node) => node.props.role === "listitem");
     expect(visibleText(row)).not.toContain("0");
-    expect(visibleText(row)).toContain("–");
-    const cell = (key: string) =>
-      root.find((node) => node.props["data-work-count"] === key && node.type === "span");
-    expect(visibleText(cell("needsYou"))).toBe("5");
-    expect(cell("needsYou").props.className).toContain("font-medium");
-    expect(visibleText(cell("inProgress"))).toBe("–");
-    expect(visibleText(cell("toDo"))).toBe("–");
-    expect(visibleText(cell("toDo"))).not.toContain("0");
+    expect(visibleText(row)).not.toContain("–");
+    expect(visibleText(cell(root, "needsYou"))).toBe("5");
+    expect(cell(root, "needsYou").props.className).toContain("font-medium");
+    expect(visibleText(cell(root, "inProgress"))).toBe("");
+    expect(visibleText(cell(root, "toDo"))).toBe("");
+  });
+
+  it("reads Nothing open across the count cells of a project with no open item", () => {
+    const root = render([project("Alpha")]);
+    const row = root.find((node) => node.props.role === "listitem");
+    expect(visibleText(row)).not.toContain("–");
+    const counts = row.find((node) => node.props["data-work-counts"] !== undefined);
+    expect(visibleText(counts)).toBe("Nothing open");
+    expect(counts.props.className).toContain("text-muted-foreground");
+  });
+
+  it("empties the To do cell when a source update closes the project's last item", () => {
+    const root = render([project("Alpha", { toDo: 1 })]);
+    expect(visibleText(cell(root, "toDo"))).toBe("1");
+    const open = fixture.atoms.get("open:source-alpha") as Atom.Writable<unknown>;
+    // The source's read answers again, as a refresh epoch moved by a source update makes it.
+    act(() => registry.set(open, { items: [], more: false, waiting: false }));
+    const row = root.find((node) => node.props.role === "listitem");
+    expect(root.findAll((node) => node.props["data-work-count"] === "toDo")).toEqual([]);
+    expect(visibleText(row)).toContain("Nothing open");
+    expect(visibleText(row)).not.toContain("1");
+  });
+
+  it("re-reads a project's counts on the list's live refresh", () => {
+    render([project("Alpha", { toDo: 1 }), project("Bare", { sources: false })]);
+    expect(fixture.liveRefresh.get("work-projects:env-a:alpha")).toBeTypeOf("function");
+    expect(fixture.liveRefresh.get("work-projects:env-a:bare")).toBeNull();
   });
 
   it("folds the projects without Work sources under one closed last line", () => {
