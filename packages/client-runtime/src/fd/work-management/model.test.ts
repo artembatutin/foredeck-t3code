@@ -58,6 +58,7 @@ import {
   workAssigneeSuggestions,
   workWaitingLink,
   workWaitsOnLabel,
+  workWaitsOnTitle,
   writeWorkListPreferences,
 } from "./model.ts";
 
@@ -1172,7 +1173,7 @@ describe("workRowMeta", () => {
     const meta = (sourceCount: number) =>
       text(workRowMeta({ item, sourceLabel: "Tasks", sourceCount, ownedLabels: [] }));
     expect(meta(1)).toEqual(["priority:high", "Tasks, autopilot, ui"]);
-    expect(meta(2)).toEqual(["Tasks", "priority:high", "Tasks, autopilot, ui"]);
+    expect(meta(2)).toEqual(["priority:high", "Tasks, autopilot, ui", "Tasks"]);
   });
 
   it("leaves out the label another feature owns", () => {
@@ -1190,19 +1191,27 @@ describe("workRowMeta", () => {
     ).toEqual(["priority:high"]);
   });
 
-  it("leads with the queue place, then the line of a delivery waiting on the owner", () => {
-    expect(
-      text(
-        workRowMeta({
-          item: { ...item, priority: null, assignee: { id: "a", label: "Ann" } },
-          sourceLabel: "Tasks",
-          sourceCount: 2,
-          ownedLabels: ["autopilot"],
-          place: "Next",
-          line: "PR #12 · checks passed",
-        }),
-      ),
-    ).toEqual(["Next", "PR #12 · checks passed", "Tasks", "Tasks, ui", "Ann"]);
+  it("leads with priority, assignee and labels, and ends with what only some rows carry", () => {
+    const parts = workRowMeta({
+      item: { ...item, assignee: { id: "a", label: "Ann" } },
+      sourceLabel: "Tasks",
+      sourceCount: 2,
+      ownedLabels: ["autopilot"],
+      place: "waits on fd-ts0001 and 1 more",
+      placeTitle: "Waits on fd-ts0001, fd-ts0002",
+      line: "PR #12 · checks passed",
+    });
+    expect(text(parts)).toEqual([
+      "priority:high",
+      "Ann",
+      "Tasks, ui",
+      "Tasks",
+      "waits on fd-ts0001 and 1 more",
+      "PR #12 · checks passed",
+    ]);
+    expect(parts.find((part) => part.kind === "place")).toMatchObject({
+      title: "Waits on fd-ts0001, fd-ts0002",
+    });
   });
 
   it("shows the search a row was found by in place of its labels", () => {
@@ -1229,7 +1238,7 @@ describe("workRowMeta", () => {
           ownedLabels: ["autopilot"],
         }),
       ),
-    ).toEqual(["priority:high", "Tasks, ui", "1.4, 1.5", "Ann"]);
+    ).toEqual(["priority:high", "Ann", "Tasks, ui", "1.4, 1.5"]);
   });
 });
 
@@ -1284,5 +1293,12 @@ describe("workWaitsOnLabel", () => {
   it("says nothing of an item no open blocker holds", () => {
     expect(workWaitsOnLabel(held(["id-b"], false), keyOf)).toBeUndefined();
     expect(workWaitsOnLabel(held([]), keyOf)).toBeUndefined();
+  });
+  it("titles the mark with every blocker, by key where known", () => {
+    expect(workWaitsOnTitle(held(["id-a", "id-b", "id-c"]), keyOf)).toBe(
+      "Waits on id-a, fd-b, fd-c",
+    );
+    expect(workWaitsOnTitle(held(["id-b"], false), keyOf)).toBeUndefined();
+    expect(workWaitsOnTitle(held([]), keyOf)).toBeUndefined();
   });
 });

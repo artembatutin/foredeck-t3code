@@ -6673,6 +6673,7 @@
   "d09e51ec3cc7ad40": "Następne",
   "316c51f5ae60085f": ["czeka na ", ["key"]],
   "7b316e4cbec18d27": ["czeka na ", ["key"], " i ", ["count"], " innych"],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["wspomina ", ["query"]],
   "8802b83a58a6a0a3": "Potrzebuje Ciebie",
   "92bfa4be5c9fcb58": "W toku",
