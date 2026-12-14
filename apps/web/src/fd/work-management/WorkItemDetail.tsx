@@ -1415,14 +1415,19 @@ function SettledSummary({
     );
   }
   const ago = <FdRelativeTime at={ended.at} />;
-  return ended.outcome === "delivered" ? (
-    <T context="the settled threads of a delivered item">
-      Settled · <Var>{roles}</Var> · delivered <Var>{ago}</Var>
-    </T>
-  ) : (
-    <T context="the settled threads of a cancelled delivery">
-      Settled · <Var>{roles}</Var> · cancelled <Var>{ago}</Var>
-    </T>
+  // One inline box: as loose flex items in the fold's summary, "delivered " would lose its space.
+  return (
+    <span className="min-w-0 truncate">
+      {ended.outcome === "delivered" ? (
+        <T context="the settled threads of a delivered item">
+          Settled · <Var>{roles}</Var> · delivered <Var>{ago}</Var>
+        </T>
+      ) : (
+        <T context="the settled threads of a cancelled delivery">
+          Settled · <Var>{roles}</Var> · cancelled <Var>{ago}</Var>
+        </T>
+      )}
+    </span>
   );
 }
 
