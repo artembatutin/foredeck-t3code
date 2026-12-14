@@ -133,7 +133,7 @@ vi.mock("../../components/ui/alert-dialog", () => {
 vi.mock("../../threadRoutes", () => ({}));
 vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
-  FdRelativeTime: () => null,
+  FdRelativeTime: ({ at }: { at: string }) => <time dateTime={at}>4m ago</time>,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("./LinkThreadDialog", () => ({ LinkThreadDialog: () => null }));
@@ -377,6 +377,11 @@ const renderDetail = async (
 };
 const textOf = (node: ReactTestInstance): string =>
   node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+/** The children the DOM gets under `node`: components are looked through to what they render. */
+const domChildren = (node: ReactTestInstance): Array<string | ReactTestInstance> =>
+  node.children.flatMap((child) =>
+    typeof child === "string" || typeof child.type === "string" ? [child] : domChildren(child),
+  );
 /** The status kinds and priorities the marks under `root` show, in order. */
 const statusMarks = (root: ReactTestInstance) =>
   root
@@ -551,58 +556,71 @@ it("puts the thread actions in the Threads section, which says None yet. when em
   await act(async () => view.unmount());
 });
 
-it("folds the latest delivery's settled threads under one line saying how it ended", async () => {
-  const settledAt = "2026-12-06T10:00:00.000Z";
-  const settledLink = (threadId: string) =>
-    ({
-      ref,
-      threadId: ThreadId.make(threadId),
-      source: "started",
-      origin: "factory",
-      linkedAt: "2026-12-06T09:00:00.000Z",
-      settledAt,
-      snapshot: {
-        key: "fd-7k3qa2",
-        title: "Ship",
-        status: "todo",
-        url: null,
-        revision: "r1",
-        autoStarted: false,
-      },
-      run: null,
-    }) satisfies WorkThreadLink;
-  shownItem = detailItem({ links: [settledLink("author"), settledLink("reviewer")] });
-  const ended = { outcome: "delivered" as const, at: settledAt };
-  const roles: Record<string, string> = { author: "Author", reviewer: "Reviewer" };
-  const threadDeliveries = ({
-    children,
-  }: {
-    readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
-  }) => children((threadId) => ({ deliveryId: "d1", role: roles[threadId]!, latest: true, ended }));
-  let view!: ReactTestRenderer;
-  await act(async () => {
-    view = create(
-      <WorkItemDetail
-        environmentId={EnvironmentId.make("env")}
-        projectId={ProjectId.make("project")}
-        itemRef={ref}
-        threadDeliveries={threadDeliveries}
-        onClose={vi.fn()}
-      />,
-    );
-  });
-  const linked = section(view, "Threads");
-  expect(textOf(linked)).not.toContain("None yet.");
-  const folds = linked.findAll((node) => node.props["data-fd-fold"] !== undefined);
-  expect(folds).toHaveLength(1);
-  const summary = folds[0]!.findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
-  expect(summary.props["aria-expanded"]).toBe(false);
-  expect(textOf(summary)).toBe("Settled · Author, Reviewer · delivered ");
-  expect(
-    folds[0]!.findAll((node) => node.type === "button" && textOf(node) === "author"),
-  ).toHaveLength(1);
-  await act(async () => view.unmount());
-});
+it.each([
+  ["delivered", "Settled · Author, Reviewer · delivered 4m ago"],
+  ["cancelled", "Settled · Author, Reviewer · cancelled 4m ago"],
+] as const)(
+  "folds the latest delivery's settled threads under one line saying it was %s",
+  async (outcome, line) => {
+    const settledAt = "2026-12-06T10:00:00.000Z";
+    const settledLink = (threadId: string) =>
+      ({
+        ref,
+        threadId: ThreadId.make(threadId),
+        source: "started",
+        origin: "factory",
+        linkedAt: "2026-12-06T09:00:00.000Z",
+        settledAt,
+        snapshot: {
+          key: "fd-7k3qa2",
+          title: "Ship",
+          status: "todo",
+          url: null,
+          revision: "r1",
+          autoStarted: false,
+        },
+        run: null,
+      }) satisfies WorkThreadLink;
+    shownItem = detailItem({ links: [settledLink("author"), settledLink("reviewer")] });
+    const ended = { outcome, at: settledAt };
+    const roles: Record<string, string> = { author: "Author", reviewer: "Reviewer" };
+    const threadDeliveries = ({
+      children,
+    }: {
+      readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+    }) =>
+      children((threadId) => ({ deliveryId: "d1", role: roles[threadId]!, latest: true, ended }));
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <WorkItemDetail
+          environmentId={EnvironmentId.make("env")}
+          projectId={ProjectId.make("project")}
+          itemRef={ref}
+          threadDeliveries={threadDeliveries}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    const linked = section(view, "Threads");
+    expect(textOf(linked)).not.toContain("None yet.");
+    const folds = linked.findAll((node) => node.props["data-fd-fold"] !== undefined);
+    expect(folds).toHaveLength(1);
+    const summary = folds[0]!.findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
+    expect(summary.props["aria-expanded"]).toBe(false);
+    expect(textOf(summary)).toBe(line);
+    // Text set loose in the summary's flex box becomes its own flex item and drops its trailing
+    // space on screen ("delivered4m ago"), so the sentence must sit inside one inline element.
+    const box = summary.findAll(
+      (node) => typeof node.props.className === "string" && node.props.className.includes("flex-1"),
+    )[0]!;
+    expect(domChildren(box).some((child) => typeof child === "string")).toBe(false);
+    expect(
+      folds[0]!.findAll((node) => node.type === "button" && textOf(node) === "author"),
+    ).toHaveLength(1);
+    await act(async () => view.unmount());
+  },
+);
 
 it("names a delivery thread titled after the item by its role and last run, not the item's title", async () => {
   const link = (threadId: string, run: WorkThreadLink["run"]) =>
