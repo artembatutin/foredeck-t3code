@@ -169,6 +169,8 @@ export function FactoryListScreen() {
                     .find((entry) => entry.environmentId === project.environmentId)
                     ?.deliveries?.filter((delivery) => delivery.projectId === project.id) ?? null
                 }
+                // Pushes WorkItem over this screen on the same native stack, as fleet rows do, so
+                // Back or swipe-back pops to Factory as it was, like closing an item on the web.
                 onOpen={(ref) =>
                   navigation.navigate("WorkItem", {
                     environmentId: project.environmentId,
