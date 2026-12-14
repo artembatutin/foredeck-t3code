@@ -16,9 +16,11 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
+import { EllipsisIcon } from "lucide-react";
 import {
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type RefObject,
   useEffect,
   useId,
@@ -27,6 +29,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import {
   Menu,
@@ -268,14 +271,18 @@ export type WorkItemMenuStatus = {
   readonly onMove: (key: string) => void;
 } | null;
 
-/** Where a right-click menu opens: the pointer, or the row's corner from the keyboard. */
+/**
+ * Where an item's menu opens: the pointer, the row's corner from the keyboard, or under the "⋯"
+ * button it was opened from, which takes focus back once it closes.
+ */
 interface MenuPoint {
   readonly x: number;
   readonly y: number;
+  readonly from?: HTMLElement;
 }
 
 /**
- * Opens an item's right-click menu from the pointer, Shift+F10 or the context-menu key. Events
+ * Opens an item's menu from the pointer, Shift+F10, the context-menu key or its "⋯" button. Events
  * from its own popups, which React passes up through the row, are left alone.
  */
 export function useWorkItemMenuOpener() {
@@ -289,16 +296,21 @@ export function useWorkItemMenuOpener() {
     if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
     openContextMenuFromKeyboard(event);
   };
-  return { point, close: () => setPoint(null), onContextMenu, onKeyDown };
+  const openFrom = (button: HTMLElement) => {
+    const rect = button.getBoundingClientRect();
+    setPoint({ x: rect.left, y: rect.bottom, from: button });
+  };
+  return { point, close: () => setPoint(null), onContextMenu, onKeyDown, openFrom };
 }
 
 /** The assignee choices a right-click menu offers; the rest are found in the assignee picker. */
 const MENU_PEOPLE = 5;
 
 /**
- * An item's right-click menu: Priority, Assignee and Status, each where the item can change it, and
- * Rename. Priority is the panel's own menu; Assignee lists Me, Unassigned and a few people, and
- * Find a person opens the row's assignee picker.
+ * An item's menu, the same from a right-click and its "⋯" button: Priority, Assignee and Status,
+ * each where the item can change it, and Rename, then the screen's own actions. Priority is the
+ * panel's own menu; Assignee lists Me, Unassigned and a few people, and Find a person opens the
+ * row's assignee picker.
  */
 export function WorkItemMenu({
   point,
@@ -309,6 +321,7 @@ export function WorkItemMenu({
   assignee,
   status,
   onRename,
+  extra,
 }: {
   point: MenuPoint | null;
   onClose: () => void;
@@ -327,12 +340,15 @@ export function WorkItemMenu({
   } | null;
   status: WorkItemMenuStatus;
   onRename: (() => void) | null;
+  /** The screen's own actions, last: menu items, drawn only while the menu is open. */
+  extra?: (() => ReactNode) | null | undefined;
 }) {
   const gt = useGT();
   // Rename and Find a person take focus themselves once the menu closes.
   const handedOff = useRef(false);
   const open = point !== null;
-  if (priority === null && assignee === null && status === null && onRename === null) return null;
+  const fields = priority !== null || assignee !== null || status !== null || onRename !== null;
+  if (!fields && extra == null) return null;
   const anchor = point ?? { x: 0, y: 0 };
   const people = assignee === null ? [] : assignee.suggestions();
   const others = people.filter((person) => person.id !== item.assignee?.id).slice(0, MENU_PEOPLE);
@@ -352,7 +368,7 @@ export function WorkItemMenu({
             DOMRect.fromRect({ x: anchor.x, y: anchor.y, width: 0, height: 0 }),
         }}
         finalFocus={() => {
-          if (!handedOff.current) return returnFocus() ?? true;
+          if (!handedOff.current) return anchor.from ?? returnFocus() ?? true;
           handedOff.current = false;
           return false;
         }}
@@ -448,6 +464,12 @@ export function WorkItemMenu({
             >
               <T context="verb: edit the work item's title">Rename</T>
             </MenuItem>
+          </>
+        )}
+        {extra == null || !open ? null : (
+          <>
+            {fields ? <MenuSeparator /> : null}
+            {extra()}
           </>
         )}
       </MenuPopup>
@@ -546,9 +568,11 @@ export function useWorkItemQuickEdit({
   focusTarget,
   status,
   holdOpen,
+  menuItems,
 }: {
   environmentId: EnvironmentId;
-  source: WorkSource;
+  /** Null while the item's source is unread: nothing of it is changed then. */
+  source: WorkSource | null;
   item: WorkItemSummary;
   canWrite: boolean;
   priorities: ReadonlyArray<WorkPriorityOption> | null;
@@ -560,21 +584,25 @@ export function useWorkItemQuickEdit({
   status: (() => WorkItemMenuStatus) | null;
   /** Read at a title's click: whether opening the item would hide or move the title. */
   holdOpen: () => boolean;
+  /** The screen's own actions, last in the item's menu, drawn only while it is open. */
+  menuItems?: (() => ReactNode) | null | undefined;
 }) {
   const gt = useGT();
   const [renaming, setRenaming] = useState(false);
   const [finding, setFinding] = useState(false);
   const menu = useWorkItemMenuOpener();
   const writable = canWrite && item.invalid === null;
-  const can = (field: WorkItemField) => writable && source.capabilities.fields.includes(field);
+  const can = (field: WorkItemField) =>
+    writable && source !== null && source.capabilities.fields.includes(field);
   const write = (patch: Omit<WorkItemPatch, "ref">, shown: WorkQuickShown) =>
     update(environmentId, item, patch, shown);
-  const assignee = can("assignee")
-    ? {
-        searchable: source.capabilities.people,
-        assignToMe: source.capabilities.assignToMe === true,
-      }
-    : null;
+  const assignee =
+    can("assignee") && source !== null
+      ? {
+          searchable: source.capabilities.people,
+          assignToMe: source.capabilities.assignToMe === true,
+        }
+      : null;
   const metaEdit: WorkRowMetaEdit | null =
     can("priority") || assignee !== null
       ? {
@@ -594,7 +622,7 @@ export function useWorkItemQuickEdit({
         }
       : null;
   const shownStatus = status !== null && menu.point !== null ? status() : null;
-  const menuOffered = metaEdit !== null || can("title") || status !== null;
+  const menuOffered = metaEdit !== null || can("title") || status !== null || menuItems != null;
   const startRename = can("title") ? () => setRenaming(true) : null;
   const owner = useId();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drops this title's held open on unmount
@@ -663,6 +691,20 @@ export function useWorkItemQuickEdit({
       menu.onKeyDown(event);
     },
     onContextMenu: menuOffered ? menu.onContextMenu : undefined,
+    /** The row's "⋯" button, which opens the same menu as a right-click. */
+    menuButton: menuOffered ? (
+      <Button
+        type="button"
+        size="icon-xs"
+        variant="ghost"
+        aria-label={gt`More actions for ${{ label: item.key }}`}
+        aria-haspopup="menu"
+        aria-expanded={menu.point !== null}
+        onClick={(event) => menu.openFrom(event.currentTarget)}
+      >
+        <EllipsisIcon />
+      </Button>
+    ) : null,
     menu: menuOffered ? (
       <WorkItemMenu
         point={menu.point}
@@ -686,6 +728,7 @@ export function useWorkItemQuickEdit({
         }
         status={shownStatus}
         onRename={startRename}
+        extra={menuItems}
       />
     ) : null,
   };

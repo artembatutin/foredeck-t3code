@@ -22602,6 +22602,8 @@
       "v": "v"
     }
   ],
+  "30e5685f395a35b8": "Öppna pull request",
+  "196fdbad371c6631": "Öppna objekt",
   "108445da994290ce": "Återupptar…",
   "fefdf312fff9e9f3": "Återuppta",
   "c473aaf93dfb864c": "Granska plan",
@@ -22609,8 +22611,6 @@
   "5d4b16777d8d0444": "Avbryter…",
   "9d45feac917175fa": "Avbryt leverans",
   "91a6590cc81a1912": "Kör på en annan modell",
-  "30e5685f395a35b8": "Öppna pull request",
-  "196fdbad371c6631": "Öppna objekt",
   "1b7c524fccf06537": "Väntar på dig",
   "622a159ad0eabdcb": "Pågår",
   "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
@@ -22968,11 +22968,12 @@
   "f256b358d2fca114": ["Visa ", ["count"], " under den här leveransen"],
   "1cdd3218f6473ff6": "Trådar under den här leveransen",
   "a069b8e067b76254": "Väntar på dig",
+  "66e785d388691d91": "Deliver",
+  "f1e482bf8bf162c4": "Levererar…",
   "1e6b05bea2c7e71a": [["key"], " no longer waits on you"],
   "2d6b67d1f15c1565": ["Undone. ", ["key"], " waits on you again"],
   "4922bb99b6524009": [["key"], " togs bort från kön"],
   "d30b3f20bc399347": ["Ångrat. ", ["key"], " står i kön igen"],
-  "f1e482bf8bf162c4": "Levererar…",
   "537d2001dca6b769": "Letting Factory start it…",
   "fa289d0943696417": "Let Factory start it",
   "bd3386b20bcef1b8": [

@@ -1,10 +1,14 @@
 export {
   WorkRouteView,
+  WorkItemRow,
   newWorkItemSearch,
   validateWorkSearch,
+  type WorkRowMenuItems,
   type WorkRowSignal,
+  type WorkRowState,
   type WorkSearch,
 } from "./WorkRouteView";
+export { workMoveTargets } from "./WorkMoveMenu";
 export type { CreateWorkItemAction } from "./CreateWorkItemDialog";
 export { WorkSourcesSettings } from "./WorkSourcesSettings";
 export { LinkedWorkSection } from "./LinkedWorkSection";
@@ -32,6 +36,18 @@ export { workPriorityLabel } from "./WorkItemFields";
 /** A label removal that offers Undo in Work's toasts, for features taking a label off an item. */
 export { removeWorkLabel } from "./removeWorkLabel";
 export { useWorkToasts } from "./useWorkToasts";
+
+/**
+ * An item's row as the Work list draws it, with its edits in place and its menu, for features
+ * listing Work items the same way.
+ */
+export {
+  useWorkItemListRow,
+  WorkItemGlyph,
+  type WorkItemRowEdit,
+  WorkItemListRowView,
+} from "./WorkItemListRow";
+export { useWorkItemRowEdit, useWorkRowQuickEdits } from "./useWorkItemRowEdit";
 
 /** Work's guarded writes and whether this session may send one, for features acting on an item. */
 export { useWorkWritable, workCommands } from "./state";

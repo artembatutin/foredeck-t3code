@@ -97,7 +97,7 @@ function WorkRowPriority({
   );
 }
 
-const TRUNCATED_META = new Set(["line", "mention", "labels", "versions", "sentry"]);
+const TRUNCATED_META = new Set(["mention", "labels", "versions", "sentry"]);
 
 /**
  * A Work item's meta line, the same on its list row and its board card; labels truncate first.

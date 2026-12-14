@@ -49,7 +49,6 @@ import {
   workListGroups,
   workRowAction,
   workRowMeta,
-  workRowShowsStatus,
   workShownLabels,
   workRunStatusLabel,
   workSearchFirst,
@@ -1138,37 +1137,6 @@ describe("a Work row's one badge", () => {
     );
     expect(label("finished", {})).toBe("Finished, review");
   });
-
-  const item = (status: "todo" | "in_progress" | "done", nativeStatus: string | null = null) => ({
-    status,
-    nativeStatus: nativeStatus === null ? null : { id: "s", name: nativeStatus },
-  });
-
-  it("leaves the status badge to the group headers, and shows it on a flat list", () => {
-    expect(workRowShowsStatus({ grouped: true, item: item("in_progress") })).toBe(false);
-    expect(workRowShowsStatus({ grouped: false, item: item("in_progress") })).toBe(true);
-    expect(workRowShowsStatus({ grouped: false, item: item("done") })).toBe(true);
-  });
-
-  it("shows a status the source names in its own words, and not one it names as the default", () => {
-    const grouped = { grouped: true } as const;
-    expect(workRowShowsStatus({ ...grouped, item: item("todo", "Backlog") })).toBe(true);
-    expect(workRowShowsStatus({ grouped: false, item: item("todo", "Triage") })).toBe(true);
-    expect(workRowShowsStatus({ ...grouped, item: item("in_progress", "In Progress") })).toBe(
-      false,
-    );
-    expect(workRowShowsStatus({ ...grouped, item: item("done", "  done ") })).toBe(false);
-  });
-
-  it("never shows the tracker's status under Needs you, its own words or not", () => {
-    const needsYou = { grouped: true, group: "needs-you" } as const;
-    expect(workRowShowsStatus({ ...needsYou, item: item("in_progress", "In development") })).toBe(
-      false,
-    );
-    expect(
-      workRowShowsStatus({ grouped: true, group: "in-progress", item: item("todo", "Backlog") }),
-    ).toBe(true);
-  });
 });
 
 describe("workRowMeta", () => {
@@ -1210,7 +1178,6 @@ describe("workRowMeta", () => {
       ownedLabels: ["autopilot"],
       place: "waits on fd-ts0001 and 1 more",
       placeTitle: "Waits on fd-ts0001, fd-ts0002",
-      line: "PR #12 · checks passed",
     });
     expect(text(parts)).toEqual([
       "priority:high",
@@ -1218,7 +1185,6 @@ describe("workRowMeta", () => {
       "Tasks, ui",
       "Tasks",
       "waits on fd-ts0001 and 1 more",
-      "PR #12 · checks passed",
     ]);
     expect(parts.find((part) => part.kind === "place")).toMatchObject({
       title: "Waits on fd-ts0001, fd-ts0002",

@@ -33,7 +33,6 @@ import {
   workItemSignal,
   workRowAction,
   workRowMeta,
-  workRowShowsStatus,
   workQueuePlaceLabel,
   workWaitsOnLabel,
   workWaitsOnTitle,
@@ -51,8 +50,6 @@ import {
   type WorkRowActionHint,
   type WorkSort,
   workGroupedReads,
-  workItemKeyLabel,
-  workItemStatus,
   workListsUnknownStatus,
   workListsWaiting,
   workWorkflowQuery,
@@ -132,17 +129,14 @@ import { cn } from "../../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdListRow, FdToneBadge } from "../list-rows";
-import { FdListGhost } from "../states";
+import { FD_TONE_MARK, FdListRowGrid, type FdTone, FdToneBadge } from "../list-rows";
+import { FdInlineError, FdListGhost } from "../states";
+import { MenuItem } from "../../components/ui/menu";
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { useWorkItemListRow, WorkItemListRowView } from "./WorkItemListRow";
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 import { workCreatedCard, workFiltersHide } from "./createdWorkItem";
-import {
-  WorkRepairNotice,
-  WorkSourceGlyph,
-  WorkStatusBadge,
-  workCommandError,
-  workItemSignalTone,
-} from "./shared";
+import { WorkRepairNotice, workCommandError, workItemSignalTone } from "./shared";
 import {
   useReadableWorkEnvironments,
   useWorkSupport,
@@ -153,13 +147,11 @@ import {
 import { WorkListGroupSection } from "./WorkListGroupSection";
 import { workMoveTargets } from "./WorkMoveMenu";
 import {
-  useWorkItemQuickEdit,
   useWorkListStatusMoves,
   useWorkQuickEdits,
   type WorkItemMenuStatus,
   type WorkQuickUpdate,
 } from "./WorkQuickEdit";
-import { WorkRowMeta } from "./WorkRowMeta";
 import {
   type WorkAssigneeFilter,
   type WorkFilterMenuView,
@@ -298,6 +290,10 @@ export type WorkRowSignal = ComponentType<{
   readonly GroupHints?: WorkRowGroupHints;
   /** What the same feature says of a row's one action, with its own control for it. */
   readonly Action?: WorkRowActionSlot;
+  /** What the same feature says of a list row's item, which the row shows once (`WorkRowState`). */
+  readonly State?: WorkRowStateSlot;
+  /** The same feature's own actions on an item, menu items placed last in a row's menu. */
+  readonly MenuItems?: WorkRowMenuItems;
   /** Labels the same feature shows as its own state, which the row and panel leave out. */
   readonly ownedLabels?: ReadonlyArray<string>;
   /**
@@ -324,6 +320,36 @@ export type WorkRowActionSlot = ComponentType<{
     button: ReactNode,
     line?: string | undefined,
   ) => ReactNode;
+}>;
+
+/**
+ * Another feature's state of an item, shown once on its list row as the Factory view's rows show a
+ * delivery's: `tone` as a dot on the glyph, `word` in that tone after the item's meta, never as a
+ * badge beside the item's status. A null word means the row's header says it.
+ */
+export interface WorkRowState {
+  readonly tone: FdTone | null;
+  readonly word: { readonly text: string; readonly tone: FdTone } | null;
+}
+
+/**
+ * Hands `children` the feature's state of one list row's item, or null when it says nothing, so
+ * the row's thread badge shows instead.
+ */
+export type WorkRowStateSlot = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: WorkItemSummary;
+  readonly group?: WorkListGroup | undefined;
+  readonly children: (state: WorkRowState | null) => ReactNode;
+}>;
+
+/** A feature's menu items for one row; a refusal is handed to `onError`, shown under the row. */
+export type WorkRowMenuItems = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: WorkItemSummary;
+  readonly onError: (error: string | null) => void;
 }>;
 
 /** Hands `children` one lookup of each listed item's hint, so the list reads no feature itself. */
@@ -1118,7 +1144,6 @@ function WorkProjectView({
         signal={signal}
         rowSignal={rowSignal}
         group={group}
-        showStatus={workRowShowsStatus({ grouped, group, item }, messages)}
         sourceCount={sources.length}
         ownedLabels={ownedLabels}
         place={rowPlace(item, place)}
@@ -1255,48 +1280,52 @@ function WorkProjectView({
       {grouped && hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
         ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
         : null}
-      {grouped
-        ? workListGroups(
-            rowEntries,
-            (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
-            doneUnread ? ["done"] : [],
-          ).map(({ group, entries }, index, shown) => {
-            const open =
-              group === "done"
-                ? doneOpen ||
-                  (groupOpen.done === undefined && entries.some(({ item }) => isSelected(item)))
-                : (groupOpen[group] ?? true);
-            const { count, more } = workListGroupCount(group, entries.length, {
-              openMore: hasMore,
-              closedRead: closedLoaded,
-              closedMore,
-            });
-            const lastOpenGroup =
-              group !== "done" &&
-              (shown[index + 1] === undefined || shown[index + 1]!.group === "done");
-            return (
-              <Fragment key={group}>
-                <WorkListGroupSection
-                  group={group}
-                  count={count}
-                  more={more}
-                  open={open}
-                  onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
-                  footer={
-                    group === "done" && closedMore
-                      ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
-                      : null
-                  }
-                >
-                  {renderGroupRows(group, entries)}
-                </WorkListGroupSection>
-                {lastOpenGroup && hasMore
-                  ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
-                  : null}
-              </Fragment>
-            );
-          })
-        : rowEntries.map((entry) => renderRow(entry))}
+      {grouped ? (
+        workListGroups(
+          rowEntries,
+          (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
+          doneUnread ? ["done"] : [],
+        ).map(({ group, entries }, index, shown) => {
+          const open =
+            group === "done"
+              ? doneOpen ||
+                (groupOpen.done === undefined && entries.some(({ item }) => isSelected(item)))
+              : (groupOpen[group] ?? true);
+          const { count, more } = workListGroupCount(group, entries.length, {
+            openMore: hasMore,
+            closedRead: closedLoaded,
+            closedMore,
+          });
+          const lastOpenGroup =
+            group !== "done" &&
+            (shown[index + 1] === undefined || shown[index + 1]!.group === "done");
+          return (
+            <Fragment key={group}>
+              <WorkListGroupSection
+                group={group}
+                count={count}
+                more={more}
+                open={open}
+                onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
+                footer={
+                  group === "done" && closedMore
+                    ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
+                    : null
+                }
+              >
+                {renderGroupRows(group, entries)}
+              </WorkListGroupSection>
+              {lastOpenGroup && hasMore
+                ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
+                : null}
+            </Fragment>
+          );
+        })
+      ) : (
+        <FdListRowGrid role="presentation">
+          {rowEntries.map((entry) => renderRow(entry))}
+        </FdListRowGrid>
+      )}
     </div>
   );
   const GroupHints = grouped ? rowSignal?.GroupHints : undefined;
@@ -1918,7 +1947,6 @@ export const WorkItemRow = memo(function WorkItemRow({
   signal,
   rowSignal: RowSignal,
   group,
-  showStatus,
   sourceCount,
   ownedLabels,
   place,
@@ -1947,8 +1975,6 @@ export const WorkItemRow = memo(function WorkItemRow({
   rowSignal: WorkRowSignal | undefined;
   /** The group header the row sits under; undefined in a flat list. */
   group: WorkListGroup | undefined;
-  /** Whether the row shows its status badge; see `workRowShowsStatus`. */
-  showStatus: boolean;
   /** How many sources the project lists; the row names its own only when there are several. */
   sourceCount: number;
   ownedLabels: ReadonlyArray<string>;
@@ -1985,18 +2011,43 @@ export const WorkItemRow = memo(function WorkItemRow({
   const gt = useGT();
   const messages = useMessages();
   const [marking, setMarking] = useState(false);
-  const listItem = useRef<HTMLDivElement>(null);
-  const edits = useWorkItemQuickEdit({
+  const [error, setError] = useState<string | null>(null);
+  const { copyToClipboard } = useCopyToClipboard<void>({
+    onError: (copyError) => setError(copyError.message),
+  });
+  const MenuItems = RowSignal?.MenuItems;
+  const row = useWorkItemListRow({
     environmentId,
-    source,
     item,
-    canWrite,
-    priorities: priorityScheme,
-    suggestions: () => suggestionsOf(item.ref.sourceId),
-    update: onEdit,
-    focusTarget: () => rowButton(listItem.current),
-    status: canMove ? () => statusMenuOf(source, item) : null,
-    holdOpen: () => openHidesList?.() === true,
+    edit: {
+      source,
+      canWrite,
+      priorities: priorityScheme,
+      update: onEdit,
+      suggestions: () => suggestionsOf(item.ref.sourceId),
+      status: canMove ? () => statusMenuOf(source, item) : null,
+    },
+    holdOpen: openHidesList,
+    menuItems:
+      MenuItems === undefined && item.url === null
+        ? null
+        : () => (
+            <>
+              {MenuItems === undefined ? null : (
+                <MenuItems
+                  environmentId={environmentId}
+                  projectId={projectId}
+                  item={item}
+                  onError={setError}
+                />
+              )}
+              {item.url === null ? null : (
+                <MenuItem onClick={() => copyToClipboard(item.url ?? "", undefined)}>
+                  <T>Copy link</T>
+                </MenuItem>
+              )}
+            </>
+          ),
   });
   const actionFor = (hint: WorkRowActionHint | null, button: ReactNode) => {
     switch (workRowAction({ item, signal, markDone, hint })) {
@@ -2022,78 +2073,96 @@ export const WorkItemRow = memo(function WorkItemRow({
         return undefined;
     }
   };
-  const row = (hint: WorkRowActionHint | null, button: ReactNode, line?: string) => (
-    <FdListRow
-      actions={actionFor(hint, button)}
-      glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
-      reference={workItemKeyLabel(item)}
-      title={item.title}
-      signals={
-        <>
-          <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
-          <WorkItemSignalMark
-            environmentId={environmentId}
-            projectId={projectId}
-            item={item}
-            signal={signal}
-            rowSignal={RowSignal}
-            group={group}
-          />
-        </>
-      }
-      status={
-        showStatus ? (
-          <WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />
-        ) : undefined
-      }
-      // A button cannot hold the meta's controls or the title's field, so the title is the button.
-      linkedMeta={edits.metaEdit !== null || edits.renaming}
-      titleEditor={edits.titleEditor}
-      meta={
-        <WorkRowMeta
-          priorityScheme={priorityScheme}
-          edit={edits.metaEdit}
-          prioritySlot={prioritySlot}
-          assigneeSlot={assigneeSlot}
-          parts={workRowMeta(
-            {
-              item,
-              sourceLabel: source.label,
-              sourceCount,
-              ownedLabels,
-              place,
-              placeTitle,
-              line,
-              mention,
-            },
-            messages,
-          )}
-        />
-      }
-      updatedAt={item.updatedAt}
-      selected={selected}
-      onSelect={edits.select(() => onSelect(item))}
-      onSelectPress={edits.press}
-    />
-  );
+  const State = RowSignal?.State;
+  // A feature's state takes the glyph and the meta, so the thread badge shows only without it.
+  const view =
+    (state: WorkRowState | null) =>
+    (hint: WorkRowActionHint | null, button: ReactNode, line?: string) => (
+      <WorkItemListRowView
+        edits={row.edits}
+        item={item}
+        tone={state?.tone}
+        move={actionFor(hint, button)}
+        signals={
+          <>
+            <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
+            {state === null ? (
+              <WorkItemSignalMark
+                environmentId={environmentId}
+                projectId={projectId}
+                item={item}
+                signal={signal}
+                rowSignal={State === undefined ? RowSignal : undefined}
+                group={group}
+              />
+            ) : null}
+          </>
+        }
+        delivery={
+          state?.word == null ? undefined : (
+            <span
+              data-row-delivery-state=""
+              className={cn("shrink-0 font-medium", FD_TONE_MARK[state.word.tone].text)}
+            >
+              {state.word.text}
+            </span>
+          )
+        }
+        deliveryText
+        deliveryBelow={
+          line === undefined || line === "" ? undefined : (
+            <span data-row-delivery-line="" className="min-w-0 truncate opacity-80">
+              {line}
+            </span>
+          )
+        }
+        statusWorkflow={statusWorkflow}
+        priorityScheme={priorityScheme}
+        prioritySlot={prioritySlot}
+        assigneeSlot={assigneeSlot}
+        metaParts={workRowMeta(
+          {
+            item,
+            sourceLabel: source.label,
+            sourceCount,
+            ownedLabels,
+            place,
+            placeTitle,
+            mention,
+          },
+          messages,
+        )}
+        selected={selected}
+        onOpen={() => onSelect(item)}
+      />
+    );
   const Action = RowSignal?.Action;
+  const withAction = (state: WorkRowState | null) =>
+    Action ? (
+      <Action environmentId={environmentId} projectId={projectId} item={item}>
+        {view(state)}
+      </Action>
+    ) : (
+      view(state)(null, null)
+    );
   return (
     <div
-      ref={listItem}
+      {...row.listItemProps}
       role="listitem"
       data-work-item={workItemRefString(item.ref)}
-      className="group/work-item"
-      onContextMenu={edits.onContextMenu}
-      onKeyDown={(event) => edits.onKeyDown(event, true)}
+      className="group/work-item col-span-full grid grid-cols-subgrid"
     >
-      {Action ? (
-        <Action environmentId={environmentId} projectId={projectId} item={item}>
-          {row}
-        </Action>
+      {State ? (
+        <State environmentId={environmentId} projectId={projectId} item={item} group={group}>
+          {withAction}
+        </State>
       ) : (
-        row(null, null)
+        withAction(null)
       )}
-      {edits.menu}
+      {error === null ? null : (
+        <FdInlineError className="col-span-full px-3">{error}</FdInlineError>
+      )}
+      {row.menu}
     </div>
   );
 });

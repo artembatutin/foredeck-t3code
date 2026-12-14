@@ -1,5 +1,5 @@
 import { factoryNeedsOwner, factoryWaitingOn } from "@t3tools/client-runtime/fd/factory";
-import { workItemPriority, workQueueBeforeLabel } from "@t3tools/client-runtime/fd/work-management";
+import { workQueueBeforeLabel } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
   WorkItemRef,
@@ -9,16 +9,11 @@ import type {
 import { T, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
-import { FdFold, FdListRow } from "../list-rows";
-import {
-  type useWorkToasts,
-  WorkPriorityMark,
-  workPriorityLabel,
-  WorkSourceGlyph,
-} from "../work-management";
+import { FdFold, FdListRowGrid } from "../list-rows";
+import type { useWorkToasts } from "../work-management";
 import { FdInlineError } from "../states";
-import { FactoryUpNextRowMenu } from "./FactoryUpNextRowMenu";
+import { FactoryItemRow } from "./FactoryItemRow";
+import { FactoryUpNextRowActions } from "./FactoryUpNextRowMenu";
 
 type UpNextEntry = {
   readonly item: WorkItemSummary;
@@ -59,6 +54,11 @@ export function FactoryUpNextRows({
   const keyOf = (ref: WorkItemRef) =>
     rows.find(({ item }) => item.ref.sourceId === ref.sourceId && item.ref.itemId === ref.itemId)
       ?.item.key;
+  // One row's priority or assignee keeps that slot on every row, so what follows starts in place.
+  const slots = {
+    priority: rows.some(({ item }) => item.priority !== null),
+    assignee: rows.some(({ item }) => item.assignee !== null),
+  };
   // Factory starts none waiting on the owner, so the numbers count only the others.
   const positions = new Map<UpNextEntry, number>();
   for (const entry of ready) {
@@ -72,6 +72,7 @@ export function FactoryUpNextRows({
       entry={entry}
       position={position}
       waitingOn={position === null ? factoryWaitingOn(entry.item, keyOf) : null}
+      slots={slots}
       removable={removable(entry.source)}
       toasts={toasts}
       onOpen={onOpen}
@@ -81,9 +82,9 @@ export function FactoryUpNextRows({
   return (
     <>
       {ready.length > 0 ? (
-        <div className="space-y-0.5" role="list">
+        <FdListRowGrid>
           {ready.slice(0, SHOWN_READY).map((entry) => row(entry, positions.get(entry) ?? "owner"))}
-        </div>
+        </FdListRowGrid>
       ) : null}
       {folded.length > 0 ? (
         <FdFold
@@ -96,8 +97,10 @@ export function FactoryUpNextRows({
             </span>
           }
         >
-          <div className="space-y-0.5 pt-1" role="list">
-            {folded.map((entry) => row(entry, positions.get(entry) ?? "owner"))}
+          <div className="pt-1">
+            <FdListRowGrid>
+              {folded.map((entry) => row(entry, positions.get(entry) ?? "owner"))}
+            </FdListRowGrid>
           </div>
         </FdFold>
       ) : null}
@@ -114,8 +117,8 @@ export function FactoryUpNextRows({
           open={waitingOpen}
           onOpenChange={onWaitingOpenChange}
         >
-          <div className="space-y-0.5 pt-1" role="list">
-            {waiting.map((entry) => row(entry, null))}
+          <div className="pt-1">
+            <FdListRowGrid>{waiting.map((entry) => row(entry, null))}</FdListRowGrid>
           </div>
         </FdFold>
       ) : null}
@@ -126,9 +129,10 @@ export function FactoryUpNextRows({
 function UpNextRow({
   environmentId,
   projectId,
-  entry: { item, source, before },
+  entry: { item, before },
   position,
   waitingOn,
+  slots,
   removable,
   toasts,
   onOpen,
@@ -142,91 +146,74 @@ function UpNextRow({
    */
   position: number | "owner" | null;
   waitingOn: ReturnType<typeof factoryWaitingOn>;
+  slots: { readonly priority: boolean; readonly assignee: boolean };
   removable: boolean;
   toasts: ReturnType<typeof useWorkToasts>;
   onOpen: (ref: WorkItemRef) => void;
 }) {
   const messages = useMessages();
   const [error, setError] = useState<string | null>(null);
-  const priority = workItemPriority(item);
-  const priorityLabel = item.priority === null ? null : workPriorityLabel(priority, messages);
   const blocker =
     waitingOn === null ? null : (
       <button
         type="button"
-        className="cursor-pointer rounded-sm font-mono text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="pointer-events-auto relative z-10 cursor-pointer rounded-sm font-mono text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         onClick={() => onOpen(waitingOn.ref)}
       >
         {waitingOn.key}
       </button>
     );
+  const delivery =
+    before === undefined && position !== "owner" && waitingOn === null ? null : (
+      <>
+        {before === undefined ? null : (
+          <span className="whitespace-nowrap">{workQueueBeforeLabel(before, messages)}</span>
+        )}
+        {position === "owner" ? (
+          <span className="whitespace-nowrap">
+            <T>Waits on you</T>
+          </span>
+        ) : null}
+        {waitingOn === null ? null : (
+          <span className="whitespace-nowrap">
+            {waitingOn.more === 0 ? (
+              <T>
+                after <Var>{blocker}</Var>
+              </T>
+            ) : (
+              <T>
+                after <Var>{blocker}</Var> and <Var>{waitingOn.more}</Var> more
+              </T>
+            )}
+          </span>
+        )}
+      </>
+    );
   return (
-    <div role="listitem">
-      <FdListRow
-        glyph={
-          typeof position !== "number" ? (
-            <WorkSourceGlyph kind={source.kind} className="size-4" />
-          ) : (
-            <span
-              data-up-next-place=""
-              className="w-full text-right font-mono text-xs tabular-nums"
-            >
-              {position}
-            </span>
-          )
-        }
-        reference={item.key}
-        title={item.title}
-        status={
-          priorityLabel === null ? undefined : (
-            <Tooltip>
-              <TooltipTrigger render={<span className="flex items-center" />}>
-                <WorkPriorityMark priority={priority} />
-                <span className="sr-only">{priorityLabel}</span>
-              </TooltipTrigger>
-              <TooltipPopup>{priorityLabel}</TooltipPopup>
-            </Tooltip>
-          )
-        }
-        onSelect={() => onOpen(item.ref)}
-        actions={
-          <>
-            {before === undefined ? null : (
-              <span className="whitespace-nowrap text-2xs text-muted-foreground">
-                {workQueueBeforeLabel(before, messages)}
-              </span>
-            )}
-            {position === "owner" ? (
-              <span className="whitespace-nowrap text-2xs text-muted-foreground">
-                <T>Waits on you</T>
-              </span>
-            ) : null}
-            {waitingOn === null ? null : (
-              <span className="whitespace-nowrap text-2xs text-muted-foreground">
-                {waitingOn.more === 0 ? (
-                  <T>
-                    after <Var>{blocker}</Var>
-                  </T>
-                ) : (
-                  <T>
-                    after <Var>{blocker}</Var> and <Var>{waitingOn.more}</Var> more
-                  </T>
-                )}
-              </span>
-            )}
-            <FactoryUpNextRowMenu
-              environmentId={environmentId}
-              projectId={projectId}
-              item={item}
-              removable={removable}
-              toasts={toasts}
-              onOpen={() => onOpen(item.ref)}
-              onError={setError}
-            />
-          </>
-        }
-      />
-      {error !== null ? <FdInlineError className="px-3">{error}</FdInlineError> : null}
-    </div>
+    <FactoryItemRow
+      environmentId={environmentId}
+      projectId={projectId}
+      item={item}
+      place={typeof position === "number" ? position : null}
+      delivery={delivery}
+      prioritySlot={slots.priority}
+      assigneeSlot={slots.assignee}
+      onOpen={() => onOpen(item.ref)}
+      renderMenuItems={() => (
+        <FactoryUpNextRowActions
+          environmentId={environmentId}
+          projectId={projectId}
+          item={item}
+          removable={removable}
+          toasts={toasts}
+          onOpen={() => onOpen(item.ref)}
+          onError={setError}
+        />
+      )}
+    >
+      {error !== null ? (
+        <FdInlineError className="col-span-full px-3">{error}</FdInlineError>
+      ) : null}
+    </FactoryItemRow>
   );
 }

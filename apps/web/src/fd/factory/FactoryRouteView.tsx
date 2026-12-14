@@ -12,6 +12,7 @@ import {
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 import { useState } from "react";
@@ -42,7 +43,7 @@ import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryFleetSections } from "./FactoryFleetSections";
 import { FactoryProjectChips } from "./FactoryProjectChips";
 import { FactorySettingsLink } from "./FactorySettingsLink";
-import { FactoryFleetRowMeta } from "./FactoryFleetRowMeta";
+import { FactoryRowEditingProvider } from "./FactoryItemRow";
 import {
   factoryFleetNotices,
   factoryFleetRowMeta,
@@ -137,12 +138,13 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   // The chosen project's settings; with every project shown, the first one's.
   const settingsProject = notices.available ? narrowed.projects[0] : undefined;
   const openProjectSettings = useOpenProjectSettings();
-  // With the All chip shown, each finished row and the newest pull request name their project.
+  // With the All chip shown, each row and the newest pull request name their project.
+  const spansProjects = chips.length > 1 && chosen === null;
   const finished = factoryFinished(
     narrowed.finished,
     nowMs,
     messages,
-    chips.length > 1 && chosen === null
+    spansProjects
       ? {
           projectTitle: (environmentId, projectId) =>
             projectTitles.get(scopedProjectKey(scopeProjectRef(environmentId, projectId))) ??
@@ -184,27 +186,21 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           renderRow={(row, section) => (
             <FactoryFleetListRow
               row={row}
-              glyph={<FactoryIcon aria-hidden className="size-4" />}
-              reference={row.itemKey}
-              title={row.title}
               section={section}
-              meta={
-                <FactoryFleetRowMeta
-                  stages={row.stages}
-                  parts={factoryFleetRowMeta(row, {
-                    project:
-                      projectTitles.get(
-                        scopedProjectKey(scopeProjectRef(row.environmentId, row.projectId)),
-                      ) ?? row.projectId,
-                    environment: multipleEnvironments
-                      ? (environmentLabels.get(row.environmentId) ?? row.environmentId)
-                      : undefined,
-                    nowMs,
-                    resolve: messages,
-                  })}
-                  sinceTitle={formatDateTimeTimestamp(factoryFleetRowSince(row), timestampFormat)}
-                />
-              }
+              metaParts={factoryFleetRowMeta(row, {
+                project:
+                  projectTitles.get(
+                    scopedProjectKey(scopeProjectRef(row.environmentId, row.projectId)),
+                  ) ?? row.projectId,
+                environment: multipleEnvironments
+                  ? (environmentLabels.get(row.environmentId) ?? row.environmentId)
+                  : undefined,
+                nowMs,
+                resolve: messages,
+              }).filter((part) => part.kind !== "project" || spansProjects)}
+              sinceTitle={formatDateTimeTimestamp(factoryFleetRowSince(row), timestampFormat)}
+              prioritySlot={rows.some(({ item }) => item?.priority != null)}
+              assigneeSlot={rows.some(({ item }) => item?.assignee != null)}
               onOpen={() => void navigate(factoryFleetRowTarget(row))}
             />
           )}
@@ -261,6 +257,17 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       {anyFinished ? <FinishedRecently finished={finished} /> : null}
     </>
   );
+  // Every row's item, whose assignees each row's picker suggests.
+  const screenItems = () => [
+    ...rows.flatMap(({ item }) => (item === undefined ? [] : [item])),
+    ...upNext.flatMap((list) => list.rows.map(({ item }) => item)),
+    ...finished.rows.flatMap(({ item }) => (item === undefined ? [] : [item])),
+  ];
+  const openItem = (
+    environmentId: EnvironmentId,
+    projectId: ProjectId,
+    item: { readonly ref: WorkItemRef },
+  ) => void navigate(factoryFleetRowTarget({ environmentId, projectId, itemRef: item.ref }));
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
@@ -319,7 +326,13 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
             {notices.available ? (
               <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />
             ) : null}
-            {body}
+            <FactoryRowEditingProvider
+              people={screenItems}
+              onStale={refreshFleet}
+              openItem={openItem}
+            >
+              {body}
+            </FactoryRowEditingProvider>
           </WorkspacePageContainer>
         </div>
       </div>

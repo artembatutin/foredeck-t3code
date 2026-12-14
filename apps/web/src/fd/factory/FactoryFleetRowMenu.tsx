@@ -3,7 +3,7 @@ import type { FactoryDeliveryFamily, FactoryFleetRow } from "@t3tools/client-run
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { EllipsisIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
@@ -14,12 +14,10 @@ import { FactoryRunOnModelDialog } from "./FactoryRunOnModelDialog";
 import { factoryEnvironment } from "./state";
 
 /**
- * A fleet row's other moves, as its item's panel offers them: Stop after this stage, Run on another
- * model while its stage waits for a usage limit, Cancel delivery behind the panel's confirmation,
- * and opening its pull request, author thread and item.
- * Its row shows it only to a viewer who may cancel; a refused command is handed to `onError`.
+ * A fleet row's own moves, as its item's panel offers them, for the end of the row's menu.
+ * `dialogs` stay mounted beside the row, since the menu closes on a click.
  */
-export function FactoryFleetRowMenu({
+export function useFactoryFleetRowActions({
   row,
   connected,
   onOpen,
@@ -29,12 +27,13 @@ export function FactoryFleetRowMenu({
   connected: boolean;
   onOpen: () => void;
   onError: (error: string | null) => void;
-}) {
+}): { readonly items: ReactNode; readonly dialogs: ReactNode } {
   const gt = useGT();
   const navigate = useNavigate();
   const { environmentId, deliveryId, controls } = row;
   const permitted = {
     stop: useAtomValue(factoryEnvironment.stop.permissionAtom(environmentId)),
+    cancel: useAtomValue(factoryEnvironment.cancel.permissionAtom(environmentId)),
     reject: useAtomValue(factoryEnvironment.rejectPlan.permissionAtom(environmentId)),
     runOnModel: useAtomValue(factoryEnvironment.runOnModel.permissionAtom(environmentId)),
   };
@@ -50,7 +49,11 @@ export function FactoryFleetRowMenu({
 
   const busy = pending !== null || !connected;
   // As in the panel: a plan waiting at its gate is ended by its Reject, so Cancel is not offered too.
-  const cancelOffered = controls.cancel && !(row.deliveryStatus === "waiting" && permitted.reject);
+  const cancelOffered =
+    permitted.cancel &&
+    !row.readOnly &&
+    controls.cancel &&
+    !(row.deliveryStatus === "waiting" && permitted.reject);
   const run = async (action: "stop" | "cancel") => {
     setPending(action);
     onError(null);
@@ -62,81 +65,94 @@ export function FactoryFleetRowMenu({
   const pullRequestUrl = row.pullRequest?.url;
   const threadId = row.authorThreadId;
 
-  return (
-    <>
-      <Menu>
-        <MenuTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              aria-label={gt`More actions for ${{ label: row.itemKey ?? row.title }}`}
-            />
-          }
-        >
-          <EllipsisIcon />
-        </MenuTrigger>
-        <MenuPopup align="end">
-          {controls.stop && permitted.stop ? (
-            <MenuItem disabled={busy} onClick={() => void run("stop")}>
-              {pending === "stop" ? gt`Stopping…` : gt`Stop after this stage`}
-            </MenuItem>
-          ) : null}
-          {row.limitedModel !== undefined && permitted.runOnModel ? (
-            <MenuItem disabled={busy} onClick={() => setChoosingModel(true)}>
-              <T>Run on another model</T>
-            </MenuItem>
-          ) : null}
-          {pullRequestUrl === undefined ? null : (
-            <MenuItem render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
-              <T>Open pull request</T>
-              <FdExternalLinkIcon />
-            </MenuItem>
-          )}
-          {threadId === undefined ? null : (
-            <MenuItem
-              onClick={() =>
-                void navigate({
-                  to: "/$environmentId/$threadId",
-                  params: { environmentId, threadId },
-                })
-              }
-            >
-              <T>Open thread</T>
-            </MenuItem>
-          )}
-          <MenuItem onClick={onOpen}>
-            <T>Open item</T>
+  return {
+    items: (
+      <>
+        {controls.stop && permitted.stop && !row.readOnly ? (
+          <MenuItem disabled={busy} onClick={() => void run("stop")}>
+            {pending === "stop" ? gt`Stopping…` : gt`Stop after this stage`}
           </MenuItem>
-          {cancelOffered ? (
-            <MenuItem
-              variant="destructive"
-              disabled={busy}
-              onClick={() => setConfirming(row.family)}
-            >
-              {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
-            </MenuItem>
-          ) : null}
-        </MenuPopup>
-      </Menu>
-      {choosingModel ? (
-        <FactoryRunOnModelDialog row={row} open onOpenChange={setChoosingModel} onError={onError} />
-      ) : null}
-      <CancelDeliveryDialog
-        open={cancelling}
-        onOpenChange={(open) => {
-          if (!open) setConfirming(null);
-        }}
-        subject={row.itemKey ?? row.title}
-        family={confirming ?? "single"}
-        disabled={!cancelling || busy}
-        onConfirm={() => {
-          if (!cancelling) return;
-          setConfirming(null);
-          void run("cancel");
-        }}
-      />
-    </>
+        ) : null}
+        {row.limitedModel !== undefined && permitted.runOnModel && !row.readOnly ? (
+          <MenuItem disabled={busy} onClick={() => setChoosingModel(true)}>
+            <T>Run on another model</T>
+          </MenuItem>
+        ) : null}
+        {pullRequestUrl === undefined ? null : (
+          <MenuItem render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
+            <T>Open pull request</T>
+            <FdExternalLinkIcon />
+          </MenuItem>
+        )}
+        {threadId === undefined ? null : (
+          <MenuItem
+            onClick={() =>
+              void navigate({
+                to: "/$environmentId/$threadId",
+                params: { environmentId, threadId },
+              })
+            }
+          >
+            <T>Open thread</T>
+          </MenuItem>
+        )}
+        <MenuItem onClick={onOpen}>
+          <T>Open item</T>
+        </MenuItem>
+        {cancelOffered ? (
+          <MenuItem variant="destructive" disabled={busy} onClick={() => setConfirming(row.family)}>
+            {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
+          </MenuItem>
+        ) : null}
+      </>
+    ),
+    dialogs: (
+      <>
+        {choosingModel ? (
+          <FactoryRunOnModelDialog
+            row={row}
+            open
+            onOpenChange={setChoosingModel}
+            onError={onError}
+          />
+        ) : null}
+        <CancelDeliveryDialog
+          open={cancelling}
+          onOpenChange={(open) => {
+            if (!open) setConfirming(null);
+          }}
+          subject={row.itemKey ?? row.title}
+          family={confirming ?? "single"}
+          disabled={!cancelling || busy}
+          onConfirm={() => {
+            if (!cancelling) return;
+            setConfirming(null);
+            void run("cancel");
+          }}
+        />
+      </>
+    ),
+  };
+}
+
+/** A "⋯" menu of a row's own moves alone, for a row whose Work item is unread. */
+export function FactoryRowMenuButton({ label, items }: { label: string; items: ReactNode }) {
+  const gt = useGT();
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label={gt`More actions for ${{ label }}`}
+          />
+        }
+      >
+        <EllipsisIcon />
+      </MenuTrigger>
+      <MenuPopup align="end">{items}</MenuPopup>
+    </Menu>
   );
 }

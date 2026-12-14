@@ -39,7 +39,7 @@ vi.mock("./state", async () => {
   const { Atom } = await import("effect/reactivity");
   const command = (label: string) => ({
     label,
-    // Without the cancel grant the fleet row shows no menu, which `FactoryFleetRowMenu.test` covers.
+    // Without the cancel grant the fleet row's menu offers no Cancel; `FactoryFleetRowMenu.test` covers it.
     permissionAtom: () =>
       Atom.make(label === "closeItemOnMerge" ? host.closePermitted : label !== "cancel").pipe(
         Atom.keepAlive,
@@ -49,6 +49,9 @@ vi.mock("./state", async () => {
     factoryEnvironment: {
       resume: command("resume"),
       cancel: command("cancel"),
+      stop: command("stop"),
+      rejectPlan: command("rejectPlan"),
+      runOnModel: command("runOnModel"),
       closeItemOnMerge: command("closeItemOnMerge"),
     },
   };
@@ -113,13 +116,22 @@ vi.mock("../../state/entities", () => ({
     pullRequests: [{ host: "github.com", repository: "acme/app", number: 42, url }],
   }),
 }));
-vi.mock("../list-rows", () => ({
+vi.mock("../list-rows", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../list-rows")>()),
   FdListRow: ({ aside }: { aside?: { move?: ReactNode; menu?: ReactNode } }) => (
     <div>
       {aside?.move}
       {aside?.menu}
     </div>
   ),
+}));
+// The row here has no item, so it never edits one; loading the editing row first would reach this
+// module through Work's index before the Work mock above is in place.
+vi.mock("./FactoryItemRow", () => ({ FactoryItemRow: () => null }));
+// The row's menu is `FactoryFleetRowMenu.test`'s; here it only has to stay out of the way.
+vi.mock("./FactoryFleetRowMenu", () => ({
+  useFactoryFleetRowActions: () => ({ items: null, dialogs: null }),
+  FactoryRowMenuButton: () => null,
 }));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
@@ -162,6 +174,10 @@ const row = {
   pullRequest: { number: 42, url, threadId: ThreadId.make("thread-1") },
   pullRequestLine: PULL_REQUEST_LINE,
   presentation: { word: "Finished", tone: "finished" },
+  stages: [],
+  controls: { stop: false, resume: false, cancel: true },
+  family: "single",
+  readOnly: false,
 } as unknown as FactoryFleetRow;
 
 const mergeable = {
@@ -208,8 +224,8 @@ const fleetRow = () => (
   <FactoryFleetListRow
     row={row}
     section="needsYou"
-    glyph={null}
-    title={row.title}
+    metaParts={[]}
+    sinceTitle=""
     onOpen={() => undefined}
   />
 );

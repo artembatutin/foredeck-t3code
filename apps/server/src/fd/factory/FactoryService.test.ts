@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 import {
+  factoryDeliveryItem,
   FactoryDeliveryId,
   type FactoryDeliveryStatus,
   FactoryProjectSettings,
@@ -944,9 +945,16 @@ describe("FactoryService.get", () => {
             Effect.succeed(
               itemIds.map((itemId) =>
                 summaryOf(itemId, {
+                  kind: "markdown",
                   title: "Format durations",
                   nativeStatus: { id: "1", name: "Backlog" },
+                  priority: "high",
+                  labels: ["ux"],
                   assignee: { id: "sam", label: "Sam" },
+                  updatedAt: "1970-01-01T00:00:00.000Z",
+                  revision: "r1",
+                  invalid: null,
+                  blockedBy: [],
                 }),
               ),
             );
@@ -960,6 +968,20 @@ describe("FactoryService.get", () => {
             status: "todo",
             statusName: "Backlog",
             assignee: "Sam",
+          });
+          // The row's fields and the revision a rename checks, never the item's blockers.
+          assert.deepStrictEqual(delivery?.item, {
+            kind: "markdown",
+            key: "fd-aaaaaa",
+            title: "Format durations",
+            status: "todo",
+            nativeStatus: { id: "1", name: "Backlog" },
+            priority: "high",
+            labels: ["ux"],
+            assignee: { id: "sam", label: "Sam" },
+            updatedAt: "1970-01-01T00:00:00.000Z",
+            revision: "r1",
+            invalid: null,
           });
           assert.strictEqual(delivery?.queuePriority, 1);
         }),
@@ -1161,6 +1183,7 @@ describe("FactoryService.get", () => {
               startedAt: "1970-01-02T00:00:00.000Z",
               endedAt: "1970-01-02T00:01:24.000Z",
               stage: "pr",
+              item: factoryDeliveryItem(summaryOf(otherItem.itemId, { title: "Format durations" })),
             },
           ]);
           // Only the listed delivery's item was asked about.

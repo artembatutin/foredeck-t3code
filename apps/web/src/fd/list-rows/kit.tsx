@@ -21,6 +21,15 @@ export const FD_TONE_BADGE_VARIANT = {
   danger: "error",
 } as const satisfies Record<FdTone, ComponentProps<typeof Badge>["variant"]>;
 
+/** A tone as a small mark's fill and as quiet text, for state that is not a badge of its own. */
+export const FD_TONE_MARK = {
+  neutral: { dot: "bg-muted-foreground/70", text: "text-muted-foreground" },
+  active: { dot: "bg-info", text: "text-info-foreground" },
+  attention: { dot: "bg-warning", text: "text-warning-foreground" },
+  success: { dot: "bg-success", text: "text-success-foreground" },
+  danger: { dot: "bg-destructive", text: "text-destructive" },
+} as const satisfies Record<FdTone, { dot: string; text: string }>;
+
 export function FdToneBadge({
   tone,
   className,

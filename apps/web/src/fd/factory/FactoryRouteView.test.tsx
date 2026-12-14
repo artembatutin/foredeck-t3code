@@ -162,6 +162,7 @@ vi.mock("../work-management", () => ({
   useOpenProjectSettings: () => page.openProjectSettings,
   useWorkToasts: () => ({}),
   useWorkWritable: () => false,
+  useWorkRowQuickEdits: () => ({}),
   workCommands: { updateItem: {} },
 }));
 // Rows are marked, so what the page says around them can be read apart from them.
@@ -169,10 +170,9 @@ vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
   FdListRow: ({ title }: { title: ReactNode }) => <div data-row="">{title}</div>,
   FdListRowGrid: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  FdListRowGridItem: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("./FactoryFleetListRow", () => ({
-  FactoryFleetListRow: ({ title }: { title: ReactNode }) => <div data-row="">{title}</div>,
+  FactoryFleetListRow: ({ row }: { row: { title: string } }) => <div data-row="">{row.title}</div>,
 }));
 vi.mock("./FactoryFleetRowMeta", () => ({ FactoryFleetRowMeta: () => null }));
 vi.mock("./FactoryUpNextRows", () => ({

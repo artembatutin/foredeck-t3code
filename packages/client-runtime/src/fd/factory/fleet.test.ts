@@ -191,6 +191,7 @@ describe("factoryFleet", () => {
     ]);
     expect(unread?.title).toBe("item-b");
     expect(unread).toHaveProperty("itemKey", undefined);
+    expect(unread).toHaveProperty("item", undefined);
     expect(unread?.startedAt).toBe("2026-10-26T11:00:00.000Z");
   });
 
@@ -223,6 +224,53 @@ describe("factoryFleet", () => {
     ]);
     expect(ready?.pullRequestLine).toBe("PR #7 · verify passed");
     expect(following?.pullRequestLine).toBeUndefined();
+  });
+
+  it("hands its row the Work item as a Work row reads it, under the delivery's own ref", () => {
+    const item = {
+      kind: "markdown",
+      key: "fd-aaaaaa",
+      title: "Format durations",
+      status: "in_progress",
+      nativeStatus: null,
+      priority: "high",
+      labels: [FACTORY_AUTOPILOT_LABEL],
+      assignee: { id: "sam", label: "Sam" },
+      updatedAt: "2026-10-26T09:00:00.000Z",
+      revision: "r3",
+      invalid: null,
+    } as const;
+    const ref = { sourceId, itemId: WorkItemId.make("item-a") };
+    const [row] = factoryFleet([env(envA, [delivery("a", "2026-10-26T10:00:00.000Z", { item })])]);
+    expect(row?.item).toEqual({
+      ...item,
+      ref,
+      blocked: false,
+      parent: null,
+      blockedBy: [],
+      url: null,
+    });
+    const [finished] = factoryFinishedRows(
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            {
+              deliveryId: FactoryDeliveryId.make("delivery-a"),
+              projectId: projectA,
+              itemRef: ref,
+              item,
+              status: "done",
+              startedAt: "2026-10-26T10:00:00.000Z",
+              endedAt: "2026-10-26T11:00:00.000Z",
+              stage: "follow_through",
+            },
+          ],
+        },
+      ],
+      Date.parse("2026-10-26T12:00:00.000Z"),
+    );
+    expect(finished?.item).toEqual(row?.item);
   });
 
   it("orders ties the same whatever the input order", () => {

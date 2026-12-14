@@ -65,7 +65,6 @@ vi.mock("../../components/ui/menu", () => {
 
 import { m } from "../../i18n/messages";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
-import { FactoryFleetRowMeta } from "./FactoryFleetRowMeta";
 import { FactoryFleetSections } from "./FactoryFleetSections";
 import { factoryFleetRowMeta } from "./fleetView";
 
@@ -123,6 +122,18 @@ const readyToMerge = {
   presentation: { word: "Ready to merge", tone: "yours", yours: true },
 } as FactoryFleetRow;
 
+const pullRequest = { number: 7, url: "https://example.test/pull/7" };
+const prOpen = fleetRow("cccccc", {
+  status: "pr_open",
+  stage: { name: "pr", kind: "pr" },
+  proceeding: false,
+  pullRequest,
+});
+const followingThrough = fleetRow("dddddd", {
+  stage: { name: "follow_through", kind: "agent" },
+  pullRequest,
+});
+
 let renderer: ReactTestRenderer | undefined;
 
 afterEach(async () => {
@@ -140,21 +151,13 @@ async function mountSections(needsYou: ReadonlyArray<FactoryFleetRow>) {
             <FactoryFleetListRow
               row={row}
               section={section}
-              glyph={null}
-              reference={row.itemKey}
-              title={row.title}
-              meta={
-                <FactoryFleetRowMeta
-                  stages={row.stages}
-                  parts={factoryFleetRowMeta(row, {
-                    project: "Alpha",
-                    environment: undefined,
-                    nowMs,
-                    resolve: m,
-                  })}
-                  sinceTitle="since"
-                />
-              }
+              metaParts={factoryFleetRowMeta(row, {
+                project: "Alpha",
+                environment: undefined,
+                nowMs,
+                resolve: m,
+              })}
+              sinceTitle="since"
               onOpen={() => undefined}
             />
           )}
@@ -186,11 +189,11 @@ describe("a fleet row under Needs you", () => {
     expect(textOf(row!)).toContain("blocked 3h");
   });
 
-  it("keeps the status and the move together in one column beside the row, the menu last", async () => {
+  it("keeps the move beside the row and the menu last, the delivery's word in its meta", async () => {
     const root = await mountSections([blocked, readyToMerge]);
     const [resumeRow, mergeRow] = rows(root);
-    for (const [row, move, status] of [
-      [resumeRow!, "Resume", ""],
+    for (const [row, move, word] of [
+      [resumeRow!, "Resume", null],
       [mergeRow!, "Merge", "Ready to merge"],
     ] as const) {
       const aside = asideOf(row);
@@ -206,10 +209,26 @@ describe("a fleet row under Needs you", () => {
         aside.children.map((child) =>
           typeof child === "string" ? child : child.props["data-fd-row-aside-part"],
         ),
-      ).toEqual(["status", "move", "menu"]);
-      expect(textOf(part(aside, "status"))).toBe(status);
+      ).toEqual(["move", "menu"]);
       expect(textOf(part(aside, "move"))).toBe(move);
+      const said = row.findAll((node) => node.props["data-row-delivery-state"] === "");
+      expect(said.map(textOf)).toEqual(word === null ? [] : [word]);
+      expect(rowButton.findAll((node) => said.includes(node))).toHaveLength(said.length);
       expect(part(aside, "menu").findAll((node) => node.props["data-menu"] === "")).toHaveLength(1);
     }
+  });
+});
+
+describe("a fleet row's pull request", () => {
+  it("is named once: by its line while it waits on its owner, else by its number", async () => {
+    expect(prOpen.pullRequestLine).toContain("PR #7");
+    expect(followingThrough.pullRequestLine).toBeUndefined();
+    const root = await mountSections([prOpen, followingThrough]);
+    const [waiting, following] = rows(root);
+    expect(textOf(waiting!).match(/#7/g)).toEqual(["#7"]);
+    expect(textOf(following!).match(/#7/g)).toEqual(["#7"]);
+    expect(
+      following!.findAll((node) => node.type === "a" && node.props.href === pullRequest.url),
+    ).toHaveLength(1);
   });
 });

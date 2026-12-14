@@ -18,7 +18,9 @@ import {
   type FactoryCommand,
   type FactoryDeliveryBlockLog,
   type FactoryDeliveryExecution,
+  factoryDeliveryItem,
   FactoryDeliveryId,
+  type FactoryDeliveryItem,
   type FactoryDeliverySource,
   FactoryDeliveryStatus,
   type FactoryFinishedDelivery,
@@ -543,6 +545,8 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
   readonly stageAttempts: FactoryStageRunStore.FactoryStageAttempts;
   /** What `listForClients` read of its Work item; absent elsewhere, or when it could not. */
   readonly source?: FactoryDeliverySource;
+  /** What `listForClients` read of its Work item for its row; absent as `source` is. */
+  readonly item?: FactoryDeliveryItem;
   /** What `listForClients` read of its queue rank; absent when nothing manages it. */
   readonly queuePriority?: number | null;
   /** What `listForClients` found it waiting on someone for; absent while nothing is. */
@@ -1342,6 +1346,7 @@ const make = Effect.gen(function* () {
                 statusName: summary.nativeStatus?.name ?? null,
                 assignee: summary.assignee?.label ?? null,
               },
+              item: factoryDeliveryItem(summary),
             }),
         ...(priority === undefined ? {} : { queuePriority: priority }),
       };
@@ -1421,7 +1426,9 @@ const make = Effect.gen(function* () {
           deliveryId,
           projectId,
           itemRef,
-          ...(summary === undefined ? {} : { key: summary.key, title: summary.title }),
+          ...(summary === undefined
+            ? {}
+            : { key: summary.key, title: summary.title, item: factoryDeliveryItem(summary) }),
           status: state.status === "done" ? "done" : "cancelled",
           ...(state.pullRequest === null
             ? {}
