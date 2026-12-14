@@ -5261,6 +5261,7 @@
   "acaf3d2a854437ca": "Não foi possível confirmar se isto foi registrado. Peça ao assistente para verificar.",
   "1445fc2b094a68da": "Ou entregue ao Factory",
   "5e801e280704d1fa": "O Factory escreve, verifica e revisa a alteração em sua própria branch e depois abre um pull request.",
+  "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " em andamento"],
   "83395089806753db": [
     [
@@ -5336,6 +5337,8 @@
   "21520eb30b88f5c3": "Revisão",
   "02a724d4e16c8e5f": "Pull request",
   "0c039e50e9088fcc": "Mesclagem",
+  "d050990b81ab2b1f": "Factory stopped.",
+  "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
   "4b15dad4e858851f": ["Aguardando o limite de uso do modelo · retoma ", ["time"]],
   "a3d961dec91e9e67": "Acompanhando o pull request",
   "f53497a730f44493": "O Factory está trabalhando no feedback e só envia o que passa na verificação e na revisão. Nada é necessário da sua parte.",
@@ -5947,6 +5950,7 @@
   "d09e51ec3cc7ad40": "Próximo",
   "316c51f5ae60085f": ["aguarda ", ["key"]],
   "7b316e4cbec18d27": ["aguarda ", ["key"], " e mais ", ["count"]],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["menciona ", ["query"]],
   "8802b83a58a6a0a3": "Precisam de você",
   "92bfa4be5c9fcb58": "Em andamento",
@@ -9536,7 +9540,7 @@
   "8911e168161fd65e": "O estado do WSL do desktop não está disponível.",
   "540fd44cfe628730": "Falha ao carregar o estado do WSL.",
   "857a246a038cdef7": "O projeto não apareceu no app para desktop.",
-  "408c27891222a45e": [["organization"], " desativou os dados de uso do produto."],
+  "8c938d7e3d55f453": "Foredeck sends no telemetry.",
   "004b2b37fbbf025e": ["Gerenciado por ", ["organization"], "."],
   "32fc030f2962f0cf": "Conecte-se a este servidor para verificar as versões.",
   "14cba9a2080ebbc9": "Este servidor não permite consultas ao registro. Atualize-o antes de trocar de canal.",
@@ -22797,7 +22801,6 @@
   "4dae7e054f5e2965": "Apontamentos da revisão",
   "eb16915627bfa756": "Obrigatório",
   "1d86a07235bad377": "Bloqueante",
-  "833b222fdf25ca0c": "Notas do revisor",
   "92a3f5b9f07b7d82": [
     [
       "count",
@@ -22810,6 +22813,7 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " a mais em Detalhes"],
+  "833b222fdf25ca0c": "Notas do revisor",
   "b5bae6f8a3d35226": "Factory",
   "dea2d1f52298fbc7": "Entregar novamente",
   "d2676480cdc88d77": "Detalhes",
@@ -23170,6 +23174,7 @@
       "v": "v"
     }
   ],
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
   "a124061a83d46f7b": ["Fazer merge do pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Você",
   "5b9452d8167d0e4b": "Automático",

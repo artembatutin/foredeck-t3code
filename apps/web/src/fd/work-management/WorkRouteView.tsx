@@ -36,6 +36,7 @@ import {
   workRowShowsStatus,
   workQueuePlaceLabel,
   workWaitsOnLabel,
+  workWaitsOnTitle,
   type WorkBreakdownProposal,
   workBreakdownProposalOf,
   workBreakdownThread,
@@ -310,9 +311,9 @@ export type WorkRowSignal = ComponentType<{
 };
 
 /**
- * Hands `children` the feature's hint for one row's action, the control it offers for Merge, and
- * the line the row's meta leads with while the item waits on the owner, so the row places at most
- * one button and imports no feature.
+ * Hands `children` the feature's hint for one row's action, the control it offers for Merge or
+ * Resume, and the line the row's meta leads with while the item waits on the owner, so the row
+ * places at most one button and imports no feature.
  */
 export type WorkRowActionSlot = ComponentType<{
   readonly environmentId: EnvironmentId;
@@ -320,7 +321,7 @@ export type WorkRowActionSlot = ComponentType<{
   readonly item: WorkItemSummary;
   readonly children: (
     hint: WorkRowActionHint | null,
-    merge: ReactNode,
+    button: ReactNode,
     line?: string | undefined,
   ) => ReactNode;
 }>;
@@ -1099,6 +1100,9 @@ function WorkProjectView({
     (workArea.current?.clientWidth ?? 0) <
     52 * parseFloat(getComputedStyle(document.documentElement).fontSize);
   const ownedLabels = rowSignal?.ownedLabels ?? NO_LABELS;
+  // One row's priority or assignee keeps that slot on every row, so labels start in place.
+  const prioritySlot = rowEntries.some(({ item }) => item.priority !== null);
+  const assigneeSlot = rowEntries.some(({ item }) => Boolean(item.assignee));
   const renderRow = (
     { source, item, signal, markDone }: (typeof rowEntries)[number],
     place?: WorkQueuePlace,
@@ -1114,10 +1118,13 @@ function WorkProjectView({
         signal={signal}
         rowSignal={rowSignal}
         group={group}
-        showStatus={workRowShowsStatus({ grouped, item }, messages)}
+        showStatus={workRowShowsStatus({ grouped, group, item }, messages)}
         sourceCount={sources.length}
         ownedLabels={ownedLabels}
         place={rowPlace(item, place)}
+        placeTitle={rowPlaceTitle(item, place)}
+        prioritySlot={prioritySlot}
+        assigneeSlot={assigneeSlot}
         markDone={markDone}
         mention={workSearchMention(item, term)}
         priorityScheme={prioritySchemeOf(item)}
@@ -1191,6 +1198,8 @@ function WorkProjectView({
     place === undefined
       ? workWaitsOnLabel(item, openKeyOf, messages)
       : workQueuePlaceLabel(place, messages);
+  const rowPlaceTitle = (item: WorkItemSummary, place: WorkQueuePlace | undefined) =>
+    place === undefined ? workWaitsOnTitle(item, openKeyOf, messages) : undefined;
   const boardMeta = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => {
     const queuePlaces = rowSignal?.queuePlaces;
     const queued =
@@ -1214,6 +1223,7 @@ function WorkProjectView({
           sourceCount: sources.length,
           ownedLabels,
           place: rowPlace(item, places.get(workItemRefString(item.ref))),
+          placeTitle: rowPlaceTitle(item, places.get(workItemRefString(item.ref))),
           mention: workSearchMention(item, term),
         },
         messages,
@@ -1912,6 +1922,9 @@ export const WorkItemRow = memo(function WorkItemRow({
   sourceCount,
   ownedLabels,
   place,
+  placeTitle,
+  prioritySlot,
+  assigneeSlot,
   markDone,
   mention,
   priorityScheme,
@@ -1941,6 +1954,12 @@ export const WorkItemRow = memo(function WorkItemRow({
   ownedLabels: ReadonlyArray<string>;
   /** Its place in the Queued group, read from the row signal. */
   place: string | undefined;
+  /** The place's whole meaning, such as every blocker it waits on. */
+  placeTitle: string | undefined;
+  /** Whether the list's rows keep a priority slot where they have no priority. */
+  prioritySlot: boolean;
+  /** Whether the list's rows keep an assignee slot where they have no assignee. */
+  assigneeSlot: boolean;
   /** Whether the item's panel offers Mark done. */
   markDone: boolean;
   /** The key-shaped search the row was found by only through its body, shown for its labels. */
@@ -1979,10 +1998,11 @@ export const WorkItemRow = memo(function WorkItemRow({
     status: canMove ? () => statusMenuOf(source, item) : null,
     holdOpen: () => openHidesList?.() === true,
   });
-  const actionFor = (hint: WorkRowActionHint | null, merge: ReactNode) => {
+  const actionFor = (hint: WorkRowActionHint | null, button: ReactNode) => {
     switch (workRowAction({ item, signal, markDone, hint })) {
       case "merge":
-        return merge;
+      case "resume":
+        return button;
       case "mark-done":
         return (
           <Button
@@ -2002,9 +2022,9 @@ export const WorkItemRow = memo(function WorkItemRow({
         return undefined;
     }
   };
-  const row = (hint: WorkRowActionHint | null, merge: ReactNode, line?: string) => (
+  const row = (hint: WorkRowActionHint | null, button: ReactNode, line?: string) => (
     <FdListRow
-      actions={actionFor(hint, merge)}
+      actions={actionFor(hint, button)}
       glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
       reference={workItemKeyLabel(item)}
       title={item.title}
@@ -2033,6 +2053,8 @@ export const WorkItemRow = memo(function WorkItemRow({
         <WorkRowMeta
           priorityScheme={priorityScheme}
           edit={edits.metaEdit}
+          prioritySlot={prioritySlot}
+          assigneeSlot={assigneeSlot}
           parts={workRowMeta(
             {
               item,
@@ -2040,6 +2062,7 @@ export const WorkItemRow = memo(function WorkItemRow({
               sourceCount,
               ownedLabels,
               place,
+              placeTitle,
               line,
               mention,
             },

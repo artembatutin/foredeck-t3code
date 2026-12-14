@@ -59,12 +59,17 @@ const world = (
   Effect.gen(function* () {
     const calls = yield* Queue.unbounded<{ projectId: ProjectId; label?: string | undefined }>();
     const epoch = yield* SubscriptionRef.make(0);
+    const order: Array<string> = [];
     const layer = FactoryAutoStart.layer.pipe(
       Layer.provideMerge(FactoryStartSignals.layer),
       Layer.provide(
         Layer.mock(FactoryService.FactoryService)({
+          repairDrift: (projectId) => Effect.sync(() => void order.push(`repair ${projectId}`)),
           startNext: (input) =>
-            Queue.offer(calls, { projectId: input.projectId, label: input.label }).pipe(
+            Effect.sync(() => order.push(`start ${input.projectId}`)).pipe(
+              Effect.andThen(
+                Queue.offer(calls, { projectId: input.projectId, label: input.label }),
+              ),
               Effect.andThen(
                 Effect.suspend(() => {
                   const next = results.shift();
@@ -112,7 +117,7 @@ const world = (
       signals,
     );
     const takenCalls = Queue.clear(calls);
-    return { ...services, calls: takenCalls, take: Queue.take(calls), epoch };
+    return { ...services, calls: takenCalls, take: Queue.take(calls), epoch, order };
   });
 
 /** Lets the forked Work subscription run up to its next wait. */
@@ -133,6 +138,15 @@ describe("FactoryAutoStart", () => {
       yield* settle;
       yield* signals.drain;
       assert.deepStrictEqual(yield* calls, []);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("repairs every project's items left in progress at start, before any start", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals, order } = yield* world();
+      yield* autoStart.start;
+      yield* signals.drain;
+      assert.deepStrictEqual(order, [`repair ${alpha}`, `repair ${beta}`, `start ${alpha}`]);
     }).pipe(Effect.scoped),
   );
 

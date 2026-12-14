@@ -5223,6 +5223,7 @@
   "acaf3d2a854437ca": "Det gick inte att bekräfta om detta registrerades. Be assistenten kontrollera.",
   "1445fc2b094a68da": "Eller lämna över den till Factory",
   "5e801e280704d1fa": "Factory skriver, verifierar och granskar ändringen på en egen gren och öppnar sedan en pull request.",
+  "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " pågår"],
   "83395089806753db": [
     [
@@ -5298,6 +5299,8 @@
   "21520eb30b88f5c3": "Granskning",
   "02a724d4e16c8e5f": "Pull request",
   "0c039e50e9088fcc": "Sammanslagning",
+  "d050990b81ab2b1f": "Factory stopped.",
+  "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
   "4b15dad4e858851f": ["Väntar på modellens användningsgräns · fortsätter ", ["time"]],
   "a3d961dec91e9e67": "Följer upp pull requesten",
   "f53497a730f44493": "Factory arbetar med återkopplingen och pushar bara det som klarar verifiering och granskning. Du behöver inte göra något.",
@@ -5896,6 +5899,7 @@
   "d09e51ec3cc7ad40": "Nästa",
   "316c51f5ae60085f": ["väntar på ", ["key"]],
   "7b316e4cbec18d27": ["väntar på ", ["key"], " och ", ["count"], " till"],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["nämner ", ["query"]],
   "8802b83a58a6a0a3": "Behöver dig",
   "92bfa4be5c9fcb58": "Pågår",
@@ -9436,7 +9440,7 @@
   "8911e168161fd65e": "Skrivbordsappens WSL-status är inte tillgänglig.",
   "540fd44cfe628730": "Det gick inte att läsa in WSL-statusen.",
   "857a246a038cdef7": "Projektet visades inte i skrivbordsappen.",
-  "408c27891222a45e": [["organization"], " har stängt av produktanvändningsdata."],
+  "8c938d7e3d55f453": "Foredeck sends no telemetry.",
   "004b2b37fbbf025e": ["Hanteras av ", ["organization"], "."],
   "32fc030f2962f0cf": "Anslut till den här servern för att söka efter versioner.",
   "14cba9a2080ebbc9": "Den här servern stöder inte registeruppslag. Uppdatera den innan du byter spår.",
@@ -22631,7 +22635,6 @@
   "4dae7e054f5e2965": "Granskningsfynd",
   "eb16915627bfa756": "Krävs",
   "1d86a07235bad377": "Blockerande",
-  "833b222fdf25ca0c": "Granskarens anteckningar",
   "92a3f5b9f07b7d82": [
     [
       "count",
@@ -22643,6 +22646,7 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " till under Detaljer"],
+  "833b222fdf25ca0c": "Granskarens anteckningar",
   "b5bae6f8a3d35226": "Factory",
   "dea2d1f52298fbc7": "Leverera igen",
   "d2676480cdc88d77": "Detaljer",
@@ -23004,6 +23008,7 @@
     },
     " till"
   ],
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
   "a124061a83d46f7b": ["Merga pull requesten för ", ["key"]],
   "b77abfc5df4e6a2c": "Du",
   "5b9452d8167d0e4b": "Automatiskt",

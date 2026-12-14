@@ -80,6 +80,7 @@ import { FactoryBranchStartError, readBranchCreation } from "./git/branchStart.t
 import { FactoryForgeScopes, workflowScopeNoteOf } from "./git/credentialScope.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import { resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
+import { shownText } from "./git/shownText.ts";
 import { resolveVerifyCommand } from "./verifyScript.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
@@ -245,16 +246,44 @@ export class FactoryLaunchWatchEndedError extends Schema.TaggedError<FactoryLaun
 
 /**
  * A launch made without its opening message ended its workspace preparation without a worktree, or
- * its thread was deleted first; nothing was run in it and no opening turn was sent.
+ * its thread was deleted first; nothing was run in it and no opening turn was sent. `reason` says
+ * what failed, so a resume is not a guess.
  */
 export class FactoryWorkspacePreparationError extends Schema.TaggedError<FactoryWorkspacePreparationError>()(
   "FactoryWorkspacePreparationError",
-  { threadId: ThreadId },
+  { threadId: ThreadId, reason: Schema.optional(Schema.String) },
 ) {
   override get message(): string {
-    return `Factory could not prepare the workspace of thread ${this.threadId}.`;
+    const why =
+      this.reason === undefined ? "" : `: ${shownText(this.reason).replace(/[.!?…]$/, "")}`;
+    return `Factory could not prepare the workspace of thread ${this.threadId}${why}.`;
   }
 }
+
+const PREPARATION_STAGES: Record<WorktreeSetupSnapshot["stages"][number]["id"], string> = {
+  fetch: "fetching the base",
+  checkout: "creating the git worktree",
+  submodules: "updating submodules",
+  "setup-script": "running the project's setup command",
+  agent: "starting the agent",
+};
+
+/** Why core's preparation ended without a worktree: the stage that failed and core's error. */
+export const preparationFailureReason = (snapshot: WorktreeSetupSnapshot | null) => {
+  if (snapshot === null) return "its preparation ended without a worktree";
+  const stage = snapshot.stages.find(({ status }) => status === "failed");
+  const step = stage === undefined ? undefined : PREPARATION_STAGES[stage.id];
+  const error = snapshot.error ?? stage?.detail ?? stage?.tail.at(-1) ?? null;
+  const ended = snapshot.phase === "cancelled" ? "was cancelled" : "failed";
+  if (step === undefined) {
+    return error === null || error.trim().length === 0 ? `its preparation ${ended}` : error;
+  }
+  // Core's error repeats the step it names; the step is said here already.
+  const detail = error?.replace(/^Workspace preparation failed(?: during [^:]+)?: /, "");
+  return detail === undefined || detail.trim().length === 0
+    ? `${step} ${ended}`
+    : `${step} ${ended}: ${detail}`;
+};
 
 /** The delivery records nothing for the turn to act on: no failed receipt, accepted review or baseline. */
 export class FactoryTurnBasisMissingError extends Schema.TaggedError<FactoryTurnBasisMissingError>()(
@@ -1579,18 +1608,21 @@ const make = Effect.gen(function* () {
    */
   const awaitRunlessWorkspace = (threadId: ThreadId) =>
     awaitPreparation(threadId, ({ snapshot, worktreePath, deleted }) => {
-      if (deleted) return { prepared: false } as const;
+      if (deleted) return { prepared: false, reason: "its thread was deleted" } as const;
+      const failed = { prepared: false, reason: preparationFailureReason(snapshot) } as const;
       if (snapshot !== null && !releasable(snapshot)) {
-        return snapshot.phase === "running" ? undefined : ({ prepared: false } as const);
+        return snapshot.phase === "running" ? undefined : failed;
       }
       if (worktreePath !== null) return { prepared: true, worktreePath } as const;
       // Waits only for a preparation that has not begun yet.
-      return snapshot !== null ? ({ prepared: false } as const) : undefined;
+      return snapshot !== null ? failed : undefined;
     }).pipe(
       Effect.flatMap((decision) =>
         decision.prepared
           ? Effect.succeed(decision.worktreePath)
-          : Effect.fail(new FactoryWorkspacePreparationError({ threadId })),
+          : Effect.fail(
+              new FactoryWorkspacePreparationError({ threadId, reason: decision.reason }),
+            ),
       ),
     );
 
@@ -1634,12 +1666,18 @@ const make = Effect.gen(function* () {
     const { threadId, root, branch } = input;
     const afterSequence = yield* threads.getThreadEventSequence(threadId);
     const { thread, runs } = yield* projections.getThreadRecords(threadId, ["runs"]);
-    if (
-      thread.deletedAt !== null ||
-      runs.length > 0 ||
-      (yield* projections.getMessageCount(threadId)) > 0
-    )
-      return yield* new FactoryWorkspacePreparationError({ threadId });
+    if (thread.deletedAt !== null) {
+      return yield* new FactoryWorkspacePreparationError({
+        threadId,
+        reason: "its thread was deleted",
+      });
+    }
+    if (runs.length > 0 || (yield* projections.getMessageCount(threadId)) > 0) {
+      return yield* new FactoryWorkspacePreparationError({
+        threadId,
+        reason: "its thread already holds messages or runs",
+      });
+    }
     const recorded = thread.worktreePath;
     // Core checks actual message count and runs atomically, including messages outside a
     // bounded projection. Refuse owner-used threads before any checkout mutation or setup.
@@ -1656,14 +1694,20 @@ const make = Effect.gen(function* () {
       checkedOut.worktreePath !== null &&
       (yield* realPath(checkedOut.worktreePath)) === (yield* realPath(root))
     ) {
-      return yield* new FactoryWorkspacePreparationError({ threadId });
+      return yield* new FactoryWorkspacePreparationError({
+        threadId,
+        reason: `branch ${branch} is checked out in the project's own checkout`,
+      });
     }
     if (
       recordedExists &&
       (checkedOut.worktreePath === null ||
         (yield* realPath(recorded)) !== (yield* realPath(checkedOut.worktreePath)))
     ) {
-      return yield* new FactoryWorkspacePreparationError({ threadId });
+      return yield* new FactoryWorkspacePreparationError({
+        threadId,
+        reason: `its recorded worktree ${recorded} is not Git's checkout of branch ${branch}`,
+      });
     }
     const worktreePath =
       (recordedExists ? recorded : checkedOut.worktreePath) ??

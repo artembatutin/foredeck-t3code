@@ -468,6 +468,34 @@ describe("the mobile Work list's groups", () => {
     expect(headers()).not.toEqual([]);
   });
 
+  it("shows a Needs you row's state and its ask line, not the tracker's status", () => {
+    const ask = "Enable GitHub Actions on the repository and add the dependency secret";
+    const Signal = Object.assign(() => <span>Needs you</span>, {
+      Line: ({ item }: { item: { key: string } }) =>
+        item.key === "held-item" ? <span>{ask}</span> : null,
+    });
+    act(() =>
+      root.render(
+        <WorkListScreen
+          route={{
+            params: {
+              environmentId: EnvironmentId.make("env-a"),
+              projectId: ProjectId.make("project-a"),
+            },
+          }}
+          rowSignal={Signal}
+        />,
+      ),
+    );
+    const held = container.querySelector('button[aria-label^="held-item"]');
+    expect(held?.textContent).toContain(ask);
+    expect(held?.textContent).not.toContain("In progress");
+    expect(held?.getAttribute("aria-label")).not.toContain("In progress");
+    // Out of Needs you the row keeps the tracker's status.
+    const working = container.querySelector('button[aria-label^="working-item"]');
+    expect(working?.textContent).toContain("In progress");
+  });
+
   it("calls a merged delivery Merged on its row", () => {
     render();
     const held = container.querySelector('button[aria-label^="held-item"]');

@@ -1,5 +1,7 @@
 # Product usage data and diagnostics
 
+**Foredeck sends no telemetry.** It never sends the product usage events or agent feedback reports described below, and no environment variable, setting or policy turns them back on. Relay connection traces need a collector token that only upstream T3 Code release builds carry. Local logs and traces under the state directory, and an [OpenTelemetry receiver of your own](#export-diagnostics-to-your-own-opentelemetry-receiver), still work.
+
 T3 Code sends lightweight product usage events and relay connection traces to keep the app reliable and fast. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
 
 ## Product usage events

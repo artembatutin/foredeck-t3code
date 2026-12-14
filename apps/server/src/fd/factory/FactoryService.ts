@@ -1,5 +1,6 @@
 import {
   AuthWorkReadScope,
+  AuthWorkWriteScope,
   type ModelSelection,
   type ProjectId,
   type RuntimeMode,
@@ -47,6 +48,7 @@ import {
   type WorkItemSummary,
   type WorkListResult,
   type WorkSourceId,
+  type WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -707,7 +709,8 @@ export class FactoryService extends Context.Service<
     /**
      * The items carrying `label` that a next start would try, in its order, and the todo ones it
      * would skip with why, listed as `startNext` lists them. Only the first `limit` candidates are
-     * checked for an open thread. Starts and writes nothing.
+     * checked for an open thread. Starts nothing; like every read of the queue, it moves back to
+     * todo an item a delivery started that no active delivery holds any more (see `repairDrift`).
      */
     readonly queue: (input: {
       readonly projectId: ProjectId;
@@ -717,6 +720,12 @@ export class FactoryService extends Context.Service<
       FactoryQueue,
       WorkDomainError | ProjectionStore.ProjectionStoreV2Error | FactoryStoreError
     >;
+    /**
+     * Moves back to todo, with a note, each of the project's Markdown items a delivery's launch
+     * set in progress while no delivery of the item is active any more, as a cancel would have.
+     * Every read of the queue does the same for the items it lists. Never fails.
+     */
+    readonly repairDrift: (projectId: ProjectId) => Effect.Effect<void>;
     /**
      * A project's Factory state beside its deliveries: its settings (defaults when unsaved), what
      * holds its next automatic start (checked as `startNext` checks before reading Work), its last
@@ -1066,6 +1075,16 @@ export class FactoryService extends Context.Service<
 
 /** Factory reads the item to start and writes nothing to Work under this actor. */
 const itemReader: WorkActor = { id: "factory", grants: [AuthWorkReadScope], label: "Factory" };
+
+/** Writes the note on an item Factory moved back to todo; not an agent's, so it carries no attribution. */
+const driftWriter: WorkActor = {
+  id: "factory",
+  grants: [AuthWorkReadScope, AuthWorkWriteScope],
+  label: "Factory",
+};
+
+const driftNote = (deliveryId: FactoryDeliveryId) =>
+  `Factory moved this item back to To do: Factory delivery ${deliveryId} set it In progress and no delivery of it is running any more, so nothing was working on it. Any earlier note asking to resume or cancel that delivery no longer applies.`;
 
 /** A single item is its delivery's one task; its approval is `approval-item.json`. */
 const SINGLE_ITEM_TASK = FactoryTaskId.make("item");
@@ -1692,11 +1711,99 @@ const make = Effect.gen(function* () {
     projectId: ProjectId,
     label: string | undefined,
     inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+    sourceKinds?: ReadonlyArray<WorkSourceKind>,
   ) {
-    const { sources } = yield* work.listSources(itemReader, {
+    const drifted: Array<WorkItemSummary> = [];
+    const listed = yield* walkQueue(projectId, label, inProgress, drifted, sourceKinds);
+    let moved = false;
+    for (const item of drifted) moved = (yield* repairDrift(item.ref)) || moved;
+    // Listed again so this read already offers what it moved back.
+    return moved ? yield* walkQueue(projectId, label, inProgress, [], sourceKinds) : listed;
+  });
+
+  /**
+   * Moves back to todo, with a note, an item a delivery's launch moved to in progress once that
+   * delivery was cancelled without undoing it or is missing and none of the item is active. Work
+   * moves it only if that link auto-started it and nothing linked it since. Runs under the item's
+   * start lock, so a delivery starting now counts as active.
+   */
+  const repairDrift = Effect.fn("FactoryService.repairDriftItem")(
+    function* (ref: WorkItemRef) {
+      const active = new Set(
+        (yield* deliveries.listByItem(ref))
+          .filter(({ state }) => !isTerminal(state))
+          .map(({ deliveryId }) => deliveryId),
+      );
+      if (active.size > 0) return false;
+      const { links } = yield* work.listLinks(itemReader, { ref });
+      const launched = links.flatMap((link) => {
+        const deliveryId = FactoryThreadEffects.launchDeliveryId(link.threadId);
+        return deliveryId === undefined ? [] : [{ link, deliveryId }];
+      });
+      // A delivery of another item, such as a parent running on this child's thread, still holds it.
+      const done = new Set<FactoryDeliveryId>();
+      for (const deliveryId of new Set(launched.map(({ deliveryId }) => deliveryId))) {
+        const stored = Option.getOrUndefined(yield* deliveries.get(deliveryId));
+        if (stored !== undefined && !isTerminal(stored.state)) return false;
+        if (stored?.state.status === "done") done.add(deliveryId);
+      }
+      const last = launched
+        .filter(({ link }) => link.snapshot.autoStarted)
+        .toSorted((a, b) => Date.parse(a.link.linkedAt) - Date.parse(b.link.linkedAt))
+        .at(-1);
+      if (last === undefined) return false;
+      // Only a cancel gives the item up, or a row this database lost. A done delivery's item stays
+      // where its close-out left it: held in progress for its owner on a merge.
+      if (done.has(last.deliveryId)) return false;
+      // Every thread of the ended deliveries, so a later one of them does not read as newer work.
+      const moved = yield* work.undoAutoStart({
+        ref,
+        threadIds: launched.map(({ link }) => link.threadId),
+      });
+      if (!moved) return false;
+      yield* Effect.logInfo("factory moved an item with no active delivery back to todo").pipe(
+        Effect.annotateLogs({ itemId: ref.itemId, deliveryId: last.deliveryId }),
+      );
+      // The move stands without its note: a note that cannot be written is only logged.
+      yield* work
+        .addComment(driftWriter, { ref, body: driftNote(last.deliveryId) })
+        .pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not note an item it moved back to todo", cause),
+          ),
+        );
+      return true;
+    },
+    (repair, ref) =>
+      itemLocks
+        .withLock(workItemRefString(ref), repair)
+        .pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not repair an item left in progress", cause).pipe(
+                  Effect.as(false),
+                ),
+          ),
+        ),
+  );
+
+  const walkQueue = Effect.fn("FactoryService.walkQueue")(function* (
+    projectId: ProjectId,
+    label: string | undefined,
+    inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+    drifted: Array<WorkItemSummary>,
+    sourceKinds: ReadonlyArray<WorkSourceKind> | undefined,
+  ) {
+    const listedSources = yield* work.listSources(itemReader, {
       projectId,
       includeDisconnected: false,
     });
+    const sources = listedSources.sources.filter(
+      ({ kind }) => sourceKinds === undefined || sourceKinds.includes(kind),
+    );
     // `start` refuses these too; skipping them first saves reading their items and branches.
     const active = new Map(
       inProgress.map(({ itemRef, deliveryId }) => [workItemRefString(itemRef), deliveryId]),
@@ -1737,8 +1844,16 @@ const make = Effect.gen(function* () {
           // Work could not read it whole, so what it lists of the item may be wrong, and the
           // item may be the best Ready one.
           if (item.invalid !== null) return listed(true);
-          if (item.status !== "todo") continue;
           if (!filtered && label !== undefined && !item.labels.includes(label)) continue;
+          // Only a Markdown source moves an item on start, and only it is listed whole here.
+          if (
+            item.status === "in_progress" &&
+            !filtered &&
+            !active.has(workItemRefString(item.ref))
+          ) {
+            drifted.push(item);
+          }
+          if (item.status !== "todo") continue;
           queued.push(item);
           if (item.blocked) {
             skipped.push({ item, reason: "blocked", blockedBy: item.blockedBy });
@@ -2745,6 +2860,19 @@ const make = Effect.gen(function* () {
     );
   };
 
+  const repairProjectDrift: FactoryService["Service"]["repairDrift"] = (projectId) =>
+    deliveries.listActive().pipe(
+      // Only a Markdown source moves an item on start, and listing it reaches no tracker.
+      Effect.flatMap((inProgress) => listQueue(projectId, undefined, inProgress, ["markdown"])),
+      Effect.asVoid,
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.interrupt
+          : Effect.logWarning("factory could not check a project's items left in progress", cause),
+      ),
+      Effect.withSpan("FactoryService.repairDrift"),
+    );
+
   return FactoryService.of({
     start,
     resolveReviewedExecution: threads.resolveReviewedExecution,
@@ -2755,6 +2883,7 @@ const make = Effect.gen(function* () {
     reviewedExecutionHolds: threads.reviewedExecutionHolds,
     startNext,
     queue,
+    repairDrift: repairProjectDrift,
     notStarted: Effect.fn("FactoryService.notStarted")(function* (projectId) {
       const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
       return [...startFailures.values()]

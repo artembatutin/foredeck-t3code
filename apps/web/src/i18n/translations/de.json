@@ -5316,6 +5316,7 @@
   "acaf3d2a854437ca": "Ob das erfasst wurde, konnte nicht bestätigt werden. Bitte den Assistenten, es zu prüfen.",
   "1445fc2b094a68da": "Oder übergib es an Factory",
   "5e801e280704d1fa": "Factory schreibt, verifiziert und reviewt die Änderung auf einem eigenen Branch und öffnet dann einen Pull Request.",
+  "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " laufen"],
   "83395089806753db": [
     [
@@ -5391,6 +5392,8 @@
   "21520eb30b88f5c3": "Review",
   "02a724d4e16c8e5f": "Pull Request",
   "0c039e50e9088fcc": "Zusammenführen",
+  "d050990b81ab2b1f": "Factory stopped.",
+  "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
   "4b15dad4e858851f": ["Wartet auf das Nutzungslimit des Modells · weiter um ", ["time"]],
   "a3d961dec91e9e67": "Pull Request wird nachverfolgt",
   "f53497a730f44493": "Factory arbeitet das Feedback ein und pusht nur, was Verifizierung und Review besteht. Von dir wird nichts gebraucht.",
@@ -6013,6 +6016,7 @@
   "d09e51ec3cc7ad40": "Als Nächstes",
   "316c51f5ae60085f": ["wartet auf ", ["key"]],
   "7b316e4cbec18d27": ["wartet auf ", ["key"], " und ", ["count"], " weitere"],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["erwähnt ", ["query"]],
   "8802b83a58a6a0a3": "Braucht dich",
   "92bfa4be5c9fcb58": "In Arbeit",
@@ -9596,7 +9600,7 @@
   "8911e168161fd65e": "Der WSL-Status des Desktops ist nicht verfügbar.",
   "540fd44cfe628730": "Der WSL-Status konnte nicht geladen werden.",
   "857a246a038cdef7": "Das Projekt ist nicht in der Desktop-App erschienen.",
-  "408c27891222a45e": [["organization"], " hat Produktnutzungsdaten deaktiviert."],
+  "8c938d7e3d55f453": "Foredeck sends no telemetry.",
   "004b2b37fbbf025e": ["Verwaltet von ", ["organization"], "."],
   "32fc030f2962f0cf": "Verbinde dich mit diesem Server, um nach Releases zu suchen.",
   "14cba9a2080ebbc9": "Dieser Server unterstützt keine Registry-Abfragen. Aktualisiere ihn, bevor du den Kanal wechselst.",
@@ -22870,7 +22874,6 @@
   "4dae7e054f5e2965": "Review-Befunde",
   "eb16915627bfa756": "Erforderlich",
   "1d86a07235bad377": "Blockierend",
-  "833b222fdf25ca0c": "Notizen des Reviewers",
   "92a3f5b9f07b7d82": [
     [
       "count",
@@ -22882,6 +22885,7 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " weitere unter Details"],
+  "833b222fdf25ca0c": "Notizen des Reviewers",
   "b5bae6f8a3d35226": "Factory",
   "dea2d1f52298fbc7": "Erneut liefern",
   "d2676480cdc88d77": "Details",
@@ -23243,6 +23247,7 @@
     },
     " weiteren"
   ],
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
   "a124061a83d46f7b": ["Pull Request von ", ["key"], " mergen"],
   "b77abfc5df4e6a2c": "Du",
   "5b9452d8167d0e4b": "Automatisch",

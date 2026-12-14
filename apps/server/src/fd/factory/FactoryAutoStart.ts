@@ -37,8 +37,9 @@ export class FactoryAutoStart extends Context.Service<
   FactoryAutoStart,
   {
     /**
-     * Tries every project once, then follows Work's changes until the scope closes. The server
-     * calls it once Factory's own boot recovery has finished.
+     * Repairs every project's items left in progress (`FactoryService.repairDrift`), tries every
+     * project once, then follows Work's changes until the scope closes. The server calls it once
+     * Factory's own boot recovery has finished.
      */
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     /**
@@ -183,6 +184,18 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  // At boot, before any start: an item a delivery left in progress while no server ran.
+  const repairEveryProject = projects.list().pipe(
+    Effect.flatMap((rows) =>
+      Effect.forEach(rows, ({ projectId }) => factory.repairDrift(projectId), { discard: true }),
+    ),
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("factory could not list projects to check their items", cause),
+    ),
+  );
+
   yield* signals.install(attempt);
 
   return FactoryAutoStart.of({
@@ -197,7 +210,7 @@ const make = Effect.gen(function* () {
         Stream.debounce(WORK_CHANGE_DEBOUNCE),
         Stream.runForEach(() => signalEveryProject),
       ),
-    ).pipe(Effect.andThen(signalEveryProject)),
+    ).pipe(Effect.andThen(repairEveryProject), Effect.andThen(signalEveryProject)),
   });
 });
 

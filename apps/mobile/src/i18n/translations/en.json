@@ -5150,6 +5150,7 @@
   "acaf3d2a854437ca": "Whether this was captured could not be confirmed. Ask the assistant to check.",
   "1445fc2b094a68da": "Or hand it to Factory",
   "5e801e280704d1fa": "Factory writes, verifies and reviews the change on its own branch, then opens a pull request.",
+  "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " running"],
   "83395089806753db": [
     [
@@ -5225,6 +5226,8 @@
   "21520eb30b88f5c3": "Review",
   "02a724d4e16c8e5f": "Pull request",
   "0c039e50e9088fcc": "Merge",
+  "d050990b81ab2b1f": "Factory stopped.",
+  "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
   "4b15dad4e858851f": ["Waiting for the model's usage limit · resumes ", ["time"]],
   "a3d961dec91e9e67": "Following up on the pull request",
   "f53497a730f44493": "Factory is working on its feedback, and pushes only what passes verify and review. Nothing is needed from you.",
@@ -5789,6 +5792,7 @@
   "d09e51ec3cc7ad40": "Next",
   "316c51f5ae60085f": ["waits on ", ["key"]],
   "7b316e4cbec18d27": ["waits on ", ["key"], " and ", ["count"], " more"],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["mentions ", ["query"]],
   "8802b83a58a6a0a3": "Needs you",
   "92bfa4be5c9fcb58": "In progress",

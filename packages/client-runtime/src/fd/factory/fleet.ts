@@ -11,6 +11,8 @@ import type { M } from "gt-i18n";
 
 import {
   factoryAgoLabel,
+  factoryBlockedLine,
+  type FactoryBlockedLine,
   factoryStageStepLabel,
   factoryStepInput,
   factoryCapacityNote,
@@ -86,6 +88,8 @@ export interface FactoryFleetRow {
    * one of its threads is; undefined otherwise.
    */
   readonly needsYou: string | undefined;
+  /** What a blocked one leads with: the owner's ask, or that Factory stopped; see `factoryBlockedLine`. */
+  readonly blockedLine: FactoryBlockedLine | undefined;
   /** The thread where a decision asked on it is made, while one holds it; see `factoryThreadWait`. */
   readonly waitsOnThreadId: ThreadId | undefined;
   /** That it waits for a project assistant slot, which asks nothing of its owner. */
@@ -221,6 +225,7 @@ const row =
       stages: factoryStageStrip(delivery, resolve),
       stageStartedAt: delivery.stageRuns.at(-1)?.startedAt,
       needsYou: factoryNeedsYou(delivery) ?? state.waitsOn?.label,
+      blockedLine: factoryBlockedLine(delivery, resolve),
       waitsOnThreadId: state.waitsOn?.threadId ?? undefined,
       capacityNote: factoryCapacityNote(delivery, resolve),
       limitedModel:
@@ -306,14 +311,25 @@ export function factoryFleetGroups<
   return { needsYou, running };
 }
 
+const NEEDS_YOU_WORD = msg({ context: "delivery status" })`Needs you`;
+
+/** A delivery's status word, where a blocked one that names the owner's ask says Needs you. */
+const workRowWord = (
+  row: Pick<FactoryFleetRow, "presentation" | "blockedLine">,
+  resolve: M,
+): string => (row.blockedLine?.ask === true ? resolve(NEEDS_YOU_WORD) : row.presentation.word);
+
 /**
  * What a Work row says of an item's delivery: its status word when its next move is the owner's,
  * else null, so a delivery that moves on by itself adds nothing to the row. Reads the fleet's
  * active rows, which list the owner's first. A string, so a row re-renders only when it changes.
  */
 export const factoryWorkRowSignal = (
-  rows: ReadonlyArray<Pick<FactoryFleetRow, "environmentId" | "itemRef" | "presentation">>,
+  rows: ReadonlyArray<
+    Pick<FactoryFleetRow, "environmentId" | "itemRef" | "presentation" | "blockedLine">
+  >,
   item: { readonly environmentId: EnvironmentId; readonly ref: WorkItemRef },
+  resolve: M = mFallback,
 ): string | null => {
   for (const row of rows) {
     if (
@@ -322,20 +338,24 @@ export const factoryWorkRowSignal = (
       row.itemRef.sourceId === item.ref.sourceId &&
       row.itemRef.itemId === item.ref.itemId
     ) {
-      return row.presentation.word;
+      return workRowWord(row, resolve);
     }
   }
   return null;
 };
 
 /**
- * A Work row's Factory badge: its delivery's status, a running one's with its stage, else Queued.
- * Under a group header it drops what the header says, a running delivery showing its stage alone;
- * `"header"` means the header says all of it, so the row shows no badge; null that Factory has none.
+ * A Work row's Factory badge: its delivery's status, a running one's with its stage, else Queued;
+ * a blocked one says Needs you only when it names the owner's ask, else Blocked. Under a group
+ * header it drops what the header says, a running delivery showing its stage alone; `"header"`
+ * means the header says all of it, so the row shows no badge; null that Factory has none.
  */
 export const factoryWorkRowStatus = (
   rows: ReadonlyArray<
-    Pick<FactoryFleetRow, "environmentId" | "itemRef" | "presentation" | "deliveryStatus" | "stage">
+    Pick<
+      FactoryFleetRow,
+      "environmentId" | "itemRef" | "presentation" | "deliveryStatus" | "stage" | "blockedLine"
+    >
   >,
   item: {
     readonly environmentId: EnvironmentId;
@@ -356,7 +376,7 @@ export const factoryWorkRowStatus = (
     if (plain && item.group === "in-progress") {
       return row.stage === undefined ? "header" : { word: row.stage, tone };
     }
-    if (status === "blocked" && item.group === "needs-you") return "header";
+    if (status === "blocked") return { word: workRowWord(row, resolve), tone };
     return status === "running" && row.stage !== undefined
       ? { word: `${word} · ${row.stage}`, tone }
       : { word, tone };
@@ -373,13 +393,15 @@ export const factoryWorkRowStatus = (
 };
 
 /**
- * What a Work row's meta line leads with while its item's delivery waits on the owner, as the
- * Factory view's row shows it: its pull request's line, else the first line of why it is blocked.
+ * What a Work row's meta line leads with while its item's delivery waits on the owner: a blocked
+ * one's ask or that Factory stopped (see `factoryBlockedLine`), else its pull request's line, else
+ * the first line of why it waits.
  */
 export const factoryWorkRowLine = (
-  row: Pick<FactoryFleetRow, "presentation" | "pullRequestLine" | "needsYou">,
+  row: Pick<FactoryFleetRow, "presentation" | "pullRequestLine" | "needsYou" | "blockedLine">,
 ): string | undefined => {
   if (!row.presentation.yours) return undefined;
+  if (row.blockedLine !== undefined) return row.blockedLine.text;
   if (row.pullRequestLine !== undefined) return row.pullRequestLine;
   return row.needsYou
     ?.split("\n")

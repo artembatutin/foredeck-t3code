@@ -495,7 +495,8 @@ describe("factoryWorkRowStatus", () => {
         ...(labels === undefined ? {} : { queue: queue(labels) }),
       });
     expect(under("waiting", "queued", [FACTORY_AUTOPILOT_LABEL])).toBe("header");
-    expect(under("blocked", "needs-you")).toBe("header");
+    // Under Needs you a blocked row still says its state, not the tracker's.
+    expect(under("blocked", "needs-you")).toEqual({ word: "Blocked", tone: "yours" });
     expect(under("running", "in-progress")).toEqual({ word: "Author", tone: "working" });
     expect(under("starting", "in-progress")).toBe("header");
     // A badge that says more than its header keeps it.
@@ -505,6 +506,31 @@ describe("factoryWorkRowStatus", () => {
       word: "Blocked",
       tone: "yours",
     });
+  });
+
+  it("says Needs you for a blocked delivery that names the owner's ask, else Blocked", () => {
+    const blocked = factoryFleet([
+      env(envA, [
+        delivery("asks", "2026-10-26T07:00:00.000Z", {
+          status: "blocked",
+          blockReason: "owner_decision",
+          needsYou:
+            "The reviewer needs your decision to go on:\n- Criterion 1 (The workflow runs on push (main only)): Enable GitHub Actions on the repository\nAnswer in a comment on the item, then Resume.",
+        }),
+        delivery("stopped", "2026-10-26T06:00:00.000Z", {
+          status: "blocked",
+          blockReason: "repeated_failure",
+          needsYou: "The review blocked on the same findings after a repair.",
+        }),
+      ]),
+    ]);
+    const under = (id: string) =>
+      factoryWorkRowStatus(blocked, { environmentId: envA, ref: item(id), group: "needs-you" });
+    expect(under("asks")).toEqual({ word: "Needs you", tone: "yours" });
+    expect(under("stopped")).toEqual({ word: "Blocked", tone: "yours" });
+    expect(factoryWorkRowSignal(blocked, { environmentId: envA, ref: item("asks") })).toBe(
+      "Needs you",
+    );
   });
 
   it("names a running stage by its strip's step, as the item's card does", () => {
@@ -1133,14 +1159,35 @@ describe("factoryWorkRowLine", () => {
   ]);
   const presentation = row!.presentation;
 
-  it("leads with the first line of why a blocked delivery waits on its owner", () => {
-    expect(factoryWorkRowLine(row!)).toBe("Verify failed: 2 tests");
+  it("says Factory stopped, with the first line of why, for a block that names no ask", () => {
+    expect(factoryWorkRowLine(row!)).toBe("Factory stopped: Verify failed: 2 tests");
+  });
+
+  it("leads with the owner's question for a block on their decision", () => {
+    const [asking] = factoryFleet([
+      env(envA, [
+        delivery("asking", "2026-10-26T09:00:00.000Z", {
+          status: "blocked",
+          blockReason: "owner_decision",
+          needsYou:
+            "The reviewer needs your decision to go on:\n- Criterion 1 (The workflow runs on push (main only)): Enable GitHub Actions on the repository and add the dependency secret\nAnswer in a comment on the item, then Resume.",
+        }),
+      ]),
+    ]);
+    expect(factoryWorkRowLine(asking!)).toBe(
+      "Enable GitHub Actions on the repository and add the dependency secret",
+    );
   });
 
   it("leads with the pull request's line when one waits on its owner", () => {
-    expect(factoryWorkRowLine({ presentation, pullRequestLine: "PR #4", needsYou: "x" })).toBe(
-      "PR #4",
-    );
+    expect(
+      factoryWorkRowLine({
+        presentation,
+        pullRequestLine: "PR #4",
+        needsYou: "x",
+        blockedLine: undefined,
+      }),
+    ).toBe("PR #4");
   });
 
   it("says nothing for a delivery that moves on by itself", () => {
@@ -1149,6 +1196,7 @@ describe("factoryWorkRowLine", () => {
         presentation: { ...presentation, yours: false },
         pullRequestLine: undefined,
         needsYou: "x",
+        blockedLine: { ask: true, text: "x" },
       }),
     ).toBeUndefined();
   });

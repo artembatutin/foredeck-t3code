@@ -142,6 +142,9 @@ function Rows({ entries, onSelect, holds = false }: SurfaceProps) {
           sourceCount={1}
           ownedLabels={[]}
           place={undefined}
+          placeTitle={undefined}
+          prioritySlot={entries.some(({ item }) => item.priority !== null)}
+          assigneeSlot={entries.some(({ item }) => item.assignee !== null)}
           markDone={false}
           mention={null}
           priorityScheme={null}
@@ -534,6 +537,43 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     ]);
     expect(screen.onSelect).not.toHaveBeenCalled();
   });
+});
+
+it("starts an editable row's labels where a read-only row's do, Unassigned holding the assignee's place", async () => {
+  using _styles = appStyles();
+  world.updateItem.mockReset().mockReturnValue(new Promise(() => undefined));
+  const row = (key: string, assignee: WorkItemSummary["assignee"]) =>
+    itemOf({
+      ref: { sourceId: tasks, itemId: WorkItemId.make(key) },
+      key,
+      title: `Title of ${key}`,
+      labels: ["ui"],
+      assignee,
+    } as Partial<WorkItemSummary>);
+  const entries = [
+    { source: writable, item: row("fd-1", amy) },
+    { source: writable, item: row("fd-2", { id: "max", label: "Maximilian Schwarzenegger" }) },
+    { source: writable, item: row("fd-3", null) },
+    { source: readOnly, item: row("fd-4", amy) },
+  ];
+  await using screen = await render(
+    <div style={{ width: 640 }}>
+      <Rows entries={entries} onSelect={vi.fn()} />
+    </div>,
+    { router: false },
+  );
+  const labelsLeft = (key: string) => {
+    const meta = screen.container.querySelector(`[data-work-item$="fd-${key}"] [data-row-meta]`)!;
+    const labels = [...meta.querySelectorAll("*")].find(
+      (node) => node.childElementCount === 0 && node.textContent === "· ui",
+    );
+    expect(labels, `labels of fd-${key}`).toBeDefined();
+    return labels!.getBoundingClientRect().left;
+  };
+  const lefts = ["1", "2", "3", "4"].map(labelsLeft);
+  expect(lefts).toEqual([lefts[0], lefts[0], lefts[0], lefts[0]]);
+  const unassigned = screen.container.querySelector("[data-row-unassigned]");
+  expect(unassigned?.closest("[data-row-meta-assignee]")).not.toBeNull();
 });
 
 describe("Enter on a focused item", () => {

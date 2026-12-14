@@ -19,7 +19,10 @@ export interface WorkListHeader {
   readonly open: boolean;
 }
 
-export type WorkListEntry<Row> = WorkListHeader | (Row & { readonly kind: "row" });
+/** A row, with the group header it sits under; no group in a flat list. */
+export type WorkListEntry<Row> =
+  | WorkListHeader
+  | (Row & { readonly kind: "row"; readonly group?: WorkListGroup | undefined });
 
 /**
  * The rows of the mobile Work list: flat while a search or filter is on (`grouped` false), else
@@ -60,6 +63,9 @@ export const workListEntries = <
       ...workListGroupCount(group, entries.length, input.reads),
       open,
     };
-    return [header, ...(open ? entries.map((row) => ({ ...row, kind: "row" as const })) : [])];
+    return [
+      header,
+      ...(open ? entries.map((row) => ({ ...row, kind: "row" as const, group })) : []),
+    ];
   });
 };

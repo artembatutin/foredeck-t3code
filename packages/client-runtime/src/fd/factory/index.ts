@@ -44,6 +44,8 @@ export {
   FACTORY_FACT_NOT_READ,
   factoryBlockedAtVerify,
   factoryBlockedByReview,
+  factoryBlockedLine,
+  type FactoryBlockedLine,
   factoryBlockedOnVerifyText,
   factoryResumeMoves,
   FACTORY_VERIFY_SETTINGS_TEXT,
