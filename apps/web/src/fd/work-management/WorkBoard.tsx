@@ -44,8 +44,10 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   type WorkItemSummary,
+  type WorkPerson,
   type WorkPriorityOption,
   type WorkSource,
+  type WorkSourceId,
   type WorkTransition,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
@@ -53,6 +55,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { ArrowRightLeftIcon } from "lucide-react";
 import { FdDisclosureChevron } from "../list-rows";
 import {
+  type ComponentProps,
   type KeyboardEvent,
   type KeyboardEventHandler,
   type PointerEventHandler,
@@ -60,6 +63,7 @@ import {
   type RefObject,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -93,7 +97,8 @@ import {
   workMoveTargets,
 } from "./WorkMoveMenu";
 import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
-import { WorkRowMeta } from "./WorkRowMeta";
+import { useWorkItemQuickEdit, type WorkQuickUpdate } from "./WorkQuickEdit";
+import { WorkRowMeta, type WorkRowMetaEdit } from "./WorkRowMeta";
 import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
 
 export interface WorkBoardEntry {
@@ -103,6 +108,7 @@ export interface WorkBoardEntry {
 
 const NO_COLUMNS: ReadonlySet<string> = new Set();
 const NO_META: ReadonlyArray<WorkRowMetaPart> = [];
+const NO_EDIT: WorkQuickUpdate = async () => ({ _tag: "failed", message: "" });
 
 /** How many statuses a refused move offers to go to instead. */
 const REACHABLE_OFFERED = 4;
@@ -242,6 +248,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   entries,
   canMove,
   compact = false,
+  openHidesBoard,
   openColumns,
   onToggleColumn,
   matchKey,
@@ -255,6 +262,9 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   toastAnchor,
   revealCard,
   prioritySchemeOf,
+  canEdit = false,
+  onEdit,
+  suggestionsOf,
 }: {
   environmentId: EnvironmentId;
   /** Every status's column, those not `shown` included, which only Move to offers. */
@@ -267,6 +277,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
    * follows the card the arrow keys reach.
    */
   compact?: boolean;
+  /** Read at a title's click: whether an open item replaces the board, as in a narrow Work area. */
+  openHidesBoard?: (() => boolean) | undefined;
   /** Keys of the done and cancelled columns the owner unfolded. */
   openColumns: ReadonlySet<string>;
   onToggleColumn: (column: WorkBoardColumn) => void;
@@ -302,6 +314,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   toastAnchor: RefObject<HTMLElement | null>;
   /** A card to bring into view once it is on the board, as an item just created. */
   revealCard?: string | undefined;
+  /** Whether this connection may write items: a card changes what its source can write. */
+  canEdit?: boolean | undefined;
+  onEdit?: WorkQuickUpdate | undefined;
+  /** People to offer as assignees, by source. */
+  suggestionsOf?: ((sourceId: WorkSourceId) => ReadonlyArray<WorkPerson>) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -1048,7 +1065,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                               }
                             : undefined
                         }
+                        source={entry.source}
                         movable={canMove && entry.item.invalid === null}
+                        canEdit={canEdit}
+                        onEdit={onEdit}
+                        suggestionsOf={suggestionsOf}
+                        // Opening an item compacts the columns, moving the card it was opened from.
+                        holdOpen={() => !compact || openHidesBoard?.() === true}
                         dragging={dragging === keyOf(entry)}
                         selected={isSelected(entry.item)}
                         meta={metaOf?.(entry) ?? NO_META}
@@ -1258,6 +1281,11 @@ function WorkBoardColumnView({
   );
 }
 
+/**
+ * A card as it shows: its key and title, then its meta line. On the board the key and title are the
+ * card's button (`opener`), stretched over the whole card, and the meta's own controls sit above
+ * it; the dragged copy is drawn without either.
+ */
 function WorkBoardCardFace({
   environmentId,
   item,
@@ -1266,6 +1294,11 @@ function WorkBoardCardFace({
   signal,
   controls,
   priorityScheme,
+  opener,
+  titleEditor,
+  metaEdit,
+  metaId,
+  selected = false,
 }: {
   environmentId: EnvironmentId;
   item: WorkItemSummary;
@@ -1279,26 +1312,68 @@ function WorkBoardCardFace({
    * card has focus, so the key stays whole otherwise.
    */
   controls: boolean;
+  /** The props of the button the key and title are drawn in; without it they are plain text. */
+  opener?: ComponentProps<"button"> | undefined;
+  /** Shown in place of the key and title's button while the title is edited. */
+  titleEditor?: ReactNode;
+  metaEdit?: WorkRowMetaEdit | null | undefined;
+  metaId?: string | undefined;
+  selected?: boolean | undefined;
 }) {
-  return (
-    <span className="flex min-w-0 flex-col gap-1 rounded-md border bg-card px-3 py-2 text-left shadow-xs/5">
+  const heading = (title: ReactNode) => (
+    <>
       <span
         className={cn(
-          "truncate font-mono text-xs tabular-nums text-muted-foreground",
+          "block truncate font-mono text-xs tabular-nums text-muted-foreground",
           controls && "pointer-coarse:pe-7 group-focus-within/card:pe-7 group-hover/card:pe-7",
         )}
       >
         {workItemKeyLabel(item)}
       </span>
-      <span className="line-clamp-3 text-sm">{item.title}</span>
-      <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+      {title}
+    </>
+  );
+  return (
+    <span
+      className={cn(
+        "flex min-w-0 flex-col gap-1 rounded-md border bg-card px-3 py-2 text-left shadow-xs/5",
+        opener !== undefined && "has-[[data-board-card]:focus-visible]:border-ring",
+        opener !== undefined && (selected ? "bg-accent" : "group-hover/card:bg-accent/60"),
+      )}
+    >
+      {titleEditor != null ? (
+        heading(titleEditor)
+      ) : opener === undefined ? (
+        heading(<span className="line-clamp-3 text-sm">{item.title}</span>)
+      ) : (
+        <button
+          type="button"
+          data-board-card
+          {...opener}
+          className="block w-full cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-md"
+        >
+          {heading(<span className="mt-1 line-clamp-3 block text-sm">{item.title}</span>)}
+        </button>
+      )}
+      <span
+        id={metaId}
+        className={cn(
+          "flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground",
+          opener !== undefined && "pointer-events-none relative z-10",
+        )}
+      >
         {status === undefined ? null : (
           <span className="flex min-w-0 items-center gap-1" data-card-status>
             <WorkStatusMark mark={status.mark} className="size-3" />
             <span className="truncate">{status.name}</span>
           </span>
         )}
-        <WorkRowMeta parts={meta} priorityScheme={priorityScheme} className="flex-1" />
+        <WorkRowMeta
+          parts={meta}
+          priorityScheme={priorityScheme}
+          className="flex-1"
+          edit={metaEdit}
+        />
         <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
         {signal}
       </span>
@@ -1309,6 +1384,7 @@ function WorkBoardCardFace({
 function WorkBoardCard({
   environmentId,
   id,
+  source,
   item,
   status,
   meta,
@@ -1322,9 +1398,14 @@ function WorkBoardCard({
   onMenuOpen,
   onMove,
   onSelect,
+  canEdit,
+  onEdit,
+  suggestionsOf,
+  holdOpen,
 }: {
   environmentId: EnvironmentId;
   id: string;
+  source: WorkSource;
   item: WorkItemSummary;
   status: { readonly name: string; readonly mark: WorkStatusMarkKind } | undefined;
   meta: ReadonlyArray<WorkRowMetaPart>;
@@ -1340,6 +1421,10 @@ function WorkBoardCard({
   onMenuOpen: () => void;
   onMove: (columnKey: string) => void;
   onSelect: () => void;
+  canEdit: boolean;
+  onEdit: WorkQuickUpdate | undefined;
+  suggestionsOf: ((sourceId: WorkSourceId) => ReadonlyArray<WorkPerson>) | undefined;
+  holdOpen: () => boolean;
 }) {
   const gt = useGT();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
@@ -1353,6 +1438,20 @@ function WorkBoardCard({
   const waiting = reachable === null && reading;
   const fresh = workMoveRows(move);
   if (open && drawn === null && !waiting) setDrawn(fresh);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const metaId = useId();
+  const edits = useWorkItemQuickEdit({
+    environmentId,
+    source,
+    item,
+    canWrite: canEdit && onEdit !== undefined,
+    priorities: priorityScheme,
+    suggestions: () => suggestionsOf?.(item.ref.sourceId) ?? [],
+    update: onEdit ?? NO_EDIT,
+    focusTarget: () => opener.current,
+    status: movable ? () => ({ move, loading: waiting, onOpen: onMenuOpen, onMove }) : null,
+    holdOpen,
+  });
   return (
     <div
       ref={setNodeRef}
@@ -1360,31 +1459,41 @@ function WorkBoardCard({
       onPointerDown={
         movable ? (listeners?.onPointerDown as PointerEventHandler | undefined) : undefined
       }
-      className={cn("group/card relative rounded-md", dragging && "opacity-40")}
+      onContextMenu={edits.onContextMenu}
+      onKeyDown={(event) => edits.onKeyDown(event, false)}
+      className={cn("group/card group/work-item relative rounded-md", dragging && "opacity-40")}
     >
-      <button
-        type="button"
-        data-board-card
-        {...(movable ? attributes : {})}
-        ref={setActivatorNodeRef}
-        onKeyDown={movable ? (listeners?.onKeyDown as KeyboardEventHandler | undefined) : undefined}
-        aria-current={selected ? "true" : undefined}
-        onClick={onSelect}
-        className={cn(
-          "block w-full cursor-pointer rounded-md text-left focus-visible:outline-none focus-visible:[&>span]:border-ring",
-          selected ? "[&>span]:bg-accent" : "hover:[&>span]:bg-accent/60",
-        )}
-      >
-        <WorkBoardCardFace
-          environmentId={environmentId}
-          item={item}
-          status={status}
-          meta={meta}
-          signal={signal}
-          priorityScheme={priorityScheme}
-          controls={movable}
-        />
-      </button>
+      <WorkBoardCardFace
+        environmentId={environmentId}
+        item={item}
+        status={status}
+        meta={meta}
+        signal={signal}
+        priorityScheme={priorityScheme}
+        controls={movable}
+        selected={selected}
+        metaEdit={edits.metaEdit}
+        metaId={metaId}
+        titleEditor={edits.titleEditor}
+        opener={{
+          ...(movable ? attributes : {}),
+          ref: (node: HTMLButtonElement | null) => {
+            opener.current = node;
+            setActivatorNodeRef(node);
+          },
+          onKeyDown: movable
+            ? (listeners?.onKeyDown as KeyboardEventHandler | undefined)
+            : undefined,
+          "aria-current": selected ? "true" : undefined,
+          "aria-describedby": metaId,
+          onClick: edits.select(onSelect),
+          onMouseDown: edits.press,
+        }}
+      />
+      {/* The menu's popups pass their pointer up through the card, which must not drag. */}
+      <span className="contents" onPointerDown={(event) => event.stopPropagation()}>
+        {edits.menu}
+      </span>
       {movable ? (
         <div
           data-card-actions

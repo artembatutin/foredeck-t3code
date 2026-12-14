@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts";
-import type { WorkItemCreateInput } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemCreateInput, WorkItemPatch } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 
 import type { WorkSourceAdapter } from "./sources/WorkSourceAdapter.ts";
@@ -83,6 +83,63 @@ describe("WorkService createItem assignee", () => {
       );
       assert.strictEqual(error._tag, "WorkUnsupported");
       assert.deepStrictEqual(created, []);
+    }).pipe(Effect.provide(harness.layer));
+  });
+});
+
+/** A source signed in as `account-me` (or as nobody, for null), recording each update's patch. */
+const recordingUpdates = (
+  me: WorkSourceAdapter["me"] | null = () => Effect.succeed("account-me"),
+) => {
+  const markdown = fakeAdapter("markdown");
+  const updated: Array<WorkItemPatch> = [];
+  const adapter: WorkSourceAdapter = {
+    ...markdown.adapter,
+    ...(me === null ? {} : { me }),
+    update: (runtime, patch, actor) => {
+      updated.push(patch);
+      return markdown.adapter.update(runtime, patch, actor);
+    },
+  };
+  const harness = makeHarness([adapter]);
+  harness.projects.set(alpha, projectRow(alpha, "/projects/alpha"));
+  return { updated, harness };
+};
+
+describe("WorkService updateItem assignee", () => {
+  it.effect("assigns an item to the account the source signs in as", () => {
+    const { updated, harness } = recordingUpdates();
+    return Effect.gen(function* () {
+      const { work, sourceId } = yield* saveSource;
+      const item = yield* work.createItem(owner, { sourceId, title: "Mine" });
+      yield* work.updateItem(owner, { ref: item.ref, assignToMe: true });
+      assert.strictEqual(updated.length, 1);
+      assert.strictEqual(updated[0]!.assignee, "account-me");
+      assert.notProperty(updated[0], "assignToMe");
+    }).pipe(Effect.provide(harness.layer));
+  });
+
+  it.effect("refuses me beside a person and writes nothing", () => {
+    const { updated, harness } = recordingUpdates();
+    return Effect.gen(function* () {
+      const { work, sourceId } = yield* saveSource;
+      const item = yield* work.createItem(owner, { sourceId, title: "Both" });
+      const error = yield* Effect.flip(
+        work.updateItem(owner, { ref: item.ref, assignToMe: true, assignee: "alice" }),
+      );
+      assert.strictEqual(error._tag, "WorkInvalid");
+      assert.deepStrictEqual(updated, []);
+    }).pipe(Effect.provide(harness.layer));
+  });
+
+  it.effect("refuses me on a source that cannot say who it signs in as", () => {
+    const { updated, harness } = recordingUpdates(null);
+    return Effect.gen(function* () {
+      const { work, sourceId } = yield* saveSource;
+      const item = yield* work.createItem(owner, { sourceId, title: "Mine" });
+      const error = yield* Effect.flip(work.updateItem(owner, { ref: item.ref, assignToMe: true }));
+      assert.strictEqual(error._tag, "WorkUnsupported");
+      assert.deepStrictEqual(updated, []);
     }).pipe(Effect.provide(harness.layer));
   });
 });

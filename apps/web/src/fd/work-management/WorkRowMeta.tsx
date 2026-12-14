@@ -2,13 +2,49 @@ import type {
   WorkRowMetaPart,
   WorkShownPriority,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { WorkPriorityOption } from "@t3tools/contracts/fd/work-management";
-import { useMessages } from "gt-react";
+import type { EnvironmentId } from "@t3tools/contracts";
+import type { WorkPerson, WorkPriorityOption } from "@t3tools/contracts/fd/work-management";
+import { useGT, useMessages } from "gt-react";
+import type { ReactNode } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { WorkPriorityMark } from "./shared";
-import { workPriorityLabel } from "./WorkItemFields";
+import {
+  WorkAssigneePicker,
+  type WorkFieldItem,
+  type WorkFieldUpdate,
+  workPriorityLabel,
+  WorkPriorityMenu,
+} from "./WorkItemFields";
+
+/**
+ * What a row's or card's meta may change in place, each only where the item's source can write it:
+ * its priority through the panel's priority menu, its assignee through the panel's picker.
+ */
+export interface WorkRowMetaEdit {
+  readonly environmentId: EnvironmentId;
+  readonly item: WorkFieldItem;
+  readonly priority: boolean;
+  readonly assignee: {
+    readonly searchable: boolean;
+    readonly assignToMe: boolean;
+    readonly suggestions: ReadonlyArray<WorkPerson>;
+    /** Opened from elsewhere, such as the right-click menu's Find a person. */
+    readonly open: boolean;
+    readonly onOpenChange: (open: boolean) => void;
+  } | null;
+  readonly update: WorkFieldUpdate;
+}
+
+/**
+ * A meta field that opens its menu: text like the rest of the line until hovered or focused. Its
+ * pointer never reaches the row or card under it, so it neither opens the item nor drags the card.
+ */
+const CONTROL =
+  "pointer-events-auto relative z-10 inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-sm decoration-dotted underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:text-foreground";
+
+const stopPointer = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
 /**
  * The item's own priority, as quiet meta text: a property of the item, not something waiting on
@@ -17,18 +53,45 @@ import { workPriorityLabel } from "./WorkItemFields";
 function WorkRowPriority({
   priority,
   scheme,
+  edit,
 }: {
   priority: WorkShownPriority | null;
   scheme: ReadonlyArray<WorkPriorityOption> | null;
+  /** Where given, the priority opens the panel's priority menu. */
+  edit: WorkRowMetaEdit | null;
 }) {
+  const gt = useGT();
   const messages = useMessages();
+  const shown =
+    priority === null ? null : (
+      <>
+        <WorkPriorityMark priority={priority} scheme={scheme} className="size-3 shrink-0" />
+        <span className="truncate">{workPriorityLabel(priority, messages)}</span>
+      </>
+    );
   return (
-    <span className="flex w-[4.5rem] shrink-0 items-center gap-1">
-      {priority === null ? null : (
-        <>
-          <WorkPriorityMark priority={priority} scheme={scheme} className="size-3 shrink-0" />
-          <span className="truncate">{workPriorityLabel(priority, messages)}</span>
-        </>
+    <span
+      className="flex w-[4.5rem] shrink-0 items-center gap-1"
+      onPointerDown={edit === null || priority === null ? undefined : stopPointer}
+    >
+      {edit === null || priority === null ? (
+        shown
+      ) : (
+        <WorkPriorityMenu
+          item={edit.item}
+          priorities={scheme}
+          update={edit.update}
+          trigger={
+            <button
+              type="button"
+              data-row-control="priority"
+              className={CONTROL}
+              aria-label={gt`Priority: ${{ priority: workPriorityLabel(priority, messages) }}`}
+            />
+          }
+        >
+          {shown}
+        </WorkPriorityMenu>
       )}
     </span>
   );
@@ -47,13 +110,17 @@ export function WorkRowMeta({
   prioritySlot = false,
   assigneeSlot = false,
   className,
+  edit,
 }: {
   parts: ReadonlyArray<WorkRowMetaPart>;
   priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
   prioritySlot?: boolean;
   assigneeSlot?: boolean;
   className?: string;
+  /** Where given, the priority and assignee open their menus. */
+  edit?: WorkRowMetaEdit | null | undefined;
 }) {
+  const gt = useGT();
   const priority = parts.find((part) => part.kind === "priority");
   const assignee = parts.flatMap((part) => (part.kind === "assignee" ? [part] : []))[0];
   const rest = parts.flatMap((part) =>
@@ -62,7 +129,47 @@ export function WorkRowMeta({
   const any = priority !== undefined || assignee !== undefined || rest.length > 0;
   const showPriority = priority !== undefined || (prioritySlot && any);
   const showAssignee = assignee !== undefined || (assigneeSlot && any);
-  if (!any) return null;
+  const picker = edit?.assignee ?? null;
+  // A quiet row stays quiet: with no one assigned, Unassigned shows only while it is hovered.
+  const unassigned = edit != null && picker !== null && edit.item.assignee === null;
+  if (!any && !unassigned) return null;
+  const assigneePicker = (content: ReactNode, quiet: boolean) =>
+    edit == null || picker === null ? null : (
+      <WorkAssigneePicker
+        environmentId={edit.environmentId}
+        item={edit.item}
+        searchable={picker.searchable}
+        assignToMe={picker.assignToMe}
+        update={edit.update}
+        suggestions={picker.suggestions}
+        open={picker.open}
+        onOpenChange={picker.onOpenChange}
+        trigger={
+          <button
+            type="button"
+            data-row-control="assignee"
+            className={cn(CONTROL, quiet && "text-muted-foreground/70")}
+          />
+        }
+        triggerContent={content}
+      />
+    );
+  const unassignedTarget = (separator: boolean) => (
+    <span
+      key="unassigned"
+      data-row-unassigned
+      className={cn(
+        "flex min-w-0 shrink-0 items-center gap-1 opacity-0 transition-opacity",
+        "group-hover/work-item:opacity-100 group-focus-within/work-item:opacity-100 has-[[data-popup-open]]:opacity-100",
+      )}
+      onPointerDown={stopPointer}
+    >
+      {separator ? "·" : null}
+      {assigneePicker(gt`Unassigned`, true)}
+    </span>
+  );
+  // Unassigned takes the assignee's slot where the list keeps one, and otherwise trails the line.
+  const unassignedInSlot = unassigned && showAssignee && assignee === undefined;
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5", className)} data-row-meta>
       {showPriority ? (
@@ -71,17 +178,33 @@ export function WorkRowMeta({
             priority === undefined ? null : { level: priority.priority, name: priority.name }
           }
           scheme={priorityScheme}
+          edit={edit?.priority === true ? edit : null}
         />
       ) : null}
       {showAssignee ? (
-        <span className="w-24 shrink-0 truncate" data-row-meta-assignee>
-          {assignee === undefined ? null : (
-            <>
-              {showPriority ? "· " : null}
-              {assignee.text}
-            </>
-          )}
-        </span>
+        assignee !== undefined && picker !== null ? (
+          <span
+            className="flex w-24 min-w-0 shrink-0 items-center gap-1"
+            data-row-meta-assignee
+            onPointerDown={stopPointer}
+          >
+            {showPriority ? "·" : null}
+            {assigneePicker(<span className="truncate">{assignee.text}</span>, false)}
+          </span>
+        ) : unassignedInSlot ? (
+          <span className="flex w-24 min-w-0 shrink-0" data-row-meta-assignee>
+            {unassignedTarget(showPriority)}
+          </span>
+        ) : (
+          <span className="w-24 shrink-0 truncate" data-row-meta-assignee>
+            {assignee === undefined ? null : (
+              <>
+                {showPriority ? "· " : null}
+                {assignee.text}
+              </>
+            )}
+          </span>
+        )
       ) : null}
       {rest.map((part, index) => {
         const text = (
@@ -100,11 +223,16 @@ export function WorkRowMeta({
           </span>
         ) : (
           <Tooltip key={part.kind}>
-            <TooltipTrigger render={<span className={className} />}>{text}</TooltipTrigger>
+            {/* An editable row's or card's meta lets the pointer through to its opener; its
+                tooltip still needs the hover. */}
+            <TooltipTrigger render={<span className={cn(className, "pointer-events-auto")} />}>
+              {text}
+            </TooltipTrigger>
             <TooltipPopup>{part.title}</TooltipPopup>
           </Tooltip>
         );
       })}
+      {unassigned && !unassignedInSlot ? unassignedTarget(showPriority || rest.length > 0) : null}
     </span>
   );
 }

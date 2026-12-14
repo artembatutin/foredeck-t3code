@@ -14,13 +14,14 @@ import type {
   WorkItemField,
   WorkItemId,
   WorkItemPatch,
+  WorkItemSummary,
   WorkPerson,
   WorkPriority,
   WorkPriorityOption,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -85,12 +86,118 @@ export const workPriorityChoices = (
 
 type FieldPatch = Omit<WorkItemPatch, "ref">;
 
+/**
+ * What a field write will show once it lands, for a surface that shows it before then: the
+ * priority as its level and native priority, the person assigned.
+ */
+export interface WorkFieldShown {
+  readonly priority?: { readonly level: WorkPriority | null; readonly name?: string | undefined };
+  readonly nativePriority?: { readonly id: string; readonly name: string } | null;
+  readonly assignee?: WorkPerson | null;
+}
+
+/** Writes a field; `shown` is what the item shows once the write lands. */
+export type WorkFieldUpdate = (
+  patch: FieldPatch,
+  shown: WorkFieldShown,
+) => Promise<WorkWriteOutcome<unknown>>;
+
+/** What the priority and assignee controls read of an item: its list row has all of it. */
+export type WorkFieldItem = Pick<
+  WorkItemSummary,
+  "ref" | "priority" | "nativePriority" | "assignee"
+>;
+
+/** The choice an item's priority is now, by the value the menu writes it as. */
+const currentPriorityValue = (
+  choices: ReturnType<typeof workPriorityChoices>,
+  item: WorkFieldItem,
+): string =>
+  choices.find((choice) =>
+    "nativePriority" in choice.patch
+      ? (choice.patch.nativePriority ?? null) === (item.nativePriority?.id ?? null)
+      : (choice.patch.priority ?? null) === item.priority,
+  )?.value ?? "none";
+
+/**
+ * The priority menu's choices, each with its mark, the current one checked. Drawn in the panel's
+ * menu, a row's and a card's, and a row's right-click menu.
+ */
+export function WorkPriorityItems({
+  item,
+  priorities,
+  update,
+}: {
+  item: WorkFieldItem;
+  priorities: ReadonlyArray<WorkPriorityOption> | null | undefined;
+  update: WorkFieldUpdate;
+}) {
+  const messages = useMessages();
+  const choices = workPriorityChoices(priorities);
+  const currentValue = currentPriorityValue(choices, item);
+  return (
+    <MenuRadioGroup
+      value={currentValue}
+      onValueChange={(value) => {
+        const next = choices.find((choice) => choice.value === value);
+        if (next === undefined || next.value === currentValue) return;
+        const native =
+          "nativePriority" in next.patch
+            ? (priorities?.find((option) => option.id === next.patch.nativePriority) ?? null)
+            : undefined;
+        void update(next.patch, {
+          priority: next.priority,
+          ...(native === undefined
+            ? {}
+            : { nativePriority: native === null ? null : { id: native.id, name: native.name } }),
+        });
+      }}
+    >
+      {choices.map((choice) => (
+        <MenuRadioItem key={choice.value} value={choice.value} closeOnClick>
+          <span className="flex min-w-0 items-center gap-2">
+            <WorkPriorityMark priority={choice.priority} scheme={priorities} />
+            <span className="min-w-0 flex-1 truncate">
+              {workPriorityLabel(choice.priority, messages)}
+            </span>
+            <MenuRadioItemIndicator />
+          </span>
+        </MenuRadioItem>
+      ))}
+    </MenuRadioGroup>
+  );
+}
+
+/** The priority menu, opened from `trigger`: the panel's button, or a row's priority text. */
+export function WorkPriorityMenu({
+  item,
+  priorities,
+  update,
+  trigger,
+  children,
+}: {
+  item: WorkFieldItem;
+  priorities: ReadonlyArray<WorkPriorityOption> | null | undefined;
+  update: WorkFieldUpdate;
+  trigger: ReactElement;
+  children: ReactNode;
+}) {
+  return (
+    <Menu>
+      <MenuTrigger render={trigger}>{children}</MenuTrigger>
+      <MenuPopup align="start">
+        <WorkPriorityItems item={item} priorities={priorities} update={update} />
+      </MenuPopup>
+    </Menu>
+  );
+}
+
 /** Priority and assignee controls, each shown only where the source can write that field. */
 export function WorkItemFieldControls({
   environmentId,
   item,
   can,
-  update,
+  update: write,
   assigneeSuggestions = [],
   priorities,
 }: {
@@ -104,59 +211,35 @@ export function WorkItemFieldControls({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const choices = workPriorityChoices(priorities);
   const current = workItemPriority(item);
   const currentLabel = workPriorityLabel(current, messages);
-  const currentValue =
-    choices.find((choice) =>
-      "nativePriority" in choice.patch
-        ? (choice.patch.nativePriority ?? null) === (item.nativePriority?.id ?? null)
-        : (choice.patch.priority ?? null) === item.priority,
-    )?.value ?? "none";
+  // The panel shows a field once its write lands, so it writes the patch alone.
+  const update: WorkFieldUpdate = (patch) => write(patch);
   return (
     <>
       {can("priority") ? (
-        <Menu>
-          <MenuTrigger
-            render={
-              <Button
-                size="sm"
-                variant="outline"
-                aria-label={gt`Priority: ${{ priority: currentLabel }}`}
-              />
-            }
-          >
-            <WorkPriorityMark priority={current} scheme={priorities} />
-            {currentLabel}
-          </MenuTrigger>
-          <MenuPopup align="start">
-            <MenuRadioGroup
-              value={currentValue}
-              onValueChange={(value) => {
-                const next = choices.find((choice) => choice.value === value);
-                if (next === undefined || next.value === currentValue) return;
-                void update(next.patch);
-              }}
-            >
-              {choices.map((choice) => (
-                <MenuRadioItem key={choice.value} value={choice.value}>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <WorkPriorityMark priority={choice.priority} scheme={priorities} />
-                    <span className="min-w-0 flex-1 truncate">
-                      {workPriorityLabel(choice.priority, messages)}
-                    </span>
-                    <MenuRadioItemIndicator />
-                  </span>
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuPopup>
-        </Menu>
+        <WorkPriorityMenu
+          item={item}
+          priorities={priorities}
+          update={update}
+          trigger={
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={gt`Priority: ${{ priority: currentLabel }}`}
+            />
+          }
+        >
+          <WorkPriorityMark priority={current} scheme={priorities} />
+          {currentLabel}
+        </WorkPriorityMenu>
       ) : null}
       {can("assignee") ? (
-        <AssigneePicker
+        <WorkAssigneePicker
           environmentId={environmentId}
           item={item}
+          searchable={item.capabilities.people}
+          assignToMe={item.capabilities.assignToMe === true}
           update={update}
           suggestions={assigneeSuggestions}
         />
@@ -165,16 +248,34 @@ export function WorkItemFieldControls({
   );
 }
 
-function AssigneePicker({
+/**
+ * The assignee picker: Me where the source can assign its signed-in account, Unassign, and the people
+ * it finds or suggests. Opened from the panel's button, or from `trigger`, a row's assignee name.
+ */
+export function WorkAssigneePicker({
   environmentId,
   item,
+  searchable,
+  assignToMe,
   update,
   suggestions,
+  trigger,
+  triggerContent,
+  open,
+  onOpenChange,
 }: {
   environmentId: EnvironmentId;
-  item: WorkItemDetail;
-  update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
+  item: WorkFieldItem;
+  searchable: boolean;
+  /** The source can assign its signed-in account, so Me is offered. */
+  assignToMe: boolean;
+  update: WorkFieldUpdate;
   suggestions: ReadonlyArray<WorkPerson>;
+  trigger?: ReactElement | undefined;
+  triggerContent?: ReactNode;
+  /** Given to open the picker from elsewhere, such as a row's right-click menu. */
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   const gt = useGT();
   return (
@@ -182,15 +283,29 @@ function AssigneePicker({
       environmentId={environmentId}
       sourceId={item.ref.sourceId}
       itemId={item.ref.itemId}
-      searchable={item.capabilities.people}
+      searchable={searchable}
       suggestions={suggestions}
       label={item.assignee?.label ?? gt`Unassigned`}
       chosen={item.assignee}
-      onChoose={(person) => void update({ assignee: person?.id ?? null })}
+      choices={assignToMe ? [workAssignMeChoice(gt`Me`, update)] : []}
+      onChoose={(person) => void update({ assignee: person?.id ?? null }, { assignee: person })}
       unassign={item.assignee !== null}
+      trigger={trigger}
+      triggerContent={triggerContent}
+      open={open}
+      onOpenChange={onOpenChange}
     />
   );
 }
+
+/**
+ * Me: the source names its signed-in account, so until the write lands the item shows Me.
+ */
+export const workAssignMeChoice = (me: string, update: WorkFieldUpdate): WorkPersonChoice => ({
+  key: "me",
+  label: me,
+  onSelect: () => void update({ assignToMe: true }, { assignee: { id: "me", label: me } }),
+});
 
 /** A choice listed above the people, such as Me or Unassigned. */
 export interface WorkPersonChoice {
@@ -224,6 +339,10 @@ export function WorkPersonPicker({
   choices = [],
   unassign = false,
   onChoose,
+  trigger,
+  triggerContent,
+  open: openAsked,
+  onOpenChange,
 }: {
   environmentId: EnvironmentId;
   sourceId: WorkSourceId;
@@ -235,9 +354,19 @@ export function WorkPersonPicker({
   choices?: ReadonlyArray<WorkPersonChoice> | undefined;
   unassign?: boolean | undefined;
   onChoose: (person: WorkPerson | null) => void;
+  /** The button it opens from; an outline button showing `label` by default. */
+  trigger?: ReactElement | undefined;
+  triggerContent?: ReactNode;
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
+  const [openHere, setOpenHere] = useState(false);
+  const open = openAsked ?? openHere;
+  const setOpen = (next: boolean) => {
+    setOpenHere(next);
+    onOpenChange?.(next);
+  };
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounce timer for the people search
@@ -312,9 +441,9 @@ export function WorkPersonPicker({
   };
   return (
     <WorkSearchPicker
-      trigger={<Button size="sm" variant="outline" />}
+      trigger={trigger ?? <Button size="sm" variant="outline" />}
       triggerLabel={gt`Assignee: ${{ person: label }}`}
-      triggerContent={label}
+      triggerContent={triggerContent ?? label}
       open={open}
       onOpenChange={(next) => (next ? setOpen(true) : close())}
       rows={rows}

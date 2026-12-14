@@ -470,7 +470,7 @@ describe("a card another item holds", () => {
     source: source(tasks, "markdown"),
     item: item(tasks, key, { blocked: true, blockedBy: [WorkItemId.make("fd-first")] }),
   });
-  /** The card's button text, which is also its accessible name. */
+  /** The card's text: its button names it by key and title, its meta line describes it. */
   const cardText = async (entry: WorkBoardEntry, place: string) => {
     let view!: ReactTestRenderer;
     await act(async () => {
@@ -483,7 +483,9 @@ describe("a card another item holds", () => {
     });
     views.push(view);
     const card = view.root.find((node) => node.props["data-work-item"] === refKey(entry));
-    return textOf(card.find((node) => node.type === "button" && node.props["data-board-card"]));
+    const button = card.find((node) => node.type === "button" && node.props["data-board-card"]);
+    const description = card.find((node) => node.props.id === button.props["aria-describedby"]);
+    return `${textOf(button)} ${textOf(description)}`;
   };
 
   it("says what it waits on instead of Blocked", async () => {

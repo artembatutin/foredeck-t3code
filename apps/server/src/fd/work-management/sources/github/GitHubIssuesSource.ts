@@ -520,6 +520,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
       comments: "add",
       transitions: false,
       people: true,
+      assignToMe: true,
       closeOnMerge: true,
       filters: ["assignee"],
       commentEdits: true,
