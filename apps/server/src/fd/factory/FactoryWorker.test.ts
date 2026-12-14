@@ -91,6 +91,7 @@ const scriptedThreads = (script: ThreadScript) =>
         // Repair rounds are driven in FactoryRepair.test.ts.
         sendRepairTurn: () => Effect.die("repair turn not scripted"),
         sendReviewFollowUpTurn: () => Effect.die("review follow-up turn not scripted"),
+        sendOwnerAnswerTurn: () => Effect.die("owner answer turn not scripted"),
         sendConflictTurn: () => Effect.die("conflict turn not scripted"),
         // Resumes are covered in FactoryResume.test.ts.
         launchState: () => Effect.die("launch read not scripted"),

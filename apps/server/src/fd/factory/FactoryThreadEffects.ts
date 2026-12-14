@@ -111,6 +111,7 @@ import { renderConflictPrompt } from "./prompts/conflict.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./prompts/fixReview.ts";
 import { renderFixVerifyPrompt } from "./prompts/fixVerify.ts";
+import { renderOwnerAnswerPrompt, withOwnerAnswer } from "./prompts/ownerAnswer.ts";
 import { withCurrentItem } from "./prompts/itemUpdate.ts";
 import { integrateThreadTitle, renderIntegratePrompt } from "./prompts/integrate.ts";
 import { FactoryPromptOverrideError, MAX_PROMPT_OVERRIDE_BYTES } from "./prompts/overrides.ts";
@@ -260,7 +261,7 @@ export class FactoryTurnBasisMissingError extends Schema.TaggedError<FactoryTurn
   "FactoryTurnBasisMissingError",
   {
     deliveryId: FactoryDeliveryId,
-    turn: Schema.Literals(["fix-verify", "fix-review", "review-follow-up"]),
+    turn: Schema.Literals(["fix-verify", "fix-review", "review-follow-up", "review-owner-answer"]),
   },
 ) {
   override get message(): string {
@@ -418,6 +419,14 @@ export class FactoryThreadEffects extends Context.Service<
     readonly sendReviewFollowUpTurn: (
       delivery: StoredFactoryDelivery,
       effect: Extract<FactoryEffect, { readonly type: "send_review_follow_up_turn" }>,
+    ) => Effect.Effect<{ readonly runId: RunId }, FactoryThreadEffectFailure>;
+    /**
+     * Sends the owner's answer to the thread that asked for it, the delivery's `ownerAnswer`, and
+     * reports its run: an author goes on with its task, a reviewer judges the last receipt again.
+     */
+    readonly sendOwnerAnswerTurn: (
+      delivery: StoredFactoryDelivery,
+      effect: Extract<FactoryEffect, { readonly type: "send_owner_answer_turn" }>,
     ) => Effect.Effect<{ readonly runId: RunId }, FactoryThreadEffectFailure>;
     /**
      * Sends a conflict round on the thread the pull request is linked to, asking it to merge the
@@ -705,6 +714,8 @@ const TURN_ROLES = {
   "review-retry": "reviewer",
   "review-follow-up": "reviewer",
   "merge-conflict": "author",
+  "owner-answer": "author",
+  "review-owner-answer": "reviewer",
 } as const satisfies Record<string, FactoryRole>;
 
 /** Factory reads its delivery's item and writes nothing to Work under this actor. */
@@ -1883,7 +1894,11 @@ const make = Effect.gen(function* () {
     const commandId = CommandId.make(`factory-launch:${deliveryId}:${effect.id}`);
     const messageId = launchMessageId(deliveryId, effect.id);
     const threadId = launchThreadId(deliveryId, effect.id);
-    const openingMessage = { messageId, text: opening.text, attachments: [] };
+    const openingMessage = {
+      messageId,
+      text: role === "planner" ? opening.text : withOwnerAnswer(opening.text, state.ownerAnswer),
+      attachments: [],
+    };
     const launchInput = {
       commandId,
       threadId,
@@ -2108,7 +2123,13 @@ const make = Effect.gen(function* () {
       threadId: effect.threadId,
       messageId: turnMessageId(kind, delivery.deliveryId, effect.id),
       // Every turn goes to a thread that already read the item, maybe before it was edited.
-      text: yield* currentItemText(delivery, effect.threadId, text),
+      text: yield* currentItemText(
+        delivery,
+        effect.threadId,
+        TURN_ROLES[kind] === "planner" || kind === "owner-answer" || kind === "review-owner-answer"
+          ? text
+          : withOwnerAnswer(text, delivery.state.ownerAnswer),
+      ),
       attachments: [],
       ...(selection === undefined ? {} : { modelSelection: selection }),
       // After whatever the thread is still doing; never steering or interrupting it.
@@ -3271,6 +3292,43 @@ const make = Effect.gen(function* () {
         const text = yield* followUpText(delivery);
         const selection = yield* turnSelection(delivery, "reviewer", effect.threadId, effect.round);
         return yield* sendTurn(delivery, effect, "review-follow-up", text, selection);
+      },
+    ),
+    sendOwnerAnswerTurn: Effect.fn("FactoryThreadEffects.sendOwnerAnswerTurn")(
+      function* (delivery, effect) {
+        const { deliveryId, state } = delivery;
+        const answer = state.ownerAnswer ?? { questions: [], answer: null };
+        if (effect.role === "author") {
+          const selection = yield* turnSelection(delivery, "author", effect.threadId, effect.round);
+          return yield* sendTurn(
+            delivery,
+            effect,
+            "owner-answer",
+            renderOwnerAnswerPrompt({ role: "author", answer }),
+            selection,
+          );
+        }
+        const receipt = state.receipts.at(-1);
+        if (receipt === undefined) {
+          return yield* new FactoryTurnBasisMissingError({
+            deliveryId,
+            turn: "review-owner-answer",
+          });
+        }
+        const selection = yield* turnSelection(delivery, "reviewer", effect.threadId, effect.round);
+        return yield* sendTurn(
+          delivery,
+          effect,
+          "review-owner-answer",
+          renderOwnerAnswerPrompt({
+            role: "reviewer",
+            answer,
+            round: effect.round,
+            receipt,
+            rulesOverride: yield* projectOverride(delivery, "review"),
+          }),
+          selection,
+        );
       },
     ),
     launchState: Effect.fn("FactoryThreadEffects.launchState")(({ deliveryId }, effect) => {

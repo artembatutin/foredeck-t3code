@@ -1,7 +1,13 @@
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
-import { ALREADY_DONE, authorThreadTitle, DEPENDENT_TESTS, renderAuthorPrompt } from "./author.ts";
+import {
+  ALREADY_DONE,
+  ASK_OWNER,
+  authorThreadTitle,
+  DEPENDENT_TESTS,
+  renderAuthorPrompt,
+} from "./author.ts";
 
 const item = {
   ref: {
@@ -122,5 +128,22 @@ describe("authorThreadTitle", () => {
     expect(title).toHaveLength(100);
     expect(title.startsWith("Export Export")).toBe(true);
     expect(title.endsWith("… · fd-ve64z8")).toBe(true);
+  });
+});
+
+describe("the owner question", () => {
+  it("tells every author, under project rules too, to ask the owner once and end its turn", () => {
+    for (const rulesOverride of [undefined, "Project rules"]) {
+      const prompt = renderAuthorPrompt({
+        item,
+        branch: "feature/export",
+        verifyCommand: null,
+        rulesOverride,
+      });
+
+      expect(prompt).toContain(`\n\n${ASK_OWNER}\n\n`);
+    }
+    expect(ASK_OWNER).toContain("call the `factory_ask_owner` tool once");
+    expect(ASK_OWNER).toContain("then end your turn");
   });
 });

@@ -50,6 +50,8 @@ export class FactoryDeliveryActive extends Schema.TaggedError<FactoryDeliveryAct
 const Problems = Schema.Array(Schema.String);
 const ReceiptRefusals = Schema.Array(Schema.Literals(["head_changed", "tree_dirty"]));
 
+const OwnerAsker = Schema.Literals(["author", "reviewer"]);
+
 const StoredWorkspace = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("worktree"),
@@ -157,6 +159,14 @@ const StoredEffect = Schema.Union([
     type: Schema.Literal("send_conflict_turn"),
     threadId: ThreadId,
   }),
+  // Added with owner decisions.
+  Schema.Struct({
+    id: PositiveInt,
+    type: Schema.Literal("send_owner_answer_turn"),
+    threadId: ThreadId,
+    role: OwnerAsker,
+    round: PositiveInt,
+  }),
 ]);
 
 const StoredCommit = { headSha: Schema.String, tree: Schema.String };
@@ -244,6 +254,13 @@ const StoredBlock = Schema.Union([
   Schema.Struct({ reason: Schema.Literal("merge_conflict"), files: Schema.Array(Schema.String) }),
   // Added with already-done reports.
   Schema.Struct({ reason: Schema.Literal("done_refused"), summary: FactoryReviewSummary }),
+  // Added with owner decisions.
+  Schema.Struct({
+    reason: Schema.Literal("owner_decision"),
+    role: OwnerAsker,
+    threadId: ThreadId,
+    questions: Problems,
+  }),
 ]);
 
 const StoredAcceptedReview = Schema.Struct({
@@ -256,6 +273,8 @@ const StoredAcceptedReview = Schema.Struct({
   details: Schema.optionalKey(FactoryReviewDetails),
   // Added with review passes: reviews accepted before them name no thread.
   threadId: Schema.optionalKey(ThreadId),
+  // Added with owner decisions.
+  ownerDecision: Schema.optionalKey(Problems),
 });
 
 const StoredAcceptedPlan = Schema.Struct({
@@ -409,6 +428,13 @@ const StoredDeliveryState = Schema.Struct({
     }),
   ),
   doneRefusals: Schema.optionalKey(NonNegativeInt),
+  // Added with owner decisions: absent while nothing waits on or answers the owner.
+  ownerQuestions: Schema.optionalKey(
+    Schema.Struct({ threadId: ThreadId, runId: RunId, questions: Problems }),
+  ),
+  ownerAnswer: Schema.optionalKey(
+    Schema.Struct({ questions: Problems, answer: Schema.NullOr(Schema.String) }),
+  ),
   block: Schema.NullOr(StoredBlock),
   // Added with stop after step: rows stored before it name no checkpoint, even when stopped. The
   // stop request is the `stopping` status, which every stored row could already hold. A blocked

@@ -44,6 +44,7 @@ export class FactoryMcpFailure extends Schema.TaggedError<FactoryMcpFailure>()(
       "done_not_offered",
       "done_not_active",
       "branch_changed",
+      "ask_not_active",
     ]),
     message: Schema.String,
   },

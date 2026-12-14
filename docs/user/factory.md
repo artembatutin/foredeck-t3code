@@ -191,8 +191,12 @@ Common reasons:
 
 - **Verify keeps failing** with no fix round left. The section shows the end of the output and
   links to the verify setting. **Resume** runs the verify command saved at that moment.
-- **A review still requires changes** with no review round left, or the code changed during
-  review.
+- **Factory needs your decision.** The author or a reviewer found something only you can decide
+  or supply, such as a choice the item leaves open or an asset only you have, and the section lists
+  their questions. Answer in a comment on the item, then **Resume**: the agent that asked reads your
+  answer and goes on from where it stopped. Committing what was missing yourself works too.
+- **A review still requires changes** with no review round left, the same review came back on an
+  unchanged commit, or the code changed during review.
 - **Setup failed.** Fix the setup command or what it needs, then **Resume**.
 - **A deleted thread.** It cannot come back; resuming goes on without it where it can and blocks
   again where it cannot.

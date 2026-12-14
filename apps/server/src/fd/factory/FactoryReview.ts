@@ -35,6 +35,7 @@ import { integrateCriteria } from "./prompts/integrate.ts";
 import { reviewCriteria, reviewDetails } from "./review/details.ts";
 import { type FactoryEvidencePathError, validateReviewInWorktree } from "./review/evidencePaths.ts";
 import { parseFencedReview } from "./review/fencedJson.ts";
+import { ownerDecisions } from "./review/validate.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 
 /**
@@ -288,9 +289,17 @@ const make = Effect.gen(function* () {
       } satisfies FactoryReviewJudgment;
     }
     const fingerprint = failureFingerprint({ stage: "review", tree: basis.receipt.tree });
+    const ownerDecision = ownerDecisions(review, validation.reasons);
     return {
       type: "accepted",
-      review: { source, summary, evidencePath, fingerprint, details },
+      review: {
+        source,
+        summary,
+        evidencePath,
+        fingerprint,
+        details,
+        ...(ownerDecision === undefined ? {} : { ownerDecision }),
+      },
     } satisfies FactoryReviewJudgment;
   });
 

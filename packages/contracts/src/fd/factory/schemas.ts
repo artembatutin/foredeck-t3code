@@ -79,6 +79,7 @@ const FACTORY_BLOCK_REASONS = [
   "merge_conflict",
   "done_refused",
   "credential_scope",
+  "owner_decision",
 ] as const;
 const FACTORY_STAGE_NAMES = [
   "plan",
@@ -239,6 +240,12 @@ const FactoryAcceptanceCheck = Schema.Struct({
   status: FactoryAcceptanceStatus,
   evidence: FactoryText(4000),
   paths: FactoryRepoPaths,
+  /**
+   * On a criterion no change to the branch can meet: what only the owner can decide or supply,
+   * with the options. A review whose only unmet criteria carry it waits on the owner instead of
+   * sending the author a round.
+   */
+  owner_decision: Schema.optionalKey(FactoryText(1000)),
 });
 
 /**

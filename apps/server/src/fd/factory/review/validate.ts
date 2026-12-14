@@ -185,6 +185,29 @@ export const findingsToFix = (
 };
 
 /**
+ * What a blocking review leaves to the owner: each unmet criterion the reviewer marked with what
+ * only the owner can decide or supply (`owner_decision`), when those criteria are all that block
+ * it. Undefined when anything else blocks it, or an unmet criterion is not marked.
+ */
+export const ownerDecisions = (
+  review: FactoryReview,
+  reasons: ReadonlyArray<FactoryReviewBlockingReason>,
+): ReadonlyArray<string> | undefined => {
+  const unmet = review.acceptance.filter((check) => check.status !== "verified");
+  if (
+    unmet.length === 0 ||
+    reasons.some((reason) => reason.rule !== "criterion_not_verified") ||
+    unmet.some((check) => check.owner_decision === undefined)
+  ) {
+    return undefined;
+  }
+  return unmet.map(
+    ({ criterion, requirement, owner_decision }) =>
+      `Criterion ${criterion}${requirement === undefined ? "" : ` (${requirement})`}: ${owner_decision}`,
+  );
+};
+
+/**
  * Judges a decoded review. Every structural problem is reported together, so one corrected
  * retry can fix them all; evidence paths need the worktree, see `evidencePaths.ts`.
  */
