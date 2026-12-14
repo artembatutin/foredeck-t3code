@@ -89,26 +89,30 @@ const matchesFamily = Atom.family((key: string) => {
   }).pipe(Atom.withLabel("work:palette-matches"));
 });
 
-/** The palette's Work items group for what was typed, or null while there is nothing to list. */
+const KEY_GROUP = "work-items-key";
+
+function ItemKey({ children }: { readonly children: string }) {
+  return <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{children}</span>;
+}
+
+/** A Work items group for what was typed, or null while there is nothing to list. */
 function workPaletteItemGroup(input: {
+  readonly value: string;
+  readonly label: string;
   readonly matches: ReadonlyArray<PaletteMatch>;
   readonly open: (project: PaletteProject, item: WorkItemSummary) => Promise<void>;
-  readonly resolve?: MessageResolver | undefined;
 }): CommandPaletteGroup | null {
   if (input.matches.length === 0) return null;
-  const resolve = input.resolve ?? m;
   return {
-    value: "work-items",
-    label: resolve(msg("Work items")),
+    value: input.value,
+    label: input.label,
     items: input.matches.map(({ project, item }) => ({
       kind: "action",
       value: `work-item:${project.environmentId}:${workItemRefString(item.ref)}`,
       searchTerms: [item.key, item.title],
       title: item.title,
       searchTitle: item.title,
-      titleLeadingContent: (
-        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{item.key}</span>
-      ),
+      titleLeadingContent: <ItemKey>{item.key}</ItemKey>,
       description: project.title,
       icon: <WorkStatusMark status={workItemStatus(item)} className={ITEM_ICON_CLASS} />,
       run: () => input.open(project, item),
@@ -116,17 +120,22 @@ function workPaletteItemGroup(input: {
   };
 }
 
-/** The one row that holds the Work items' place while Work looks up a key-shaped query. */
-function workPaletteLookingGroup(resolve: MessageResolver = m): CommandPaletteGroup {
+/**
+ * The one row that holds the key-named item's place while Work looks the key up. Like that item's
+ * row it has no heading and a key and description line, so the rows under it keep their places.
+ */
+function workPaletteLookingGroup(key: string, resolve: MessageResolver): CommandPaletteGroup {
   return {
-    value: "work-items-looking",
+    value: KEY_GROUP,
     label: "",
     items: [
       {
         kind: "action",
-        value: "work-items-looking:row",
+        value: `${KEY_GROUP}:looking`,
         searchTerms: [],
         title: resolve(msg("Looking in Work…")),
+        titleLeadingContent: <ItemKey>{key}</ItemKey>,
+        description: resolve(msg("Work items")),
         icon: <SearchIcon className={ITEM_ICON_CLASS} />,
         disabled: true,
         run: async () => {},
@@ -136,7 +145,7 @@ function workPaletteLookingGroup(resolve: MessageResolver = m): CommandPaletteGr
 }
 
 export interface WorkPaletteGroups {
-  /** Shown above every other group: the item the typed key names, or its placeholder. */
+  /** One row above every other group: the item the typed key names, or its placeholder. */
   readonly leading: CommandPaletteGroup | null;
   /** Shown after the palette's own groups: other matches. */
   readonly trailing: CommandPaletteGroup | null;
@@ -180,21 +189,28 @@ export function useWorkPaletteItems(
       : NO_MATCHES,
   );
   const matches = searched ? search.matches : [];
-  const group = workPaletteItemGroup({
-    matches,
-    resolve,
-    open: async (project, item) => {
-      await navigate({
-        to: "/work",
-        search: {
-          project: scopedProjectKey(scopeProjectRef(project.environmentId, project.id)),
-          item: workItemRefString(item.ref),
-        },
-      });
-    },
+  const resolveMessage = resolve ?? m;
+  const open = async (project: PaletteProject, item: WorkItemSummary) => {
+    await navigate({
+      to: "/work",
+      search: {
+        project: scopedProjectKey(scopeProjectRef(project.environmentId, project.id)),
+        item: workItemRefString(item.ref),
+      },
+    });
+  };
+  // Only the first item named by the key leads, so it takes exactly the placeholder's one row.
+  const named = matches[0]?.item.key.toLowerCase() === typed.toLowerCase() ? matches[0] : null;
+  const leading = named
+    ? workPaletteItemGroup({ value: KEY_GROUP, label: "", matches: [named], open })
+    : searchable && ITEM_KEY_SHAPE.test(typed) && (!searched || search.pending)
+      ? workPaletteLookingGroup(typed, resolveMessage)
+      : null;
+  const trailing = workPaletteItemGroup({
+    value: "work-items",
+    label: resolveMessage(msg("Work items")),
+    matches: named ? matches.slice(1) : matches,
+    open,
   });
-  const namesKey = matches[0]?.item.key.toLowerCase() === typed.toLowerCase();
-  if (namesKey) return { leading: group, trailing: null };
-  const looking = searchable && ITEM_KEY_SHAPE.test(typed) && (!searched || search.pending);
-  return { leading: looking ? workPaletteLookingGroup(resolve) : null, trailing: group };
+  return { leading, trailing };
 }

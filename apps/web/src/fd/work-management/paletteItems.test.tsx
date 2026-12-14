@@ -114,17 +114,27 @@ describe("useWorkPaletteItems", () => {
   it("leads the palette with the item named by the typed key and opens it in its project", async () => {
     type("fd-he4qwg");
     pause();
-    expect(groups?.trailing).toBeNull();
-    expect(groups?.leading?.label).toBe("Work items");
+    // One unlabelled row, the size of the placeholder it replaces; other matches trail.
+    expect(groups?.leading?.label).toBe("");
+    expect(groups?.leading?.items).toHaveLength(1);
     const first = groups?.leading?.items[0];
     expect(first?.title).toBe("Palette finds items");
-    expect(group?.items).toHaveLength(2);
+    expect(groups?.trailing?.label).toBe("Work items");
+    expect(groups?.trailing?.items.map(({ title }) => title)).toEqual(["Mentions fd-he4qwg"]);
     if (first?.kind !== "action") throw new Error("expected an action row");
     await first.run();
     expect(fixture.navigate).toHaveBeenCalledWith({
       to: "/work",
       search: { project: "env-a:project-a", item: "source-a:fd-he4qwg.md" },
     });
+  });
+
+  it("leads with one row however many items share the key", () => {
+    fixture.items = [item("fd-twin01", "First twin"), item("fd-twin01", "Second twin")];
+    type("fd-twin01");
+    pause();
+    expect(groups?.leading?.items.map(({ title }) => title)).toEqual(["First twin"]);
+    expect(groups?.trailing?.items.map(({ title }) => title)).toEqual(["Second twin"]);
   });
 
   it("names a key in any letter case", () => {
@@ -150,6 +160,7 @@ describe("useWorkPaletteItems", () => {
     expect(groups?.leading?.items).toHaveLength(1);
     expect(groups?.leading?.items[0]).toMatchObject({
       title: "Looking in Work…",
+      description: "Work items",
       disabled: true,
     });
   });
