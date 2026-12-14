@@ -4,6 +4,20 @@ How the t3code project runs as a lead: Work holds the tickets, Factory delivers 
 reviewers check each pull request. Factory's settings are described in
 [Factory](../user/factory.md); this page keeps the project-specific text those settings take.
 
+## Which tickets go to Factory
+
+Queue an item for Factory, with the `autopilot` label, only when all of these hold:
+
+- **One area.** It changes one of server, web or mobile. A contract or shared model the others
+  need goes in its own item first.
+- **At most five behaviors.** Larger items are split with **Break down** before any is queued.
+- **Clear criteria.** A reviewer could check each behavior from the item alone, without asking
+  what you meant.
+
+Keep the rest with people: design-heavy work (new layouts, flows or visual direction),
+cross-area changes that do not split cleanly, and items whose scope is still unclear. Settle the
+scope first; an item that meets the rule afterwards can be queued.
+
 ## Pipeline reviewers
 
 Factory runs up to five reviewers of your own after verify, each a read-only agent judging the
