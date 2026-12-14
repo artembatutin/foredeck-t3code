@@ -786,6 +786,7 @@ function WorkProjectView({
   const pending = workListsWaiting(lists);
   const openPending = openLists.some(({ pages }) => pages.waiting);
   const hasMore = openLists.some(({ pages }) => pages.nextCursor !== null);
+  const openFailed = openLists.some(({ pages }) => pages.failed && !pages.waiting);
   const closedPending = closedLists.some(({ pages }) => pages.waiting);
   const closedMore = closedLists.some(({ pages }) => pages.nextCursor !== null);
   // Done counts nothing until each source's first closed page has come back.
@@ -1348,7 +1349,7 @@ function WorkProjectView({
           setBoardOpen(next);
         }}
         matchKey={filtering ? listKey : undefined}
-        counts={{ openMore: hasMore, closedLoaded, closedMore }}
+        counts={{ openMore: hasMore, openFailed, closedLoaded, closedMore }}
         loadMore={{
           open: hasMore
             ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)

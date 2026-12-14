@@ -2567,6 +2567,24 @@ describe("the board layout", () => {
     expect(dialog?.props.source).toMatchObject({ sourceId });
   });
 
+  it("tells the board its open read failed, so it does not say Nothing open", async () => {
+    world.items = [item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
+    expect(board(view)!.props.counts).toMatchObject({ openFailed: false });
+
+    const served = world.pagedList.getMockImplementation()!;
+    world.pagedList.mockImplementation((input: PagedListInput) =>
+      isClosedRead(input)
+        ? served(input)
+        : served(input).map((list: { pages: object }) => ({
+            ...list,
+            pages: { ...list.pages, items: [], nextCursor: null, failed: true },
+          })),
+    );
+    const failed = await open({ project: "env-a:project-a", layout: "board" });
+    expect(board(failed)!.props.counts).toMatchObject({ openMore: false, openFailed: true });
+  });
+
   it("reads done items with the list's filters once a done column is opened", async () => {
     world.items = [item("fd-aaaaaa", { labels: ["ui"] }), item("fd-done", { status: "done" })];
     const view = await open({ project: "env-a:project-a", layout: "board" });

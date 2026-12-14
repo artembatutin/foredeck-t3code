@@ -291,6 +291,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   counts: {
     /** More open items exist than are loaded, so open counts are of those loaded so far. */
     readonly openMore: boolean;
+    /** A source's open read failed, so empty open columns say nothing of what it holds. */
+    readonly openFailed?: boolean | undefined;
     /** Done and cancelled items have been read, so their columns can count them. */
     readonly closedLoaded: boolean;
     readonly closedMore: boolean;
@@ -390,6 +392,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   const nothingOpen =
     matchKey === undefined &&
     !counts.openMore &&
+    counts.openFailed !== true &&
     openLayout.length > 0 &&
     openLayout.every(({ entries: shown }) => shown.length === 0);
   const keyOf = (entry: Entry) => workItemRefString(entry.item.ref);

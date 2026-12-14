@@ -1651,6 +1651,14 @@ describe("a board with no open cards", () => {
       ),
     ).toEqual([]);
   });
+
+  it("says nothing while a source's open read has failed, as its open items were never read", async () => {
+    const failed = { openMore: false, openFailed: true, closedLoaded: true, closedMore: false };
+    const view = await show(folded([closedCard("fd-a")], { counts: failed }));
+    expect(nothingOpen(view)).toEqual([]);
+    const open = columns.filter((shown) => !shown.closed);
+    for (const shown of open) expect(column(view, shown.key).props["data-narrow"]).toBe(true);
+  });
 });
 
 describe("Load more on the board", () => {
