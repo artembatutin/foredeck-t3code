@@ -7,6 +7,7 @@ import {
   type FactoryFinishedDelivery,
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import { DateTime } from "effect";
 import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -556,7 +557,18 @@ export interface FactoryFinishedEnvironment {
 }
 
 /** How far back the Factory view lists what finished. */
-export const FACTORY_FINISHED_WINDOW_MS = 24 * 60 * 60 * 1000;
+const FACTORY_FINISHED_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Where the finished window starts at `nowMs`, on the hour, so every reader shares one read that is
+ * not keyed anew, refetched and blanked every minute.
+ */
+export const factoryFinishedSince = (nowMs: number): string =>
+  DateTime.formatIso(
+    DateTime.makeUnsafe(Math.floor((nowMs - FACTORY_FINISHED_WINDOW_MS) / HOUR_MS) * HOUR_MS),
+  );
 
 /** How many finished rows the Factory view shows before "Show all". */
 export const FACTORY_FINISHED_SHOWN = 8;
@@ -769,6 +781,27 @@ export function factoryFinishedRows(
           : 0
       : Date.parse(right.endedAt) - Date.parse(left.endedAt),
   );
+}
+
+/**
+ * Where and when a Work item's newest cancelled delivery in the window stopped, as its finished
+ * row's meta says it: "Stopped at Review, 6h ago"; null when none of its deliveries is listed.
+ */
+export function factoryCancelledDeliveryNote(
+  environments: ReadonlyArray<FactoryFinishedEnvironment>,
+  target: { readonly environmentId: EnvironmentId; readonly ref: WorkItemRef },
+  nowMs: number,
+  resolve: M = mFallback,
+): string | null {
+  const row = factoryFinishedRows(
+    environments.filter((environment) => environment.environmentId === target.environmentId),
+    nowMs,
+    resolve,
+  ).find(
+    (entry) =>
+      entry.itemRef.sourceId === target.ref.sourceId && entry.itemRef.itemId === target.ref.itemId,
+  );
+  return row?.outcome === "cancelled" ? row.meta.map((part) => part.text).join(", ") : null;
 }
 
 /** What finished in the window, across environments, as one list. */
