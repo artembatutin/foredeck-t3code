@@ -17,6 +17,7 @@ export {
   FactoryReviewVerdict,
   FactoryFindingSeverity,
   FactoryAcceptanceStatus,
+  FactoryCriterionCheck,
   FactoryReview,
   FactoryIntegrateReview,
   FactoryProjectSettings,

@@ -278,7 +278,7 @@ const makeLayer = (world: World) =>
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provideMerge(
       Layer.mergeAll(
-        FactoryThreadEffects.layer,
+        FactoryThreadEffects.layer.pipe(Layer.provide(FactoryEvidence.layer)),
         FactoryReview.layer.pipe(Layer.provide(FactoryEvidence.layer)),
         Layer.mock(FactoryChildren.FactoryChildren)({}),
         Layer.mock(FactoryPlanning.FactoryPlanning)({}),

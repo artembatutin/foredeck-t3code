@@ -82,6 +82,7 @@ const CRITERION_KEYS: Keys<CriterionDetail> = {
   status: true,
   detail: true,
   ownerDecision: true,
+  leftFor: true,
 };
 const OMITTED_KEYS: Keys<FactoryReviewDetails["omitted"]> = {
   findings: true,

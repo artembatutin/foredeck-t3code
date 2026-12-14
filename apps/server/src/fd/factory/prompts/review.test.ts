@@ -45,7 +45,14 @@ const prompt = renderReviewPrompt({ item, branch: "work/fd-aaaaaa", baseline, re
 describe("renderReviewPrompt", () => {
   it("takes the item and the verified commit, and nothing from the author thread", () => {
     expectTypeOf<keyof FactoryReviewPromptInput>().toEqualTypeOf<
-      "item" | "branch" | "baseline" | "receipt" | "reviewer" | "pullRequestEvidence" | "doneReport"
+      | "item"
+      | "branch"
+      | "baseline"
+      | "receipt"
+      | "reviewer"
+      | "pullRequestEvidence"
+      | "doneReport"
+      | "criteria"
     >();
     expectTypeOf<keyof FactoryAuthorItem>().toEqualTypeOf<
       "ref" | "key" | "title" | "url" | "locator" | "body" | "bodyTruncated"

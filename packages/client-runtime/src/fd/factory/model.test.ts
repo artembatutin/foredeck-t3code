@@ -24,6 +24,7 @@ import {
   factoryBlockedOnVerifyText,
   factoryNextAction,
   factoryVerifyBlockCard,
+  factoryReviewNotes,
   factoryStatusPresentation,
   factoryStepLabel,
   FACTORY_STAGE_STEP_KEYS,
@@ -950,5 +951,44 @@ describe("factoryTimeline", () => {
       receipts: [],
       reviews: [],
     });
+  });
+});
+
+describe("factoryReviewNotes", () => {
+  it("lists criteria left to the pull request or the owner as notes that do not block", () => {
+    const review: FactoryReviewSummary = {
+      headSha: sha("a"),
+      verdict: "pass",
+      blocking: false,
+      findings: { high: 0, medium: 0, low: 0 },
+      reviewedAt: at(1),
+      details: {
+        findings: [],
+        criteria: [
+          { criterion: 1, status: "untested", detail: "No test covers it." },
+          {
+            criterion: 2,
+            status: "untested",
+            detail: "The author reports a real web client pass.",
+            leftFor: "owner",
+          },
+          {
+            criterion: 3,
+            status: "untested",
+            detail: "Mobile is not covered.",
+            leftFor: "pull_request",
+          },
+        ],
+        missingEvidence: [],
+        omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+      },
+    };
+    expect(
+      factoryReviewNotes(review).notes.map(({ label, blocking }) => ({ label, blocking })),
+    ).toEqual([
+      { label: "Criterion 1 untested", blocking: true },
+      { label: "Criterion 2 left for you to check", blocking: false },
+      { label: "Criterion 3 checked in the pull request", blocking: false },
+    ]);
   });
 });

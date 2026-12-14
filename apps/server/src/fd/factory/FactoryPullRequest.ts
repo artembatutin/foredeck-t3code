@@ -72,6 +72,7 @@ import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import {
   acceptedReview,
+  leftCriteria,
   followedThread,
   MERGE_CONFLICT_TEXT,
   receiptFailed,
@@ -85,6 +86,7 @@ import type {
 } from "./pipeline/state.ts";
 import {
   type FactoryPullRequestEvidence,
+  missingPullRequestCriteria,
   renderPullRequestBody,
   renderPullRequestTitle,
 } from "./prompts/prBody.ts";
@@ -179,6 +181,9 @@ const describeProblem = (problem: FactoryPublicationProblem, branch: string) => 
     case "saved_pull_request":
       return "its saved title, body and head branch could not be read from the host";
     default: {
+      if (problem.rule === "criterion_missing") {
+        return `its body does not hold criterion ${problem.criterion}, which review left to the pull request`;
+      }
       const part = problem.target.replace("_", " ");
       return {
         malformed_title: `its ${part} is not one short Conventional line keeping the item's key`,
@@ -233,6 +238,9 @@ const nextAction = (problems: ReadonlyArray<FactoryPublicationProblem>) => {
   }
   if (problems.some(({ target, rule }) => target === "title" && rule === "malformed_title")) {
     return "Change the item so its key and the first word of its title fit on one short line, then Resume; a title is cut only between words.";
+  }
+  if (problems.some(({ rule }) => rule === "criterion_missing")) {
+    return "Shorten the item so the pull request body keeps every criterion left to it, then Resume.";
   }
   if (has("title", "body")) return "Change the item or the verify command, then Resume.";
   return "Put the worktree back on its branch, then Resume.";
@@ -672,7 +680,7 @@ const passingEvidence = (state: FactoryDeliveryState) => {
     ? undefined
     : ({
         receipt,
-        review: { round: review.round, summary: review.summary },
+        review: { round: review.round, summary: review.summary, left: leftCriteria(state) },
       } satisfies FactoryPullRequestEvidence);
 };
 
@@ -1104,14 +1112,23 @@ const make = Effect.gen(function* () {
               tasks: [{ ...basis.task, title: basis.task.title ?? item.title }],
             })
           : renderPullRequestBody({ item, branch: basis.branch, tasks: children });
-      yield* requirePublishable(
-        delivery,
-        evaluatePublication({
+      // The criteria review left to the pull request are checked here, against the body written.
+      const missingCriteria = missingPullRequestCriteria(
+        prBody,
+        basis.type === "single" ? [basis.task] : [basis.branch, ...children],
+      );
+      yield* requirePublishable(delivery, [
+        ...evaluatePublication({
           facts,
           expectedBranch,
           text: { title: prTitle, body: prBody, key: item.key },
         }),
-      );
+        ...missingCriteria.map((criterion) => ({
+          target: "body" as const,
+          rule: "criterion_missing" as const,
+          criterion,
+        })),
+      ]);
       const target = yield* checkedTarget(delivery, facts);
 
       // Read last, so an action that would fail on a moved HEAD never starts.

@@ -32,6 +32,7 @@ import type {
   FactoryReviewSource,
 } from "./pipeline/state.ts";
 import { integrateCriteria } from "./prompts/integrate.ts";
+import { readCriteriaClasses } from "./review/criteriaClasses.ts";
 import { reviewCriteria, reviewDetails } from "./review/details.ts";
 import { type FactoryEvidencePathError, validateReviewInWorktree } from "./review/evidencePaths.ts";
 import { parseFencedReview } from "./review/fencedJson.ts";
@@ -247,10 +248,18 @@ const make = Effect.gen(function* () {
             Effect.provideContext(context),
           )
         : null;
+    // A task's review is held to the classes its criteria got when the delivery started.
+    const criterionClasses =
+      basis.tasks === null
+        ? ((yield* readCriteriaClasses(delivery.deliveryId).pipe(
+            Effect.provideService(FactoryEvidence.FactoryEvidence, evidence),
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+          )) ?? [])
+        : [];
     const validation = yield* validateReviewInWorktree(
       basis.worktreePath,
       review,
-      { criteriaCount: criteria?.length ?? null, blockingSeverities },
+      { criteriaCount: criteria?.length ?? null, blockingSeverities, criterionClasses },
       changedPaths,
     ).pipe(Effect.provideContext(context));
     if (validation.status === "invalid") {

@@ -1,4 +1,5 @@
 import type {
+  FactoryCriterionCheck,
   FactoryFindingSeverity,
   FactoryReview,
   FactoryReviewSummary,
@@ -12,6 +13,14 @@ export interface FactoryReviewContext {
   readonly criteriaCount: number | null;
   /** The project's `blockingSeverities`. */
   readonly blockingSeverities: ReadonlyArray<FactoryFindingSeverity>;
+  /**
+   * The class each criterion got when the delivery started, by number; a criterion without one
+   * is checked in review. Absent for a review with none, such as an integrate review.
+   */
+  readonly criterionClasses?: ReadonlyArray<{
+    readonly criterion: number;
+    readonly check: FactoryCriterionCheck;
+  }>;
 }
 
 export type FactoryReviewProblemRule =
@@ -20,6 +29,8 @@ export type FactoryReviewProblemRule =
   | "criterion_out_of_range"
   | "requirement_missing"
   | "requirement_names_ai_tool"
+  | "evidence_names_ai_tool"
+  | "criterion_class_mismatch"
   | "evidence_path_missing"
   | "evidence_path_outside_worktree"
   | "evidence_not_changed";
@@ -44,6 +55,15 @@ export interface FactoryReviewBlockingReason {
 }
 
 type FindingCounts = FactoryReviewSummary["findings"];
+
+type FactoryAcceptanceEntry = FactoryReview["acceptance"][number];
+
+/**
+ * Whether review checks the criterion: one the reviewer left to the pull request stage or the
+ * owner never blocks a review, whatever its status.
+ */
+export const checkedInReview = (check: FactoryAcceptanceEntry) =>
+  (check.checked_at ?? "review") === "review";
 
 /**
  * An invalid review goes back to the reviewer and is never judged; a valid one blocks the task
@@ -72,9 +92,20 @@ const repeats = <T>(values: ReadonlyArray<T>) => {
 
 const structuralProblems = (
   review: FactoryReview,
-  criteriaCount: number | null,
+  { criteriaCount, criterionClasses = [] }: FactoryReviewContext,
 ): FactoryReviewProblem[] => {
   const problems: FactoryReviewProblem[] = [];
+  // A reviewer never reclasses a criterion: the delivery's classes decide which ones block.
+  for (const check of review.acceptance) {
+    const classed =
+      criterionClasses.find(({ criterion }) => criterion === check.criterion)?.check ?? "review";
+    if ((check.checked_at ?? "review") !== classed) {
+      problems.push({
+        rule: "criterion_class_mismatch",
+        description: `Criterion ${check.criterion} is classed "${classed}" for this delivery since it started; set its checked_at to "${classed}".`,
+      });
+    }
+  }
   for (const [id, count] of repeats(review.findings.map((finding) => finding.id))) {
     problems.push({
       rule: "duplicate_finding_id",
@@ -116,6 +147,13 @@ const structuralProblems = (
         description: `Criterion ${check.criterion}'s requirement names an AI agent, model or provider, which Factory never publishes; restate it without that name, including in a file name, scope value or domain.`,
       });
     }
+    // A criterion left to the pull request or the owner prints its evidence in the body too.
+    if (!checkedInReview(check) && namesAiTool(check.evidence)) {
+      problems.push({
+        rule: "evidence_names_ai_tool",
+        description: `Criterion ${check.criterion} is checked at ${check.checked_at === "owner" ? "the owner" : "the pull request"}, so its evidence goes in the pull request, but it names an AI agent, model or provider, which Factory never publishes; restate it without that name, including in a file name, scope value or domain.`,
+      });
+    }
   }
   return problems;
 };
@@ -141,7 +179,7 @@ const blockingReasons = (
     reasons.push({ rule: "missing_evidence", description: `Missing evidence: ${quote(entry)}.` });
   }
   for (const check of review.acceptance) {
-    if (check.status !== "verified") {
+    if (check.status !== "verified" && checkedInReview(check)) {
       reasons.push({
         rule: "criterion_not_verified",
         description: `Criterion ${check.criterion} is ${check.status}.`,
@@ -193,7 +231,9 @@ export const ownerDecisions = (
   review: FactoryReview,
   reasons: ReadonlyArray<FactoryReviewBlockingReason>,
 ): ReadonlyArray<string> | undefined => {
-  const unmet = review.acceptance.filter((check) => check.status !== "verified");
+  const unmet = review.acceptance.filter(
+    (check) => check.status !== "verified" && checkedInReview(check),
+  );
   if (
     unmet.length === 0 ||
     reasons.some((reason) => reason.rule !== "criterion_not_verified") ||
@@ -215,7 +255,7 @@ export const validateReview = (
   review: FactoryReview,
   context: FactoryReviewContext,
 ): FactoryReviewValidation => {
-  const problems = structuralProblems(review, context.criteriaCount);
+  const problems = structuralProblems(review, context);
   if (problems.length > 0) return { status: "invalid", problems };
   const findings = countFindings(review.findings);
   const reasons = blockingReasons(review, context);

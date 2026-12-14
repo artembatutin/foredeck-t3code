@@ -221,6 +221,14 @@ export type FactoryFindingSeverity = typeof FactoryFindingSeverity.Type;
 export const FactoryAcceptanceStatus = Schema.Literals(["verified", "failed", "untested"]);
 export type FactoryAcceptanceStatus = typeof FactoryAcceptanceStatus.Type;
 
+/**
+ * Where a criterion is checked: in review (tests, code, strings), at the pull request stage (what
+ * the body says), or by the owner (a manual or real-device pass, store assets, another service's
+ * settings). Only a review criterion blocks a review; the others are left to their stage.
+ */
+export const FactoryCriterionCheck = Schema.Literals(["review", "pull_request", "owner"]);
+export type FactoryCriterionCheck = typeof FactoryCriterionCheck.Type;
+
 const FactoryReviewFinding = Schema.Struct({
   /** Stable across rounds, so a later round can say which findings it rechecked. */
   id: FactorySlug,
@@ -246,6 +254,8 @@ const FactoryAcceptanceCheck = Schema.Struct({
    * sending the author a round.
    */
   owner_decision: Schema.optionalKey(FactoryText(1000)),
+  /** Where the criterion is checked; absent means in review. */
+  checked_at: Schema.optionalKey(FactoryCriterionCheck),
 });
 
 /**
@@ -644,7 +654,10 @@ const FactoryReviewFindingDetail = Schema.Struct({
   detail: FactoryReviewDetailText,
 });
 
-/** A criterion the reviewer found failed or could not test; each blocks the review. */
+/**
+ * A criterion the reviewer found failed or could not test. Each blocks the review unless it is
+ * left to the pull request or the owner.
+ */
 const FactoryReviewCriterionDetail = Schema.Struct({
   criterion: PositiveInt,
   status: Schema.Literals(["failed", "untested"]),
@@ -655,6 +668,12 @@ const FactoryReviewCriterionDetail = Schema.Struct({
    * reviewer named none, and from older servers.
    */
   ownerDecision: Schema.optionalKey(FactoryReviewDetailText),
+  /**
+   * Set when the criterion is not review's to check, so it does not block: the pull request
+   * stage checks it against the body, or it is left for the owner. Its `detail` is the evidence
+   * the pull request and the owner read. Absent from older servers.
+   */
+  leftFor: Schema.optionalKey(Schema.Literals(["pull_request", "owner"])),
 });
 
 /**

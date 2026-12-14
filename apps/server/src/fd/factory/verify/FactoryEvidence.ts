@@ -63,6 +63,10 @@ export class FactoryEvidence extends Context.Service<
     readonly planFile: (
       deliveryId: FactoryDeliveryId,
     ) => Effect.Effect<string, FactoryEvidenceError>;
+    /** The delivery's `criteria.json` path, its criteria as classed at start, created on demand. */
+    readonly criteriaFile: (
+      deliveryId: FactoryDeliveryId,
+    ) => Effect.Effect<string, FactoryEvidenceError>;
   }
 >()("t3/fd/factory/verify/FactoryEvidence") {}
 
@@ -111,6 +115,9 @@ const make = Effect.gen(function* () {
     }),
     planFile: Effect.fn("FactoryEvidence.planFile")(function* (deliveryId) {
       return path.join(yield* directoryOf(deliveryId), "plan.json");
+    }),
+    criteriaFile: Effect.fn("FactoryEvidence.criteriaFile")(function* (deliveryId) {
+      return path.join(yield* directoryOf(deliveryId), "criteria.json");
     }),
   });
 });

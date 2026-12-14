@@ -6116,6 +6116,8 @@
   "a7fa3bb3284419c4": "Nieprzypisany",
   "453dfba31f6299d7": "Dostarczenie Factory",
   "49633541fa3524b0": "Nie rozpoczęto",
+  "87a6270ebb11307a": ["Criterion ", ["criterion"], " left for you to check"],
+  "e2bd8031929b1608": ["Criterion ", ["criterion"], " checked in the pull request"],
   "e946f877aa3779e8": ["Kryterium ", ["criterion"], " ", ["status"]],
   "ef080b6e5d24521e": "Brak dowodów",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
