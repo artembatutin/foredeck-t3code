@@ -4,13 +4,14 @@ import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { CommandPaletteGroup } from "../../components/CommandPalette.logic";
+import type { WorkPaletteGroups } from "./paletteItems";
 
 const fixture = vi.hoisted(() => ({
   navigate: vi.fn(async (_to: unknown) => {}),
   projects: [] as Array<{ environmentId: string; id: string; title: string }>,
   items: [] as Array<Record<string, unknown>>,
   failed: false,
+  waiting: false,
   searches: [] as Array<string | undefined>,
   sourceReads: 0,
 }));
@@ -34,7 +35,7 @@ vi.mock("./state", () => ({
           pages: {
             items: fixture.items,
             nextCursor: null,
-            waiting: false,
+            waiting: fixture.waiting,
             failed: fixture.failed,
             stale: false,
             updatedAt: 1,
@@ -57,23 +58,26 @@ const item = (key: string, title: string) => ({
 });
 
 let renderer: ReactTestRenderer | null = null;
-let group: CommandPaletteGroup | null = null;
+let groups: WorkPaletteGroups | null = null;
+/** Every Work group the palette shows, leading or trailing. */
+let group: WorkPaletteGroups["leading"] = null;
 function Probe({
   query,
-  onGroup,
+  onGroups,
 }: {
   query: string;
-  onGroup: (shown: CommandPaletteGroup | null) => void;
+  onGroups: (shown: WorkPaletteGroups) => void;
 }) {
-  onGroup(useWorkPaletteItems(query, true));
+  onGroups(useWorkPaletteItems(query, true));
   return null;
 }
 const type = (query: string) =>
   act(() => {
     const element = createElement(Probe, {
       query,
-      onGroup: (shown) => {
-        group = shown;
+      onGroups: (shown) => {
+        groups = shown;
+        group = shown.leading ?? shown.trailing;
       },
     });
     if (renderer === null) renderer = create(element);
@@ -93,6 +97,7 @@ beforeEach(() => {
     item("fd-he4qwg", "Palette finds items"),
   ];
   fixture.failed = false;
+  fixture.waiting = false;
   fixture.searches = [];
   fixture.sourceReads = 0;
 });
@@ -100,16 +105,18 @@ beforeEach(() => {
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
+  groups = null;
   group = null;
   vi.useRealTimers();
 });
 
 describe("useWorkPaletteItems", () => {
-  it("lists the item named by the typed key first and opens it in its project", async () => {
+  it("leads the palette with the item named by the typed key and opens it in its project", async () => {
     type("fd-he4qwg");
     pause();
-    expect(group?.label).toBe("Work items");
-    const first = group?.items[0];
+    expect(groups?.trailing).toBeNull();
+    expect(groups?.leading?.label).toBe("Work items");
+    const first = groups?.leading?.items[0];
     expect(first?.title).toBe("Palette finds items");
     expect(group?.items).toHaveLength(2);
     if (first?.kind !== "action") throw new Error("expected an action row");
@@ -118,6 +125,64 @@ describe("useWorkPaletteItems", () => {
       to: "/work",
       search: { project: "env-a:project-a", item: "source-a:fd-he4qwg.md" },
     });
+  });
+
+  it("names a key in any letter case", () => {
+    type("FD-HE4QWG");
+    pause();
+    expect(groups?.leading?.items[0]?.title).toBe("Palette finds items");
+  });
+
+  it("keeps other matches after the palette's own groups", () => {
+    type("palette");
+    pause();
+    expect(groups?.leading).toBeNull();
+    expect(groups?.trailing?.items.map(({ title }) => title)).toEqual([
+      "Mentions fd-he4qwg",
+      "Palette finds items",
+    ]);
+  });
+
+  it("holds the leading place with one disabled row while Work looks a key up", () => {
+    type("fd-st0019");
+    expect(groups?.trailing).toBeNull();
+    expect(groups?.leading?.label).toBe("");
+    expect(groups?.leading?.items).toHaveLength(1);
+    expect(groups?.leading?.items[0]).toMatchObject({
+      title: "Looking in Work…",
+      disabled: true,
+    });
+  });
+
+  it("keeps the placeholder until a source that is still reading answers", () => {
+    fixture.waiting = true;
+    fixture.items = [];
+    type("fd-wait01");
+    pause();
+    expect(groups?.leading?.items[0]?.title).toBe("Looking in Work…");
+  });
+
+  it("keeps the placeholder above matches that arrived while a source still reads", () => {
+    fixture.waiting = true;
+    type("fd-part01");
+    pause();
+    expect(groups?.leading?.value).not.toBe(groups?.trailing?.value);
+    expect(groups?.leading?.items[0]?.title).toBe("Looking in Work…");
+    expect(groups?.trailing?.items).toHaveLength(2);
+  });
+
+  it("drops the placeholder when Work answers without the key", () => {
+    type("fd-none01");
+    pause();
+    expect(groups?.leading).toBeNull();
+    expect(groups?.trailing?.items).toHaveLength(2);
+  });
+
+  it("shows no placeholder for text that is not a key", () => {
+    type("palette finds");
+    expect(groups?.leading).toBeNull();
+    type("fd");
+    expect(groups?.leading).toBeNull();
   });
 
   it("searches once for keystrokes inside the debounce", () => {
