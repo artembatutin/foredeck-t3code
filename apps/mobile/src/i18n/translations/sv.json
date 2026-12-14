@@ -7919,6 +7919,7 @@
   "9a726dafca1759f6": "Svar",
   "07a774f89818bc8f": "Lägg till kommentar",
   "eecfd4350888a86f": "Publicera kommentar",
+  "0ade8b627f5e0559": ["Replying to ", ["author"], ": ", ["preview"]],
   "51033d5558df6038": "Markdown stöds.",
   "aeb88e2294b662b5": "Markdown stöds. Kommentarer kan inte redigeras i efterhand.",
   "497f18b69052d466": "Nytt objekt",

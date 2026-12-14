@@ -12,8 +12,21 @@ const world = vi.hoisted(() => ({
 vi.mock("@effect/atom-react", () => ({ useAtom: () => [null, world.setOlder] }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ goBack: world.goBack }) }));
 vi.mock("../../components/ui/AppText", () => ({
-  AppTextInput: ({ accessibilityLabel, value }: { accessibilityLabel: string; value: string }) => (
-    <textarea aria-label={accessibilityLabel} value={value} readOnly />
+  AppText: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
+  AppTextInput: ({
+    accessibilityLabel,
+    value,
+    onChangeText,
+  }: {
+    accessibilityLabel: string;
+    value: string;
+    onChangeText: (text: string) => void;
+  }) => (
+    <textarea
+      aria-label={accessibilityLabel}
+      value={value}
+      onChange={(event) => onChangeText(event.target.value)}
+    />
   ),
 }));
 vi.mock("../../components/ui/Button", () => ({
@@ -94,18 +107,29 @@ afterEach(() => {
 });
 
 describe("the comment sheet", () => {
-  it("opens a reply on its quote and posts it as a new comment", async () => {
-    const reply = "> Ann wrote:\n> Can we ship this today?\n\n";
-    render({ reply });
+  it("names the comment a reply answers, and sends its quote once in front of the text", async () => {
+    const quote = "> Ann wrote:\n> Can we ship this today?\n\n";
+    render({ reply: { quote, author: "Ann", preview: "Can we ship this today?" } });
 
     expect(container.querySelector("section")?.getAttribute("aria-label")).toBe("Reply");
-    expect(box()?.value).toBe(reply);
+    expect(container.querySelector("p")?.textContent).toBe(
+      "Replying to Ann: Can we ship this today?",
+    );
+    expect(box()?.value).toBe("");
+    const input = container.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+        input,
+        "Yes.",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await act(async () =>
       container.querySelector<HTMLButtonElement>("button[aria-label='Post comment']")!.click(),
     );
     expect(world.commands.comment).toHaveBeenCalledWith({
       environmentId: params.environmentId,
-      input: { ref, body: reply, clientRequestId: "request-1" },
+      input: { ref, body: `${quote}Yes.`, clientRequestId: "request-1" },
     });
     expect(world.goBack).toHaveBeenCalled();
   });

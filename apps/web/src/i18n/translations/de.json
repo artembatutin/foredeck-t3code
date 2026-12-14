@@ -23644,6 +23644,19 @@
   "d31dc412ebd02566": "Kommentare",
   "8c6f3d00a8ff614f": "Ältere Kommentare werden nicht angezeigt.",
   "60d8af00836c11bc": "Ältere Kommentare anzeigen",
+  "e65f7201ab1d9ae0": [
+    "Replying to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "6b2f81654fdbc9c7": [
     "Benachrichtigt: ",
     {

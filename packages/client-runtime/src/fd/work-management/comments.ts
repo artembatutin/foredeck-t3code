@@ -94,9 +94,9 @@ export const workReplyQuoted = <C extends Pick<WorkComment, "body" | "author">>(
   return reply(undefined);
 };
 
-/** The comment box after a reply: what was typed stays, and the quote follows it. */
-export const workReplyDraft = (typed: string, quote: string): string =>
-  typed.trim().length === 0 ? quote : `${typed.trimEnd()}\n\n${quote}`;
+/** The comment a reply sends: its quote, once, then what was typed under it. */
+export const workReplyBody = (quote: string, typed: string): string =>
+  `${quote.trimEnd()}\n\n${typed.trimStart()}`;
 
 /** What a comment offers beside Reply. `edit` is `source` where only the tracker can show it whole. */
 export interface WorkCommentActions {

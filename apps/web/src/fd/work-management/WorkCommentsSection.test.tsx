@@ -230,14 +230,155 @@ it("keeps a Factory fold open, or closed, when another update joins the delivery
   expect(textOf(toggle())).toContain("Delivery 4.");
 });
 
-it("replies by quoting the comment's first lines under its author, keeping what was typed", async () => {
+const key = (name: string, extra: { metaKey?: boolean; ctrlKey?: boolean } = {}) => ({
+  key: name,
+  metaKey: false,
+  ctrlKey: false,
+  ...extra,
+  nativeEvent: { isComposing: false },
+  preventDefault: vi.fn(),
+  stopPropagation: vi.fn(),
+});
+
+const replyingTo = () =>
+  view.root
+    .findAll((node) => node.type === "button" && textOf(node).startsWith("Replying to"))
+    .map(textOf);
+const answered = () =>
+  view.root
+    .findAll((node) => node.type === "div" && node.props["data-replying"] === true)
+    .map((node) => node.props["data-comment-id"] as string);
+const pressReply = (id: string) => act(async () => buttons(rowOf(id), "Reply")[0]!.props.onClick());
+
+it("replies to one comment without touching the text, however often Reply is pressed", async () => {
   await render(item({ comments: [comment("c1", "Login fails on Safari.\nSteps below.")] }));
   await act(async () => box().props.onChange({ target: { value: "Also" } }));
-  await act(async () => buttons(rowOf("c1"), "Reply")[0]!.props.onClick());
-  expect(box().props.value).toBe(
-    "Also\n\n> Ann wrote:\n> Login fails on Safari.\n> Steps below.\n\n",
-  );
+  await pressReply("c1");
+  await pressReply("c1");
+  await pressReply("c1");
+  expect(box().props.value).toBe("Also");
+  expect(replyingTo()).toEqual(["Replying to Ann: Login fails on Safari."]);
+  expect(answered()).toEqual(["c1"]);
   expect(textarea.focus).toHaveBeenCalled();
+});
+
+it("moves the reply to another comment, which then is the only one marked", async () => {
+  await render(
+    item({
+      comments: [
+        comment("c1", "Login fails on Safari."),
+        comment("c2", "Works for me.", { author: { id: "bob", label: "Bob" } }),
+      ],
+    }),
+  );
+  await pressReply("c1");
+  await pressReply("c2");
+  expect(replyingTo()).toEqual(["Replying to Bob: Works for me."]);
+  expect(answered()).toEqual(["c2"]);
+  expect(box().props.value).toBe("");
+});
+
+it("goes to the answered comment from the Replying to line", async () => {
+  await render(item({ comments: [comment("c1", "Login fails."), comment("c2", "Later.")] }));
+  await pressReply("c1");
+  const target = rowMock("c1") as { scrollIntoView?: unknown };
+  target.scrollIntoView = vi.fn();
+  await act(async () =>
+    view.root
+      .find((node) => node.type === "button" && textOf(node).startsWith("Replying to"))
+      .props.onClick(),
+  );
+  expect(target.scrollIntoView).toHaveBeenCalled();
+});
+
+it("dismisses the reply with its × and keeps what was typed", async () => {
+  await render(item({ comments: [comment("c1", "Login fails.")] }));
+  await pressReply("c1");
+  await act(async () => box().props.onChange({ target: { value: "Thanks" } }));
+  await act(async () => buttons(view.root, "Cancel reply")[0]!.props.onClick());
+  expect(replyingTo()).toEqual([]);
+  expect(answered()).toEqual([]);
+  expect(box().props.value).toBe("Thanks");
+});
+
+it("dismisses the reply with Escape only once the box is empty", async () => {
+  await render(item({ comments: [comment("c1", "Login fails.")] }));
+  await pressReply("c1");
+  await act(async () => box().props.onChange({ target: { value: "Thanks" } }));
+  const typed = key("Escape");
+  await act(async () => box().props.onKeyDown(typed));
+  expect(typed.preventDefault).not.toHaveBeenCalled();
+  expect(replyingTo()).toHaveLength(1);
+
+  await act(async () => box().props.onChange({ target: { value: "" } }));
+  expect(replyingTo()).toHaveLength(1);
+  const empty = key("Escape");
+  await act(async () => box().props.onKeyDown(empty));
+  expect(empty.stopPropagation).toHaveBeenCalled();
+  expect(replyingTo()).toEqual([]);
+});
+
+it("sends a reply as the comment's quote, once, in front of what was typed", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
+  await render(item({ comments: [comment("c1", "Login fails on Safari.\nSteps below.")] }));
+  await pressReply("c1");
+  await act(async () => box().props.onChange({ target: { value: "Fixed in 2.1." } }));
+  await pressReply("c1");
+  await act(async () => box().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).toHaveBeenCalledWith({
+    environmentId: "env",
+    input: {
+      ref,
+      body: "> Ann wrote:\n> Login fails on Safari.\n> Steps below.\n\nFixed in 2.1.",
+      clientRequestId: "uuid",
+    },
+  });
+  expect(box().props.value).toBe("");
+  expect(replyingTo()).toEqual([]);
+});
+
+it("keeps the reply's comment when a failed write puts the text back", async () => {
+  command.mockResolvedValue({ _tag: "Failure", cause: Cause.fail(new Error("Jira is down.")) });
+  await render(item({ comments: [comment("c1", "Login fails.")] }));
+  await pressReply("c1");
+  await act(async () => box().props.onChange({ target: { value: "Fixed." } }));
+  await act(async () => box().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(box().props.value).toBe("Fixed.");
+  expect(replyingTo()).toEqual(["Replying to Ann: Login fails."]);
+});
+
+it("keeps the reply with the draft when the item is closed and opened again", async () => {
+  const value = item({ comments: [comment("c1", "Login fails.")] });
+  await render(value);
+  await pressReply("c1");
+  await act(async () => view.unmount());
+  await render(value);
+  expect(replyingTo()).toEqual(["Replying to Ann: Login fails."]);
+  expect(box().props.value).toBe("");
+});
+
+it("drops the reply when the comment it answers is deleted, here or in the source", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: undefined });
+  const mine = comment("mine", "Mine.", { mine: true, author: { id: "me", label: "Me" } });
+  await render(item({ comments: [comment("c1", "Login fails."), mine] }));
+  await pressReply("mine");
+  expect(replyingTo()).toEqual(["Replying to Me: Mine."]);
+  await act(async () => buttons(rowOf("mine"), "Delete comment")[0]!.props.onClick());
+  const dialog = view.root.find((node) => node.props.role === "alertdialog");
+  await act(async () => buttons(dialog, "Delete comment")[0]!.props.onClick());
+  expect(replyingTo()).toEqual([]);
+
+  await pressReply("c1");
+  expect(replyingTo()).toHaveLength(1);
+  await act(async () =>
+    view.update(
+      <WorkCommentsSection
+        environmentId={EnvironmentId.make("env")}
+        item={item({ comments: [mine] })}
+      />,
+    ),
+  );
+  expect(replyingTo()).toEqual([]);
 });
 
 it("sends an edited comment's new text, and says a comment was edited", async () => {
@@ -617,14 +758,14 @@ it("shows a quoted mention as a mention, and replying notifies only who the repl
   await act(async () => box().props.onChange({ target: { value: "Thanks" } }));
   await act(async () => buttons(rowOf("c1"), "Reply")[0]!.props.onClick());
   await act(async () =>
-    box().props.onChange({ target: { value: `${box().props.value as string}Done.` } }),
+    box().props.onChange({ target: { value: `${box().props.value as string}. Done.` } }),
   );
   await act(async () => buttons(view.root, "Comment")[0]!.props.onClick());
   expect(command).toHaveBeenLastCalledWith({
     environmentId: "env",
     input: {
       ref,
-      body: "Thanks\n\n> Ann wrote:\n> Over to @Bo Chen\n\nDone.",
+      body: "> Ann wrote:\n> Over to @Bo Chen\n\nThanks. Done.",
       clientRequestId: "uuid",
     },
   });
@@ -668,16 +809,6 @@ it("folds a reply's edited quote while it is sending", async () => {
     { text: "You · Sending…Ann wrote: Over to @BoOn it.", dimmed: true },
   ]);
   expect(quotedLine().map(textOf)).toEqual(["Ann wrote: Over to @Bo"]);
-});
-
-const key = (name: string, extra: { metaKey?: boolean; ctrlKey?: boolean } = {}) => ({
-  key: name,
-  metaKey: false,
-  ctrlKey: false,
-  ...extra,
-  nativeEvent: { isComposing: false },
-  preventDefault: vi.fn(),
-  stopPropagation: vi.fn(),
 });
 
 it("posts the comment with Cmd+Enter, and does nothing with an empty box", async () => {

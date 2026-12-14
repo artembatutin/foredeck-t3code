@@ -7995,6 +7995,7 @@
   "9a726dafca1759f6": "Responder",
   "07a774f89818bc8f": "Añadir comentario",
   "eecfd4350888a86f": "Publicar comentario",
+  "0ade8b627f5e0559": ["Replying to ", ["author"], ": ", ["preview"]],
   "51033d5558df6038": "Se admite Markdown.",
   "aeb88e2294b662b5": "Se admite Markdown. Los comentarios no se pueden editar después.",
   "497f18b69052d466": "Nuevo elemento",

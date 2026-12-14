@@ -32,9 +32,11 @@ its title or description, Work keeps your edit and shows the current version so
 you can reapply your edit or discard it.
 
 An item's panel shows its latest 50 comments; **Show older comments** loads the ones before
-them and keeps your place. **Reply** puts the first lines of a comment, under its author's name,
-into the comment box after anything you already typed. GitHub and Jira have no threads, so a reply
-is an ordinary comment that quotes the one it answers. In GitHub and Jira sources a comment your
+them and keeps your place. **Reply** marks the comment you are answering: a **Replying to** line
+above the comment box names it, and its × (or Escape in an empty box) cancels the reply. A reply
+answers one comment, so Reply on another moves it there. GitHub and Jira have no threads, so a reply
+is sent as an ordinary comment that starts with the first lines of the one it answers, quoted under
+its author's name. In GitHub and Jira sources a comment your
 account wrote has **Edit** and **Delete**; Delete asks first, since it cannot be undone, and an
 edited comment says so. Comments Work posted itself, such as a thread's result or a Factory
 update, stay as posted. A Jira comment Work cannot show in full, such as one with a table, is
@@ -149,7 +151,7 @@ On mobile, open **Work** from the **Foredeck** menu in the threads header (iOS) 
 toolbar (Android). It shows the same groups, and the **Assigned to me** choice is remembered on the device. An item's **Details** rows change its status,
 priority, assignee, labels, fix versions and relationships, and a Jira item that tracks time has
 a **Time** row (see [Time](#time)). A comment's **⋯** menu has **Reply**, which opens the comment
-box with the comment quoted, and **Edit** and **Delete** for your own, by the same rules as on
+box under the comment it answers, and **Edit** and **Delete** for your own, by the same rules as on
 desktop, and **Show older comments** at the top of the list loads earlier ones. **Start** offers the same three choices
 and opens on the same one, and stays beside **Continue
 thread** while a thread on the item is open. While Factory is delivering the item or it is queued,

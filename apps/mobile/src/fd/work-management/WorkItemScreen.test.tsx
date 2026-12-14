@@ -373,7 +373,7 @@ describe("the item's Fix versions row", () => {
 });
 
 describe("a comment's menu", () => {
-  it("replies by opening the comment sheet with the comment quoted", async () => {
+  it("replies by opening the comment sheet on the comment, its quote kept out of the text", async () => {
     render(jira({ comments: [comment()] }));
 
     expect(menuItems()).toEqual(["Reply"]);
@@ -383,7 +383,11 @@ describe("a comment's menu", () => {
       projectId,
       sourceId: ref.sourceId,
       itemId: ref.itemId,
-      reply: "> Ann wrote:\n> Can we ship this today?\n> It blocks the release.\n\n",
+      reply: {
+        quote: "> Ann wrote:\n> Can we ship this today?\n> It blocks the release.\n\n",
+        author: "Ann",
+        preview: "Can we ship this today?",
+      },
     });
   });
 
