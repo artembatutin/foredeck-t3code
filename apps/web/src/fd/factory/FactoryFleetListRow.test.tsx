@@ -198,12 +198,8 @@ describe("a fleet row under Needs you", () => {
     ] as const) {
       const aside = asideOf(row);
       // Outside the row's button, since a button cannot hold another.
-      const rowButton = row.find(
-        (node) =>
-          node.type === "button" &&
-          typeof node.props.className === "string" &&
-          node.props.className.includes("@container/fd-row"),
-      );
+      // The row's own button, the outermost: it holds the title and the meta.
+      const rowButton = row.findAll((node) => node.type === "button")[0]!;
       expect(rowButton.findAll((node) => node === aside)).toHaveLength(0);
       expect(
         aside.children.map((child) =>

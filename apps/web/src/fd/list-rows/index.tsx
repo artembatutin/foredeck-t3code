@@ -18,6 +18,8 @@ export function FdListRow({
   signals,
   status,
   meta,
+  metaLead,
+  metaBelow,
   updatedAt,
   selected = false,
   onSelect,
@@ -36,6 +38,13 @@ export function FdListRow({
   status?: ReactNode;
   /** Left of the second line: source, project, stage. */
   meta?: ReactNode;
+  /**
+   * Before `meta`, in the list's first column: what each row of an `FdListRowGrid` starts at the
+   * same place, so the `meta` after it does too. A narrow list wraps it with `meta` instead.
+   */
+  metaLead?: ReactNode;
+  /** A line under the second, such as why a delivery waits. */
+  metaBelow?: ReactNode;
   updatedAt?: string | null | undefined;
   selected?: boolean;
   onSelect: (event: MouseEvent<HTMLElement>) => void;
@@ -65,62 +74,111 @@ export function FdListRow({
     onClick: onSelect,
     onMouseDown: onSelectPress,
   } as const;
+  // In an `FdListRowGrid` the row's text spans the list's two text columns as subgrids, down to
+  // the second line, whose lead takes the first column and the rest the second.
+  const inGrid = aside !== undefined;
+  const time = updatedAt ? <FdRelativeTime at={updatedAt} className="ml-auto" /> : null;
+  const metaLine =
+    metaLead === undefined ? (
+      meta || updatedAt ? (
+        <span className="col-span-full flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
+          <span className={cn("min-w-0 truncate", overTitle)}>{meta}</span>
+          {time}
+        </span>
+      ) : null
+    ) : (
+      <span
+        className={cn(
+          "col-span-full flex min-w-0 flex-wrap items-center text-2xs text-muted-foreground",
+          inGrid && "@min-[28rem]/fd-list:grid @min-[28rem]/fd-list:grid-cols-subgrid",
+        )}
+      >
+        {/* Empty, it takes no room, so a list without a lead starts its meta at the left. */}
+        <span
+          className={cn(
+            "col-start-1 flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 overflow-hidden pr-1.5 empty:hidden",
+            overTitle,
+          )}
+        >
+          {metaLead}
+        </span>
+        <span className="col-start-2 flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+          <span className={cn("min-w-0 truncate", overTitle)}>{meta}</span>
+          {time}
+        </span>
+      </span>
+    );
   const row = (
     <Shell
       {...(linkedMeta ? {} : select)}
       className={cn(
-        "@container/fd-row flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-        linkedMeta && "relative",
-        aside === undefined && (selected ? "bg-accent" : "hover:bg-accent/60"),
+        "relative block w-full min-w-0 cursor-pointer rounded-md py-2.5 pr-3 pl-9 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        inGrid
+          ? "col-span-full grid grid-cols-subgrid"
+          : selected
+            ? "bg-accent"
+            : "hover:bg-accent/60",
       )}
     >
-      <span className="mt-0.75 flex w-4 shrink-0 justify-center self-start text-muted-foreground">
+      <span className="absolute top-2.5 left-3 mt-0.75 flex w-4 justify-center text-muted-foreground">
         {glyph}
       </span>
-      {/* A narrow row gives the title its first line, signals and status the second and the meta
-          its own last line, so no badge pushes its priority or place out. The title's zero basis
-          keeps it from wrapping a line itself. */}
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
-        {reference ? (
-          <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-            {reference}
+      <span
+        className={cn("min-w-0", inGrid ? "col-span-full grid grid-cols-subgrid" : "flex flex-col")}
+      >
+        {/* The row's own width, less the glyph's column, picks its first line's layout. */}
+        <span className="@container/fd-row col-span-full min-w-0">
+          {/* A narrow row gives the title its first line, signals and status the second and the
+              meta its own last line, so no badge pushes its priority or place out. The title's
+              zero basis keeps it from wrapping a line itself. */}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+            {reference ? (
+              <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+                {reference}
+              </span>
+            ) : null}
+            {linkedMeta && titleEditor != null ? (
+              <span className="min-w-0 grow basis-0">{titleEditor}</span>
+            ) : linkedMeta ? (
+              <button
+                {...select}
+                className="min-w-0 max-w-fit grow basis-0 cursor-pointer truncate text-left text-sm after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+              >
+                {title}
+              </button>
+            ) : (
+              <span className="min-w-0 max-w-fit grow basis-0 truncate text-sm">{title}</span>
+            )}
+            <span aria-hidden className="hidden basis-full @max-[25rem]/fd-row:block" />
+            {/* Signals that render nothing leave no gap before the status. */}
+            {signals ? (
+              <span className={cn("flex shrink-0 items-center gap-1 empty:hidden", overTitle)}>
+                {signals}
+              </span>
+            ) : null}
+            {status ? (
+              <span
+                className={cn(
+                  "ml-auto flex shrink-0 items-center gap-1.5 pl-2 @max-[25rem]/fd-row:ml-0 @max-[25rem]/fd-row:pl-0",
+                  overTitle,
+                )}
+              >
+                {status}
+              </span>
+            ) : null}
           </span>
-        ) : null}
-        {linkedMeta && titleEditor != null ? (
-          <span className="min-w-0 grow basis-0">{titleEditor}</span>
-        ) : linkedMeta ? (
-          <button
-            {...select}
-            className="min-w-0 max-w-fit grow basis-0 cursor-pointer truncate text-left text-sm after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-          >
-            {title}
-          </button>
-        ) : (
-          <span className="min-w-0 max-w-fit grow basis-0 truncate text-sm">{title}</span>
-        )}
-        <span aria-hidden className="hidden basis-full @max-[28rem]/fd-row:block" />
-        {/* Signals that render nothing leave no gap before the status. */}
-        {signals ? (
-          <span className={cn("flex shrink-0 items-center gap-1 empty:hidden", overTitle)}>
-            {signals}
-          </span>
-        ) : null}
-        {status ? (
+        </span>
+        {metaLine}
+        {metaBelow == null ? null : (
           <span
             className={cn(
-              "ml-auto flex shrink-0 items-center gap-1.5 pl-2 @max-[28rem]/fd-row:ml-0 @max-[28rem]/fd-row:pl-0",
+              "col-span-full mt-0.5 flex min-w-0 text-2xs text-muted-foreground",
               overTitle,
             )}
           >
-            {status}
+            {metaBelow}
           </span>
-        ) : null}
-        {meta || updatedAt ? (
-          <span className="flex min-w-0 basis-full items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
-            <span className={cn("min-w-0 truncate", overTitle)}>{meta}</span>
-            {updatedAt ? <FdRelativeTime at={updatedAt} className="ml-auto" /> : null}
-          </span>
-        ) : null}
+        )}
       </span>
     </Shell>
   );
@@ -139,7 +197,10 @@ export function FdListRow({
           selected ? "bg-accent" : "hover:bg-accent/60",
         )}
       >
-        <div data-fd-row-blank="" className="min-w-0">
+        <div
+          data-fd-row-blank=""
+          className="col-span-2 grid min-w-0 grid-cols-subgrid @max-[28rem]/fd-list:col-span-full"
+        >
           {row}
         </div>
         <div
@@ -150,14 +211,14 @@ export function FdListRow({
           <span
             data-fd-row-aside-part="move"
             data-fd-row-blank=""
-            className="flex min-w-0 @max-[28rem]/fd-list:empty:hidden"
+            className="flex min-w-0 pl-1.5 @max-[28rem]/fd-list:pl-0 @max-[28rem]/fd-list:empty:hidden"
           >
             {aside.move}
           </span>
           <span
             data-fd-row-aside-part="menu"
             data-fd-row-blank=""
-            className="flex min-w-0 justify-end @max-[28rem]/fd-list:empty:hidden"
+            className="flex min-w-0 justify-end pl-1.5 @max-[28rem]/fd-list:pl-0 @max-[28rem]/fd-list:empty:hidden"
           >
             {aside.menu}
           </span>
@@ -169,9 +230,10 @@ export function FdListRow({
 }
 
 /**
- * A list of rows drawn with `aside`, as a grid whose move and menu columns are each as wide as the
- * widest row's, so they line up down the list. A narrow list stacks each aside under its row's
- * text, aligned with the title. `presentation` leaves the list to an outer element that holds it.
+ * A list of rows drawn with `aside`, as a grid whose columns are each as wide as the widest row's,
+ * so they line up down the list: the rows' `metaLead`, the rest of their text, then their move and
+ * menu. A narrow list stacks each aside under its row's text, aligned with the title.
+ * `presentation` leaves the list to an outer element that holds it.
  */
 export function FdListRowGrid({
   role = "list",
@@ -184,7 +246,7 @@ export function FdListRowGrid({
     <div className="@container/fd-list">
       <div
         role={role}
-        className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-1.5 gap-y-0.5 @max-[28rem]/fd-list:grid-cols-1"
+        className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-y-0.5 @max-[28rem]/fd-list:grid-cols-1"
       >
         {children}
       </div>
