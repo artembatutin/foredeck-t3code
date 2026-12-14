@@ -318,6 +318,64 @@ describe("validateReview structural problems", () => {
   });
 });
 
+describe("criteria left to the pull request or the owner", () => {
+  const realClient = check(2, {
+    status: "untested",
+    evidence: "The author reports a real web client pass.",
+    paths: [],
+    checked_at: "owner",
+  });
+  const prNote = check(2, {
+    status: "untested",
+    evidence: "Mobile is not covered; a follow-up item tracks it.",
+    paths: [],
+    checked_at: "pull_request",
+  });
+
+  it("passes a review whose only unverified criteria are left to the owner or the pull request", () => {
+    for (const left of [realClient, prNote]) {
+      expect(validateReview(review({ acceptance: [check(1), left] }), planned)).toEqual({
+        status: "passing",
+        findings: { high: 0, medium: 0, low: 0 },
+      });
+    }
+  });
+
+  it("still blocks on an unverified criterion review checks, named or by default", () => {
+    for (const tested of [
+      check(2, { status: "untested" }),
+      check(2, { status: "untested", checked_at: "review" }),
+    ]) {
+      const result = validateReview(review({ acceptance: [check(1), tested] }), planned);
+      expect(result.status === "blocking" && result.reasons.map(({ rule }) => rule)).toEqual([
+        "criterion_not_verified",
+      ]);
+    }
+  });
+
+  it("refuses published evidence that names an AI tool", () => {
+    const named = check(2, { ...prNote, evidence: "Checked by hand in Claude Code." });
+    const result = validateReview(review({ acceptance: [check(1), named] }), planned);
+    expect(result.status === "invalid" && result.problems.map(({ rule }) => rule)).toEqual([
+      "evidence_names_ai_tool",
+    ]);
+  });
+
+  it("asks the owner only about unmet criteria review checks", () => {
+    const decided = check(3, {
+      status: "failed",
+      evidence: "Only the owner can pick the copy.",
+      owner_decision: "Pick the button copy.",
+    });
+    const judged = review({ acceptance: [check(1), realClient, decided] });
+    const validation = validateReview(judged, { ...planned, criteriaCount: 3 });
+    if (validation.status !== "blocking") throw new Error("Expected a blocking review.");
+    expect(ownerDecisions(judged, validation.reasons)).toEqual([
+      "Criterion 3 (Criterion 3 holds.): Pick the button copy.",
+    ]);
+  });
+});
+
 describe("ownerDecisions", () => {
   const blockingReasons = (judged: FactoryReview) => {
     const validation = validateReview(judged, planned);

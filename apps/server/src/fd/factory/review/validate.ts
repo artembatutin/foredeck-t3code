@@ -20,6 +20,7 @@ export type FactoryReviewProblemRule =
   | "criterion_out_of_range"
   | "requirement_missing"
   | "requirement_names_ai_tool"
+  | "evidence_names_ai_tool"
   | "evidence_path_missing"
   | "evidence_path_outside_worktree"
   | "evidence_not_changed";
@@ -44,6 +45,15 @@ export interface FactoryReviewBlockingReason {
 }
 
 type FindingCounts = FactoryReviewSummary["findings"];
+
+type FactoryAcceptanceEntry = FactoryReview["acceptance"][number];
+
+/**
+ * Whether review checks the criterion: one the reviewer left to the pull request stage or the
+ * owner never blocks a review, whatever its status.
+ */
+export const checkedInReview = (check: FactoryAcceptanceEntry) =>
+  (check.checked_at ?? "review") === "review";
 
 /**
  * An invalid review goes back to the reviewer and is never judged; a valid one blocks the task
@@ -116,6 +126,13 @@ const structuralProblems = (
         description: `Criterion ${check.criterion}'s requirement names an AI agent, model or provider, which Factory never publishes; restate it without that name, including in a file name, scope value or domain.`,
       });
     }
+    // A criterion left to the pull request or the owner prints its evidence in the body too.
+    if (!checkedInReview(check) && namesAiTool(check.evidence)) {
+      problems.push({
+        rule: "evidence_names_ai_tool",
+        description: `Criterion ${check.criterion} is checked at ${check.checked_at === "owner" ? "the owner" : "the pull request"}, so its evidence goes in the pull request, but it names an AI agent, model or provider, which Factory never publishes; restate it without that name, including in a file name, scope value or domain.`,
+      });
+    }
   }
   return problems;
 };
@@ -141,7 +158,7 @@ const blockingReasons = (
     reasons.push({ rule: "missing_evidence", description: `Missing evidence: ${quote(entry)}.` });
   }
   for (const check of review.acceptance) {
-    if (check.status !== "verified") {
+    if (check.status !== "verified" && checkedInReview(check)) {
       reasons.push({
         rule: "criterion_not_verified",
         description: `Criterion ${check.criterion} is ${check.status}.`,
@@ -193,7 +210,9 @@ export const ownerDecisions = (
   review: FactoryReview,
   reasons: ReadonlyArray<FactoryReviewBlockingReason>,
 ): ReadonlyArray<string> | undefined => {
-  const unmet = review.acceptance.filter((check) => check.status !== "verified");
+  const unmet = review.acceptance.filter(
+    (check) => check.status !== "verified" && checkedInReview(check),
+  );
   if (
     unmet.length === 0 ||
     reasons.some((reason) => reason.rule !== "criterion_not_verified") ||

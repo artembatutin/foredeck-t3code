@@ -1537,6 +1537,38 @@ export const acceptedReview = (delivery: FactoryDeliveryState) => {
   return last !== undefined && last.round === delivery.reviewRound ? last : undefined;
 };
 
+/**
+ * A criterion its review left to the pull request stage or the owner, with the reviewer's evidence
+ * and its requirement when the reviewer stated one.
+ */
+export interface FactoryLeftCriterion {
+  readonly criterion: number;
+  readonly leftFor: "pull_request" | "owner";
+  readonly requirement: string | undefined;
+  readonly evidence: string;
+}
+
+/**
+ * The criteria the current round's accepted reviews left to the pull request or the owner, each
+ * once, as the first pass that left it stated it, in criterion order.
+ */
+export const leftCriteria = (
+  delivery: FactoryDeliveryState,
+): ReadonlyArray<FactoryLeftCriterion> => {
+  const left = new Map<number, FactoryLeftCriterion>();
+  for (const review of delivery.reviews) {
+    if (review.round !== delivery.reviewRound) continue;
+    for (const { criterion, leftFor, detail } of review.details?.criteria ?? []) {
+      if (leftFor === undefined || left.has(criterion)) continue;
+      const requirement = review.summary.criteria?.find(
+        (stated) => stated.criterion === criterion,
+      )?.requirement;
+      left.set(criterion, { criterion, leftFor, requirement, evidence: detail });
+    }
+  }
+  return [...left.values()].sort((a, b) => a.criterion - b.criterion);
+};
+
 /** What a delivery stored before pipelines runs: the built-in review alone, plans the owner approves. */
 const legacyPipeline: FactoryPipelineSettings = {
   start: "owner",

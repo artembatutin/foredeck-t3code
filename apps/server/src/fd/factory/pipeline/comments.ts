@@ -2,7 +2,7 @@ import type { FactoryDeliveryStatus } from "@t3tools/contracts/fd/factory";
 
 import { carriesAiAttribution, namesAiTool } from "../git/publishedText.ts";
 import { needsYou } from "../snapshot.ts";
-import type { FactoryBlock, FactoryDeliveryState } from "./state.ts";
+import { type FactoryBlock, type FactoryDeliveryState, leftCriteria } from "./state.ts";
 
 /**
  * The Work comment a delivery's transition posts on its item, so a tracker shows what Factory
@@ -99,6 +99,27 @@ const alreadyDone = (
   };
 };
 
+/**
+ * The criteria review left for the owner, with the reviewer's evidence, as a sentence after an
+ * approval; empty when it left none. They never blocked the delivery.
+ */
+const leftForOwner = (after: FactoryDeliveryState) => {
+  const left = leftCriteria(after).filter(({ leftFor }) => leftFor === "owner");
+  if (left.length === 0) return "";
+  const sentence = (text: string) => text.trim().replace(/[\s.;]+$/, "");
+  const entries = left.map(
+    ({ criterion, requirement, evidence }) =>
+      `criterion ${criterion}${requirement === undefined ? "" : ` (${sentence(requirement)})`}: ${sentence(evidence)}`,
+  );
+  return ` Left for you to check: ${entries.join("; ")}.`;
+};
+
+/** `body` with what review left for the owner, when that can be published; `body` alone if not. */
+const withLeftForOwner = (body: string, after: FactoryDeliveryState) => {
+  const left = leftForOwner(after);
+  return left === "" ? [body] : [`${body}${left}`, body];
+};
+
 const BLOCKED = "Factory is blocked on this item and needs you.";
 const BLOCKED_ACTION = "Resume or cancel the delivery in Foredeck.";
 const blockedBody = (reason: string | undefined) =>
@@ -143,15 +164,18 @@ export const transitionComment = (
       const fixed = "Factory approved this item after verify and review.";
       return {
         status: "approved",
-        body:
-          commit === undefined
-            ? fixed
-            : firstPublishable(
-                [
+        body: firstPublishable(
+          [
+            ...(commit === undefined
+              ? []
+              : withLeftForOwner(
                   `Factory approved commit ${commit.slice(0, 7)} for this item after verify and review.`,
-                ],
-                fixed,
-              ),
+                  after,
+                )),
+            ...withLeftForOwner(fixed, after),
+          ],
+          fixed,
+        ),
       };
     }
     case "pr_open": {
@@ -162,7 +186,11 @@ export const transitionComment = (
           ? "Factory approved this item after verify and review"
           : `Factory approved commit ${commit.slice(0, 7)} for this item after verify and review`;
       if (pullRequest === null) {
-        return { status: "pr_open", body: `${approved} and opened a pull request.` };
+        const opened = `${approved} and opened a pull request.`;
+        return {
+          status: "pr_open",
+          body: firstPublishable(withLeftForOwner(opened, after), opened),
+        };
       }
       // A follow-through round publishes to the pull request the delivery recorded before.
       const verb = before.pullRequest === null ? "opened" : "updated";
@@ -170,7 +198,13 @@ export const transitionComment = (
         `${approved} and ${verb} pull request #${pullRequest.number}${url}.`;
       return {
         status: "pr_open",
-        body: firstPublishable([published(` ${pullRequest.url}`)], published("")),
+        body: firstPublishable(
+          [
+            ...withLeftForOwner(published(` ${pullRequest.url}`), after),
+            ...withLeftForOwner(published(""), after),
+          ],
+          published(""),
+        ),
       };
     }
     case "cancelled": {

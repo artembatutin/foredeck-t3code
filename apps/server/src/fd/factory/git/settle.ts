@@ -204,6 +204,12 @@ export const FactoryPublicationProblem = Schema.Union([
     rule: Schema.Literals(["unreadable", "changed", "unpinnable"]),
   }),
   Schema.Struct({ target: Schema.Literals(["title", "body"]), rule: Schema.Literals(TEXT_RULES) }),
+  // A criterion review left to the pull request that the body Factory wrote does not hold.
+  Schema.Struct({
+    target: Schema.Literal("body"),
+    rule: Schema.Literal("criterion_missing"),
+    criterion: Schema.Number,
+  }),
   Schema.Struct({
     target: Schema.Literals(["saved_title", "saved_body"]),
     rule: Schema.Literals([...TEXT_RULES, "differs"]),
