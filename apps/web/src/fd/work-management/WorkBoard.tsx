@@ -52,7 +52,7 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowRightLeftIcon } from "lucide-react";
+import { ArrowRightLeftIcon, PlusIcon } from "lucide-react";
 import { FdDisclosureChevron } from "../list-rows";
 import {
   type ComponentProps,
@@ -265,6 +265,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   canEdit = false,
   onEdit,
   suggestionsOf,
+  onNewItem,
 }: {
   environmentId: EnvironmentId;
   /** Every status's column, those not `shown` included, which only Move to offers. */
@@ -319,6 +320,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   onEdit?: WorkQuickUpdate | undefined;
   /** People to offer as assignees, by source. */
   suggestionsOf?: ((sourceId: WorkSourceId) => ReadonlyArray<WorkPerson>) | undefined;
+  /** Opens New item, offered beside Nothing open; absent where this connection cannot create. */
+  onNewItem?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -382,6 +385,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   );
 
   const layout = workBoardLayout(columns, entries, (entry) => entry.item, pending);
+  const openLayout = layout.filter(({ column }) => !column.closed);
+  // Said only of the whole project: under a search or filter, it would mean no open match.
+  const nothingOpen =
+    matchKey === undefined &&
+    !counts.openMore &&
+    openLayout.length > 0 &&
+    openLayout.every(({ entries: shown }) => shown.length === 0);
   const keyOf = (entry: Entry) => workItemRefString(entry.item.ref);
   const placed = new Map(
     layout.flatMap(({ column, entries: shown }) => shown.map((entry) => [keyOf(entry), column])),
@@ -982,128 +992,148 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         },
       }}
     >
-      <div
-        ref={boardRef}
-        className={cn(
-          // Columns stretch to the board's height, so a drop anywhere under a column lands in it.
-          "-mx-1 flex min-h-64 flex-1 overflow-x-auto px-1 pb-2 outline-none",
-          compact ? "gap-2" : "gap-3",
-          // Rests on a column's start, never mid-column; off while a drag scrolls it bit by bit.
-          dragging === null && "snap-x snap-mandatory",
-        )}
-        role="list"
-        aria-label={gt`Work board`}
-        data-work-items
-        tabIndex={-1}
-        onKeyDown={onBoardKeyDown}
-      >
-        {withLoadMore(
-          layout
-            .map(({ column, entries: shown }) => {
-              const matched = matchKey !== undefined && column.closed && shown.length > 0;
-              const folded =
-                column.closed &&
-                (matched ? shutColumns.has(column.key) : !openColumns.has(column.key));
-              return { column, shown, matched, folded };
-            })
-            // Folded columns follow the open ones, which share the board's width between them.
-            .toSorted((left, right) => Number(left.folded) - Number(right.folded)),
-          loadMore,
-        ).map(({ column, shown, matched, folded, foot }) => {
-          const accepts =
-            draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
-          const count = column.other
-            ? `${shown.length}${counts.openMore ? "+" : ""}`
-            : column.closed
-              ? counts.closedLoaded
-                ? `${shown.length}${counts.closedMore ? "+" : ""}`
-                : null
-              : `${shown.length}${counts.openMore ? "+" : ""}`;
-          return (
-            <WorkBoardColumnView
-              key={column.key}
-              column={column}
-              name={columnName(column)}
-              mark={workStatusMark(workColumnStatus(column), columns)}
-              count={count}
-              folded={folded}
-              empty={shown.length === 0 && !widened.has(column.key)}
-              foot={foot}
-              compact={compact}
-              holding={draggedSource !== null}
-              accepts={accepts}
-              onToggle={() => {
-                if (!matched) return onToggleColumn(column);
-                const next = new Set(shutColumns);
-                if (!next.delete(column.key)) {
-                  next.add(column.key);
-                  // Folded here, it stays folded once the search clears.
-                  if (openColumns.has(column.key)) onToggleColumn(column);
-                }
-                setShut({ matchKey, columns: next });
-              }}
-            >
-              {folded
-                ? null
-                : shown.map((entry) => {
-                    const own = statusColumnOf(entry, column);
-                    return (
-                      <WorkBoardCard
-                        key={keyOf(entry)}
-                        environmentId={environmentId}
-                        id={keyOf(entry)}
-                        item={entry.item}
-                        status={
-                          own.key !== column.key || column.other
-                            ? {
-                                name:
-                                  own.key !== column.key
-                                    ? columnName(own)
-                                    : (entry.item.nativeStatus?.name ??
-                                      messages(STATUS_LABELS[entry.item.status])),
-                                mark: workStatusMark(workItemStatus(entry.item), columns),
-                              }
-                            : undefined
-                        }
-                        source={entry.source}
-                        movable={canMove && entry.item.invalid === null}
-                        canEdit={canEdit}
-                        onEdit={onEdit}
-                        suggestionsOf={suggestionsOf}
-                        // Opening an item compacts the columns, moving the card it was opened from.
-                        holdOpen={() => !compact || openHidesBoard?.() === true}
-                        dragging={dragging === keyOf(entry)}
-                        selected={isSelected(entry.item)}
-                        meta={metaOf?.(entry) ?? NO_META}
-                        signal={renderSignal(entry)}
-                        priorityScheme={prioritySchemeOf?.(entry.item) ?? null}
-                        move={workMoveTargets(
-                          columns,
-                          entry.item.ref.sourceId,
-                          own,
-                          knownTransitions(entry),
-                          columnName,
-                        )}
-                        reading={reading.has(keyOf(entry))}
-                        onMenuOpen={() => {
-                          if (
-                            reachableFrom(entry, own) === null &&
-                            entry.source.capabilities.transitions
-                          ) {
-                            void loadTransitions(entry);
+      <div className="flex min-h-64 min-w-0 flex-1">
+        <div
+          ref={boardRef}
+          className={cn(
+            // Columns stretch to the board's height, so a drop anywhere under a column lands in it.
+            "-mx-1 flex min-h-64 min-w-0 overflow-x-auto px-1 pb-2 outline-none",
+            // With nothing open the columns keep to their headers, leaving the rest to Nothing open.
+            nothingOpen ? "max-w-full" : "flex-1",
+            compact ? "gap-2" : "gap-3",
+            // Rests on a column's start, never mid-column; off while a drag scrolls it bit by bit.
+            dragging === null && "snap-x snap-mandatory",
+          )}
+          role="list"
+          aria-label={gt`Work board`}
+          data-work-items
+          tabIndex={-1}
+          onKeyDown={onBoardKeyDown}
+        >
+          {withLoadMore(
+            layout
+              .map(({ column, entries: shown }) => {
+                const matched = matchKey !== undefined && column.closed && shown.length > 0;
+                const folded =
+                  column.closed &&
+                  (matched ? shutColumns.has(column.key) : !openColumns.has(column.key));
+                return { column, shown, matched, folded };
+              })
+              // Folded columns follow the open ones, which share the board's width between them.
+              .toSorted((left, right) => Number(left.folded) - Number(right.folded)),
+            loadMore,
+          ).map(({ column, shown, matched, folded, foot }) => {
+            const accepts =
+              draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
+            const count = column.other
+              ? `${shown.length}${counts.openMore ? "+" : ""}`
+              : column.closed
+                ? counts.closedLoaded
+                  ? `${shown.length}${counts.closedMore ? "+" : ""}`
+                  : null
+                : `${shown.length}${counts.openMore ? "+" : ""}`;
+            return (
+              <WorkBoardColumnView
+                key={column.key}
+                column={column}
+                name={columnName(column)}
+                mark={workStatusMark(workColumnStatus(column), columns)}
+                count={count}
+                folded={folded}
+                empty={shown.length === 0 && !widened.has(column.key)}
+                foot={foot}
+                compact={compact}
+                holding={draggedSource !== null}
+                accepts={accepts}
+                onToggle={() => {
+                  if (!matched) return onToggleColumn(column);
+                  const next = new Set(shutColumns);
+                  if (!next.delete(column.key)) {
+                    next.add(column.key);
+                    // Folded here, it stays folded once the search clears.
+                    if (openColumns.has(column.key)) onToggleColumn(column);
+                  }
+                  setShut({ matchKey, columns: next });
+                }}
+              >
+                {folded
+                  ? null
+                  : shown.map((entry) => {
+                      const own = statusColumnOf(entry, column);
+                      return (
+                        <WorkBoardCard
+                          key={keyOf(entry)}
+                          environmentId={environmentId}
+                          id={keyOf(entry)}
+                          item={entry.item}
+                          status={
+                            own.key !== column.key || column.other
+                              ? {
+                                  name:
+                                    own.key !== column.key
+                                      ? columnName(own)
+                                      : (entry.item.nativeStatus?.name ??
+                                        messages(STATUS_LABELS[entry.item.status])),
+                                  mark: workStatusMark(workItemStatus(entry.item), columns),
+                                }
+                              : undefined
                           }
-                        }}
-                        onMove={(targetKey) => {
-                          const target = columnByKey.get(targetKey);
-                          if (target !== undefined) void move(entry, target, true);
-                        }}
-                        onSelect={() => onSelect(entry.item)}
-                      />
-                    );
-                  })}
-            </WorkBoardColumnView>
-          );
-        })}
+                          source={entry.source}
+                          movable={canMove && entry.item.invalid === null}
+                          canEdit={canEdit}
+                          onEdit={onEdit}
+                          suggestionsOf={suggestionsOf}
+                          // Opening an item compacts the columns, moving the card it was opened from.
+                          holdOpen={() => !compact || openHidesBoard?.() === true}
+                          dragging={dragging === keyOf(entry)}
+                          selected={isSelected(entry.item)}
+                          meta={metaOf?.(entry) ?? NO_META}
+                          signal={renderSignal(entry)}
+                          priorityScheme={prioritySchemeOf?.(entry.item) ?? null}
+                          move={workMoveTargets(
+                            columns,
+                            entry.item.ref.sourceId,
+                            own,
+                            knownTransitions(entry),
+                            columnName,
+                          )}
+                          reading={reading.has(keyOf(entry))}
+                          onMenuOpen={() => {
+                            if (
+                              reachableFrom(entry, own) === null &&
+                              entry.source.capabilities.transitions
+                            ) {
+                              void loadTransitions(entry);
+                            }
+                          }}
+                          onMove={(targetKey) => {
+                            const target = columnByKey.get(targetKey);
+                            if (target !== undefined) void move(entry, target, true);
+                          }}
+                          onSelect={() => onSelect(entry.item)}
+                        />
+                      );
+                    })}
+              </WorkBoardColumnView>
+            );
+          })}
+        </div>
+        {nothingOpen ? (
+          <div
+            className="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-2 text-muted-foreground text-sm"
+            data-nothing-open
+          >
+            <p>
+              <T>Nothing open</T>
+            </p>
+            {onNewItem === undefined ? null : (
+              <Button size="sm" variant="outline" onClick={onNewItem}>
+                <PlusIcon />
+                <T>New item</T>
+              </Button>
+            )}
+          </div>
+        ) : null}
       </div>
       <DragOverlay dropAnimation={null}>
         {draggedEntry === undefined ? null : (

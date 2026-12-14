@@ -2533,11 +2533,43 @@ describe("the board layout", () => {
     ).toEqual(["todo", "in_progress", "done", "cancelled"]);
   });
 
-  it("reads done items only once a done column is opened, with the list's filters", async () => {
+  it("reads a first page of done items for the folded columns' counts, and offers no Load more there", async () => {
     world.items = [item("fd-aaaaaa", { labels: ["ui"] }), item("fd-done", { status: "done" })];
     const view = await open({ project: "env-a:project-a", layout: "board" });
-    expect(lastClosedRead()).toBeUndefined();
+    expect(lastClosedRead()).toMatchObject({ statuses: ["done", "cancelled"], pageCount: 1 });
     expect(lastListRead()).toMatchObject({ statuses: ["todo", "in_progress", "unknown"] });
+    expect(board(view)!.props.openColumns).toEqual(new Set());
+    expect(board(view)!.props.counts).toMatchObject({ closedLoaded: true });
+    expect(board(view)!.props.loadMore.closed).toBeUndefined();
+  });
+
+  it("hands the board New item for its Nothing open line, only where it can create", async () => {
+    world.items = [item("fd-done", { status: "done" })];
+    const readOnly = await open({ project: "env-a:project-a", layout: "board" });
+    expect(board(readOnly)!.props.onNewItem).toBeUndefined();
+
+    world.writable = true;
+    world.sources.mockImplementation(() => ({
+      sources: [
+        {
+          sourceId,
+          kind: "markdown",
+          config: { kind: "markdown" },
+          label: "Tasks",
+          health: { status: "ok" },
+          capabilities: { create: true, people: false, statuses: [] },
+        },
+      ],
+    }));
+    const view = await open({ project: "env-a:project-a", layout: "board" });
+    await act(async () => board(view)!.props.onNewItem());
+    const dialog = view.root.findAllByType("aside").find((node) => node.props["data-create"]);
+    expect(dialog?.props.source).toMatchObject({ sourceId });
+  });
+
+  it("reads done items with the list's filters once a done column is opened", async () => {
+    world.items = [item("fd-aaaaaa", { labels: ["ui"] }), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
     const done = (
       board(view)!.props.columns as ReadonlyArray<{ key: string; status: string }>
     ).find((column) => column.status === "done")!;

@@ -1586,6 +1586,73 @@ describe("an empty column", () => {
   });
 });
 
+describe("a board with no open cards", () => {
+  const closedCard = (key: string, status: "done" | "cancelled" = "done"): WorkBoardEntry => ({
+    source: source(tasks, "markdown"),
+    item: item(tasks, key, { status, nativeStatus: { id: status, name: "Done" } }),
+  });
+  const doneKey = columns.find((column) => column.status === "done")!.key;
+  const folded = (entries: ReadonlyArray<WorkBoardEntry>, patch: Record<string, unknown> = {}) =>
+    cloneElement(board(true, entries), { openColumns: new Set(), ...patch });
+  const show = async (element: ReactElement) => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(element, { createNodeMock: nodeMock });
+    });
+    views.push(view);
+    return view;
+  };
+  const column = (view: ReactTestRenderer, key: string) =>
+    view.root.find((node) => node.type === "section" && node.props["data-board-column"] === key);
+  const nothingOpen = (view: ReactTestRenderer) =>
+    view.root.findAll((node) => node.type === "div" && node.props["data-nothing-open"] === true);
+
+  it("counts a folded Done column's items beside its name, with + while more remain", async () => {
+    const view = await show(folded([closedCard("fd-a"), closedCard("fd-b")]));
+    const done = column(view, doneKey);
+    expect(done.findByType("button").props["aria-expanded"]).toBe(false);
+    expect(textOf(done)).toBe("Done2");
+
+    await act(async () =>
+      view.update(
+        folded([closedCard("fd-a"), closedCard("fd-b")], {
+          counts: { openMore: false, closedLoaded: true, closedMore: true },
+        }),
+      ),
+    );
+    expect(textOf(column(view, doneKey))).toBe("Done2+");
+  });
+
+  it("says Nothing open once, with New item, and keeps its open columns to drop on", async () => {
+    const onNewItem = vi.fn();
+    const view = await show(folded([closedCard("fd-a")], { onNewItem }));
+    const [line] = nothingOpen(view);
+    expect(nothingOpen(view)).toHaveLength(1);
+    expect(textOf(line!)).toContain("Nothing open");
+    await act(async () => line!.findByType("button").props.onClick());
+    expect(onNewItem).toHaveBeenCalledOnce();
+    const open = columns.filter((shown) => !shown.closed);
+    for (const shown of open) expect(column(view, shown.key).props["data-narrow"]).toBe(true);
+  });
+
+  it("offers no New item where this connection cannot create", async () => {
+    const view = await show(folded([closedCard("fd-a")]));
+    expect(nothingOpen(view)[0]!.findAllByType("button")).toEqual([]);
+  });
+
+  it("says nothing while a card is open, a search is on, or more open items are unread", async () => {
+    expect(nothingOpen(await show(folded([closedCard("fd-a"), taskCard])))).toEqual([]);
+    expect(nothingOpen(await show(folded([closedCard("fd-a")], { matchKey: "q" })))).toEqual([]);
+    expect(
+      nothingOpen(
+        await show(
+          folded([], { counts: { openMore: true, closedLoaded: true, closedMore: false } }),
+        ),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("Load more on the board", () => {
   const doneCard: WorkBoardEntry = {
     source: source(tasks, "markdown"),
