@@ -36,10 +36,10 @@ import {
   workShownLabels,
   workStartEntry,
   type WorkItemHold,
-  type WorkDeliveryEnd,
   type WorkLinkedThreadRow,
   type WorkThreadDeliveryOf,
   workLinkedThreadGroups,
+  workSettledThreadsLine,
   workItemKeyLabel,
   type WorkBoardColumn,
   workBoardColumnOf,
@@ -64,6 +64,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  EllipsisIcon,
   LinkIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
@@ -79,7 +80,7 @@ import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { Menu, MenuPopup, MenuTrigger } from "../../components/ui/menu";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -821,66 +822,103 @@ function LoadedWorkItem({
 
   const linkedThreads = (deliveryOf: WorkThreadDeliveryOf | null) => {
     const groups = workLinkedThreadGroups(item.links, deliveryOf);
+    const settled = groups.settled;
+    const finished = item.status === "done" || item.status === "cancelled";
+    const startLabel = gt({
+      context: "button that opens the dialog to start work on an item",
+    })`Start`;
+    // A finished item's thread actions are rarely needed, so they wait in one menu.
+    const actions = held ? undefined : finished ? (
+      <Menu>
+        <MenuTrigger
+          render={<Button size="icon-xs" variant="ghost" aria-label={gt`Thread actions`} />}
+        >
+          <EllipsisIcon />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          {continueThreadId !== null ? (
+            <MenuItem onClick={() => openThread(continueThreadId)}>
+              <MessageSquareIcon />
+              <T context="continue the open thread">Continue</T>
+            </MenuItem>
+          ) : null}
+          <MenuItem disabled={!entry.start} onClick={openStart}>
+            <PlayIcon />
+            {startLabel}
+          </MenuItem>
+          <MenuItem onClick={() => void addToPrompt()}>
+            <MessageSquarePlusIcon />
+            <T>Add to prompt</T>
+          </MenuItem>
+          <MenuItem disabled={!canLink} onClick={() => setLinkOpen(true)}>
+            <LinkIcon />
+            <T>Link to a thread</T>
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+    ) : (
+      <>
+        {continueThreadId !== null ? (
+          <Button
+            size="xs"
+            variant={entry.primary === "continue" ? "default" : "outline"}
+            onClick={() => openThread(continueThreadId)}
+          >
+            <MessageSquareIcon />
+            <T context="continue the open thread">Continue</T>
+          </Button>
+        ) : null}
+        <Button
+          size="xs"
+          variant={entry.primary === "start" ? "default" : "outline"}
+          disabled={!entry.start}
+          onClick={openStart}
+        >
+          <PlayIcon />
+          {startLabel}
+        </Button>
+        <Button size="xs" variant="outline" onClick={() => void addToPrompt()}>
+          <MessageSquarePlusIcon />
+          <T>Add to prompt</T>
+        </Button>
+        <Button size="xs" variant="outline" disabled={!canLink} onClick={() => setLinkOpen(true)}>
+          <LinkIcon />
+          <T>Link to a thread</T>
+        </Button>
+      </>
+    );
+    const settledFold =
+      settled === null ? null : (
+        <FdFold
+          className="min-w-0 flex-1"
+          summary={<span className="truncate">{workSettledThreadsLine(settled, messages)}</span>}
+        >
+          <div className="space-y-2 pt-2">{settled.rows.map(renderLinkRow)}</div>
+        </FdFold>
+      );
+    // Factory's section, just above, says how the delivery ended; its threads tuck under it.
+    if (
+      finished &&
+      settled !== null &&
+      settled.ended !== null &&
+      groups.shown.length === 0 &&
+      groups.earlier.length === 0
+    ) {
+      return (
+        <section aria-label={gt`Threads`} className="-mt-2 flex items-start gap-2">
+          {settledFold}
+          {actions}
+        </section>
+      );
+    }
     return (
-      <WorkPanelSection
-        title={gt`Threads`}
-        label={gt`Threads`}
-        actions={
-          held ? undefined : (
-            <>
-              {continueThreadId !== null ? (
-                <Button
-                  size="xs"
-                  variant={entry.primary === "continue" ? "default" : "outline"}
-                  onClick={() => openThread(continueThreadId)}
-                >
-                  <MessageSquareIcon />
-                  <T context="continue the open thread">Continue</T>
-                </Button>
-              ) : null}
-              <Button
-                size="xs"
-                variant={entry.primary === "start" ? "default" : "outline"}
-                disabled={!entry.start}
-                onClick={openStart}
-              >
-                <PlayIcon />
-                {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
-              </Button>
-              <Button size="xs" variant="outline" onClick={() => void addToPrompt()}>
-                <MessageSquarePlusIcon />
-                <T>Add to prompt</T>
-              </Button>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={!canLink}
-                onClick={() => setLinkOpen(true)}
-              >
-                <LinkIcon />
-                <T>Link to a thread</T>
-              </Button>
-            </>
-          )
-        }
-      >
+      <WorkPanelSection title={gt`Threads`} label={gt`Threads`} actions={actions}>
         {item.links.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             <T>None yet.</T>
           </p>
         ) : null}
-        {groups.settled === null ? null : (
-          <FdFold
-            summary={
-              <SettledSummary
-                roles={groups.settled.roles.join(", ")}
-                ended={groups.settled.ended}
-              />
-            }
-          >
-            <div className="space-y-2 pt-2">{groups.settled.rows.map(renderLinkRow)}</div>
-          </FdFold>
-        )}
+        {settledFold}
         {groups.shown.map(renderLinkRow)}
         {groups.earlier.length > 0 ? (
           <FdFold summary={gt`Earlier deliveries (${{ count: groups.earlier.length }})`}>
@@ -1399,38 +1437,6 @@ function LoadedWorkItem({
  * The draft stays editable throughout. Reapplying is offered once the item shown is newer than the
  * draft's base, so the owner overwrites exactly the version on screen.
  */
-/** The line of the latest delivery's threads once all settled: their roles and how it ended. */
-function SettledSummary({
-  roles,
-  ended,
-}: {
-  readonly roles: string;
-  readonly ended: WorkDeliveryEnd | null;
-}) {
-  if (ended === null) {
-    return (
-      <T context="the settled threads of an item's latest delivery">
-        Settled · <Var>{roles}</Var>
-      </T>
-    );
-  }
-  const ago = <FdRelativeTime at={ended.at} />;
-  // One inline box: as loose flex items in the fold's summary, "delivered " would lose its space.
-  return (
-    <span className="min-w-0 truncate">
-      {ended.outcome === "delivered" ? (
-        <T context="the settled threads of a delivered item">
-          Settled · <Var>{roles}</Var> · delivered <Var>{ago}</Var>
-        </T>
-      ) : (
-        <T context="the settled threads of a cancelled delivery">
-          Settled · <Var>{roles}</Var> · cancelled <Var>{ago}</Var>
-        </T>
-      )}
-    </span>
-  );
-}
-
 export function DraftConflict({
   draft,
   item,

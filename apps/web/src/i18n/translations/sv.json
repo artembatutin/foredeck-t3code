@@ -5889,6 +5889,19 @@
     ]
   ],
   "782acf290b10128b": "Lägg till befintliga Git-utcheckningar i den här miljön. Nya konversationer använder den här listan; befintliga konversationer behåller sina sparade repon. Om du tar bort en post behålls dess filer. Flera repon delar sina utcheckningar och inaktiverar worktrees och ångra för hela omgångar.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Behöver indata",
   "8e4718c779c60cce": "Klara",
   "512c0fd8ae5f4b68": "Arkiverade",
@@ -23576,6 +23589,7 @@
   "dd3028169e8c189e": ["Ångrat. Resultatet för ", ["key"], " är tillbaka"],
   "8341428fe131d0d8": "Tråd",
   "08ba96589368cf87": "Starta",
+  "48d13bc9ce37be5e": "Thread actions",
   "50d3203aa7b9d6fb": ["Tidigare leveranser (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detaljer för ", ["key"]],
   "6cf2f95db0ac7fd8": "Uppdatera objekt",
@@ -23655,39 +23669,6 @@
       "i": 1,
       "v": "v"
     }
-  ],
-  "6a5355dc3297e375": [
-    "Klara · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "da0f567624d30347": [
-    "Klara · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · levererad för ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " sedan"
-  ],
-  "d092a69aeec625fc": [
-    "Klara · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · avbruten för ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " sedan"
   ],
   "b48ee48d5e483150": [
     {
@@ -24063,6 +24044,7 @@
   "d5ab66d923736091": "Öppna Arbete",
   "14d64803e12bc236": "Nytt arbetsobjekt",
   "743335f793bb919c": "Länka arbetsobjekt till tråd",
+  "dfe699a6e33935d5": "Looking in Work…",
   "453c33aa14b961d2": "Den här anslutningen kan inte läsa Arbete",
   "538646ce2615ad59": "Den parkopplades innan Arbete fanns. Parkoppla enheten igen från en session som har åtkomst till Arbete för att ge den åtkomst.",
   "6900d688a8e65c9d": [

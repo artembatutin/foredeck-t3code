@@ -1,7 +1,11 @@
 import { ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { type WorkThreadDelivery, workLinkedThreadGroups } from "./linkedThreadGroups.ts";
+import {
+  type WorkThreadDelivery,
+  workLinkedThreadGroups,
+  workSettledThreadsLine,
+} from "./linkedThreadGroups.ts";
 
 const link = (id: string) => ({ threadId: ThreadId.make(id) });
 const links = [link("old-a"), link("chat"), link("old-b"), link("new-author"), link("older")];
@@ -73,5 +77,26 @@ describe("workLinkedThreadGroups", () => {
     }));
     expect(groups.settled).toBeNull();
     expect(groups.shown.map((row) => row.link)).toEqual(partly);
+  });
+});
+
+describe("workSettledThreadsLine", () => {
+  const rows = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ link: link(`t${index}`), role: "Author" }));
+  const ended = { outcome: "delivered", at: "2026-12-06T10:00:00.000Z" } as const;
+
+  it("counts an ended delivery's threads and names their roles, leaving how it ended to Factory", () => {
+    expect(workSettledThreadsLine({ rows: rows(2), roles: ["Reviewer", "Author"], ended })).toBe(
+      "2 threads · Reviewer, Author",
+    );
+    expect(workSettledThreadsLine({ rows: rows(1), roles: ["Author"], ended })).toBe(
+      "1 thread · Author",
+    );
+  });
+
+  it("says the threads settled while the delivery has not ended", () => {
+    expect(workSettledThreadsLine({ rows: rows(2), roles: ["Author"], ended: null })).toBe(
+      "Settled · Author",
+    );
   });
 });

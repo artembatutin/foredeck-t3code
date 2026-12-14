@@ -1,5 +1,6 @@
 export {
   workLinkedThreadGroups,
+  workSettledThreadsLine,
   type WorkDeliveryEnd,
   type WorkLinkedThreadRow,
   type WorkSettledThreads,

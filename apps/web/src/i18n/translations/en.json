@@ -5782,6 +5782,19 @@
     ]
   ],
   "782acf290b10128b": "Add existing Git checkouts on this environment. New conversations use this list; existing conversations keep their saved repositories. Removing an entry keeps its files. Multiple repositories share their checkouts and disable worktrees and whole-turn undo.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Needs input",
   "8e4718c779c60cce": "Settled",
   "512c0fd8ae5f4b68": "Archived",
@@ -23375,6 +23388,7 @@
   "dd3028169e8c189e": ["Undone. The result of ", ["key"], " is back"],
   "8341428fe131d0d8": "Thread",
   "08ba96589368cf87": "Start",
+  "48d13bc9ce37be5e": "Thread actions",
   "50d3203aa7b9d6fb": ["Earlier deliveries (", ["count"], ")"],
   "34bcf7f14b4ea5a8": [["key"], " details"],
   "6cf2f95db0ac7fd8": "Refresh item",
@@ -23453,37 +23467,6 @@
     "Blocking: ",
     {
       "i": 1,
-      "v": "v"
-    }
-  ],
-  "6a5355dc3297e375": [
-    "Settled · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "da0f567624d30347": [
-    "Settled · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · delivered ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "d092a69aeec625fc": [
-    "Settled · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · cancelled ",
-    {
-      "i": 2,
       "v": "v"
     }
   ],
@@ -23861,6 +23844,7 @@
   "d5ab66d923736091": "Open Work",
   "14d64803e12bc236": "New work item",
   "743335f793bb919c": "Link work item to thread",
+  "dfe699a6e33935d5": "Looking in Work…",
   "453c33aa14b961d2": "This connection cannot read Work",
   "538646ce2615ad59": "It was paired before Work existed. Pair this device again from a session that has Work access to grant it.",
   "6900d688a8e65c9d": [

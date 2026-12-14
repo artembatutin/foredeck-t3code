@@ -5889,6 +5889,19 @@
     ]
   ],
   "782acf290b10128b": "Lägg till befintliga Git-utcheckningar i den här miljön. Nya konversationer använder den här listan; befintliga konversationer behåller sina sparade repon. Om du tar bort en post behålls dess filer. Flera repon delar sina utcheckningar och inaktiverar worktrees och ångra för hela omgångar.",
+  "8286402b302d6c64": ["Klara · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Behöver indata",
   "8e4718c779c60cce": "Klara",
   "512c0fd8ae5f4b68": "Arkiverade",
@@ -8044,9 +8057,6 @@
   "fb76e91f79908d64": [["author"], " skrev:"],
   "99336c2af1808c7a": "redigerad",
   "07fb08ec6b154632": ["Åtgärder för kommentaren från ", ["author"]],
-  "8286402b302d6c64": ["Klara · ", ["roles"]],
-  "482d9ae219a426c5": ["Klara · ", ["roles"], " · levererad för ", ["time"], " sedan"],
-  "149ea2f85b10bd37": ["Klara · ", ["roles"], " · avbruten för ", ["time"], " sedan"],
   "8f6dba89bf72fc44": "Tråd",
   "9681a5809aa2fd0c": "Skicka uppdatering till tråden",
   "943a74ae98731f35": ["Flytta tillbaka ", ["key"], " till Att göra"],
