@@ -263,26 +263,34 @@ export function createWorkEnvironmentAtoms<R, E>(
   });
   const openItemsFamily = Atom.family((key: string) => {
     const input = JSON.parse(key) as WorkProjectOpenItemsInput;
-    return Atom.readable((get): WorkProjectOpenItems => {
-      const items: Array<WorkOpenItem> = [];
-      let more = false;
-      let waiting = false;
-      for (const sourceId of input.sourceIds) {
-        const read = get(open({ environmentId: input.environmentId, input: { sourceId } }));
-        const value = Option.getOrUndefined(AsyncResult.value(read));
-        if (value === undefined) {
-          if (read._tag !== "Failure") waiting = true;
-          continue;
+    const reads = input.sourceIds.map((sourceId) =>
+      open({ environmentId: input.environmentId, input: { sourceId } }),
+    );
+    return Atom.readable(
+      (get): WorkProjectOpenItems => {
+        const items: Array<WorkOpenItem> = [];
+        let more = false;
+        let waiting = false;
+        for (const atom of reads) {
+          const read = get(atom);
+          const value = Option.getOrUndefined(AsyncResult.value(read));
+          if (value === undefined) {
+            if (read._tag !== "Failure") waiting = true;
+            continue;
+          }
+          items.push(...value.items);
+          more = more || value.more;
         }
-        items.push(...value.items);
-        more = more || value.more;
-      }
-      return { items, more, waiting };
-    }).pipe(Atom.withLabel("work:project-open-items"));
+        return { items, more, waiting };
+      },
+      (refresh) => {
+        for (const atom of reads) refresh(atom);
+      },
+    ).pipe(Atom.withLabel("work:project-open-items"));
   });
   /**
    * A project's open items for its counts on the projects page. Ask only where the server lists
-   * `items.open`; it reads each source at most once until the source changes.
+   * `items.open`. Refreshing it re-reads each source, as refreshing a list re-reads its pages.
    */
   const projectOpenItems = (input: WorkProjectOpenItemsInput) =>
     openItemsFamily(

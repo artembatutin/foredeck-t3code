@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   linksByItem,
   type WorkProjectOpenItems,
@@ -28,6 +28,7 @@ import { type ReactNode, useLayoutEffect, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
+import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { FdPageHeader } from "../page-header";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
@@ -199,14 +200,16 @@ function WorkProjectRow({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the page orders and folds rows by what each row's own queries read
   useLayoutEffect(() => report(key, { sources: sourceCount }), [report, key, sourceCount]);
   const counted = workOpenItemsSupported(support) && sources.length > 0;
-  const open = useAtomValue(
-    counted
-      ? workEnvironment.projectOpenItems({
-          environmentId,
-          sourceIds: sources.map((source) => source.sourceId),
-        })
-      : NO_OPEN_ITEMS,
-  );
+  const openAtom = counted
+    ? workEnvironment.projectOpenItems({
+        environmentId,
+        sourceIds: sources.map((source) => source.sourceId),
+      })
+    : NO_OPEN_ITEMS;
+  const open = useAtomValue(openAtom);
+  // Focus and the live interval re-read the counts as they re-read the project's own list.
+  const refreshOpen = useAtomRefresh(openAtom);
+  useLiveRefresh(counted ? refreshOpen : null, { key: `work-projects:${key}` });
   const linksQuery = useEnvironmentQuery(
     counted ? workEnvironment.links({ environmentId, input: { projectId } }) : null,
   );
@@ -385,6 +388,15 @@ function WorkProjectCountsView({
   const messages = useMessages();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the page orders its rows by this count, which only the row's group hints can read
   useLayoutEffect(() => onNeedsYou(counts.needsYou), [onNeedsYou, counts.needsYou]);
+  if (!more && COUNT_COLUMNS.every((column) => counts[column.key] === 0)) {
+    return (
+      <span className="flex items-center text-muted-foreground text-xs" data-work-counts>
+        <span className="w-60 shrink-0 text-right">
+          <T context="a project's open item counts, when it has no open items">Nothing open</T>
+        </span>
+      </span>
+    );
+  }
   return (
     <span className="flex items-center text-muted-foreground text-xs" data-work-counts>
       {COUNT_COLUMNS.map((column) => {
@@ -401,7 +413,7 @@ function WorkProjectCountsView({
           >
             <span className="sr-only">{`${messages(column.label)} ${value}${more ? "+" : ""}`}</span>
             <span aria-hidden data-work-count-value="">
-              {value === 0 && !more ? "–" : value}
+              {value === 0 && !more ? null : value}
               {more ? "+" : null}
             </span>
           </span>
