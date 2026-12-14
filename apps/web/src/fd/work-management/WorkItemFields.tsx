@@ -516,7 +516,14 @@ export function WorkRelationshipEditor({
         ) : (
           <span className="min-w-0 break-words font-mono text-xs">{current}</span>
         )}
-        <span className="pointer-fine:opacity-0 pointer-fine:group-focus-within/relation:opacity-100 pointer-fine:group-hover/relation:opacity-100">
+        {/* A row with a value shows Edit on hover; an empty one, opened by Add, keeps it shown. */}
+        <span
+          className={
+            display !== undefined || current.length > 0
+              ? "pointer-fine:opacity-0 pointer-fine:group-focus-within/relation:opacity-100 pointer-fine:group-hover/relation:opacity-100"
+              : undefined
+          }
+        >
           <Button
             ref={attachOpener}
             size="xs"
