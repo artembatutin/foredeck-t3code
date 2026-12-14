@@ -3,12 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { LayersIcon } from "lucide-react";
 
+import { ProjectSettingsBand } from "../../fd/project-settings-band";
 import { Button } from "../ui/button";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
-import { SettingsPageContainer, SettingsRow } from "./settingsLayout";
+import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { ALL_ENVIRONMENTS_VALUE, selectEnvironmentAxis } from "./settingsScopeAxis";
 
 export function ProjectsSettings() {
@@ -38,31 +39,32 @@ export function ProjectsSettings() {
     scope.kind === "checkout" ||
     (scope.kind === "unavailable" &&
       (scope.reason === "project-missing" || scope.reason === "checkout-missing"));
+  const importProjects = environment ? (
+    <SettingsSection title={gt`Import`}>
+      <SettingsRow
+        title={gt`Import projects and their threads`}
+        description={environment.label}
+        control={
+          <Button
+            size="sm"
+            variant="outline"
+            render={<Link to="/welcome" hash={`projects:${environment.environmentId}`} />}
+          >
+            <T context="verb, opens a page">Open</T>
+          </Button>
+        }
+      />
+    </SettingsSection>
+  ) : null;
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {environment ? (
-        <div className="shrink-0 border-b border-border/60 px-6 py-3">
-          <SettingsRow
-            title={gt`Import projects and their threads`}
-            description={environment.label}
-            control={
-              <Button
-                size="sm"
-                variant="outline"
-                render={<Link to="/welcome" hash={`projects:${environment.environmentId}`} />}
-              >
-                <T context="verb, opens a page">Open</T>
-              </Button>
-            }
-          />
-        </div>
-      ) : null}
+    <ProjectSettingsBand>
       {value.project && projectScope ? (
         <ProjectSettingsPanel
           projectKey={value.project}
           environmentId={value.machine ? EnvironmentId.make(value.machine) : null}
           checkoutKey={value.checkout ?? null}
           unavailable={unavailable}
+          footer={importProjects}
         />
       ) : unavailable ? (
         unavailable
@@ -72,8 +74,9 @@ export function ProjectsSettings() {
           <SettingsScopeNotice inline target="project">
             {gt`Choose a project to manage its name, icon, checkouts and actions.`}
           </SettingsScopeNotice>
+          {importProjects}
         </SettingsPageContainer>
       )}
-    </div>
+    </ProjectSettingsBand>
   );
 }
