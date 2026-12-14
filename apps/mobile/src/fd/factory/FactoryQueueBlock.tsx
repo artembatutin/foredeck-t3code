@@ -5,6 +5,7 @@ import {
   factoryDeliveryInProgress,
   factoryDeliveriesInProgress,
   factoryOwnersMoveInProgress,
+  factoryNeedsOwner,
   factoryQueuedItemLine,
   factoryQueuedItemStatusText,
   factoryQueueState,
@@ -110,7 +111,9 @@ export function FactoryQueueBlock({
             factoryOwnersMoveInProgress(deliveries),
           )
         : messages(FACTORY_QUEUE_TEXT.queueNote);
-  const line = queued ? factoryQueuedItemLine({ openThread, waiting }, messages) : (waiting ?? "");
+  const line = queued
+    ? factoryQueuedItemLine({ needsOwner: factoryNeedsOwner(item), openThread, waiting }, messages)
+    : (waiting ?? "");
 
   const block =
     state === "off" ? (

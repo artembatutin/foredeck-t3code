@@ -1,5 +1,9 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  FACTORY_NEEDS_OWNER_LABEL,
+  FactoryProjectSettings,
+} from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { Schema } from "effect";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -87,5 +91,22 @@ describe("FactoryQueueBlock in a project with no stored settings", () => {
       "Factory starts it when a delivery slot is free, highest priority first.",
     );
     expect(text(tree)).not.toContain("Open Factory settings");
+  });
+});
+
+describe("FactoryQueueBlock while Start is automatic", () => {
+  it("says a queued item waiting on its owner starts only once they remove the label", () => {
+    host.settings = decode({ pipeline: { start: "automatic" } });
+    const tree = render([FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL]);
+    expect(text(tree)).toContain(
+      "Queued, but it waits on you. Factory starts it once you remove needs-owner.",
+    );
+  });
+
+  it("says Queued for a queued item that does not wait on its owner", () => {
+    host.settings = decode({ pipeline: { start: "automatic" } });
+    const tree = render([FACTORY_AUTOPILOT_LABEL]);
+    expect(text(tree)).toContain("Queued.");
+    expect(text(tree)).not.toContain("waits on you");
   });
 });
