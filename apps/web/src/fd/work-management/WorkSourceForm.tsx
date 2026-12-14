@@ -789,7 +789,9 @@ export function StoredSourceForm({
             label={gt`Item template`}
             hint={gt`Break down writes each proposed item in this format, and New item starts its description with it.`}
           >
+            {/* A template taller than the window scrolls inside only once focused, so the page wheel passes over it. */}
             <Textarea
+              className="[&_textarea]:max-h-[75vh] [&_textarea]:overflow-hidden [&_textarea:focus]:overflow-auto"
               size="sm"
               rows={4}
               maxLength={WORK_ITEM_TEMPLATE_MAX_CHARS}
