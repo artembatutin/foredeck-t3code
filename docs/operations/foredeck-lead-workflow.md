@@ -31,6 +31,24 @@ Once a week, in this order:
    [Which tickets go to Factory](#which-tickets-go-to-factory). Leave the rest unqueued, with a
    note on what is unclear or who owns it.
 
+## Daily routine
+
+Once a day, in this order:
+
+1. **Clear Needs you.** Open Work and work down the project's **Needs you** group
+   ([Work](../user/work.md)): answer the threads waiting on you, and
+   [act on the result](../user/work.md#when-work-on-an-item-ends) of each run or delivery that
+   finished, failed or stopped. For a blocked or stopped delivery, read its reason in the item's
+   Factory section and resume, fix what it names first, or cancel
+   ([When a delivery needs you](../user/factory.md#when-a-delivery-needs-you)).
+2. **Review Factory pull requests.** Open **Factory** in the sidebar and take each delivery whose
+   pull request waits for your merge. Check the pull request description's criteria against the
+   item, read the diff and the reviewers' findings, then merge it. If it falls short, sharpen the
+   item's criteria, close the pull request and queue the item again
+   ([When the pull request merges or closes](../user/factory.md#when-the-pull-request-merges-or-closes)).
+
+The aim is a **Needs you** group that stays near empty, so new deliveries never queue behind you.
+
 ## Pipeline reviewers
 
 Factory runs up to five reviewers of your own after verify, each a read-only agent judging the
