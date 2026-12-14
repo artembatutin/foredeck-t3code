@@ -5252,6 +5252,7 @@
   "acaf3d2a854437ca": "No se pudo confirmar si se registró. Pídele al asistente que lo compruebe.",
   "1445fc2b094a68da": "O pásaselo a Factory",
   "5e801e280704d1fa": "Factory escribe, verifica y revisa el cambio en su propia rama y luego abre un pull request.",
+  "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " en curso"],
   "83395089806753db": [
     [
@@ -5327,6 +5328,8 @@
   "21520eb30b88f5c3": "Revisión",
   "02a724d4e16c8e5f": "Pull request",
   "0c039e50e9088fcc": "Fusión",
+  "d050990b81ab2b1f": "Factory stopped.",
+  "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
   "4b15dad4e858851f": ["Esperando el límite de uso del modelo · se reanuda ", ["time"]],
   "a3d961dec91e9e67": "Dando seguimiento al pull request",
   "f53497a730f44493": "Factory está trabajando en sus comentarios y solo sube lo que pasa la verificación y la revisión. No tienes que hacer nada.",

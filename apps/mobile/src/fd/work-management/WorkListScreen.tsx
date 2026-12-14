@@ -98,6 +98,11 @@ export type WorkRowSignal = ComponentType<{
 }> & {
   /** Labels the same feature shows as its own state, which the row leaves out. */
   readonly ownedLabels?: ReadonlyArray<string>;
+  /** The line the same feature leads a row's meta with while the item waits on its owner. */
+  readonly Line?: ComponentType<{
+    readonly environmentId: EnvironmentId;
+    readonly item: WorkItemSummary;
+  }>;
   /** What the same feature says of whose move each item is, for the list's group headers. */
   readonly GroupHints?: ComponentType<{
     readonly environmentId: EnvironmentId;
@@ -124,7 +129,7 @@ const sameEntry = (left: WorkListEntry<Row>, right: WorkListEntry<Row>) =>
       (left as WorkListHeader).count === (right as WorkListHeader).count &&
       (left as WorkListHeader).more === (right as WorkListHeader).more &&
       (left as WorkListHeader).open === (right as WorkListHeader).open
-    : sameRow(left, right);
+    : left.group === right.group && sameRow(left, right);
 
 const sameRow = (left: Row, right: Row) =>
   left.key === right.key &&
@@ -642,6 +647,7 @@ export function WorkListScreen({
         ) : (
           <WorkListRow
             row={entry}
+            group={entry.group}
             environmentId={project.environmentId}
             rowSignal={rowSignal}
             onPress={openItem}
@@ -917,11 +923,14 @@ function WorkListGroupHeader({
 /** One item, in the pull request list's row geometry: meta line, title, labels. */
 function WorkListRow({
   row,
+  group,
   environmentId,
   rowSignal: RowSignal,
   onPress,
 }: {
   row: Row;
+  /** The group header the row sits under; undefined in a flat list. */
+  group: WorkListGroup | undefined;
   environmentId: EnvironmentId;
   rowSignal: WorkRowSignal | undefined;
   onPress: (row: Row) => void;
@@ -930,8 +939,11 @@ function WorkListRow({
   const m = useMessages();
   const { item } = row;
   const labels = workShownLabels(item.labels, RowSignal?.ownedLabels ?? []);
-  const status = item.nativeStatus?.name ?? m(STATUS_LABELS[item.status]);
+  // Under Needs you the row's state is what waits on the owner; the tracker's stays in the item.
+  const status =
+    group === "needs-you" ? null : (item.nativeStatus?.name ?? m(STATUS_LABELS[item.status]));
   const symbol = STATUS_SYMBOLS[item.status];
+  const Line = RowSignal?.Line;
   return (
     <Pressable
       accessibilityRole="button"
@@ -956,7 +968,8 @@ function WorkListRow({
       <View className="min-w-0 flex-1 gap-1 border-b border-border-subtle py-2.5">
         <View className="flex-row items-center gap-1.5">
           <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-            {workItemKeyLabel(item)} <Text className="text-foreground-tertiary">· {status}</Text>
+            {workItemKeyLabel(item)}
+            {status === null ? null : <Text className="text-foreground-tertiary"> · {status}</Text>}
           </Text>
           {item.priority === "high" ? (
             <Text className="text-2xs font-t3-medium text-danger-foreground">
@@ -988,6 +1001,7 @@ function WorkListRow({
         >
           {item.title}
         </Text>
+        {Line ? <Line environmentId={environmentId} item={row.item} /> : null}
         {row.waitsOn || item.assignee || row.showSource || item.sentry ? (
           <Text className="text-xs text-foreground-muted" numberOfLines={1}>
             {[

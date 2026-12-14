@@ -14,9 +14,14 @@ import type {
   WorkRowActionHint,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
+import { Button } from "../../components/ui/button";
+import { useConnectedEnvironmentIds } from "../../state/environments";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { factoryErrorText } from "./deliver";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
@@ -148,6 +153,15 @@ function FactoryWorkRowAction({
       </FactoryWorkRowMerge>
     );
   }
+  // A delivery that stopped with nothing asked of its owner goes on with Resume alone; one that
+  // asks keeps the owner on its item, where they answer first.
+  if (row.action === "resume" && row.blockedLine?.ask === false) {
+    return children(
+      "resume",
+      <FactoryWorkRowResume row={row} itemKey={item.key} />,
+      factoryWorkRowLine(row),
+    );
+  }
   return children(
     row.presentation.tone === "finished" ? null : "delivery",
     null,
@@ -156,14 +170,55 @@ function FactoryWorkRowAction({
 }
 
 /**
- * Renders a Work row from Factory's hint for its action, its Merge, and, while its delivery waits
- * on its owner, the line the Factory view's row shows (see `factoryWorkRowLine`).
+ * Renders a Work row from Factory's hint for its action, its Merge or Resume, and, while its
+ * delivery waits on its owner, the line the Factory view's row shows (see `factoryWorkRowLine`).
  */
 type WorkRowActionChildren = (
   hint: WorkRowActionHint | null,
-  merge: ReactNode,
+  button: ReactNode,
   line?: string | undefined,
 ) => ReactNode;
+
+/** Resume on a Work row, as the Factory view's row offers it; a refusal shows as its error. */
+function FactoryWorkRowResume({
+  row,
+  itemKey,
+}: {
+  readonly row: FactoryFleetRow;
+  readonly itemKey: string;
+}) {
+  const gt = useGT();
+  const { environmentId } = row;
+  const connected = useConnectedEnvironmentIds().includes(environmentId);
+  const permitted = useAtomValue(factoryEnvironment.resume.permissionAtom(environmentId));
+  const resume = useAtomCommand(factoryEnvironment.resume);
+  const [resuming, setResuming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setResuming(true);
+    setError(null);
+    const result = await resume({ environmentId, input: { deliveryId: row.deliveryId } });
+    setResuming(false);
+    if (result._tag === "Failure") setError(factoryErrorText(result.cause));
+  };
+  return (
+    <>
+      {error === null ? null : (
+        <span role="alert" className="truncate text-destructive text-xs">
+          {error}
+        </span>
+      )}
+      <Button
+        size="xs"
+        disabled={resuming || !permitted || !connected}
+        aria-label={gt`Resume the delivery of ${{ key: itemKey }}`}
+        onClick={() => void run()}
+      >
+        {resuming ? gt`Resuming…` : gt({ context: "verb" })`Resume`}
+      </Button>
+    </>
+  );
+}
 
 /** Mounted only for a delivery ready for review, so other rows read no pull request. */
 function FactoryWorkRowMerge({

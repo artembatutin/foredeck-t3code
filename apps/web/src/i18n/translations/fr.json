@@ -5278,6 +5278,7 @@
   "acaf3d2a854437ca": "Impossible de confirmer si cela a été capturé. Demandez à l’assistant de vérifier.",
   "1445fc2b094a68da": "Ou confiez-le à Factory",
   "5e801e280704d1fa": "Factory écrit, vérifie et relit la modification sur sa propre branche, puis ouvre une pull request.",
+  "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " en cours"],
   "83395089806753db": [
     [
@@ -5353,6 +5354,8 @@
   "21520eb30b88f5c3": "Revue",
   "02a724d4e16c8e5f": "Pull request",
   "0c039e50e9088fcc": "Fusion",
+  "d050990b81ab2b1f": "Factory stopped.",
+  "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
   "4b15dad4e858851f": ["En attente de la limite d'utilisation du modèle · reprend ", ["time"]],
   "a3d961dec91e9e67": "Suivi de la pull request",
   "f53497a730f44493": "Factory traite ses retours et ne pousse que ce qui passe la vérification et la revue. Vous n’avez rien à faire.",
@@ -22896,7 +22899,6 @@
   "4dae7e054f5e2965": "Constats de revue",
   "eb16915627bfa756": "Requis",
   "1d86a07235bad377": "Bloquant",
-  "833b222fdf25ca0c": "Notes du relecteur",
   "92a3f5b9f07b7d82": [
     [
       "count",
@@ -22909,6 +22911,7 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " de plus dans Détails"],
+  "833b222fdf25ca0c": "Notes du relecteur",
   "b5bae6f8a3d35226": "Factory",
   "dea2d1f52298fbc7": "Livrer à nouveau",
   "d2676480cdc88d77": "Détails",
@@ -23270,6 +23273,7 @@
     },
     " autres"
   ],
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
   "a124061a83d46f7b": ["Fusionner la pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Vous",
   "5b9452d8167d0e4b": "Automatique",

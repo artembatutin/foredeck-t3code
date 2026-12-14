@@ -213,6 +213,7 @@ describe("workRowAction", () => {
     ],
     ["a delivery ready to merge", inProgress, null, false, "merge", "merge"],
     ["Merge over Mark done", inProgress, "finished", true, "merge", "merge"],
+    ["a delivery Factory stopped that Resume moves", inProgress, null, false, "resume", "resume"],
     ["a finished run the panel offers no Mark done for", inProgress, "finished", false, null, null],
     ["a plan waiting on approval", todo, "finished", false, "delivery", null],
     ["a delivery holding a finished run", inProgress, "finished", true, "delivery", null],
@@ -1157,6 +1158,16 @@ describe("a Work row's one badge", () => {
       false,
     );
     expect(workRowShowsStatus({ ...grouped, item: item("done", "  done ") })).toBe(false);
+  });
+
+  it("never shows the tracker's status under Needs you, its own words or not", () => {
+    const needsYou = { grouped: true, group: "needs-you" } as const;
+    expect(workRowShowsStatus({ ...needsYou, item: item("in_progress", "In development") })).toBe(
+      false,
+    );
+    expect(
+      workRowShowsStatus({ grouped: true, group: "in-progress", item: item("todo", "Backlog") }),
+    ).toBe(true);
   });
 });
 

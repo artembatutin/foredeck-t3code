@@ -1402,6 +1402,43 @@ describe("reviewer notes on a card ready for review", () => {
     },
   );
 
+  it("leads a blocked card with the owner's ask above the stages, its notes folded under it", async () => {
+    await mountCard(
+      [passed(1)],
+      blockedBy({
+        blockReason: "owner_decision",
+        stage: { name: "review", kind: "agent" },
+        needsYou: [
+          "The reviewer needs your decision to go on:",
+          "- Criterion 1 (The workflow runs on push (main only)): Enable GitHub Actions on the repository and add the dependency secret",
+          "Answer in a comment on the item, then Resume.",
+        ].join("\n"),
+      }),
+    );
+    const card = root().find(
+      (node) => node.props["aria-label"] === "What this delivery needs next",
+    );
+    const text = textOf(card);
+    const ask = "Enable GitHub Actions on the repository and add the dependency secret";
+    const stages = textOf(
+      card.find((node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages"),
+    );
+    expect(text.indexOf(ask)).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf(ask)).toBeLessThan(text.indexOf(stages));
+    const notes = card.find((node) => node.props["aria-label"] === "Reviewer notes");
+    const fold = notes.findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
+    expect(fold.props["aria-expanded"]).toBe(false);
+    expect(textOf(fold)).toContain("The reviewer left 1 note for you.");
+  });
+
+  it("leads a card blocked with no ask with Factory stopped and its reason", async () => {
+    await mountCard([passed(1)], blockedBy({ blockReason: "review_changes_required" }));
+    const text = textOf(
+      root().find((node) => node.props["aria-label"] === "What this delivery needs next"),
+    );
+    expect(text.startsWith("Factory stopped: The review required changes.")).toBe(true);
+  });
+
   it.each<[string, Partial<FactoryDelivery>]>([
     ["a failed verify", { blockReason: "verify_failed" }],
     [

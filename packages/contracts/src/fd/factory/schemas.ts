@@ -650,6 +650,11 @@ const FactoryReviewCriterionDetail = Schema.Struct({
   status: Schema.Literals(["failed", "untested"]),
   /** The reviewer's account of it, without its paths. */
   detail: FactoryReviewDetailText,
+  /**
+   * What only the owner can decide or supply to meet it, as the reviewer put it. Absent when the
+   * reviewer named none, and from older servers.
+   */
+  ownerDecision: Schema.optionalKey(FactoryReviewDetailText),
 });
 
 /**

@@ -299,9 +299,9 @@ export type WorkRowSignal = ComponentType<{
 };
 
 /**
- * Hands `children` the feature's hint for one row's action, the control it offers for Merge, and
- * the line the row's meta leads with while the item waits on the owner, so the row places at most
- * one button and imports no feature.
+ * Hands `children` the feature's hint for one row's action, the control it offers for Merge or
+ * Resume, and the line the row's meta leads with while the item waits on the owner, so the row
+ * places at most one button and imports no feature.
  */
 export type WorkRowActionSlot = ComponentType<{
   readonly environmentId: EnvironmentId;
@@ -309,7 +309,7 @@ export type WorkRowActionSlot = ComponentType<{
   readonly item: WorkItemSummary;
   readonly children: (
     hint: WorkRowActionHint | null,
-    merge: ReactNode,
+    button: ReactNode,
     line?: string | undefined,
   ) => ReactNode;
 }>;
@@ -1072,7 +1072,7 @@ function WorkProjectView({
         signal={signal}
         rowSignal={rowSignal}
         group={group}
-        showStatus={workRowShowsStatus({ grouped, item }, messages)}
+        showStatus={workRowShowsStatus({ grouped, group, item }, messages)}
         sourceCount={sources.length}
         ownedLabels={ownedLabels}
         place={rowPlace(item, place)}
@@ -1913,10 +1913,11 @@ const WorkItemRow = memo(function WorkItemRow({
   const gt = useGT();
   const messages = useMessages();
   const [marking, setMarking] = useState(false);
-  const actionFor = (hint: WorkRowActionHint | null, merge: ReactNode) => {
+  const actionFor = (hint: WorkRowActionHint | null, button: ReactNode) => {
     switch (workRowAction({ item, signal, markDone, hint })) {
       case "merge":
-        return merge;
+      case "resume":
+        return button;
       case "mark-done":
         return (
           <Button
@@ -1936,9 +1937,9 @@ const WorkItemRow = memo(function WorkItemRow({
         return undefined;
     }
   };
-  const row = (hint: WorkRowActionHint | null, merge: ReactNode, line?: string) => (
+  const row = (hint: WorkRowActionHint | null, button: ReactNode, line?: string) => (
     <FdListRow
-      actions={actionFor(hint, merge)}
+      actions={actionFor(hint, button)}
       glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
       reference={workItemKeyLabel(item)}
       title={item.title}
