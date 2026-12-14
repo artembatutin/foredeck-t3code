@@ -5963,6 +5963,19 @@
     ]
   ],
   "782acf290b10128b": "Ajoutez des checkouts Git existants sur cet environnement. Les nouvelles conversations utilisent cette liste ; les conversations existantes conservent leurs dépôts enregistrés. Retirer une entrée conserve ses fichiers. Plusieurs dépôts partagent leurs checkouts et désactivent les worktrees et l’annulation d’un tour entier.",
+  "8286402b302d6c64": ["Clos · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Saisie requise",
   "8e4718c779c60cce": "Clos",
   "512c0fd8ae5f4b68": "Archivé",
@@ -8157,9 +8170,6 @@
   "fb76e91f79908d64": [["author"], " a écrit :"],
   "99336c2af1808c7a": "modifié",
   "07fb08ec6b154632": ["Actions pour le commentaire de ", ["author"]],
-  "8286402b302d6c64": ["Clos · ", ["roles"]],
-  "482d9ae219a426c5": ["Clos · ", ["roles"], " · livré il y a ", ["time"]],
-  "149ea2f85b10bd37": ["Clos · ", ["roles"], " · annulé il y a ", ["time"]],
   "8f6dba89bf72fc44": "Fil",
   "9681a5809aa2fd0c": "Envoyer la mise à jour au fil",
   "943a74ae98731f35": ["Remettre ", ["key"], " dans À faire"],

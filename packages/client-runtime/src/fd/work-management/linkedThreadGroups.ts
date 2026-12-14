@@ -1,4 +1,5 @@
 import type { ThreadId } from "@t3tools/contracts";
+import { mFallback, msg, part, plural, type M } from "gt-i18n";
 
 /** How a delivery ended, and when: delivered once its work merged, or cancelled. */
 export interface WorkDeliveryEnd {
@@ -76,4 +77,26 @@ export const workLinkedThreadGroups = <
     shown: settled === null ? [...latest, ...loose] : loose,
     earlier: [...earlier.values()].flat(),
   };
+};
+
+/**
+ * The line a delivery's settled threads fold under. Once the delivery ended, Factory's section
+ * says how and when, so the line names only the threads.
+ */
+export const workSettledThreadsLine = (
+  settled: WorkSettledThreads<unknown>,
+  resolve: M = mFallback,
+): string => {
+  const roles = settled.roles.join(", ");
+  if (settled.ended === null) {
+    return resolve(
+      msg({ context: "the settled threads of an item's latest delivery" })`Settled · ${{ roles }}`,
+    );
+  }
+  const count = settled.rows.length;
+  return resolve(
+    msg({
+      context: "the threads of an item's ended delivery, then their roles",
+    })`${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })} · ${{ roles }}`,
+  );
 };

@@ -15,10 +15,10 @@ import {
   workSentryFactsText,
   workStartEntry,
   type WorkItemHold,
-  type WorkDeliveryEnd,
   type WorkLinkedThreadRow,
   type WorkThreadDeliveryOf,
   workLinkedThreadGroups,
+  workSettledThreadsLine,
   workStatusInput,
   workStatusUndo,
   type WorkUndo,
@@ -752,22 +752,6 @@ function LoadedItem({
     );
   };
 
-  const settledSummary = (roles: string, ended: WorkDeliveryEnd | null) => {
-    if (ended === null) {
-      return gt({
-        context: "the settled threads of an item's latest delivery",
-      })`Settled · ${{ roles }}`;
-    }
-    const time = relativeTime(ended.at, undefined, m);
-    return ended.outcome === "delivered"
-      ? gt({
-          context: "the settled threads of a delivered item",
-        })`Settled · ${{ roles }} · delivered ${{ time }} ago`
-      : gt({
-          context: "the settled threads of a cancelled delivery",
-        })`Settled · ${{ roles }} · cancelled ${{ time }} ago`;
-  };
-
   const renderLinkRow = ({ link }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
     const shell = shellById.get(link.threadId);
     const title = shell?.title ?? gt({ context: "fallback title of a thread" })`Thread`;
@@ -831,8 +815,7 @@ function LoadedItem({
   const linkedThreads = (deliveryOf: WorkThreadDeliveryOf | null) => {
     const groups = workLinkedThreadGroups(item.links, deliveryOf);
     const settled = groups.settled;
-    const settledLine =
-      settled === null ? "" : settledSummary(settled.roles.join(", "), settled.ended);
+    const settledLine = settled === null ? "" : workSettledThreadsLine(settled, m);
     return (
       <ListSection title={gt`Threads`}>
         <Rows>

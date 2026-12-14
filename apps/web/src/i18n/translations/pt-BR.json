@@ -5940,6 +5940,19 @@
     ]
   ],
   "782acf290b10128b": "Adicione checkouts Git existentes neste ambiente. Novas conversas usam esta lista; conversas existentes mantêm os repositórios salvos. Remover uma entrada mantém os arquivos. Vários repositórios compartilham seus checkouts e desativam worktrees e o desfazer de turnos inteiros.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Precisa de resposta",
   "8e4718c779c60cce": "Resolvido",
   "512c0fd8ae5f4b68": "Arquivado",
@@ -23741,6 +23754,7 @@
   "dd3028169e8c189e": ["Desfeito. O resultado de ", ["key"], " voltou"],
   "8341428fe131d0d8": "Thread",
   "08ba96589368cf87": "Iniciar",
+  "48d13bc9ce37be5e": "Thread actions",
   "50d3203aa7b9d6fb": ["Entregas anteriores (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detalhes de ", ["key"]],
   "6cf2f95db0ac7fd8": "Atualizar item",
@@ -23818,37 +23832,6 @@
     "Bloqueando: ",
     {
       "i": 1,
-      "v": "v"
-    }
-  ],
-  "6a5355dc3297e375": [
-    "Concluídas · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "da0f567624d30347": [
-    "Concluídas · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · entregue há ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "d092a69aeec625fc": [
-    "Concluídas · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · cancelada há ",
-    {
-      "i": 2,
       "v": "v"
     }
   ],
