@@ -123,12 +123,14 @@ interface Row {
 }
 
 const sameEntry = (left: WorkListEntry<Row>, right: WorkListEntry<Row>) =>
-  left.kind === "header" || right.kind === "header"
+  left.kind !== "row" || right.kind !== "row"
     ? left.kind === right.kind &&
       left.key === right.key &&
-      (left as WorkListHeader).count === (right as WorkListHeader).count &&
-      (left as WorkListHeader).more === (right as WorkListHeader).more &&
-      (left as WorkListHeader).open === (right as WorkListHeader).open
+      (left.kind !== "header" ||
+        ((left as WorkListHeader).count === (right as WorkListHeader).count &&
+          (left as WorkListHeader).more === (right as WorkListHeader).more &&
+          (left as WorkListHeader).total === (right as WorkListHeader).total &&
+          (left as WorkListHeader).open === (right as WorkListHeader).open))
     : left.group === right.group && sameRow(left, right);
 
 const sameRow = (left: Row, right: Row) =>
@@ -372,6 +374,20 @@ export function WorkListScreen({
     closedAtom !== null &&
     closedLists.length > 0 &&
     closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
+  // Done's whole count where every source counts its matches; otherwise its loaded count is a part.
+  const closedTotal =
+    closedLoaded && closedLists.every(({ pages }) => pages.total !== null)
+      ? closedLists.reduce((sum, { pages }) => sum + (pages.total ?? 0), 0)
+      : null;
+  // A list holding only done items says so above them, once every open item it could list is in.
+  // Grouped, an unread Done still heads the list, so it says so with no row listed yet.
+  const nothingOpen =
+    shownSources.length > 0 &&
+    !(grouped ? openPending : pending) &&
+    !hasMore &&
+    openLists.every(({ pages }) => !pages.failed) &&
+    (rows.length > 0 || (grouped && !closedLoaded)) &&
+    !rows.some(({ item }) => item.status !== "done" && item.status !== "cancelled");
   const toggleGroup = useCallback(
     (group: WorkListGroup, open: boolean) =>
       setGroupOpen((shown) => ({ ...shown, [group]: !open })),
@@ -443,6 +459,15 @@ export function WorkListScreen({
     [navigation, project],
   );
 
+  const createItem = () => {
+    if (project === undefined) return;
+    navigation.navigate("WorkCreate", {
+      environmentId: project.environmentId,
+      projectId: project.id,
+      ...(chosenSource?.capabilities.create ? { sourceId: chosenSource.sourceId } : {}),
+    });
+  };
+
   const bar = (
     <AppBar
       title={gt({ context: "work items screen title" })`Work`}
@@ -466,14 +491,7 @@ export function WorkListScreen({
               {
                 accessibilityLabel: gt`New item`,
                 icon: "plus",
-                onPress: () =>
-                  navigation.navigate("WorkCreate", {
-                    environmentId: project.environmentId,
-                    projectId: project.id,
-                    ...(chosenSource?.capabilities.create
-                      ? { sourceId: chosenSource.sourceId }
-                      : {}),
-                  }),
+                onPress: createItem,
               },
             ]
           : []
@@ -551,7 +569,8 @@ export function WorkListScreen({
         hintOf,
         open: (group) => (group === "done" ? doneOpen : (groupOpen[group] ?? true)),
         doneUnread: grouped && !closedLoaded,
-        reads: { openMore: hasMore, closedRead: closedLoaded, closedMore },
+        reads: { openMore: hasMore, closedRead: closedLoaded, closedMore, closedTotal },
+        nothingOpen,
       })}
       // One title line measures about 66pt, two about 86pt.
       estimatedItemSize={76}
@@ -644,6 +663,27 @@ export function WorkListScreen({
       renderItem={({ item: entry }) =>
         entry.kind === "header" ? (
           <WorkListGroupHeader header={entry} onToggle={toggleGroup} />
+        ) : entry.kind === "loading" ? (
+          <View className="items-center py-5">
+            <AppActivityIndicator
+              colorClassName="accent-icon"
+              accessibilityLabel={gt`Loading work`}
+            />
+          </View>
+        ) : entry.kind === "nothing-open" ? (
+          // Filtered, the Clear filters chip above already offers the way out.
+          <View className="min-h-10 flex-row items-center gap-3 px-4 pt-3 pb-1">
+            <Text className="text-sm text-foreground-muted">
+              {grouped
+                ? gt`Nothing open`
+                : empty.action === "clear-search"
+                  ? gt`Nothing open matches this search`
+                  : gt`Nothing open matches these filters`}
+            </Text>
+            {grouped && canCreate ? (
+              <Button size="compact" label={gt`New item`} onPress={createItem} />
+            ) : null}
+          </View>
         ) : (
           <WorkListRow
             row={entry}
@@ -894,9 +934,19 @@ function WorkListGroupHeader({
   header: WorkListHeader;
   onToggle: (group: WorkListGroup, open: boolean) => void;
 }) {
+  const gt = useGT();
   const m = useMessages();
   const label = m(WORK_LIST_GROUPS.find((entry) => entry.value === header.group)!.label);
-  const count = header.count === null ? null : `${header.count}${header.more ? "+" : ""}`;
+  const count =
+    header.count === null
+      ? null
+      : !header.more
+        ? `${header.count}`
+        : header.total === null || header.total <= header.count
+          ? `${header.count}+`
+          : gt({
+              context: "a group's whole count after its loaded count, as in 100 of 411",
+            })`${{ count: header.count }} of ${{ total: header.total }}`;
   return (
     <Pressable
       accessibilityRole="button"

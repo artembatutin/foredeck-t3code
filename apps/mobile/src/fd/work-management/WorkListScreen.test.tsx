@@ -14,6 +14,8 @@ const world = vi.hoisted(() => ({
   /** The source kinds env-a advertises. */
   sourceKinds: new Set<string>(),
   sourcesWritable: false,
+  /** Whether items may be created. */
+  itemsWritable: false,
   saveSource: vi.fn(),
   projects: [{ environmentId: "env-a", id: "project-a", title: "Project", isScratch: false }],
   sources: [] as Array<{
@@ -89,7 +91,11 @@ vi.mock("@legendapp/list/react-native", () => ({
     </div>
   ),
 }));
-vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({
+  AppActivityIndicator: ({ accessibilityLabel }: { accessibilityLabel?: string }) => (
+    <span data-loading={accessibilityLabel} />
+  ),
+}));
 vi.mock("../../components/ui/AppBar", () => ({ AppBar: () => null }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
@@ -192,7 +198,7 @@ vi.mock("./state", () => ({
     new Map([["env-a", { features: world.features, sourceKinds: world.sourceKinds }]]),
   useReadableWorkEnvironments: () => ["env-a"],
   useWorkWritable: (_: unknown, command: string) =>
-    command === "saveSource" && world.sourcesWritable,
+    command === "saveSource" ? world.sourcesWritable : world.itemsWritable,
   useWorkShellsKnown: () => true,
   workCommands: { refresh: "refresh", createItem: "create", saveSource: "saveSource" },
   workEnvironment: {
@@ -260,6 +266,7 @@ beforeEach(() => {
   world.features = new Set(["sources", "items.unknown-status"]);
   world.sourceKinds = new Set(["markdown", "github"]);
   world.sourcesWritable = true;
+  world.itemsWritable = false;
   world.saveSource.mockResolvedValue({ _tag: "Success", value: {} });
   world.sources = [source("remote", "github", true), source("local", "markdown", false)];
   world.items = [
@@ -284,6 +291,7 @@ beforeEach(() => {
         nextCursor: null,
         failed: false,
         updatedAt: 1,
+        total: null,
       },
     })),
   );
@@ -502,5 +510,102 @@ describe("the mobile Work list's groups", () => {
     expect(held?.textContent).toContain("Merged");
     expect(held?.getAttribute("aria-label")).toContain("Merged");
     expect(held?.textContent).not.toContain("Finished, review");
+  });
+});
+
+describe("a mobile Work project with nothing open", () => {
+  const headers = () =>
+    [...container.querySelectorAll("button[aria-expanded]")].map((button) =>
+      button.getAttribute("aria-label"),
+    );
+
+  beforeEach(() => {
+    world.sources = [source("local", "markdown", false)];
+    world.items = [
+      { ...row("shipped", "local", ["auth"]), status: "done" },
+      { ...row("dropped", "local", []), status: "cancelled" },
+    ];
+  });
+
+  it("says Nothing open above Done, with no New item where items cannot be created", () => {
+    world.sources = [
+      { ...source("local", "markdown", false), capabilities: { people: false, create: true } },
+    ];
+    render();
+    expect(texts()).toContain("Nothing open");
+    expect(headers()).toEqual(["Done"]);
+    expect(container.querySelector('button[aria-label="New item"]')).toBeNull();
+  });
+
+  it("opens the create sheet from the New item beside it", () => {
+    world.itemsWritable = true;
+    world.sources = [
+      { ...source("local", "markdown", false), capabilities: { people: false, create: true } },
+    ];
+    render();
+    press("New item");
+    expect(world.navigate).toHaveBeenCalledWith("WorkCreate", {
+      environmentId: "env-a",
+      projectId: "project-a",
+    });
+  });
+
+  it("says nothing of it while an open item is listed", () => {
+    world.items = [...world.items, row("open-one", "local", [])];
+    render();
+    expect(texts()).not.toContain("Nothing open");
+  });
+
+  it("says nothing open matches when the filters leave only done items", () => {
+    world.items = [...world.items, row("open-one", "local", [])];
+    render();
+    change("Filter by labels", "\u0000other");
+    change("Label to filter by", "auth");
+    press("Apply label");
+    expect(texts()).toContain("shipped");
+    expect(texts()).not.toContain("open-one");
+    expect(texts()).toContain("Nothing open matches these filters");
+  });
+
+  it("shows a loading row under Done while its first page is read", () => {
+    const served = world.pagedList.getMockImplementation()!;
+    world.pagedList.mockImplementation((input: WorkPagedListInput) =>
+      input.statuses?.includes("done") === true
+        ? input.sources.map((entry) => ({
+            sourceId: entry.sourceId,
+            pages: {
+              items: [],
+              waiting: true,
+              nextCursor: null,
+              failed: false,
+              updatedAt: 0,
+              total: null,
+            },
+          }))
+        : served(input),
+    );
+    render();
+    expect(container.querySelector('[data-loading="Loading work"]')).toBeNull();
+    press("Done");
+    expect(headers()).toEqual(["Done"]);
+    expect(container.querySelector('[data-loading="Loading work"]')).not.toBeNull();
+  });
+
+  it("counts Done as part of the whole its source counted", () => {
+    const served = world.pagedList.getMockImplementation()!;
+    world.pagedList.mockImplementation((input: WorkPagedListInput) =>
+      served(input).map((list: { sourceId: string; pages: { items: Array<unknown> } }) => ({
+        ...list,
+        pages: {
+          ...list.pages,
+          items: list.pages.items.slice(0, 1),
+          nextCursor: list.pages.items.length > 1 ? "1" : null,
+          total: list.pages.items.length,
+        },
+      })),
+    );
+    render();
+    press("Done");
+    expect(headers()).toEqual(["Done, 1 of 2"]);
   });
 });
