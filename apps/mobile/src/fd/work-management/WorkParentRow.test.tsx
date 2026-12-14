@@ -115,9 +115,11 @@ describe("the Parent row", () => {
     expect(harness.openUrl).not.toHaveBeenCalled();
   });
 
-  it("still says None, or the bare id, without a parent summary", () => {
+  it("has no row without a parent, and says the bare id without a parent summary", () => {
     render({ parent: null }, true);
-    expect(rows().map((row) => row.textContent)).toEqual(["None"]);
+    expect(rows()).toHaveLength(0);
+    render({ parent: WorkItemId.make("fd-aaaaaa") }, true);
+    expect(rows().map((row) => row.textContent)).toEqual(["fd-aaaaaa"]);
     render({ parent: WorkItemId.make("fd-aaaaaa") }, false);
     expect(rows().map((row) => row.textContent)).toEqual(["fd-aaaaaa"]);
     render({ parent: null }, false);

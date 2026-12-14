@@ -25425,6 +25425,9 @@
   "20d49aa2edfbeecd": "Brak opisu.",
   "94d8bea7a63ef1db": "Relacje",
   "7f1c1de6a74fa8d5": "Element nadrzędny",
+  "7cc0cd9b89a2ce75": "Zablokowane przez",
+  "1d96d3ae7365d101": "Blocking",
+  "8ff55ff287bd4691": [["key"], ", ", ["status"]],
   "e38eed78eed1d2a8": [
     {
       "i": 1,
@@ -25488,27 +25491,6 @@
   "0aac5f3ef8d468d3": "Części treści nie można tu pokazać; edytuj opis w źródle.",
   "19cfb08bc05e2678": "Zapisz",
   "9ec2ab8913984e04": "Relacje",
-  "2be5c1b2b6c8dba1": [
-    "Element nadrzędny: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d716f7503d3a0053": [
-    "Zablokowane przez: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "50e7adb48c2ba25c": [
-    "Blokuje: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "b48ee48d5e483150": [
     {
       "i": 1,
@@ -25531,7 +25513,6 @@
   "d624dcbaadf15e3f": ["Osoba przypisana: ", ["person"]],
   "5f6e88f64d12d182": "Znajdź osobę",
   "f7558958dfbda740": "Żadna osoba nie pasuje.",
-  "7cc0cd9b89a2ce75": "Zablokowane przez",
   "3fc41083c16ce00e": "Id elementu",
   "c211df8c802463fb": "Id elementów, rozdzielone przecinkami",
   "2360613aa6a353cf": [["key"], " zmienił się podczas edycji. Teraz: ", ["current"]],

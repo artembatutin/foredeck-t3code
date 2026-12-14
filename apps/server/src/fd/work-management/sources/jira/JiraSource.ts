@@ -1825,6 +1825,7 @@ const summaryOf = (detail: WorkSourceItemDetail): WorkItemSummary => {
     children: _children,
     parentSummary: _parentSummary,
     blocking: _blocking,
+    related: _related,
     transitions: _transitions,
     locator: _locator,
     time: _time,

@@ -42,6 +42,7 @@ import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type {
   WorkComment,
   WorkItemDetail,
+  WorkItemId,
   WorkNativeStatus,
   WorkPriority,
   WorkSourceKind,
@@ -109,6 +110,7 @@ import { useOpenWorkThread } from "./useOpenWorkThread";
 import type { WorkEditField } from "./WorkEditSheet";
 import { workTimeSummary } from "./WorkTimeSheet";
 import { WorkParentRow } from "./WorkParentRow";
+import { useWorkRelatedRows } from "./useWorkRelatedRows";
 
 export type { WorkItemParams };
 
@@ -333,6 +335,14 @@ function LoadedItem({
     itemId: item.ref.itemId,
   };
   const edit = (field: WorkEditField) => navigation.navigate("WorkEdit", { ...params, field });
+  const openItem = (itemId: WorkItemId) =>
+    navigation.dispatch(StackActions.push("WorkItem", { ...params, itemId }));
+  const relatedRows = useWorkRelatedRows({
+    item,
+    editable: { parent: can("parent"), blockedBy: can("blockedBy") },
+    onEdit: edit,
+    onOpenItem: openItem,
+  });
   const [older, setOlder] = useAtom(workOlderCommentsAtom(workOlderCommentsKey(params)));
   const [loadingOlder, setLoadingOlder] = useState(false);
   const openStart = () => navigation.navigate("WorkStart", params);
@@ -1100,29 +1110,9 @@ function LoadedItem({
                 item={item}
                 editable={can("parent")}
                 onEdit={() => edit("parent")}
-                onOpenItem={(itemId) =>
-                  navigation.dispatch(StackActions.push("WorkItem", { ...params, itemId }))
-                }
+                onOpenItem={openItem}
               />
-              {can("blockedBy") ? (
-                <ListRow
-                  label={gt`Blocked by`}
-                  description={
-                    item.blockedBy.length === 0
-                      ? gt({ context: "no blocking work items" })`Nothing`
-                      : item.blockedBy.join(", ")
-                  }
-                  onPress={() => edit("blockedBy")}
-                />
-              ) : item.blockedBy.length > 0 ? (
-                <ListRowLayout label={gt`Blocked by`} description={item.blockedBy.join(", ")} />
-              ) : null}
-              {item.blocking.length > 0 ? (
-                <ListRowLayout
-                  label={gt({ context: "work items this one blocks" })`Blocking`}
-                  description={item.blocking.join(", ")}
-                />
-              ) : null}
+              {relatedRows}
             </Rows>
           </ListSection>
 

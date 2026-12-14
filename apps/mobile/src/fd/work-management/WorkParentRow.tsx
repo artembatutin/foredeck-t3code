@@ -9,7 +9,7 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { STATUS_SYMBOLS } from "./shared";
 
 /**
- * The item's one Parent row. With a parent summary it shows key and title, and opens the parent:
+ * The item's Parent row, absent without a parent. With a parent summary it shows key and title, and opens the parent:
  * in Work when the item's source holds it, else by its URL. An editable row edits on press and
  * opens from its trailing button.
  */
@@ -36,17 +36,14 @@ export function WorkParentRow({
         ? () => void tryOpenExternalUrl(url, "markdown-link")
         : undefined;
 
+  // Without a parent there is no row: Add parent or blocker adds one.
   if (summary === undefined) {
-    if (editable) {
-      return (
-        <ListRow
-          label={label}
-          detail={parentId ?? gt({ context: "no parent work item" })`None`}
-          onPress={onEdit}
-        />
-      );
-    }
-    return parentId ? <ListRowLayout label={label} detail={parentId} /> : null;
+    if (parentId === null) return null;
+    return editable ? (
+      <ListRow label={label} detail={parentId} onPress={onEdit} />
+    ) : (
+      <ListRowLayout label={label} detail={parentId} />
+    );
   }
 
   const leading = (

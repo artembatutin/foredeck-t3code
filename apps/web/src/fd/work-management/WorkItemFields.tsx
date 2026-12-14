@@ -505,7 +505,7 @@ export function WorkRelationshipEditor({
   };
   if (draft === null) {
     return (
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="group/relation flex min-w-0 items-center gap-2">
         <span className="w-20 shrink-0 text-muted-foreground text-xs">{label}</span>
         {display !== undefined ? (
           display
@@ -516,14 +516,23 @@ export function WorkRelationshipEditor({
         ) : (
           <span className="min-w-0 break-words font-mono text-xs">{current}</span>
         )}
-        <Button
-          ref={attachOpener}
-          size="xs"
-          variant="ghost-muted"
-          onClick={() => setDraft(beginWorkRelationshipDraft(item, field))}
+        {/* A row with a value shows Edit on hover; an empty one, opened by Add, keeps it shown. */}
+        <span
+          className={
+            display !== undefined || current.length > 0
+              ? "pointer-fine:opacity-0 pointer-fine:group-focus-within/relation:opacity-100 pointer-fine:group-hover/relation:opacity-100"
+              : undefined
+          }
         >
-          <T context="verb">Edit</T>
-        </Button>
+          <Button
+            ref={attachOpener}
+            size="xs"
+            variant="ghost-muted"
+            onClick={() => setDraft(beginWorkRelationshipDraft(item, field))}
+          >
+            <T context="verb">Edit</T>
+          </Button>
+        </span>
       </div>
     );
   }

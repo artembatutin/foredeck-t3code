@@ -271,6 +271,7 @@ describe("MarkdownSource", () => {
         commentsTruncated: false,
         children: [],
         blocking: [],
+        related: [],
         transitions: [],
         locator: `work/${filename}`,
       });
@@ -497,7 +498,16 @@ describe("MarkdownSource", () => {
         { ref: { sourceId, itemId: id("fd-bbbbbb") }, status: "done" },
         actor,
       );
-      assert.isFalse((yield* adapter.get(runtime, id("fd-aaaaaa"))).blocked);
+      const unblocked = yield* adapter.get(runtime, id("fd-aaaaaa"));
+      assert.isFalse(unblocked.blocked);
+      // Each blocker the source holds carries its status, a done one too; a missing one has none.
+      assert.deepStrictEqual(unblocked.related, [
+        { itemId: id("fd-bbbbbb"), key: "fd-bbbbbb", status: "done" },
+        { itemId: id("fd-cccccc"), key: "fd-cccccc", status: "cancelled" },
+      ]);
+      assert.deepStrictEqual((yield* adapter.get(runtime, id("fd-bbbbbb"))).related, [
+        { itemId: id("fd-aaaaaa"), key: "fd-aaaaaa", status: "todo" },
+      ]);
     }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
   );
 

@@ -23424,6 +23424,9 @@
   "20d49aa2edfbeecd": "No description.",
   "94d8bea7a63ef1db": "Relationships",
   "7f1c1de6a74fa8d5": "Parent",
+  "7cc0cd9b89a2ce75": "Blocked by",
+  "1d96d3ae7365d101": "Blocking",
+  "8ff55ff287bd4691": [["key"], ", ", ["status"]],
   "e38eed78eed1d2a8": [
     {
       "i": 1,
@@ -23488,27 +23491,6 @@
   "0aac5f3ef8d468d3": "Some content could not be shown here; edit the description in the source.",
   "19cfb08bc05e2678": "Save",
   "9ec2ab8913984e04": "Relationships",
-  "2be5c1b2b6c8dba1": [
-    "Parent: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d716f7503d3a0053": [
-    "Blocked by: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "50e7adb48c2ba25c": [
-    "Blocking: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "b48ee48d5e483150": [
     {
       "i": 1,
@@ -23531,7 +23513,6 @@
   "d624dcbaadf15e3f": ["Assignee: ", ["person"]],
   "5f6e88f64d12d182": "Find a person",
   "f7558958dfbda740": "No person matches.",
-  "7cc0cd9b89a2ce75": "Blocked by",
   "3fc41083c16ce00e": "Item id",
   "c211df8c802463fb": "Item ids, comma-separated",
   "2360613aa6a353cf": [["key"], " changed while you were editing. Now: ", ["current"]],

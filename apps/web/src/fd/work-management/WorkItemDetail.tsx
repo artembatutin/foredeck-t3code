@@ -655,21 +655,31 @@ function LoadedWorkItem({
     openThread(link.threadId);
   };
 
-  const relationshipsCollapsed =
+  // An empty relation gets no row until the add button asks for one.
+  const parentShown = item.parent !== null || (relationshipsOpen && can("parent"));
+  const blockedByShown = item.blockedBy.length > 0 || (relationshipsOpen && can("blockedBy"));
+  const canAddRelationship =
     !relationshipsOpen &&
-    !item.parent &&
-    item.blockedBy.length === 0 &&
-    (can("parent") || can("blockedBy"));
+    ((can("parent") && item.parent === null) || (can("blockedBy") && item.blockedBy.length === 0));
   const bodyEditable =
     can("body") && item.bodyFidelity === "exact" && !item.bodyTruncated && bodyDraft === null;
   // With nothing to list, Relationships is only its add button, on the Description's heading row.
   const relationshipsEmpty =
-    relationshipsCollapsed && item.children.length === 0 && item.blocking.length === 0;
+    !parentShown && !blockedByShown && item.children.length === 0 && item.blocking.length === 0;
   const addRelationship = (
     <Button size="xs" variant="ghost" onClick={() => setRelationshipsOpen(true)}>
       <PlusIcon />
       {gt`Add parent or blocker`}
     </Button>
+  );
+
+  const relatedChips = (ids: ReadonlyArray<WorkItemRef["itemId"]>) => (
+    <WorkRelatedChips item={item} ids={ids} workflow={columns} onOpenItem={onOpenItem} />
+  );
+  const parentLink = item.parentSummary ? (
+    <WorkParentLink item={item} workflow={columns} onOpenItem={onOpenItem} />
+  ) : (
+    relatedChips(item.parent === null ? [] : [item.parent])
   );
 
   const sentryFacts = workSentryFactsText(item, { firstSeen: true }, messages);
@@ -1261,9 +1271,9 @@ function LoadedWorkItem({
           title={<T context="work item description field">Description</T>}
           label={gt({ context: "work item description field" })`Description`}
           actions={
-            bodyEditable || relationshipsEmpty ? (
+            bodyEditable || (relationshipsEmpty && canAddRelationship) ? (
               <>
-                {relationshipsEmpty ? addRelationship : null}
+                {relationshipsEmpty && canAddRelationship ? addRelationship : null}
                 {bodyEditable ? (
                   <Button
                     ref={attachBodyOpener}
@@ -1338,59 +1348,41 @@ function LoadedWorkItem({
           )}
         </WorkPanelSection>
 
-        {!relationshipsEmpty &&
-        (item.parent ||
-          item.blockedBy.length > 0 ||
-          item.children.length > 0 ||
-          item.blocking.length > 0 ||
-          can("parent") ||
-          can("blockedBy")) ? (
+        {relationshipsEmpty ? null : (
           <WorkPanelSection
             className="space-y-1 text-sm"
             title={<T>Relationships</T>}
             label={gt`Relationships`}
-            actions={relationshipsCollapsed ? addRelationship : undefined}
+            actions={canAddRelationship ? addRelationship : undefined}
           >
-            {relationshipsCollapsed ? null : can("parent") ? (
+            {!parentShown ? null : can("parent") ? (
               <WorkRelationshipEditor
                 item={item}
                 field="parent"
                 update={update}
-                display={
-                  item.parentSummary ? (
-                    <WorkParentLink item={item} onOpenItem={onOpenItem} />
-                  ) : undefined
-                }
+                display={item.parent === null ? undefined : parentLink}
               />
-            ) : item.parentSummary ? (
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="w-20 shrink-0 text-muted-foreground text-xs">
-                  {gt({ context: "parent work item field" })`Parent`}
-                </span>
-                <WorkParentLink item={item} onOpenItem={onOpenItem} />
-              </div>
-            ) : item.parent ? (
-              <p>
-                <T>
-                  Parent: <Var>{item.parent}</Var>
-                </T>
-              </p>
-            ) : null}
-            {relationshipsCollapsed ? null : can("blockedBy") ? (
-              <WorkRelationshipEditor item={item} field="blockedBy" update={update} />
-            ) : item.blockedBy.length > 0 ? (
-              <p>
-                <T>
-                  Blocked by: <Var>{item.blockedBy.join(", ")}</Var>
-                </T>
-              </p>
-            ) : null}
+            ) : (
+              <WorkRelationRow label={gt({ context: "parent work item field" })`Parent`}>
+                {parentLink}
+              </WorkRelationRow>
+            )}
+            {!blockedByShown ? null : can("blockedBy") ? (
+              <WorkRelationshipEditor
+                item={item}
+                field="blockedBy"
+                update={update}
+                display={item.blockedBy.length === 0 ? undefined : relatedChips(item.blockedBy)}
+              />
+            ) : (
+              <WorkRelationRow label={gt({ context: "work items blocking this one" })`Blocked by`}>
+                {relatedChips(item.blockedBy)}
+              </WorkRelationRow>
+            )}
             {item.blocking.length > 0 ? (
-              <p>
-                <T>
-                  Blocking: <Var>{item.blocking.join(", ")}</Var>
-                </T>
-              </p>
+              <WorkRelationRow label={gt({ context: "work items this one blocks" })`Blocking`}>
+                {relatedChips(item.blocking)}
+              </WorkRelationRow>
             ) : null}
             {item.children.map((child) => (
               <p key={child.itemId}>
@@ -1413,7 +1405,7 @@ function LoadedWorkItem({
               </p>
             ))}
           </WorkPanelSection>
-        ) : null}
+        )}
 
         {item.time === undefined ? null : (
           <WorkTimeSection
@@ -1504,12 +1496,88 @@ export function DraftConflict({
   );
 }
 
-/** The parent's key and title: opened in Work when the item's source holds it, else by its URL. */
-function WorkParentLink({
+function WorkRelationRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="w-20 shrink-0 text-muted-foreground text-xs">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Related items by key, each with its status where the read gave one, opening in Work on click.
+ * The keys are of the item's own source, as `blockedBy` and `blocking` name them.
+ */
+function WorkRelatedChips({
   item,
+  ids,
+  workflow,
   onOpenItem,
 }: {
   item: WorkItemDetailValue;
+  ids: ReadonlyArray<WorkItemRef["itemId"]>;
+  workflow: ReadonlyArray<WorkBoardColumn>;
+  onOpenItem: ((ref: WorkItemRef) => void) | undefined;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const related = new Map((item.related ?? []).map((entry) => [entry.itemId, entry]));
+  const chipClass =
+    "inline-flex min-w-0 items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-xs";
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-1">
+      {ids.map((itemId) => {
+        const entry = related.get(itemId);
+        const key = entry?.key ?? itemId;
+        const status =
+          entry === undefined
+            ? undefined
+            : {
+                status: entry.status,
+                ...(entry.statusName === undefined ? {} : { name: entry.statusName }),
+              };
+        const content = (
+          <>
+            {status === undefined ? null : <WorkStatusMark status={status} workflow={workflow} />}
+            {key}
+          </>
+        );
+        // The mark is hidden from assistive tech, so the chip's name carries the status.
+        const name =
+          entry === undefined
+            ? key
+            : gt({ context: "related work item key and its status" })`${{ key }}, ${{
+                status: entry.statusName ?? messages(STATUS_LABELS[entry.status]),
+              }}`;
+        return onOpenItem ? (
+          <button
+            key={itemId}
+            type="button"
+            aria-label={name}
+            className={`${chipClass} hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+            onClick={() => onOpenItem({ sourceId: item.ref.sourceId, itemId })}
+          >
+            {content}
+          </button>
+        ) : (
+          <span key={itemId} className={chipClass}>
+            {content}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** The parent's key and title: opened in Work when the item's source holds it, else by its URL. */
+function WorkParentLink({
+  item,
+  workflow,
+  onOpenItem,
+}: {
+  item: WorkItemDetailValue;
+  workflow: ReadonlyArray<WorkBoardColumn>;
   onOpenItem: ((ref: WorkItemRef) => void) | undefined;
 }) {
   const parent = item.parentSummary;
@@ -1519,7 +1587,14 @@ function WorkParentLink({
     "min-w-0 break-words rounded-sm text-left text-xs hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
   const parentId = item.parent;
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 items-center gap-1">
+      <WorkStatusMark
+        status={{
+          status: parent.status,
+          ...(parent.statusName === undefined ? {} : { name: parent.statusName }),
+        }}
+        workflow={workflow}
+      />
       {parent.inSource && parentId && onOpenItem ? (
         <button
           type="button"
@@ -1535,12 +1610,6 @@ function WorkParentLink({
       ) : (
         <span className="min-w-0 break-words text-xs">{text}</span>
       )}
-      <WorkStatusBadge
-        status={{
-          status: parent.status,
-          ...(parent.statusName === undefined ? {} : { name: parent.statusName }),
-        }}
-      />
     </span>
   );
 }

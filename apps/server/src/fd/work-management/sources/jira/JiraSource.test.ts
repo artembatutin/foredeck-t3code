@@ -596,6 +596,51 @@ describe("JiraSource", () => {
     );
   });
 
+  it.effect("reads the status of each issue a Blocks link names, either way", () =>
+    Effect.gen(function* () {
+      const fake = fakeJira((seen) =>
+        seen.path.endsWith("/comment")
+          ? { body: { comments: [] } }
+          : {
+              body: issueJson("PROJ-4", {
+                issuelinks: [
+                  {
+                    type: { name: "Blocks" },
+                    inwardIssue: {
+                      key: "PROJ-1",
+                      fields: { status: { name: "Shipped", statusCategory: { key: "done" } } },
+                    },
+                  },
+                  {
+                    type: { name: "Blocks" },
+                    outwardIssue: {
+                      key: "PROJ-9",
+                      fields: { status: { statusCategory: { key: "indeterminate" } } },
+                    },
+                  },
+                  { type: { name: "Blocks" }, outwardIssue: { key: "PROJ-10" } },
+                  {
+                    type: { name: "Relates" },
+                    inwardIssue: {
+                      key: "PROJ-2",
+                      fields: { status: { statusCategory: { key: "new" } } },
+                    },
+                  },
+                ],
+              }),
+            },
+      );
+      const adapter = yield* adapterWith(fake);
+      const detail = yield* adapter.get(runtime(), WorkItemId.make("PROJ-4"));
+      assert.deepStrictEqual(detail.blockedBy, []);
+      assert.deepStrictEqual([...detail.blocking], ["PROJ-9", "PROJ-10"]);
+      assert.deepStrictEqual(detail.related, [
+        { itemId: WorkItemId.make("PROJ-1"), key: "PROJ-1", status: "done", statusName: "Shipped" },
+        { itemId: WorkItemId.make("PROJ-9"), key: "PROJ-9", status: "in_progress" },
+      ]);
+    }),
+  );
+
   it.effect("refuses to overwrite a description it could not show", () =>
     Effect.gen(function* () {
       const fake = fakeJira((seen) =>

@@ -79,6 +79,7 @@ export {
   changedSinceLink,
   WorkItemChild,
   WorkItemParent,
+  WorkItemRelated,
   WorkItemDetail,
   WorkItemGetInput,
   WorkListQuery,
