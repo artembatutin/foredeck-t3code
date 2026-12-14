@@ -1,6 +1,7 @@
 import {
   type WorkComment,
   type WorkItemChild,
+  type WorkItemRelated,
   WorkItemId,
   type WorkItemParent,
   type WorkItemSummary,
@@ -403,6 +404,24 @@ const blockingOf = (fields: typeof IssueFieldsJson.Type) =>
       : [],
   );
 
+/** Every issue a "Blocks" link names either way, where the link carries its status. */
+const relatedOf = (fields: typeof IssueFieldsJson.Type): Array<WorkItemRelated> =>
+  (fields.issuelinks ?? []).flatMap((link) => {
+    const other =
+      link.type?.name === BLOCKS_LINK_TYPE ? (link.inwardIssue ?? link.outwardIssue) : undefined;
+    const status = other?.fields?.status;
+    if (other === undefined || status === undefined) return [];
+    const key = normalizeIssueKey(other.key);
+    return [
+      {
+        itemId: WorkItemId.make(key),
+        key,
+        status: fromJiraStatusCategory(status.statusCategory?.key ?? "", null),
+        ...(status.name === undefined ? {} : { statusName: status.name }),
+      },
+    ];
+  });
+
 export const toSummary = (
   sourceId: WorkSourceId,
   siteOrigin: string,
@@ -680,6 +699,7 @@ export const toDetail = (
     children: childrenOf(issue, found).slice(0, childrenMax),
     ...(parent === undefined ? {} : { parentSummary: parent }),
     blocking: blockingOf(issue.fields),
+    related: relatedOf(issue.fields),
     transitions: (issue.transitions ?? []).map(toTransition),
   };
 };

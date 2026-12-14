@@ -925,6 +925,18 @@ export const WorkItemParent = Schema.Struct({
 });
 export type WorkItemParent = typeof WorkItemParent.Type;
 
+/**
+ * An item the detail's blockedBy or blocking names, with its status as the read saw it.
+ * Sources list the ones they can read; a key without an entry shows without a status.
+ */
+export const WorkItemRelated = Schema.Struct({
+  itemId: WorkItemId,
+  key: Schema.String,
+  status: WorkStatus,
+  statusName: Schema.optionalKey(Schema.String),
+});
+export type WorkItemRelated = typeof WorkItemRelated.Type;
+
 export const WorkItemDetail = Schema.Struct({
   ...WorkItemSummary.fields,
   body: Schema.String.check(Schema.isMaxLength(65_536)),
@@ -940,6 +952,8 @@ export const WorkItemDetail = Schema.Struct({
   /** Absent from older servers and from sources that cannot name the parent's title. */
   parentSummary: ForwardCompatibleOptional(WorkItemParent),
   blocking: Schema.Array(WorkItemId),
+  /** Absent from older servers. */
+  related: Schema.optionalKey(ForwardCompatibleArray(WorkItemRelated)),
   links: ForwardCompatibleArray(WorkThreadLink),
   transitions: ForwardCompatibleArray(WorkTransition),
   capabilities: WorkSourceCapabilities,

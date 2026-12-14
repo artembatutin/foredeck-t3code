@@ -46,11 +46,11 @@ const detailBody = (number: number, overrides: Record<string, unknown> = {}) =>
     data: {
       repository: {
         issue: {
-          ...issue(number, overrides),
           body: "Body",
           subIssues: { nodes: [] },
           blocking: { nodes: [] },
           comments: { totalCount: 0, nodes: [] },
+          ...issue(number, overrides),
         },
       },
     },
@@ -522,6 +522,7 @@ describe("GitHubIssuesSource", () => {
           detailBody(6, {
             issueDependenciesSummary: { blockedBy: 1 },
             blockedBy: { nodes: [{ number: 2, state: "OPEN" }] },
+            blocking: { nodes: [{ number: 9, state: "CLOSED", stateReason: "COMPLETED" }] },
             assignees: { nodes: [{ login: "octo", name: "Octo Cat" }] },
           }),
         ),
@@ -532,6 +533,10 @@ describe("GitHubIssuesSource", () => {
       assert.deepStrictEqual([...detail.blockedBy], [WorkItemId.make("2")]);
       assert.deepStrictEqual(detail.assignee, { id: "octo", label: "Octo Cat" });
       assert.strictEqual(detail.revision, "2026-10-20T10:00:00Z|I_6");
+      assert.deepStrictEqual(detail.related, [
+        { itemId: WorkItemId.make("2"), key: "#2", status: "todo" },
+        { itemId: WorkItemId.make("9"), key: "#9", status: "done" },
+      ]);
     }),
   );
 

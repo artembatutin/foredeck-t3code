@@ -23862,6 +23862,9 @@
   "20d49aa2edfbeecd": "Aucune description.",
   "94d8bea7a63ef1db": "Relations",
   "7f1c1de6a74fa8d5": "Parent",
+  "7cc0cd9b89a2ce75": "Bloqué par",
+  "1d96d3ae7365d101": "Blocking",
+  "8ff55ff287bd4691": [["key"], ", ", ["status"]],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23910,27 +23913,6 @@
   "0aac5f3ef8d468d3": "Une partie du contenu ne peut pas être affichée ici ; modifiez la description dans la source.",
   "19cfb08bc05e2678": "Enregistrer",
   "9ec2ab8913984e04": "Relations",
-  "2be5c1b2b6c8dba1": [
-    "Parent : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d716f7503d3a0053": [
-    "Bloqué par : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "50e7adb48c2ba25c": [
-    "Bloque : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "b48ee48d5e483150": [
     {
       "i": 1,
@@ -23953,7 +23935,6 @@
   "d624dcbaadf15e3f": ["Assigné : ", ["person"]],
   "5f6e88f64d12d182": "Trouver une personne",
   "f7558958dfbda740": "Aucune personne ne correspond.",
-  "7cc0cd9b89a2ce75": "Bloqué par",
   "3fc41083c16ce00e": "ID de l’élément",
   "c211df8c802463fb": "ID des éléments, séparés par des virgules",
   "2360613aa6a353cf": [["key"], " a changé pendant votre modification. Maintenant : ", ["current"]],

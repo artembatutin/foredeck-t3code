@@ -23845,6 +23845,9 @@
   "20d49aa2edfbeecd": "Keine Beschreibung.",
   "94d8bea7a63ef1db": "Beziehungen",
   "7f1c1de6a74fa8d5": "Übergeordnet",
+  "7cc0cd9b89a2ce75": "Blockiert durch",
+  "1d96d3ae7365d101": "Blocking",
+  "8ff55ff287bd4691": [["key"], ", ", ["status"]],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23893,27 +23896,6 @@
   "0aac5f3ef8d468d3": "Einige Inhalte können hier nicht angezeigt werden; bearbeite die Beschreibung in der Quelle.",
   "19cfb08bc05e2678": "Speichern",
   "9ec2ab8913984e04": "Beziehungen",
-  "2be5c1b2b6c8dba1": [
-    "Übergeordnet: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d716f7503d3a0053": [
-    "Blockiert durch: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "50e7adb48c2ba25c": [
-    "Blockiert: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "b48ee48d5e483150": [
     {
       "i": 1,
@@ -23936,7 +23918,6 @@
   "d624dcbaadf15e3f": ["Zugewiesene Person: ", ["person"]],
   "5f6e88f64d12d182": "Person suchen",
   "f7558958dfbda740": "Keine Person passt.",
-  "7cc0cd9b89a2ce75": "Blockiert durch",
   "3fc41083c16ce00e": "Element-ID",
   "c211df8c802463fb": "Element-IDs, durch Kommas getrennt",
   "2360613aa6a353cf": [

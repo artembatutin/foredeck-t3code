@@ -443,11 +443,19 @@ it("folds a long description, as comments fold", async () => {
   await act(async () => view.unmount());
 });
 
-it("keeps the relationship editors open once the item has a parent or blockers", async () => {
+it("gives only the item's present relations a row, adding the empty one from the add button", async () => {
   const view = await renderDetail(detailItem({ blockedBy: [WorkItemId.make("fd-aaaaaa")] }));
-  expect(buttonsNamed(view.root, "Add parent or blocker")).toHaveLength(0);
-  expect(editors(view)).toHaveLength(2);
+  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["blockedBy"]);
+  const [add] = buttonsNamed(section(view, "Relationships"), "Add parent or blocker");
+  await act(async () => add!.props.onClick());
+  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["parent", "blockedBy"]);
   await act(async () => view.unmount());
+  const both = await renderDetail(
+    detailItem({ parent: WorkItemId.make("fd-cccccc"), blockedBy: [WorkItemId.make("fd-aaaaaa")] }),
+  );
+  expect(buttonsNamed(both.root, "Add parent or blocker")).toHaveLength(0);
+  expect(editors(both)).toHaveLength(2);
+  await act(async () => both.unmount());
 });
 
 it("opens a child of the item from its row in Relationships", async () => {
@@ -483,6 +491,70 @@ it("opens a child of the item from its row in Relationships", async () => {
   await act(async () => view.unmount());
 });
 
+it("shows done blockers as chips with their status that open the item, and no empty Parent row", async () => {
+  const onOpenItem = vi.fn();
+  const blockers = [WorkItemId.make("fd-h6e1n3"), WorkItemId.make("fd-web5z8")];
+  shownItem = detailItem({
+    blockedBy: blockers,
+    related: blockers.map((itemId) => ({ itemId, key: itemId, status: "done" as const })),
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemDetail
+        environmentId={EnvironmentId.make("env")}
+        projectId={ProjectId.make("project")}
+        itemRef={ref}
+        onOpenItem={onOpenItem}
+        onClose={vi.fn()}
+      />,
+    );
+  });
+  const relationships = section(view, "Relationships");
+  expect(textOf(relationships)).not.toContain("None");
+  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["blockedBy"]);
+  expect(buttonsNamed(relationships, "Add parent or blocker")).toHaveLength(1);
+  const chips = blockers.map((key) => buttonsNamed(relationships, key)[0]!);
+  expect(chips.map((chip) => statusMarks(chip))).toEqual([["done"], ["done"]]);
+  await act(async () => chips[1]!.props.onClick());
+  expect(onOpenItem).toHaveBeenCalledWith({ sourceId: ref.sourceId, itemId: blockers[1] });
+  await act(async () => view.unmount());
+});
+
+it("shows a blocker the read gave no status for, and an item this one blocks, as chips", async () => {
+  const onOpenItem = vi.fn();
+  shownItem = detailItem({
+    blockedBy: [WorkItemId.make("fd-aaaaaa")],
+    blocking: [WorkItemId.make("fd-st0013")],
+    related: [{ itemId: WorkItemId.make("fd-st0013"), key: "fd-st0013", status: "in_progress" }],
+    capabilities: { ...detailItem().capabilities, fields: ["title", "body"] },
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemDetail
+        environmentId={EnvironmentId.make("env")}
+        projectId={ProjectId.make("project")}
+        itemRef={ref}
+        onOpenItem={onOpenItem}
+        onClose={vi.fn()}
+      />,
+    );
+  });
+  const relationships = section(view, "Relationships");
+  const [blocker] = buttonsNamed(relationships, "fd-aaaaaa");
+  expect(statusMarks(blocker!)).toEqual([]);
+  const [blocked] = buttonsNamed(relationships, "fd-st0013");
+  expect(statusMarks(blocked!)).toEqual(["progress-half"]);
+  await act(async () => blocked!.props.onClick());
+  expect(onOpenItem).toHaveBeenCalledWith({
+    sourceId: ref.sourceId,
+    itemId: WorkItemId.make("fd-st0013"),
+  });
+  expect(buttonsNamed(relationships, "Add parent or blocker")).toHaveLength(0);
+  await act(async () => view.unmount());
+});
+
 const initiative = {
   key: "INIT-1",
   title: "Revenue initiative",
@@ -493,12 +565,11 @@ const initiative = {
 const parentEditor = (view: ReactTestRenderer) =>
   editors(view).find((node) => node.props["data-editor"] === "parent")!;
 
-it("leaves an editable parent without a summary to the editor's own text", async () => {
-  const view = await renderDetail(detailItem({ blockedBy: [WorkItemId.make("fd-aaaaaa")] }));
-  expect(parentEditor(view).props["data-has-display"]).toBe(false);
-  await act(async () => view.unmount());
+it("shows an editable parent without a summary as its key's chip", async () => {
   const markdown = await renderDetail(detailItem({ parent: WorkItemId.make("fd-cccccc") }));
-  expect(parentEditor(markdown).props["data-has-display"]).toBe(false);
+  const editor = parentEditor(markdown);
+  expect(editor.props["data-has-display"]).toBe(true);
+  expect(textOf(editor)).toBe("fd-cccccc");
   await act(async () => markdown.unmount());
 });
 

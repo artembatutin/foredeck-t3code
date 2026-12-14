@@ -23766,6 +23766,9 @@
   "20d49aa2edfbeecd": "Sem descrição.",
   "94d8bea7a63ef1db": "Relações",
   "7f1c1de6a74fa8d5": "Pai",
+  "7cc0cd9b89a2ce75": "Bloqueado por",
+  "1d96d3ae7365d101": "Blocking",
+  "8ff55ff287bd4691": [["key"], ", ", ["status"]],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23814,27 +23817,6 @@
   "0aac5f3ef8d468d3": "Parte do conteúdo não pôde ser exibida aqui; edite a descrição na fonte.",
   "19cfb08bc05e2678": "Salvar",
   "9ec2ab8913984e04": "Relações",
-  "2be5c1b2b6c8dba1": [
-    "Pai: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d716f7503d3a0053": [
-    "Bloqueado por: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "50e7adb48c2ba25c": [
-    "Bloqueando: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "b48ee48d5e483150": [
     {
       "i": 1,
@@ -23857,7 +23839,6 @@
   "d624dcbaadf15e3f": ["Responsável: ", ["person"]],
   "5f6e88f64d12d182": "Encontrar uma pessoa",
   "f7558958dfbda740": "Nenhuma pessoa corresponde.",
-  "7cc0cd9b89a2ce75": "Bloqueado por",
   "3fc41083c16ce00e": "ID do item",
   "c211df8c802463fb": "IDs de itens, separados por vírgula",
   "2360613aa6a353cf": [["key"], " mudou enquanto você editava. Agora: ", ["current"]],
