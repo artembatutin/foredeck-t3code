@@ -442,7 +442,7 @@ describe("arrow keys on the board", () => {
       { router: false },
     );
   const cardButton = (container: HTMLElement, itemId: string) =>
-    container.querySelector<HTMLElement>(`[data-work-item$=':${itemId}'] > button`)!;
+    container.querySelector<HTMLElement>(`[data-work-item$=':${itemId}'] [data-board-card]`)!;
 
   it("moves down and up a column, and to its first and last card", async () => {
     await using screen = await renderWalk([card("fd-1"), card("fd-2"), card("fd-3")]);

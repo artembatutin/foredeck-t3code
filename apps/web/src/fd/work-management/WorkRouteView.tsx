@@ -17,6 +17,7 @@ import {
   WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_LAYOUTS,
   WORK_SORTS,
+  workBoardColumnOf,
   workBoardColumns,
   workBoardWorkflow,
   type WorkBoardWorkflows,
@@ -64,8 +65,10 @@ import {
   type WorkItemSummary,
   type WorkListFilter,
   type WorkOpenItem,
+  type WorkPerson,
   type WorkPriorityOption,
   type WorkSource,
+  type WorkSourceId,
   type WorkWorkflowStatus,
   workItemRefString,
   workSourceBoardColumns,
@@ -118,6 +121,7 @@ import { SidebarInset } from "../../components/ui/sidebar";
 import { Spinner } from "../../components/ui/spinner";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { useClientSettings } from "~/hooks/useSettings";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useEscapeToGoBack } from "./useEscapeToGoBack";
@@ -146,6 +150,14 @@ import {
   workEnvironment,
 } from "./state";
 import { WorkListGroupSection } from "./WorkListGroupSection";
+import { workMoveTargets } from "./WorkMoveMenu";
+import {
+  useWorkItemQuickEdit,
+  useWorkListStatusMoves,
+  useWorkQuickEdits,
+  type WorkItemMenuStatus,
+  type WorkQuickUpdate,
+} from "./WorkQuickEdit";
 import { WorkRowMeta } from "./WorkRowMeta";
 import {
   type WorkAssigneeFilter,
@@ -690,16 +702,17 @@ function WorkProjectView({
         })
       : EMPTY_WORKFLOWS,
   );
-  const boardColumns = board
-    ? workBoardColumns(
-        shownSources.map((source) => ({
-          sourceId: source.sourceId,
-          statuses: workBoardWorkflow(source, workflows.statuses.get(source.sourceId) ?? null),
-          shown: workSourceBoardColumns(source.config),
-        })),
-        { workStatusColumns: !workflowsSupported },
-      )
-    : [];
+  // The list reads them only for a row's right-click Status.
+  const statusColumns = () =>
+    workBoardColumns(
+      shownSources.map((source) => ({
+        sourceId: source.sourceId,
+        statuses: workBoardWorkflow(source, workflows.statuses.get(source.sourceId) ?? null),
+        shown: workSourceBoardColumns(source.config),
+      })),
+      { workStatusColumns: !workflowsSupported },
+    );
+  const boardColumns = board ? statusColumns() : [];
   // The board's done and cancelled columns once clicked; until then they open only for the item
   // open beside them, as Done does in the list.
   const [boardOpen, setBoardOpen] = useState<ReadonlySet<string> | null>(null);
@@ -897,6 +910,7 @@ function WorkProjectView({
   });
   const canCreate = useWorkWritable(environmentId, workCommands.createItem, "items.write");
   const canSetStatus = useWorkWritable(environmentId, workCommands.setStatus, "items.write");
+  const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
 
   const supported = support.size > 0;
   const readable = readableEnvironments.length > 0;
@@ -1011,6 +1025,34 @@ function WorkProjectView({
   const dialogSource = creating ?? (search.new === true ? createSource : null);
   const selectItem = (item: WorkItemSummary) =>
     setSearch({ item: workItemRefString(item.ref), assignedToMe });
+  const panelToastAnchor = useRef<HTMLDivElement>(null);
+  const quickEdits = useWorkQuickEdits({ onStale: refreshQueries, toastAnchor: panelToastAnchor });
+  const statusMoves = useWorkListStatusMoves({
+    onStale: refreshQueries,
+    openItem: selectItem,
+    toastAnchor: panelToastAnchor,
+  });
+  // Read only while a row's assignee picker or menu is open.
+  const suggestionsOf = useStableCallback((sourceId: WorkSourceId) =>
+    workAssigneeSuggestions(loadedItems, sourceId),
+  );
+  const statusMenuOf = useStableCallback(
+    (source: WorkSource, item: WorkItemSummary): WorkItemMenuStatus => {
+      if (environmentId === null || !canSetStatus) return null;
+      const columns = statusColumns();
+      return {
+        move: workMoveTargets(
+          columns,
+          item.ref.sourceId,
+          workBoardColumnOf(columns, item),
+          null,
+          statusMoves.columnName,
+        ),
+        loading: false,
+        onMove: (key) => void statusMoves.move(environmentId, source, item, columns, key),
+      };
+    },
+  );
   const signalEntries = items.map((entry) => {
     const links = itemLinks.get(workItemRefString(entry.item.ref));
     const signal = workItemSignal(entry.item, linksKnown ? links : null, shellOf);
@@ -1042,10 +1084,9 @@ function WorkProjectView({
           statuses: entry.source.capabilities.statuses,
           breakdownProposal,
         })?.markDone === true;
-      return { ...entry, signal, markDone };
+      return { ...entry, item: quickEdits.shown(entry.item), signal, markDone };
     },
   );
-  const panelToastAnchor = useRef<HTMLDivElement>(null);
   const markItemDone = useWorkRowMarkDone({
     onStale: refreshQueries,
     openItem: selectItem,
@@ -1079,6 +1120,11 @@ function WorkProjectView({
         onMarkDone={markItemDone}
         selected={isSelected(item)}
         onSelect={selectItem}
+        canWrite={canWrite}
+        canMove={canSetStatus}
+        onEdit={quickEdits.update}
+        suggestionsOf={suggestionsOf}
+        statusMenuOf={statusMenuOf}
       />
     );
   // Group headers sit outside the list items, so only rows take part in the walk.
@@ -1281,6 +1327,9 @@ function WorkProjectView({
         onStale={refreshQueries}
         toastAnchor={panelToastAnchor}
         revealCard={workCreatedCard(kept, environmentId, search.item)}
+        canEdit={canWrite}
+        onEdit={quickEdits.update}
+        suggestionsOf={suggestionsOf}
       />
     );
   const body = !supported ? (
@@ -1844,7 +1893,7 @@ function WorkItemSignalMark({
 }
 
 // Memoised on primitives: thread shells tick several times a second while a run streams.
-const WorkItemRow = memo(function WorkItemRow({
+export const WorkItemRow = memo(function WorkItemRow({
   environmentId,
   projectId,
   source,
@@ -1863,6 +1912,11 @@ const WorkItemRow = memo(function WorkItemRow({
   onMarkDone,
   selected,
   onSelect,
+  canWrite,
+  canMove,
+  onEdit,
+  suggestionsOf,
+  statusMenuOf,
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
@@ -1890,10 +1944,30 @@ const WorkItemRow = memo(function WorkItemRow({
   onMarkDone: (environmentId: EnvironmentId, item: WorkItemSummary) => Promise<void>;
   selected: boolean;
   onSelect: (item: WorkItemSummary) => void;
+  /** Whether this connection may write Work; the row changes only what its source can write. */
+  canWrite: boolean;
+  /** Whether this connection may set statuses, which the right-click menu then offers. */
+  canMove: boolean;
+  onEdit: WorkQuickUpdate;
+  suggestionsOf: (sourceId: WorkSourceId) => ReadonlyArray<WorkPerson>;
+  /** The right-click menu's Status for the item; null where its status cannot be set here. */
+  statusMenuOf: (source: WorkSource, item: WorkItemSummary) => WorkItemMenuStatus;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const [marking, setMarking] = useState(false);
+  const listItem = useRef<HTMLDivElement>(null);
+  const edits = useWorkItemQuickEdit({
+    environmentId,
+    source,
+    item,
+    canWrite,
+    priorities: priorityScheme,
+    suggestions: () => suggestionsOf(item.ref.sourceId),
+    update: onEdit,
+    focusTarget: () => rowButton(listItem.current),
+    status: canMove ? () => statusMenuOf(source, item) : null,
+  });
   const actionFor = (hint: WorkRowActionHint | null, merge: ReactNode) => {
     switch (workRowAction({ item, signal, markDone, hint })) {
       case "merge":
@@ -1941,9 +2015,14 @@ const WorkItemRow = memo(function WorkItemRow({
           <WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />
         ) : undefined
       }
+      // A button cannot hold the meta's controls or the title's field, so the title is the button.
+      linkedMeta={edits.metaEdit !== null || edits.renaming}
+      titleEditor={edits.titleEditor}
+      onTitleDoubleClick={edits.startRename ?? undefined}
       meta={
         <WorkRowMeta
           priorityScheme={priorityScheme}
+          edit={edits.metaEdit}
           parts={workRowMeta(
             {
               item,
@@ -1965,7 +2044,14 @@ const WorkItemRow = memo(function WorkItemRow({
   );
   const Action = RowSignal?.Action;
   return (
-    <div role="listitem" data-work-item={workItemRefString(item.ref)}>
+    <div
+      ref={listItem}
+      role="listitem"
+      data-work-item={workItemRefString(item.ref)}
+      className="group/work-item"
+      onContextMenu={edits.onContextMenu}
+      onKeyDown={(event) => edits.onKeyDown(event, true)}
+    >
       {Action ? (
         <Action environmentId={environmentId} projectId={projectId} item={item}>
           {row}
@@ -1973,6 +2059,7 @@ const WorkItemRow = memo(function WorkItemRow({
       ) : (
         row(null, null)
       )}
+      {edits.menu}
     </div>
   );
 });

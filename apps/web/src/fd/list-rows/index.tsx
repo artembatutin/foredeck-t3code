@@ -23,6 +23,8 @@ export function FdListRow({
   actions,
   aside,
   linkedMeta = false,
+  titleEditor,
+  onTitleDoubleClick,
 }: {
   glyph: ReactNode;
   /** The item's key or id, set in the monospace the pull request numbers use. */
@@ -50,6 +52,9 @@ export function FdListRow({
    * button, stretched over the whole row, and the meta's links sit above it.
    */
   linkedMeta?: boolean;
+  /** With `linkedMeta`: shown in place of the title's button while the title is edited. */
+  titleEditor?: ReactNode;
+  onTitleDoubleClick?: (() => void) | undefined;
 }) {
   const Shell = linkedMeta ? "div" : "button";
   const select = {
@@ -78,9 +83,12 @@ export function FdListRow({
             {reference}
           </span>
         ) : null}
-        {linkedMeta ? (
+        {linkedMeta && titleEditor != null ? (
+          <span className="min-w-0 grow basis-0">{titleEditor}</span>
+        ) : linkedMeta ? (
           <button
             {...select}
+            onDoubleClick={onTitleDoubleClick}
             className="min-w-0 max-w-fit grow basis-0 cursor-pointer truncate text-left text-sm after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
           >
             {title}

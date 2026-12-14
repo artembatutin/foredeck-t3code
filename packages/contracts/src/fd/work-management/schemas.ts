@@ -459,6 +459,8 @@ export const WorkSourceCapabilities = Schema.Struct({
    * mode: a mode an older client does not know reads as `none` and takes its comment box away.
    */
   commentEdits: Schema.optionalKey(Schema.Boolean),
+  /** An item can be assigned to the account the source signs in as. Absent from older servers. */
+  assignToMe: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkSourceCapabilities = typeof WorkSourceCapabilities.Type;
 
@@ -1076,6 +1078,8 @@ export const WorkItemPatch = Schema.Struct({
   ),
   labels: Schema.optionalKey(WorkLabelsPatch),
   assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** Assigns the account the source signs in as; refused beside `assignee`. */
+  assignToMe: Schema.optionalKey(Schema.Literal(true)),
   parent: Schema.optionalKey(Schema.NullOr(WorkItemId)),
   blockedBy: Schema.optionalKey(Schema.Array(WorkItemId).check(Schema.isMaxLength(50))),
   /** By name, like labels; a name the source's project does not have is refused. */

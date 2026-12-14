@@ -1072,6 +1072,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       comments: "add",
       transitions: true,
       people: true,
+      assignToMe: true,
       closeOnMerge: true,
       filters: ["assignee", "type", "status", "version"],
       commentEdits: true,

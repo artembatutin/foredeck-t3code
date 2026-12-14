@@ -1881,6 +1881,25 @@ const make = Effect.gen(function* () {
       : Effect.fail(new WorkInvalid({ detail: "Give a priority or a native priority, not both." }));
   };
 
+  /** The account `assignToMe` names, asked of the source only once it is checked. */
+  const assignedToMe = (
+    adapter: WorkSourceAdapter,
+    runtime: WorkSourceRuntime,
+    assignToMe: true | undefined,
+    assignee: string | null | undefined,
+  ): Effect.Effect<string | undefined, WorkDomainError> => {
+    if (assignToMe !== true) return Effect.undefined;
+    if (assignee !== undefined) {
+      return Effect.fail(new WorkInvalid({ detail: "Assign the item to you or to a person." }));
+    }
+    if (adapter.me === undefined) {
+      return Effect.fail(
+        new WorkUnsupported({ detail: "This source cannot assign items to you." }),
+      );
+    }
+    return adapter.me(runtime);
+  };
+
   const createItem: WorkService["Service"]["createItem"] = Effect.fn("WorkService.createItem")(
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkWriteScope]);
@@ -1897,19 +1916,10 @@ const make = Effect.gen(function* () {
         }
       }
       const { assignToMe, ...fields } = input;
-      if (assignToMe === true) {
-        if (fields.assignee !== undefined) {
-          return yield* new WorkInvalid({ detail: "Assign the item to you or to a person." });
-        }
-        if (adapter.me === undefined) {
-          return yield* new WorkUnsupported({ detail: "This source cannot assign items to you." });
-        }
-      }
-      const me = adapter.me;
-      const request =
-        assignToMe === true && me !== undefined
-          ? Effect.map(me(runtime), (assignee) => ({ ...fields, assignee }))
-          : Effect.succeed(fields);
+      const request = Effect.map(
+        assignedToMe(adapter, runtime, assignToMe, fields.assignee),
+        (assignee) => (assignee === undefined ? fields : { ...fields, assignee }),
+      );
       const created = yield* replayed(
         actor,
         "create",
@@ -1940,7 +1950,13 @@ const make = Effect.gen(function* () {
       if (input.fixVersions !== undefined && !adapter.capabilities.fields.includes("fixVersions")) {
         return yield* new WorkUnsupported({ detail: "This source has no versions." });
       }
-      const patch = { ...input, ref: yield* canonicalRef(input.ref) };
+      const { assignToMe, ...fields } = input;
+      const assignee = yield* assignedToMe(adapter, runtime, assignToMe, fields.assignee);
+      const patch = {
+        ...fields,
+        ...(assignee === undefined ? {} : { assignee }),
+        ref: yield* canonicalRef(input.ref),
+      };
       // Every reader is served a body cut at the wire cap; saving one back would drop the rest.
       if (patch.body !== undefined) {
         const current = yield* observed(patch.ref.sourceId, adapter.get(runtime, patch.ref.itemId));
