@@ -19,6 +19,10 @@ import {
   usePrimarySettingsAvailable,
 } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
+import {
+  followSettingsTarget,
+  scrollSettingsTargetIntoPane,
+} from "../../fd/settings-target-follow";
 import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -92,11 +96,9 @@ function scrollAndFocusSettingsTarget(target: HTMLElement, highlight = true): vo
       : target);
 
   const scroll = () =>
-    scrollTarget.scrollIntoView({
-      behavior: prefersReducedMotion ? "auto" : "smooth",
-      block: "center",
-    });
+    scrollSettingsTargetIntoPane(target, scrollTarget, prefersReducedMotion ? "auto" : "smooth");
   scroll();
+  followSettingsTarget(target, () => scrollSettingsTargetIntoPane(target, scrollTarget, "auto"));
   const panel = target.parentElement?.closest<HTMLElement>(
     '[data-slot="collapsible-panel"][data-open]',
   );
