@@ -5995,6 +5995,19 @@
     ]
   ],
   "782acf290b10128b": "Füge vorhandene Git-Checkouts in dieser Umgebung hinzu. Neue Gespräche verwenden diese Liste; bestehende Gespräche behalten ihre gespeicherten Repositorys. Beim Entfernen eines Eintrags bleiben seine Dateien erhalten. Mehrere Repositorys teilen sich ihre Checkouts und deaktivieren Worktrees und das Rückgängigmachen ganzer Runden.",
+  "8286402b302d6c64": ["Erledigt · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Eingabe nötig",
   "8e4718c779c60cce": "Erledigt",
   "512c0fd8ae5f4b68": "Archiviert",
@@ -8172,9 +8185,6 @@
   "fb76e91f79908d64": [["author"], " schrieb:"],
   "99336c2af1808c7a": "bearbeitet",
   "07fb08ec6b154632": ["Aktionen für den Kommentar von ", ["author"]],
-  "8286402b302d6c64": ["Erledigt · ", ["roles"]],
-  "482d9ae219a426c5": ["Erledigt · ", ["roles"], " · geliefert vor ", ["time"]],
-  "149ea2f85b10bd37": ["Erledigt · ", ["roles"], " · abgebrochen vor ", ["time"]],
   "8f6dba89bf72fc44": "Thread",
   "9681a5809aa2fd0c": "Aktualisierung an den Thread senden",
   "943a74ae98731f35": [["key"], " zurück auf „Zu erledigen“ setzen"],

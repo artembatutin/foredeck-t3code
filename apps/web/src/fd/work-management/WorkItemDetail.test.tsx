@@ -377,11 +377,6 @@ const renderDetail = async (
 };
 const textOf = (node: ReactTestInstance): string =>
   node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
-/** The children the DOM gets under `node`: components are looked through to what they render. */
-const domChildren = (node: ReactTestInstance): Array<string | ReactTestInstance> =>
-  node.children.flatMap((child) =>
-    typeof child === "string" || typeof child.type === "string" ? [child] : domChildren(child),
-  );
 /** The status kinds and priorities the marks under `root` show, in order. */
 const statusMarks = (root: ReactTestInstance) =>
   root
@@ -557,10 +552,10 @@ it("puts the thread actions in the Threads section, which says None yet. when em
 });
 
 it.each([
-  ["delivered", "Settled · Author, Reviewer · delivered 4m ago"],
-  ["cancelled", "Settled · Author, Reviewer · cancelled 4m ago"],
+  ["delivered", "2 threads · Author, Reviewer"],
+  ["cancelled", "2 threads · Author, Reviewer"],
 ] as const)(
-  "folds the latest delivery's settled threads under one line saying it was %s",
+  "folds the latest delivery's settled threads, once it was %s, under one line naming them",
   async (outcome, line) => {
     const settledAt = "2026-12-06T10:00:00.000Z";
     const settledLink = (threadId: string) =>
@@ -609,12 +604,6 @@ it.each([
     const summary = folds[0]!.findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
     expect(summary.props["aria-expanded"]).toBe(false);
     expect(textOf(summary)).toBe(line);
-    // Text set loose in the summary's flex box becomes its own flex item and drops its trailing
-    // space on screen ("delivered4m ago"), so the sentence must sit inside one inline element.
-    const box = summary.findAll(
-      (node) => typeof node.props.className === "string" && node.props.className.includes("flex-1"),
-    )[0]!;
-    expect(domChildren(box).some((child) => typeof child === "string")).toBe(false);
     expect(
       folds[0]!.findAll((node) => node.type === "button" && textOf(node) === "author"),
     ).toHaveLength(1);
@@ -809,6 +798,95 @@ describe("an item whose read failed", () => {
     expect(view.root.findAll((node) => node.props["data-spinner"] !== undefined)).toHaveLength(0);
     expect(buttonsNamed(view.root, "Retry")).toHaveLength(0);
     expect(textOf(view.root)).not.toContain("The source could not be reached.");
+    await act(async () => view.unmount());
+  });
+});
+
+describe("a finished item's threads", () => {
+  const endedAt = "2026-12-06T10:00:00.000Z";
+  const settledLink = (threadId: string) =>
+    ({
+      ref,
+      threadId: ThreadId.make(threadId),
+      source: "started",
+      origin: "factory",
+      linkedAt: "2026-12-06T09:00:00.000Z",
+      settledAt: endedAt,
+      snapshot: {
+        key: "fd-7k3qa2",
+        title: "Ship",
+        status: "todo",
+        url: null,
+        revision: "r1",
+        autoStarted: false,
+      },
+      run: null,
+    }) satisfies WorkThreadLink;
+  const roles: Record<string, string> = { author: "Author", reviewer: "Reviewer" };
+  const threadDeliveries = ({
+    children,
+  }: {
+    readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+  }) =>
+    children((threadId) => ({
+      deliveryId: "d1",
+      role: roles[threadId]!,
+      latest: true,
+      ended: { outcome: "delivered", at: endedAt },
+    }));
+  // Factory's section, which says how the delivery ended and when.
+  const factorySection: WorkItemSection = () => (
+    <section aria-label="Factory">
+      Done · PR #417 merged <time dateTime={endedAt}>4m ago</time>
+    </section>
+  );
+  const render = async (status: WorkItemDetailValue["status"]) => {
+    shownItem = detailItem({ status, links: [settledLink("author"), settledLink("reviewer")] });
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <WorkItemDetail
+          environmentId={EnvironmentId.make("env")}
+          projectId={ProjectId.make("project")}
+          itemRef={ref}
+          itemSection={factorySection}
+          threadDeliveries={threadDeliveries}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    return view;
+  };
+  const topLevel = (root: ReactTestInstance, name: string) =>
+    buttonsNamed(root, name).filter((node) => node.props["data-menu-item"] === undefined);
+  const menuItems = (root: ReactTestInstance, name: string) =>
+    buttonsNamed(root, name).filter((node) => node.props["data-menu-item"] !== undefined);
+
+  it.each(["done", "cancelled"] as const)(
+    "says once when a %s item's delivery ended and puts the thread actions in one menu",
+    async (status) => {
+      const view = await render(status);
+      expect(view.root.findAll((node) => node.type === "time")).toHaveLength(1);
+      expect(textOf(view.root).split("4m ago")).toHaveLength(2);
+      const threads = section(view, "Threads");
+      for (const name of ["Start", "Add to prompt", "Link to a thread"]) {
+        expect(topLevel(view.root, name)).toHaveLength(0);
+        expect(menuItems(threads, name)).toHaveLength(1);
+      }
+      expect(
+        threads.findAll((node) => node.type === "button" && node.props["data-menu-trigger"]),
+      ).toHaveLength(1);
+      await act(async () => view.unmount());
+    },
+  );
+
+  it("keeps an open item's thread actions as buttons", async () => {
+    const view = await render("in_progress");
+    const threads = section(view, "Threads");
+    for (const name of ["Start", "Add to prompt", "Link to a thread"]) {
+      expect(topLevel(threads, name)).toHaveLength(1);
+      expect(menuItems(threads, name)).toHaveLength(0);
+    }
     await act(async () => view.unmount());
   });
 });

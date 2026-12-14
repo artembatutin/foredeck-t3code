@@ -5771,6 +5771,19 @@
     ]
   ],
   "782acf290b10128b": "Add existing Git checkouts on this environment. New conversations use this list; existing conversations keep their saved repositories. Removing an entry keeps its files. Multiple repositories share their checkouts and disable worktrees and whole-turn undo.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Needs input",
   "8e4718c779c60cce": "Settled",
   "512c0fd8ae5f4b68": "Archived",
@@ -7911,9 +7924,6 @@
   "fb76e91f79908d64": [["author"], " wrote:"],
   "99336c2af1808c7a": "edited",
   "07fb08ec6b154632": ["Actions for ", ["author"], "'s comment"],
-  "8286402b302d6c64": ["Settled · ", ["roles"]],
-  "482d9ae219a426c5": ["Settled · ", ["roles"], " · delivered ", ["time"], " ago"],
-  "149ea2f85b10bd37": ["Settled · ", ["roles"], " · cancelled ", ["time"], " ago"],
   "8f6dba89bf72fc44": "Thread",
   "9681a5809aa2fd0c": "Send update to thread",
   "943a74ae98731f35": ["Move ", ["key"], " back to To do"],

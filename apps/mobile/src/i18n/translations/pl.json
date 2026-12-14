@@ -6600,6 +6600,19 @@
     ]
   ],
   "782acf290b10128b": "Dodaj istniejące checkouty Git w tym środowisku. Nowe rozmowy używają tej listy; istniejące rozmowy zachowują zapisane repozytoria. Usunięcie wpisu zachowuje jego pliki. Wiele repozytoriów współdzieli checkouty i wyłącza worktree oraz cofanie całych tur.",
+  "8286402b302d6c64": ["Dokończone · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Wymaga odpowiedzi",
   "8e4718c779c60cce": "Dokończone",
   "512c0fd8ae5f4b68": "Zarchiwizowane",
@@ -9007,9 +9020,6 @@
   "fb76e91f79908d64": [["author"], " napisał(a):"],
   "99336c2af1808c7a": "edytowano",
   "07fb08ec6b154632": ["Działania dla komentarza: ", ["author"]],
-  "8286402b302d6c64": ["Dokończone · ", ["roles"]],
-  "482d9ae219a426c5": ["Dokończone · ", ["roles"], " · dostarczono ", ["time"], " temu"],
-  "149ea2f85b10bd37": ["Dokończone · ", ["roles"], " · anulowano ", ["time"], " temu"],
   "8f6dba89bf72fc44": "Wątek",
   "9681a5809aa2fd0c": "Wyślij aktualizację do wątku",
   "943a74ae98731f35": ["Przenieś ", ["key"], " z powrotem do Do zrobienia"],
