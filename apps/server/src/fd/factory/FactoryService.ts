@@ -1722,10 +1722,10 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * Moves back to todo an item a delivery's launch moved to in progress when no delivery of it is
-   * active any more, as a cancel would have, with a note saying why. Work moves it only when that
-   * launch's link auto-started it, no other thread linked it since, and it still reads in
-   * progress. Checked under the item's start lock, so a delivery starting now is seen as active.
+   * Moves back to todo, with a note, an item a delivery's launch moved to in progress once that
+   * delivery was cancelled without undoing it or is missing and none of the item is active. Work
+   * moves it only if that link auto-started it and nothing linked it since. Runs under the item's
+   * start lock, so a delivery starting now counts as active.
    */
   const repairDrift = Effect.fn("FactoryService.repairDriftItem")(
     function* (ref: WorkItemRef) {
@@ -1741,12 +1741,20 @@ const make = Effect.gen(function* () {
         return deliveryId === undefined ? [] : [{ link, deliveryId }];
       });
       // A delivery of another item, such as a parent running on this child's thread, still holds it.
+      const done = new Set<FactoryDeliveryId>();
       for (const deliveryId of new Set(launched.map(({ deliveryId }) => deliveryId))) {
         const stored = Option.getOrUndefined(yield* deliveries.get(deliveryId));
         if (stored !== undefined && !isTerminal(stored.state)) return false;
+        if (stored?.state.status === "done") done.add(deliveryId);
       }
-      const last = launched.findLast(({ link }) => link.snapshot.autoStarted);
+      const last = launched
+        .filter(({ link }) => link.snapshot.autoStarted)
+        .toSorted((a, b) => Date.parse(a.link.linkedAt) - Date.parse(b.link.linkedAt))
+        .at(-1);
       if (last === undefined) return false;
+      // Only a cancel gives the item up, or a row this database lost. A done delivery's item stays
+      // where its close-out left it: held in progress for its owner on a merge.
+      if (done.has(last.deliveryId)) return false;
       // Every thread of the ended deliveries, so a later one of them does not read as newer work.
       const moved = yield* work.undoAutoStart({
         ref,

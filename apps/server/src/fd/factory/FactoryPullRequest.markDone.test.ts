@@ -246,6 +246,29 @@ describe("Factory's automatic merge", () => {
     );
   });
 
+  it.live("keeps a merged item held in progress when Factory checks for items left there", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author } = yield* deliver(world);
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+          assert.strictEqual(yield* itemStatus(world.itemRef), "in_progress");
+
+          // A done delivery still answers for its item: only a cancelled one gave it up.
+          yield* Effect.flatMap(service, (factory) => factory.repairDrift(world.projectId));
+          assert.strictEqual(yield* itemStatus(world.itemRef), "in_progress");
+          assert.deepStrictEqual(yield* heldOf(world.itemRef), [
+            "delivery",
+            "finished",
+            fakePullRequest.number,
+          ]);
+        }),
+      { closeOnMerge: false, autoStart: true, merge: "owner" },
+    ),
+  );
+
   it.live("leaves the item as before when its pull request closes unmerged", () => {
     const writes = statusWrites();
     return withProject(

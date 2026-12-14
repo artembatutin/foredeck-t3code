@@ -450,7 +450,9 @@ that ends a delivery without that undo (a crash between storing the cancel and t
 delivery row this database no longer has) would leave the item in progress, and the queue reads
 only todo items, so Factory would skip it with nothing showing it stuck. Every queue read, and a
 check of every project at boot, therefore moves back to todo, with a note, an item that a Factory
-launch auto-started while no delivery of the item is active
+launch auto-started when that delivery ended cancelled or is missing and no delivery of the item is
+active. A done delivery's item is left as its close-out left it, held in progress for its owner
+after a merge
 ([`FactoryService.repairDrift`](../../apps/server/src/fd/factory/FactoryService.ts)). It goes
 through Work's `undoAutoStart`, so a thread linked since, or an item someone moved, is left alone,
 and it runs under the item's start lock, so a delivery starting at that moment counts as active.
