@@ -122,6 +122,18 @@ const readyToMerge = {
   presentation: { word: "Ready to merge", tone: "yours", yours: true },
 } as FactoryFleetRow;
 
+const pullRequest = { number: 7, url: "https://example.test/pull/7" };
+const prOpen = fleetRow("cccccc", {
+  status: "pr_open",
+  stage: { name: "pr", kind: "pr" },
+  proceeding: false,
+  pullRequest,
+});
+const followingThrough = fleetRow("dddddd", {
+  stage: { name: "follow_through", kind: "agent" },
+  pullRequest,
+});
+
 let renderer: ReactTestRenderer | undefined;
 
 afterEach(async () => {
@@ -204,5 +216,19 @@ describe("a fleet row under Needs you", () => {
       expect(rowButton.findAll((node) => said.includes(node))).toHaveLength(said.length);
       expect(part(aside, "menu").findAll((node) => node.props["data-menu"] === "")).toHaveLength(1);
     }
+  });
+});
+
+describe("a fleet row's pull request", () => {
+  it("is named once: by its line while it waits on its owner, else by its number", async () => {
+    expect(prOpen.pullRequestLine).toContain("PR #7");
+    expect(followingThrough.pullRequestLine).toBeUndefined();
+    const root = await mountSections([prOpen, followingThrough]);
+    const [waiting, following] = rows(root);
+    expect(textOf(waiting!).match(/#7/g)).toEqual(["#7"]);
+    expect(textOf(following!).match(/#7/g)).toEqual(["#7"]);
+    expect(
+      following!.findAll((node) => node.type === "a" && node.props.href === pullRequest.url),
+    ).toHaveLength(1);
   });
 });

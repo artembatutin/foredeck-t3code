@@ -144,7 +144,8 @@ export function FactoryFleetListRow({
         </span>
       )}
       <FactoryFleetRowLine parts={metaParts} stages={row.stages} sinceTitle={sinceTitle} />
-      {row.pullRequest === undefined ? null : (
+      {/* A pull request waiting on its owner is named by the line under the row already. */}
+      {row.pullRequest === undefined || row.pullRequestLine !== undefined ? null : (
         <a
           href={row.pullRequest.url}
           target="_blank"
