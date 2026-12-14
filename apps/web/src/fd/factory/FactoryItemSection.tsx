@@ -351,6 +351,7 @@ function ItemSection({
   useReportOpenWorkItem({
     ...target,
     key: item.key,
+    labels: item.labels,
     openStart: onStart,
     resume: current?.controls.resume === true ? paletteResume : undefined,
     stop: current?.controls.stop === true ? paletteStop : undefined,

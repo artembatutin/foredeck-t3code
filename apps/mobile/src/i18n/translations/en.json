@@ -7355,6 +7355,8 @@
   "f844a490d3d27a9c": ["Merge the pull request for ", ["item"]],
   "587680cf8c576047": ["More actions for ", ["label"]],
   "428162a62b486f89": ["Couldn't read Factory deliveries: ", ["error"]],
+  "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
+  "66e785d388691d91": "Deliver",
   "9132eb893b44130d": ["Couldn't refresh Factory deliveries: ", ["error"]],
   "49bf0e475b541586": "Factory delivers this item on its own.",
   "0dc5d696611f4375": "Deliver again",

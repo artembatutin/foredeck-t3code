@@ -36,6 +36,7 @@ import { useProject, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { confirmFactoryDeliver } from "./confirmNeedsOwner";
 import { CommandEditor, CommandRule, RoleEditor } from "./FactorySettingsScreen";
 import { factoryEnvironment } from "./state";
 import {
@@ -50,7 +51,11 @@ const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 export interface FactoryStartActionProps {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly item: { readonly ref: WorkItemRef; readonly kind: WorkSourceKind };
+  readonly item: {
+    readonly ref: WorkItemRef;
+    readonly kind: WorkSourceKind;
+    readonly labels?: ReadonlyArray<string> | undefined;
+  };
   /** The sheet that offers it is busy. */
   readonly disabled: boolean;
   /** Runs a start under the sheet's pending state: null closes the sheet, a text is shown by it. */
@@ -149,7 +154,13 @@ export function FactoryStartAction({
 
   if (!deliverable) return children(null);
 
-  const deliver = (fix?: FactoryStartSetupFix) => {
+  const deliver = async (fix?: FactoryStartSetupFix) => {
+    const text = {
+      question: gt`This item waits on you. Deliver anyway?`,
+      cancel: gt`Cancel`,
+      deliver: gt`Deliver`,
+    };
+    if (!(await confirmFactoryDeliver(item, text))) return;
     setPending(true);
     setRanHere(true);
     return run(async () => {

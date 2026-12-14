@@ -1,4 +1,5 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -32,10 +33,57 @@ describe("Deliver in the palette", () => {
         delivered.push(args);
         return null;
       },
+      confirm: async () => true,
       report: () => undefined,
     });
     expect(actions.map((action) => action.title)).toEqual(["Deliver work item"]);
     for (const action of actions) await action.run();
     expect(delivered).toEqual([[target]]);
+  });
+
+  it("asks first for an item waiting on its owner, and starts nothing when declined", async () => {
+    const delivered: Array<FactoryDeliverTarget> = [];
+    const asked: Array<string> = [];
+    let answer = false;
+    const [action] = factoryPaletteActions({
+      openItem: {
+        ...target,
+        key: "FD-12",
+        labels: [FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL],
+      },
+      destination,
+      deliver: async (started) => {
+        delivered.push(started);
+        return null;
+      },
+      confirm: async (question) => {
+        asked.push(question);
+        return answer;
+      },
+      report: () => undefined,
+    });
+    await action!.run();
+    expect(asked).toEqual(["This item waits on you. Deliver anyway?"]);
+    expect(delivered).toEqual([]);
+
+    answer = true;
+    await action!.run();
+    expect(delivered).toEqual([target]);
+  });
+
+  it("asks nothing for an item that does not wait on its owner", async () => {
+    const asked: Array<string> = [];
+    const [action] = factoryPaletteActions({
+      openItem: { ...target, key: "FD-12", labels: [FACTORY_AUTOPILOT_LABEL] },
+      destination,
+      deliver: async () => null,
+      confirm: async (question) => {
+        asked.push(question);
+        return false;
+      },
+      report: () => undefined,
+    });
+    await action!.run();
+    expect(asked).toEqual([]);
   });
 });

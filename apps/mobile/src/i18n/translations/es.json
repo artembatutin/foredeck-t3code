@@ -7550,6 +7550,8 @@
   "f844a490d3d27a9c": ["Fusionar la pull request de ", ["item"]],
   "587680cf8c576047": ["Más acciones para ", ["label"]],
   "428162a62b486f89": ["No se pudieron leer las entregas de Factory: ", ["error"]],
+  "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
+  "66e785d388691d91": "Deliver",
   "9132eb893b44130d": ["No se pudieron actualizar las entregas de Factory: ", ["error"]],
   "49bf0e475b541586": "Factory entrega este elemento por sí solo.",
   "0dc5d696611f4375": "Volver a entregar",

@@ -57,6 +57,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SectionTitle } from "./Control";
 import { FactoryPlanGate } from "./FactoryPlanGate";
+import { confirmFactoryDeliver } from "./confirmNeedsOwner";
 import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
 import { FactoryReviewBlockNotes, FactoryReviewNotesList } from "./FactoryReviewNotes";
 import { FactoryStageStrip } from "./FactoryStageStrip";
@@ -360,6 +361,12 @@ function ItemSection({
   const control = (deliveryId: FactoryDeliveryId) => ({ environmentId, input: { deliveryId } });
 
   const deliverAgain = async () => {
+    const text = {
+      question: gt`This item waits on you. Deliver anyway?`,
+      cancel: gt`Cancel`,
+      deliver: gt`Deliver`,
+    };
+    if (!(await confirmFactoryDeliver(item, text))) return;
     setPending("start");
     setError(null);
     setStartFailure(null);

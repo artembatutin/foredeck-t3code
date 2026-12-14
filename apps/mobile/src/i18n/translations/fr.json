@@ -7579,6 +7579,8 @@
   "f844a490d3d27a9c": ["Fusionner la pull request de ", ["item"]],
   "587680cf8c576047": ["Plus d’actions pour ", ["label"]],
   "428162a62b486f89": ["Impossible de lire les livraisons Factory : ", ["error"]],
+  "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
+  "66e785d388691d91": "Deliver",
   "9132eb893b44130d": ["Impossible d’actualiser les livraisons Factory : ", ["error"]],
   "49bf0e475b541586": "Factory livre cet élément de lui-même.",
   "0dc5d696611f4375": "Livrer à nouveau",

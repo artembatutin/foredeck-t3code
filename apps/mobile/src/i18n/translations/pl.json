@@ -8443,6 +8443,8 @@
   "f844a490d3d27a9c": ["Scal pull request dla ", ["item"]],
   "587680cf8c576047": ["Więcej akcji dla ", ["label"]],
   "428162a62b486f89": ["Nie udało się odczytać dostarczeń Factory: ", ["error"]],
+  "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
+  "66e785d388691d91": "Deliver",
   "9132eb893b44130d": ["Nie udało się odświeżyć dostarczeń Factory: ", ["error"]],
   "49bf0e475b541586": "Factory samodzielnie dostarcza ten element.",
   "0dc5d696611f4375": "Dostarcz ponownie",
