@@ -1,5 +1,10 @@
 import { THREAD_ROW_ACTION_CLASS_NAME, useThreadRowWorkMeta } from "~/fd/sidebar-thread-layout";
-import { ThreadStatusMarkIcon, useThreadStatusMark } from "~/fd/thread-status-mark";
+import {
+  ThreadStatusMarkIcon,
+  threadStatusMarkReplacesAge,
+  UnseenFinishDot,
+  useThreadStatusMark,
+} from "~/fd/thread-status-mark";
 import {
   FactoryThreadGroupRows,
   FactoryGroupedThreadLabel,
@@ -889,6 +894,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     goalActive: thread.goal?.status === "active",
   });
   const isWokeStatus = topStatus?.kind === "woke";
+  // A status that takes the age's place; an unseen finish is a dot beside the age instead.
+  const slotStatus = topStatus && threadStatusMarkReplacesAge(topStatus.kind) ? topStatus : null;
+  const unseenFinishLabel = topStatus !== null && slotStatus === null ? topStatus.label : null;
+  // In a status slot the dot stays outside the time's span, which ignores the pointer and fades
+  // on hover, so its tooltip opens and it stays beside the row controls.
+  const slotUnseenFinishDot =
+    unseenFinishLabel === null ? null : (
+      <UnseenFinishDot label={unseenFinishLabel} className="me-1 self-center" />
+    );
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1356,7 +1370,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // The status takes the time's place, wherever the layout puts the time.
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
-  ) : topStatus ? (
+  ) : slotStatus ? (
     isWokeStatus ? (
       <SharedTooltipTrigger
         holdPositionOnExit
@@ -1367,11 +1381,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             onClick={handleAcknowledgeWokeClick}
             className={cn(
               "inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              topStatus.className,
+              slotStatus.className,
             )}
           >
             <ThreadStatusMarkIcon kind="woke" />
-            <span role="status">{topStatus.label}</span>
+            <span role="status">{slotStatus.label}</span>
           </button>
         }
         label={
@@ -1381,13 +1395,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }
       />
     ) : (
-      <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
-        <ThreadStatusMarkIcon kind={topStatus.kind} />
+      <span className={cn("inline-flex items-center gap-1 font-medium", slotStatus.className)}>
+        <ThreadStatusMarkIcon kind={slotStatus.kind} />
         {/* Not a live region: a collapsed sidebar is inert, so
             BackgroundThreadAnnouncer and the open thread's
             timeline speak status changes instead. */}
         <span className={cn(status === "working" && thread.goal?.status !== "active" && "sr-only")}>
-          {topStatus.label}
+          {slotStatus.label}
         </span>
         {status === "preparing" || status === "working" ? (
           <span aria-hidden>
@@ -1477,7 +1491,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return (
           // Inline, the status shrinks last rather than spilling, and its icon matches the line's text.
           <span className="min-w-0 shrink-[0.01] truncate text-secondary-label text-xs tabular-nums [&_svg]:size-3.5">
-            {statusNode ?? activityTime}
+            {statusNode ?? (
+              <>
+                {activityTime}
+                {unseenFinishLabel === null ? null : (
+                  <UnseenFinishDot label={unseenFinishLabel} className="ms-1" />
+                )}
+              </>
+            )}
           </span>
         );
       case "title":
@@ -1679,6 +1700,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
               >
+                {inFolder ? slotUnseenFinishDot : null}
                 <span
                   className={cn(
                     "inline-flex justify-end tabular-nums text-secondary-label transition-opacity",
@@ -1724,16 +1746,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         </>
                       }
                     />
-                  ) : inFolder && topStatus ? (
+                  ) : inFolder && slotStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 text-xs font-medium",
-                        topStatus.className,
+                        slotStatus.className,
                       )}
                     >
-                      <ThreadStatusMarkIcon kind={topStatus.kind} />
-                      {topStatus.label}
+                      <ThreadStatusMarkIcon kind={slotStatus.kind} />
+                      {slotStatus.label}
                     </span>
                   ) : (
                     <span className="text-xs">
@@ -1926,6 +1948,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
               >
+                {statusInSlot ? slotUnseenFinishDot : null}
                 <span
                   className={cn(
                     isWokeStatus && statusInSlot && !pendingSync
@@ -1935,11 +1958,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     snoozeMenuOpen && "pointer-events-none absolute right-0 opacity-0",
                   )}
                 >
-                  {statusInSlot && statusNode !== null ? (
-                    statusNode
-                  ) : timeInStatusSlot ? (
-                    <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
-                  ) : null}
+                  {statusInSlot && statusNode !== null
+                    ? statusNode
+                    : timeInStatusSlot
+                      ? activityTime
+                      : null}
                 </span>
                 {props.settlementSupported || showSnoozeButton || hasUnsentDraft ? (
                   <span

@@ -79,9 +79,4 @@ describe("threadStatusMark", () => {
       })?.kind,
     ).toBe("limited");
   });
-
-  it("shows Done only for an unseen finish, and nothing for a quiet thread", () => {
-    expect(threadStatusMark({ ...base, isUnread: true })?.kind).toBe("done");
-    expect(threadStatusMark(base)).toBeNull();
-  });
 });

@@ -1608,8 +1608,8 @@ const make = Effect.gen(function* () {
     },
   );
 
-  // Counts are no answer the person waits on, so they never spend a host's reserve, and they are
-  // kept until the source changes: a page of projects opened again asks no tracker.
+  // Counts are no answer the person waits on, so they never spend a host's reserve. They are kept
+  // as long as a list page, so a change no watcher reported leaves them when it leaves the list.
   const openCache = yield* Cache.makeWith(
     (key: string): Effect.Effect<WorkOpenItems, WorkDomainError> => {
       const [sourceId] = decodeWorkflowKey(key);
@@ -1658,7 +1658,7 @@ const make = Effect.gen(function* () {
         })),
       );
     },
-    { capacity: CACHE_CAPACITY, timeToLive: liveFor(Duration.infinity) },
+    { capacity: CACHE_CAPACITY, timeToLive: liveFor(LIST_TTL) },
   );
   const openItems: WorkService["Service"]["openItems"] = Effect.fn("WorkService.openItems")(
     function* (actor, input) {
