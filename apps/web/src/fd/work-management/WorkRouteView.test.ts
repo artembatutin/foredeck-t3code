@@ -1276,7 +1276,8 @@ describe("the Work filter toolbar", () => {
       .findAll(
         (node) =>
           node.type === "input" ||
-          node.type === "button" ||
+          // The Filter menu's values follow the filters applied; the toolbar's controls do not.
+          (node.type === "button" && node.props["data-filter-option"] === undefined) ||
           node.type === "ul" ||
           node.props["data-views"] === true,
       )
@@ -1572,7 +1573,7 @@ describe("the Work Filter menu", () => {
     const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filter");
     expect(menus).toHaveLength(1);
     expect(filterFields(view)).toEqual(["assignee", "type", "status", "labels"]);
-    expect(sections(view)).toEqual([]);
+    expect(sections(view)).toEqual(["Assignee", "Type", "Status", "Labels"]);
     const offered = async (field: string, texts: ReadonlyArray<string>) => {
       await openFilterField(view, field);
       return texts.map((text) => option(view, text) !== undefined);
