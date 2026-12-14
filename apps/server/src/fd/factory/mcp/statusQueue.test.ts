@@ -188,6 +188,7 @@ describe("factory_status for a project's queue", () => {
           { ...labeled, id: "fd-n00004", title: "Linked" },
           { ...labeled, id: "fd-n00005", title: "Delivering" },
           { id: "fd-n00006", title: "Ready", labels: "autopilot" },
+          { ...labeled, id: "fd-n00008", title: "Owner decides", labels: "autopilot, needs-owner" },
           // Unlabeled and blocked: in neither list.
           { id: "fd-n00007", title: "Unlabeled", blockedBy: "fd-n00001" },
         ]);
@@ -237,6 +238,7 @@ describe("factory_status for a project's queue", () => {
               reason: "delivering",
               deliveryId: delivering.deliveryId,
             },
+            { ...skipped("fd-n00008", "Owner decides"), reason: "needs_owner" },
           ],
         );
         assert.isFalse(answer.queueIncomplete);

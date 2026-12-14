@@ -5159,6 +5159,7 @@
   "2858efc6b08d62ef": "有空闲交付名额时，Factory 会按优先级从高到低启动它。",
   "c9f8587415510ffc": "已加入队列。",
   "fbb5e090bb57c3c9": "已加入队列。它会在其打开的线程处理完毕后开始。",
+  "d0a38b260e5b2bf6": "Queued, but it waits on you. Factory starts it once you remove needs-owner.",
   "2068c5a6ecc5eb0a": "正在加入队列…",
   "c868b348e6b2f4b0": "移出队列",
   "f0d321812ac7d718": "正在移除…",
@@ -5298,6 +5299,7 @@
   "c7eee0dc6ca34974": "已取消",
   "b677f985b6935ff9": "未知",
   "59abfaf45647c146": ["在 ", ["key"], " 之前"],
+  "c6b95b5e2277db08": "Waits on you",
   "134892abcf853ebb": ["在 ", ["key"], " 之后"],
   "d09e51ec3cc7ad40": "下一个",
   "316c51f5ae60085f": ["等待 ", ["key"]],
@@ -21157,6 +21159,7 @@
   "196fdbad371c6631": "打开项",
   "1b7c524fccf06537": "需要你处理",
   "622a159ad0eabdcb": "运行中",
+  "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "正在加载 Factory…",
   "babcd4b974e6ebd8": "打开 PR",
@@ -21501,9 +21504,13 @@
   "f256b358d2fca114": ["显示此交付下的 ", ["count"]],
   "1cdd3218f6473ff6": "此交付下的线程",
   "a069b8e067b76254": "等你处理",
+  "1e6b05bea2c7e71a": [["key"], " no longer waits on you"],
+  "2d6b67d1f15c1565": ["Undone. ", ["key"], " waits on you again"],
   "4922bb99b6524009": ["已将 ", ["key"], " 移出队列"],
   "d30b3f20bc399347": ["已撤销。", ["key"], " 已重新加入队列"],
   "f1e482bf8bf162c4": "正在交付…",
+  "537d2001dca6b769": "Letting Factory start it…",
+  "fa289d0943696417": "Let Factory start it",
   "bd3386b20bcef1b8": [
     "还有 ",
     {
@@ -21520,6 +21527,7 @@
     },
     " 项"
   ],
+  "1cdbdb6e059110f2": "Waits on you",
   "69961bb44d534f58": [
     "在 ",
     {

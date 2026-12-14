@@ -1,4 +1,4 @@
-import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import { FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
 import {
   WorkItemId,
   type WorkItemRef,
@@ -204,6 +204,27 @@ describe("FactoryUpNextRows", () => {
     const [row] = rows(root);
     expect(row!.props["data-meta"]).toBeUndefined();
     expect(text(row!)).toContain("before fd-later1");
+  });
+
+  it("keeps an item waiting on its owner in place, unnumbered, saying it waits on you", () => {
+    const owner = item("fd-owner1");
+    const { root } = render(false, [
+      { item: item("fd-first1"), source },
+      { item: { ...owner, labels: [...owner.labels, FACTORY_NEEDS_OWNER_LABEL] }, source },
+      { item: item("fd-secnd1"), source },
+    ]);
+    const shownRows = rows(root);
+    expect(shownRows.map((row) => [row.props["data-row"], placeOf(row)])).toEqual([
+      ["fd-first1", "1"],
+      ["fd-owner1", ""],
+      ["fd-secnd1", "2"],
+    ]);
+    expect(
+      part(shownRows[1]!, "data-glyph").findAll((node) => node.props["data-source-glyph"] === true),
+    ).toHaveLength(1);
+    expect(text(shownRows[1]!)).toContain("Waits on you");
+    expect(text(shownRows[0]!)).not.toContain("Waits on you");
+    expect(text(shownRows[2]!)).not.toContain("Waits on you");
   });
 
   it("folds the waiting ones under a count", () => {

@@ -62,6 +62,7 @@ import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/e
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorkPanelSection } from "../work-management";
+import { confirmFactoryDeliver } from "./confirmNeedsOwner";
 import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
@@ -320,8 +321,10 @@ function ItemSection({
     setPending(null);
     if (failure !== null) setError(failure);
   };
-  const deliver = () =>
-    void run("start", async () => factoryStartRefusalText(await start(target), onStart));
+  const deliver = async () => {
+    if (!(await confirmFactoryDeliver(item, gt`This item waits on you. Deliver anyway?`))) return;
+    await run("start", async () => factoryStartRefusalText(await start(target), onStart));
+  };
   const gate = factoryItemPlanGate({
     environmentId,
     itemRef: item.ref,
@@ -348,6 +351,7 @@ function ItemSection({
   useReportOpenWorkItem({
     ...target,
     key: item.key,
+    labels: item.labels,
     openStart: onStart,
     resume: current?.controls.resume === true ? paletteResume : undefined,
     stop: current?.controls.stop === true ? paletteStop : undefined,
@@ -602,7 +606,7 @@ function ItemSection({
                 view.deliverAgainLeads && outOfQueue?.queueAgain !== true ? "default" : "outline"
               }
               disabled={busy}
-              onClick={deliver}
+              onClick={() => void deliver()}
             >
               {pending === "start" ? (
                 <>

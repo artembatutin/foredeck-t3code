@@ -22,6 +22,7 @@ import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
 
 import { m } from "../../i18n/messages";
+import { readLocalApi } from "../../localApi";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentSummaries } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
@@ -328,7 +329,9 @@ export function useFactorySetupStart(): (
 export function useReportOpenWorkItem(item: FactoryOpenItem) {
   const setOpenItem = useAtomSet(openItemAtom);
   const [startRequest, setStartRequest] = useAtom(startRequestAtom);
-  const { environmentId, projectId, itemRef, key, openStart, resume, stop, cancel } = item;
+  const { environmentId, projectId, itemRef, key, labels, openStart, resume, stop, cancel } = item;
+  // A new array of the same labels on each render must not report the item again.
+  const labelList = labels?.join("\n");
   const { sourceId, itemId } = itemRef;
   const startRequested =
     startRequest !== null &&
@@ -349,6 +352,7 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
       projectId,
       itemRef: { sourceId, itemId },
       key,
+      ...(labelList === undefined ? {} : { labels: labelList === "" ? [] : labelList.split("\n") }),
       openStart,
       resume,
       stop,
@@ -362,6 +366,7 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
     environmentId,
     itemId,
     key,
+    labelList,
     openStart,
     projectId,
     resume,
@@ -394,6 +399,7 @@ export function useFactoryPaletteActions() {
       openItem,
       destination,
       deliver: start,
+      confirm: async (question) => (await readLocalApi()?.dialogs.confirm(question)) ?? false,
       report: (failure) => {
         toasts.add({
           type: "error",

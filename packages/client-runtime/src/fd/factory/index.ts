@@ -270,7 +270,7 @@ export {
 } from "./startSetup.ts";
 export { factoryCommandFromLine, factoryCommandLine } from "./commandLine.ts";
 export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
-export { factoryQueuedPlaces, factoryWaitingOn } from "./upNext.ts";
+export { factoryNeedsOwner, factoryQueuedPlaces, factoryWaitingOn } from "./upNext.ts";
 export {
   createFactoryUpNextAtoms,
   type FactoryUpNextList,

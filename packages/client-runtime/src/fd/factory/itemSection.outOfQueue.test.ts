@@ -127,4 +127,15 @@ describe("factoryQueuedItemLine", () => {
     );
     expect(factoryQueuedItemLine({ openThread: false, waiting: null })).toBe("Queued.");
   });
+
+  it("says a queued item waiting on its owner starts only once they remove the label", () => {
+    const waitsOnYou =
+      "Queued, but it waits on you. Factory starts it once you remove needs-owner.";
+    expect(
+      factoryQueuedItemLine({ needsOwner: true, openThread: false, waiting: "Up next." }),
+    ).toBe(waitsOnYou);
+    expect(factoryQueuedItemLine({ needsOwner: true, openThread: true, waiting: null })).toBe(
+      waitsOnYou,
+    );
+  });
 });

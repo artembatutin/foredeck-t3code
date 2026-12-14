@@ -1564,6 +1564,9 @@ export const FACTORY_QUEUE_TEXT = {
   queueNote: msg("Factory starts it when a delivery slot is free, highest priority first."),
   queued: msg("Queued."),
   queuedOpenThread: msg("Queued. It starts once its open thread is settled."),
+  queuedNeedsOwner: msg(
+    "Queued, but it waits on you. Factory starts it once you remove needs-owner.",
+  ),
   queuing: msg("Queuing…"),
   remove: msg("Remove from queue"),
   removing: msg("Removing…"),
@@ -1573,17 +1576,23 @@ export const FACTORY_QUEUE_TEXT = {
 };
 
 /**
- * The queue block's line for a queued item. One with an open linked thread does not wait for a
- * place: Factory starts no item while a thread of it is open, so the line says that instead.
+ * The queue block's line for a queued item. One waiting on its owner, or with an open linked
+ * thread, does not wait for a place: Factory starts neither, so the line says why instead.
  */
 export const factoryQueuedItemLine = (
   input: {
+    /** Labeled `FACTORY_NEEDS_OWNER_LABEL`. */
+    readonly needsOwner?: boolean;
     readonly openThread: boolean;
     /** What else it waits for, its blockers or the next start's status; null when nothing. */
     readonly waiting: string | null;
   },
   resolve: M = mFallback,
 ): string =>
-  input.openThread
-    ? resolve(FACTORY_QUEUE_TEXT.queuedOpenThread)
-    : [resolve(FACTORY_QUEUE_TEXT.queued), input.waiting].filter((line) => line !== null).join(" ");
+  input.needsOwner === true
+    ? resolve(FACTORY_QUEUE_TEXT.queuedNeedsOwner)
+    : input.openThread
+      ? resolve(FACTORY_QUEUE_TEXT.queuedOpenThread)
+      : [resolve(FACTORY_QUEUE_TEXT.queued), input.waiting]
+          .filter((line) => line !== null)
+          .join(" ");

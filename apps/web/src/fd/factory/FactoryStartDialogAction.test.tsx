@@ -1,4 +1,5 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -57,6 +58,9 @@ vi.mock("./state", () => ({
   },
 }));
 
+const confirm = vi.hoisted(() => vi.fn(async (_question: string) => true));
+vi.mock("../../localApi", () => ({ readLocalApi: () => ({ dialogs: { confirm } }) }));
+
 import { FactoryStartDialogAction } from "./FactoryStartDialogAction";
 
 const ref = {
@@ -65,14 +69,14 @@ const ref = {
 };
 
 let views: Array<ReactTestRenderer> = [];
-const render = async (kind: "markdown" | "jira") => {
+const render = async (kind: "markdown" | "jira", labels?: ReadonlyArray<string>) => {
   let view!: ReactTestRenderer;
   await act(async () => {
     view = create(
       <FactoryStartDialogAction
         environmentId={EnvironmentId.make("env-a")}
         projectId={ProjectId.make("project-a")}
-        item={{ ref, kind }}
+        item={{ ref, kind, ...(labels === undefined ? {} : { labels }) }}
         disabled={false}
         run={async (action) => void (await action())}
       >
@@ -96,6 +100,7 @@ afterEach(async () => {
   });
   views = [];
   start.mockClear();
+  confirm.mockClear();
 });
 
 describe("Factory's Deliver in the Start dialog", () => {
@@ -115,5 +120,25 @@ describe("Factory's Deliver in the Start dialog", () => {
     expect(start.mock.calls).toEqual([
       [{ environmentId: "env-a", projectId: "project-a", itemRef: ref }],
     ]);
+  });
+
+  it("asks first for an item waiting on its owner, and starts nothing when declined", async () => {
+    const view = await render("markdown", [FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL]);
+    confirm.mockResolvedValueOnce(false);
+    await act(async () => view.root.findByType("button").props.onClick());
+    expect(confirm.mock.calls).toEqual([["This item waits on you. Deliver anyway?"]]);
+    expect(start).not.toHaveBeenCalled();
+
+    await act(async () => view.root.findByType("button").props.onClick());
+    expect(start.mock.calls).toEqual([
+      [{ environmentId: "env-a", projectId: "project-a", itemRef: ref }],
+    ]);
+  });
+
+  it("asks nothing for an item that does not wait on its owner", async () => {
+    const view = await render("markdown", [FACTORY_AUTOPILOT_LABEL]);
+    await act(async () => view.root.findByType("button").props.onClick());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledTimes(1);
   });
 });

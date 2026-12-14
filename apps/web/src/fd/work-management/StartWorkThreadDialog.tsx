@@ -55,7 +55,7 @@ export interface StartWorkThreadTarget {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: Pick<WorkItemSummary, "ref" | "kind" | "key" | "title"> &
-    Partial<Pick<WorkItemSummary, "nativeType">> & {
+    Partial<Pick<WorkItemSummary, "nativeType" | "labels">> & {
       /** The item's children, where known; any makes Start open on Break down. */
       readonly children?: ReadonlyArray<unknown>;
     };

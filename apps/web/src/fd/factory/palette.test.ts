@@ -62,6 +62,7 @@ const palette = (
       delivered.push(target);
       return refusal;
     },
+    confirm: async () => true,
     report: (message) => reported.push(message),
   });
   return { actions, delivered, reported };

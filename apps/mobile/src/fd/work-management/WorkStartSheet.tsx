@@ -63,7 +63,8 @@ const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 export type WorkStartAction = ComponentType<{
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly item: Pick<WorkItemSummary, "ref" | "kind" | "key" | "title">;
+  readonly item: Pick<WorkItemSummary, "ref" | "kind" | "key" | "title"> &
+    Partial<Pick<WorkItemSummary, "labels">>;
   readonly disabled: boolean;
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
   readonly children: (body: ReactNode | null) => ReactNode;

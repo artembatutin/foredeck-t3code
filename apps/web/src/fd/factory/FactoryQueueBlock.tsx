@@ -4,6 +4,7 @@ import {
   factoryDeliveriesInProgress,
   factoryNextStatusFromMainCheck,
   factoryOwnersMoveInProgress,
+  factoryNeedsOwner,
   factoryQueuedItemLine,
   factoryQueuedItemStatusText,
   factoryQueueState,
@@ -80,7 +81,9 @@ function useFactoryQueueLine(
     item.blocked !== true &&
     waiting !== null &&
     factoryNextStatusFromMainCheck(nextStatus.data);
-  const line = queued ? factoryQueuedItemLine({ openThread, waiting }, messages) : (waiting ?? "");
+  const line = queued
+    ? factoryQueuedItemLine({ needsOwner: factoryNeedsOwner(item), openThread, waiting }, messages)
+    : (waiting ?? "");
   return {
     state,
     queued,

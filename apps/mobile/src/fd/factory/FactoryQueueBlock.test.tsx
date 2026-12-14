@@ -1,5 +1,9 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  FACTORY_NEEDS_OWNER_LABEL,
+  FactoryProjectSettings,
+} from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { Schema } from "effect";
 import { act, type ReactNode } from "react";
@@ -118,6 +122,16 @@ describe("Factory's queue block on the mobile item screen with no stored setting
     render(["backend"]);
     expect(container.textContent).toContain(
       "Factory starts it when a delivery slot is free, highest priority first.",
+    );
+  });
+});
+
+describe("Factory's queue block on the mobile item screen while Start is automatic", () => {
+  it("says a queued item waiting on its owner starts only once they remove the label", () => {
+    host.settings = decode({ pipeline: { start: "automatic" } });
+    render([FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL]);
+    expect(container.textContent).toContain(
+      "Queued, but it waits on you. Factory starts it once you remove needs-owner.",
     );
   });
 });
