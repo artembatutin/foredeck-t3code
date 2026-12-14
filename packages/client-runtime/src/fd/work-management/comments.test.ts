@@ -4,7 +4,7 @@ import {
   workCommentActions,
   workCommentPreview,
   workCommentsShown,
-  workReplyDraft,
+  workReplyBody,
   workReplyQuote,
   workReplyQuoted,
 } from "./comments.ts";
@@ -48,12 +48,19 @@ describe("workCommentPreview", () => {
   });
 });
 
-describe("workReplyDraft", () => {
-  it("keeps what was typed and adds the quote after it", () => {
-    expect(workReplyDraft("", "> Ann wrote:\n> Hi\n\n")).toBe("> Ann wrote:\n> Hi\n\n");
-    expect(workReplyDraft("Also: \n", "> Ann wrote:\n> Hi\n\n")).toBe(
-      "Also:\n\n> Ann wrote:\n> Hi\n\n",
+describe("workReplyBody", () => {
+  it("puts the quote once in front of what was typed", () => {
+    const quote = "> Ann wrote:\n> Hi\n\n";
+    expect(workReplyBody(quote, "Done.")).toBe("> Ann wrote:\n> Hi\n\nDone.");
+    expect(workReplyBody(quote, "\n\nDone.\nTwo lines.")).toBe(
+      "> Ann wrote:\n> Hi\n\nDone.\nTwo lines.",
     );
+  });
+
+  it("reads back as a reply to the quoted comment", () => {
+    const ann = { body: "Login fails on Safari.", author: { id: "ann", label: "Ann" } };
+    const body = workReplyBody(workReplyQuote(ann, "Ann wrote:"), "Fixed in 2.1.");
+    expect(workReplyQuoted(body, [ann])).toMatchObject({ quoted: ann, rest: "Fixed in 2.1." });
   });
 });
 

@@ -32,6 +32,7 @@ import {
   workWriteOutcome,
   workCommentActions,
   workCommentDisplayText,
+  workCommentPreview,
   workCommentRuns,
   workCommentsShown,
   workItemKeyLabel,
@@ -687,7 +688,11 @@ function LoadedItem({
       const author = authorOf(comment);
       navigation.navigate("WorkComment", {
         ...params,
-        reply: workReplyQuote(comment, gt`${{ author }} wrote:`),
+        reply: {
+          quote: workReplyQuote(comment, gt`${{ author }} wrote:`),
+          author,
+          preview: workCommentPreview(comment.body),
+        },
       });
     }
     if (action === "edit") {

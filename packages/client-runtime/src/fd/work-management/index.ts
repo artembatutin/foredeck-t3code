@@ -37,7 +37,7 @@ export {
   workCommentActions,
   workCommentPreview,
   workCommentsShown,
-  workReplyDraft,
+  workReplyBody,
   workReplyQuote,
   workReplyQuoted,
   type WorkCommentActions,

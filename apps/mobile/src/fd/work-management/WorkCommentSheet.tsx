@@ -1,11 +1,15 @@
 import { useAtom } from "@effect/atom-react";
-import { parseWorkItemRouteRef, workMentionsIn } from "@t3tools/client-runtime/fd/work-management";
+import {
+  parseWorkItemRouteRef,
+  workMentionsIn,
+  workReplyBody,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { WorkPerson } from "@t3tools/contracts/fd/work-management";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 
-import { AppTextInput } from "../../components/ui/AppText";
+import { AppText, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { uuidv4 } from "../../lib/uuid";
@@ -20,8 +24,12 @@ import {
 } from "./state";
 
 export type WorkCommentParams = WorkItemParams & {
-  /** A reply's quote, which the comment starts with. */
-  readonly reply?: string;
+  /** The comment a reply answers: its quote goes in front of what is typed when it is sent. */
+  readonly reply?: {
+    readonly quote: string;
+    readonly author: string;
+    readonly preview: string;
+  };
   /** One's own comment to edit, with the people it mentions so they stay mentioned. */
   readonly edit?: {
     readonly commentId: string;
@@ -40,7 +48,7 @@ export function WorkCommentSheet({ route }: StaticScreenProps<WorkCommentParams>
   const comment = useAtomCommand(workCommands.comment);
   const editComment = useAtomCommand(workCommands.editComment);
   const [, setOlder] = useAtom(workOlderCommentsAtom(workOlderCommentsKey(route.params)));
-  const [body, setBody] = useState(() => edit?.body ?? reply ?? "");
+  const [body, setBody] = useState(() => edit?.body ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(uuidv4());
@@ -54,7 +62,11 @@ export function WorkCommentSheet({ route }: StaticScreenProps<WorkCommentParams>
     if (edit === undefined) {
       const result = await comment({
         environmentId,
-        input: { ref, body, clientRequestId: requestId.current },
+        input: {
+          ref,
+          body: reply === undefined ? body : workReplyBody(reply.quote, body),
+          clientRequestId: requestId.current,
+        },
       });
       setPending(false);
       if (result._tag === "Success") navigation.goBack();
@@ -113,6 +125,13 @@ export function WorkCommentSheet({ route }: StaticScreenProps<WorkCommentParams>
         />
       }
     >
+      {reply === undefined ? null : (
+        <AppText numberOfLines={1} className="px-1 text-sm text-foreground-muted">
+          {gt({
+            context: "followed by the author and first line of the comment a reply answers",
+          })`Replying to ${{ author: reply.author }}: ${{ preview: reply.preview }}`}
+        </AppText>
+      )}
       <Field
         label={label}
         hint={

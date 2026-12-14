@@ -5,7 +5,7 @@ import {
   workCommentRuns,
   workCommentsShown,
   workMentionsIn,
-  workReplyDraft,
+  workReplyBody,
   workReplyQuote,
   workReplyQuoted,
   type WorkReplyQuoted,
@@ -18,7 +18,7 @@ import type {
   WorkItemDetail as WorkItemDetailValue,
   WorkPerson,
 } from "@t3tools/contracts/fd/work-management";
-import { Trash2Icon } from "lucide-react";
+import { Trash2Icon, XIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -33,7 +33,7 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
-import { isMacPlatform, randomUUID } from "../../lib/utils";
+import { cn, isMacPlatform, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdExternalLinkIcon, FdFold, FdRelativeTime } from "../list-rows";
 import { EMPTY_DRAFT, useWorkCommentDraft } from "./commentDraft";
@@ -120,6 +120,20 @@ export function WorkCommentsSection({
   const shownIds = new Set(shown.map((entry) => entry.id));
   const unsent = sending.filter((entry) => entry.id === undefined || !shownIds.has(entry.id));
   const notified = workMentionsIn(draft, draftMentions);
+  const authorOf = (entry: WorkComment) =>
+    entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
+  const stored = saved.draft.replyTo;
+  const windowStart = item.comments[0]?.createdAt;
+  // The comment as shown now. One missing from the comments read was deleted, unless it is older
+  // than all of them and so may sit on a page not loaded.
+  const replyTo =
+    stored === undefined
+      ? undefined
+      : (shown.find((entry) => entry.id === stored.id) ??
+        (olderLeft &&
+        (windowStart === undefined || Date.parse(stored.createdAt) <= Date.parse(windowStart))
+          ? stored
+          : undefined));
   const replies = new Map(
     shown.map((entry, index) => [entry.id, workReplyQuoted(entry.body, shown.slice(0, index))]),
   );
@@ -135,8 +149,16 @@ export function WorkCommentsSection({
   /** Shows the comment at once and empties the box; a failed write puts the text back. */
   const addComment = async () => {
     if (draft.trim().length === 0) return;
-    const body = draft;
-    const mentions = workMentionsIn(body, draftMentions);
+    const typed = draft;
+    const answered = replyTo;
+    const body =
+      answered === undefined
+        ? typed
+        : workReplyBody(
+            workReplyQuote(answered, gt`${{ author: authorOf(answered) }} wrote:`),
+            typed,
+          );
+    const mentions = workMentionsIn(typed, draftMentions);
     const key = randomUUID();
     setSending((current) => [...current, { key, body, mentions }]);
     saved.update(() => EMPTY_DRAFT);
@@ -161,24 +183,31 @@ export function WorkCommentsSection({
         : current.map((entry) => (entry.key === key ? { ...entry, id } : entry)),
     );
     if (outcome._tag === "success") return;
-    saved.update((current) => ({
-      body: current.body.length === 0 ? body : `${body}\n\n${current.body}`,
-      mentions: [...mentions, ...current.mentions],
-    }));
+    saved.update((current) => {
+      const restored = current.replyTo ?? answered;
+      return {
+        body: current.body.length === 0 ? typed : `${typed}\n\n${current.body}`,
+        mentions: [...mentions, ...current.mentions],
+        ...(restored === undefined ? {} : { replyTo: restored }),
+      };
+    });
   };
 
-  /** Puts the comment's first lines into the box as a quote under its author, and focuses it. */
+  const commentRow = (id: string) =>
+    [...(listRef.current?.querySelectorAll<HTMLElement>("[data-comment-id]") ?? [])].find(
+      (element) => element.dataset.commentId === id,
+    );
+
+  /** Makes the comment the one the draft answers, leaving the text alone, and focuses the box. */
   const reply = (entry: WorkComment) => {
-    const author = entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
-    const next = workReplyDraft(draft, workReplyQuote(entry, gt`${{ author }} wrote:`));
     flushSync(() => {
-      saved.update((current) => ({ ...current, body: next }));
+      saved.update((current) => ({ ...current, replyTo: entry }));
       setFocused(true);
     });
-    const box = boxRef.current?.querySelector("textarea");
-    box?.focus();
-    box?.setSelectionRange(next.length, next.length);
+    boxRef.current?.querySelector("textarea")?.focus();
   };
+
+  const dismissReply = () => saved.update(({ replyTo: _replyTo, ...current }) => current);
 
   /** Loads the page before the oldest comment shown, keeping that comment where it was on screen. */
   const loadOlder = async () => {
@@ -195,10 +224,7 @@ export function WorkCommentsSection({
       return;
     }
     const anchorId = shown[0]?.id;
-    const anchor =
-      [...(listRef.current?.querySelectorAll<HTMLElement>("[data-comment-id]") ?? [])].find(
-        (element) => element.dataset.commentId === anchorId,
-      ) ?? null;
+    const anchor = anchorId === undefined ? null : (commentRow(anchorId) ?? null);
     keepPlace.current =
       anchor === null ? null : { anchor, top: anchor.getBoundingClientRect().top };
     setLoadingOlder(false);
@@ -273,6 +299,7 @@ export function WorkCommentsSection({
     );
     if (outcome._tag !== "success") return;
     setDeleting(null);
+    if (saved.draft.replyTo?.id === id) dismissReply();
     changeOlder((comments) => comments.filter((each) => each.id !== id));
   };
 
@@ -286,10 +313,7 @@ export function WorkCommentsSection({
       return next;
     });
     if (!opening || quotedId === undefined) return;
-    const target = [
-      ...(listRef.current?.querySelectorAll<HTMLElement>("[data-comment-id]") ?? []),
-    ].find((element) => element.dataset.commentId === quotedId);
-    target?.scrollIntoView({ block: "nearest" });
+    commentRow(quotedId)?.scrollIntoView({ block: "nearest" });
   };
 
   /** A comment's text; a reply's quote folds to one line. */
@@ -332,11 +356,18 @@ export function WorkCommentsSection({
     const actions = workCommentActions(entry, { commentEdits, writable: canChange });
     const editingThis = editing?.id === entry.id;
     return (
-      <div key={entry.id} data-comment-id={entry.id} className="space-y-0.5">
+      <div
+        key={entry.id}
+        data-comment-id={entry.id}
+        data-replying={replyTo?.id === entry.id ? true : undefined}
+        className={cn(
+          "space-y-0.5",
+          replyTo?.id === entry.id && "-mx-1 rounded-sm bg-accent/60 px-1",
+        )}
+      >
         <div className="flex min-w-0 items-center gap-1">
           <p className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
-            {entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
-            <FdRelativeTime at={entry.createdAt} />
+            {authorOf(entry)} · <FdRelativeTime at={entry.createdAt} />
             {entry.edited === true ? (
               <>
                 {" · "}
@@ -486,6 +517,28 @@ export function WorkCommentsSection({
       )}
       {commentBox ? (
         <div ref={boxRef} className="space-y-2">
+          {replyTo === undefined ? null : (
+            <div className="flex min-w-0 items-center gap-1 border-l-2 pl-2 text-xs">
+              <button
+                type="button"
+                className="min-w-0 flex-1 cursor-pointer truncate text-left text-muted-foreground hover:text-foreground"
+                onClick={() => commentRow(replyTo.id)?.scrollIntoView({ block: "nearest" })}
+              >
+                <T context="followed by the author and first line of the comment a reply answers">
+                  Replying to <Var>{authorOf(replyTo)}</Var>:{" "}
+                  <Var>{workCommentPreview(replyTo.body)}</Var>
+                </T>
+              </button>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={gt`Cancel reply`}
+                onClick={dismissReply}
+              >
+                <XIcon />
+              </Button>
+            </div>
+          )}
           <WorkMentionTextarea
             environmentId={environmentId}
             item={item}
@@ -496,12 +549,21 @@ export function WorkCommentsSection({
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onValueChange={(body) =>
-              saved.update((current) => (body.length === 0 ? EMPTY_DRAFT : { ...current, body }))
+              saved.update((current) =>
+                body.length > 0
+                  ? { ...current, body }
+                  : current.replyTo === undefined
+                    ? EMPTY_DRAFT
+                    : { ...EMPTY_DRAFT, replyTo: current.replyTo },
+              )
             }
             onMention={(person) =>
               saved.update((current) => ({ ...current, mentions: [...current.mentions, person] }))
             }
-            onKeyDown={shortcuts(() => void addComment())}
+            onKeyDown={shortcuts(
+              () => void addComment(),
+              replyTo !== undefined && draft.length === 0 ? dismissReply : undefined,
+            )}
           />
           {notified.length === 0 ? null : (
             <p className="truncate text-muted-foreground text-xs">
