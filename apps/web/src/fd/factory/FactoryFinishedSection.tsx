@@ -24,19 +24,23 @@ import { FactoryItemRow } from "./FactoryItemRow";
 import { factoryFleetRowTarget } from "./fleetView";
 
 /**
- * What ended in the last day, merged and not together, newest first: its counts and the newest
- * merged pull request beside the heading, the newest few rows, then "Show all" for the rest. The
- * note that the server cut the list ends the whole list. Each row opens its item in Work; its pull
- * request number opens the pull request.
+ * What ended in the last day, newest first, cut at a few rows with "Show all". The heading names
+ * the newest merged pull request only while its row is folded behind "Show all", so it never
+ * repeats the row under it.
  */
 export function FinishedRecently({ finished }: { finished: FactoryFinished }) {
   const [all, setAll] = useState(false);
   const rows = all ? finished.rows : finished.rows.slice(0, FACTORY_FINISHED_SHOWN);
   const hidden = finished.rows.length - rows.length;
+  const newestShown = rows.some(
+    (row) => row.outcome !== "cancelled" && row.pullRequest !== undefined,
+  );
   return (
     <FdListSection
       label={<T>Finished in the last 24 hours</T>}
-      secondary={[finished.counts, finished.newestMerged ?? ""].filter((part) => part !== "")}
+      secondary={[finished.counts, newestShown ? "" : (finished.newestMerged ?? "")].filter(
+        (part) => part !== "",
+      )}
     >
       <div className="space-y-1">
         <FinishedRows rows={rows} />
