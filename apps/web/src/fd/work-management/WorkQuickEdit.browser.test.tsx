@@ -43,7 +43,7 @@ vi.mock("./useWorkToasts", () => ({
 }));
 vi.mock("./WorkUnsentCommentMark", () => ({ WorkUnsentCommentMark: () => null }));
 
-import { fakeTimers, render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import { WorkBoard, type WorkBoardEntry } from "./WorkBoard";
 import { useWorkQuickEdits, WORK_DOUBLE_CLICK_MS } from "./WorkQuickEdit";
 import { WorkItemRow } from "./WorkRouteView";
@@ -218,16 +218,26 @@ const pointer = (type: string, x: number, y: number) =>
   });
 
 describe.each(surfaces)("$name", ({ Surface }) => {
-  const mount = async (entry: WorkBoardEntry) => {
+  const mountAll = async (entries: ReadonlyArray<WorkBoardEntry>) => {
     world.updateItem.mockReset().mockReturnValue(new Promise(() => undefined));
     world.setStatus.mockReset();
     world.toasts.length = 0;
     const onSelect = vi.fn();
-    const screen = await render(<Surface entries={[entry]} onSelect={onSelect} />, {
+    const screen = await render(<Surface entries={entries} onSelect={onSelect} />, {
       router: false,
     });
     const card = () => screen.container.querySelector<HTMLElement>("[data-work-item]")!;
     return Object.assign(screen, { onSelect, card });
+  };
+  const mount = (entry: WorkBoardEntry) => mountAll([entry]);
+  /** The button a title opens its item from. */
+  const titleButton = (title: string) => page.getByText(title).element().closest("button")!;
+  /** One press and click of a pointer as the browser counts it, `clicks` being its `detail`. */
+  const press = (target: HTMLElement, clicks: number) =>
+    target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, detail: clicks }));
+  const release = (target: HTMLElement, clicks: number) => {
+    target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, detail: clicks }));
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: clicks }));
   };
   const sent = () => world.updateItem.mock.calls.map(([call]) => call.input);
   const ref = itemOf().ref;
@@ -295,6 +305,50 @@ describe.each(surfaces)("$name", ({ Surface }) => {
       expect(screen.onSelect).not.toHaveBeenCalled();
     }
     await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
+  });
+
+  it("renames on a slow double-click, whose second press comes as late as the system allows", async () => {
+    using _styles = appStyles();
+    await using screen = await mount({ source: writable, item: itemOf() });
+    const title = titleButton("Title of fd-1");
+    {
+      using _timers = fakeTimers();
+      press(title, 1);
+      release(title, 1);
+      // The system's default double-click time is about half a second; this press is inside it,
+      // and the button is held down past it before its click.
+      vi.advanceTimersByTime(450);
+      press(title, 2);
+      vi.advanceTimersByTime(100);
+      release(title, 2);
+      vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
+      expect(screen.onSelect).not.toHaveBeenCalled();
+    }
+    await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
+  });
+
+  it("opens another item clicked quickly after one, which the browser counts as a second click", async () => {
+    using _styles = appStyles();
+    const other = itemOf({
+      ref: { sourceId: tasks, itemId: WorkItemId.make("fd-2") },
+      key: "fd-2",
+      title: "Title of fd-2",
+    } as Partial<WorkItemSummary>);
+    await using screen = await mountAll([
+      { source: writable, item: itemOf() },
+      { source: writable, item: other },
+    ]);
+    {
+      using _timers = fakeTimers();
+      press(titleButton("Title of fd-1"), 1);
+      release(titleButton("Title of fd-1"), 1);
+      vi.advanceTimersByTime(100);
+      press(titleButton("Title of fd-2"), 2);
+      release(titleButton("Title of fd-2"), 2);
+      vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
+      expect(screen.onSelect.mock.calls.map(([item]) => item.key)).toEqual(["fd-2"]);
+    }
+    expect(screen.container.querySelector("input[aria-label^='Title of']")).toBeNull();
   });
 
   it("opens the item on a single click of the title once no second click follows", async () => {
@@ -392,6 +446,34 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     await expect.element(page.getByRole("menuitemradio", { name: "Low" })).toBeVisible();
     // A drag the moves had started would have dimmed the card by now, as the board tests show.
     expect(screen.card().className).not.toContain("opacity-40");
+    expect(screen.onSelect).not.toHaveBeenCalled();
+  });
+
+  it("keeps a later change to a field when an earlier one to it fails", async () => {
+    using _styles = appStyles();
+    await using screen = await mount({ source: writable, item: itemOf() });
+    let fail!: () => void;
+    world.updateItem.mockReturnValueOnce(
+      new Promise((resolve) => {
+        fail = () => resolve({ _tag: "Failure", cause: Cause.fail(new Error("Disk is full")) });
+      }),
+    );
+    await userEvent.click(page.getByRole("button", { name: "Priority: High" }));
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Low" }));
+    await userEvent.click(page.getByRole("button", { name: "Priority: Low" }));
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Medium" }));
+    expect(sent()).toEqual([
+      { ref, priority: "low" },
+      { ref, priority: "medium" },
+    ]);
+    await act(async () => {
+      fail();
+      await vi.waitFor(() => expect(world.toasts).toHaveLength(1));
+    });
+    // The Medium write is still pending, so the row keeps showing it.
+    expect(
+      screen.card().querySelector("[data-row-control='priority']")?.getAttribute("aria-label"),
+    ).toBe("Priority: Medium");
     expect(screen.onSelect).not.toHaveBeenCalled();
   });
 

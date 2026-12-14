@@ -1479,6 +1479,7 @@ function WorkBoardCard({
           "aria-current": selected ? "true" : undefined,
           "aria-describedby": metaId,
           onClick: edits.select(onSelect),
+          onMouseDown: edits.press,
         }}
       />
       {/* The menu's popups pass their pointer up through the card, which must not drag. */}

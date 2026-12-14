@@ -2039,6 +2039,7 @@ export const WorkItemRow = memo(function WorkItemRow({
       updatedAt={item.updatedAt}
       selected={selected}
       onSelect={edits.select(() => onSelect(item))}
+      onSelectPress={edits.press}
     />
   );
   const Action = RowSignal?.Action;

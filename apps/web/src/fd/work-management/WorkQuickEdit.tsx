@@ -21,6 +21,7 @@ import {
   type MouseEvent,
   type RefObject,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -77,11 +78,10 @@ export const withWorkQuickShown = (
   };
 };
 
-/** The fields of `shown` `edit` did not set, so a failed edit takes back only its own. */
-const without = (shown: WorkQuickShown, edit: WorkQuickShown): WorkQuickShown => {
-  const left: Record<string, unknown> = { ...shown };
-  for (const field of Object.keys(edit)) delete left[field];
-  return left as WorkQuickShown;
+/** An item's writes still shown over the revision they were made on, oldest first. */
+type WorkQuickPending = {
+  readonly revision: string;
+  readonly writes: ReadonlyArray<{ readonly shown: WorkQuickShown }>;
 };
 
 /**
@@ -102,25 +102,25 @@ export function useWorkQuickEdits({
   const gt = useGT();
   const toasts = useWorkToasts(toastAnchor);
   const updateItem = useAtomCommand(workCommands.updateItem);
-  const [pending, setPending] = useState<
-    ReadonlyMap<string, { readonly revision: string; readonly shown: WorkQuickShown }>
-  >(new Map());
+  const [pending, setPending] = useState<ReadonlyMap<string, WorkQuickPending>>(new Map());
   const shown = (item: WorkItemSummary) => {
-    const edit = pending.get(workItemRefString(item.ref));
-    return edit === undefined || edit.revision !== item.revision
+    const edits = pending.get(workItemRefString(item.ref));
+    return edits === undefined || edits.revision !== item.revision
       ? item
-      : withWorkQuickShown(item, edit.shown);
+      : withWorkQuickShown(
+          item,
+          edits.writes.reduce<WorkQuickShown>((all, write) => Object.assign(all, write.shown), {}),
+        );
   };
   const update = useStableCallback<Parameters<WorkQuickUpdate>, ReturnType<WorkQuickUpdate>>(
     async (environmentId, item, patch, edit) => {
       const key = workItemRefString(item.ref);
+      // Its own entry, so a failure takes back this write and not a later one to the same field.
+      const write = { shown: edit };
       setPending((current) => {
         const earlier = current.get(key);
-        const kept = earlier?.revision === item.revision ? earlier.shown : {};
-        return new Map(current).set(key, {
-          revision: item.revision,
-          shown: { ...kept, ...edit },
-        });
+        const kept = earlier?.revision === item.revision ? earlier.writes : [];
+        return new Map(current).set(key, { revision: item.revision, writes: [...kept, write] });
       });
       const outcome = workWriteOutcome(
         await updateItem({ environmentId, input: { ref: item.ref, ...patch } }),
@@ -130,9 +130,9 @@ export function useWorkQuickEdits({
         const earlier = current.get(key);
         if (earlier === undefined) return current;
         const next = new Map(current);
-        const left = without(earlier.shown, edit);
-        if (Object.keys(left).length === 0) next.delete(key);
-        else next.set(key, { ...earlier, shown: left });
+        const writes = earlier.writes.filter((other) => other !== write);
+        if (writes.length === 0) next.delete(key);
+        else next.set(key, { ...earlier, writes });
         return next;
       });
       if (outcome._tag === "stale") {
@@ -503,10 +503,24 @@ export function WorkTitleEditor({
   );
 }
 
-/** Whether a key on an item's focused row or card starts renaming it. */
-/** How long a renamable title's first click waits to rule out a double-click, which renames instead. */
-export const WORK_DOUBLE_CLICK_MS = 250;
+/**
+ * How long a renamable title's first click waits for a second: the default double-click time on
+ * Windows and macOS, since a page cannot read the system's own.
+ */
+export const WORK_DOUBLE_CLICK_MS = 500;
 
+/**
+ * A title's first click, held until a second could no longer follow it. One pointer holds one at a
+ * time; `timer` is null once the second press has come and only its click is awaited.
+ */
+let heldOpen: { readonly owner: string; readonly timer: number | null } | null = null;
+
+const letGoOfHeldOpen = () => {
+  if (heldOpen?.timer != null) window.clearTimeout(heldOpen.timer);
+  heldOpen = null;
+};
+
+/** Whether a key on an item's focused row or card starts renaming it. */
 export const workRenameKey = (event: KeyboardEvent, enter: boolean): boolean =>
   !event.altKey &&
   !event.ctrlKey &&
@@ -578,18 +592,13 @@ export function useWorkItemQuickEdit({
   const shownStatus = status !== null && menu.point !== null ? status() : null;
   const menuOffered = metaEdit !== null || can("title") || status !== null;
   const startRename = can("title") ? () => setRenaming(true) : null;
-  const pendingOpen = useRef<number | null>(null);
-  const cancelOpen = () => {
-    if (pendingOpen.current === null) return;
-    window.clearTimeout(pendingOpen.current);
-    pendingOpen.current = null;
-  };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears a first click's held open on unmount
+  const owner = useId();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drops this title's held open on unmount
   useEffect(
     () => () => {
-      if (pendingOpen.current !== null) window.clearTimeout(pendingOpen.current);
+      if (heldOpen?.owner === owner) letGoOfHeldOpen();
     },
-    [],
+    [owner],
   );
   const titleEditor = renaming ? (
     <WorkTitleEditor
@@ -610,20 +619,31 @@ export function useWorkItemQuickEdit({
     /**
      * The title's click: it opens the item, but where the title can be renamed a pointer click
      * waits out a double-click first, so a double-click renames without opening the item. Opening
-     * it would hide the list in a narrow Work area, taking the rename field with it.
+     * it would hide the list in a narrow Work area, taking the rename field with it. The browser
+     * counts quick clicks across titles too, so a second click renames only the title it follows.
      */
     select:
       (open: () => void) =>
       (event?: MouseEvent<HTMLElement>): void => {
-        cancelOpen();
         const clicks = event?.detail ?? 0;
+        const second = heldOpen?.owner === owner;
+        letGoOfHeldOpen();
         if (startRename === null || clicks === 0) return open();
-        if (clicks > 1) return startRename();
-        pendingOpen.current = window.setTimeout(() => {
-          pendingOpen.current = null;
-          open();
-        }, WORK_DOUBLE_CLICK_MS);
+        if (clicks > 1 && second) return startRename();
+        heldOpen = {
+          owner,
+          timer: window.setTimeout(() => {
+            heldOpen = null;
+            open();
+          }, WORK_DOUBLE_CLICK_MS),
+        };
       },
+    /** The title's press: a double-click's second press keeps the held open from firing before its click. */
+    press: (event: MouseEvent<HTMLElement>): void => {
+      if (event.detail < 2 || heldOpen?.owner !== owner || heldOpen.timer === null) return;
+      window.clearTimeout(heldOpen.timer);
+      heldOpen = { owner, timer: null };
+    },
     /** F2, and Enter where `enter`, rename the item from its focused opener; Shift+F10 opens the menu. */
     onKeyDown: (event: KeyboardEvent<HTMLElement>, enter: boolean) => {
       if (!menuOffered) return;

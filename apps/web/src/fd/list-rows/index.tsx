@@ -20,6 +20,7 @@ export function FdListRow({
   updatedAt,
   selected = false,
   onSelect,
+  onSelectPress,
   actions,
   aside,
   linkedMeta = false,
@@ -38,6 +39,8 @@ export function FdListRow({
   updatedAt?: string | null | undefined;
   selected?: boolean;
   onSelect: (event: MouseEvent<HTMLElement>) => void;
+  /** The press before `onSelect`'s click, for a row that tells a double-click from a click. */
+  onSelectPress?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
   /** Controls beside the row, outside its button, since a button cannot hold another. */
   actions?: ReactNode;
   /**
@@ -59,6 +62,7 @@ export function FdListRow({
     type: "button",
     "aria-current": selected ? ("true" as const) : undefined,
     onClick: onSelect,
+    onMouseDown: onSelectPress,
   } as const;
   const row = (
     <Shell
