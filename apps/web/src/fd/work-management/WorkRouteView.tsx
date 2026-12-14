@@ -13,6 +13,7 @@ import {
   shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
   workAssigneeSuggestions,
+  workItemSignalCancelled,
   workItemSignalLabel,
   WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_LAYOUTS,
@@ -274,10 +275,9 @@ export const newWorkItemSearch = (location: {
     : { new: true };
 
 /**
- * A marker another feature adds to a row of the Work list. The route passes it in, so Work never
- * imports the feature. It is handed the row's thread badge as `fallback` and renders that when it
- * has nothing to say, so the two never stand side by side. `group` is the header the row sits
- * under, so the marker can leave out what the header says; a flat list and the board pass none.
+ * A marker another feature adds to a Work row, passed in so Work never imports it. It renders the
+ * row's badge, `fallback` (a cancelled delivery's when `deliveryCancelled`), when it has nothing to
+ * say. `group` is the row's header, whose word the marker leaves out; flat lists pass none.
  */
 export type WorkRowSignal = ComponentType<{
   readonly environmentId: EnvironmentId;
@@ -285,6 +285,7 @@ export type WorkRowSignal = ComponentType<{
   readonly item: WorkItemSummary;
   readonly group?: WorkListGroup | undefined;
   readonly fallback: ReactNode;
+  readonly deliveryCancelled?: boolean;
 }> & {
   /** What the same feature says of whose move each item is, for the list's group headers. */
   readonly GroupHints?: WorkRowGroupHints;
@@ -1974,6 +1975,7 @@ function WorkItemSignalMark({
       item={item}
       group={group}
       fallback={threadBadge}
+      deliveryCancelled={signal !== null && workItemSignalCancelled(signal, item)}
     />
   ) : (
     threadBadge
