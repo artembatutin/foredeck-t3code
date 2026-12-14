@@ -1,7 +1,7 @@
 import { ProviderDriverKind, type ManagedPolicySummary } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { managedInstanceLocks } from "./managedPolicy";
+import { managedInstanceLocks, managedTelemetryOffMessage } from "./managedPolicy";
 
 const codex = ProviderDriverKind.make("codex");
 const claude = ProviderDriverKind.make("claudeAgent");
@@ -41,5 +41,15 @@ describe("managedInstanceLocks", () => {
   it("locks nothing for drivers the policy does not pin, or without a policy", () => {
     expect(managedInstanceLocks(policy, claude)).toBeUndefined();
     expect(managedInstanceLocks(undefined, codex)).toBeUndefined();
+  });
+});
+
+describe("managedTelemetryOffMessage", () => {
+  it("says Foredeck sends no telemetry, with or without a policy", () => {
+    expect(managedTelemetryOffMessage(undefined)).toBe("Foredeck sends no telemetry.");
+    expect(managedTelemetryOffMessage(policy)).toBe("Foredeck sends no telemetry.");
+    expect(managedTelemetryOffMessage({ ...policy, limits: { telemetry: false } })).toBe(
+      "Foredeck sends no telemetry.",
+    );
   });
 });

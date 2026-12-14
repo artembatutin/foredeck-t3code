@@ -316,7 +316,8 @@ export const make = Effect.gen(function* () {
       shellThreadFamilies: true,
       shellOlderSettled: true,
       htmlPreviewTheme: true,
-      agentFeedback: true,
+      // Foredeck sends no feedback reports (fd/telemetry), so clients hide the feedback switch.
+      agentFeedback: false,
     },
   };
 

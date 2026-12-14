@@ -33,14 +33,12 @@ export function firstManagedDenial(
   return undefined;
 }
 
-/** What usage-data notices say when the policy turns product analytics off. */
+/** What usage-data notices say. Foredeck sends none, whatever the policy (see server fd/telemetry). */
 export function managedTelemetryOffMessage(
-  policy: ManagedPolicySummary | undefined,
+  _policy: ManagedPolicySummary | undefined,
   resolve: MessageResolver = m,
 ): string | undefined {
-  return policy?.limits?.telemetry === false
-    ? resolve(msg`${{ organization: policy.organization }} turned off product usage data.`)
-    : undefined;
+  return resolve(msg`Foredeck sends no telemetry.`);
 }
 
 export interface ManagedInstanceLocks {
