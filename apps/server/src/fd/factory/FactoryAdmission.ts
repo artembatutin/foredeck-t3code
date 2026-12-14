@@ -101,6 +101,7 @@ const FRESH: Readonly<Record<FactoryEffect["type"], boolean>> = {
   send_repair_turn: true,
   send_review_follow_up_turn: true,
   send_conflict_turn: true,
+  send_owner_answer_turn: true,
   create_children: true,
   open_pr: true,
   merge_pr: false,

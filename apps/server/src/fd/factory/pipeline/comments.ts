@@ -52,6 +52,8 @@ const withoutFreeText = (block: FactoryBlock): FactoryBlock => {
     case "invalid_submission":
     case "allowance_exhausted":
       return { ...block, problems: [] };
+    case "owner_decision":
+      return { ...block, questions: [] };
     case "effect_failed":
     case "reviewed_refused":
       return { ...block, detail: "Factory could not complete a step." };

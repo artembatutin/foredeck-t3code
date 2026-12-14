@@ -114,6 +114,13 @@ export const itemSections = (item: FactoryAuthorItem, heading: string): Array<st
 export const ALREADY_DONE =
   "If the item is already done on the base branch, with nothing for you to change, commit nothing: call the `factory_submit_done` tool once with the commits and files that do the work, the test files that show it and a sentence on where it is, then end your turn. Factory verifies the untouched branch and a reviewer checks your report against the item's Behavior wanted; when both pass, the delivery ends done without a pull request. A refused report comes back to you as a review round, where you do the work or report again; a second refusal blocks the delivery.";
 
+/**
+ * How an author stops for what only its owner can decide or supply. Outside the rules, which a
+ * project may replace: the tool is Factory's, not the project's.
+ */
+export const ASK_OWNER =
+  "If you cannot go further without something only the owner can decide or supply (a choice the item leaves open, an approval, credentials, an asset), commit no workaround: call the `factory_ask_owner` tool once with your questions, each with the options you see, then end your turn. The delivery waits for the owner, and their answer comes back to you as your next turn.";
+
 export const renderAuthorPrompt = (input: {
   readonly item: FactoryAuthorItem;
   readonly branch: string;
@@ -132,6 +139,7 @@ export const renderAuthorPrompt = (input: {
     `Your task: implement this Work item on branch \`${input.branch}\` in this worktree.`,
     "Optional: if you have the `factory_ask` tool, you may ask this delivery's planner or reviewers what a task, criterion or finding means. Do not ask what you can read yourself.",
     ...(input.offerAlreadyDone === true ? [ALREADY_DONE] : []),
+    ASK_OWNER,
   );
   const rules = [
     ...RULES.map((rule) =>

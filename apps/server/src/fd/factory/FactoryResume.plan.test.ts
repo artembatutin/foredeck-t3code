@@ -83,6 +83,7 @@ const scriptedThreads = (world: World) =>
       sendReviewRetryTurn: () => Effect.die("review retry turn not scripted"),
       sendRepairTurn: () => Effect.die("repair turn not scripted"),
       sendReviewFollowUpTurn: () => Effect.die("review follow-up turn not scripted"),
+      sendOwnerAnswerTurn: () => Effect.die("owner answer turn not scripted"),
       sendConflictTurn: () => Effect.die("conflict turn not scripted"),
       launchState: (_delivery, effect) =>
         effect.role === "planner" && effect.id === 1

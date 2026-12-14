@@ -323,6 +323,7 @@ describe("a blocked delivery's next step", () => {
       "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
     // The server's sentence ends in its own instruction.
     allowance_exhausted: null,
+    owner_decision: null,
     reviewed_refused: "Resume once that is fixed (a new review resumes it for you), or cancel it.",
     record_mismatch:
       "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",

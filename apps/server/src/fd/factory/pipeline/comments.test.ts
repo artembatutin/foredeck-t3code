@@ -138,6 +138,12 @@ const everyBlock = {
   reviewed_refused: { reason: "reviewed_refused", detail: "The review no longer holds." },
   merge_conflict: { reason: "merge_conflict", files: ["src/a.ts"] },
   done_refused: { reason: "done_refused", summary },
+  owner_decision: {
+    reason: "owner_decision",
+    role: "author",
+    threadId: author,
+    questions: ["Which crash reporter should the app use?"],
+  },
 } satisfies {
   readonly [Reason in FactoryBlock["reason"]]: Extract<FactoryBlock, { reason: Reason }>;
 };

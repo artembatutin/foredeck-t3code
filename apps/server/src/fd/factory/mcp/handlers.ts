@@ -678,6 +678,27 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
       };
     }),
   ),
+  // The author's own questions, taken only from the registered author's live run.
+  factory_ask_owner: McpToolAccess.actsAsCaller(({ questions }) =>
+    Effect.gen(function* () {
+      const { thread } = yield* requireThreadScope((yield* loadCaller()).scope, "This tool");
+      const service = yield* FactoryService.FactoryService;
+      const asked = yield* service.askOwner({ threadId: thread.threadId, questions }).pipe(
+        Effect.mapError((error) =>
+          error._tag === "FactoryOwnerAskRefusedError"
+            ? new FactoryMcpFailure({ code: error.reason, message: error.message })
+            : new FactoryMcpFailure({
+                code: "unavailable",
+                message: "Factory could not take the questions; nothing was recorded.",
+              }),
+        ),
+      );
+      return {
+        deliveryId: asked.deliveryId,
+        next: "End your turn. Factory asks the owner and sends you their answer.",
+      };
+    }),
+  ),
   // Acts as the calling thread while its run is live, under the submit tools' rule: a reviewer or
   // planner asks from plan mode, and the question it sends runs read-only.
   factory_ask: McpToolAccess.actsAsCaller(({ to, question }) =>

@@ -612,6 +612,12 @@ them never repeated and loops ran to the round limit. Fingerprints persisted bef
 that text and never equal current ones, costing at most one extra round (see
 [`fingerprint.ts`](../../apps/server/src/fd/factory/pipeline/fingerprint.ts)).
 
+A resume's fresh allowance forgets rounds and fingerprints, so those alone let each resume of a
+review blocked on an unchanged commit buy another round or two of the same review: one delivery ran
+nine with `maxReviewRounds` at 2. A blocking review is therefore also compared with the same pass's
+previous review, which the delivery keeps across resumes: the same head with the same criteria
+unmet blocks `repeated_failure` at once.
+
 Only the first review round runs on a fresh thread that never sees the author's account. After a
 fix-review, the next round is a turn on the same reviewer thread with its previous findings and the
 author's reply, labelled as claims to check against the code. Turns of later rounds and of
@@ -644,6 +650,21 @@ the item set done; no record or PR stage runs, as there is nothing to publish. A
 an ordinary fix-review round that drops it; a second refusal blocks `done_refused` before
 `repair` would, since an unchanged branch repeats the first refusal's fingerprint and would read as
 a repeated failure. A child never reports: its work is its parent's approved plan.
+
+## Only the owner can finish some deliveries
+
+Some items wait on the owner: a choice the item leaves open, an approval, an asset only they have.
+Neither more rounds nor a fix-commit turn for a missing commit can settle that, so the asker says so
+and the delivery blocks once, `owner_decision`, with the questions. An author calls
+`factory_ask_owner` and ends its turn; its run's end blocks before the settle check. A reviewer
+marks each such criterion `owner_decision`, and a blocking review whose only blocking reasons are
+those criteria blocks instead of starting a repair round. The owner answers in a comment on the
+item and resumes. The resume reads the item's comments people left after the block (never Work's
+own posts) and keeps them with the questions as `ownerAnswer`, which leads every author and reviewer
+prompt until a review is accepted. The thread that asked gets the answer as a turn: the author goes
+on where it stopped; a reviewer judges again in a new round, without verify, when the worktree
+still holds the verified commit it judged. An owner who committed instead gets the ordinary resume,
+verify first.
 
 ## Record checks the worktree again
 
@@ -713,6 +734,8 @@ and the reviewer's while a fix-review reply awaits its follow-up turn; a finishe
 planner whose plan waits at the gate, is never sent anything again, and blocking on its deletion
 would leave only cancel.
 A resume that blocks keeps the checkpoint, so the next one still knows it stopped before `pr`.
+An owner's answer is the exception to verifying again: see
+[only the owner can finish some deliveries](#only-the-owner-can-finish-some-deliveries).
 
 A delivery with no author recorded is not proof that no author ran. A launch can go through and its
 result still be lost, to a failed run read or a restart, leaving a thread at work on the branch the

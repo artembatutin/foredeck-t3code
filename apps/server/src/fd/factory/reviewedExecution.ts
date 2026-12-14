@@ -241,6 +241,7 @@ export const reviewedContentHash = (text: string) =>
 export const reviewedRoleOf = (effect: FactoryEffect): FactoryRole | undefined => {
   switch (effect.type) {
     case "launch_thread":
+    case "send_owner_answer_turn":
       return effect.role;
     case "send_fix_commit_turn":
     case "send_repair_turn":

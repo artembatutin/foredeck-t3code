@@ -62,7 +62,9 @@ export function FactoryFleetRowMeta({
           >
             {reason.text}
           </TooltipTrigger>
-          <TooltipPopup>{reason.text}</TooltipPopup>
+          <TooltipPopup>
+            <span className="whitespace-pre-line">{reason.text}</span>
+          </TooltipPopup>
         </Tooltip>
       )}
     </span>
