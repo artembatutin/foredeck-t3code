@@ -71,6 +71,7 @@ const harness = (
             failed: false,
             stale: false,
             updatedAt: 0,
+            total: null,
           },
         },
       ]);

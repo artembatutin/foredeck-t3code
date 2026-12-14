@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 // GT is initialized only in the browser; this resolves its messages to English like `m()` does.
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
-  return { ...gt, useMessages: () => gt.mFallback };
+  const sourceGT = await (await import("gt-react/testing")).getGT();
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
 });
 
 const { WorkListGroupSection } = await import("./WorkListGroupSection");
@@ -19,7 +20,12 @@ afterEach(() => {
 const textOf = (node: ReactTestInstance): string =>
   node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
 
-const render = (props: { count: number | null; more?: boolean; open?: boolean }) => {
+const render = (props: {
+  count: number | null;
+  more?: boolean;
+  total?: number | null;
+  open?: boolean;
+}) => {
   const onToggle = vi.fn();
   act(() => {
     renderer = create(
@@ -27,6 +33,7 @@ const render = (props: { count: number | null; more?: boolean; open?: boolean })
         group="needs-you"
         count={props.count}
         more={props.more ?? false}
+        total={props.total ?? null}
         open={props.open ?? true}
         onToggle={onToggle}
         footer={null}
@@ -58,6 +65,21 @@ describe("WorkListGroupSection", () => {
   it("marks a count of the items loaded so far", () => {
     const { root } = render({ count: 3, more: true });
     expect(textOf(root.findByType("h2"))).toBe("Needs you 3+");
+  });
+
+  it("says how many of the whole the loaded count is, where the sources counted it", () => {
+    const { root } = render({ count: 100, more: true, total: 411 });
+    expect(textOf(root.findByType("h2"))).toBe("Needs you 100 of 411");
+  });
+
+  it("shows loading rows while its read is out, and none once its count is in", () => {
+    const ghosts = (root: ReactTestInstance) =>
+      root.findAll((node) => node.props["data-fd-state"] === "list-loading");
+    const loading = render({ count: null });
+    expect(textOf(loading.root.findByType("h2"))).toBe("Needs you");
+    expect(ghosts(loading.root)).toHaveLength(1);
+    expect(ghosts(render({ count: 3 }).root)).toHaveLength(0);
+    expect(ghosts(render({ count: null, open: false }).root)).toHaveLength(0);
   });
 
   it("folds from its heading and hides its rows", () => {
