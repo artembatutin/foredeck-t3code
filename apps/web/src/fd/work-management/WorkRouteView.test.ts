@@ -3173,6 +3173,30 @@ describe("a row under Factory's group headers", () => {
     expect(row.findAllByType(Badge)).toEqual([]);
   });
 
+  it("shows each row's own status at the right under every group, as Factory's rows do", async () => {
+    world.items = [
+      item("fd-queued", { labels: [FACTORY_AUTOPILOT_LABEL], title: "Cache plans" }),
+      item("fd-running", { title: "Port sync", status: "in_progress" }),
+      item("fd-idle", { title: "Write docs" }),
+    ];
+    const view = await show({});
+    const statusOf = (key: string) =>
+      view.root
+        .find(
+          (node) =>
+            node.props["data-work-item"] !== undefined &&
+            String(node.props["data-work-item"]).endsWith(`:${key}`),
+        )
+        .findAllByType(WorkStatusBadge)
+        .map((node) => node.props.status.status);
+    expect(groupOf(view, "fd-queued")).toBe("Queued");
+    expect(statusOf("fd-queued")).toEqual(["todo"]);
+    expect(groupOf(view, "fd-running")).toBe("In progress");
+    expect(statusOf("fd-running")).toEqual(["in_progress"]);
+    expect(groupOf(view, "fd-idle")).toBe("Not started");
+    expect(statusOf("fd-idle")).toEqual(["todo"]);
+  });
+
   const resumeOf = (view: ReactTestRenderer, key: string) =>
     view.root.findAll(
       (node) =>

@@ -10,7 +10,6 @@ import {
   workBoardColumns,
   type WorkBoardWorkflows,
   type WorkListGroup,
-  workRowShowsStatus,
 } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import {
@@ -275,7 +274,7 @@ function Screens({ width }: { width: number }) {
       onOpen={() => undefined}
     />
   );
-  // The list's own row: Factory's signal, its group, and the status the list shows under it.
+  // The list's own row: Factory's signal under its group.
   const workRow = (name: string, delivery: FactoryFleetRow, group: WorkListGroup | undefined) => (
     <FleetContext.Provider value={fleetHolding([delivery])}>
       <section aria-label={name}>
@@ -288,7 +287,6 @@ function Screens({ width }: { width: number }) {
             signal={null}
             rowSignal={FactoryWorkRowSignal}
             group={group}
-            showStatus={workRowShowsStatus({ grouped: group !== undefined, group, item }, m)}
             sourceCount={1}
             ownedLabels={[]}
             place={undefined}
@@ -369,9 +367,17 @@ const appStyles = () => {
   return { [Symbol.dispose]: () => style.remove() };
 };
 
-const SCREENS = ["Work", "Work, Needs you", "Running", "Blocked", "Up next", "Finished"] as const;
+const SCREENS = [
+  "Work",
+  "Work, Needs you",
+  "Work, In progress",
+  "Running",
+  "Blocked",
+  "Up next",
+  "Finished",
+] as const;
 
-const rowOf = (screen: (typeof SCREENS)[number] | "Work, In progress") =>
+const rowOf = (screen: (typeof SCREENS)[number]) =>
   document.querySelector<HTMLElement>(`section[aria-label="${screen}"] [role="listitem"]`)!;
 
 /** Where one part of a row sits: its own box against its row's, so two lists can be compared. */
@@ -439,7 +445,7 @@ describe("one item on the Work and Factory lists", () => {
     // Up next keeps its place before the key, in the reference slot.
     expect(rowOf("Up next").querySelector("[data-row-place]")?.textContent).toBe("1");
     // A delivery's state shows once: as a word after the item's meta, never as a second badge.
-    for (const screen of ["Work", "Work, Needs you", "Running", "Blocked", "Finished"] as const) {
+    for (const screen of SCREENS.filter((screen) => screen !== "Up next")) {
       expect(rowOf(screen).querySelectorAll('[data-slot="badge"]'), screen).toHaveLength(1);
       expect(rowOf(screen).querySelector("[data-row-glyph-tone]"), screen).not.toBeNull();
     }
@@ -473,10 +479,7 @@ describe("one item on the Work and Factory lists", () => {
         priority.getBoundingClientRect().bottom - 1,
       );
     }
-    // Under In progress the header says the item's status and that the delivery runs: the row
-    // shows no badge, its glyph the running tone and its meta the stage.
-    const inProgress = rowOf("Work, In progress");
-    expect(inProgress.querySelectorAll('[data-slot="badge"]')).toHaveLength(0);
+    // Under In progress the running delivery gives the glyph its tone and the meta its stage.
     expect(toneOf("Work, In progress")).toBe(toneOf("Running"));
     expect(wordOf("Work, In progress")).toBe("Author");
   });

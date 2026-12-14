@@ -127,7 +127,6 @@ export function WorkItemListRowView({
   tone,
   place,
   signals,
-  showStatus = true,
   statusWorkflow,
   metaParts,
   priorityScheme,
@@ -147,7 +146,6 @@ export function WorkItemListRowView({
   /** Before the key: the item's place in an order, as Up next numbers it. */
   place?: ReactNode;
   signals?: ReactNode;
-  showStatus?: boolean;
   /** The source's own statuses, which place an in-progress status's mark. */
   statusWorkflow?: ReadonlyArray<WorkWorkflowStatus> | null;
   metaParts: ReadonlyArray<WorkRowMetaPart>;
@@ -190,11 +188,7 @@ export function WorkItemListRowView({
       }
       title={item.title}
       signals={signals}
-      status={
-        showStatus ? (
-          <WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />
-        ) : undefined
-      }
+      status={<WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />}
       // A button cannot hold the meta's controls or the title's field, so the title is the button.
       linkedMeta={
         edits.metaEdit !== null ||

@@ -140,7 +140,6 @@ function Rows({ entries, onSelect, holds = false, place }: SurfaceProps) {
           signal={null}
           rowSignal={undefined}
           group={undefined}
-          showStatus={false}
           sourceCount={1}
           ownedLabels={[]}
           place={place?.text}

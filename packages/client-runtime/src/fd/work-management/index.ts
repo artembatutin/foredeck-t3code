@@ -165,7 +165,6 @@ export {
   workListGroups,
   workRowAction,
   workRowMeta,
-  workRowShowsStatus,
   workItemKeyLabel,
   workShownLabels,
   workQueueBeforeLabel,

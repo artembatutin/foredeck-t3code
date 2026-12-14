@@ -233,29 +233,6 @@ export const WORK_STATUS_LABELS: Record<WorkStatus, string | Msg> = {
   unknown: msg({ context: "work item status" })`Unknown`,
 };
 
-/**
- * Whether a Work row shows its status badge. A status group's header already says it, so only a
- * flat list and Needs you, whose header names no status, do, unless the source names the status
- * itself in words the default name does not.
- */
-export const workRowShowsStatus = (
-  input: {
-    readonly grouped: boolean;
-    readonly group?: WorkListGroup | undefined;
-    readonly item: Pick<WorkItemSummary, "status" | "nativeStatus">;
-  },
-  resolve: M = mFallback,
-): boolean => {
-  const { item } = input;
-  if (input.group === "needs-you") return true;
-  const native = item.nativeStatus?.name.trim().toLowerCase() ?? "";
-  const defaults = [resolve, mFallback].map((read) =>
-    read(WORK_STATUS_LABELS[item.status]).toLowerCase(),
-  );
-  if (native !== "" && !defaults.includes(native)) return true;
-  return !input.grouped;
-};
-
 /** An item's key, with its tracker's own type beside it where it has one: `PROJ-12 · Epic`. */
 export const workItemKeyLabel = (item: Pick<WorkItemSummary, "key" | "nativeType">): string =>
   item.nativeType === undefined ? item.key : `${item.key} · ${item.nativeType.name}`;

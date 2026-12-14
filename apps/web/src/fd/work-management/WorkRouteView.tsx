@@ -33,7 +33,6 @@ import {
   workItemSignal,
   workRowAction,
   workRowMeta,
-  workRowShowsStatus,
   workQueuePlaceLabel,
   workWaitsOnLabel,
   workWaitsOnTitle,
@@ -1145,7 +1144,6 @@ function WorkProjectView({
         signal={signal}
         rowSignal={rowSignal}
         group={group}
-        showStatus={workRowShowsStatus({ grouped, group, item }, messages)}
         sourceCount={sources.length}
         ownedLabels={ownedLabels}
         place={rowPlace(item, place)}
@@ -1949,7 +1947,6 @@ export const WorkItemRow = memo(function WorkItemRow({
   signal,
   rowSignal: RowSignal,
   group,
-  showStatus,
   sourceCount,
   ownedLabels,
   place,
@@ -1978,8 +1975,6 @@ export const WorkItemRow = memo(function WorkItemRow({
   rowSignal: WorkRowSignal | undefined;
   /** The group header the row sits under; undefined in a flat list. */
   group: WorkListGroup | undefined;
-  /** Whether the row shows its status badge; see `workRowShowsStatus`. */
-  showStatus: boolean;
   /** How many sources the project lists; the row names its own only when there are several. */
   sourceCount: number;
   ownedLabels: ReadonlyArray<string>;
@@ -2121,7 +2116,6 @@ export const WorkItemRow = memo(function WorkItemRow({
             </span>
           )
         }
-        showStatus={showStatus}
         statusWorkflow={statusWorkflow}
         priorityScheme={priorityScheme}
         prioritySlot={prioritySlot}
