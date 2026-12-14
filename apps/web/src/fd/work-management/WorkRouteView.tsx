@@ -2018,7 +2018,6 @@ export const WorkItemRow = memo(function WorkItemRow({
       // A button cannot hold the meta's controls or the title's field, so the title is the button.
       linkedMeta={edits.metaEdit !== null || edits.renaming}
       titleEditor={edits.titleEditor}
-      onTitleDoubleClick={edits.startRename ?? undefined}
       meta={
         <WorkRowMeta
           priorityScheme={priorityScheme}
@@ -2039,7 +2038,7 @@ export const WorkItemRow = memo(function WorkItemRow({
       }
       updatedAt={item.updatedAt}
       selected={selected}
-      onSelect={() => onSelect(item)}
+      onSelect={edits.select(() => onSelect(item))}
     />
   );
   const Action = RowSignal?.Action;

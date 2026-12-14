@@ -16,7 +16,14 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
-import { type KeyboardEvent, type MouseEvent, type RefObject, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 
 import { Input } from "../../components/ui/input";
@@ -497,6 +504,9 @@ export function WorkTitleEditor({
 }
 
 /** Whether a key on an item's focused row or card starts renaming it. */
+/** How long a renamable title's first click waits to rule out a double-click, which renames instead. */
+export const WORK_DOUBLE_CLICK_MS = 250;
+
 export const workRenameKey = (event: KeyboardEvent, enter: boolean): boolean =>
   !event.altKey &&
   !event.ctrlKey &&
@@ -568,6 +578,19 @@ export function useWorkItemQuickEdit({
   const shownStatus = status !== null && menu.point !== null ? status() : null;
   const menuOffered = metaEdit !== null || can("title") || status !== null;
   const startRename = can("title") ? () => setRenaming(true) : null;
+  const pendingOpen = useRef<number | null>(null);
+  const cancelOpen = () => {
+    if (pendingOpen.current === null) return;
+    window.clearTimeout(pendingOpen.current);
+    pendingOpen.current = null;
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears a first click's held open on unmount
+  useEffect(
+    () => () => {
+      if (pendingOpen.current !== null) window.clearTimeout(pendingOpen.current);
+    },
+    [],
+  );
   const titleEditor = renaming ? (
     <WorkTitleEditor
       title={item.title}
@@ -584,6 +607,23 @@ export function useWorkItemQuickEdit({
     renaming,
     startRename,
     titleEditor,
+    /**
+     * The title's click: it opens the item, but where the title can be renamed a pointer click
+     * waits out a double-click first, so a double-click renames without opening the item. Opening
+     * it would hide the list in a narrow Work area, taking the rename field with it.
+     */
+    select:
+      (open: () => void) =>
+      (event?: MouseEvent<HTMLElement>): void => {
+        cancelOpen();
+        const clicks = event?.detail ?? 0;
+        if (startRename === null || clicks === 0) return open();
+        if (clicks > 1) return startRename();
+        pendingOpen.current = window.setTimeout(() => {
+          pendingOpen.current = null;
+          open();
+        }, WORK_DOUBLE_CLICK_MS);
+      },
     /** F2, and Enter where `enter`, rename the item from its focused opener; Shift+F10 opens the menu. */
     onKeyDown: (event: KeyboardEvent<HTMLElement>, enter: boolean) => {
       if (!menuOffered) return;

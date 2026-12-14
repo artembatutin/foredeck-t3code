@@ -43,9 +43,9 @@ vi.mock("./useWorkToasts", () => ({
 }));
 vi.mock("./WorkUnsentCommentMark", () => ({ WorkUnsentCommentMark: () => null }));
 
-import { render } from "../../../test/render";
+import { fakeTimers, render } from "../../../test/render";
 import { WorkBoard, type WorkBoardEntry } from "./WorkBoard";
-import { useWorkQuickEdits } from "./WorkQuickEdit";
+import { useWorkQuickEdits, WORK_DOUBLE_CLICK_MS } from "./WorkQuickEdit";
 import { WorkItemRow } from "./WorkRouteView";
 
 const environmentId = EnvironmentId.make("env-a");
@@ -283,6 +283,31 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     expect(sent()).toEqual([{ ref, title: "Renamed item", expectedRevision: "r1" }]);
     await expect.element(page.getByText("Renamed item")).toBeVisible();
     await expect.element(field).not.toBeInTheDocument();
+  });
+
+  it("renames on a double-click of the title without opening the item", async () => {
+    using _styles = appStyles();
+    await using screen = await mount({ source: writable, item: itemOf() });
+    {
+      using _timers = fakeTimers();
+      await userEvent.dblClick(page.getByText("Title of fd-1"));
+      vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
+      expect(screen.onSelect).not.toHaveBeenCalled();
+    }
+    await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
+  });
+
+  it("opens the item on a single click of the title once no second click follows", async () => {
+    using _styles = appStyles();
+    await using screen = await mount({ source: writable, item: itemOf() });
+    {
+      using _timers = fakeTimers();
+      await userEvent.click(page.getByText("Title of fd-1"));
+      expect(screen.onSelect).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
+      expect(screen.onSelect).toHaveBeenCalledTimes(1);
+    }
+    expect(page.getByRole("textbox", { name: "Title of fd-1" }).query()).toBeNull();
   });
 
   it("starts renaming on F2 from the focused item and keeps the title on Escape", async () => {

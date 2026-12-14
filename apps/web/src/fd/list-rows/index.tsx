@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
@@ -24,7 +24,6 @@ export function FdListRow({
   aside,
   linkedMeta = false,
   titleEditor,
-  onTitleDoubleClick,
 }: {
   glyph: ReactNode;
   /** The item's key or id, set in the monospace the pull request numbers use. */
@@ -38,7 +37,7 @@ export function FdListRow({
   meta?: ReactNode;
   updatedAt?: string | null | undefined;
   selected?: boolean;
-  onSelect: () => void;
+  onSelect: (event: MouseEvent<HTMLElement>) => void;
   /** Controls beside the row, outside its button, since a button cannot hold another. */
   actions?: ReactNode;
   /**
@@ -54,7 +53,6 @@ export function FdListRow({
   linkedMeta?: boolean;
   /** With `linkedMeta`: shown in place of the title's button while the title is edited. */
   titleEditor?: ReactNode;
-  onTitleDoubleClick?: (() => void) | undefined;
 }) {
   const Shell = linkedMeta ? "div" : "button";
   const select = {
@@ -88,7 +86,6 @@ export function FdListRow({
         ) : linkedMeta ? (
           <button
             {...select}
-            onDoubleClick={onTitleDoubleClick}
             className="min-w-0 max-w-fit grow basis-0 cursor-pointer truncate text-left text-sm after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
           >
             {title}

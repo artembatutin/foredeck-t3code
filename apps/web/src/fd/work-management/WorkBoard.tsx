@@ -1478,8 +1478,7 @@ function WorkBoardCard({
             : undefined,
           "aria-current": selected ? "true" : undefined,
           "aria-describedby": metaId,
-          onClick: onSelect,
-          onDoubleClick: edits.startRename ?? undefined,
+          onClick: edits.select(onSelect),
         }}
       />
       {/* The menu's popups pass their pointer up through the card, which must not drag. */}
