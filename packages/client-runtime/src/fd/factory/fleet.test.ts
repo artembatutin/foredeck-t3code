@@ -11,8 +11,10 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  factoryCancelledDeliveryNote,
   factoryFinished,
   factoryFinishedRows,
+  factoryFinishedSince,
   factoryMinutesLabel,
   factoryFleet,
   type FactoryFleetEnvironment,
@@ -890,6 +892,36 @@ describe("factoryFinishedRows", () => {
       outcomeLabel: "Cancelled",
     });
     expect(metaText(rows[1])).toBe("Stopped at Author · 12m ago");
+  });
+
+  it("says where and when an item's cancelled delivery stopped, for its Work badge", () => {
+    const review = { ...cancelled, stage: "integrate" } as const;
+    const note = (
+      environments: Parameters<typeof factoryCancelledDeliveryNote>[0],
+      environmentId = envB,
+      ref = cancelled.itemRef,
+    ) => factoryCancelledDeliveryNote(environments, { environmentId, ref }, nowMs);
+    expect(note([{ environmentId: envB, deliveries: [review] }])).toBe(
+      "Stopped at Review, 12m ago",
+    );
+    // Another environment's delivery of the same item, a merged item and an unlisted one say nothing.
+    expect(note([{ environmentId: envA, deliveries: [review] }])).toBeNull();
+    expect(note([{ environmentId: envA, deliveries: [merged] }], envA, merged.itemRef)).toBeNull();
+    expect(note([{ environmentId: envB, deliveries: null }])).toBeNull();
+    // Delivered again and merged since, its newest delivery is not a cancel.
+    const shipped = {
+      ...merged,
+      deliveryId: FactoryDeliveryId.make("delivery-shipped"),
+      projectId: projectB,
+      itemRef: cancelled.itemRef,
+    };
+    expect(note([{ environmentId: envB, deliveries: [review, shipped] }])).toBeNull();
+  });
+
+  it("starts the finished window a day back on the hour, so its readers share one read", () => {
+    expect(factoryFinishedSince(Date.parse("2026-12-05T15:42:30.000Z"))).toBe(
+      "2026-12-04T15:00:00.000Z",
+    );
   });
 
   it("names the stage by its strip's step, and says only Stopped without one", () => {

@@ -211,15 +211,15 @@ export const workItemSignalCancelled = (
 ): boolean => signal === "stopped" && item.held?.ended === "delivery";
 
 /**
- * A row's signal label: `WORK_ITEM_SIGNAL_LABELS`, except a delivery's held result: Cancelled once
- * cancelled, Merged once finished, since a delivery ends finished only after its pull request merged.
+ * A row's signal label: `WORK_ITEM_SIGNAL_LABELS`, except a delivery's held result: Delivery
+ * cancelled once cancelled, apart from the item status Cancelled, Merged once finished, since a delivery ends finished only after its pull request merged.
  */
 export const workItemSignalLabel = (
   signal: WorkItemSignal,
   item: Pick<WorkItemSummary, "held">,
 ): string | Msg =>
   workItemSignalCancelled(signal, item)
-    ? msg({ context: "delivery status" })`Cancelled`
+    ? msg({ context: "delivery status" })`Delivery cancelled`
     : signal === "finished" && item.held?.ended === "delivery" && item.held.outcome === "finished"
       ? msg({ context: "delivery status, its pull request merged" })`Merged`
       : WORK_ITEM_SIGNAL_LABELS[signal];
