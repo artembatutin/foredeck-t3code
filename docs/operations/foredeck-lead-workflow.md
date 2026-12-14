@@ -49,6 +49,31 @@ Once a day, in this order:
 
 The aim is a **Needs you** group that stays near empty, so new deliveries never queue behind you.
 
+## Monthly check
+
+Once a month, look back over the items Factory delivered since the last check. The **Factory**
+view lists only the last 24 hours, so read each item's Factory section in Work instead
+([Follow a delivery](../user/factory.md#follow-a-delivery)):
+
+- **Cost per delivery.** Open **Details**: its timeline gives the tokens each step used and the
+  repair rounds the delivery spent. Note the total tokens and rounds per delivery.
+- **How often deliveries block.** Count the deliveries that blocked at least once, and where:
+  the timeline names the stage, and Factory left a comment on the item each time. Divide by the
+  deliveries in the month.
+
+Then adjust the project's settings under **Factory**: **Limits**, **Role models** and
+**High-risk effort** ([Before you start](../user/factory.md#before-you-start)):
+
+- **Raise** the round limits when deliveries block only because they ran out of rounds and the
+  last round was close to passing.
+- **Lower** them when deliveries that use their last rounds still block, or a few deliveries
+  account for most of the tokens; fix the items or the rule above instead of paying for more
+  rounds.
+- **Lower deliveries at once** while two or more block for the same reason at the same stage;
+  raise it again once a month passes without that.
+- **Lower** **High-risk effort** or the reviewer's model when cost rises but the block rate does
+  not fall.
+
 ## Pipeline reviewers
 
 Factory runs up to five reviewers of your own after verify, each a read-only agent judging the
