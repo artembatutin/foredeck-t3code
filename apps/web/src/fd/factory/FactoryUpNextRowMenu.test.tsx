@@ -5,7 +5,7 @@ import {
   type WorkItemSummary,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -67,37 +67,23 @@ vi.mock("../work-management", async () => ({
   removeWorkLabel: (await import("@t3tools/client-runtime/fd/work-management")).removeWorkLabel,
   workCommands: { updateItem: { name: "updateItem" } },
 }));
-vi.mock("../../components/ui/button", () => ({
-  Button: (props: object) => <button {...props} />,
+vi.mock("../../components/ui/menu", () => ({
+  MenuItem: ({
+    children,
+    disabled,
+    onClick,
+  }: {
+    children: ReactNode;
+    disabled?: boolean;
+    onClick?: () => void;
+  }) => (
+    <button type="button" data-menu-item disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  ),
 }));
-vi.mock("../../components/ui/menu", () => {
-  const Part = ({ children }: { children: ReactNode }) => <>{children}</>;
-  return {
-    Menu: Part,
-    MenuPopup: Part,
-    MenuTrigger: ({ render, children }: { render: ReactElement; children: ReactNode }) => (
-      <>
-        {render}
-        {children}
-      </>
-    ),
-    MenuItem: ({
-      children,
-      disabled,
-      onClick,
-    }: {
-      children: ReactNode;
-      disabled?: boolean;
-      onClick?: () => void;
-    }) => (
-      <button type="button" data-menu-item disabled={disabled} onClick={onClick}>
-        {children}
-      </button>
-    ),
-  };
-});
 
-const { FactoryUpNextRowMenu } = await import("./FactoryUpNextRowMenu");
+const { FactoryUpNextRowActions } = await import("./FactoryUpNextRowMenu");
 const { workCommands } = await import("../work-management");
 
 const environmentId = EnvironmentId.make("environment-1");
@@ -139,7 +125,7 @@ const render = (removable = true, shownItem: WorkItemSummary = item) => {
   const opened: Array<true> = [];
   act(() => {
     renderer = create(
-      <FactoryUpNextRowMenu
+      <FactoryUpNextRowActions
         environmentId={environmentId}
         projectId={projectId}
         item={shownItem}
@@ -164,14 +150,10 @@ const items = (root: ReactTestInstance) =>
 const itemNamed = (root: ReactTestInstance, name: string) =>
   items(root).find((node) => text(node) === name)!;
 
-describe("FactoryUpNextRowMenu", () => {
-  it("offers Open item, Deliver now and Remove from queue behind the row's … button", () => {
+// The row's menu, its … button and its item entries are `FactoryWorkRowParity.browser.test`'s.
+describe("FactoryUpNextRowActions", () => {
+  it("offers Open item, Deliver now and Remove from queue as the row's own actions", () => {
     const { root, opened } = render();
-    expect(
-      root.find((node) => node.type === "button" && node.props["aria-label"] !== undefined).props[
-        "aria-label"
-      ],
-    ).toBe("More actions for fd-queued");
     expect(items(root).map(text)).toEqual(["Open item", "Deliver now", "Remove from queue"]);
     act(() => itemNamed(root, "Open item").props.onClick());
     expect(opened).toEqual([true]);

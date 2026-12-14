@@ -4,11 +4,9 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
-import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "../../components/ui/button";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
+import { MenuItem } from "../../components/ui/menu";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { removeWorkLabel, type useWorkToasts, workCommands } from "../work-management";
 import { confirmFactoryDeliver } from "./confirmNeedsOwner";
@@ -16,12 +14,77 @@ import { factoryDeliverable, factoryStartRefusalText } from "./deliver";
 import { useFactoryDeliverState, useFactoryStart } from "./hooks";
 
 /**
- * An Up next row's moves: Open item, Deliver now and Remove from queue, which send what its item
- * panel's Deliver and queue toggle send; a removal offers Undo in Work's toasts. An item waiting on
- * its owner also offers to take that label off, so Factory may start it, and Deliver asks first.
- * A refused command is handed to `onError`.
+ * Deliver as a menu item, where the shared Deliver rule allows the item, through the panel's start
+ * path; an item waiting on its owner asks first. A refused start is handed to `onError`.
  */
-export function FactoryUpNextRowMenu({
+export function FactoryDeliverMenuItem({
+  environmentId,
+  projectId,
+  item,
+  label,
+  onError,
+}: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId;
+  item: WorkItemSummary;
+  label: { readonly idle: string; readonly pending: string };
+  onError: (error: string | null) => void;
+}) {
+  const gt = useGT();
+  const target = { environmentId, projectId, itemRef: item.ref };
+  const { destination } = useFactoryDeliverState(target);
+  const start = useFactoryStart();
+  const [pending, setPending] = useState(false);
+  if (!factoryDeliverable({ ...destination, ...target })) return null;
+  const deliver = async () => {
+    if (!(await confirmFactoryDeliver(item, gt`This item waits on you. Deliver anyway?`))) return;
+    setPending(true);
+    onError(null);
+    const failure = factoryStartRefusalText(await start(target), undefined);
+    setPending(false);
+    onError(failure);
+  };
+  return (
+    <MenuItem disabled={pending} onClick={() => void deliver()}>
+      {pending ? label.pending : label.idle}
+    </MenuItem>
+  );
+}
+
+/**
+ * A Work row's Factory actions, last in its menu: Deliver, as the item panel offers it. Mounted
+ * only while the menu is open, so a list reads no deliveries for it.
+ */
+export function FactoryWorkRowMenuItems({
+  environmentId,
+  projectId,
+  item,
+  onError,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: WorkItemSummary;
+  readonly onError: (error: string | null) => void;
+}) {
+  const gt = useGT();
+  return (
+    <FactoryDeliverMenuItem
+      environmentId={environmentId}
+      projectId={projectId}
+      item={item}
+      label={{ idle: gt`Deliver`, pending: gt`Delivering…` }}
+      onError={onError}
+    />
+  );
+}
+
+/**
+ * An Up next row's own moves, last in its menu after the item's fields: Open item, Deliver now and
+ * Remove from queue, which send what its item panel's Deliver and queue toggle send; a removal
+ * offers Undo in Work's toasts. An item waiting on its owner also offers to take that label off,
+ * so Factory may start it, and Deliver asks first. A refused command is handed to `onError`.
+ */
+export function FactoryUpNextRowActions({
   environmentId,
   projectId,
   item,
@@ -42,12 +105,8 @@ export function FactoryUpNextRowMenu({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const target = { environmentId, projectId, itemRef: item.ref };
-  const { destination } = useFactoryDeliverState(target);
-  const start = useFactoryStart();
   const updateItem = useAtomCommand(workCommands.updateItem);
-  const [pending, setPending] = useState<"deliver" | "remove" | "release" | null>(null);
-  const deliverable = factoryDeliverable({ ...destination, ...target });
+  const [pending, setPending] = useState<"remove" | "release" | null>(null);
 
   const needsOwner = factoryNeedsOwner(item);
   const run = async (
@@ -59,10 +118,6 @@ export function FactoryUpNextRowMenu({
     const failure = await execute();
     setPending(null);
     onError(failure);
-  };
-  const deliver = async () => {
-    if (!(await confirmFactoryDeliver(item, gt`This item waits on you. Deliver anyway?`))) return;
-    await run("deliver", async () => factoryStartRefusalText(await start(target), undefined));
   };
   const release = () =>
     void run("release", async () => {
@@ -92,41 +147,27 @@ export function FactoryUpNextRowMenu({
     });
 
   return (
-    <Menu>
-      <MenuTrigger
-        render={
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            aria-label={gt`More actions for ${{ label: item.key }}`}
-          />
-        }
-      >
-        <EllipsisIcon />
-      </MenuTrigger>
-      <MenuPopup align="end">
-        <MenuItem onClick={onOpen}>
-          <T>Open item</T>
+    <>
+      <MenuItem onClick={onOpen}>
+        <T>Open item</T>
+      </MenuItem>
+      <FactoryDeliverMenuItem
+        environmentId={environmentId}
+        projectId={projectId}
+        item={item}
+        label={{ idle: gt`Deliver now`, pending: gt`Delivering…` }}
+        onError={onError}
+      />
+      {removable && needsOwner ? (
+        <MenuItem disabled={pending !== null || item.invalid !== null} onClick={release}>
+          {pending === "release" ? gt`Letting Factory start it…` : gt`Let Factory start it`}
         </MenuItem>
-        {deliverable ? (
-          <MenuItem disabled={pending !== null} onClick={() => void deliver()}>
-            {pending === "deliver" ? gt`Delivering…` : gt`Deliver now`}
-          </MenuItem>
-        ) : null}
-        {removable && needsOwner ? (
-          <MenuItem disabled={pending !== null || item.invalid !== null} onClick={release}>
-            {pending === "release" ? gt`Letting Factory start it…` : gt`Let Factory start it`}
-          </MenuItem>
-        ) : null}
-        {removable ? (
-          <MenuItem disabled={pending !== null || item.invalid !== null} onClick={remove}>
-            {messages(
-              pending === "remove" ? FACTORY_QUEUE_TEXT.removing : FACTORY_QUEUE_TEXT.remove,
-            )}
-          </MenuItem>
-        ) : null}
-      </MenuPopup>
-    </Menu>
+      ) : null}
+      {removable ? (
+        <MenuItem disabled={pending !== null || item.invalid !== null} onClick={remove}>
+          {messages(pending === "remove" ? FACTORY_QUEUE_TEXT.removing : FACTORY_QUEUE_TEXT.remove)}
+        </MenuItem>
+      ) : null}
+    </>
   );
 }

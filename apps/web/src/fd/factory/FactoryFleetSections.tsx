@@ -1,8 +1,8 @@
 import type { FactoryFleetGroups } from "@t3tools/client-runtime/fd/factory";
 import { T } from "gt-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
-import { FdListRowGrid, FdListRowGridItem, FdListSection } from "../list-rows";
+import { FdListRowGrid, FdListSection } from "../list-rows";
 
 /** Which heading a row is under; a row leaves out what its heading already says. */
 export type FactoryFleetSection = keyof FactoryFleetGroups<unknown>;
@@ -16,6 +16,7 @@ export function FactoryFleetSections<Row extends { readonly key: string }>({
   renderRow,
 }: {
   groups: FactoryFleetGroups<Row>;
+  /** One list item spanning the grid's columns, as `FactoryFleetListRow` draws it. */
   renderRow: (row: Row, section: FactoryFleetSection) => ReactNode;
 }) {
   return (
@@ -51,7 +52,7 @@ function FleetSection<Row extends { readonly key: string }>({
     <FdListSection label={label} count={rows.length}>
       <FdListRowGrid>
         {rows.map((row) => (
-          <FdListRowGridItem key={row.key}>{renderRow(row)}</FdListRowGridItem>
+          <Fragment key={row.key}>{renderRow(row)}</Fragment>
         ))}
       </FdListRowGrid>
     </FdListSection>

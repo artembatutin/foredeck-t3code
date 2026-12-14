@@ -21152,6 +21152,8 @@
       "v": "v"
     }
   ],
+  "30e5685f395a35b8": "打开 PR",
+  "196fdbad371c6631": "打开项",
   "108445da994290ce": "正在恢复…",
   "fefdf312fff9e9f3": "恢复",
   "c473aaf93dfb864c": "审阅计划",
@@ -21159,8 +21161,6 @@
   "5d4b16777d8d0444": "正在取消…",
   "9d45feac917175fa": "取消交付",
   "91a6590cc81a1912": "在其他模型上运行",
-  "30e5685f395a35b8": "打开 PR",
-  "196fdbad371c6631": "打开项",
   "1b7c524fccf06537": "需要你处理",
   "622a159ad0eabdcb": "运行中",
   "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
@@ -21508,11 +21508,12 @@
   "f256b358d2fca114": ["显示此交付下的 ", ["count"]],
   "1cdd3218f6473ff6": "此交付下的线程",
   "a069b8e067b76254": "等你处理",
+  "66e785d388691d91": "Deliver",
+  "f1e482bf8bf162c4": "正在交付…",
   "1e6b05bea2c7e71a": [["key"], " no longer waits on you"],
   "2d6b67d1f15c1565": ["Undone. ", ["key"], " waits on you again"],
   "4922bb99b6524009": ["已将 ", ["key"], " 移出队列"],
   "d30b3f20bc399347": ["已撤销。", ["key"], " 已重新加入队列"],
-  "f1e482bf8bf162c4": "正在交付…",
   "537d2001dca6b769": "Letting Factory start it…",
   "fa289d0943696417": "Let Factory start it",
   "bd3386b20bcef1b8": [

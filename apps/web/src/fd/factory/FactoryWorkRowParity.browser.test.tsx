@@ -1,0 +1,510 @@
+import appCss from "~/index.css?inline";
+import {
+  factoryFinished,
+  factoryFleet,
+  factoryFleetRowMeta,
+} from "@t3tools/client-runtime/fd/factory";
+import {
+  workBoardColumnOf,
+  workBoardColumns,
+  type WorkBoardWorkflows,
+} from "@t3tools/client-runtime/fd/work-management";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import {
+  type FactoryDelivery,
+  FactoryDeliveryId,
+  factoryDeliveryItem,
+} from "@t3tools/contracts/fd/factory";
+import {
+  WorkItemId,
+  type WorkItemSummary,
+  type WorkSource,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
+import { useLayoutEffect, useState } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+const world = vi.hoisted(() => ({
+  /** Every Work write, as the server receives it. */
+  writes: [] as Array<Record<string, unknown>>,
+  /** The server's copy of the item: a write lands here and both screens read it back. */
+  apply: (_patch: Record<string, unknown>) => {},
+}));
+
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: unknown) => async (call: { input: Record<string, unknown> }) => {
+    if (command === "updateItem") {
+      world.writes.push(call.input);
+      world.apply(call.input);
+    }
+    return { _tag: "Success", value: null };
+  },
+}));
+vi.mock("../../state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => vi.fn() }));
+vi.mock("../../state/query", () => ({
+  useEnvironmentQuery: (query: unknown) => ({
+    data: query === "sources" ? { sources: [source] } : null,
+    error: null,
+  }),
+}));
+vi.mock("../../state/environments", () => ({
+  useConnectedEnvironmentIds: () => [environmentId],
+}));
+vi.mock("../../state/entities", () => ({ useQuietThreadShell: () => null }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useNavigate: () => () => undefined,
+}));
+vi.mock("../work-management/state", async () => {
+  const { Atom: Atoms } = await import("effect/reactivity");
+  const workflows = Atoms.make((): WorkBoardWorkflows => ({
+    statuses: new Map(),
+    priorities: new Map(),
+    waiting: false,
+  }));
+  return {
+    workCommands: { updateItem: "updateItem", setStatus: "setStatus" },
+    workEnvironment: { sources: () => "sources", workflows: () => workflows, detail: "detail" },
+    useWorkReadable: () => true,
+    useWorkSupport: () => new Map(),
+    useWorkWritable: () => true,
+  };
+});
+vi.mock("../work-management/useWorkToasts", () => ({
+  useWorkToasts: () => ({ add: () => "toast" }),
+}));
+vi.mock("../work-management/WorkUnsentCommentMark", () => ({ WorkUnsentCommentMark: () => null }));
+vi.mock("./state", async () => {
+  const { Atom: Atoms } = await import("effect/reactivity");
+  const command = { permissionAtom: () => Atoms.make(true) };
+  return {
+    factoryEnvironment: {
+      resume: command,
+      stop: command,
+      cancel: command,
+      rejectPlan: { permissionAtom: () => Atoms.make(false) },
+      runOnModel: command,
+    },
+  };
+});
+vi.mock("./hooks", () => ({
+  useFactoryDeliverState: () => ({ destination: { supported: false } }),
+  useFactoryStart: () => async () => null,
+}));
+vi.mock("./FactoryMergePullRequest", () => ({
+  useFactoryMerge: () => ({ offered: false, merging: false, confirm: () => {}, dialog: null }),
+  FactoryMergeButton: () => null,
+}));
+
+import { render } from "../../../test/render";
+import { m } from "../../i18n/messages";
+import { FdListRowGrid } from "../list-rows";
+import { WorkItemRow, workMoveTargets } from "../work-management";
+import { FinishedRecently } from "./FactoryFinishedSection";
+import { FactoryFleetListRow } from "./FactoryFleetListRow";
+import { FactoryRowEditingProvider } from "./FactoryItemRow";
+import { FactoryUpNextRows } from "./FactoryUpNextRows";
+
+const environmentId = EnvironmentId.make("env-a");
+const projectId = ProjectId.make("project-a");
+const sourceId = WorkSourceId.make("22222222-2222-4222-8222-222222222222");
+const amy = { id: "amy", label: "Amy" };
+const nowMs = Date.parse("2026-12-11T09:00:00.000Z");
+
+const source = {
+  sourceId,
+  kind: "markdown",
+  label: "Tasks",
+  config: { kind: "markdown", directory: "tasks" },
+  capabilities: {
+    create: true,
+    statuses: ["todo", "in_progress", "done", "cancelled"],
+    fields: ["title", "priority", "assignee"],
+    comments: "add",
+    transitions: false,
+    people: false,
+  },
+} as unknown as WorkSource;
+
+const initialItem = {
+  ref: { sourceId, itemId: WorkItemId.make("fd-1") },
+  kind: "markdown",
+  key: "fd-1",
+  title: "Export the report",
+  status: "in_progress",
+  nativeStatus: null,
+  blocked: false,
+  priority: "high",
+  labels: [],
+  assignee: amy,
+  parent: null,
+  blockedBy: [],
+  url: "https://example.test/fd-1",
+  updatedAt: "2026-12-11T08:00:00.000Z",
+  revision: "r1",
+  invalid: null,
+} as unknown as WorkItemSummary;
+
+/** The item after a write, at the next revision, as the server returns it on the next read. */
+const written = (item: WorkItemSummary, patch: Record<string, unknown>): WorkItemSummary => {
+  const next: Record<string, unknown> = { ...item, revision: `${item.revision}+` };
+  if ("priority" in patch) next.priority = patch.priority;
+  if ("assignee" in patch) next.assignee = patch.assignee === null ? null : amy;
+  if ("title" in patch) next.title = patch.title;
+  return next as unknown as WorkItemSummary;
+};
+
+const deliveryOf = (
+  item: WorkItemSummary,
+  key: string,
+  overrides: Partial<FactoryDelivery>,
+): FactoryDelivery => ({
+  deliveryId: FactoryDeliveryId.make(key),
+  projectId,
+  itemRef: item.ref,
+  childIds: [],
+  status: "running",
+  rounds: { fix: 0, review: 0 },
+  threads: {},
+  receipts: [],
+  reviews: [],
+  stageRuns: [],
+  item: factoryDeliveryItem(item),
+  createdAt: "2026-12-10T08:00:00.000Z",
+  updatedAt: "2026-12-10T08:00:00.000Z",
+  ...overrides,
+});
+
+const columns = workBoardColumns([
+  {
+    sourceId,
+    statuses: [
+      { id: "todo", name: "To do", status: "todo" },
+      { id: "in_progress", name: "In progress", status: "in_progress" },
+      { id: "done", name: "Done", status: "done" },
+    ],
+  },
+]);
+
+/** The Work list's row and Factory's running, blocked, Up next and finished rows of one item. */
+function Screens() {
+  const [item, setItem] = useState(initialItem);
+  // The mocked server writes into this screen's state, as a real write reaches both lists.
+  useLayoutEffect(() => {
+    world.apply = (patch) => setItem((current) => written(current, patch));
+  }, []);
+  const fleet = factoryFleet(
+    [
+      {
+        environmentId,
+        supported: true,
+        deliveries: [
+          deliveryOf(item, "running", {
+            stage: { name: "author", kind: "agent" },
+            createdAt: "2026-12-10T09:00:00.000Z",
+          }),
+          deliveryOf(item, "blocked", {
+            status: "blocked",
+            stage: { name: "verify", kind: "command" },
+            needsYou: "Verify failed twice with the same failure.",
+            blockReason: "repeated_failure",
+          }),
+        ],
+      },
+    ],
+    m,
+  );
+  const running = fleet.find((row) => row.deliveryId === "running");
+  const blocked = fleet.find((row) => row.deliveryId === "blocked");
+  const finished = factoryFinished(
+    [
+      {
+        environmentId,
+        deliveries: [
+          {
+            deliveryId: FactoryDeliveryId.make("finished"),
+            projectId,
+            itemRef: item.ref,
+            key: item.key,
+            title: item.title,
+            status: "done",
+            pullRequest: { number: 9, url: "https://example.test/pull/9" },
+            startedAt: "2026-12-11T07:00:00.000Z",
+            endedAt: "2026-12-11T08:00:00.000Z",
+            item: factoryDeliveryItem(item),
+          },
+        ],
+      },
+    ],
+    nowMs,
+    m,
+  );
+  const fleetRow = (row: typeof running, section: "running" | "needsYou") => (
+    <FactoryFleetListRow
+      row={row!}
+      section={section}
+      metaParts={factoryFleetRowMeta(row!, {
+        project: "Alpha",
+        environment: undefined,
+        nowMs,
+        resolve: m,
+      }).filter((part) => part.kind !== "project")}
+      sinceTitle="since"
+      prioritySlot
+      assigneeSlot
+      onOpen={() => undefined}
+    />
+  );
+  return (
+    <div className="flex w-[900px] flex-col gap-4">
+      <section aria-label="Work">
+        <FdListRowGrid>
+          <WorkItemRow
+            environmentId={environmentId}
+            projectId={projectId}
+            source={source}
+            item={item}
+            signal={null}
+            rowSignal={undefined}
+            group={undefined}
+            showStatus
+            sourceCount={1}
+            ownedLabels={[]}
+            place={undefined}
+            placeTitle={undefined}
+            prioritySlot
+            assigneeSlot
+            markDone={false}
+            mention={null}
+            priorityScheme={null}
+            statusWorkflow={null}
+            onMarkDone={async () => undefined}
+            selected={false}
+            onSelect={() => undefined}
+            canWrite
+            canMove
+            onEdit={async (_environmentId, target, patch) => {
+              world.writes.push({ ref: target.ref, ...patch });
+              world.apply(patch);
+              return { _tag: "success", value: null };
+            }}
+            suggestionsOf={() => [amy]}
+            statusMenuOf={() => ({
+              move: workMoveTargets(
+                columns,
+                sourceId,
+                workBoardColumnOf(columns, item),
+                null,
+                (column) => column.name,
+              ),
+              loading: false,
+              onMove: () => undefined,
+            })}
+          />
+        </FdListRowGrid>
+      </section>
+      <FactoryRowEditingProvider
+        people={() => [item]}
+        onStale={() => undefined}
+        openItem={() => undefined}
+      >
+        <section aria-label="Running">
+          <FdListRowGrid>{fleetRow(running, "running")}</FdListRowGrid>
+        </section>
+        <section aria-label="Blocked">
+          <FdListRowGrid>{fleetRow(blocked, "needsYou")}</FdListRowGrid>
+        </section>
+        <section aria-label="Up next">
+          <FactoryUpNextRows
+            environmentId={environmentId}
+            projectId={projectId}
+            rows={[{ item: { ...item, status: "todo" }, source }]}
+            waitingOpen={false}
+            onWaitingOpenChange={() => undefined}
+            removable={() => true}
+            toasts={{ add: () => "toast" } as never}
+            onOpen={() => undefined}
+          />
+        </section>
+        <section aria-label="Finished">
+          <FinishedRecently finished={finished} />
+        </section>
+      </FactoryRowEditingProvider>
+    </div>
+  );
+}
+
+const appStyles = () => {
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  return { [Symbol.dispose]: () => style.remove() };
+};
+
+const SCREENS = ["Work", "Running", "Blocked", "Up next", "Finished"] as const;
+
+const rowOf = (screen: (typeof SCREENS)[number]) =>
+  document.querySelector<HTMLElement>(`section[aria-label="${screen}"] [role="listitem"]`)!;
+
+/** Where one part of a row sits: its own box against its row's, so two lists can be compared. */
+const placeOf = (row: HTMLElement, part: Element | null) => {
+  if (part === null) return null;
+  const outer = row.querySelector("[data-fd-row-aside-layout]")!.getBoundingClientRect();
+  const inner = row.querySelector("[data-fd-row-aside]")!.getBoundingClientRect();
+  const box = part.getBoundingClientRect();
+  // The row's text ends where its aside starts; the aside's width is its own list's.
+  return { left: Math.round(box.left - outer.left), right: Math.round(inner.left - box.right) };
+};
+
+const partsOf = (row: HTMLElement) => {
+  return {
+    glyph: row.querySelector('[aria-label="Markdown"]'),
+    key: [...row.querySelectorAll(".font-mono")].find((node) => node.textContent?.includes("fd-1")),
+    title: [...row.querySelectorAll("button, span")].find(
+      (node) => node.textContent === "Export the report",
+    ),
+    status: row.querySelector('[data-slot="badge"]'),
+    priority: row.querySelector("[data-row-control='priority']"),
+    assignee: row.querySelector("[data-row-control='assignee']"),
+    time: row.querySelector("time[datetime='2026-12-11T08:00:00.000Z']"),
+  };
+};
+
+const mount = async () => {
+  world.writes.length = 0;
+  return render(<Screens />, { router: false });
+};
+
+describe("one item on the Work and Factory lists", () => {
+  it("draws its glyph, key, title, status, priority and assignee in the same places", async () => {
+    using _styles = appStyles();
+    await using _screen = await mount();
+    const work = rowOf("Work");
+    const reference = partsOf(work);
+    for (const screen of SCREENS) {
+      const row = rowOf(screen);
+      const parts = partsOf(row);
+      expect(parts.glyph, screen).not.toBeNull();
+      expect(parts.key?.textContent, screen).toContain("fd-1");
+      expect(parts.title, screen).toBeDefined();
+      expect(parts.priority?.textContent, screen).toBe("High");
+      expect(parts.assignee?.textContent, screen).toBe("Amy");
+      expect(parts.time, screen).not.toBeNull();
+      // The item's own status, not the delivery's: Up next lists it as To do.
+      expect(parts.status?.textContent, screen).toBe(
+        screen === "Up next" ? "To do" : "In progress",
+      );
+      for (const part of ["glyph", "priority", "assignee"] as const) {
+        expect(placeOf(row, parts[part])?.left, `${screen} ${part}`).toBe(
+          placeOf(work, reference[part])?.left,
+        );
+      }
+      // The status ends the title line, the same distance from the row's end.
+      expect(placeOf(row, parts.status)?.right, screen).toBe(
+        placeOf(work, reference.status)?.right,
+      );
+      const top = (node: Element | null | undefined) => node!.getBoundingClientRect().top;
+      expect(Math.abs(top(parts.key) - top(parts.status)), screen).toBeLessThan(6);
+      expect(Math.abs(top(parts.title) - top(parts.status)), screen).toBeLessThan(6);
+      expect(top(parts.priority), screen).toBeGreaterThan(top(parts.status));
+    }
+    // Up next keeps its place before the key, in the reference slot.
+    expect(rowOf("Up next").querySelector("[data-row-place]")?.textContent).toBe("1");
+    // A delivery's state shows once: as a word after the item's meta, never as a second badge.
+    for (const screen of ["Running", "Blocked", "Finished"] as const) {
+      expect(rowOf(screen).querySelectorAll('[data-slot="badge"]'), screen).toHaveLength(1);
+      expect(rowOf(screen).querySelector("[data-row-glyph-tone]"), screen).not.toBeNull();
+    }
+  });
+
+  it("changes the priority from a Factory row, and Work shows it", async () => {
+    using _styles = appStyles();
+    await using _screen = await mount();
+    const control = rowOf("Running").querySelector<HTMLElement>("[data-row-control='priority']")!;
+    await userEvent.click(control);
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Low" }));
+    expect(world.writes).toEqual([{ ref: initialItem.ref, priority: "low" }]);
+    for (const screen of SCREENS) {
+      await expect
+        .poll(() => rowOf(screen).querySelector("[data-row-control='priority']")?.textContent)
+        .toBe("Low");
+    }
+  });
+
+  it("changes the assignee from a Work row, and every Factory row shows it", async () => {
+    using _styles = appStyles();
+    await using _screen = await mount();
+    const assigneeOf = (screen: (typeof SCREENS)[number]) =>
+      rowOf(screen).querySelector("[data-row-meta-assignee]")?.textContent ?? null;
+    for (const screen of SCREENS) expect(assigneeOf(screen)).toContain("Amy");
+    await userEvent.click(
+      rowOf("Work").querySelector<HTMLElement>("[data-row-control='assignee']")!,
+    );
+    await userEvent.click(page.getByRole("option", { name: "Unassign" }));
+    expect(world.writes).toEqual([{ ref: initialItem.ref, assignee: null }]);
+    for (const screen of SCREENS) {
+      await expect.poll(() => assigneeOf(screen) ?? "").not.toContain("Amy");
+    }
+  });
+
+  it("renames from a Factory row's right-click menu, and Work shows the title", async () => {
+    using _styles = appStyles();
+    await using _screen = await mount();
+    const row = rowOf("Blocked");
+    await userEvent.click(row.querySelector<HTMLElement>("[data-fd-row-aside-layout] button")!, {
+      button: "right",
+    });
+    await userEvent.click(page.getByRole("menuitem", { name: "Rename" }));
+    const field = page.getByRole("textbox", { name: "Title of fd-1" });
+    await userEvent.fill(field, "Export the yearly report");
+    await userEvent.keyboard("{Enter}");
+    expect(world.writes).toEqual([
+      { ref: initialItem.ref, title: "Export the yearly report", expectedRevision: "r1" },
+    ]);
+    await expect
+      .element(page.getByRole("region", { name: "Work" }).getByText("Export the yearly report"))
+      .toBeVisible();
+  });
+
+  it("opens one menu from a right-click and from ⋯ on both screens, the screen's own moves last", async () => {
+    using _styles = appStyles();
+    await using _screen = await mount();
+    const entries = async () => {
+      const menu = page.getByRole("menu", { name: "Actions for fd-1" });
+      await expect.element(menu).toBeVisible();
+      const names = [...menu.element().querySelectorAll('[role="menuitem"]')].map(
+        (node) => node.textContent,
+      );
+      await userEvent.keyboard("{Escape}");
+      await expect.element(menu).not.toBeInTheDocument();
+      return names;
+    };
+    const menus = new Map<string, ReadonlyArray<string | null>>();
+    for (const screen of ["Work", "Running"] as const) {
+      const row = rowOf(screen);
+      await userEvent.click(row.querySelector<HTMLElement>("[data-fd-row-aside-layout] button")!, {
+        button: "right",
+      });
+      const fromRightClick = await entries();
+      await userEvent.click(
+        row.querySelector<HTMLElement>('[data-fd-row-aside-part="menu"] button')!,
+      );
+      const fromButton = await entries();
+      expect(fromButton, screen).toEqual(fromRightClick);
+      expect(fromRightClick.slice(0, 4), screen).toEqual([
+        "Priority",
+        "Assignee",
+        "Status",
+        "Rename",
+      ]);
+      menus.set(screen, fromRightClick);
+    }
+    expect(menus.get("Work")?.slice(4)).toEqual(["Copy link"]);
+    expect(menus.get("Running")?.slice(4)).toEqual([
+      "Stop after this stage",
+      "Open item",
+      "Cancel delivery",
+    ]);
+  });
+});

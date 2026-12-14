@@ -17,6 +17,8 @@ import {
   FactoryTaskId,
   FactoryVerifyReceipt,
   FactoryVerifyReceiptSummary,
+  factoryDeliveryItem,
+  factoryDeliveryItemSummary,
 } from "./index.ts";
 
 // Typechecks only while the package's `./fd/factory` subpath export resolves to this entry.
@@ -91,6 +93,60 @@ describe("FactoryDelivery's capacity wait", () => {
     const decoded = decodeOld({ ...delivery, capacityWait: true });
     expect(decoded).not.toHaveProperty("capacityWait");
     expect(decoded.status).toBe("running");
+  });
+});
+
+describe("FactoryDelivery's item", () => {
+  const ref = { sourceId: uuid, itemId: "fd-aaaaaa" };
+  const delivery = {
+    deliveryId: "d1",
+    projectId: "project-a",
+    itemRef: ref,
+    childIds: [],
+    status: "running",
+    rounds: { fix: 0, review: 0 },
+    threads: {},
+    receipts: [],
+    reviews: [],
+    stageRuns: [],
+    createdAt: "2026-10-24T09:00:00.000Z",
+    updatedAt: "2026-10-24T09:00:00.000Z",
+  };
+  const summary = {
+    ref,
+    kind: "markdown",
+    key: "fd-aaaaaa",
+    title: "Format durations",
+    status: "in_progress",
+    nativeStatus: { id: "doing", name: "Doing" },
+    nativeType: { id: "10000", name: "Epic" },
+    blocked: true,
+    priority: "high",
+    labels: ["ui"],
+    assignee: { id: "ada", label: "Ada" },
+    parent: null,
+    blockedBy: [],
+    url: "https://example.test/fd-aaaaaa",
+    updatedAt: "2026-10-24T09:00:00.000Z",
+    revision: "r1",
+    invalid: null,
+  } as unknown as Parameters<typeof factoryDeliveryItem>[0];
+  const decode = Schema.decodeUnknownSync(FactoryDelivery);
+  const encode = Schema.encodeSync(FactoryDelivery);
+
+  it("is absent from an older server's delivery", () => {
+    expect(decode(delivery)).not.toHaveProperty("item");
+  });
+
+  it("carries the fields a Work row reads and edits, and reads back as that row's item", () => {
+    const decoded = decode(encode(decode({ ...delivery, item: factoryDeliveryItem(summary) })));
+    expect(decoded.item).toBeDefined();
+    const { blocked: _blocked, url: _url, ...shown } = summary;
+    expect(factoryDeliveryItemSummary(decoded.itemRef, decoded.item!)).toEqual({
+      ...shown,
+      blocked: false,
+      url: null,
+    });
   });
 });
 

@@ -127,6 +127,8 @@ const blocked = {
   itemKey: "FD-12",
   action: "resume",
   deliveryStatus: "blocked",
+  presentation: { word: "Blocked", tone: "yours", yours: true },
+  stages: [],
   controls: { stop: false, resume: true, cancel: true },
   family: "single",
   readOnly: false,
@@ -164,8 +166,8 @@ async function mount(row: FactoryFleetRow) {
         <FactoryFleetListRow
           row={row}
           section={row.deliveryStatus === "running" ? "running" : "needsYou"}
-          glyph={null}
-          title={row.title}
+          metaParts={[]}
+          sinceTitle=""
           onOpen={() => {
             opened += 1;
           }}
@@ -236,10 +238,10 @@ describe("a Needs you row's menu", () => {
     expect(opened).toBe(1);
   });
 
-  it("is not shown to a viewer without the Factory grant", async () => {
+  it("offers a viewer without the Factory grant only what opens, never Stop or Cancel", async () => {
     host.permitted = new Set();
-    await mount(blocked);
-    expect(root().findAll((node) => node.props["data-menu"] === true)).toEqual([]);
+    await mount(running);
+    expect(menuLabels()).toEqual(["Open thread", "Open item"]);
   });
 
   it("leaves Cancel to the plan's Reject while a plan waits at its gate", async () => {

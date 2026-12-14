@@ -26,6 +26,7 @@ import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
+import { FactoryWorkRowMenuItems } from "./FactoryUpNextRowMenu";
 import { useFactoryFleet } from "./hooks";
 import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
@@ -270,6 +271,7 @@ function FactoryWorkRowMerge({
 
 FactoryWorkRowSignal.GroupHints = FactoryWorkGroupHints;
 FactoryWorkRowSignal.Action = FactoryWorkRowAction;
+FactoryWorkRowSignal.MenuItems = FactoryWorkRowMenuItems;
 // The Queued group's header and place say what the queue label would.
 FactoryWorkRowSignal.ownedLabels = [FACTORY_AUTOPILOT_LABEL] as ReadonlyArray<string>;
 FactoryWorkRowSignal.queuePlaces = factoryQueuedPlaces;

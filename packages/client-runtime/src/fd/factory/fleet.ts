@@ -1,11 +1,12 @@
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import type {
-  FactoryDelivery,
-  FactoryDeliveryId,
-  FactoryDeliveryListInput,
-  FactoryFinishedDelivery,
+import {
+  type FactoryDelivery,
+  type FactoryDeliveryId,
+  factoryDeliveryItemSummary,
+  type FactoryDeliveryListInput,
+  type FactoryFinishedDelivery,
 } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -67,6 +68,8 @@ export interface FactoryFleetRow {
   readonly title: string;
   /** Its Work item's key; undefined when its source could not be read. */
   readonly itemKey: string | undefined;
+  /** Its Work item as a Work row draws and edits it; undefined as `itemKey` is, and from older servers. */
+  readonly item: WorkItemSummary | undefined;
   /** What it comes to now, read from its current state. */
   readonly nextAction: FactoryNextAction;
   /** The item's status, queue priority, assignee and delivery, each labelled as itself. */
@@ -202,6 +205,10 @@ const row =
       itemRef: delivery.itemRef,
       title: delivery.source?.title ?? delivery.itemRef.itemId,
       itemKey: delivery.source?.key,
+      item:
+        delivery.item === undefined
+          ? undefined
+          : factoryDeliveryItemSummary(delivery.itemRef, delivery.item),
       nextAction: factoryNextAction(state, resolve),
       facts: factoryItemFacts(
         {
@@ -577,6 +584,8 @@ export interface FactoryFinishedRow {
   /** Its Work item's title, or its id when its source could not be read. */
   readonly title: string;
   readonly itemKey: string | undefined;
+  /** Its Work item as a Work row draws and edits it; undefined as `itemKey` is, and from older servers. */
+  readonly item: WorkItemSummary | undefined;
   readonly outcome: FactoryFinishedOutcome;
   /** "Merged", "Merged by hand" or "Cancelled": what its mark says. */
   readonly outcomeLabel: string;
@@ -736,6 +745,10 @@ export function factoryFinishedRows(
         itemRef: delivery.itemRef,
         title: delivery.title ?? delivery.itemRef.itemId,
         itemKey: delivery.key,
+        item:
+          delivery.item === undefined
+            ? undefined
+            : factoryDeliveryItemSummary(delivery.itemRef, delivery.item),
         outcome,
         outcomeLabel: finishedOutcomeLabel(outcome, resolve),
         endedAt: delivery.endedAt,

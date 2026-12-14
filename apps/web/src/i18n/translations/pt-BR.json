@@ -22766,6 +22766,8 @@
       "v": "v"
     }
   ],
+  "30e5685f395a35b8": "Abrir pull request",
+  "196fdbad371c6631": "Abrir item",
   "108445da994290ce": "Retomando…",
   "fefdf312fff9e9f3": "Retomar",
   "c473aaf93dfb864c": "Revisar plano",
@@ -22773,8 +22775,6 @@
   "5d4b16777d8d0444": "Cancelando…",
   "9d45feac917175fa": "Cancelar entrega",
   "91a6590cc81a1912": "Executar em outro modelo",
-  "30e5685f395a35b8": "Abrir pull request",
-  "196fdbad371c6631": "Abrir item",
   "1b7c524fccf06537": "Precisa de você",
   "622a159ad0eabdcb": "Em execução",
   "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
@@ -23133,11 +23133,12 @@
   "f256b358d2fca114": ["Mostrar ", ["count"], " desta entrega"],
   "1cdd3218f6473ff6": "Threads desta entrega",
   "a069b8e067b76254": "Aguardando você",
+  "66e785d388691d91": "Deliver",
+  "f1e482bf8bf162c4": "Entregando…",
   "1e6b05bea2c7e71a": [["key"], " no longer waits on you"],
   "2d6b67d1f15c1565": ["Undone. ", ["key"], " waits on you again"],
   "4922bb99b6524009": [["key"], " removido da fila"],
   "d30b3f20bc399347": ["Desfeito. ", ["key"], " está na fila de novo"],
-  "f1e482bf8bf162c4": "Entregando…",
   "537d2001dca6b769": "Letting Factory start it…",
   "fa289d0943696417": "Let Factory start it",
   "bd3386b20bcef1b8": [

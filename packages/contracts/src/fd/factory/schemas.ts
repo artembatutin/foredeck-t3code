@@ -18,7 +18,7 @@ import { RuntimeMode } from "../../providerPolicy.ts";
 import {
   WorkItemRef,
   WorkItemTitle,
-  type WorkItemSummary,
+  WorkItemSummary,
   workItemRefString,
   type WorkPriority,
   WorkStatus,
@@ -836,6 +836,57 @@ export const FactoryDeliverySource = Schema.Struct({
 export type FactoryDeliverySource = typeof FactoryDeliverySource.Type;
 
 /**
+ * The delivery's Work item as a list row draws and edits it, on a listing: the row's fields and
+ * the revision a rename is checked against, never its body, links or blockers.
+ */
+export const FactoryDeliveryItem = Schema.Struct({
+  kind: WorkItemSummary.fields.kind,
+  key: WorkItemSummary.fields.key,
+  title: WorkItemSummary.fields.title,
+  status: WorkItemSummary.fields.status,
+  nativeStatus: WorkItemSummary.fields.nativeStatus,
+  nativeType: WorkItemSummary.fields.nativeType,
+  priority: WorkItemSummary.fields.priority,
+  nativePriority: WorkItemSummary.fields.nativePriority,
+  labels: WorkItemSummary.fields.labels,
+  assignee: WorkItemSummary.fields.assignee,
+  updatedAt: WorkItemSummary.fields.updatedAt,
+  revision: WorkItemSummary.fields.revision,
+  invalid: WorkItemSummary.fields.invalid,
+});
+export type FactoryDeliveryItem = typeof FactoryDeliveryItem.Type;
+
+/** What a listing sends of an item's summary; see `FactoryDeliveryItem`. */
+export const factoryDeliveryItem = (summary: WorkItemSummary): FactoryDeliveryItem => ({
+  kind: summary.kind,
+  key: summary.key,
+  title: summary.title,
+  status: summary.status,
+  nativeStatus: summary.nativeStatus,
+  ...(summary.nativeType === undefined ? {} : { nativeType: summary.nativeType }),
+  priority: summary.priority,
+  ...(summary.nativePriority === undefined ? {} : { nativePriority: summary.nativePriority }),
+  labels: summary.labels,
+  assignee: summary.assignee,
+  updatedAt: summary.updatedAt,
+  revision: summary.revision,
+  invalid: summary.invalid,
+});
+
+/** A listed item as a Work row reads it; what a listing leaves out reads as nothing. */
+export const factoryDeliveryItemSummary = (
+  ref: WorkItemRef,
+  item: FactoryDeliveryItem,
+): WorkItemSummary => ({
+  ...item,
+  ref,
+  blocked: false,
+  parent: null,
+  blockedBy: [],
+  url: null,
+});
+
+/**
  * What one role runs on. `selection` is what it actually asks for: its latest turn's, escalation
  * included, or its launch's. `binding` is `reviewed` when the owner's review binds it (value in
  * `reviewed`, which `selection` can differ from), else `read_now`. `acknowledged` is only what a
@@ -1025,6 +1076,11 @@ export const FactoryDelivery = Schema.Struct({
    * absent when its source could not be read in time.
    */
   source: ForwardCompatibleOptional(FactoryDeliverySource),
+  /**
+   * Its Work item as a row draws and edits it: on a listing, only for a delivery not done or
+   * cancelled, and absent when its source could not be read in time and from older servers.
+   */
+  item: ForwardCompatibleOptional(FactoryDeliveryItem),
   /**
    * The project assistant's rank for its idea, on a listing, ended or not; null when the idea has
    * no rank, and absent when the assistant never managed it. Not the Work item's own priority.
@@ -1329,6 +1385,8 @@ export const FactoryFinishedDelivery = Schema.Struct({
    * from older servers.
    */
   itemDone: Schema.optionalKey(Schema.Literal(true)),
+  /** Its Work item as a row draws and edits it; absent as `key` is, and from older servers. */
+  item: ForwardCompatibleOptional(FactoryDeliveryItem),
 });
 export type FactoryFinishedDelivery = typeof FactoryFinishedDelivery.Type;
 

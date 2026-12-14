@@ -2,7 +2,7 @@ import { WORK_LIST_GROUPS, type WorkListGroup } from "@t3tools/client-runtime/fd
 import { useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
-import { FdListSection } from "../list-rows";
+import { FdListRowGrid, FdListSection } from "../list-rows";
 
 /** A group of the All and Active lists: a folding header naming whose move it is, then its rows. */
 export function WorkListGroupSection({
@@ -34,7 +34,7 @@ export function WorkListGroupSection({
       more={more}
       fold={{ open, onOpenChange: () => onToggle() }}
     >
-      <div className="space-y-0.5">{children}</div>
+      <FdListRowGrid role="presentation">{children}</FdListRowGrid>
       {footer}
     </FdListSection>
   );

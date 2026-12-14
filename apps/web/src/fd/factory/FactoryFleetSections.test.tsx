@@ -25,7 +25,10 @@ afterEach(() => {
 const render = (groups: FactoryFleetGroups<Row>) => {
   act(() => {
     renderer = create(
-      <FactoryFleetSections groups={groups} renderRow={(row) => <span>{row.title}</span>} />,
+      <FactoryFleetSections
+        groups={groups}
+        renderRow={(row) => <div role="listitem">{row.title}</div>}
+      />,
     );
   });
   return renderer!;

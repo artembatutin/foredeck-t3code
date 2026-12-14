@@ -305,12 +305,32 @@ describe("toFactoryDelivery", () => {
         statusName: null,
         assignee: null,
       };
-      const snapshot = toFactoryDelivery({ ...stored(running), source, queuePriority: null });
+      const item = {
+        kind: "markdown" as const,
+        key: "fd-aaaaaa",
+        title: "Add export",
+        status: "todo" as const,
+        nativeStatus: null,
+        priority: "high" as const,
+        labels: [],
+        assignee: { id: "sam", label: "Sam" },
+        updatedAt: null,
+        revision: "r1",
+        invalid: null,
+      };
+      const snapshot = toFactoryDelivery({
+        ...stored(running),
+        source,
+        item,
+        queuePriority: null,
+      });
       expect(snapshot.source).toEqual(source);
+      expect(snapshot.item).toEqual(item);
       expect(snapshot.queuePriority).toBeNull();
       expect(roundTrip(snapshot)).toStrictEqual(snapshot);
       const plain = toFactoryDelivery(stored(running));
       expect(plain).not.toHaveProperty("source");
+      expect(plain).not.toHaveProperty("item");
       expect(plain).not.toHaveProperty("queuePriority");
     });
 

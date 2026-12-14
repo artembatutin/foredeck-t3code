@@ -9,6 +9,7 @@ import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestam
  * The row the fd list pages (Work, Factory) share, in the pull request list's geometry: a glyph
  * column, then two lines. The first holds the reference, the title, quiet signals after it and the
  * status at the right edge; the second holds what the row belongs to, with the time at the right.
+ * Its one move and its menu sit in the `aside` columns beside it.
  */
 export function FdListRow({
   glyph,
@@ -21,7 +22,6 @@ export function FdListRow({
   selected = false,
   onSelect,
   onSelectPress,
-  actions,
   aside,
   linkedMeta = false,
   titleEditor,
@@ -41,14 +41,12 @@ export function FdListRow({
   onSelect: (event: MouseEvent<HTMLElement>) => void;
   /** The press before `onSelect`'s click, for a row that tells a double-click from a click. */
   onSelectPress?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
-  /** Controls beside the row, outside its button, since a button cannot hold another. */
-  actions?: ReactNode;
   /**
-   * In place of `status` and `actions`: the status, the row's one move and its menu together at the
-   * right, outside the button, top-aligned with the title line. Inside an `FdListRowGrid` each
+   * The row's one move and its menu at the right, outside the button, since a button cannot hold
+   * another, top-aligned with the title line. The row then sits in an `FdListRowGrid`, where each
    * has its own column, one width down the list; a narrow list puts them under the text.
    */
-  aside?: { status?: ReactNode; move?: ReactNode; menu?: ReactNode };
+  aside?: { move?: ReactNode; menu?: ReactNode };
   /**
    * The meta holds links, which a button cannot: the row is drawn as a block whose title is its
    * button, stretched over the whole row, and the meta's links sit above it.
@@ -132,14 +130,8 @@ export function FdListRow({
         <div className="min-w-0">{row}</div>
         <div
           data-fd-row-aside=""
-          className="col-span-3 grid grid-cols-subgrid items-center self-start pt-2 pr-3 @max-[28rem]/fd-list:col-span-full @max-[28rem]/fd-list:flex @max-[28rem]/fd-list:gap-1.5 @max-[28rem]/fd-list:pt-0 @max-[28rem]/fd-list:pb-2 @max-[28rem]/fd-list:pl-9"
+          className="col-span-2 grid grid-cols-subgrid items-center self-start pt-2 pr-3 @max-[28rem]/fd-list:col-span-full @max-[28rem]/fd-list:flex @max-[28rem]/fd-list:gap-1.5 @max-[28rem]/fd-list:pt-0 @max-[28rem]/fd-list:pb-2 @max-[28rem]/fd-list:pl-9"
         >
-          <span
-            data-fd-row-aside-part="status"
-            className="flex min-w-0 @max-[28rem]/fd-list:empty:hidden"
-          >
-            {aside.status}
-          </span>
           <span
             data-fd-row-aside-part="move"
             className="flex min-w-0 @max-[28rem]/fd-list:empty:hidden"
@@ -156,38 +148,29 @@ export function FdListRow({
       </div>
     );
   }
-  if (!actions) return row;
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <div className="min-w-0 flex-1">{row}</div>
-      <div className="flex shrink-0 items-center gap-1.5 pr-3">{actions}</div>
-    </div>
-  );
+  return row;
 }
 
 /**
- * A list of rows drawn with `aside`, as a grid whose status, move and menu columns are each as wide
- * as the widest row's, so they line up down the list. A narrow list stacks each aside under its
- * row's text, aligned with the title.
+ * A list of rows drawn with `aside`, as a grid whose move and menu columns are each as wide as the
+ * widest row's, so they line up down the list. A narrow list stacks each aside under its row's
+ * text, aligned with the title. `presentation` leaves the list to an outer element that holds it.
  */
-export function FdListRowGrid({ children }: { children: ReactNode }) {
+export function FdListRowGrid({
+  role = "list",
+  children,
+}: {
+  role?: "list" | "presentation";
+  children: ReactNode;
+}) {
   return (
     <div className="@container/fd-list">
       <div
-        role="list"
-        className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-1.5 gap-y-0.5 @max-[28rem]/fd-list:grid-cols-1"
+        role={role}
+        className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-1.5 gap-y-0.5 @max-[28rem]/fd-list:grid-cols-1"
       >
         {children}
       </div>
-    </div>
-  );
-}
-
-/** One row of an `FdListRowGrid`, spanning all its columns. */
-export function FdListRowGridItem({ children }: { children: ReactNode }) {
-  return (
-    <div role="listitem" className="col-span-full grid grid-cols-subgrid">
-      {children}
     </div>
   );
 }
@@ -217,6 +200,7 @@ export { CancelDeliveryDialog } from "./CancelDeliveryDialog";
 export {
   FD_DIALOG_BUTTON_SIZE,
   FD_TONE_BADGE_VARIANT,
+  FD_TONE_MARK,
   FdCard,
   FdDisclosureChevron,
   FdExternalLinkIcon,

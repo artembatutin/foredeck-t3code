@@ -474,6 +474,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(pullRequest === undefined ? {} : { pullRequest }),
     proceeding: isAdvancing(state),
     ...(delivery.source === undefined ? {} : { source: delivery.source }),
+    ...(delivery.item === undefined ? {} : { item: delivery.item }),
     ...(delivery.queuePriority === undefined ? {} : { queuePriority: delivery.queuePriority }),
     ...(delivery.pendingActions === undefined ? {} : { pendingActions: delivery.pendingActions }),
     ...(delivery.execution === undefined ? {} : { execution: delivery.execution }),

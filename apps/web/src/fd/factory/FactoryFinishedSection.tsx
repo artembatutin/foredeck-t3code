@@ -11,7 +11,16 @@ import { Fragment, useState } from "react";
 
 import { PullRequestGlyph } from "../../components/pullRequest/pullRequestIcons";
 import { cn } from "../../lib/utils";
-import { FdListRow, FdListSection } from "../list-rows";
+import { MenuItem } from "../../components/ui/menu";
+import {
+  FD_TONE_MARK,
+  FdExternalLinkIcon,
+  FdListRow,
+  FdListRowGrid,
+  FdListSection,
+  type FdTone,
+} from "../list-rows";
+import { FactoryItemRow } from "./FactoryItemRow";
 import { factoryFleetRowTarget } from "./fleetView";
 
 /**
@@ -55,15 +64,66 @@ const OUTCOME_MARK: Record<FactoryFinishedOutcome, { icon: typeof HandIcon; clas
   cancelled: { icon: CircleSlashIcon, className: "text-muted-foreground/70" },
 };
 
+const OUTCOME_TONE = {
+  merged: "success",
+  mergedByHand: "success",
+  cancelled: "neutral",
+} as const satisfies Record<FactoryFinishedOutcome, FdTone>;
+
 function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
   const navigate = useNavigate();
   return (
-    <div className="space-y-0.5" role="list">
+    <FdListRowGrid>
       {rows.map((row) => {
+        const open = () => void navigate(factoryFleetRowTarget(row));
+        if (row.item !== undefined) {
+          const tone = OUTCOME_TONE[row.outcome];
+          return (
+            <FactoryItemRow
+              key={row.key}
+              environmentId={row.environmentId}
+              projectId={row.projectId}
+              item={row.item}
+              tone={tone}
+              listItem={{ "data-outcome": row.outcome }}
+              delivery={
+                <>
+                  <span className={cn("shrink-0 font-medium", FD_TONE_MARK[tone].text)}>
+                    {row.outcomeLabel}
+                  </span>
+                  <span className="min-w-0 truncate">
+                    <FinishedMeta row={row} />
+                  </span>
+                </>
+              }
+              renderMenuItems={() => (
+                <>
+                  {row.pullRequest === undefined ? null : (
+                    <MenuItem
+                      render={<a href={row.pullRequest.url} target="_blank" rel="noreferrer" />}
+                    >
+                      <T>Open pull request</T>
+                      <FdExternalLinkIcon />
+                    </MenuItem>
+                  )}
+                  <MenuItem onClick={open}>
+                    <T>Open item</T>
+                  </MenuItem>
+                </>
+              )}
+              onOpen={open}
+            />
+          );
+        }
         const mark = OUTCOME_MARK[row.outcome];
         const cancelled = row.outcome === "cancelled";
         return (
-          <div key={row.key} role="listitem" data-outcome={row.outcome}>
+          <div
+            key={row.key}
+            role="listitem"
+            data-outcome={row.outcome}
+            className="col-span-full grid grid-cols-subgrid"
+          >
             <FdListRow
               linkedMeta
               glyph={
@@ -78,12 +138,13 @@ function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
                 <span className={cancelled ? "text-muted-foreground" : undefined}>{row.title}</span>
               }
               meta={<FinishedMeta row={row} />}
-              onSelect={() => void navigate(factoryFleetRowTarget(row))}
+              onSelect={open}
+              aside={{}}
             />
           </div>
         );
       })}
-    </div>
+    </FdListRowGrid>
   );
 }
 
