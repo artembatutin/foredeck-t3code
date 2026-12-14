@@ -18,6 +18,19 @@ Keep the rest with people: design-heavy work (new layouts, flows or visual direc
 cross-area changes that do not split cleanly, and items whose scope is still unclear. Settle the
 scope first; an item that meets the rule afterwards can be queued.
 
+## Weekly routine
+
+Once a week, in this order:
+
+1. **Clear what came back.** [Act on the result](../user/work.md#when-work-on-an-item-ends) of
+   each delivery that ended or blocked, so no item waits on you before the new ones.
+2. **Break down epics.** For each epic or item too large for the rule above, choose **Break
+   down** in its **Start**, edit the proposed items until each has clear criteria, and create
+   them. Created items do not inherit the `autopilot` label.
+3. **Queue only what passes.** Choose **Queue** on each item that meets
+   [Which tickets go to Factory](#which-tickets-go-to-factory). Leave the rest unqueued, with a
+   note on what is unclear or who owns it.
+
 ## Pipeline reviewers
 
 Factory runs up to five reviewers of your own after verify, each a read-only agent judging the
