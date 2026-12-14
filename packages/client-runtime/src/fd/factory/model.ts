@@ -247,6 +247,47 @@ export const factoryNeedsYou = (
   return delivery.needsYou?.trim() || fallback;
 };
 
+/**
+ * The one sentence a blocked delivery's Work row and card lead with. `ask` is set only when it
+ * names what the owner must do; otherwise it says Factory stopped and why, never that the owner
+ * is needed.
+ */
+export interface FactoryBlockedLine {
+  readonly ask: boolean;
+  readonly text: string;
+}
+
+/**
+ * What a blocked delivery leads with: an owner decision's first question, else "Factory stopped"
+ * with the first line of its reason. Undefined unless it is blocked.
+ */
+export const factoryBlockedLine = (
+  delivery: Pick<FactoryDelivery, "status" | "needsYou" | "blockReason">,
+  resolve: M = mFallback,
+): FactoryBlockedLine | undefined => {
+  if (delivery.status !== "blocked") return undefined;
+  const lines = (delivery.needsYou ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  if (delivery.blockReason === "owner_decision") {
+    // The server lists the asker's questions one to a line, each after "- ".
+    const question = lines
+      .find((line) => line.startsWith("- "))
+      ?.slice(2)
+      .trim();
+    if (question !== undefined && question !== "") return { ask: true, text: question };
+  }
+  const reason = lines[0];
+  return {
+    ask: false,
+    text:
+      reason === undefined
+        ? resolve(msg("Factory stopped."))
+        : resolve(msg`Factory stopped: ${{ reason }}`),
+  };
+};
+
 /** What a delivery says while its next step waits for a project assistant slot. */
 export const FACTORY_CAPACITY_WAIT_NOTE = "Waiting for a project assistant slot";
 
@@ -482,14 +523,16 @@ const generalStep = (resolve: M) =>
 type FactoryVerifyBlockDelivery = Pick<FactoryDelivery, "status" | "blockReason" | "stage">;
 
 /**
- * Whether a delivery is blocked by its review: one that required changes, or one that failed at
- * review as before. Its card shows that review's notes.
+ * Whether a delivery is blocked by its review: one that required changes, one that failed at
+ * review as before, or one whose reviewer asked the owner to decide. Its card shows that review's
+ * notes.
  */
 export const factoryBlockedByReview = (delivery: FactoryVerifyBlockDelivery): boolean =>
   delivery.status === "blocked" &&
   (delivery.blockReason === "review_changes_required" ||
     delivery.blockReason === "done_refused" ||
-    (delivery.blockReason === "repeated_failure" && delivery.stage?.name === "review"));
+    ((delivery.blockReason === "repeated_failure" || delivery.blockReason === "owner_decision") &&
+      delivery.stage?.name === "review"));
 
 /** Whether a delivery is blocked at its verify stage: a failed verify, or one that failed as before. */
 export const factoryBlockedAtVerify = (delivery: FactoryVerifyBlockDelivery): boolean =>

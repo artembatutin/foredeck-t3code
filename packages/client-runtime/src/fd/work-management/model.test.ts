@@ -1157,6 +1157,16 @@ describe("a Work row's one badge", () => {
     );
     expect(workRowShowsStatus({ ...grouped, item: item("done", "  done ") })).toBe(false);
   });
+
+  it("never shows the tracker's status under Needs you, its own words or not", () => {
+    const needsYou = { grouped: true, group: "needs-you" } as const;
+    expect(workRowShowsStatus({ ...needsYou, item: item("in_progress", "In development") })).toBe(
+      false,
+    );
+    expect(
+      workRowShowsStatus({ grouped: true, group: "in-progress", item: item("todo", "Backlog") }),
+    ).toBe(true);
+  });
 });
 
 describe("workRowMeta", () => {

@@ -1068,7 +1068,7 @@ function WorkProjectView({
         signal={signal}
         rowSignal={rowSignal}
         group={group}
-        showStatus={workRowShowsStatus({ grouped, item }, messages)}
+        showStatus={workRowShowsStatus({ grouped, group, item }, messages)}
         sourceCount={sources.length}
         ownedLabels={ownedLabels}
         place={rowPlace(item, place)}

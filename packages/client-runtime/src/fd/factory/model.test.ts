@@ -19,6 +19,7 @@ import {
   factoryItemFacts,
   factoryNeedsYou,
   factoryBlockedByReview,
+  factoryBlockedLine,
   factoryBlockedNextStep,
   factoryBlockedOnVerifyText,
   factoryNextAction,
@@ -139,6 +140,56 @@ describe("factoryCapacityNote", () => {
     const waiting = delivery({ capacityWait: true });
     expect(factoryNeedsYou(waiting)).toBeUndefined();
     expect(factoryControls(waiting)).toEqual(factoryControls(delivery()));
+  });
+});
+
+describe("factoryBlockedLine", () => {
+  const ownerDecision = [
+    "The reviewer needs your decision to go on:",
+    "- Enable GitHub Actions on the repository and add the dependency secret",
+    "- Pick the release channel",
+    "Answer in a comment on the item, then Resume.",
+  ].join("\n");
+
+  it("leads with the owner's first question, never the asker's preamble", () => {
+    expect(
+      factoryBlockedLine({
+        status: "blocked",
+        blockReason: "owner_decision",
+        needsYou: ownerDecision,
+      }),
+    ).toEqual({
+      ask: true,
+      text: "Enable GitHub Actions on the repository and add the dependency secret",
+    });
+  });
+
+  it("says Factory stopped, not that the owner is needed, when it names no ask", () => {
+    expect(
+      factoryBlockedLine({
+        status: "blocked",
+        blockReason: "repeated_failure",
+        needsYou:
+          "The review blocked on the same findings after a repair, so Factory stopped repairing.",
+      }),
+    ).toEqual({
+      ask: false,
+      text: "Factory stopped: The review blocked on the same findings after a repair, so Factory stopped repairing.",
+    });
+    // A question-shaped line from another block is not an ask.
+    expect(
+      factoryBlockedLine({ status: "blocked", blockReason: "effect_failed", needsYou: "- x" }),
+    ).toEqual({ ask: false, text: "Factory stopped: - x" });
+    expect(factoryBlockedLine({ status: "blocked" })).toEqual({
+      ask: false,
+      text: "Factory stopped.",
+    });
+  });
+
+  it("is undefined for a delivery that is not blocked", () => {
+    expect(
+      factoryBlockedLine({ status: "waiting", needsYou: "A plan awaits your approval." }),
+    ).toBeUndefined();
   });
 });
 
@@ -407,6 +458,21 @@ describe("factoryBlockedByReview", () => {
         stage: { name: "review", kind: "agent" },
       }),
     ).toBe(true);
+    // A reviewer's question to the owner keeps its review's notes as the evidence.
+    expect(
+      factoryBlockedByReview({
+        status: "blocked",
+        blockReason: "owner_decision",
+        stage: { name: "review", kind: "agent" },
+      }),
+    ).toBe(true);
+    expect(
+      factoryBlockedByReview({
+        status: "blocked",
+        blockReason: "owner_decision",
+        stage: { name: "author", kind: "agent" },
+      }),
+    ).toBe(false);
   });
 
   it("does not hold for other blocks or a delivery no longer blocked", () => {

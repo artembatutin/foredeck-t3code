@@ -4,6 +4,7 @@ import type { WorkListGroupHint } from "@t3tools/client-runtime/fd/work-manageme
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import { useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -22,10 +23,12 @@ export function FactoryWorkRowSignal({
   readonly environmentId: EnvironmentId;
   readonly item: { readonly ref: WorkItemRef };
 }) {
-  const title = factoryWorkRowSignal(useAtomValue(factoryFleetRowsAtom), {
-    environmentId,
-    ref: item.ref,
-  });
+  const messages = useMessages();
+  const title = factoryWorkRowSignal(
+    useAtomValue(factoryFleetRowsAtom),
+    { environmentId, ref: item.ref },
+    messages,
+  );
   return title === null ? null : (
     <Text className="text-2xs font-t3-medium text-adaptive-amber-700-300" numberOfLines={1}>
       {title}

@@ -5940,6 +5940,7 @@
   "acaf3d2a854437ca": "Nie udało się potwierdzić, czy to zapisano. Poproś asystenta o sprawdzenie.",
   "1445fc2b094a68da": "Albo przekaż to do Factory",
   "5e801e280704d1fa": "Factory samodzielnie pisze, weryfikuje i recenzuje zmianę na własnej gałęzi, a potem otwiera pull request.",
+  "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " w toku"],
   "83395089806753db": [
     [
@@ -6017,6 +6018,8 @@
   "21520eb30b88f5c3": "Przegląd",
   "02a724d4e16c8e5f": "Pull request",
   "0c039e50e9088fcc": "Scalenie",
+  "d050990b81ab2b1f": "Factory stopped.",
+  "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
   "4b15dad4e858851f": ["Czeka na limit użycia modelu · wznowienie ", ["time"]],
   "a3d961dec91e9e67": "Obsługa pull requesta",
   "f53497a730f44493": "Factory pracuje nad jego uwagami i wypycha tylko to, co przechodzi weryfikację i recenzję. Nic nie jest od Ciebie potrzebne.",
@@ -24411,7 +24414,6 @@
   "4dae7e054f5e2965": "Ustalenia recenzji",
   "eb16915627bfa756": "Wymagane",
   "1d86a07235bad377": "Blokujące",
-  "833b222fdf25ca0c": "Uwagi recenzenta",
   "92a3f5b9f07b7d82": [
     [
       "count",
@@ -24425,6 +24427,7 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " więcej w Szczegółach"],
+  "833b222fdf25ca0c": "Uwagi recenzenta",
   "b5bae6f8a3d35226": "Factory",
   "dea2d1f52298fbc7": "Dostarcz ponownie",
   "d2676480cdc88d77": "Szczegóły",

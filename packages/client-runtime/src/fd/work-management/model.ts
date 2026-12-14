@@ -236,15 +236,18 @@ export const WORK_STATUS_LABELS: Record<WorkStatus, string | Msg> = {
 /**
  * Whether a Work row shows its status badge. Group headers (`grouped`) already say it, so only a
  * flat list does, unless the source names the status itself in words the default name does not.
+ * Under Needs you never: the row's state is what waits on the owner, not the tracker's status.
  */
 export const workRowShowsStatus = (
   input: {
     readonly grouped: boolean;
+    readonly group?: WorkListGroup | undefined;
     readonly item: Pick<WorkItemSummary, "status" | "nativeStatus">;
   },
   resolve: M = mFallback,
 ): boolean => {
   const { item } = input;
+  if (input.group === "needs-you") return false;
   const native = item.nativeStatus?.name.trim().toLowerCase() ?? "";
   const defaults = [resolve, mFallback].map((read) =>
     read(WORK_STATUS_LABELS[item.status]).toLowerCase(),

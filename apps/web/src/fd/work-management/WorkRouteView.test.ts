@@ -12,7 +12,9 @@ import {
   workItemOwningProject,
   type WorkRowMetaPart,
 } from "@t3tools/client-runtime/fd/work-management";
+import { factoryFleet } from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, type WorkPriority, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
 type TestItem = {
@@ -3013,15 +3015,78 @@ describe("a row under Factory's group headers", () => {
     expect(rowOf(found, "fd-queued")).toContain("Queued");
   });
 
-  it("shows a blocked delivery's reason under Needs you without a Blocked badge", async () => {
-    const view = await show({});
-    expect(groupOf(view, "fd-blocked")).toBe("Needs you");
-    const text = rowOf(view, "fd-blocked");
-    expect(text).toContain("Tests fail on main.");
-    expect(text).not.toContain("Blocked");
+  /** A blocked delivery of an item, listed as Factory's fleet lists it. */
+  const blockedRow = (itemId: string, block: Pick<FactoryDelivery, "needsYou" | "blockReason">) =>
+    factoryFleet([
+      {
+        environmentId: envA,
+        supported: true,
+        deliveries: [
+          {
+            deliveryId: FactoryDeliveryId.make(`delivery-${itemId}`),
+            projectId,
+            itemRef: refOf(itemId),
+            childIds: [],
+            status: "blocked",
+            rounds: { fix: 0, review: 0 },
+            threads: {},
+            receipts: [],
+            reviews: [],
+            stageRuns: [],
+            createdAt: "2026-12-13T00:00:00.000Z",
+            updatedAt: "2026-12-13T00:00:00.000Z",
+            ...block,
+          },
+        ],
+      },
+    ])[0]!;
 
-    const found = await show({ q: "Fix" });
-    expect(rowOf(found, "fd-blocked")).toContain("Blocked");
+  it("says Needs you and the owner's question on a row blocked on their decision", async () => {
+    world.items = [
+      item("fd-ask", {
+        title: "Run the workflow",
+        status: "in_progress",
+        nativeStatus: { id: "doing", name: "In development" },
+      } as Partial<TestItem>),
+    ];
+    world.fleetRows = [
+      blockedRow("fd-ask", {
+        blockReason: "owner_decision",
+        needsYou: [
+          "The reviewer needs your decision to go on:",
+          "- Enable GitHub Actions on the repository and add the dependency secret",
+          "Answer in a comment on the item, then Resume.",
+        ].join("\n"),
+      }),
+    ];
+    const view = await show({});
+    expect(groupOf(view, "fd-ask")).toBe("Needs you");
+    const text = rowOf(view, "fd-ask");
+    expect(text).toContain("Needs you");
+    expect(text).toContain("Enable GitHub Actions on the repository and add the dependency secret");
+    expect(text).not.toContain("needs your decision");
+    // The tracker's status stays in the panel.
+    expect(text).not.toContain("In development");
+    expect(text).not.toContain("Blocked");
+  });
+
+  it("says Factory stopped and Blocked, not Needs you, on a row blocked with no ask", async () => {
+    world.items = [item("fd-stopped", { title: "Fix login", status: "in_progress" })];
+    world.fleetRows = [
+      blockedRow("fd-stopped", {
+        blockReason: "repeated_failure",
+        needsYou:
+          "The review blocked on the same findings after a repair, so Factory stopped repairing.",
+      }),
+    ];
+    const view = await show({});
+    expect(groupOf(view, "fd-stopped")).toBe("Needs you");
+    const text = rowOf(view, "fd-stopped");
+    expect(text).toContain(
+      "Factory stopped: The review blocked on the same findings after a repair",
+    );
+    expect(text).toContain("Blocked");
+    expect(text).not.toContain("Needs you");
   });
 
   it("names a running delivery's stage once under In progress", async () => {
