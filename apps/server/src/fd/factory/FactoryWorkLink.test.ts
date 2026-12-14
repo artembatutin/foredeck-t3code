@@ -48,6 +48,7 @@ import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as Factory from "./index.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
 import { queuedDeliveryState } from "./pipeline/state.ts";
+import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 
 const projectId = ProjectId.make("project-alpha");
 const deliveryId = FactoryDeliveryId.make("delivery-1");
@@ -191,7 +192,10 @@ const reactorLayer = WorkManagement.WorkSyncReactor.layer.pipe(
 );
 
 const makeLayer = (world: World) =>
-  Layer.mergeAll(FactoryThreadEffects.layer, reactorLayer).pipe(
+  Layer.mergeAll(
+    FactoryThreadEffects.layer.pipe(Layer.provide(FactoryEvidence.layer)),
+    reactorLayer,
+  ).pipe(
     Layer.provideMerge(workLayer),
     Layer.provide(ServerSettings.layerTest()),
     Layer.provide(FactorySettings.layer),

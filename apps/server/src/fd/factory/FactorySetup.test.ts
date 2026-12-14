@@ -465,10 +465,8 @@ describe("Factory setup failures", () => {
 });
 
 /** Factory's thread effects and verify runner as the worker uses them, on the harness's server. */
-const threadEffects = Layer.mergeAll(
-  FactoryThreadEffects.layer,
-  FactoryVerifyRunner.layer.pipe(Layer.provide(FactoryEvidence.layer)),
-).pipe(
+const threadEffects = Layer.mergeAll(FactoryThreadEffects.layer, FactoryVerifyRunner.layer).pipe(
+  Layer.provide(FactoryEvidence.layer),
   Layer.provide(ProviderRegistryMock.layer()),
   // Read only for a delivery with a runtime-mode ceiling, which these have none of.
   Layer.provide(Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({})),

@@ -1,4 +1,5 @@
 import type {
+  FactoryCriterionCheck,
   FactoryFindingSeverity,
   FactoryReview,
   FactoryReviewSummary,
@@ -12,6 +13,14 @@ export interface FactoryReviewContext {
   readonly criteriaCount: number | null;
   /** The project's `blockingSeverities`. */
   readonly blockingSeverities: ReadonlyArray<FactoryFindingSeverity>;
+  /**
+   * The class each criterion got when the delivery started, by number; a criterion without one
+   * is checked in review. Absent for a review with none, such as an integrate review.
+   */
+  readonly criterionClasses?: ReadonlyArray<{
+    readonly criterion: number;
+    readonly check: FactoryCriterionCheck;
+  }>;
 }
 
 export type FactoryReviewProblemRule =
@@ -21,6 +30,7 @@ export type FactoryReviewProblemRule =
   | "requirement_missing"
   | "requirement_names_ai_tool"
   | "evidence_names_ai_tool"
+  | "criterion_class_mismatch"
   | "evidence_path_missing"
   | "evidence_path_outside_worktree"
   | "evidence_not_changed";
@@ -82,9 +92,20 @@ const repeats = <T>(values: ReadonlyArray<T>) => {
 
 const structuralProblems = (
   review: FactoryReview,
-  criteriaCount: number | null,
+  { criteriaCount, criterionClasses = [] }: FactoryReviewContext,
 ): FactoryReviewProblem[] => {
   const problems: FactoryReviewProblem[] = [];
+  // A reviewer never reclasses a criterion: the delivery's classes decide which ones block.
+  for (const check of review.acceptance) {
+    const classed =
+      criterionClasses.find(({ criterion }) => criterion === check.criterion)?.check ?? "review";
+    if ((check.checked_at ?? "review") !== classed) {
+      problems.push({
+        rule: "criterion_class_mismatch",
+        description: `Criterion ${check.criterion} is classed "${classed}" for this delivery since it started; set its checked_at to "${classed}".`,
+      });
+    }
+  }
   for (const [id, count] of repeats(review.findings.map((finding) => finding.id))) {
     problems.push({
       rule: "duplicate_finding_id",
@@ -234,7 +255,7 @@ export const validateReview = (
   review: FactoryReview,
   context: FactoryReviewContext,
 ): FactoryReviewValidation => {
-  const problems = structuralProblems(review, context.criteriaCount);
+  const problems = structuralProblems(review, context);
   if (problems.length > 0) return { status: "invalid", problems };
   const findings = countFindings(review.findings);
   const reasons = blockingReasons(review, context);

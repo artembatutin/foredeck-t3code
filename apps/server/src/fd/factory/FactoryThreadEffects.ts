@@ -108,6 +108,8 @@ import { childItemFingerprint } from "./plan/childItem.ts";
 import { readStageUsage } from "./stageUsage.ts";
 import { armLimitResume as armLimitResumeCommand, usageLimitOf } from "./usageLimit.ts";
 import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
+import { classifyOnce } from "./review/criteriaClasses.ts";
+import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import { renderConflictPrompt } from "./prompts/conflict.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./prompts/fixReview.ts";
@@ -885,6 +887,13 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
+  const evidenceFiles = yield* FactoryEvidence.FactoryEvidence;
+  /** The item's criteria as classed when its delivery started: its first author launch. */
+  const classedCriteria = (deliveryId: FactoryDeliveryId, description: string) =>
+    classifyOnce(deliveryId, description).pipe(
+      Effect.provideService(FactoryEvidence.FactoryEvidence, evidenceFiles),
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+    );
   /**
    * What a review binds as setup: the saved command, or the install of the lockfile committed at
    * the checkout's HEAD, which a delivery's worktree starts from, not its uncommitted files.
@@ -1813,6 +1822,11 @@ const make = Effect.gen(function* () {
     // What the manager is asked about: this very read, which the opening renders. A child's
     // launch also says whether its item still says what its parent's frozen task does.
     const fingerprint = workItemScopeFingerprint(item);
+    // Classed once, at the author's first launch; every later author and task review reads those.
+    const criteria =
+      role === "author" || (role === "reviewer" && basis?.tasks === null)
+        ? yield* classedCriteria(deliveryId, item.body)
+        : [];
     const scope: FactoryAdmission.FactoryOpening | null = governed
       ? {
           root,
@@ -1883,6 +1897,7 @@ const make = Effect.gen(function* () {
                 ...(pass === undefined ? {} : { reviewer: pass }),
                 pullRequestEvidence: evidence,
                 doneReport: state.doneClaim?.report,
+                criteria,
               },
               rulesOverride,
             ),
@@ -1930,6 +1945,7 @@ const make = Effect.gen(function* () {
                   verifyCommand === null ? null : commandLine({ command: verifyCommand }),
                 rulesOverride,
                 offerAlreadyDone: state.kind === "single",
+                criteria,
               }),
               interactionMode: "default" as const,
             };
