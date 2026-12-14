@@ -118,7 +118,10 @@ const page = vi.hoisted(() => ({
   openProjectSettings: vi.fn(),
 }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useLocation: () => undefined,
+}));
 vi.mock("./hooks", () => ({
   useFactoryFleet: () => ({
     ...fleet,

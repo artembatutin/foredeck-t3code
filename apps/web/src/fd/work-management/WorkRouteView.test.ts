@@ -46,6 +46,8 @@ type PagedListInput = {
 
 const world = vi.hoisted(() => ({
   navigate: vi.fn(),
+  back: vi.fn(),
+  canGoBack: false,
   sources: vi.fn(),
   pagedList: vi.fn(),
   detail: vi.fn(),
@@ -89,7 +91,11 @@ vi.mock("gt-react", async (importOriginal) => {
     Var: passthrough,
   };
 });
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => world.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => world.navigate,
+  useRouter: () => ({ history: { back: world.back } }),
+  useCanGoBack: () => world.canGoBack,
+}));
 // Escape navigation is covered by its own hook; this file checks what each page hands it.
 vi.mock("./useEscapeToGoBack", () => ({
   useEscapeToGoBack: (onEscape?: () => void) => {
@@ -522,6 +528,15 @@ describe("validateWorkSearch", () => {
 
   it("bounds free text from the URL", () => {
     expect(validateWorkSearch({ q: "x".repeat(500) }).q?.length).toBe(200);
+  });
+
+  it("keeps the back flag only as true and only with an item open", () => {
+    expect(validateWorkSearch({ item: "s1:fd-1", back: true })).toEqual({
+      item: "s1:fd-1",
+      back: true,
+    });
+    expect(validateWorkSearch({ item: "s1:fd-1", back: "true" })).toEqual({ item: "s1:fd-1" });
+    expect(validateWorkSearch({ back: true })).toEqual({});
   });
 
   it("keeps everything a Work item link carries", () => {
@@ -1189,6 +1204,43 @@ describe("Escape in an open item's panel", () => {
       expect.objectContaining({ search: expect.not.objectContaining({ item: expect.anything() }) }),
     );
     expect(area.button(opened("fd-captured")).focus).toHaveBeenCalled();
+  });
+
+  describe("an item opened from another page with back set", () => {
+    afterEach(() => {
+      world.canGoBack = false;
+      world.back.mockClear();
+    });
+
+    it("goes back to that page from the X, Escape and Escape inside the panel", async () => {
+      world.canGoBack = true;
+      const view = await openWithArea({ ...linkTo("fd-captured"), back: true }, itemArea([]));
+      world.navigate.mockClear();
+      const detail = view.root.find((node) => node.props["data-detail"] === true);
+      await act(async () => detail.props.onClose());
+      await act(async () => world.escape!());
+      await act(async () => panel(view).props.onKeyDown(escapeKey(false)));
+      expect(world.back).toHaveBeenCalledTimes(3);
+      expect(world.navigate).not.toHaveBeenCalled();
+    });
+
+    it("stays in Work, dropping the flag, when there is no page to go back to", async () => {
+      const view = await openWithArea({ ...linkTo("fd-captured"), back: true }, itemArea([]));
+      const detail = view.root.find((node) => node.props["data-detail"] === true);
+      await act(async () => detail.props.onClose());
+      expect(world.back).not.toHaveBeenCalled();
+      expect(world.navigate.mock.lastCall?.[0].search).toEqual({ project: linkTo("x").project });
+    });
+
+    it("keeps a later close in Work once another item opens", async () => {
+      world.canGoBack = true;
+      const view = await openWithArea({ ...linkTo("fd-captured"), back: true }, itemArea([]));
+      const detail = view.root.find((node) => node.props["data-detail"] === true);
+      world.navigate.mockClear();
+      await act(async () => detail.props.onOpenItem(refOf("fd-other")));
+      expect(world.navigate.mock.lastCall?.[0].search).toMatchObject({ item: opened("fd-other") });
+      expect(world.navigate.mock.lastCall?.[0].search).not.toHaveProperty("back");
+    });
   });
 
   it("focuses the list or board when the item's row or card is no longer shown", async () => {

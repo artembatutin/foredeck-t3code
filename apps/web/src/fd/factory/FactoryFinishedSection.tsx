@@ -21,7 +21,7 @@ import {
   type FdTone,
 } from "../list-rows";
 import { FactoryItemRow } from "./FactoryItemRow";
-import { factoryFleetRowTarget } from "./fleetView";
+import { factoryFleetRowTarget, factoryPageItemTarget } from "./fleetView";
 
 /**
  * What ended in the last day, merged and not together, newest first: its counts and the newest
@@ -75,7 +75,7 @@ function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
   return (
     <FdListRowGrid>
       {rows.map((row) => {
-        const open = () => void navigate(factoryFleetRowTarget(row));
+        const open = () => void navigate(factoryPageItemTarget(factoryFleetRowTarget(row)));
         if (row.item !== undefined) {
           const tone = OUTCOME_TONE[row.outcome];
           return (
