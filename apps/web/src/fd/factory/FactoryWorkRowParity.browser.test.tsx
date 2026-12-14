@@ -2,12 +2,15 @@ import appCss from "~/index.css?inline";
 import {
   factoryFinished,
   factoryFleet,
+  type FactoryFleetRow,
   factoryFleetRowMeta,
 } from "@t3tools/client-runtime/fd/factory";
 import {
   workBoardColumnOf,
   workBoardColumns,
   type WorkBoardWorkflows,
+  type WorkListGroup,
+  workRowShowsStatus,
 } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import {
@@ -21,7 +24,7 @@ import {
   type WorkSource,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
-import { useLayoutEffect, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -30,6 +33,8 @@ const world = vi.hoisted(() => ({
   writes: [] as Array<Record<string, unknown>>,
   /** The server's copy of the item: a write lands here and both screens read it back. */
   apply: (_patch: Record<string, unknown>) => {},
+  /** The fleet a Work row's Factory signal reads, its own list's deliveries. */
+  useFleet: (): unknown => null,
 }));
 
 vi.mock("../../state/use-atom-command", () => ({
@@ -91,6 +96,7 @@ vi.mock("./state", async () => {
 vi.mock("./hooks", () => ({
   useFactoryDeliverState: () => ({ destination: { supported: false } }),
   useFactoryStart: () => async () => null,
+  useFactoryFleet: () => world.useFleet(),
 }));
 vi.mock("./FactoryMergePullRequest", () => ({
   useFactoryMerge: () => ({ offered: false, merging: false, confirm: () => {}, dialog: null }),
@@ -105,6 +111,7 @@ import { FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryRowEditingProvider } from "./FactoryItemRow";
 import { FactoryUpNextRows } from "./FactoryUpNextRows";
+import { FactoryWorkRowSignal } from "./FactoryWorkRowSignal";
 
 const environmentId = EnvironmentId.make("env-a");
 const projectId = ProjectId.make("project-a");
@@ -187,8 +194,20 @@ const columns = workBoardColumns([
   },
 ]);
 
-/** The Work list's row and Factory's running, blocked, Up next and finished rows of one item. */
-function Screens() {
+/** What `useFactoryFleet` returns, holding one delivery of the item. */
+const fleetHolding = (rows: ReadonlyArray<FactoryFleetRow>) => ({
+  environments: [{ environmentId, supported: true, deliveries: [] }],
+  rows,
+});
+const FleetContext = createContext(fleetHolding([]));
+world.useFleet = () => useContext(FleetContext);
+
+/**
+ * The Work list's rows and Factory's running, blocked, Up next and finished rows of one item. Each
+ * Work row reads one delivery, as the list does: the blocked one in a flat list and under Needs
+ * you, the running one under In progress.
+ */
+function Screens({ width }: { width: number }) {
   const [item, setItem] = useState(initialItem);
   // The mocked server writes into this screen's state, as a real write reaches both lists.
   useLayoutEffect(() => {
@@ -256,9 +275,10 @@ function Screens() {
       onOpen={() => undefined}
     />
   );
-  return (
-    <div className="flex w-[900px] flex-col gap-4">
-      <section aria-label="Work">
+  // The list's own row: Factory's signal, its group, and the status the list shows under it.
+  const workRow = (name: string, delivery: FactoryFleetRow, group: WorkListGroup | undefined) => (
+    <FleetContext.Provider value={fleetHolding([delivery])}>
+      <section aria-label={name}>
         <FdListRowGrid>
           <WorkItemRow
             environmentId={environmentId}
@@ -266,9 +286,9 @@ function Screens() {
             source={source}
             item={item}
             signal={null}
-            rowSignal={undefined}
-            group={undefined}
-            showStatus
+            rowSignal={FactoryWorkRowSignal}
+            group={group}
+            showStatus={workRowShowsStatus({ grouped: group !== undefined, group, item }, m)}
             sourceCount={1}
             ownedLabels={[]}
             place={undefined}
@@ -304,6 +324,13 @@ function Screens() {
           />
         </FdListRowGrid>
       </section>
+    </FleetContext.Provider>
+  );
+  return (
+    <div className="flex flex-col gap-4" style={{ width }}>
+      {workRow("Work", blocked!, undefined)}
+      {workRow("Work, Needs you", blocked!, "needs-you")}
+      {workRow("Work, In progress", running!, "in-progress")}
       <FactoryRowEditingProvider
         people={() => [item]}
         onStale={() => undefined}
@@ -342,9 +369,9 @@ const appStyles = () => {
   return { [Symbol.dispose]: () => style.remove() };
 };
 
-const SCREENS = ["Work", "Running", "Blocked", "Up next", "Finished"] as const;
+const SCREENS = ["Work", "Work, Needs you", "Running", "Blocked", "Up next", "Finished"] as const;
 
-const rowOf = (screen: (typeof SCREENS)[number]) =>
+const rowOf = (screen: (typeof SCREENS)[number] | "Work, In progress") =>
   document.querySelector<HTMLElement>(`section[aria-label="${screen}"] [role="listitem"]`)!;
 
 /** Where one part of a row sits: its own box against its row's, so two lists can be compared. */
@@ -371,9 +398,9 @@ const partsOf = (row: HTMLElement) => {
   };
 };
 
-const mount = async () => {
+const mount = async (width = 900) => {
   world.writes.length = 0;
-  return render(<Screens />, { router: false });
+  return render(<Screens width={width} />, { router: false });
 };
 
 describe("one item on the Work and Factory lists", () => {
@@ -412,10 +439,46 @@ describe("one item on the Work and Factory lists", () => {
     // Up next keeps its place before the key, in the reference slot.
     expect(rowOf("Up next").querySelector("[data-row-place]")?.textContent).toBe("1");
     // A delivery's state shows once: as a word after the item's meta, never as a second badge.
-    for (const screen of ["Running", "Blocked", "Finished"] as const) {
+    for (const screen of ["Work", "Work, Needs you", "Running", "Blocked", "Finished"] as const) {
       expect(rowOf(screen).querySelectorAll('[data-slot="badge"]'), screen).toHaveLength(1);
       expect(rowOf(screen).querySelector("[data-row-glyph-tone]"), screen).not.toBeNull();
     }
+  });
+
+  it("draws the item's status in the same place on a narrow row", async () => {
+    using _styles = appStyles();
+    await using _screen = await mount(400);
+    const left = (screen: (typeof SCREENS)[number]) =>
+      placeOf(rowOf(screen), partsOf(rowOf(screen)).status)?.left;
+    // A narrow row moves the status under the title, to the start of the line.
+    expect(left("Work")).toBe(placeOf(rowOf("Work"), partsOf(rowOf("Work")).key!)?.left);
+    for (const screen of SCREENS) expect(left(screen), screen).toBe(left("Work"));
+  });
+
+  it("gives a Work row its delivery's state as Factory's row has it: a glyph tone and a word", async () => {
+    using _styles = appStyles();
+    await using _screen = await mount();
+    const toneOf = (screen: Parameters<typeof rowOf>[0]) =>
+      rowOf(screen).querySelector("[data-row-glyph-tone]")?.getAttribute("data-row-glyph-tone");
+    const wordOf = (screen: Parameters<typeof rowOf>[0]) =>
+      rowOf(screen).querySelector("[data-row-delivery] [data-row-delivery-state]")?.textContent;
+    for (const screen of ["Work", "Work, Needs you"] as const) {
+      expect(toneOf(screen), screen).toBe(toneOf("Blocked"));
+      expect(wordOf(screen), screen).toBe("Blocked");
+      // Why it waits sits under the meta, as the Factory row's reason does.
+      const priority = rowOf(screen).querySelector("[data-row-control='priority']")!;
+      const line = rowOf(screen).querySelector("[data-row-delivery-line]");
+      expect(line?.textContent, screen).toContain("Factory stopped");
+      expect(line!.getBoundingClientRect().top, screen).toBeGreaterThan(
+        priority.getBoundingClientRect().bottom - 1,
+      );
+    }
+    // Under In progress the header says the item's status and that the delivery runs: the row
+    // shows no badge, its glyph the running tone and its meta the stage.
+    const inProgress = rowOf("Work, In progress");
+    expect(inProgress.querySelectorAll('[data-slot="badge"]')).toHaveLength(0);
+    expect(toneOf("Work, In progress")).toBe(toneOf("Running"));
+    expect(wordOf("Work, In progress")).toBe("Author");
   });
 
   it("changes the priority from a Factory row, and Work shows it", async () => {
@@ -463,7 +526,11 @@ describe("one item on the Work and Factory lists", () => {
       { ref: initialItem.ref, title: "Export the yearly report", expectedRevision: "r1" },
     ]);
     await expect
-      .element(page.getByRole("region", { name: "Work" }).getByText("Export the yearly report"))
+      .element(
+        page
+          .getByRole("region", { name: "Work", exact: true })
+          .getByText("Export the yearly report"),
+      )
       .toBeVisible();
   });
 

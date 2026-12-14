@@ -234,9 +234,9 @@ export const WORK_STATUS_LABELS: Record<WorkStatus, string | Msg> = {
 };
 
 /**
- * Whether a Work row shows its status badge. Group headers (`grouped`) already say it, so only a
- * flat list does, unless the source names the status itself in words the default name does not.
- * Under Needs you never: the row's state is what waits on the owner, not the tracker's status.
+ * Whether a Work row shows its status badge. A status group's header already says it, so only a
+ * flat list and Needs you, whose header names no status, do, unless the source names the status
+ * itself in words the default name does not.
  */
 export const workRowShowsStatus = (
   input: {
@@ -247,7 +247,7 @@ export const workRowShowsStatus = (
   resolve: M = mFallback,
 ): boolean => {
   const { item } = input;
-  if (input.group === "needs-you") return false;
+  if (input.group === "needs-you") return true;
   const native = item.nativeStatus?.name.trim().toLowerCase() ?? "";
   const defaults = [resolve, mFallback].map((read) =>
     read(WORK_STATUS_LABELS[item.status]).toLowerCase(),
@@ -371,15 +371,7 @@ export const workWaitsOnTitle = (
 /** One part of a Work row's meta line, in the order shown. */
 export type WorkRowMetaPart =
   | {
-      readonly kind:
-        | "place"
-        | "line"
-        | "source"
-        | "mention"
-        | "labels"
-        | "versions"
-        | "assignee"
-        | "sentry";
+      readonly kind: "place" | "source" | "mention" | "labels" | "versions" | "assignee" | "sentry";
       readonly text: string;
       /** Its whole meaning where the text shortens it, such as every blocker of `waits on`. */
       readonly title?: string;
@@ -393,8 +385,8 @@ export type WorkRowMetaPart =
 
 /**
  * A Work row's meta line. Priority, assignee and labels (or the search it was found by) lead, so
- * they start in place down a list; what only some rows carry, such as its queue place, what it
- * waits on or its delivery's line, follows them.
+ * they start in place down a list; what only some rows carry, such as its queue place or what it
+ * waits on, follows them.
  */
 export const workRowMeta = (
   input: {
@@ -409,7 +401,6 @@ export const workRowMeta = (
     readonly place?: string | undefined;
     /** The place's whole meaning, such as every blocker `workWaitsOnTitle` names. */
     readonly placeTitle?: string | undefined;
-    readonly line?: string | undefined;
     readonly mention?: string | null | undefined;
   },
   resolve: M = mFallback,
@@ -446,7 +437,6 @@ export const workRowMeta = (
         : { kind: "place", text: input.place, title: input.placeTitle },
     );
   }
-  if (input.line !== undefined && input.line !== "") parts.push({ kind: "line", text: input.line });
   return parts;
 };
 

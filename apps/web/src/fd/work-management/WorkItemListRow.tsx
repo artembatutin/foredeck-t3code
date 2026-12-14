@@ -135,6 +135,7 @@ export function WorkItemListRowView({
   assigneeSlot = false,
   delivery,
   deliveryBelow,
+  deliveryText = false,
   move,
   selected = false,
   onOpen,
@@ -157,6 +158,8 @@ export function WorkItemListRowView({
   delivery?: ReactNode;
   /** A line under the meta, such as why the item's delivery waits. */
   deliveryBelow?: ReactNode;
+  /** Whether `delivery` and `deliveryBelow` are plain text, which the row's button may hold. */
+  deliveryText?: boolean;
   move?: ReactNode;
   selected?: boolean;
   onOpen: () => void;
@@ -194,7 +197,9 @@ export function WorkItemListRowView({
       }
       // A button cannot hold the meta's controls or the title's field, so the title is the button.
       linkedMeta={
-        edits.metaEdit !== null || edits.renaming || delivery != null || deliveryBelow != null
+        edits.metaEdit !== null ||
+        edits.renaming ||
+        (!deliveryText && (delivery != null || deliveryBelow != null))
       }
       titleEditor={edits.titleEditor}
       meta={

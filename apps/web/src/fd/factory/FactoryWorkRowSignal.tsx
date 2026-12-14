@@ -25,25 +25,14 @@ import { factoryErrorText } from "./deliver";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
-import { FactoryStatusBadge } from "./FactoryStatusBadge";
+import { FACTORY_STATUS_TONE, FactoryStatusBadge } from "./FactoryStatusBadge";
 import { FactoryWorkRowMenuItems } from "./FactoryUpNextRowMenu";
 import { useFactoryFleet } from "./hooks";
 import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
+import type { WorkRowState } from "../work-management";
 
-/**
- * A Work row's Factory marker: its delivery in progress, a running one with its stage, or Queued.
- * Reads the project's settings only for an item carrying the autopilot label. Renders `fallback`
- * when it has nothing to say, so the row's thread badge never stands beside it, and nothing where
- * its group header already says it.
- */
-export function FactoryWorkRowSignal({
-  environmentId,
-  projectId,
-  item,
-  group,
-  fallback = null,
-}: {
+interface FactoryWorkRowTarget {
   readonly environmentId: EnvironmentId;
   /** The item's project; without it the row reads no queue. */
   readonly projectId?: ProjectId | undefined;
@@ -51,8 +40,13 @@ export function FactoryWorkRowSignal({
     Partial<Pick<WorkItemSummary, "status" | "labels" | "held">>;
   /** The group header the row sits under; omitted in a flat list. */
   readonly group?: WorkListGroup | undefined;
-  readonly fallback?: ReactNode;
-}) {
+}
+
+/**
+ * What Factory says of a Work item (see `factoryWorkRowStatus`), with its delivery's tone while one
+ * is listed. Reads the project's settings only for an item carrying the autopilot label.
+ */
+function useFactoryWorkRowStatus({ environmentId, projectId, item, group }: FactoryWorkRowTarget) {
   const messages = useMessages();
   const fleet = useFactoryFleet();
   const fleetRead =
@@ -81,8 +75,46 @@ export function FactoryWorkRowSignal({
     },
     messages,
   );
+  const delivery = fleet.rows.find(
+    (row) =>
+      row.environmentId === environmentId &&
+      row.itemRef.sourceId === item.ref.sourceId &&
+      row.itemRef.itemId === item.ref.itemId,
+  );
+  return { presentation, deliveryTone: delivery?.presentation.tone };
+}
+
+/**
+ * A Work item's Factory marker, for the board's cards and a thread's panel: its delivery in
+ * progress, a running one with its stage, or Queued. Renders `fallback` when it has nothing to
+ * say, so the thread badge never stands beside it, and nothing where its group header says it.
+ */
+export function FactoryWorkRowSignal({
+  fallback = null,
+  ...target
+}: FactoryWorkRowTarget & { readonly fallback?: ReactNode }) {
+  const { presentation } = useFactoryWorkRowStatus(target);
   if (presentation === "header") return null;
   return presentation === null ? fallback : <FactoryStatusBadge presentation={presentation} />;
+}
+
+/**
+ * A Work list row's Factory state, as the Factory view's row shows a delivery's: its delivery's
+ * tone on the glyph and the marker's word after the meta, which a header that says it leaves out.
+ */
+function FactoryWorkRowState({
+  children,
+  ...target
+}: FactoryWorkRowTarget & { readonly children: (state: WorkRowState | null) => ReactNode }) {
+  const { presentation, deliveryTone } = useFactoryWorkRowStatus(target);
+  if (presentation === null) return children(null);
+  return children({
+    tone: deliveryTone === undefined ? null : FACTORY_STATUS_TONE[deliveryTone],
+    word:
+      presentation === "header"
+        ? null
+        : { text: presentation.word, tone: FACTORY_STATUS_TONE[presentation.tone] },
+  });
 }
 
 /**
@@ -270,6 +302,7 @@ function FactoryWorkRowMerge({
 }
 
 FactoryWorkRowSignal.GroupHints = FactoryWorkGroupHints;
+FactoryWorkRowSignal.State = FactoryWorkRowState;
 FactoryWorkRowSignal.Action = FactoryWorkRowAction;
 FactoryWorkRowSignal.MenuItems = FactoryWorkRowMenuItems;
 // The Queued group's header and place say what the queue label would.

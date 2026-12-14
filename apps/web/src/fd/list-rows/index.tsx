@@ -96,7 +96,10 @@ export function FdListRow({
           <span className="min-w-0 max-w-fit grow basis-0 truncate text-sm">{title}</span>
         )}
         <span aria-hidden className="hidden basis-full @max-[28rem]/fd-row:block" />
-        {signals ? <span className="flex shrink-0 items-center gap-1">{signals}</span> : null}
+        {/* Signals that render nothing leave no gap before the status. */}
+        {signals ? (
+          <span className="flex shrink-0 items-center gap-1 empty:hidden">{signals}</span>
+        ) : null}
         {status ? (
           <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 @max-[28rem]/fd-row:ml-0 @max-[28rem]/fd-row:pl-0">
             {status}

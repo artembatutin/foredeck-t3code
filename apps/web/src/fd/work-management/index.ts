@@ -5,6 +5,7 @@ export {
   validateWorkSearch,
   type WorkRowMenuItems,
   type WorkRowSignal,
+  type WorkRowState,
   type WorkSearch,
 } from "./WorkRouteView";
 export { workMoveTargets } from "./WorkMoveMenu";

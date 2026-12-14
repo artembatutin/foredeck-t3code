@@ -130,7 +130,7 @@ import { cn } from "../../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdListRowGrid, FdToneBadge } from "../list-rows";
+import { FD_TONE_MARK, FdListRowGrid, type FdTone, FdToneBadge } from "../list-rows";
 import { FdInlineError, FdListGhost } from "../states";
 import { MenuItem } from "../../components/ui/menu";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -291,6 +291,8 @@ export type WorkRowSignal = ComponentType<{
   readonly GroupHints?: WorkRowGroupHints;
   /** What the same feature says of a row's one action, with its own control for it. */
   readonly Action?: WorkRowActionSlot;
+  /** What the same feature says of a list row's item, which the row shows once (`WorkRowState`). */
+  readonly State?: WorkRowStateSlot;
   /** The same feature's own actions on an item, menu items placed last in a row's menu. */
   readonly MenuItems?: WorkRowMenuItems;
   /** Labels the same feature shows as its own state, which the row and panel leave out. */
@@ -319,6 +321,28 @@ export type WorkRowActionSlot = ComponentType<{
     button: ReactNode,
     line?: string | undefined,
   ) => ReactNode;
+}>;
+
+/**
+ * Another feature's state of an item, shown once on its list row as the Factory view's rows show a
+ * delivery's: `tone` as a dot on the glyph, `word` in that tone after the item's meta, never as a
+ * badge beside the item's status. A null word means the row's header says it.
+ */
+export interface WorkRowState {
+  readonly tone: FdTone | null;
+  readonly word: { readonly text: string; readonly tone: FdTone } | null;
+}
+
+/**
+ * Hands `children` the feature's state of one list row's item, or null when it says nothing, so
+ * the row's thread badge shows instead.
+ */
+export type WorkRowStateSlot = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: WorkItemSummary;
+  readonly group?: WorkListGroup | undefined;
+  readonly children: (state: WorkRowState | null) => ReactNode;
 }>;
 
 /** A feature's menu items for one row; a refusal is handed to `onError`, shown under the row. */
@@ -2054,47 +2078,79 @@ export const WorkItemRow = memo(function WorkItemRow({
         return undefined;
     }
   };
-  const view = (hint: WorkRowActionHint | null, button: ReactNode, line?: string) => (
-    <WorkItemListRowView
-      edits={row.edits}
-      item={item}
-      move={actionFor(hint, button)}
-      signals={
-        <>
-          <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
-          <WorkItemSignalMark
-            environmentId={environmentId}
-            projectId={projectId}
-            item={item}
-            signal={signal}
-            rowSignal={RowSignal}
-            group={group}
-          />
-        </>
-      }
-      showStatus={showStatus}
-      statusWorkflow={statusWorkflow}
-      priorityScheme={priorityScheme}
-      prioritySlot={prioritySlot}
-      assigneeSlot={assigneeSlot}
-      metaParts={workRowMeta(
-        {
-          item,
-          sourceLabel: source.label,
-          sourceCount,
-          ownedLabels,
-          place,
-          placeTitle,
-          line,
-          mention,
-        },
-        messages,
-      )}
-      selected={selected}
-      onOpen={() => onSelect(item)}
-    />
-  );
+  const State = RowSignal?.State;
+  // A feature's state takes the glyph and the meta, so the thread badge shows only without it.
+  const view =
+    (state: WorkRowState | null) =>
+    (hint: WorkRowActionHint | null, button: ReactNode, line?: string) => (
+      <WorkItemListRowView
+        edits={row.edits}
+        item={item}
+        tone={state?.tone}
+        move={actionFor(hint, button)}
+        signals={
+          <>
+            <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
+            {state === null ? (
+              <WorkItemSignalMark
+                environmentId={environmentId}
+                projectId={projectId}
+                item={item}
+                signal={signal}
+                rowSignal={State === undefined ? RowSignal : undefined}
+                group={group}
+              />
+            ) : null}
+          </>
+        }
+        delivery={
+          state?.word == null ? undefined : (
+            <span
+              data-row-delivery-state=""
+              className={cn("shrink-0 font-medium", FD_TONE_MARK[state.word.tone].text)}
+            >
+              {state.word.text}
+            </span>
+          )
+        }
+        deliveryText
+        deliveryBelow={
+          line === undefined || line === "" ? undefined : (
+            <span data-row-delivery-line="" className="min-w-0 truncate opacity-80">
+              {line}
+            </span>
+          )
+        }
+        showStatus={showStatus}
+        statusWorkflow={statusWorkflow}
+        priorityScheme={priorityScheme}
+        prioritySlot={prioritySlot}
+        assigneeSlot={assigneeSlot}
+        metaParts={workRowMeta(
+          {
+            item,
+            sourceLabel: source.label,
+            sourceCount,
+            ownedLabels,
+            place,
+            placeTitle,
+            mention,
+          },
+          messages,
+        )}
+        selected={selected}
+        onOpen={() => onSelect(item)}
+      />
+    );
   const Action = RowSignal?.Action;
+  const withAction = (state: WorkRowState | null) =>
+    Action ? (
+      <Action environmentId={environmentId} projectId={projectId} item={item}>
+        {view(state)}
+      </Action>
+    ) : (
+      view(state)(null, null)
+    );
   return (
     <div
       {...row.listItemProps}
@@ -2102,12 +2158,12 @@ export const WorkItemRow = memo(function WorkItemRow({
       data-work-item={workItemRefString(item.ref)}
       className="group/work-item col-span-full grid grid-cols-subgrid"
     >
-      {Action ? (
-        <Action environmentId={environmentId} projectId={projectId} item={item}>
-          {view}
-        </Action>
+      {State ? (
+        <State environmentId={environmentId} projectId={projectId} item={item} group={group}>
+          {withAction}
+        </State>
       ) : (
-        view(null, null)
+        withAction(null)
       )}
       {error === null ? null : (
         <FdInlineError className="col-span-full px-3">{error}</FdInlineError>

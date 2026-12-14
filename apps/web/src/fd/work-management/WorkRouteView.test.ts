@@ -288,8 +288,10 @@ vi.mock("./state", () => ({
 }));
 
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import { Badge } from "../../components/ui/badge";
 import { FactoryWorkRowSignal } from "../factory";
 import { useWorkCommentDrafts } from "./commentDraft";
+import { WorkStatusBadge } from "./shared";
 import {
   newWorkItemSearch,
   validateWorkSearch,
@@ -3139,6 +3141,36 @@ describe("a row under Factory's group headers", () => {
     );
     expect(text).toContain("Blocked");
     expect(text).not.toContain("Needs you");
+  });
+
+  it("says a delivery's state once, as a word and a glyph tone, its one badge the item's status", async () => {
+    world.items = [item("fd-stopped", { title: "Fix login", status: "in_progress" })];
+    world.fleetRows = [
+      blockedRow("fd-stopped", {
+        blockReason: "repeated_failure",
+        needsYou: "Verify failed the same way after a repair, so Factory stopped repairing.",
+      }),
+    ];
+    const view = await show({});
+    expect(groupOf(view, "fd-stopped")).toBe("Needs you");
+    const row = view.root.find(
+      (node) =>
+        node.props["data-work-item"] !== undefined &&
+        String(node.props["data-work-item"]).endsWith(":fd-stopped"),
+    );
+    const marked = (attribute: string) =>
+      row.findAll((node) => typeof node.type === "string" && node.props[attribute] !== undefined);
+    expect(marked("data-row-delivery-state").map((node) => deepText(node).trim())).toEqual([
+      "Blocked",
+    ]);
+    expect(marked("data-row-glyph-tone").map((node) => node.props["data-row-glyph-tone"])).toEqual([
+      "attention",
+    ]);
+    // Its one badge is the item's own status; the delivery draws none.
+    expect(row.findAllByType(WorkStatusBadge).map((node) => node.props.status.status)).toEqual([
+      "in_progress",
+    ]);
+    expect(row.findAllByType(Badge)).toEqual([]);
   });
 
   const resumeOf = (view: ReactTestRenderer, key: string) =>

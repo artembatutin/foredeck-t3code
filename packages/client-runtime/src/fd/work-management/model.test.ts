@@ -1160,10 +1160,11 @@ describe("a Work row's one badge", () => {
     expect(workRowShowsStatus({ ...grouped, item: item("done", "  done ") })).toBe(false);
   });
 
-  it("never shows the tracker's status under Needs you, its own words or not", () => {
+  it("shows the item's status under Needs you, whose header names no status", () => {
     const needsYou = { grouped: true, group: "needs-you" } as const;
+    expect(workRowShowsStatus({ ...needsYou, item: item("in_progress") })).toBe(true);
     expect(workRowShowsStatus({ ...needsYou, item: item("in_progress", "In development") })).toBe(
-      false,
+      true,
     );
     expect(
       workRowShowsStatus({ grouped: true, group: "in-progress", item: item("todo", "Backlog") }),
@@ -1210,7 +1211,6 @@ describe("workRowMeta", () => {
       ownedLabels: ["autopilot"],
       place: "waits on fd-ts0001 and 1 more",
       placeTitle: "Waits on fd-ts0001, fd-ts0002",
-      line: "PR #12 · checks passed",
     });
     expect(text(parts)).toEqual([
       "priority:high",
@@ -1218,7 +1218,6 @@ describe("workRowMeta", () => {
       "Tasks, ui",
       "Tasks",
       "waits on fd-ts0001 and 1 more",
-      "PR #12 · checks passed",
     ]);
     expect(parts.find((part) => part.kind === "place")).toMatchObject({
       title: "Waits on fd-ts0001, fd-ts0002",
