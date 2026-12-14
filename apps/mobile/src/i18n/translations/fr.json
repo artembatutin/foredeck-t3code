@@ -5973,6 +5973,7 @@
   "d09e51ec3cc7ad40": "Suivant",
   "316c51f5ae60085f": ["attend ", ["key"]],
   "7b316e4cbec18d27": ["attend ", ["key"], " et ", ["count"], " autres"],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["mentions ", ["query"]],
   "8802b83a58a6a0a3": "Vous attendent",
   "92bfa4be5c9fcb58": "En cours",

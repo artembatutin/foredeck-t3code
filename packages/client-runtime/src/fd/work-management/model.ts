@@ -350,6 +350,24 @@ export const workWaitsOnLabel = (
       );
 };
 
+/**
+ * Every blocker a held item's `waits on` names and the ones its count stands for, for the title
+ * of that mark; undefined while no open blocker holds it.
+ */
+export const workWaitsOnTitle = (
+  item: Pick<WorkItemSummary, "ref" | "blocked" | "blockedBy">,
+  keyOf: (ref: WorkItemRef) => string | undefined,
+  resolve: M = mFallback,
+): string | undefined => {
+  if (!item.blocked || item.blockedBy.length === 0) return undefined;
+  const keys = item.blockedBy
+    .map((itemId) => keyOf({ sourceId: item.ref.sourceId, itemId }) ?? itemId)
+    .join(", ");
+  return resolve(
+    msg({ context: "tooltip naming every item a work item waits for" })`Waits on ${{ keys }}`,
+  );
+};
+
 /** One part of a Work row's meta line, in the order shown. */
 export type WorkRowMetaPart =
   | {
@@ -363,6 +381,8 @@ export type WorkRowMetaPart =
         | "assignee"
         | "sentry";
       readonly text: string;
+      /** Its whole meaning where the text shortens it, such as every blocker of `waits on`. */
+      readonly title?: string;
     }
   | {
       readonly kind: "priority";
@@ -372,9 +392,9 @@ export type WorkRowMetaPart =
     };
 
 /**
- * A Work row's meta line: its queue place, the line its delivery shows while it waits on the
- * owner, its source when the project lists more than one, its priority, the search it was found
- * by or else its labels without the owned ones, its fix versions, its assignee and Sentry's counts.
+ * A Work row's meta line. Priority, assignee and labels (or the search it was found by) lead, so
+ * they start in place down a list; what only some rows carry, such as its queue place, what it
+ * waits on or its delivery's line, follows them.
  */
 export const workRowMeta = (
   input: {
@@ -385,8 +405,10 @@ export const workRowMeta = (
     readonly sourceLabel: string;
     readonly sourceCount: number;
     readonly ownedLabels: ReadonlyArray<string>;
-    /** Its place in a queue, as `workQueuePlaceLabel` says it. */
+    /** Its place in a queue, as `workQueuePlaceLabel` says it, or what it waits on. */
     readonly place?: string | undefined;
+    /** The place's whole meaning, such as every blocker `workWaitsOnTitle` names. */
+    readonly placeTitle?: string | undefined;
     readonly line?: string | undefined;
     readonly mention?: string | null | undefined;
   },
@@ -394,9 +416,6 @@ export const workRowMeta = (
 ): ReadonlyArray<WorkRowMetaPart> => {
   const { item } = input;
   const parts: Array<WorkRowMetaPart> = [];
-  if (input.place !== undefined) parts.push({ kind: "place", text: input.place });
-  if (input.line !== undefined && input.line !== "") parts.push({ kind: "line", text: input.line });
-  if (input.sourceCount > 1) parts.push({ kind: "source", text: input.sourceLabel });
   if (item.priority !== null) {
     parts.push(
       item.nativePriority === undefined
@@ -404,6 +423,7 @@ export const workRowMeta = (
         : { kind: "priority", priority: item.priority, name: item.nativePriority.name },
     );
   }
+  if (item.assignee) parts.push({ kind: "assignee", text: item.assignee.label });
   const labels = workShownLabels(item.labels, input.ownedLabels);
   if (input.mention !== null && input.mention !== undefined) {
     parts.push({
@@ -416,9 +436,17 @@ export const workRowMeta = (
   if (item.fixVersions !== undefined && item.fixVersions.length > 0) {
     parts.push({ kind: "versions", text: item.fixVersions.join(", ") });
   }
-  if (item.assignee) parts.push({ kind: "assignee", text: item.assignee.label });
+  if (input.sourceCount > 1) parts.push({ kind: "source", text: input.sourceLabel });
   const sentry = workSentryFactsText(item, {}, resolve);
   if (sentry) parts.push({ kind: "sentry", text: sentry });
+  if (input.place !== undefined) {
+    parts.push(
+      input.placeTitle === undefined
+        ? { kind: "place", text: input.place }
+        : { kind: "place", text: input.place, title: input.placeTitle },
+    );
+  }
+  if (input.line !== undefined && input.line !== "") parts.push({ kind: "line", text: input.line });
   return parts;
 };
 

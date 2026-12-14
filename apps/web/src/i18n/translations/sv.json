@@ -5899,6 +5899,7 @@
   "d09e51ec3cc7ad40": "Nästa",
   "316c51f5ae60085f": ["väntar på ", ["key"]],
   "7b316e4cbec18d27": ["väntar på ", ["key"], " och ", ["count"], " till"],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["nämner ", ["query"]],
   "8802b83a58a6a0a3": "Behöver dig",
   "92bfa4be5c9fcb58": "Pågår",

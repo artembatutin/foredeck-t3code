@@ -518,7 +518,7 @@ describe("a card's meta line", () => {
     place: "waits on fd-first",
   });
 
-  it("is the list row's meta for the same item: place, priority, then labels", async () => {
+  it("is the list row's meta for the same item: priority, labels, then what it waits on", async () => {
     let view!: ReactTestRenderer;
     let row!: ReactTestRenderer;
     await act(async () => {
@@ -532,7 +532,7 @@ describe("a card's meta line", () => {
     const card = view.root.find((node) => node.props["data-work-item"] === refKey(labelled));
     const meta = card.find((node) => node.props["data-row-meta"] === true);
     expect(textOf(meta)).toBe(textOf(row.root.find((node) => node.props["data-row-meta"])));
-    expect(textOf(meta)).toBe("waits on fd-first·High· board, ui");
+    expect(textOf(meta)).toBe("High· board, ui· waits on fd-first");
   });
 });
 

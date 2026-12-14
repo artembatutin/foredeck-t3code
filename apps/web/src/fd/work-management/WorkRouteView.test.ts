@@ -387,30 +387,21 @@ const lastListRead = () => listReads().findLast((input) => !isClosedRead(input))
 const lastClosedRead = () => listReads().findLast(isClosedRead);
 const buttonLabelled = (view: ReactTestRenderer, label: string) =>
   view.root.findAllByType("button").find((node) => labelOf(node.props.children) === label);
-/** The Filter menu's fields by the title of their first-level section. */
-const FILTER_FIELD_TITLES: Record<string, string> = {
-  Assignee: "assignee",
-  Type: "type",
-  Status: "status",
-  "Fix version": "version",
-  Labels: "labels",
-};
-const filterSection = (node: ReactTestInstance) =>
-  node.type === "section" && FILTER_FIELD_TITLES[node.props["aria-label"]] !== undefined;
-/** The Filter menu's first-level fields, in order, each listed under its title. */
+/** The Filter menu's first-level rows, by field. */
 const filterFields = (view: ReactTestRenderer) =>
-  view.root.findAll(filterSection).map((node) => FILTER_FIELD_TITLES[node.props["aria-label"]]!);
-/** Opens one field of the Filter menu from its title, going back to every field first. */
+  view.root
+    .findAll((node) => node.type === "button" && node.props["data-filter-field"] !== undefined)
+    .map((node) => node.props["data-filter-field"] as string);
+/** Opens one field of the Filter menu, going back to its fields from another one first. */
 const openFilterField = async (view: ReactTestRenderer, field: string) => {
   const back = view.root.findAll(
     (node) => node.type === "button" && node.props["aria-label"] === "Back to filters",
   )[0];
   if (back !== undefined) await act(async () => back.props.onClick());
-  const title = view.root
-    .find((node) => filterSection(node) && FILTER_FIELD_TITLES[node.props["aria-label"]] === field)
-    .findByType("h3")
-    .findByType("button");
-  await act(async () => title.props.onClick());
+  const row = view.root.find(
+    (node) => node.type === "button" && node.props["data-filter-field"] === field,
+  );
+  await act(async () => row.props.onClick());
 };
 
 beforeEach(() => {
@@ -1292,17 +1283,21 @@ describe("the Work filter toolbar", () => {
     typeof node === "string" ? node : node.children.map(textOf).join("");
   const controlsRow = (view: ReactTestRenderer) =>
     view.root.find((node) => node.props["data-work-controls"] === true);
+  // A field's value rows in the (inline-mocked) Filter menu lead with the applied ones by design,
+  // so they are the menu's content, not the toolbar's controls.
   const controlsOf = (view: ReactTestRenderer) =>
     controlsRow(view)
       .findAll(
         (node) =>
+          (node.type === "button" && node.props["data-filter-option"] !== true) ||
           node.type === "input" ||
-          // The Filter menu's value rows follow the list's data; its field titles stay.
-          (node.type === "button" && node.props["data-filter-option"] === undefined) ||
           node.type === "ul" ||
           node.props["data-views"] === true,
       )
-      .map((node) => `${node.type}:${node.props["aria-label"] ?? textOf(node)}`);
+      .map(
+        (node) =>
+          `${node.type}:${node.props["data-filter-field"] ?? node.props["aria-label"] ?? textOf(node)}`,
+      );
   const clearButton = (view: ReactTestRenderer) =>
     controlsRow(view)
       .findAllByType("button")
@@ -1336,8 +1331,8 @@ describe("the Work filter toolbar", () => {
       "button:Sort: Updated",
       "button:Filter",
       "input:Find a filter",
-      "button:Assignee",
-      "button:Labels",
+      "button:assignee",
+      "button:labels",
       "button:Clear filters",
     ]);
     expect(controlsOf(plain).filter((control) => control.includes("Assigned to me"))).toEqual([]);
@@ -1591,7 +1586,7 @@ describe("the Work Filter menu", () => {
     const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filter");
     expect(menus).toHaveLength(1);
     expect(filterFields(view)).toEqual(["assignee", "type", "status", "labels"]);
-    // The first level lists each field's values under its title, and nothing else.
+    // The first level lists each field as a section of its top values, titled to open it.
     expect(sections(view)).toEqual(["Assignee", "Type", "Status", "Labels"]);
     const offered = async (field: string, texts: ReadonlyArray<string>) => {
       await openFilterField(view, field);

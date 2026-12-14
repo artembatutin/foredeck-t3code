@@ -35,6 +35,7 @@ import {
   workRowShowsStatus,
   workQueuePlaceLabel,
   workWaitsOnLabel,
+  workWaitsOnTitle,
   type WorkBreakdownProposal,
   workBreakdownProposalOf,
   workBreakdownThread,
@@ -1053,6 +1054,9 @@ function WorkProjectView({
   });
   const isSelected = refMatches;
   const ownedLabels = rowSignal?.ownedLabels ?? NO_LABELS;
+  // One row's priority or assignee keeps that slot on every row, so labels start in place.
+  const prioritySlot = rowEntries.some(({ item }) => item.priority !== null);
+  const assigneeSlot = rowEntries.some(({ item }) => Boolean(item.assignee));
   const renderRow = (
     { source, item, signal, markDone }: (typeof rowEntries)[number],
     place?: WorkQueuePlace,
@@ -1072,6 +1076,9 @@ function WorkProjectView({
         sourceCount={sources.length}
         ownedLabels={ownedLabels}
         place={rowPlace(item, place)}
+        placeTitle={rowPlaceTitle(item, place)}
+        prioritySlot={prioritySlot}
+        assigneeSlot={assigneeSlot}
         markDone={markDone}
         mention={workSearchMention(item, term)}
         priorityScheme={prioritySchemeOf(item)}
@@ -1139,6 +1146,8 @@ function WorkProjectView({
     place === undefined
       ? workWaitsOnLabel(item, openKeyOf, messages)
       : workQueuePlaceLabel(place, messages);
+  const rowPlaceTitle = (item: WorkItemSummary, place: WorkQueuePlace | undefined) =>
+    place === undefined ? workWaitsOnTitle(item, openKeyOf, messages) : undefined;
   const boardMeta = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => {
     const queuePlaces = rowSignal?.queuePlaces;
     const queued =
@@ -1162,6 +1171,7 @@ function WorkProjectView({
           sourceCount: sources.length,
           ownedLabels,
           place: rowPlace(item, places.get(workItemRefString(item.ref))),
+          placeTitle: rowPlaceTitle(item, places.get(workItemRefString(item.ref))),
           mention: workSearchMention(item, term),
         },
         messages,
@@ -1856,6 +1866,9 @@ const WorkItemRow = memo(function WorkItemRow({
   sourceCount,
   ownedLabels,
   place,
+  placeTitle,
+  prioritySlot,
+  assigneeSlot,
   markDone,
   mention,
   priorityScheme,
@@ -1879,6 +1892,12 @@ const WorkItemRow = memo(function WorkItemRow({
   ownedLabels: ReadonlyArray<string>;
   /** Its place in the Queued group, read from the row signal. */
   place: string | undefined;
+  /** The place's whole meaning, such as every blocker it waits on. */
+  placeTitle: string | undefined;
+  /** Whether the list's rows keep a priority slot where they have no priority. */
+  prioritySlot: boolean;
+  /** Whether the list's rows keep an assignee slot where they have no assignee. */
+  assigneeSlot: boolean;
   /** Whether the item's panel offers Mark done. */
   markDone: boolean;
   /** The key-shaped search the row was found by only through its body, shown for its labels. */
@@ -1945,6 +1964,8 @@ const WorkItemRow = memo(function WorkItemRow({
       meta={
         <WorkRowMeta
           priorityScheme={priorityScheme}
+          prioritySlot={prioritySlot}
+          assigneeSlot={assigneeSlot}
           parts={workRowMeta(
             {
               item,
@@ -1952,6 +1973,7 @@ const WorkItemRow = memo(function WorkItemRow({
               sourceCount,
               ownedLabels,
               place,
+              placeTitle,
               line,
               mention,
             },

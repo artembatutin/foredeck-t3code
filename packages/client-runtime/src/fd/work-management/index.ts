@@ -172,6 +172,7 @@ export {
   workQueuePlaceLabel,
   workWaitingOn,
   workWaitsOnLabel,
+  workWaitsOnTitle,
   WORK_STATUS_LABELS,
   workListPhase,
   workSearchFirst,
