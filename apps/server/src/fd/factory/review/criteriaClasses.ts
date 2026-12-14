@@ -42,15 +42,63 @@ export const doneWhenCriteria = (description: string): ReadonlyArray<string> => 
   return criteria.filter((text) => text !== "");
 };
 
-/** What only the owner can check: a pass by hand or on a real client, assets, another service. */
-const OWNER =
-  /\breal[- ](?:web |desktop |mobile )?(?:client|device|app|phone|iphone|ipad|browser)|\bphysical device|\bby hand\b|\bmanual(?:ly)?\b|\bscreenshots?\b|\bstore (?:assets?|listing)|\bapp store\b|\bplay store\b|\bowner'?s? (?:approval|to check|checks?)\b|\bapproved by the owner\b|\bin (?:the )?(?:settings|dashboard|console) of\b/i;
-/** What the pull request's body must say. */
-const PULL_REQUEST = /\bpull request\b|\bPR\b/;
+/*
+ * A class out of review never blocks and is fixed for the delivery, so a criterion leaves review
+ * only when its words ask for what no change to the branch can show. A mention alone of a pull
+ * request, of a manual step or of a screenshot is not enough: those are often behaviours tests
+ * must prove.
+ */
 
-/** Where a criterion can be checked, read from its words; review unless they say otherwise. */
-export const criterionCheck = (text: string): FactoryCriterionCheck =>
-  OWNER.test(text) ? "owner" : PULL_REQUEST.test(text) ? "pull_request" : "review";
+/**
+ * A pass only the owner can make, asked for as one: "one pass in the real web client", "a manual
+ * pass on a physical device", "a real-client check". A pass merely named ("its real-client pass
+ * summary") is something the code shows, so it stays in review.
+ */
+const OWNER_PASS = [
+  /\b(?:a|an|one|another)\s+(?:[\w-]+\s+){0,2}?(?:manual|by[- ]hand|hands[- ]on|on[- ]device|real[- ](?:(?:web|desktop|mobile)[- ])?(?:client|device))\s+(?:[\w-]+\s+)?(?:pass|check|run|walkthrough|qa|test)\b/gi,
+  /\b(?:a|an|one|another)\s+(?:[\w-]+\s+)?(?:pass|check|run|walkthrough)\s+(?:[\w-]+\s+){0,3}?(?:in|on|with|through)\s+(?:(?:a|an|the)\s+)?(?:real|physical|actual)\s+(?:[\w-]+\s+)?(?:client|device|app|phone|iphone|ipad|browser)\b/gi,
+];
+/** What only the owner can supply, approve or set: store assets, approved art, a sign-off. */
+const OWNER_SUPPLY = [
+  /\b(?:app store|play store|store)\s+(?:assets?|listing|screenshots?)\b/gi,
+  /\b(?:approved|final)\s+(?:screenshots?|assets?|artwork|icons?|copy)\b/gi,
+  /\b(?:the owner'?s?|owner'?s?)\s+(?:approval|approves|sign[- ]off|signs off|to check)\b|\bapproved by the owner\b/gi,
+  /\b(?:configured|set up|enabled)\s+(?:in|on)\s+(?:the\s+)?[\w.-]+(?:\s+[\w.-]+)?\s+(?:console|dashboard|admin|portal)\b/gi,
+];
+const OWNER = [...OWNER_PASS, ...OWNER_SUPPLY];
+
+const PR = "(?:pull requests?|PRs?)";
+const SAYS =
+  "(?:says|notes|lists|mentions|states|explains|reports|records|names|links to|includes|describes|calls out)";
+const SAY =
+  "(?:say|note|list|mention|state|explain|report|record|name|link to|include|describe|call out)";
+/** What the pull request's body must say: the pull request says or notes it, or it is said there. */
+const PULL_REQUEST_SAYS = [
+  new RegExp(
+    `\\b${PR}(?:'s)?(?:\\s+(?:body|description|text))?\\s+(?:${SAYS}|(?:should|must|will|to)\\s+${SAY})\\b`,
+    "i",
+  ),
+  new RegExp(`\\b${PR}\\s+(?:bodies|descriptions)\\s+(?:${SAY}|${SAYS})\\b`, "i"),
+  // Said there, as an instruction: "say so in the pull request", "and note it in the PR body".
+  new RegExp(
+    `(?:^|[;:,]\\s*|\\b(?:and|then)\\s+)${SAY}(?:\\s+[\\w'-]+){0,6}\\s+in\\s+(?:the\\s+|its\\s+)?${PR}(?:\\s+(?:body|description))?(?=\\s*(?:[.,;:)]|$|\\s+(?:that|whether|what|how|why|which|when|if|and)\\b))`,
+    "i",
+  ),
+];
+/** Words of proof by tests or checks, which keep a criterion in review. */
+const TESTS = /\b(?:tests?|tested|testing|specs?|typechecks?|typechecked|lint(?:s|ed)?|e2e)\b/i;
+
+/**
+ * Where a criterion can be checked, read from its words; review unless they ask for an owner's
+ * pass, asset or approval, or for what the pull request must say. Any proof by tests outside an
+ * owner's pass keeps it in review, where it blocks.
+ */
+export const criterionCheck = (text: string): FactoryCriterionCheck => {
+  const outsideOwner = OWNER.reduce((rest, pattern) => rest.replace(pattern, " "), text);
+  if (TESTS.test(outsideOwner)) return "review";
+  if (outsideOwner !== text) return "owner";
+  return PULL_REQUEST_SAYS.some((pattern) => pattern.test(text)) ? "pull_request" : "review";
+};
 
 /** The description's "Done when" criteria, numbered from 1, each with its class. */
 export const classifyCriteria = (description: string): ReadonlyArray<FactoryClassedCriterion> =>

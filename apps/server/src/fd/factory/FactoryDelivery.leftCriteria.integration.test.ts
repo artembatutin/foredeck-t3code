@@ -251,4 +251,48 @@ describe("Factory criteria classed when the delivery starts", () => {
       { itemBody },
     ),
   );
+
+  it.live("a test criterion that mentions the pull request stays in review and blocks", () => {
+    const failedPush = "Server tests show a failed push leaves the pull request unopened.";
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const author = yield* world.start;
+          const { deliveryId, worktreePath } = author;
+          yield* authorCommits(worktreePath, "feat: add the export button");
+          yield* world.endRun(author.runId, "completed");
+
+          const reviewer = yield* awaitedTurn(deliveryId);
+          const reviewText =
+            world.provider.started.find((turn) => turn.runId === reviewer.runId)?.message.text ??
+            "";
+          assert.include(
+            reviewText,
+            `Checked in review ("review"); each blocks the commit until verified:\n1. ${failedPush}`,
+          );
+          const judged = yield* submitReview(reviewer.threadId, {
+            verdict: "pass",
+            findings: [],
+            acceptance: [
+              {
+                criterion: 1,
+                requirement: failedPush,
+                status: "untested",
+                evidence: "No server test covers a failed push.",
+                paths: [],
+              },
+            ],
+            missing_evidence: [],
+          });
+          assert.isTrue(judged.review.summary.blocking);
+          yield* world.endRun(reviewer.runId, "completed");
+
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.stage, "repair");
+          assert.deepStrictEqual(world.pullRequestCalls, []);
+        }),
+      { itemBody: `Pushes can fail.\n\n## Done when\n\n- ${failedPush}\n` },
+    );
+  });
 });
