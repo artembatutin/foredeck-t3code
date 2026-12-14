@@ -79,6 +79,20 @@ describe("collectWorkPages", () => {
     expect(server5.requested).toEqual([undefined, "3", "6"]);
   });
 
+  it("keeps the whole count a source gives with its first page, and null where it gives none", () => {
+    const counted = collectWorkPages(2, (cursor) =>
+      AsyncResult.success({
+        items: [item(cursor === undefined ? "fd-a" : "fd-b")],
+        nextCursor: cursor === undefined ? "1" : "2",
+        stale: false,
+        total: 411,
+      }),
+    );
+    expect(counted.total).toBe(411);
+    expect(collectWorkPages(1, pagedServer([item("fd-a")], 3).read).total).toBeNull();
+    expect(collectWorkPages(1, () => AsyncResult.initial(true)).total).toBeNull();
+  });
+
   it("stops at a page still loading and offers no cursor until it arrives", () => {
     const pages = collectWorkPages(2, (cursor) =>
       cursor === undefined
@@ -362,6 +376,8 @@ describe("a search narrowed on the client", () => {
       failed: false,
       stale: false,
       updatedAt: 5,
+      // The whole the server counted for its own search, which the narrowed rows are not.
+      total: 2,
       ...patch,
     },
   });
@@ -382,7 +398,12 @@ describe("a search narrowed on the client", () => {
       "login",
     );
     expect(narrowed!.pages.items.map((entry) => entry.key)).toEqual(["a"]);
-    expect(narrowed!.pages).toMatchObject({ waiting: true, nextCursor: null, updatedAt: 5 });
+    expect(narrowed!.pages).toMatchObject({
+      waiting: true,
+      nextCursor: null,
+      updatedAt: 5,
+      total: null,
+    });
   });
 
   it("is unread only while a read is out with no rows to draw", () => {

@@ -752,7 +752,8 @@ function WorkProjectView({
     );
   // A board search reads done items too, so a match in a folded column still shows.
   const doneOpen = board ? openColumns.size > 0 || filtering : (groupOpen.done ?? selectedDone);
-  const closedRead = groupedReads(doneOpen ? closedPageCount : 0)?.closed ?? null;
+  // The board reads a first page of done items while its columns are folded, for their counts.
+  const closedRead = groupedReads(doneOpen ? closedPageCount : board ? 1 : 0)?.closed ?? null;
   const closedAtom = !grouped || closedRead === null ? null : workEnvironment.pagedList(closedRead);
   const closedLists = useWorkSearchRows(
     `${listScope}|closed`,
@@ -785,6 +786,7 @@ function WorkProjectView({
   const pending = workListsWaiting(lists);
   const openPending = openLists.some(({ pages }) => pages.waiting);
   const hasMore = openLists.some(({ pages }) => pages.nextCursor !== null);
+  const openFailed = openLists.some(({ pages }) => pages.failed && !pages.waiting);
   const closedPending = closedLists.some(({ pages }) => pages.waiting);
   const closedMore = closedLists.some(({ pages }) => pages.nextCursor !== null);
   // Done counts nothing until each source's first closed page has come back.
@@ -793,6 +795,11 @@ function WorkProjectView({
     closedLists.length > 0 &&
     closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
   const doneUnread = grouped && !closedLoaded;
+  // Done's whole count where every source counts its matches; otherwise its loaded count is a part.
+  const closedTotal =
+    closedLoaded && closedLists.every(({ pages }) => pages.total !== null)
+      ? closedLists.reduce((sum, { pages }) => sum + (pages.total ?? 0), 0)
+      : null;
   const lastRefreshed = Math.max(0, ...lists.map(({ pages }) => pages.updatedAt));
   const prioritySchemeOf = (item: WorkItemSummary) =>
     workflows.priorities.get(item.ref.sourceId) ?? null;
@@ -953,8 +960,17 @@ function WorkProjectView({
     // its columns, unless a search or filter matches nothing.
     itemCount: items.length + ((doneUnread && !openPending) || (board && !filtering) ? 1 : 0),
   });
-  // An empty list offers its own clear button, so the toolbar's steps aside.
-  const toolbarClears = filtering && !(phase === "empty" && empty.action !== null);
+  // A list holding only done items says so above them, once every open item it could list is in.
+  const nothingOpen =
+    !board &&
+    phase === "items" &&
+    !(grouped ? openPending : pending) &&
+    !hasMore &&
+    openLists.every(({ pages }) => !pages.failed) &&
+    !items.some(({ item }) => workItemOpen(item));
+  // An empty list, or one with nothing open, offers its own clear button, so the toolbar's steps aside.
+  const toolbarClears =
+    filtering && !((phase === "empty" && empty.action !== null) || (nothingOpen && !grouped));
   const clearFilters = () => {
     setQuery("");
     setSearch({
@@ -972,7 +988,7 @@ function WorkProjectView({
   const typeSources =
     environmentSupport?.features.has("sources.types") === true ? filterSources("type") : [];
   // The list counts only once the whole result is read, so no count stands for a part of it. The
-  // board counts the cards it has loaded, as its folded done columns may never be read.
+  // board counts the cards it has loaded, as its folded done columns read only a first page.
   const countsKnown =
     !pending && failures.length === 0 && (board || (!hasMore && !closedMore && !doneUnread));
   const countBy = (nameOf: (item: WorkItemSummary) => string | undefined) => {
@@ -1276,6 +1292,33 @@ function WorkProjectView({
       aria-label={gt`Work items`}
       onKeyDown={onListKeyDown}
     >
+      {nothingOpen ? (
+        <div
+          className="flex min-h-7 items-center gap-2 px-3 text-muted-foreground text-sm"
+          data-work-nothing-open
+        >
+          <span>
+            {grouped
+              ? gt`Nothing open`
+              : empty.action === "clear-search"
+                ? gt`Nothing open matches this search`
+                : gt`Nothing open matches these filters`}
+          </span>
+          {grouped ? (
+            createSource === null ? null : (
+              <Button size="xs" variant="outline" onClick={() => setCreating(createSource)}>
+                <PlusIcon />
+                <T>New item</T>
+              </Button>
+            )
+          ) : (
+            <Button size="xs" variant="outline" onClick={clearFilters}>
+              <XIcon />
+              {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
+            </Button>
+          )}
+        </div>
+      ) : null}
       {/* With no open group to sit under, the open read's Load more leads the list. */}
       {grouped && hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
         ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
@@ -1305,6 +1348,7 @@ function WorkProjectView({
                 group={group}
                 count={count}
                 more={more}
+                total={group === "done" ? closedTotal : null}
                 open={open}
                 onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
                 footer={
@@ -1347,7 +1391,7 @@ function WorkProjectView({
           setBoardOpen(next);
         }}
         matchKey={filtering ? listKey : undefined}
-        counts={{ openMore: hasMore, closedLoaded, closedMore }}
+        counts={{ openMore: hasMore, openFailed, closedLoaded, closedMore }}
         loadMore={{
           open: hasMore
             ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
@@ -1376,6 +1420,7 @@ function WorkProjectView({
         canEdit={canWrite}
         onEdit={quickEdits.update}
         suggestionsOf={suggestionsOf}
+        onNewItem={createSource === null ? undefined : () => setCreating(createSource)}
       />
     );
   const body = !supported ? (

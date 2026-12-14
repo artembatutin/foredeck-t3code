@@ -170,6 +170,7 @@ describe("MarkdownSource", () => {
         items: [],
         nextCursor: null,
         stale: false,
+        total: 0,
       });
     }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
   );
@@ -432,6 +433,9 @@ describe("MarkdownSource", () => {
       const first = yield* adapter.list(runtime, query({ limit: 2 }));
       assert.deepStrictEqual(ids(first.items), ["fd-bbbbbb", "fd-aaaaaa"]);
       assert.strictEqual(first.nextCursor, "2");
+      // Every page counts all the query's matches, not only its own.
+      assert.strictEqual(first.total, 4);
+      assert.strictEqual(todo.total, 2);
       const second = yield* adapter.list(runtime, query({ limit: 2, cursor: "2" }));
       assert.deepStrictEqual(ids(second.items), ["fd-dddddd", "fd-cccccc"]);
       assert.isNull(second.nextCursor);

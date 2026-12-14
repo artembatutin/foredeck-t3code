@@ -848,6 +848,7 @@ export const make: Effect.Effect<
           .map((item) => summarize(item, view, source, runtime.sourceId)),
         nextCursor: end < matches.length ? String(end) : null,
         stale: view.stale,
+        total: matches.length,
       };
     },
   );

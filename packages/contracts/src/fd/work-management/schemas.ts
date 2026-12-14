@@ -1007,6 +1007,8 @@ export const WorkListResult = Schema.Struct({
   nextCursor: Schema.NullOr(Schema.String),
   /** The source could not be read completely (for example past its file cap). */
   stale: Schema.Boolean,
+  /** Every item the query matches, across all pages, where the source counts them cheaply. */
+  total: Schema.optionalKey(NonNegativeInt),
 });
 export type WorkListResult = typeof WorkListResult.Type;
 

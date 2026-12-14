@@ -22,7 +22,13 @@ const rows = [
 ];
 const reads = { openMore: false, closedRead: true, closedMore: false };
 const shape = (entries: ReturnType<typeof workListEntries<(typeof rows)[number]>>) =>
-  entries.map((entry) => (entry.kind === "header" ? `# ${entry.group} ${entry.count}` : entry.key));
+  entries.map((entry) =>
+    entry.kind === "header"
+      ? `# ${entry.group} ${entry.count}${entry.total === null ? "" : ` of ${entry.total}`}`
+      : entry.kind === "row"
+        ? entry.key
+        : `(${entry.kind})`,
+  );
 
 describe("the mobile Work list's entries", () => {
   it("puts a held item under Needs you and a done one under Done, in web's order", () => {
@@ -101,5 +107,55 @@ describe("the mobile Work list's entries", () => {
         }),
       ),
     ).toEqual(rows.map((entry) => entry.key));
+  });
+
+  it("leads with nothing open where the open read listed none, flat or grouped", () => {
+    const done = rows.filter((entry) => entry.item.status === "done");
+    const input = {
+      hintOf: () => null,
+      open: () => false,
+      doneUnread: true,
+      reads: { openMore: false, closedRead: false, closedMore: false },
+      nothingOpen: true,
+    };
+    expect(shape(workListEntries([], { ...input, grouped: true }))).toEqual([
+      "(nothing-open)",
+      "# done null",
+    ]);
+    expect(shape(workListEntries(done, { ...input, grouped: false }))).toEqual([
+      "(nothing-open)",
+      "done",
+    ]);
+  });
+
+  it("puts a loading line under an open Done until its first page is read", () => {
+    const open = rows.filter((entry) => entry.item.status !== "done");
+    const input = {
+      grouped: true,
+      hintOf: () => null,
+      open: () => true,
+      doneUnread: true,
+      reads: { openMore: false, closedRead: false, closedMore: false },
+    };
+    expect(shape(workListEntries(open, input)).slice(-2)).toEqual(["# done null", "(loading)"]);
+    expect(
+      shape(workListEntries(open, { ...input, open: (group) => group !== "done" })).at(-1),
+    ).toBe("# done null");
+  });
+
+  it("gives Done the whole count its sources counted, and no other group one", () => {
+    const entries = workListEntries(rows, {
+      grouped: true,
+      hintOf: () => null,
+      open: () => true,
+      doneUnread: false,
+      reads: { openMore: false, closedRead: true, closedMore: true, closedTotal: 411 },
+    });
+    expect(shape(entries).filter((entry) => entry.startsWith("#"))).toEqual([
+      "# needs-you 1",
+      "# in-progress 1",
+      "# not-started 2",
+      "# done 1 of 411",
+    ]);
   });
 });

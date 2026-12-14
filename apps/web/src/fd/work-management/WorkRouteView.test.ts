@@ -474,6 +474,7 @@ beforeEach(() => {
           failed: false,
           stale: false,
           updatedAt: 1,
+          total: null,
         },
       },
     ];
@@ -889,6 +890,142 @@ describe("following a Work item link under a stored Ready view", () => {
     });
     expect(world.detail).not.toHaveBeenCalled();
     expect(rows(view).filter((row) => row.current)).toEqual([]);
+  });
+});
+
+describe("a project with nothing open", () => {
+  const textOf = (node: ReactTestInstance | string): string =>
+    typeof node === "string" ? node : node.children.map(textOf).join("");
+  const nothingOpen = (view: ReactTestRenderer) =>
+    view.root.findAll((node) => node.type === "div" && node.props["data-work-nothing-open"]);
+  const ghostsIn = (node: ReactTestInstance) =>
+    node.findAll((child) => child.props["data-fd-state"] === "list-loading");
+  const doneSection = (view: ReactTestRenderer) =>
+    view.root.find(
+      (node) =>
+        node.type === "section" &&
+        node.props["aria-labelledby"] !== undefined &&
+        textOf(node.findByType("h2")).startsWith("Done"),
+    );
+
+  beforeEach(() => {
+    world.items = [
+      item("fd-shipped", { status: "done", labels: ["bug"] }),
+      item("fd-dropped", { status: "cancelled" }),
+    ];
+  });
+
+  it("says Nothing open above Done and offers New item where the source can create", async () => {
+    world.writable = true;
+    world.sources.mockImplementation(() => ({
+      sources: [
+        {
+          sourceId,
+          kind: "markdown",
+          config: { kind: "markdown" },
+          label: "Tasks",
+          health: { status: "ok" },
+          capabilities: {
+            create: true,
+            people: false,
+            transitions: false,
+            statuses: ["todo", "in_progress", "done", "cancelled"],
+          },
+        },
+      ],
+    }));
+    const view = await open({ project: "env-a:project-a" });
+    const [line] = nothingOpen(view);
+    expect(line).toBeDefined();
+    expect(textOf(line!)).toBe("Nothing openNew item");
+    expect(groups(view).map(({ header }) => header)).toEqual(["Done"]);
+    // The New item beside it opens the same dialog the header's does.
+    await act(async () => line!.findByType("button").props.onClick());
+    expect(view.root.findAll((node) => node.props["data-create"] === true)).toHaveLength(1);
+  });
+
+  it("offers no New item where no source can create", async () => {
+    const [line] = nothingOpen(await open({ project: "env-a:project-a" }));
+    expect(textOf(line!)).toBe("Nothing open");
+    expect(line!.findAllByType("button")).toHaveLength(0);
+  });
+
+  it("says nothing of it while an open item is listed", async () => {
+    world.items = [...world.items, item("fd-open")];
+    expect(nothingOpen(await open({ project: "env-a:project-a" }))).toHaveLength(0);
+  });
+
+  it("offers Clear filters when the filters leave only done items", async () => {
+    world.items = [...world.items, item("fd-open")];
+    const view = await open({ project: "env-a:project-a", labels: ["bug"] });
+    expect(rows(view).map((row) => row.text)).toEqual([expect.stringContaining("fd-shipped")]);
+    const [line] = nothingOpen(view);
+    expect(textOf(line!)).toBe("Nothing open matches these filtersClear filters");
+    world.navigate.mockClear();
+    await act(async () => line!.findByType("button").props.onClick());
+    expect(world.navigate).toHaveBeenCalled();
+  });
+
+  it("shows loading rows under Done while its first page is read", async () => {
+    const served = world.pagedList.getMockImplementation()!;
+    world.pagedList.mockImplementation((input: PagedListInput) =>
+      isClosedRead(input)
+        ? [
+            {
+              sourceId,
+              pages: {
+                items: [],
+                nextCursor: null,
+                waiting: true,
+                failed: false,
+                stale: false,
+                updatedAt: 0,
+                total: null,
+              },
+            },
+          ]
+        : served(input),
+    );
+    const view = await open({ project: "env-a:project-a" });
+    expect(ghostsIn(doneSection(view))).toHaveLength(0);
+    await act(async () =>
+      groups(view)
+        .find((group) => group.name === "Done")!
+        .toggle(),
+    );
+    expect(lastClosedRead()?.pageCount).toBe(1);
+    expect(textOf(doneSection(view).findByType("h2"))).toBe("Done");
+    expect(ghostsIn(doneSection(view))).toHaveLength(1);
+  });
+
+  it("counts Done as part of the whole its source counted", async () => {
+    world.pageSize = 1;
+    world.pagedList.mockImplementation((input: PagedListInput) => {
+      const matching = world.items.filter((entry) => input.statuses?.includes(entry.status));
+      const shown = input.pageCount * world.pageSize;
+      return [
+        {
+          sourceId,
+          pages: {
+            items: matching.slice(0, shown),
+            nextCursor: shown < matching.length ? "next" : null,
+            waiting: false,
+            failed: false,
+            stale: false,
+            updatedAt: 1,
+            total: matching.length,
+          },
+        },
+      ];
+    });
+    const view = await open({ project: "env-a:project-a" });
+    await act(async () =>
+      groups(view)
+        .find((group) => group.name === "Done")!
+        .toggle(),
+    );
+    expect(textOf(doneSection(view).findByType("h2"))).toBe("Done 1 of 2");
+    expect(ghostsIn(doneSection(view))).toHaveLength(0);
   });
 });
 
@@ -2533,11 +2670,61 @@ describe("the board layout", () => {
     ).toEqual(["todo", "in_progress", "done", "cancelled"]);
   });
 
-  it("reads done items only once a done column is opened, with the list's filters", async () => {
+  it("reads a first page of done items for the folded columns' counts, and offers no Load more there", async () => {
     world.items = [item("fd-aaaaaa", { labels: ["ui"] }), item("fd-done", { status: "done" })];
     const view = await open({ project: "env-a:project-a", layout: "board" });
-    expect(lastClosedRead()).toBeUndefined();
+    expect(lastClosedRead()).toMatchObject({ statuses: ["done", "cancelled"], pageCount: 1 });
     expect(lastListRead()).toMatchObject({ statuses: ["todo", "in_progress", "unknown"] });
+    expect(board(view)!.props.openColumns).toEqual(new Set());
+    expect(board(view)!.props.counts).toMatchObject({ closedLoaded: true });
+    expect(board(view)!.props.loadMore.closed).toBeUndefined();
+  });
+
+  it("hands the board New item for its Nothing open line, only where it can create", async () => {
+    world.items = [item("fd-done", { status: "done" })];
+    const readOnly = await open({ project: "env-a:project-a", layout: "board" });
+    expect(board(readOnly)!.props.onNewItem).toBeUndefined();
+
+    world.writable = true;
+    world.sources.mockImplementation(() => ({
+      sources: [
+        {
+          sourceId,
+          kind: "markdown",
+          config: { kind: "markdown" },
+          label: "Tasks",
+          health: { status: "ok" },
+          capabilities: { create: true, people: false, statuses: [] },
+        },
+      ],
+    }));
+    const view = await open({ project: "env-a:project-a", layout: "board" });
+    await act(async () => board(view)!.props.onNewItem());
+    const dialog = view.root.findAllByType("aside").find((node) => node.props["data-create"]);
+    expect(dialog?.props.source).toMatchObject({ sourceId });
+  });
+
+  it("tells the board its open read failed, so it does not say Nothing open", async () => {
+    world.items = [item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
+    expect(board(view)!.props.counts).toMatchObject({ openFailed: false });
+
+    const served = world.pagedList.getMockImplementation()!;
+    world.pagedList.mockImplementation((input: PagedListInput) =>
+      isClosedRead(input)
+        ? served(input)
+        : served(input).map((list: { pages: object }) => ({
+            ...list,
+            pages: { ...list.pages, items: [], nextCursor: null, failed: true },
+          })),
+    );
+    const failed = await open({ project: "env-a:project-a", layout: "board" });
+    expect(board(failed)!.props.counts).toMatchObject({ openMore: false, openFailed: true });
+  });
+
+  it("reads done items with the list's filters once a done column is opened", async () => {
+    world.items = [item("fd-aaaaaa", { labels: ["ui"] }), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
     const done = (
       board(view)!.props.columns as ReadonlyArray<{ key: string; status: string }>
     ).find((column) => column.status === "done")!;
