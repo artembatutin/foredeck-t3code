@@ -5469,6 +5469,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", 시도 ", ["attempt"], ": 진행 중"],
   "fda315b3ad2e69d0": [["stage"], ", 시도 ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -7259,6 +7270,8 @@
   "f4d9737c582d5afc": "전달 단계",
   "88cb43c754a224d2": "전달",
   "a069b8e067b76254": "내 차례",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["이 전달의 ", ["count"], " 숨기기"],
   "f256b358d2fca114": ["이 전달의 ", ["count"], " 보기"],
   "77c9fe3c79d5c72e": ["외 ", ["more"], "개, ", ["waiting"], "개는 다른 항목 대기 중"],

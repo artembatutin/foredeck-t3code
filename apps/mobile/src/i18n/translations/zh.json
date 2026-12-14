@@ -5257,6 +5257,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], "，第 ", ["attempt"], " 次尝试：仍在运行"],
   "fda315b3ad2e69d0": [["stage"], "，第 ", ["attempt"], " 次尝试"],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -6984,6 +6995,8 @@
   "f4d9737c582d5afc": "交付阶段",
   "88cb43c754a224d2": "交付",
   "a069b8e067b76254": "等你处理",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["隐藏此交付下的 ", ["count"]],
   "f256b358d2fca114": ["显示此交付下的 ", ["count"]],
   "77c9fe3c79d5c72e": ["另有 ", ["more"], " 项，", ["waiting"], " 项在等待其他事项"],

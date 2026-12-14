@@ -1,13 +1,15 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   factoryGroupedThreadLabel,
+  factoryScheduledRunCount,
   factoryThreadGroupCount,
+  factoryThreadGroupShownCount,
   type FactoryGroupedThreadLabel,
   type FactoryThreadGroup,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { CircleDotIcon, HammerIcon, ScanSearchIcon } from "lucide-react";
+import { CircleDotIcon, HammerIcon, HistoryIcon, ScanSearchIcon } from "lucide-react";
 import { FdDisclosureChevron } from "../list-rows";
 import type { ReactNode, SyntheticEvent } from "react";
 
@@ -31,19 +33,29 @@ function Toggle({ group }: { readonly group: FactoryThreadGroup }) {
   const gt = useGT();
   const messages = useMessages();
   const { open, held, toggle } = useFactoryThreadGroupOpen(group);
-  const count = factoryThreadGroupCount(group.threads.length, messages);
+  const shown = factoryThreadGroupShownCount(group);
+  const label = (() => {
+    if (group.kind === "scheduledTask") {
+      const runs = factoryScheduledRunCount(shown, messages);
+      return held
+        ? gt`Earlier runs of this scheduled task (${{ runs }}), open while one of them is open`
+        : open
+          ? gt`Hide earlier runs of this scheduled task (${{ runs }})`
+          : gt`Show earlier runs of this scheduled task (${{ runs }})`;
+    }
+    const count = factoryThreadGroupCount(shown, messages);
+    return held
+      ? gt`${{ count }} under this delivery, open while one of them is open or waits for you`
+      : open
+        ? gt`Hide ${{ count }} under this delivery`
+        : gt`Show ${{ count }} under this delivery`;
+  })();
   return (
     <button
       type="button"
       aria-expanded={open}
       aria-disabled={held || undefined}
-      aria-label={
-        held
-          ? gt`${{ count }} under this delivery, open while one of them is open or waits for you`
-          : open
-            ? gt`Hide ${{ count }} under this delivery`
-            : gt`Show ${{ count }} under this delivery`
-      }
+      aria-label={label}
       onClick={(event) => {
         event.stopPropagation();
         if (!held) toggle();
@@ -54,7 +66,7 @@ function Toggle({ group }: { readonly group: FactoryThreadGroup }) {
       className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-sm px-1 text-secondary-label text-xs hover:bg-sidebar-foreground/8 hover:text-foreground aria-disabled:cursor-default"
     >
       <FdDisclosureChevron open={open} />
-      {group.threads.length}
+      {shown}
     </button>
   );
 }
@@ -82,7 +94,8 @@ const INSET_CLASS_NAME: Record<FactoryThreadGroupInset, string> = {
 };
 
 function RoleMark({ label }: { readonly label: FactoryGroupedThreadLabel }) {
-  const Icon = label.kind === "attempt" ? HammerIcon : ScanSearchIcon;
+  const Icon =
+    label.kind === "attempt" ? HammerIcon : label.kind === "run" ? HistoryIcon : ScanSearchIcon;
   return <Icon aria-hidden data-role-mark={label.kind} className="size-3.5 shrink-0" />;
 }
 
@@ -100,7 +113,15 @@ function Rows({
   const { open, routeThreadId } = useFactoryThreadGroupOpen(group);
   if (!open) return null;
   return (
-    <ul role="group" aria-label={gt`Threads under this delivery`} className="mt-px flex flex-col">
+    <ul
+      role="group"
+      aria-label={
+        group.kind === "scheduledTask"
+          ? gt`Earlier runs of this scheduled task`
+          : gt`Threads under this delivery`
+      }
+      className="mt-px flex flex-col"
+    >
       {group.threads.map((thread) => {
         const active = thread.threadId === routeThreadId;
         const label = factoryGroupedThreadLabel(thread.label, messages);

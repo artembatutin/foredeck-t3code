@@ -104,7 +104,6 @@ import {
   WorkspaceBreadcrumbSeparator,
   WorkspaceBreadcrumbText,
 } from "../../components/WorkspaceBreadcrumb";
-import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import {
@@ -146,6 +145,7 @@ import {
   workEnvironment,
 } from "./state";
 import { WorkListGroupSection } from "./WorkListGroupSection";
+import { WorkPageFrame } from "./WorkPageFrame";
 import { workMoveTargets } from "./WorkMoveMenu";
 import {
   useWorkListStatusMoves,
@@ -161,7 +161,6 @@ import {
   WorkFilterMenu,
   type WorkListFilters,
 } from "./WorkFilterMenu";
-import { FdPageHeader } from "../page-header";
 import { WorkRefreshButton } from "./WorkRefreshButton";
 import { WorkSortMenu, WorkSourceMenu } from "./WorkToolbarMenus";
 import { WorkVersionLines } from "./WorkVersionLine";
@@ -1591,8 +1590,8 @@ function WorkProjectView({
               "@max-[52rem]/work:hidden",
           )}
         >
-          <FdPageHeader
-            wide={board}
+          <WorkPageFrame
+            board={board}
             title={
               <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
                 {onProjects === undefined ? (
@@ -1650,130 +1649,127 @@ function WorkProjectView({
                     onOpen: () => openProjectSettings(selectedProject, "work-sources"),
                   }
             }
-          />
-          {/* The board takes the width and the height under the controls, its scroll bar at the bottom. */}
-          <div className={cn("min-h-0 flex-1 overflow-y-auto", board && "flex flex-col")}>
-            <WorkspacePageContainer
-              width="expanded"
-              className={cn("gap-4", board && "min-h-0 max-w-none flex-1 pb-3")}
-            >
-              {readable && selectedProject !== undefined ? (
-                <div className="@container/work-toolbar">
-                  <div className="flex min-w-0 items-center gap-2" data-work-controls>
-                    {/* Below the width the row needs, the search folds to an icon until it is used. */}
-                    <Button
-                      size="icon-sm"
-                      variant="outline"
-                      aria-label={gt`Open search`}
-                      className={cn(
-                        "hidden",
-                        !searchShown && "@max-[38rem]/work-toolbar:inline-flex",
-                      )}
-                      onClick={() => {
-                        flushSync(() => setSearchOpen(true));
-                        searchRef.current?.focus();
-                      }}
-                    >
-                      <SearchIcon aria-hidden />
-                    </Button>
-                    <InputGroup
-                      className={cn(
-                        "min-w-0 flex-1",
-                        !searchShown && "@max-[38rem]/work-toolbar:hidden",
-                      )}
-                    >
-                      <InputGroupAddon>
-                        <SearchIcon aria-hidden />
-                      </InputGroupAddon>
-                      <InputGroupInput
-                        ref={searchRef}
-                        aria-label={gt`Search work`}
-                        placeholder={gt`Search by title, key or label`}
-                        type="search"
-                        size="sm"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        onBlur={() => setSearchOpen(false)}
-                      />
-                    </InputGroup>
-                    <ToggleGroup
-                      aria-label={gt({ context: "how the work page lays items out" })`Layout`}
-                      value={[layout]}
-                      onValueChange={(next) => {
-                        const value = WORK_LAYOUTS.find((entry) => entry === next[0]);
-                        if (value) setLayout(value);
-                      }}
-                    >
-                      <Toggle value="list" aria-label={gt`List`} title={gt`List`}>
-                        <ListIcon />
-                      </Toggle>
-                      <Toggle value="board" aria-label={gt`Board`} title={gt`Board`}>
-                        <KanbanIcon />
-                      </Toggle>
-                    </ToggleGroup>
-                    {sources.length > 1 ? (
-                      <WorkSourceMenu
-                        sources={sources}
-                        source={search.source}
-                        onSource={(source) => setSearch({ source })}
-                      />
-                    ) : null}
-                    <WorkSortMenu
-                      sort={sort}
-                      onSort={(next) =>
-                        setSearch({ sortBy: next === "updated" ? undefined : next })
-                      }
-                    />
-                    <WorkFilterMenu
-                      key={JSON.stringify([search.project, search.source])}
-                      filters={listFilters}
-                      offers={filterOffers}
-                      onChange={setListFilters}
-                      view={filterView}
-                      onViewChange={setFilterView}
-                    />
-                    {/* Always laid out, so applying or clearing a filter moves no control. */}
-                    <div
-                      className={cn(!toolbarClears && "invisible")}
-                      aria-hidden={toolbarClears ? undefined : true}
-                    >
+            controls={
+              <>
+                {readable && selectedProject !== undefined ? (
+                  <div className="@container/work-toolbar">
+                    <div className="flex min-w-0 items-center gap-2" data-work-controls>
+                      {/* Below the width the row needs, the search folds to an icon until it is used. */}
                       <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={!toolbarClears}
-                        onClick={clearFilters}
+                        size="icon-sm"
+                        variant="outline"
+                        aria-label={gt`Open search`}
+                        className={cn(
+                          "hidden",
+                          !searchShown && "@max-[38rem]/work-toolbar:inline-flex",
+                        )}
+                        onClick={() => {
+                          flushSync(() => setSearchOpen(true));
+                          searchRef.current?.focus();
+                        }}
                       >
-                        <T>Clear filters</T>
+                        <SearchIcon aria-hidden />
                       </Button>
+                      <InputGroup
+                        className={cn(
+                          "min-w-0 flex-1",
+                          !searchShown && "@max-[38rem]/work-toolbar:hidden",
+                        )}
+                      >
+                        <InputGroupAddon>
+                          <SearchIcon aria-hidden />
+                        </InputGroupAddon>
+                        <InputGroupInput
+                          ref={searchRef}
+                          aria-label={gt`Search work`}
+                          placeholder={gt`Search by title, key or label`}
+                          type="search"
+                          size="sm"
+                          value={query}
+                          onChange={(event) => setQuery(event.target.value)}
+                          onBlur={() => setSearchOpen(false)}
+                        />
+                      </InputGroup>
+                      <ToggleGroup
+                        aria-label={gt({ context: "how the work page lays items out" })`Layout`}
+                        value={[layout]}
+                        onValueChange={(next) => {
+                          const value = WORK_LAYOUTS.find((entry) => entry === next[0]);
+                          if (value) setLayout(value);
+                        }}
+                      >
+                        <Toggle value="list" aria-label={gt`List`} title={gt`List`}>
+                          <ListIcon />
+                        </Toggle>
+                        <Toggle value="board" aria-label={gt`Board`} title={gt`Board`}>
+                          <KanbanIcon />
+                        </Toggle>
+                      </ToggleGroup>
+                      {sources.length > 1 ? (
+                        <WorkSourceMenu
+                          sources={sources}
+                          source={search.source}
+                          onSource={(source) => setSearch({ source })}
+                        />
+                      ) : null}
+                      <WorkSortMenu
+                        sort={sort}
+                        onSort={(next) =>
+                          setSearch({ sortBy: next === "updated" ? undefined : next })
+                        }
+                      />
+                      <WorkFilterMenu
+                        key={JSON.stringify([search.project, search.source])}
+                        filters={listFilters}
+                        offers={filterOffers}
+                        onChange={setListFilters}
+                        view={filterView}
+                        onViewChange={setFilterView}
+                      />
+                      {/* Always laid out, so applying or clearing a filter moves no control. */}
+                      <div
+                        className={cn(!toolbarClears && "invisible")}
+                        aria-hidden={toolbarClears ? undefined : true}
+                      >
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={!toolbarClears}
+                          onClick={clearFilters}
+                        >
+                          <T>Clear filters</T>
+                        </Button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : null}
-              {readable && selectedProject !== undefined ? (
-                <WorkFilterChips
-                  filters={listFilters}
-                  statusMarks={statusMarks}
-                  onChange={setListFilters}
-                  onOpen={(field) => setFilterView({ field })}
-                />
-              ) : null}
-              {readable && environmentId !== null && fixVersions.length > 0 ? (
-                <WorkVersionLines
-                  environmentId={environmentId}
-                  sourceId={versionSources[0]!.sourceId}
-                  names={fixVersions}
-                  onRenamed={(from, to) =>
-                    setSearch({
-                      fixVersions: fixVersions.map((name) => (name === from ? to : name)),
-                    })
-                  }
-                />
-              ) : null}
-              <div ref={itemsRef} className="contents">
-                {body}
-              </div>
-            </WorkspacePageContainer>
-          </div>
+                ) : null}
+                {readable && selectedProject !== undefined ? (
+                  <WorkFilterChips
+                    filters={listFilters}
+                    statusMarks={statusMarks}
+                    onChange={setListFilters}
+                    onOpen={(field) => setFilterView({ field })}
+                  />
+                ) : null}
+              </>
+            }
+          >
+            {readable && environmentId !== null && fixVersions.length > 0 ? (
+              <WorkVersionLines
+                environmentId={environmentId}
+                sourceId={versionSources[0]!.sourceId}
+                names={fixVersions}
+                onRenamed={(from, to) =>
+                  setSearch({
+                    fixVersions: fixVersions.map((name) => (name === from ? to : name)),
+                  })
+                }
+              />
+            ) : null}
+            <div ref={itemsRef} className="contents">
+              {body}
+            </div>
+          </WorkPageFrame>
         </div>
         {selectedRef !== undefined && selectedProject !== undefined ? (
           <div className="contents" onKeyDown={onPanelKeyDown}>
