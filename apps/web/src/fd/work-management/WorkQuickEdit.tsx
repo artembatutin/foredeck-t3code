@@ -504,20 +504,21 @@ export function WorkTitleEditor({
 }
 
 /**
- * How long a renamable title's first click waits for a second: the default double-click time on
- * Windows and macOS, since a page cannot read the system's own.
+ * How long a held title click waits for a second: the default double-click time on Windows and
+ * macOS, since a page cannot read the system's own.
  */
 export const WORK_DOUBLE_CLICK_MS = 500;
 
 /**
- * A title's first click, held until a second could no longer follow it. One pointer holds one at a
- * time; `timer` is null once the second press has come and only its click is awaited.
+ * The renamable title a pointer last clicked, so a second click renames only the title it follows.
+ * `timer` is that click's held open; it is null where the item opened at once, or once a held
+ * click's second press has come and only its click is awaited.
  */
-let heldOpen: { readonly owner: string; readonly timer: number | null } | null = null;
+let lastClick: { readonly owner: string; readonly timer: number | null } | null = null;
 
-const letGoOfHeldOpen = () => {
-  if (heldOpen?.timer != null) window.clearTimeout(heldOpen.timer);
-  heldOpen = null;
+const forgetLastClick = () => {
+  if (lastClick?.timer != null) window.clearTimeout(lastClick.timer);
+  lastClick = null;
 };
 
 /** Whether a key on an item's focused row or card starts renaming it. */
@@ -544,6 +545,7 @@ export function useWorkItemQuickEdit({
   update,
   focusTarget,
   status,
+  holdOpen,
 }: {
   environmentId: EnvironmentId;
   source: WorkSource;
@@ -556,6 +558,8 @@ export function useWorkItemQuickEdit({
   focusTarget: () => HTMLElement | null;
   /** The right-click menu's Status, read only while it is open. */
   status: (() => WorkItemMenuStatus) | null;
+  /** Read at a title's click: whether opening the item would hide or move the title. */
+  holdOpen: () => boolean;
 }) {
   const gt = useGT();
   const [renaming, setRenaming] = useState(false);
@@ -596,7 +600,7 @@ export function useWorkItemQuickEdit({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drops this title's held open on unmount
   useEffect(
     () => () => {
-      if (heldOpen?.owner === owner) letGoOfHeldOpen();
+      if (lastClick?.owner === owner) forgetLastClick();
     },
     [owner],
   );
@@ -617,32 +621,36 @@ export function useWorkItemQuickEdit({
     startRename,
     titleEditor,
     /**
-     * The title's click: it opens the item, but where the title can be renamed a pointer click
-     * waits out a double-click first, so a double-click renames without opening the item. Opening
-     * it would hide the list in a narrow Work area, taking the rename field with it. The browser
-     * counts quick clicks across titles too, so a second click renames only the title it follows.
+     * The title's click: it opens the item, and where the title can be renamed a second click on
+     * it renames. Where opening would hide or move the title, a pointer click waits out a
+     * double-click first, so the rename field is not taken away with it. The browser counts quick
+     * clicks across titles too, so a second click renames only the title it follows.
      */
     select:
       (open: () => void) =>
       (event?: MouseEvent<HTMLElement>): void => {
         const clicks = event?.detail ?? 0;
-        const second = heldOpen?.owner === owner;
-        letGoOfHeldOpen();
+        const second = lastClick?.owner === owner;
+        forgetLastClick();
         if (startRename === null || clicks === 0) return open();
         if (clicks > 1 && second) return startRename();
-        heldOpen = {
+        if (!holdOpen()) {
+          lastClick = { owner, timer: null };
+          return open();
+        }
+        lastClick = {
           owner,
           timer: window.setTimeout(() => {
-            heldOpen = null;
+            lastClick = null;
             open();
           }, WORK_DOUBLE_CLICK_MS),
         };
       },
     /** The title's press: a double-click's second press keeps the held open from firing before its click. */
     press: (event: MouseEvent<HTMLElement>): void => {
-      if (event.detail < 2 || heldOpen?.owner !== owner || heldOpen.timer === null) return;
-      window.clearTimeout(heldOpen.timer);
-      heldOpen = { owner, timer: null };
+      if (event.detail < 2 || lastClick?.owner !== owner || lastClick.timer === null) return;
+      window.clearTimeout(lastClick.timer);
+      lastClick = { owner, timer: null };
     },
     /** F2, and Enter where `enter`, rename the item from its focused opener; Shift+F10 opens the menu. */
     onKeyDown: (event: KeyboardEvent<HTMLElement>, enter: boolean) => {

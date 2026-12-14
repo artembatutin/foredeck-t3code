@@ -116,14 +116,15 @@ const appStyles = () => {
 
 const toastAnchor = { current: null };
 
-/** The list's rows, written through the list's own edits. */
-function Rows({
-  entries,
-  onSelect,
-}: {
+type SurfaceProps = {
   entries: ReadonlyArray<WorkBoardEntry>;
   onSelect: (item: WorkItemSummary) => void;
-}) {
+  /** Opening an item would hide or move its title: a narrow Work area, a board not yet compacted. */
+  holds?: boolean;
+};
+
+/** The list's rows, written through the list's own edits. */
+function Rows({ entries, onSelect, holds = false }: SurfaceProps) {
   const quick = useWorkQuickEdits({ onStale: () => undefined, toastAnchor });
   return (
     <div role="list">
@@ -148,6 +149,7 @@ function Rows({
           onMarkDone={async () => undefined}
           selected={false}
           onSelect={onSelect}
+          openHidesList={() => holds}
           canWrite
           canMove
           onEdit={quick.update}
@@ -160,13 +162,7 @@ function Rows({
 }
 
 /** The board's cards, written through the same edits. */
-function Board({
-  entries,
-  onSelect,
-}: {
-  entries: ReadonlyArray<WorkBoardEntry>;
-  onSelect: (item: WorkItemSummary) => void;
-}) {
+function Board({ entries, onSelect, holds = false }: SurfaceProps) {
   const quick = useWorkQuickEdits({ onStale: () => undefined, toastAnchor });
   return (
     <div className="flex h-[600px] w-[1000px] flex-col">
@@ -175,6 +171,7 @@ function Board({
         columns={columns}
         entries={entries.map((entry) => ({ ...entry, item: quick.shown(entry.item) }))}
         canMove
+        compact={!holds}
         openColumns={new Set()}
         onToggleColumn={() => undefined}
         counts={{ openMore: false, closedLoaded: true, closedMore: false }}
@@ -218,18 +215,18 @@ const pointer = (type: string, x: number, y: number) =>
   });
 
 describe.each(surfaces)("$name", ({ Surface }) => {
-  const mountAll = async (entries: ReadonlyArray<WorkBoardEntry>) => {
+  const mountAll = async (entries: ReadonlyArray<WorkBoardEntry>, holds = false) => {
     world.updateItem.mockReset().mockReturnValue(new Promise(() => undefined));
     world.setStatus.mockReset();
     world.toasts.length = 0;
     const onSelect = vi.fn();
-    const screen = await render(<Surface entries={entries} onSelect={onSelect} />, {
+    const screen = await render(<Surface entries={entries} onSelect={onSelect} holds={holds} />, {
       router: false,
     });
     const card = () => screen.container.querySelector<HTMLElement>("[data-work-item]")!;
     return Object.assign(screen, { onSelect, card });
   };
-  const mount = (entry: WorkBoardEntry) => mountAll([entry]);
+  const mount = (entry: WorkBoardEntry, holds = false) => mountAll([entry], holds);
   /** The button a title opens its item from. */
   const titleButton = (title: string) => page.getByText(title).element().closest("button")!;
   /** One press and click of a pointer as the browser counts it, `clicks` being its `detail`. */
@@ -295,73 +292,114 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     await expect.element(field).not.toBeInTheDocument();
   });
 
-  it("renames on a double-click of the title without opening the item", async () => {
-    using _styles = appStyles();
-    await using screen = await mount({ source: writable, item: itemOf() });
-    {
-      using _timers = fakeTimers();
+  const other = itemOf({
+    ref: { sourceId: tasks, itemId: WorkItemId.make("fd-2") },
+    key: "fd-2",
+    title: "Title of fd-2",
+  } as Partial<WorkItemSummary>);
+
+  describe("where opening the item would hide or move its title", () => {
+    it("renames on a double-click of the title without opening the item", async () => {
+      using _styles = appStyles();
+      await using screen = await mount({ source: writable, item: itemOf() }, true);
+      {
+        using _timers = fakeTimers();
+        await userEvent.dblClick(page.getByText("Title of fd-1"));
+        vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
+        expect(screen.onSelect).not.toHaveBeenCalled();
+      }
+      await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
+    });
+
+    it("renames on a slow double-click, whose second press comes as late as the system allows", async () => {
+      using _styles = appStyles();
+      await using screen = await mount({ source: writable, item: itemOf() }, true);
+      const title = titleButton("Title of fd-1");
+      {
+        using _timers = fakeTimers();
+        press(title, 1);
+        release(title, 1);
+        // The system's default double-click time is about half a second; this press is inside it,
+        // and the button is held down past it before its click.
+        vi.advanceTimersByTime(450);
+        press(title, 2);
+        vi.advanceTimersByTime(100);
+        release(title, 2);
+        vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
+        expect(screen.onSelect).not.toHaveBeenCalled();
+      }
+      await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
+    });
+
+    it("opens another item clicked quickly after one, which the browser counts as a second click", async () => {
+      using _styles = appStyles();
+      await using screen = await mountAll(
+        [
+          { source: writable, item: itemOf() },
+          { source: writable, item: other },
+        ],
+        true,
+      );
+      {
+        using _timers = fakeTimers();
+        press(titleButton("Title of fd-1"), 1);
+        release(titleButton("Title of fd-1"), 1);
+        vi.advanceTimersByTime(100);
+        press(titleButton("Title of fd-2"), 2);
+        release(titleButton("Title of fd-2"), 2);
+        vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
+        expect(screen.onSelect.mock.calls.map(([item]) => item.key)).toEqual(["fd-2"]);
+      }
+      expect(screen.container.querySelector("input[aria-label^='Title of']")).toBeNull();
+    });
+
+    it("opens the item on a single click of the title once no second click follows", async () => {
+      using _styles = appStyles();
+      await using screen = await mount({ source: writable, item: itemOf() }, true);
+      {
+        using _timers = fakeTimers();
+        await userEvent.click(page.getByText("Title of fd-1"));
+        expect(screen.onSelect).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
+        expect(screen.onSelect).toHaveBeenCalledTimes(1);
+      }
+      expect(page.getByRole("textbox", { name: "Title of fd-1" }).query()).toBeNull();
+    });
+  });
+
+  describe("where its title stays in place once the item opens", () => {
+    it("opens the item on a single click without waiting", async () => {
+      using _styles = appStyles();
+      await using screen = await mount({ source: writable, item: itemOf() });
+      {
+        using _timers = fakeTimers();
+        await userEvent.click(page.getByText("Title of fd-1"));
+        expect(screen.onSelect).toHaveBeenCalledTimes(1);
+      }
+      expect(page.getByRole("textbox", { name: "Title of fd-1" }).query()).toBeNull();
+    });
+
+    it("renames on a second click of the same title, leaving the item open", async () => {
+      using _styles = appStyles();
+      await using screen = await mount({ source: writable, item: itemOf() });
       await userEvent.dblClick(page.getByText("Title of fd-1"));
-      vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
-      expect(screen.onSelect).not.toHaveBeenCalled();
-    }
-    await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
-  });
+      await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
+      expect(screen.onSelect).toHaveBeenCalledTimes(1);
+    });
 
-  it("renames on a slow double-click, whose second press comes as late as the system allows", async () => {
-    using _styles = appStyles();
-    await using screen = await mount({ source: writable, item: itemOf() });
-    const title = titleButton("Title of fd-1");
-    {
-      using _timers = fakeTimers();
-      press(title, 1);
-      release(title, 1);
-      // The system's default double-click time is about half a second; this press is inside it,
-      // and the button is held down past it before its click.
-      vi.advanceTimersByTime(450);
-      press(title, 2);
-      vi.advanceTimersByTime(100);
-      release(title, 2);
-      vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
-      expect(screen.onSelect).not.toHaveBeenCalled();
-    }
-    await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
-  });
-
-  it("opens another item clicked quickly after one, which the browser counts as a second click", async () => {
-    using _styles = appStyles();
-    const other = itemOf({
-      ref: { sourceId: tasks, itemId: WorkItemId.make("fd-2") },
-      key: "fd-2",
-      title: "Title of fd-2",
-    } as Partial<WorkItemSummary>);
-    await using screen = await mountAll([
-      { source: writable, item: itemOf() },
-      { source: writable, item: other },
-    ]);
-    {
-      using _timers = fakeTimers();
+    it("opens each of two items clicked quickly one after the other", async () => {
+      using _styles = appStyles();
+      await using screen = await mountAll([
+        { source: writable, item: itemOf() },
+        { source: writable, item: other },
+      ]);
       press(titleButton("Title of fd-1"), 1);
       release(titleButton("Title of fd-1"), 1);
-      vi.advanceTimersByTime(100);
       press(titleButton("Title of fd-2"), 2);
       release(titleButton("Title of fd-2"), 2);
-      vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
-      expect(screen.onSelect.mock.calls.map(([item]) => item.key)).toEqual(["fd-2"]);
-    }
-    expect(screen.container.querySelector("input[aria-label^='Title of']")).toBeNull();
-  });
-
-  it("opens the item on a single click of the title once no second click follows", async () => {
-    using _styles = appStyles();
-    await using screen = await mount({ source: writable, item: itemOf() });
-    {
-      using _timers = fakeTimers();
-      await userEvent.click(page.getByText("Title of fd-1"));
-      expect(screen.onSelect).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(WORK_DOUBLE_CLICK_MS);
-      expect(screen.onSelect).toHaveBeenCalledTimes(1);
-    }
-    expect(page.getByRole("textbox", { name: "Title of fd-1" }).query()).toBeNull();
+      expect(screen.onSelect.mock.calls.map(([item]) => item.key)).toEqual(["fd-1", "fd-2"]);
+      expect(screen.container.querySelector("input[aria-label^='Title of']")).toBeNull();
+    });
   });
 
   it("starts renaming on F2 from the focused item and keeps the title on Escape", async () => {

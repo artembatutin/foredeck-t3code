@@ -1093,6 +1093,11 @@ function WorkProjectView({
     toastAnchor: panelToastAnchor,
   });
   const isSelected = refMatches;
+  const workArea = useRef<HTMLDivElement>(null);
+  // Mirrors the list's `@max-[52rem]/work:hidden` below, which hides it once an item opens.
+  const openHidesList = () =>
+    (workArea.current?.clientWidth ?? 0) <
+    52 * parseFloat(getComputedStyle(document.documentElement).fontSize);
   const ownedLabels = rowSignal?.ownedLabels ?? NO_LABELS;
   const renderRow = (
     { source, item, signal, markDone }: (typeof rowEntries)[number],
@@ -1120,6 +1125,7 @@ function WorkProjectView({
         onMarkDone={markItemDone}
         selected={isSelected(item)}
         onSelect={selectItem}
+        openHidesList={openHidesList}
         canWrite={canWrite}
         canMove={canSetStatus}
         onEdit={quickEdits.update}
@@ -1294,6 +1300,7 @@ function WorkProjectView({
         entries={rowEntries}
         canMove={canSetStatus}
         compact={selectedRef !== undefined}
+        openHidesBoard={openHidesList}
         openColumns={openColumns}
         onToggleColumn={(column) => {
           const next = new Set(openColumns);
@@ -1489,7 +1496,7 @@ function WorkProjectView({
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
-      <div className="@container/work flex min-h-0 flex-1">
+      <div ref={workArea} className="@container/work flex min-h-0 flex-1">
         {/* In a narrow Work area an open item replaces the list; closing it brings the list back. */}
         <div
           className={cn(
@@ -1912,6 +1919,7 @@ export const WorkItemRow = memo(function WorkItemRow({
   onMarkDone,
   selected,
   onSelect,
+  openHidesList,
   canWrite,
   canMove,
   onEdit,
@@ -1944,6 +1952,8 @@ export const WorkItemRow = memo(function WorkItemRow({
   onMarkDone: (environmentId: EnvironmentId, item: WorkItemSummary) => Promise<void>;
   selected: boolean;
   onSelect: (item: WorkItemSummary) => void;
+  /** Read at a title's click: whether an open item replaces the list, as in a narrow Work area. */
+  openHidesList?: (() => boolean) | undefined;
   /** Whether this connection may write Work; the row changes only what its source can write. */
   canWrite: boolean;
   /** Whether this connection may set statuses, which the right-click menu then offers. */
@@ -1967,6 +1977,7 @@ export const WorkItemRow = memo(function WorkItemRow({
     update: onEdit,
     focusTarget: () => rowButton(listItem.current),
     status: canMove ? () => statusMenuOf(source, item) : null,
+    holdOpen: () => openHidesList?.() === true,
   });
   const actionFor = (hint: WorkRowActionHint | null, merge: ReactNode) => {
     switch (workRowAction({ item, signal, markDone, hint })) {

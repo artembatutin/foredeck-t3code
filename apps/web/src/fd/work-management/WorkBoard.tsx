@@ -248,6 +248,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   entries,
   canMove,
   compact = false,
+  openHidesBoard,
   openColumns,
   onToggleColumn,
   matchKey,
@@ -276,6 +277,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
    * follows the card the arrow keys reach.
    */
   compact?: boolean;
+  /** Read at a title's click: whether an open item replaces the board, as in a narrow Work area. */
+  openHidesBoard?: (() => boolean) | undefined;
   /** Keys of the done and cancelled columns the owner unfolded. */
   openColumns: ReadonlySet<string>;
   onToggleColumn: (column: WorkBoardColumn) => void;
@@ -1067,6 +1070,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                         canEdit={canEdit}
                         onEdit={onEdit}
                         suggestionsOf={suggestionsOf}
+                        // Opening an item compacts the columns, moving the card it was opened from.
+                        holdOpen={() => !compact || openHidesBoard?.() === true}
                         dragging={dragging === keyOf(entry)}
                         selected={isSelected(entry.item)}
                         meta={metaOf?.(entry) ?? NO_META}
@@ -1396,6 +1401,7 @@ function WorkBoardCard({
   canEdit,
   onEdit,
   suggestionsOf,
+  holdOpen,
 }: {
   environmentId: EnvironmentId;
   id: string;
@@ -1418,6 +1424,7 @@ function WorkBoardCard({
   canEdit: boolean;
   onEdit: WorkQuickUpdate | undefined;
   suggestionsOf: ((sourceId: WorkSourceId) => ReadonlyArray<WorkPerson>) | undefined;
+  holdOpen: () => boolean;
 }) {
   const gt = useGT();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
@@ -1443,6 +1450,7 @@ function WorkBoardCard({
     update: onEdit ?? NO_EDIT,
     focusTarget: () => opener.current,
     status: movable ? () => ({ move, loading: waiting, onOpen: onMenuOpen, onMove }) : null,
+    holdOpen,
   });
   return (
     <div
