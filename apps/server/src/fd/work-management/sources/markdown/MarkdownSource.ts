@@ -848,6 +848,7 @@ export const make: Effect.Effect<
           .map((item) => summarize(item, view, source, runtime.sourceId)),
         nextCursor: end < matches.length ? String(end) : null,
         stale: view.stale,
+        total: matches.length,
       };
     },
   );
@@ -861,6 +862,7 @@ export const make: Effect.Effect<
       const { file } = item;
       const others = [...view.byId.values()].filter((other) => other !== item);
       const parent = file.fields.parent === null ? undefined : view.byId.get(file.fields.parent);
+      const blocking = others.filter((other) => other.file.fields.blockedBy.includes(item.id));
       return {
         ...summarize(item, view, source, runtime.sourceId),
         ...(parent === undefined
@@ -889,9 +891,14 @@ export const make: Effect.Effect<
             title: child.file.title,
             status: child.file.status,
           })),
-        blocking: others
-          .filter((other) => other.file.fields.blockedBy.includes(item.id))
-          .map((other) => other.id),
+        blocking: blocking.map((other) => other.id),
+        related: [
+          ...file.fields.blockedBy.flatMap((id) => {
+            const blocker = view.byId.get(normalizeId(id));
+            return blocker === undefined ? [] : [blocker];
+          }),
+          ...blocking,
+        ].map((other) => ({ itemId: other.id, key: other.key, status: other.file.status })),
         transitions: source.extra.size === 0 ? [] : transitionsFrom(source, file.statusId),
         locator: `${source.directory}/${file.filename}`,
       };

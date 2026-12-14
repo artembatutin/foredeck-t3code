@@ -1,4 +1,5 @@
 import type { ThreadId } from "@t3tools/contracts";
+import { mFallback, msg, part, plural, type M } from "gt-i18n";
 
 /** How a delivery ended, and when: delivered once its work merged, or cancelled. */
 export interface WorkDeliveryEnd {
@@ -11,6 +12,8 @@ export interface WorkThreadDelivery {
   readonly deliveryId: string;
   /** What the thread does in the delivery, shown before its title. */
   readonly role: string;
+  /** What the thread's row calls it, such as a review and its round; the role when absent. */
+  readonly name?: string | undefined;
   /** Whether the delivery is the item's latest. */
   readonly latest: boolean;
   /** Absent or null while the delivery has not ended. */
@@ -23,6 +26,8 @@ export interface WorkLinkedThreadRow<Link> {
   readonly link: Link;
   /** Null for a thread of no delivery. */
   readonly role: string | null;
+  /** What the row calls the thread; null for a thread of no delivery. */
+  readonly name: string | null;
 }
 
 /** The latest delivery's threads once every one of them settled, folded under one line. */
@@ -49,21 +54,28 @@ export const workLinkedThreadGroups = <
   readonly earlier: ReadonlyArray<WorkLinkedThreadRow<Link>>;
 } => {
   if (deliveryOf === null)
-    return { settled: null, shown: links.map((link) => ({ link, role: null })), earlier: [] };
-  const latest: Array<{ readonly link: Link; readonly role: string }> = [];
+    return {
+      settled: null,
+      shown: links.map((link) => ({ link, role: null, name: null })),
+      earlier: [],
+    };
+  const latest: Array<{ readonly link: Link; readonly role: string; readonly name: string }> = [];
   const loose: Array<WorkLinkedThreadRow<Link>> = [];
   const earlier = new Map<string, Array<WorkLinkedThreadRow<Link>>>();
   let ended: WorkDeliveryEnd | null = null;
   for (const link of links) {
     const delivery = deliveryOf(link.threadId);
     if (delivery === null) {
-      loose.push({ link, role: null });
-    } else if (delivery.latest) {
-      latest.push({ link, role: delivery.role });
+      loose.push({ link, role: null, name: null });
+      continue;
+    }
+    const row = { link, role: delivery.role, name: delivery.name ?? delivery.role };
+    if (delivery.latest) {
+      latest.push(row);
       ended = delivery.ended ?? null;
     } else {
       const rows = earlier.get(delivery.deliveryId) ?? [];
-      rows.push({ link, role: delivery.role });
+      rows.push(row);
       earlier.set(delivery.deliveryId, rows);
     }
   }
@@ -76,4 +88,26 @@ export const workLinkedThreadGroups = <
     shown: settled === null ? [...latest, ...loose] : loose,
     earlier: [...earlier.values()].flat(),
   };
+};
+
+/**
+ * The line a delivery's settled threads fold under. Once the delivery ended, Factory's section
+ * says how and when, so the line names only the threads.
+ */
+export const workSettledThreadsLine = (
+  settled: WorkSettledThreads<unknown>,
+  resolve: M = mFallback,
+): string => {
+  const roles = settled.roles.join(", ");
+  if (settled.ended === null) {
+    return resolve(
+      msg({ context: "the settled threads of an item's latest delivery" })`Settled · ${{ roles }}`,
+    );
+  }
+  const count = settled.rows.length;
+  return resolve(
+    msg({
+      context: "the threads of an item's ended delivery, then their roles",
+    })`${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })} · ${{ roles }}`,
+  );
 };

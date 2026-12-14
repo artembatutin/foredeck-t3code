@@ -80,6 +80,8 @@ export interface WorkSourcePages {
   readonly stale: boolean;
   /** When the newest loaded page last succeeded, for "Refreshed at". */
   readonly updatedAt: number;
+  /** Every item the read matches, as its first page counted them; null where the source does not. */
+  readonly total: number | null;
 }
 
 /**
@@ -98,6 +100,7 @@ export function collectWorkPages<E>(
   let failed = false;
   let stale = false;
   let updatedAt = 0;
+  let total: number | null = null;
   for (let page = 0; page < Math.max(1, pageCount); page += 1) {
     const result = readPage(cursor);
     if (result._tag === "Initial" || result.waiting) waiting = true;
@@ -115,11 +118,12 @@ export function collectWorkPages<E>(
       items.push(item);
     }
     stale = stale || value.stale;
+    if (page === 0) total = value.total ?? null;
     nextCursor = value.nextCursor;
     if (nextCursor === null) break;
     cursor = nextCursor;
   }
-  return { items, nextCursor, waiting, failed, stale, updatedAt };
+  return { items, nextCursor, waiting, failed, stale, updatedAt, total };
 }
 
 /** A read is out for some source, over rows already drawn or not: the refresh control turns. */
@@ -156,6 +160,7 @@ export const workLocalSearch = <List extends { readonly pages: WorkSourcePages }
       items: list.pages.items.filter((item) => workItemMatchesSearch(item, term)),
       nextCursor: null,
       waiting: true,
+      total: null,
     },
   }));
 

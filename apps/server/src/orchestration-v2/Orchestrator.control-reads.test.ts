@@ -3559,6 +3559,7 @@ it.effect.each([
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const eventSink = yield* EventSink.EventSinkV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
     const name = reason.replace(" ", "-");
     const seeded = yield* seedQuestion({
       name,
@@ -3596,10 +3597,20 @@ it.effect.each([
       });
     }
     if (reason === "archived parent") {
-      yield* orchestrator.dispatch({
-        type: "thread.archive",
-        commandId: CommandId.make("archive-redeliver-parent"),
-        threadId: seeded.parentThreadId,
+      // Archive now refuses a parent with a running task, but one archived before that rule
+      // still holds its task, and its question stays moot.
+      const parent = (yield* projections.getThreadProjection(seeded.parentThreadId)).thread;
+      yield* eventSink.write({
+        events: [
+          {
+            id: EventId.make("event:redeliver-archived-parent:archived"),
+            type: "thread.archived",
+            threadId: seeded.parentThreadId,
+            providerInstanceId: parent.providerInstanceId,
+            occurredAt: now,
+            payload: { ...parent, archivedAt: now, updatedAt: now },
+          },
+        ],
       });
     }
     if (reason === "deleted parent") {

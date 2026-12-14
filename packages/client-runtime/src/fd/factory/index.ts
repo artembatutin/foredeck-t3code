@@ -2,9 +2,10 @@ export { createFactoryEnvironmentAtoms, type EnvironmentTarget } from "./atoms.t
 export { factoryCreateFinish, type FactoryCreateFinish } from "./createFinish.ts";
 export {
   FACTORY_FINISHED_SHOWN,
-  FACTORY_FINISHED_WINDOW_MS,
   FACTORY_FLEET_INPUT,
+  factoryCancelledDeliveryNote,
   factoryFinished,
+  factoryFinishedSince,
   factoryFleet,
   factoryFleetGroups,
   factoryNeedsYouCount,
@@ -273,6 +274,7 @@ export {
 export { factoryCommandFromLine, factoryCommandLine } from "./commandLine.ts";
 export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
 export { factoryNeedsOwner, factoryQueuedPlaces, factoryWaitingOn } from "./upNext.ts";
+export { createFactoryIdleAtoms, type FactoryIdleCounts, factoryIdleReason } from "./idle.ts";
 export {
   createFactoryUpNextAtoms,
   type FactoryUpNextList,
@@ -283,7 +285,9 @@ export {
   createFactoryThreadGroupsAtom,
   factoryGroupedThreadLabel,
   factoryListUnderParent,
+  factoryScheduledRunCount,
   factoryThreadGroupCount,
+  factoryThreadGroupShownCount,
   factoryThreadGroupDisclosure,
   factoryThreadGroups,
   factoryTopLevelThreads,
@@ -294,5 +298,10 @@ export {
   type FactoryThreadGroup,
   type FactoryThreadGroups,
 } from "./threadGroups.ts";
+export {
+  scheduledRunGroups,
+  scheduledRunOf,
+  type ScheduledRunThread,
+} from "./scheduledRunGroups.ts";
 export { factoryScheduledStartNotice, factoryStartingScheduledTasks } from "./scheduledStart.ts";
 export { factoryWithStageUsage, type FactoryUsageView } from "./usage.ts";

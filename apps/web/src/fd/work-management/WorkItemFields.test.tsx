@@ -241,6 +241,66 @@ it("lists a Jira source's own priorities in its scheme's order and writes the on
   await act(async () => view.unmount());
 });
 
+/** The nearest element of `type` holding `node`. */
+const closest = (node: ReactTestInstance, type: string) => {
+  let at = node.parent;
+  while (at !== null && at.type !== type) at = at.parent;
+  return at!;
+};
+/** The classes on what wraps a relationship row's Edit button. */
+const editRevealClasses = (view: ReactTestRenderer) =>
+  String(closest(buttonNamed(view, "Edit"), "span").props.className ?? "").split(" ");
+const HOVER_REVEAL = [
+  "pointer-fine:opacity-0",
+  "pointer-fine:group-hover/relation:opacity-100",
+  "pointer-fine:group-focus-within/relation:opacity-100",
+];
+
+it("shows Edit on hover or focus of a relationship row that has a value", async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkRelationshipEditor
+        item={item("r1", ["fd-aaaaaa"])}
+        field="blockedBy"
+        update={vi.fn()}
+      />,
+    );
+  });
+  // The row is the group the reveal answers to.
+  const row = closest(buttonNamed(view, "Edit"), "div");
+  expect(String(row.props.className).split(" ")).toContain("group/relation");
+  expect(editRevealClasses(view)).toEqual(expect.arrayContaining(HOVER_REVEAL));
+  // A row showing its value through `display`, such as the parent's key and title, does the same.
+  await act(async () =>
+    view.update(
+      <WorkRelationshipEditor
+        item={item("r1", [])}
+        field="parent"
+        update={vi.fn()}
+        display={<span>fd-pppppp Plan</span>}
+      />,
+    ),
+  );
+  expect(editRevealClasses(view)).toEqual(expect.arrayContaining(HOVER_REVEAL));
+  await act(async () => view.unmount());
+});
+
+it("keeps Edit shown on an empty relationship row, the one Add parent or blocker opens", async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkRelationshipEditor item={item("r1", [])} field="blockedBy" update={vi.fn()} />,
+    );
+  });
+  expect(editRevealClasses(view)).not.toContain("pointer-fine:opacity-0");
+  await act(async () =>
+    view.update(<WorkRelationshipEditor item={item("r1", [])} field="parent" update={vi.fn()} />),
+  );
+  expect(editRevealClasses(view)).not.toContain("pointer-fine:opacity-0");
+  await act(async () => view.unmount());
+});
+
 it("ends a blocked-by edit on Escape without closing the panel, focusing its Edit button", async () => {
   const update = vi.fn();
   const focused: Array<unknown> = [];

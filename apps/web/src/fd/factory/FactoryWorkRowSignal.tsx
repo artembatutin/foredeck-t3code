@@ -1,5 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
+  factoryCancelledDeliveryNote,
+  factoryFinishedSince,
   type FactoryFleetRow,
   factoryQueuedPlaces,
   factoryWorkListGroupHint,
@@ -19,6 +21,8 @@ import { useGT, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 
 import { Button } from "../../components/ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { factoryErrorText } from "./deliver";
@@ -27,7 +31,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FACTORY_STATUS_TONE, FactoryStatusBadge } from "./FactoryStatusBadge";
 import { FactoryWorkRowMenuItems } from "./FactoryUpNextRowMenu";
-import { useFactoryFleet } from "./hooks";
+import { useFactoryFinished, useFactoryFleet } from "./hooks";
 import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
 import type { WorkRowState } from "../work-management";
@@ -91,11 +95,48 @@ function useFactoryWorkRowStatus({ environmentId, projectId, item, group }: Fact
  */
 export function FactoryWorkRowSignal({
   fallback = null,
+  deliveryCancelled = false,
   ...target
-}: FactoryWorkRowTarget & { readonly fallback?: ReactNode }) {
+}: FactoryWorkRowTarget & {
+  readonly fallback?: ReactNode;
+  readonly deliveryCancelled?: boolean | undefined;
+}) {
   const { presentation } = useFactoryWorkRowStatus(target);
   if (presentation === "header") return null;
-  return presentation === null ? fallback : <FactoryStatusBadge presentation={presentation} />;
+  if (presentation !== null) return <FactoryStatusBadge presentation={presentation} />;
+  return deliveryCancelled && fallback !== null ? (
+    <FactoryCancelledDeliveryNote environmentId={target.environmentId} item={target.item}>
+      {fallback}
+    </FactoryCancelledDeliveryNote>
+  ) : (
+    fallback
+  );
+}
+
+/**
+ * A cancelled delivery's badge with where and when it stopped on hover, as the Factory view's
+ * finished row says it. Mounted only for such a badge, so other rows read no finished list.
+ */
+function FactoryCancelledDeliveryNote({
+  environmentId,
+  item,
+  children,
+}: Pick<FactoryWorkRowTarget, "environmentId" | "item"> & { readonly children: ReactNode }) {
+  const messages = useMessages();
+  const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
+  const note = factoryCancelledDeliveryNote(
+    useFactoryFinished(factoryFinishedSince(nowMs)),
+    { environmentId, ref: item.ref },
+    nowMs,
+    messages,
+  );
+  if (note === null) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex" />}>{children}</TooltipTrigger>
+      <TooltipPopup>{note}</TooltipPopup>
+    </Tooltip>
+  );
 }
 
 /**

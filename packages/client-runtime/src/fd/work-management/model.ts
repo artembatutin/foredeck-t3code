@@ -211,15 +211,15 @@ export const workItemSignalCancelled = (
 ): boolean => signal === "stopped" && item.held?.ended === "delivery";
 
 /**
- * A row's signal label: `WORK_ITEM_SIGNAL_LABELS`, except a delivery's held result: Cancelled once
- * cancelled, Merged once finished, since a delivery ends finished only after its pull request merged.
+ * A row's signal label: `WORK_ITEM_SIGNAL_LABELS`, except a delivery's held result: Delivery
+ * cancelled once cancelled, apart from the item status Cancelled, Merged once finished, since a delivery ends finished only after its pull request merged.
  */
 export const workItemSignalLabel = (
   signal: WorkItemSignal,
   item: Pick<WorkItemSummary, "held">,
 ): string | Msg =>
   workItemSignalCancelled(signal, item)
-    ? msg({ context: "delivery status" })`Cancelled`
+    ? msg({ context: "delivery status" })`Delivery cancelled`
     : signal === "finished" && item.held?.ended === "delivery" && item.held.outcome === "finished"
       ? msg({ context: "delivery status, its pull request merged" })`Merged`
       : WORK_ITEM_SIGNAL_LABELS[signal];
@@ -522,13 +522,27 @@ export const workRowAction = (input: {
 };
 
 /**
- * Entries under their headers, each group keeping the order it was given; empty groups left out
- * except those in `keepEmpty` (Done before its first page is read, so it can be unfolded).
+ * Entries that can start now ahead of those `waits` says wait on an open item, each part keeping
+ * the order it was given, so the list's sort holds inside both.
+ */
+export const workReadyFirst = <Entry>(
+  entries: ReadonlyArray<Entry>,
+  waits: (entry: Entry) => boolean,
+): Array<Entry> => [
+  ...entries.filter((entry) => !waits(entry)),
+  ...entries.filter((entry) => waits(entry)),
+];
+
+/**
+ * Entries under their headers, each group keeping the order it was given, except that Not started
+ * puts those `waits` says wait on an open item last; empty groups left out except those in
+ * `keepEmpty` (Done before its first page is read, so it can be unfolded).
  */
 export const workListGroups = <Entry>(
   entries: ReadonlyArray<Entry>,
   groupOf: (entry: Entry) => WorkListGroup,
   keepEmpty: ReadonlyArray<WorkListGroup> = [],
+  waits: (entry: Entry) => boolean = () => false,
 ): Array<{ readonly group: WorkListGroup; readonly entries: ReadonlyArray<Entry> }> => {
   const byGroup = new Map<WorkListGroup, Array<Entry>>();
   for (const entry of entries) {
@@ -539,7 +553,11 @@ export const workListGroups = <Entry>(
   }
   return WORK_LIST_GROUPS.flatMap(({ value }) => {
     const list = byGroup.get(value);
-    if (list !== undefined) return [{ group: value, entries: list }];
+    if (list !== undefined) {
+      return [
+        { group: value, entries: value === "not-started" ? workReadyFirst(list, waits) : list },
+      ];
+    }
     return keepEmpty.includes(value) ? [{ group: value, entries: [] }] : [];
   });
 };

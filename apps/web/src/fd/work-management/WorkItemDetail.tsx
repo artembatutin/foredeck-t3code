@@ -36,10 +36,10 @@ import {
   workShownLabels,
   workStartEntry,
   type WorkItemHold,
-  type WorkDeliveryEnd,
   type WorkLinkedThreadRow,
   type WorkThreadDeliveryOf,
   workLinkedThreadGroups,
+  workSettledThreadsLine,
   workItemKeyLabel,
   type WorkBoardColumn,
   workBoardColumnOf,
@@ -64,6 +64,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  EllipsisIcon,
   LinkIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
@@ -79,7 +80,7 @@ import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { Menu, MenuPopup, MenuTrigger } from "../../components/ui/menu";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -94,6 +95,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { FdCard, FdExternalLinkIcon, FdFold, FdRelativeTime, FdToneBadge } from "../list-rows";
 import { FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { LinkThreadDialog } from "./LinkThreadDialog";
+import { WorkLinkedThreadCard } from "./WorkLinkedThreadCard";
 import { workBackToTodoMove } from "./backToTodoMove";
 import {
   SOURCE_KIND_LABELS,
@@ -653,21 +655,31 @@ function LoadedWorkItem({
     openThread(link.threadId);
   };
 
-  const relationshipsCollapsed =
+  // An empty relation gets no row until the add button asks for one.
+  const parentShown = item.parent !== null || (relationshipsOpen && can("parent"));
+  const blockedByShown = item.blockedBy.length > 0 || (relationshipsOpen && can("blockedBy"));
+  const canAddRelationship =
     !relationshipsOpen &&
-    !item.parent &&
-    item.blockedBy.length === 0 &&
-    (can("parent") || can("blockedBy"));
+    ((can("parent") && item.parent === null) || (can("blockedBy") && item.blockedBy.length === 0));
   const bodyEditable =
     can("body") && item.bodyFidelity === "exact" && !item.bodyTruncated && bodyDraft === null;
   // With nothing to list, Relationships is only its add button, on the Description's heading row.
   const relationshipsEmpty =
-    relationshipsCollapsed && item.children.length === 0 && item.blocking.length === 0;
+    !parentShown && !blockedByShown && item.children.length === 0 && item.blocking.length === 0;
   const addRelationship = (
     <Button size="xs" variant="ghost" onClick={() => setRelationshipsOpen(true)}>
       <PlusIcon />
       {gt`Add parent or blocker`}
     </Button>
+  );
+
+  const relatedChips = (ids: ReadonlyArray<WorkItemRef["itemId"]>) => (
+    <WorkRelatedChips item={item} ids={ids} workflow={columns} onOpenItem={onOpenItem} />
+  );
+  const parentLink = item.parentSummary ? (
+    <WorkParentLink item={item} workflow={columns} onOpenItem={onOpenItem} />
+  ) : (
+    relatedChips(item.parent === null ? [] : [item.parent])
   );
 
   const sentryFacts = workSentryFactsText(item, { firstSeen: true }, messages);
@@ -708,74 +720,85 @@ function LoadedWorkItem({
   };
   const releaseResult = (title: string) => void dismiss(title);
 
-  const renderLinkRow = ({ link, role }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
+  const renderLinkRow = ({ link, name }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
     const shell = shellById.get(link.threadId);
     // The top line already offers the waiting thread's prompts.
     const prompts =
       link.threadId === waitingThreadId
         ? { backToTodo: false, markDone: false }
         : linkPrompts(link, item);
-    const runStateBadge = (
-      <FdToneBadge tone="neutral">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</FdToneBadge>
-    );
-    // A title such as "<item title> · <key>" repeats the panel's header, so the row names its role.
+    const runState = messages(RUN_STATE_LABELS[runStateOf(shell)]);
+    // A title such as "Review: <item title>" repeats the panel's header, so the row names its role.
     const namedAfterItem =
-      shell !== undefined && item.title.trim() !== "" && shell.title.startsWith(item.title);
-    const roleName = role ?? gt({ context: "a thread linked to a work item" })`Thread`;
-    return (
-      <FdCard key={link.threadId}>
-        <div className="flex items-center gap-2">
-          {role === null || namedAfterItem ? null : (
-            <span className="shrink-0 text-muted-foreground text-xs">{role}</span>
-          )}
-          <button
-            type="button"
-            className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            onClick={() => openThread(link.threadId)}
-          >
-            {!namedAfterItem ? (
-              (shell?.title ?? link.threadId)
-            ) : link.run ? (
-              <T>
-                <Var>{roleName}</Var> · last run{" "}
-                <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
-                <Var>
-                  <FdRelativeTime at={link.run.at} />
-                </Var>
-              </T>
-            ) : (
-              roleName
+      shell !== undefined && item.title.trim() !== "" && shell.title.includes(item.title);
+    const at = link.run?.at;
+    const threadName = gt({ context: "a thread linked to a work item" })`Thread`;
+    const unlinkable = !(held && hold?.launched(link.threadId) === true);
+    const unlink = async () => {
+      report(
+        workWriteOutcome(
+          await setLink({
+            environmentId,
+            input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
+          }),
+        ),
+      );
+    };
+    const line =
+      name !== null ? (
+        <T>
+          <Var>{name}</Var> · <Var>{runState}</Var>
+          <Var>
+            {at === undefined ? null : (
+              <>
+                {" "}
+                · <FdRelativeTime at={at} />
+              </>
             )}
-          </button>
-          {/* A delivery's status shows once, at the Factory heading. */}
-          {ThreadSignal && role === null ? (
-            <ThreadSignal environmentId={environmentId} threadId={link.threadId}>
-              {runStateBadge}
-            </ThreadSignal>
-          ) : (
-            runStateBadge
-          )}
-          {held && hold?.launched(link.threadId) === true ? null : (
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={!canLink}
-              onClick={async () => {
-                report(
-                  workWriteOutcome(
-                    await setLink({
-                      environmentId,
-                      input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
-                    }),
-                  ),
-                );
-              }}
+          </Var>
+        </T>
+      ) : !namedAfterItem ? (
+        (shell?.title ?? link.threadId)
+      ) : link.run ? (
+        <T>
+          <Var>{threadName}</Var> · last run{" "}
+          <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
+          <Var>
+            <FdRelativeTime at={link.run.at} />
+          </Var>
+        </T>
+      ) : (
+        threadName
+      );
+    const runStateBadge = <FdToneBadge tone="neutral">{runState}</FdToneBadge>;
+    return (
+      <WorkLinkedThreadCard
+        key={link.threadId}
+        threadRef={scopeThreadRef(environmentId, link.threadId)}
+        title={shell?.title ?? link.threadId}
+        onOpen={() => openThread(link.threadId)}
+        onUnlink={!unlinkable ? null : canLink ? () => void unlink() : undefined}
+        line={
+          <>
+            <button
+              type="button"
+              className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              onClick={() => openThread(link.threadId)}
             >
-              <T>Unlink</T>
-            </Button>
-          )}
-        </div>
-        {link.run && !namedAfterItem ? (
+              {line}
+            </button>
+            {/* A delivery's own status shows once, at the Factory heading. */}
+            {name !== null ? null : ThreadSignal ? (
+              <ThreadSignal environmentId={environmentId} threadId={link.threadId}>
+                {runStateBadge}
+              </ThreadSignal>
+            ) : (
+              runStateBadge
+            )}
+          </>
+        }
+      >
+        {link.run && name === null && !namedAfterItem ? (
           <p className="text-muted-foreground text-xs">
             <T>
               Last run <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
@@ -815,72 +838,108 @@ function LoadedWorkItem({
             </Button>
           </div>
         ) : null}
-      </FdCard>
+      </WorkLinkedThreadCard>
     );
   };
 
   const linkedThreads = (deliveryOf: WorkThreadDeliveryOf | null) => {
     const groups = workLinkedThreadGroups(item.links, deliveryOf);
+    const settled = groups.settled;
+    const finished = item.status === "done" || item.status === "cancelled";
+    const startLabel = gt({
+      context: "button that opens the dialog to start work on an item",
+    })`Start`;
+    // One leading move; the rest, and all of a finished item's, wait in one menu.
+    const leading = finished ? null : continueThreadId !== null ? "continue" : "start";
+    const more = (
+      <Menu>
+        <MenuTrigger
+          render={<Button size="icon-xs" variant="ghost" aria-label={gt`Thread actions`} />}
+        >
+          <EllipsisIcon />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          {continueThreadId !== null && leading !== "continue" ? (
+            <MenuItem onClick={() => openThread(continueThreadId)}>
+              <MessageSquareIcon />
+              <T context="continue the open thread">Continue</T>
+            </MenuItem>
+          ) : null}
+          {leading !== "start" ? (
+            <MenuItem disabled={!entry.start} onClick={openStart}>
+              <PlayIcon />
+              {startLabel}
+            </MenuItem>
+          ) : null}
+          <MenuItem onClick={() => void addToPrompt()}>
+            <MessageSquarePlusIcon />
+            <T>Add to prompt</T>
+          </MenuItem>
+          <MenuItem disabled={!canLink} onClick={() => setLinkOpen(true)}>
+            <LinkIcon />
+            <T>Link to a thread</T>
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+    );
+    const actions = held ? undefined : (
+      <>
+        {leading === "continue" && continueThreadId !== null ? (
+          <Button
+            size="xs"
+            variant={entry.primary === "continue" ? "default" : "outline"}
+            onClick={() => openThread(continueThreadId)}
+          >
+            <MessageSquareIcon />
+            <T context="continue the open thread">Continue</T>
+          </Button>
+        ) : null}
+        {leading === "start" ? (
+          <Button
+            size="xs"
+            variant={entry.primary === "start" ? "default" : "outline"}
+            disabled={!entry.start}
+            onClick={openStart}
+          >
+            <PlayIcon />
+            {startLabel}
+          </Button>
+        ) : null}
+        {more}
+      </>
+    );
+    const settledFold =
+      settled === null ? null : (
+        <FdFold
+          className="min-w-0 flex-1"
+          summary={<span className="truncate">{workSettledThreadsLine(settled, messages)}</span>}
+        >
+          <div className="space-y-2 pt-2">{settled.rows.map(renderLinkRow)}</div>
+        </FdFold>
+      );
+    // Factory's section, just above, says how the delivery ended; its threads tuck under it.
+    if (
+      finished &&
+      settled !== null &&
+      settled.ended !== null &&
+      groups.shown.length === 0 &&
+      groups.earlier.length === 0
+    ) {
+      return (
+        <section aria-label={gt`Threads`} className="-mt-2 flex items-start gap-2">
+          {settledFold}
+          {actions}
+        </section>
+      );
+    }
     return (
-      <WorkPanelSection
-        title={gt`Threads`}
-        label={gt`Threads`}
-        actions={
-          held ? undefined : (
-            <>
-              {continueThreadId !== null ? (
-                <Button
-                  size="xs"
-                  variant={entry.primary === "continue" ? "default" : "outline"}
-                  onClick={() => openThread(continueThreadId)}
-                >
-                  <MessageSquareIcon />
-                  <T context="continue the open thread">Continue</T>
-                </Button>
-              ) : null}
-              <Button
-                size="xs"
-                variant={entry.primary === "start" ? "default" : "outline"}
-                disabled={!entry.start}
-                onClick={openStart}
-              >
-                <PlayIcon />
-                {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
-              </Button>
-              <Button size="xs" variant="outline" onClick={() => void addToPrompt()}>
-                <MessageSquarePlusIcon />
-                <T>Add to prompt</T>
-              </Button>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={!canLink}
-                onClick={() => setLinkOpen(true)}
-              >
-                <LinkIcon />
-                <T>Link to a thread</T>
-              </Button>
-            </>
-          )
-        }
-      >
+      <WorkPanelSection title={gt`Threads`} label={gt`Threads`} actions={actions}>
         {item.links.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             <T>None yet.</T>
           </p>
         ) : null}
-        {groups.settled === null ? null : (
-          <FdFold
-            summary={
-              <SettledSummary
-                roles={groups.settled.roles.join(", ")}
-                ended={groups.settled.ended}
-              />
-            }
-          >
-            <div className="space-y-2 pt-2">{groups.settled.rows.map(renderLinkRow)}</div>
-          </FdFold>
-        )}
+        {settledFold}
         {groups.shown.map(renderLinkRow)}
         {groups.earlier.length > 0 ? (
           <FdFold summary={gt`Earlier deliveries (${{ count: groups.earlier.length }})`}>
@@ -1212,9 +1271,9 @@ function LoadedWorkItem({
           title={<T context="work item description field">Description</T>}
           label={gt({ context: "work item description field" })`Description`}
           actions={
-            bodyEditable || relationshipsEmpty ? (
+            bodyEditable || (relationshipsEmpty && canAddRelationship) ? (
               <>
-                {relationshipsEmpty ? addRelationship : null}
+                {relationshipsEmpty && canAddRelationship ? addRelationship : null}
                 {bodyEditable ? (
                   <Button
                     ref={attachBodyOpener}
@@ -1289,59 +1348,41 @@ function LoadedWorkItem({
           )}
         </WorkPanelSection>
 
-        {!relationshipsEmpty &&
-        (item.parent ||
-          item.blockedBy.length > 0 ||
-          item.children.length > 0 ||
-          item.blocking.length > 0 ||
-          can("parent") ||
-          can("blockedBy")) ? (
+        {relationshipsEmpty ? null : (
           <WorkPanelSection
             className="space-y-1 text-sm"
             title={<T>Relationships</T>}
             label={gt`Relationships`}
-            actions={relationshipsCollapsed ? addRelationship : undefined}
+            actions={canAddRelationship ? addRelationship : undefined}
           >
-            {relationshipsCollapsed ? null : can("parent") ? (
+            {!parentShown ? null : can("parent") ? (
               <WorkRelationshipEditor
                 item={item}
                 field="parent"
                 update={update}
-                display={
-                  item.parentSummary ? (
-                    <WorkParentLink item={item} onOpenItem={onOpenItem} />
-                  ) : undefined
-                }
+                display={item.parent === null ? undefined : parentLink}
               />
-            ) : item.parentSummary ? (
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="w-20 shrink-0 text-muted-foreground text-xs">
-                  {gt({ context: "parent work item field" })`Parent`}
-                </span>
-                <WorkParentLink item={item} onOpenItem={onOpenItem} />
-              </div>
-            ) : item.parent ? (
-              <p>
-                <T>
-                  Parent: <Var>{item.parent}</Var>
-                </T>
-              </p>
-            ) : null}
-            {relationshipsCollapsed ? null : can("blockedBy") ? (
-              <WorkRelationshipEditor item={item} field="blockedBy" update={update} />
-            ) : item.blockedBy.length > 0 ? (
-              <p>
-                <T>
-                  Blocked by: <Var>{item.blockedBy.join(", ")}</Var>
-                </T>
-              </p>
-            ) : null}
+            ) : (
+              <WorkRelationRow label={gt({ context: "parent work item field" })`Parent`}>
+                {parentLink}
+              </WorkRelationRow>
+            )}
+            {!blockedByShown ? null : can("blockedBy") ? (
+              <WorkRelationshipEditor
+                item={item}
+                field="blockedBy"
+                update={update}
+                display={item.blockedBy.length === 0 ? undefined : relatedChips(item.blockedBy)}
+              />
+            ) : (
+              <WorkRelationRow label={gt({ context: "work items blocking this one" })`Blocked by`}>
+                {relatedChips(item.blockedBy)}
+              </WorkRelationRow>
+            )}
             {item.blocking.length > 0 ? (
-              <p>
-                <T>
-                  Blocking: <Var>{item.blocking.join(", ")}</Var>
-                </T>
-              </p>
+              <WorkRelationRow label={gt({ context: "work items this one blocks" })`Blocking`}>
+                {relatedChips(item.blocking)}
+              </WorkRelationRow>
             ) : null}
             {item.children.map((child) => (
               <p key={child.itemId}>
@@ -1364,7 +1405,7 @@ function LoadedWorkItem({
               </p>
             ))}
           </WorkPanelSection>
-        ) : null}
+        )}
 
         {item.time === undefined ? null : (
           <WorkTimeSection
@@ -1399,33 +1440,6 @@ function LoadedWorkItem({
  * The draft stays editable throughout. Reapplying is offered once the item shown is newer than the
  * draft's base, so the owner overwrites exactly the version on screen.
  */
-/** The line of the latest delivery's threads once all settled: their roles and how it ended. */
-function SettledSummary({
-  roles,
-  ended,
-}: {
-  readonly roles: string;
-  readonly ended: WorkDeliveryEnd | null;
-}) {
-  if (ended === null) {
-    return (
-      <T context="the settled threads of an item's latest delivery">
-        Settled · <Var>{roles}</Var>
-      </T>
-    );
-  }
-  const ago = <FdRelativeTime at={ended.at} />;
-  return ended.outcome === "delivered" ? (
-    <T context="the settled threads of a delivered item">
-      Settled · <Var>{roles}</Var> · delivered <Var>{ago}</Var>
-    </T>
-  ) : (
-    <T context="the settled threads of a cancelled delivery">
-      Settled · <Var>{roles}</Var> · cancelled <Var>{ago}</Var>
-    </T>
-  );
-}
-
 export function DraftConflict({
   draft,
   item,
@@ -1482,12 +1496,88 @@ export function DraftConflict({
   );
 }
 
-/** The parent's key and title: opened in Work when the item's source holds it, else by its URL. */
-function WorkParentLink({
+function WorkRelationRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="w-20 shrink-0 text-muted-foreground text-xs">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Related items by key, each with its status where the read gave one, opening in Work on click.
+ * The keys are of the item's own source, as `blockedBy` and `blocking` name them.
+ */
+function WorkRelatedChips({
   item,
+  ids,
+  workflow,
   onOpenItem,
 }: {
   item: WorkItemDetailValue;
+  ids: ReadonlyArray<WorkItemRef["itemId"]>;
+  workflow: ReadonlyArray<WorkBoardColumn>;
+  onOpenItem: ((ref: WorkItemRef) => void) | undefined;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const related = new Map((item.related ?? []).map((entry) => [entry.itemId, entry]));
+  const chipClass =
+    "inline-flex min-w-0 items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-xs";
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-1">
+      {ids.map((itemId) => {
+        const entry = related.get(itemId);
+        const key = entry?.key ?? itemId;
+        const status =
+          entry === undefined
+            ? undefined
+            : {
+                status: entry.status,
+                ...(entry.statusName === undefined ? {} : { name: entry.statusName }),
+              };
+        const content = (
+          <>
+            {status === undefined ? null : <WorkStatusMark status={status} workflow={workflow} />}
+            {key}
+          </>
+        );
+        // The mark is hidden from assistive tech, so the chip's name carries the status.
+        const name =
+          entry === undefined
+            ? key
+            : gt({ context: "related work item key and its status" })`${{ key }}, ${{
+                status: entry.statusName ?? messages(STATUS_LABELS[entry.status]),
+              }}`;
+        return onOpenItem ? (
+          <button
+            key={itemId}
+            type="button"
+            aria-label={name}
+            className={`${chipClass} hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+            onClick={() => onOpenItem({ sourceId: item.ref.sourceId, itemId })}
+          >
+            {content}
+          </button>
+        ) : (
+          <span key={itemId} className={chipClass}>
+            {content}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** The parent's key and title: opened in Work when the item's source holds it, else by its URL. */
+function WorkParentLink({
+  item,
+  workflow,
+  onOpenItem,
+}: {
+  item: WorkItemDetailValue;
+  workflow: ReadonlyArray<WorkBoardColumn>;
   onOpenItem: ((ref: WorkItemRef) => void) | undefined;
 }) {
   const parent = item.parentSummary;
@@ -1497,7 +1587,14 @@ function WorkParentLink({
     "min-w-0 break-words rounded-sm text-left text-xs hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
   const parentId = item.parent;
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 items-center gap-1">
+      <WorkStatusMark
+        status={{
+          status: parent.status,
+          ...(parent.statusName === undefined ? {} : { name: parent.statusName }),
+        }}
+        workflow={workflow}
+      />
       {parent.inSource && parentId && onOpenItem ? (
         <button
           type="button"
@@ -1513,12 +1610,6 @@ function WorkParentLink({
       ) : (
         <span className="min-w-0 break-words text-xs">{text}</span>
       )}
-      <WorkStatusBadge
-        status={{
-          status: parent.status,
-          ...(parent.statusName === undefined ? {} : { name: parent.statusName }),
-        }}
-      />
     </span>
   );
 }

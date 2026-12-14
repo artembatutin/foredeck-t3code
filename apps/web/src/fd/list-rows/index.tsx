@@ -56,6 +56,9 @@ export function FdListRow({
   titleEditor?: ReactNode;
 }) {
   const Shell = linkedMeta ? "div" : "button";
+  // Over the title's stretched button: only links and buttons take the pointer, the rest opens.
+  const overTitle =
+    linkedMeta && "pointer-events-none relative z-10 [&_a,&_button]:pointer-events-auto";
   const select = {
     type: "button",
     "aria-current": selected ? ("true" as const) : undefined,
@@ -98,23 +101,23 @@ export function FdListRow({
         <span aria-hidden className="hidden basis-full @max-[28rem]/fd-row:block" />
         {/* Signals that render nothing leave no gap before the status. */}
         {signals ? (
-          <span className="flex shrink-0 items-center gap-1 empty:hidden">{signals}</span>
+          <span className={cn("flex shrink-0 items-center gap-1 empty:hidden", overTitle)}>
+            {signals}
+          </span>
         ) : null}
         {status ? (
-          <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 @max-[28rem]/fd-row:ml-0 @max-[28rem]/fd-row:pl-0">
+          <span
+            className={cn(
+              "ml-auto flex shrink-0 items-center gap-1.5 pl-2 @max-[28rem]/fd-row:ml-0 @max-[28rem]/fd-row:pl-0",
+              overTitle,
+            )}
+          >
             {status}
           </span>
         ) : null}
         {meta || updatedAt ? (
           <span className="flex min-w-0 basis-full items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
-            <span
-              className={cn(
-                "min-w-0 truncate",
-                linkedMeta && "pointer-events-none relative z-10 [&_a]:pointer-events-auto",
-              )}
-            >
-              {meta}
-            </span>
+            <span className={cn("min-w-0 truncate", overTitle)}>{meta}</span>
             {updatedAt ? <FdRelativeTime at={updatedAt} className="ml-auto" /> : null}
           </span>
         ) : null}
@@ -125,24 +128,35 @@ export function FdListRow({
     return (
       <div
         data-fd-row-aside-layout=""
+        // The aside's blank space opens the item too; its controls keep their own clicks.
+        onClick={(event) => {
+          if (event.target instanceof HTMLElement && event.target.hasAttribute("data-fd-row-blank"))
+            onSelect(event);
+        }}
+        data-fd-row-blank=""
         className={cn(
           "col-span-full grid min-w-0 grid-cols-subgrid rounded-md transition-colors",
           selected ? "bg-accent" : "hover:bg-accent/60",
         )}
       >
-        <div className="min-w-0">{row}</div>
+        <div data-fd-row-blank="" className="min-w-0">
+          {row}
+        </div>
         <div
           data-fd-row-aside=""
+          data-fd-row-blank=""
           className="col-span-2 grid grid-cols-subgrid items-center self-start pt-2 pr-3 @max-[28rem]/fd-list:col-span-full @max-[28rem]/fd-list:flex @max-[28rem]/fd-list:gap-1.5 @max-[28rem]/fd-list:pt-0 @max-[28rem]/fd-list:pb-2 @max-[28rem]/fd-list:pl-9"
         >
           <span
             data-fd-row-aside-part="move"
+            data-fd-row-blank=""
             className="flex min-w-0 @max-[28rem]/fd-list:empty:hidden"
           >
             {aside.move}
           </span>
           <span
             data-fd-row-aside-part="menu"
+            data-fd-row-blank=""
             className="flex min-w-0 justify-end @max-[28rem]/fd-list:empty:hidden"
           >
             {aside.menu}

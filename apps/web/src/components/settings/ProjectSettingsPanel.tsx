@@ -181,11 +181,14 @@ export function ProjectSettingsPanel({
   environmentId = null,
   checkoutKey = null,
   unavailable,
+  footer,
 }: {
   projectKey: string;
   environmentId?: EnvironmentId | null;
   checkoutKey?: string | null;
   unavailable?: ReactNode;
+  /** Shown after the project's settings, before Danger. */
+  footer?: ReactNode;
 }) {
   const gt = useGT();
   const groups = useSettingsProjectGroups();
@@ -261,6 +264,7 @@ export function ProjectSettingsPanel({
       group={scopedGroup}
       allMembers={selected.memberProjects}
       hasOtherMembers={members.length < selected.memberProjects.length}
+      footer={footer}
     />
   );
 }
@@ -269,11 +273,13 @@ function ProjectDetail({
   group,
   allMembers,
   hasOtherMembers,
+  footer,
 }: {
   group: SidebarProjectSnapshot;
   /** Pin and archive belong to the whole project, even when one machine is picked. */
   allMembers: ReadonlyArray<SidebarProjectGroupMember>;
   hasOtherMembers: boolean;
+  footer: ReactNode;
 }) {
   const gt = useGT();
   const navigate = useNavigate({ from: "/settings" });
@@ -734,6 +740,7 @@ function ProjectDetail({
         <ProjectRepositoriesSettings members={group.memberProjects} />
         <ProjectWorktreeLayoutSettings members={group.memberProjects} />
         {checkoutChoices}
+        {footer}
         <SettingsSection title={gt`Danger`}>
           <SettingsRow
             title={

@@ -1,10 +1,11 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
-  FACTORY_FINISHED_WINDOW_MS,
   FACTORY_START_SETUP_TEXT,
   factoryFinished,
+  factoryFinishedSince,
   factoryFleet,
   factoryFleetGroups,
+  factoryIdleReason,
   factoryQueueHeldText,
   factorySummaryParts,
   factoryUpNextReason,
@@ -56,6 +57,7 @@ import {
   type FactoryUpNextList,
   useFactoryFinished,
   useFactoryFleet,
+  useFactoryIdleCounts,
   useFactoryUpNext,
   useRefreshFactoryFleet,
 } from "./hooks";
@@ -87,10 +89,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const refreshFleet = useRefreshFactoryFleet();
   useLiveRefresh(refreshFleet, { key: "factory-fleet" });
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
-  // On the hour, so the read is not keyed anew, refetched and blanked every minute.
-  const allFinished = useFactoryFinished(
-    new Date(Math.floor((nowMs - FACTORY_FINISHED_WINDOW_MS) / HOUR_MS) * HOUR_MS).toISOString(),
-  );
+  const allFinished = useFactoryFinished(factoryFinishedSince(nowMs));
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const projects = useProjects();
   const { environments } = useEnvironments();
@@ -166,6 +165,22 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   // Kept here, not in each list, so a fold stays as it was while the screen is open.
   const [waitingOpen, setWaitingOpen] = useState<ReadonlySet<string>>(() => new Set());
   const toasts = useWorkToasts();
+  // Nothing runs and nothing is queued: the line says what one project's open items wait on.
+  const idle = rows.length === 0 && !fleet.loading && notices.empty !== null && upNext.length === 0;
+  const idleReason = factoryIdleReason(
+    useFactoryIdleCounts(
+      idle && narrowed.projects.length === 1
+        ? narrowed.projects.map((project) => ({
+            environmentId: project.environmentId,
+            projectId: project.id,
+          }))
+        : [],
+    ),
+    messages,
+  );
+  // The chosen chip's project list; with every project shown, the projects page.
+  const openWork = () =>
+    void navigate(chosen === null ? { to: "/work" } : { to: "/work", search: { project: chosen } });
   const projectTitle = (list: FactoryUpNextList) =>
     projectTitles.get(scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))) ??
     list.projectId;
@@ -210,16 +225,22 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
         />
       ) : fleet.loading ? (
         <FdListGhost rows={3} label={gt`Loading deliveries…`} />
-      ) : notices.empty !== null && upNext.length === 0 && anyFinished ? (
+      ) : idle && anyFinished ? (
         <div className="flex min-w-0 items-center gap-2 px-3 text-muted-foreground text-sm">
           <p className="min-w-0">
-            <T>Nothing running</T>
+            {idleReason === null ? (
+              <T>Nothing running</T>
+            ) : (
+              <>
+                <T>Nothing running.</T> {idleReason}
+              </>
+            )}
           </p>
-          <Button size="xs" variant="link" onClick={() => void navigate({ to: "/work" })}>
+          <Button size="xs" variant="link" onClick={openWork}>
             <T>Open Work</T>
           </Button>
         </div>
-      ) : notices.empty !== null && upNext.length === 0 ? (
+      ) : idle ? (
         <FdEmpty
           icon={<FactoryIcon />}
           title={notices.empty}
@@ -230,7 +251,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
             </T>
           }
           action={
-            <Button size="sm" variant="outline" onClick={() => void navigate({ to: "/work" })}>
+            <Button size="sm" variant="outline" onClick={openWork}>
               <T>Open Work</T>
             </Button>
           }
@@ -535,5 +556,3 @@ function UpNextList({
     </FdListSection>
   );
 }
-
-const HOUR_MS = 60 * 60 * 1000;

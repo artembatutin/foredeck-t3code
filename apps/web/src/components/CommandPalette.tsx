@@ -604,7 +604,7 @@ function OpenCommandPaletteDialog(props: {
   });
   const currentView = viewStack.at(-1)?.view ?? null;
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
-  const workItemGroup = useWorkPaletteItems(
+  const workItemGroups = useWorkPaletteItems(
     deferredQuery,
     currentView === null && !isActionsOnly,
     messages,
@@ -2083,8 +2083,10 @@ function OpenCommandPaletteDialog(props: {
     );
     return { ...group, items: group.items.map((item) => jumpItems.get(item.value) ?? item) };
   });
-  // Work matches on the server, so its items join after the palette's own ranking.
-  if (workItemGroup !== null) filteredGroups.push(workItemGroup);
+  // Work matches on the server, so its items join after the palette's own ranking, except an item
+  // named by its exact key, which leads so Enter opens it.
+  if (workItemGroups.leading !== null) filteredGroups.unshift(workItemGroups.leading);
+  if (workItemGroups.trailing !== null) filteredGroups.push(workItemGroups.trailing);
 
   function captureProjectViewClose(): () => void {
     const palette = useCommandPaletteStore.getState();

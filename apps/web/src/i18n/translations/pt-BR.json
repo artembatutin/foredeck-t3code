@@ -5309,6 +5309,28 @@
   "0cb3ef0a31d378bd": [["count"], "h"],
   "1c5bbc27975de5fd": [["count"], "d"],
   "c43bf503e3b39e97": ["bloqueado há ", ["elapsed"]],
+  "11a79e2a909f81a2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnItem"], " waits on another item"],
+        "other": [["waitOnItem"], " wait on another item"]
+      }
+    ]
+  ],
+  "3237c57fd6136e2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnOwner"], " waits on you"],
+        "other": [["waitOnOwner"], " wait on you"]
+      }
+    ]
+  ],
+  "eedd67c70bd2339a": [["open"], " open, none queued."],
+  "ea8274fe8c4a9f57": [["open"], " open, none queued: ", ["reasons"], "."],
   "533a8dfdd44cd3b7": "Fora da fila até você colocá-lo na fila ou entregá-lo novamente.",
   "be96ae9e6127946b": "Colocar na fila",
   "8696f5b4541ae22f": "Entregar agora",
@@ -5862,6 +5884,7 @@
   "44faca1620404c24": "Executa no worktree da entrega após cada alteração.",
   "036dd66cc5001142": "Obrigatório antes de entregar.",
   "668fc69e1c299549": ["Deixe vazio para executar ", ["command"], ", o script próprio do projeto."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -5889,6 +5912,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", tentativa ", ["attempt"], ": ainda em andamento"],
   "fda315b3ad2e69d0": [["stage"], ", tentativa ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5929,6 +5963,19 @@
     ]
   ],
   "782acf290b10128b": "Adicione checkouts Git existentes neste ambiente. Novas conversas usam esta lista; conversas existentes mantêm os repositórios salvos. Remover uma entrada mantém os arquivos. Vários repositórios compartilham seus checkouts e desativam worktrees e o desfazer de turnos inteiros.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Precisa de resposta",
   "8e4718c779c60cce": "Resolvido",
   "512c0fd8ae5f4b68": "Arquivado",
@@ -5940,6 +5987,7 @@
   "4cf7cef49b746af5": "Parado",
   "67442077f77e68af": "Concluído, revisar",
   "95da9a062b13716c": "Nenhuma thread aberta",
+  "9dac1f730c7cc9d1": "Delivery cancelled",
   "18d4890cecb9135c": "Mesclado",
   "e922a5e3b591753f": "A fazer",
   "ffa93b248b103822": "Em andamento",
@@ -18091,6 +18139,7 @@
   "c92657bb7f2293ff": "Precisa de aprovação",
   "f1e5c1be1ac92361": "Aprovar",
   "fcb5f3c4d4753326": "Esta conexão não pode aprovar comandos. Use um cliente que possa usar o terminal.",
+  "fbecd088fa73cff9": "Import",
   "8e312c92e9aaa529": "Escolha um projeto para gerenciar o nome, o ícone, os checkouts e as ações dele.",
   "067beea7d8f6e2c9": "Mostrar todos os ambientes",
   "eb576a5feda7b535": "Abrir",
@@ -23041,6 +23090,7 @@
   "04fa13268b1e6bd1": "O Factory não está disponível",
   "a8176b7646549478": "Conecte-se a um servidor que ofereça o Factory.",
   "80dfb3287e18cb1f": "Nothing running",
+  "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "Abrir Trabalho",
   "7dccce45019811f5": "Entregue um item de Trabalho, ou revise e inicie uma ideia com o assistente, e o progresso aparece aqui.",
   "5e688ee237421cf6": [
@@ -23127,12 +23177,20 @@
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Etapas da entrega",
   "54009b362769d59f": "Entregar",
+  "f4028f46efa140eb": [
+    "Earlier runs of this scheduled task (",
+    ["runs"],
+    "), open while one of them is open"
+  ],
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "098babab93964418": [
     ["count"],
     " desta entrega, aberto enquanto um deles estiver aberto ou aguardando você"
   ],
   "b1c5440242fa8ec2": ["Ocultar ", ["count"], " desta entrega"],
   "f256b358d2fca114": ["Mostrar ", ["count"], " desta entrega"],
+  "79018d17948dfd1c": "Earlier runs of this scheduled task",
   "1cdd3218f6473ff6": "Threads desta entrega",
   "a069b8e067b76254": "Aguardando você",
   "66e785d388691d91": "Deliver",
@@ -23563,6 +23621,7 @@
   "13dc953c1d4e5acd": "Por que ele é movido",
   "75f57882b4a2d09e": ["Mover para ", ["status"]],
   "7edf8eedc40ef361": ["Mover ", ["key"], " para"],
+  "011dcb8f4d03ac75": "Nothing open",
   "7d24cbf09561f075": "Escolha uma transição",
   "2e4d6b4a9143d2da": "Mover",
   "f04888aec7922205": "Desconhecido",
@@ -23720,6 +23779,7 @@
   "dd3028169e8c189e": ["Desfeito. O resultado de ", ["key"], " voltou"],
   "8341428fe131d0d8": "Thread",
   "08ba96589368cf87": "Iniciar",
+  "48d13bc9ce37be5e": "Thread actions",
   "50d3203aa7b9d6fb": ["Entregas anteriores (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detalhes de ", ["key"]],
   "6cf2f95db0ac7fd8": "Atualizar item",
@@ -23731,6 +23791,24 @@
   "20d49aa2edfbeecd": "Sem descrição.",
   "94d8bea7a63ef1db": "Relações",
   "7f1c1de6a74fa8d5": "Pai",
+  "7cc0cd9b89a2ce75": "Bloqueado por",
+  "1d96d3ae7365d101": "Blocking",
+  "8ff55ff287bd4691": [["key"], ", ", ["status"]],
+  "e38eed78eed1d2a8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23779,58 +23857,6 @@
   "0aac5f3ef8d468d3": "Parte do conteúdo não pôde ser exibida aqui; edite a descrição na fonte.",
   "19cfb08bc05e2678": "Salvar",
   "9ec2ab8913984e04": "Relações",
-  "2be5c1b2b6c8dba1": [
-    "Pai: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d716f7503d3a0053": [
-    "Bloqueado por: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "50e7adb48c2ba25c": [
-    "Bloqueando: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "6a5355dc3297e375": [
-    "Concluídas · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "da0f567624d30347": [
-    "Concluídas · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · entregue há ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "d092a69aeec625fc": [
-    "Concluídas · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · cancelada há ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "b48ee48d5e483150": [
     {
       "i": 1,
@@ -23853,7 +23879,6 @@
   "d624dcbaadf15e3f": ["Responsável: ", ["person"]],
   "5f6e88f64d12d182": "Encontrar uma pessoa",
   "f7558958dfbda740": "Nenhuma pessoa corresponde.",
-  "7cc0cd9b89a2ce75": "Bloqueado por",
   "3fc41083c16ce00e": "ID do item",
   "c211df8c802463fb": "IDs de itens, separados por vírgula",
   "2360613aa6a353cf": [["key"], " mudou enquanto você editava. Agora: ", ["current"]],
@@ -23868,6 +23893,7 @@
   "c3ba223fbd262ba3": "Encontrar ou criar um rótulo…",
   "eff0199e7eb07877": "Nenhum item tem rótulo ainda.",
   "f6df9fb5e46ca92b": "Nenhum rótulo corresponde.",
+  "71784733d601678a": "Open",
   "0c4aae3a17d57ed8": [
     "Não foi possível ler ",
     {
@@ -23876,6 +23902,8 @@
     },
     "."
   ],
+  "47e71dac11dd980a": ["of ", ["total"]],
+  "ce1ae6a9e82ca951": "Carregando itens de Trabalho…",
   "a4d2309216fa210f": "Mencionar uma pessoa",
   "1883c04df12c752a": "Carregando status…",
   "0dc0bbfc1bd94935": "Não acessível daqui",
@@ -23911,6 +23939,9 @@
   "cc90c83fc96a6415": "Atualizando",
   "25ba554fbc8a2732": "Atualizar trabalho",
   "8bf6e089fb51b05d": "Itens de Trabalho",
+  "a8f0966637fdbc4a": "Nothing open",
+  "189a56e81b75c8dd": "Nothing open matches this search",
+  "2b49b73c23b4f900": "Nothing open matches these filters",
   "7396d44bd1e6a2d7": "Limpar pesquisa",
   "edbf20fd9c940163": "Limpar filtros",
   "305c6d9be41b94f6": ["Atualizado ", ["time"]],
@@ -23920,7 +23951,6 @@
   "91f16894fc129731": "Layout",
   "8542eed2eb4b7c54": "Lista",
   "8bd7c4a230951341": "Quadro",
-  "ce1ae6a9e82ca951": "Carregando itens de Trabalho…",
   "d601aeaab79c7d2e": ["Marcar ", ["key"], " como concluído"],
   "612aa299a2b444bd": "Carregando mais…",
   "4cdfa41a626d2add": "Ordenado entre os itens carregados até agora.",
@@ -24206,6 +24236,7 @@
   "d5ab66d923736091": "Abrir Trabalho",
   "14d64803e12bc236": "Novo item de trabalho",
   "743335f793bb919c": "Vincular item de Trabalho à thread",
+  "dfe699a6e33935d5": "Looking in Work…",
   "453c33aa14b961d2": "Esta conexão não pode ler o Trabalho",
   "538646ce2615ad59": "Ele foi pareado antes de o Trabalho existir. Pareie este dispositivo novamente a partir de uma sessão com acesso ao Trabalho para concedê-lo.",
   "6900d688a8e65c9d": [

@@ -16,6 +16,11 @@ import type { EnvironmentConnectionPhase } from "../../connection/presentation.t
 import { threadKey } from "../../state/entities.ts";
 import { FACTORY_FLEET_INPUT } from "./fleet.ts";
 import { FACTORY_STAGE_LABELS, type FactoryStage, shortCommit } from "./model.ts";
+import {
+  scheduledRunGroups,
+  scheduledRunOf,
+  type ScheduledRunThread,
+} from "./scheduledRunGroups.ts";
 
 /** What a thread under an author's row says of itself; worded by `factoryGroupedThreadLabel`. */
 export type FactoryGroupedThreadLabel =
@@ -36,7 +41,9 @@ export type FactoryGroupedThreadLabel =
       readonly running: boolean;
     }
   /** The delivery's reviewer thread before any stage attempt it holds names it. */
-  | { readonly kind: "reviewer" };
+  | { readonly kind: "reviewer" }
+  /** An older run of a scheduled task, started at `createdAt` (epoch milliseconds). */
+  | { readonly kind: "run"; readonly createdAt: number };
 
 export interface FactoryGroupedThread {
   readonly threadId: ThreadId;
@@ -45,8 +52,12 @@ export interface FactoryGroupedThread {
   readonly waitsOnOwner: boolean;
 }
 
-/** A single delivery's author thread and the delivery's other threads, which sit under it. */
+/**
+ * A row's thread and the threads that sit under it: a single delivery's author thread and the
+ * delivery's other threads, or a scheduled task's newest run and its older runs.
+ */
 export interface FactoryThreadGroup {
+  readonly kind: "delivery" | "scheduledTask";
   readonly environmentId: EnvironmentId;
   readonly authorThreadId: ThreadId;
   readonly threads: ReadonlyArray<FactoryGroupedThread>;
@@ -137,7 +148,12 @@ export const factoryThreadGroups = (
       threads.push({ threadId, label, waitsOnOwner: state.waitsOnOwner });
     }
     if (threads.length > 0) {
-      groups.push({ environmentId, authorThreadId: delivery.threads.author!, threads });
+      groups.push({
+        kind: "delivery",
+        environmentId,
+        authorThreadId: delivery.threads.author!,
+        threads,
+      });
     }
   }
   return groups;
@@ -451,6 +467,48 @@ export const createFactoryThreadGroupsAtom = (sources: FactoryThreadGroupSources
     }).pipe(Atom.withLabel(`factory:thread-groups:environment:${environmentId}`));
   });
 
+  const scheduledRunsAtom = Atom.family((environmentId: EnvironmentId) => {
+    let previous: {
+      readonly signature: string;
+      readonly value: ReadonlyArray<ScheduledRunThread>;
+    } = { signature: "[]", value: [] };
+    return Atom.make((get): ReadonlyArray<ScheduledRunThread> => {
+      const hidden = get(sources.hiddenThreadKeysAtom);
+      const runs: Array<ScheduledRunThread> = [];
+      for (const thread of get(sources.threadIndex(environmentId)).values()) {
+        if (thread.archivedAt !== null) continue;
+        const run = scheduledRunOf(thread);
+        if (run === null || hidden.has(threadKey({ environmentId, threadId: thread.id }))) continue;
+        runs.push(run);
+      }
+      const signature = JSON.stringify(runs);
+      if (signature !== previous.signature) previous = { signature, value: runs };
+      return previous.value;
+    }).pipe(Atom.withLabel(`factory:thread-groups:scheduled-runs:${environmentId}`));
+  });
+
+  const scheduledGroupsAtom = Atom.family((environmentId: EnvironmentId) => {
+    let previous: {
+      readonly signature: string;
+      readonly value: ReadonlyArray<FactoryThreadGroup>;
+    } = { signature: "[]", value: NO_GROUPS };
+    return Atom.make((get): ReadonlyArray<FactoryThreadGroup> => {
+      const runs = get(scheduledRunsAtom(environmentId));
+      if (runs.length < 2) return NO_GROUPS;
+      const claimed = new Set<ThreadId>();
+      if (get(factory.supported(environmentId))) {
+        for (const group of get(environmentGroupsAtom(environmentId))) {
+          claimed.add(group.authorThreadId);
+          for (const { threadId } of group.threads) claimed.add(threadId);
+        }
+      }
+      const groups = scheduledRunGroups(environmentId, runs, claimed);
+      const signature = JSON.stringify(groups);
+      if (signature !== previous.signature) previous = { signature, value: groups };
+      return previous.value;
+    }).pipe(Atom.withLabel(`factory:thread-groups:scheduled:${environmentId}`));
+  });
+
   let previous: {
     readonly parts: ReadonlyArray<ReadonlyArray<FactoryThreadGroup>>;
     readonly value: FactoryThreadGroups;
@@ -458,8 +516,10 @@ export const createFactoryThreadGroupsAtom = (sources: FactoryThreadGroupSources
   return Atom.make((get): FactoryThreadGroups => {
     const parts: Array<ReadonlyArray<FactoryThreadGroup>> = [];
     for (const { environmentId, connectionState } of get(sources.environmentsAtom)) {
-      if (connectionState !== "connected" || !get(factory.supported(environmentId))) continue;
-      parts.push(get(environmentGroupsAtom(environmentId)));
+      if (connectionState !== "connected") continue;
+      if (get(factory.supported(environmentId)))
+        parts.push(get(environmentGroupsAtom(environmentId)));
+      parts.push(get(scheduledGroupsAtom(environmentId)));
     }
     if (!sameElements(previous.parts, parts)) {
       previous = { parts, value: indexFactoryThreadGroups(parts.flat()) };
@@ -504,8 +564,30 @@ export const factoryGroupedThreadLabel = (
     }
     case "reviewer":
       return resolve(msg({ context: "Factory agent role" })`Reviewer`);
+    case "run": {
+      const when = DateTime.formatLocal(DateTime.makeUnsafe(label.createdAt), {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      return resolve(msg`Run started ${{ when }}`);
+    }
   }
 };
+
+/**
+ * The number a row's disclosure shows: the threads under a delivery's author, or every run of a
+ * scheduled task, the row's own included.
+ */
+export const factoryThreadGroupShownCount = (group: FactoryThreadGroup): number =>
+  group.kind === "scheduledTask" ? group.threads.length + 1 : group.threads.length;
+
+/** What a scheduled task's stacked row says of its runs. */
+export const factoryScheduledRunCount = (count: number, resolve: M = mFallback): string =>
+  resolve(
+    msg`${plural({ count }, { one: part`${{ count }} run`, other: part`${{ count }} runs` })}`,
+  );
 
 /** What an author row's disclosure says of the threads under it. */
 export const factoryThreadGroupCount = (count: number, resolve: M = mFallback): string =>

@@ -109,7 +109,7 @@ describe("FinishedRecently", () => {
       factoryFinished([{ environmentId, deliveries: ten, done: 8, cancelled: 2 }], nowMs),
     );
     expect(tree.root.findAllByType("h2").map(textOf)).toEqual([
-      "Finished in the last 24 hours · 9 merged · 1 cancelled · newest PR #100, 10m ago",
+      "Finished in the last 24 hours · 9 merged · 1 cancelled",
     ]);
     expect(titles(tree)).toEqual(["d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"]);
     expect(tree.root.findAll((node) => node.props["aria-expanded"] !== undefined)).toEqual([]);
@@ -118,6 +118,27 @@ describe("FinishedRecently", () => {
     act(() => button!.props.onClick());
     expect(titles(tree)).toEqual(["d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9"]);
     expect(showAll(tree)).toEqual([]);
+  });
+
+  it("names the newest PR in the heading only while its row is folded behind Show all", () => {
+    const cancelledFirst = [
+      ...Array.from({ length: 8 }, (_, index) =>
+        ended(
+          `c${index}`,
+          "cancelled",
+          new Date(Date.parse("2026-12-05T14:50:00.000Z") - index * 60_000).toISOString(),
+        ),
+      ),
+      ended("m0", "done", "2026-12-05T14:40:00.000Z", { pullRequest: 200 }),
+    ];
+    const tree = render(factoryFinished([{ environmentId, deliveries: cancelledFirst }], nowMs));
+    const heading = () => tree.root.findAllByType("h2").map(textOf);
+    expect(heading()).toEqual([
+      "Finished in the last 24 hours · 1 merged · 8 cancelled · newest PR #200, 20m ago",
+    ]);
+    act(() => showAll(tree)[0]!.props.onClick());
+    expect(titles(tree).at(-1)).toBe("m0");
+    expect(heading()).toEqual(["Finished in the last 24 hours · 1 merged · 8 cancelled"]);
   });
 
   it("marks each row by how it ended, mutes a cancelled one and shows no status pill", () => {

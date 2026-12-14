@@ -24,6 +24,7 @@ import {
   runStateOf,
   selectWorkProject,
   WORK_DEFAULT_MARKDOWN_SOURCE,
+  WORK_STATUS_LABELS,
   type WorkThreadShell,
   workBranchPreview,
   workCloseOnMerge,
@@ -308,6 +309,56 @@ describe("workListGroup", () => {
     ]);
   });
 
+  it("puts Not started items that wait on an open item after those that can start, each in sort order", () => {
+    const entries = [
+      { key: "waits-new", blocked: true, updatedAt: "2026-12-14T09:00:00Z" },
+      { key: "ready-mid", blocked: false, updatedAt: "2026-12-13T09:00:00Z" },
+      { key: "waits-old", blocked: true, updatedAt: "2026-12-12T09:00:00Z" },
+      { key: "ready-new", blocked: false, updatedAt: "2026-12-14T10:00:00Z" },
+      { key: "ready-old", blocked: false, updatedAt: "2026-12-11T09:00:00Z" },
+    ].map((entry) => ({ ...entry, priority: null }));
+    const sorted = entries.toSorted(compareWorkItems("updated"));
+    expect(
+      workListGroups(
+        sorted,
+        () => "not-started",
+        [],
+        (entry) => entry.blocked,
+      ).map(({ group, entries: listed }) => [group, listed.map((entry) => entry.key)]),
+    ).toEqual([["not-started", ["ready-new", "ready-mid", "ready-old", "waits-new", "waits-old"]]]);
+  });
+
+  it("orders only Not started by what waits, leaving other groups in sort order", () => {
+    const entries = [
+      { key: "a", group: "in-progress", blocked: true },
+      { key: "b", group: "in-progress", blocked: false },
+    ] as const;
+    expect(
+      workListGroups(
+        entries,
+        (entry) => entry.group,
+        [],
+        (entry) => entry.blocked,
+      ).map(({ entries: listed }) => listed.map((entry) => entry.key)),
+    ).toEqual([["a", "b"]]);
+  });
+
+  it("moves an item up once its blocker closes and the next read says it no longer waits", () => {
+    const first = [
+      { key: "a", blocked: true },
+      { key: "b", blocked: false },
+    ];
+    const order = (read: ReadonlyArray<{ key: string; blocked: boolean }>) =>
+      workListGroups(
+        read,
+        () => "not-started",
+        [],
+        (entry) => entry.blocked,
+      ).flatMap(({ entries: listed }) => listed.map((entry) => entry.key));
+    expect(order(first)).toEqual(["b", "a"]);
+    expect(order(first.map((entry) => ({ ...entry, blocked: false })))).toEqual(["a", "b"]);
+  });
+
   it("keeps an unread Done header to unfold even with nothing under it", () => {
     const entries = [{ key: "a", group: "not-started" }] as const;
     expect(
@@ -395,7 +446,7 @@ describe("workItemSignal", () => {
     const label = (...args: Parameters<typeof workItemSignalLabel>) =>
       mFallback(workItemSignalLabel(...args));
     expect(workItemSignal(cancelled, [], idle)).toBe("stopped");
-    expect(label("stopped", cancelled)).toBe("Cancelled");
+    expect(label("stopped", cancelled)).toBe("Delivery cancelled");
     expect(workItemSignalCancelled("stopped", cancelled)).toBe(true);
     expect(workItemSignal(stoppedRun, [], idle)).toBe("stopped");
     expect(label("stopped", stoppedRun)).toBe("Stopped");
@@ -1136,6 +1187,15 @@ describe("a Work row's one badge", () => {
       "Finished, review",
     );
     expect(label("finished", {})).toBe("Finished, review");
+  });
+
+  it("names a cancelled delivery apart from the item status Cancelled", () => {
+    const label = (...args: Parameters<typeof workItemSignalLabel>) =>
+      mFallback(workItemSignalLabel(...args));
+    expect(label("stopped", { held: { ended: "delivery", outcome: "stopped", at } })).toBe(
+      "Delivery cancelled",
+    );
+    expect(mFallback(WORK_STATUS_LABELS.cancelled)).toBe("Cancelled");
   });
 });
 

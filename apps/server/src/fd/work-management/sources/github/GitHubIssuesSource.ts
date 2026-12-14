@@ -867,6 +867,7 @@ const summaryOfDetail = (detail: ReturnType<typeof toDetail>): WorkItemSummary =
     commentsTruncated: _commentsTruncated,
     children: _children,
     blocking: _blocking,
+    related: _related,
     transitions: _transitions,
     locator: _locator,
     ...summary

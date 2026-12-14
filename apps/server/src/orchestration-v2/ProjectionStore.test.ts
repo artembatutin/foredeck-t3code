@@ -10227,7 +10227,16 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           runs: [{ id: runId, ordinal: 1, status: "completed" }],
           repositories: [],
           checkpointScopes: [
-            { id: scopeId, runId, kind: "root_run", cwd: "/repo/worktree", repositoryId: null },
+            {
+              id: scopeId,
+              runId,
+              kind: "root_run",
+              cwd: "/repo/worktree",
+              repositoryId: null,
+              // A single-checkout scope has no repository label or path; SQLite reads them as null.
+              label: null,
+              repositoryPath: null,
+            },
           ],
           checkpoints: [
             { scopeId, runId, appRunOrdinal: 1, ordinalWithinScope: 1, status: "ready", ref },

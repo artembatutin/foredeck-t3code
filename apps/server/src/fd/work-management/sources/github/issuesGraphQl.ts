@@ -83,7 +83,7 @@ export const issueDetailQuery = (fields: IssueFieldSet) => `
         ${
           fields === "full"
             ? `subIssues(first: 50) { nodes { number title state stateReason } }
-        blocking(first: 50) { nodes { number } }`
+        blocking(first: 50) { nodes { number state stateReason } }`
             : ""
         }
         comments(last: 50) {

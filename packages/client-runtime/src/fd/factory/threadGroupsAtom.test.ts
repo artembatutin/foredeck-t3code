@@ -4,6 +4,7 @@ import {
   type OrchestrationV2ThreadShell,
   ProjectId,
   RuntimeRequestId,
+  ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import {
@@ -66,6 +67,7 @@ function harness(input: {
   readonly active: ReadonlyArray<FactoryDelivery>;
   readonly ended: ReadonlyArray<FactoryDelivery>;
   readonly threads: ReadonlyArray<OrchestrationV2ThreadShell>;
+  readonly factorySupported?: boolean;
 }) {
   const listInputs: Array<FactoryDeliveryListInput> = [];
   const endedReads: Array<string> = [];
@@ -80,7 +82,7 @@ function harness(input: {
         : AsyncResult.success<FactoryDelivery>(ended),
     );
   });
-  const supported = Atom.make(true);
+  const supported = Atom.make(input.factorySupported ?? true);
   const index = Atom.make<ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>>(
     indexOf(input.threads),
   );
@@ -222,5 +224,63 @@ describe("createFactoryThreadGroupsAtom", () => {
       },
     ]);
     expect(reads.groups().byAuthor.get(authorKey("a1"))?.threads[0]?.waitsOnOwner).toBe(true);
+  });
+});
+
+describe("createFactoryThreadGroupsAtom with a scheduled task's runs", () => {
+  const TASK = ScheduledTaskId.make("release-loop");
+  const run = (id: string, minute: number, overrides: Partial<OrchestrationV2ThreadShell> = {}) =>
+    shell(ThreadId.make(id), minute, { scheduledTaskId: TASK, ...overrides });
+  const key = (id: string) => threadKey({ environmentId: ENV, threadId: ThreadId.make(id) });
+
+  it("stacks the runs under the newest one where the environment has no Factory", () => {
+    using reads = harness({
+      active: [],
+      ended: [],
+      factorySupported: false,
+      threads: [run("run-1", 1), run("run-3", 3), run("run-2", 2), shell(ThreadId.make("own"), 4)],
+    });
+    const stack = reads.groups().byAuthor.get(key("run-3"));
+    expect(stack?.kind).toBe("scheduledTask");
+    expect(stack?.threads.map((grouped) => grouped.threadId)).toEqual([
+      ThreadId.make("run-2"),
+      ThreadId.make("run-1"),
+    ]);
+    expect([...reads.groups().authorOf.keys()].toSorted()).toEqual([key("run-1"), key("run-2")]);
+  });
+
+  it("keeps a failed run on its own row until it is settled", () => {
+    const failed = run("run-3", 3, { status: "failed" });
+    using reads = harness({
+      active: [],
+      ended: [],
+      threads: [run("run-1", 1), run("run-2", 2), failed],
+    });
+    expect(reads.groups().byAuthor.get(key("run-2"))?.threads.length).toBe(1);
+    expect(reads.groups().authorOf.has(key("run-3"))).toBe(false);
+
+    reads.setThreads([run("run-1", 1), run("run-2", 2), { ...failed, settledOverride: "settled" }]);
+    expect(reads.groups().byAuthor.get(key("run-3"))?.threads.length).toBe(2);
+  });
+
+  it("leaves archived runs, other tasks' runs and a delivery's threads out of the stack", () => {
+    const deliveryRuns = threadsOf("a1", 10).map((thread) => ({
+      ...thread,
+      scheduledTaskId: TASK,
+    }));
+    using reads = harness({
+      active: [delivery("a1", "running")],
+      ended: [],
+      threads: [
+        ...deliveryRuns,
+        run("run-1", 1),
+        run("run-2", 2),
+        run("archived", 3, { archivedAt: v2Now }),
+        run("other-task", 4, { scheduledTaskId: ScheduledTaskId.make("other") }),
+      ],
+    });
+    const stack = reads.groups().byAuthor.get(key("run-2"));
+    expect(stack?.threads.map((grouped) => grouped.threadId)).toEqual([ThreadId.make("run-1")]);
+    expect(reads.groups().byAuthor.get(authorKey("a1"))?.kind).toBe("delivery");
   });
 });

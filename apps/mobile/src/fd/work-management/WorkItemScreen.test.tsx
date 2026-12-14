@@ -1,4 +1,5 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { WorkThreadDeliveryOf } from "@t3tools/client-runtime/fd/work-management";
 import {
   type WorkComment,
   type WorkItemDetail,
@@ -155,8 +156,11 @@ vi.mock("./shared", () => ({
   Rows: ({ children }: { children?: ReactNode }) => <>{children}</>,
   Field: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   WorkSheet: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  STATUS_LABELS: { todo: "To do" },
-  STATUS_SYMBOLS: { todo: { icon: "circle", tint: "" } },
+  STATUS_LABELS: { todo: "To do", done: "Done" },
+  STATUS_SYMBOLS: {
+    todo: { icon: "circle", tint: "" },
+    done: { icon: "checkmark.circle", tint: "" },
+  },
 }));
 vi.mock("./state", () => ({
   useWorkItem: () => ({
@@ -348,6 +352,28 @@ describe("the item's Time row", () => {
   });
 });
 
+describe("the item's relationship rows", () => {
+  const blockersOf = () =>
+    [...details().querySelectorAll<HTMLElement>("[aria-label='Blocked by']")].map(
+      (row) => row.dataset.description,
+    );
+
+  it("shows each blocker with its status, and no empty Blocked by row", () => {
+    const blockers = [WorkItemId.make("PROJ-2"), WorkItemId.make("PROJ-3")];
+    render(
+      jira({
+        blockedBy: blockers,
+        related: blockers.map((itemId) => ({ itemId, key: itemId, status: "done" as const })),
+      }),
+    );
+    expect(blockersOf()).toEqual(["PROJ-2 · Done", "PROJ-3 · Done"]);
+
+    render(jira({ capabilities: { ...jira().capabilities, fields: ["blockedBy", "parent"] } }));
+    expect(blockersOf()).toEqual([]);
+    expect(byLabel(details(), "Add parent or blocker")).not.toBeNull();
+  });
+});
+
 describe("the item's Fix versions row", () => {
   it("opens the versions sheet where the source has versions", async () => {
     render(jira());
@@ -439,6 +465,40 @@ describe("a comment's menu", () => {
     expect(world.alert).toHaveBeenCalledTimes(1);
     const [, , buttons] = world.alert.mock.calls[0] as [string, string, Array<{ text: string }>];
     expect(buttons.map((button) => button.text)).toEqual(["Cancel", "Unlink"]);
+  });
+
+  it("labels a delivery's thread by the name its delivery gives it, not the thread's title", () => {
+    const threadLink = {
+      ref,
+      threadId: "thread-review",
+      source: "started",
+      linkedAt: "2026-10-31T00:00:00.000Z",
+      snapshot: { key: "PROJ-1", title: "T", status: "todo", url: null, revision: "r1" },
+      run: null,
+    };
+    const deliveries = Object.assign(() => null, {
+      ThreadDeliveries: ({
+        children,
+      }: {
+        readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+      }) =>
+        children(() => ({ deliveryId: "d1", role: "Reviewer", name: "Review 2", latest: true })),
+    });
+    world.item = jira({ links: [threadLink] } as unknown as Partial<WorkItemDetail>);
+    act(() =>
+      root.render(
+        <WorkItemScreen
+          {...({
+            route: {
+              params: { environmentId, projectId, sourceId: ref.sourceId, itemId: ref.itemId },
+            },
+          } as Parameters<typeof WorkItemScreen>[0])}
+          itemSection={deliveries}
+        />,
+      ),
+    );
+    const threads = container.querySelector("section[aria-label='Threads']")!;
+    expect(byLabel(threads, "Review 2")?.getAttribute("role")).toBe("row");
   });
 
   it("offers no Edit or Delete for a comment Work posted, nor any entry without write access", () => {

@@ -4766,6 +4766,28 @@
   "0cb3ef0a31d378bd": [["count"], " 小时"],
   "1c5bbc27975de5fd": [["count"], " 天"],
   "c43bf503e3b39e97": ["已阻塞 ", ["elapsed"]],
+  "11a79e2a909f81a2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnItem"], " waits on another item"],
+        "other": [["waitOnItem"], " wait on another item"]
+      }
+    ]
+  ],
+  "3237c57fd6136e2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnOwner"], " waits on you"],
+        "other": [["waitOnOwner"], " wait on you"]
+      }
+    ]
+  ],
+  "eedd67c70bd2339a": [["open"], " open, none queued."],
+  "ea8274fe8c4a9f57": [["open"], " open, none queued: ", ["reasons"], "."],
   "533a8dfdd44cd3b7": "已移出队列，直到你重新加入队列或重新交付。",
   "be96ae9e6127946b": "加入队列",
   "8696f5b4541ae22f": "立即交付",
@@ -5237,6 +5259,7 @@
   "44faca1620404c24": "每次改动后在交付的工作树中运行。",
   "036dd66cc5001142": "交付前必须设置。",
   "668fc69e1c299549": ["留空则运行项目自己的脚本 ", ["command"], "。"],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [["reviewer"], " ", ["number"], "：已被后续审查取代 · ", ["commit"]],
   "e54c9d778563560a": [["reviewer"], " ", ["number"], "：已通过 · ", ["commit"]],
   "8f82df318312b09b": [["reviewer"], " ", ["number"], "：阻塞 · ", ["commit"]],
@@ -5257,6 +5280,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], "，第 ", ["attempt"], " 次尝试：仍在运行"],
   "fda315b3ad2e69d0": [["stage"], "，第 ", ["attempt"], " 次尝试"],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5285,6 +5319,19 @@
     ]
   ],
   "782acf290b10128b": "添加此环境中已有的 Git 检出。新对话使用此列表；现有对话保留其已保存的仓库。移除条目会保留其文件。多个仓库共享其检出，并会停用工作树和整轮撤销。",
+  "8286402b302d6c64": ["已收尾 · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "需要输入",
   "8e4718c779c60cce": "已了结",
   "512c0fd8ae5f4b68": "已归档",
@@ -5296,6 +5343,7 @@
   "4cf7cef49b746af5": "已停止",
   "67442077f77e68af": "已完成，待查看",
   "95da9a062b13716c": "没有打开的会话",
+  "9dac1f730c7cc9d1": "Delivery cancelled",
   "18d4890cecb9135c": "已合并",
   "e922a5e3b591753f": "待办",
   "ffa93b248b103822": "进行中",
@@ -6970,6 +7018,8 @@
   "f4d9737c582d5afc": "交付阶段",
   "88cb43c754a224d2": "交付",
   "a069b8e067b76254": "等你处理",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["隐藏此交付下的 ", ["count"]],
   "f256b358d2fca114": ["显示此交付下的 ", ["count"]],
   "77c9fe3c79d5c72e": ["另有 ", ["more"], " 项，", ["waiting"], " 项在等待其他事项"],
@@ -7138,6 +7188,7 @@
   "16de23a63c6fabf6": "小问题",
   "2b28f45376f05f99": "无法开始审查",
   "5e967ff6a8a89887": "用代理审查",
+  "2a198a0b08977644": "Finished, not seen yet",
   "dd0da2838ba51720": ["取消关联 ", ["key"], "？"],
   "6238835f9a65ba3d": "该项和会话都会保留；只会移除它们之间的关联。",
   "924e0352121dc0b3": "取消关联",
@@ -7250,9 +7301,6 @@
   "fb76e91f79908d64": [["author"], " 写道："],
   "99336c2af1808c7a": "已编辑",
   "07fb08ec6b154632": [["author"], " 的评论操作"],
-  "8286402b302d6c64": ["已收尾 · ", ["roles"]],
-  "482d9ae219a426c5": ["已收尾 · ", ["roles"], " · ", ["time"], "前已交付"],
-  "149ea2f85b10bd37": ["已收尾 · ", ["roles"], " · ", ["time"], "前已取消"],
   "8f6dba89bf72fc44": "会话",
   "9681a5809aa2fd0c": "向会话发送更新",
   "943a74ae98731f35": ["将 ", ["key"], " 移回待办"],
@@ -7276,8 +7324,6 @@
   "0d6645c901e9bc2c": "更改优先级",
   "365580e80dae2b92": "无",
   "8dc784034df49b29": "时间",
-  "a84219428f403b1e": "无",
-  "1d96d3ae7365d101": "阻塞",
   "be53fcb88a74fd09": "编辑",
   "6553d991caf0e24a": ["部分内容仅在 ", ["source"], " 中显示。"],
   "1cb3332aec7e72a6": "子项",
@@ -7316,6 +7362,9 @@
   "edbf20fd9c940163": "清除筛选",
   "b3d80dcee85eec69": "正在加载更多工作项",
   "d39f4427827563b3": "加载更多",
+  "a8f0966637fdbc4a": "Nothing open",
+  "189a56e81b75c8dd": "Nothing open matches this search",
+  "2b49b73c23b4f900": "Nothing open matches these filters",
   "68f616beb44f7d1b": "所有来源",
   "f66fc92df602b7d6": "按来源筛选",
   "f73cafb0c66c7b0e": "分配给我",
@@ -7340,10 +7389,10 @@
   "4e141a8dfe18e0cc": "任务是仓库某个文件夹中的 Markdown 文件。Factory 负责交付它们。",
   "26f1c8878ff5e122": "正在添加…",
   "2a192c1083d27dbf": ["使用 ", ["directory"]],
+  "79146744b620e059": [["count"], " of ", ["total"]],
   "4250718736d2092b": "高优先级",
   "f3371f4fb640d105": ["已分配给 ", ["name"]],
   "ddd46d0b26f817eb": "高",
-  "04db4c0673eb2b4e": "无",
   "c18368d12f7b5977": "建议的项目",
   "b52b9c9c690afaed": ["无法加载建议的项目：", ["error"]],
   "d2df0b48fc2124ca": "关闭建议的项目？",
@@ -7489,6 +7538,9 @@
   "1187a20ebf40e815": "工作项请求失败。",
   "1e0a2cebd7be2933": "此连接无法读取工作项",
   "4c933e9525c9f33c": "它是在工作项功能推出前配对的。请从具有工作项访问权限的会话重新配对此设备。",
+  "b305fcdc873e6c9c": ["Open ", ["key"], " in Work"],
+  "1fe14190112874fd": "Add parent or blocker",
+  "1d96d3ae7365d101": "阻塞",
   "25d449961765212f": "无法读取通知权限。",
   "e2609c7786505d7f": "无法请求通知权限。",
   "6a23e2b2e563f467": "智能体提醒",
@@ -11968,7 +12020,6 @@
   "b24786c2d168ef2b": "打开会话。向左滑动可执行收尾和暂缓操作。",
   "b457763e63509c34": ["选择 ", ["title"], " 的暂缓时间"],
   "898d04352debc06e": "打开会话",
-  "2a198a0b08977644": "Finished, not seen yet",
   "a94f4f487f873c7c": "草稿",
   "79e1c2414afe8ab5": "重新连接后发送",
   "b0ee53f27b5d15c8": ["在 ", ["branch"], " 分支新建会话"],

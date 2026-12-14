@@ -76,13 +76,21 @@ vi.mock("../../components/ui/menu", () => {
       disabled,
       "aria-busy": busy,
       ref,
+      render,
     }: {
       children?: ReactNode;
       disabled?: boolean;
       "aria-busy"?: boolean;
       ref?: Ref<HTMLButtonElement>;
+      render?: { props?: { "aria-label"?: string } };
     }) => (
-      <button ref={ref} data-menu-trigger disabled={disabled} aria-busy={busy}>
+      <button
+        ref={ref}
+        data-menu-trigger
+        disabled={disabled}
+        aria-busy={busy}
+        aria-label={render?.props?.["aria-label"]}
+      >
         {children}
       </button>
     ),
@@ -133,7 +141,7 @@ vi.mock("../../components/ui/alert-dialog", () => {
 vi.mock("../../threadRoutes", () => ({}));
 vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
-  FdRelativeTime: () => null,
+  FdRelativeTime: ({ at }: { at: string }) => <time dateTime={at}>4m ago</time>,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("./LinkThreadDialog", () => ({ LinkThreadDialog: () => null }));
@@ -443,11 +451,19 @@ it("folds a long description, as comments fold", async () => {
   await act(async () => view.unmount());
 });
 
-it("keeps the relationship editors open once the item has a parent or blockers", async () => {
+it("gives only the item's present relations a row, adding the empty one from the add button", async () => {
   const view = await renderDetail(detailItem({ blockedBy: [WorkItemId.make("fd-aaaaaa")] }));
-  expect(buttonsNamed(view.root, "Add parent or blocker")).toHaveLength(0);
-  expect(editors(view)).toHaveLength(2);
+  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["blockedBy"]);
+  const [add] = buttonsNamed(section(view, "Relationships"), "Add parent or blocker");
+  await act(async () => add!.props.onClick());
+  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["parent", "blockedBy"]);
   await act(async () => view.unmount());
+  const both = await renderDetail(
+    detailItem({ parent: WorkItemId.make("fd-cccccc"), blockedBy: [WorkItemId.make("fd-aaaaaa")] }),
+  );
+  expect(buttonsNamed(both.root, "Add parent or blocker")).toHaveLength(0);
+  expect(editors(both)).toHaveLength(2);
+  await act(async () => both.unmount());
 });
 
 it("opens a child of the item from its row in Relationships", async () => {
@@ -483,6 +499,70 @@ it("opens a child of the item from its row in Relationships", async () => {
   await act(async () => view.unmount());
 });
 
+it("shows done blockers as chips with their status that open the item, and no empty Parent row", async () => {
+  const onOpenItem = vi.fn();
+  const blockers = [WorkItemId.make("fd-h6e1n3"), WorkItemId.make("fd-web5z8")];
+  shownItem = detailItem({
+    blockedBy: blockers,
+    related: blockers.map((itemId) => ({ itemId, key: itemId, status: "done" as const })),
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemDetail
+        environmentId={EnvironmentId.make("env")}
+        projectId={ProjectId.make("project")}
+        itemRef={ref}
+        onOpenItem={onOpenItem}
+        onClose={vi.fn()}
+      />,
+    );
+  });
+  const relationships = section(view, "Relationships");
+  expect(textOf(relationships)).not.toContain("None");
+  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["blockedBy"]);
+  expect(buttonsNamed(relationships, "Add parent or blocker")).toHaveLength(1);
+  const chips = blockers.map((key) => buttonsNamed(relationships, key)[0]!);
+  expect(chips.map((chip) => statusMarks(chip))).toEqual([["done"], ["done"]]);
+  await act(async () => chips[1]!.props.onClick());
+  expect(onOpenItem).toHaveBeenCalledWith({ sourceId: ref.sourceId, itemId: blockers[1] });
+  await act(async () => view.unmount());
+});
+
+it("shows a blocker the read gave no status for, and an item this one blocks, as chips", async () => {
+  const onOpenItem = vi.fn();
+  shownItem = detailItem({
+    blockedBy: [WorkItemId.make("fd-aaaaaa")],
+    blocking: [WorkItemId.make("fd-st0013")],
+    related: [{ itemId: WorkItemId.make("fd-st0013"), key: "fd-st0013", status: "in_progress" }],
+    capabilities: { ...detailItem().capabilities, fields: ["title", "body"] },
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemDetail
+        environmentId={EnvironmentId.make("env")}
+        projectId={ProjectId.make("project")}
+        itemRef={ref}
+        onOpenItem={onOpenItem}
+        onClose={vi.fn()}
+      />,
+    );
+  });
+  const relationships = section(view, "Relationships");
+  const [blocker] = buttonsNamed(relationships, "fd-aaaaaa");
+  expect(statusMarks(blocker!)).toEqual([]);
+  const [blocked] = buttonsNamed(relationships, "fd-st0013");
+  expect(statusMarks(blocked!)).toEqual(["progress-half"]);
+  await act(async () => blocked!.props.onClick());
+  expect(onOpenItem).toHaveBeenCalledWith({
+    sourceId: ref.sourceId,
+    itemId: WorkItemId.make("fd-st0013"),
+  });
+  expect(buttonsNamed(relationships, "Add parent or blocker")).toHaveLength(0);
+  await act(async () => view.unmount());
+});
+
 const initiative = {
   key: "INIT-1",
   title: "Revenue initiative",
@@ -493,12 +573,11 @@ const initiative = {
 const parentEditor = (view: ReactTestRenderer) =>
   editors(view).find((node) => node.props["data-editor"] === "parent")!;
 
-it("leaves an editable parent without a summary to the editor's own text", async () => {
-  const view = await renderDetail(detailItem({ blockedBy: [WorkItemId.make("fd-aaaaaa")] }));
-  expect(parentEditor(view).props["data-has-display"]).toBe(false);
-  await act(async () => view.unmount());
+it("shows an editable parent without a summary as its key's chip", async () => {
   const markdown = await renderDetail(detailItem({ parent: WorkItemId.make("fd-cccccc") }));
-  expect(parentEditor(markdown).props["data-has-display"]).toBe(false);
+  const editor = parentEditor(markdown);
+  expect(editor.props["data-has-display"]).toBe(true);
+  expect(textOf(editor)).toBe("fd-cccccc");
   await act(async () => markdown.unmount());
 });
 
@@ -551,60 +630,67 @@ it("puts the thread actions in the Threads section, which says None yet. when em
   await act(async () => view.unmount());
 });
 
-it("folds the latest delivery's settled threads under one line saying how it ended", async () => {
-  const settledAt = "2026-12-06T10:00:00.000Z";
-  const settledLink = (threadId: string) =>
-    ({
-      ref,
-      threadId: ThreadId.make(threadId),
-      source: "started",
-      origin: "factory",
-      linkedAt: "2026-12-06T09:00:00.000Z",
-      settledAt,
-      snapshot: {
-        key: "fd-7k3qa2",
-        title: "Ship",
-        status: "todo",
-        url: null,
-        revision: "r1",
-        autoStarted: false,
-      },
-      run: null,
-    }) satisfies WorkThreadLink;
-  shownItem = detailItem({ links: [settledLink("author"), settledLink("reviewer")] });
-  const ended = { outcome: "delivered" as const, at: settledAt };
-  const roles: Record<string, string> = { author: "Author", reviewer: "Reviewer" };
-  const threadDeliveries = ({
-    children,
-  }: {
-    readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
-  }) => children((threadId) => ({ deliveryId: "d1", role: roles[threadId]!, latest: true, ended }));
-  let view!: ReactTestRenderer;
-  await act(async () => {
-    view = create(
-      <WorkItemDetail
-        environmentId={EnvironmentId.make("env")}
-        projectId={ProjectId.make("project")}
-        itemRef={ref}
-        threadDeliveries={threadDeliveries}
-        onClose={vi.fn()}
-      />,
-    );
-  });
-  const linked = section(view, "Threads");
-  expect(textOf(linked)).not.toContain("None yet.");
-  const folds = linked.findAll((node) => node.props["data-fd-fold"] !== undefined);
-  expect(folds).toHaveLength(1);
-  const summary = folds[0]!.findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
-  expect(summary.props["aria-expanded"]).toBe(false);
-  expect(textOf(summary)).toBe("Settled · Author, Reviewer · delivered ");
-  expect(
-    folds[0]!.findAll((node) => node.type === "button" && textOf(node) === "author"),
-  ).toHaveLength(1);
-  await act(async () => view.unmount());
-});
+it.each([
+  ["delivered", "2 threads · Author, Reviewer"],
+  ["cancelled", "2 threads · Author, Reviewer"],
+] as const)(
+  "folds the latest delivery's settled threads, once it was %s, under one line naming them",
+  async (outcome, line) => {
+    const settledAt = "2026-12-06T10:00:00.000Z";
+    const settledLink = (threadId: string) =>
+      ({
+        ref,
+        threadId: ThreadId.make(threadId),
+        source: "started",
+        origin: "factory",
+        linkedAt: "2026-12-06T09:00:00.000Z",
+        settledAt,
+        snapshot: {
+          key: "fd-7k3qa2",
+          title: "Ship",
+          status: "todo",
+          url: null,
+          revision: "r1",
+          autoStarted: false,
+        },
+        run: null,
+      }) satisfies WorkThreadLink;
+    shownItem = detailItem({ links: [settledLink("author"), settledLink("reviewer")] });
+    const ended = { outcome, at: settledAt };
+    const roles: Record<string, string> = { author: "Author", reviewer: "Reviewer" };
+    const threadDeliveries = ({
+      children,
+    }: {
+      readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+    }) =>
+      children((threadId) => ({ deliveryId: "d1", role: roles[threadId]!, latest: true, ended }));
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <WorkItemDetail
+          environmentId={EnvironmentId.make("env")}
+          projectId={ProjectId.make("project")}
+          itemRef={ref}
+          threadDeliveries={threadDeliveries}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    const linked = section(view, "Threads");
+    expect(textOf(linked)).not.toContain("None yet.");
+    const folds = linked.findAll((node) => node.props["data-fd-fold"] !== undefined);
+    expect(folds).toHaveLength(1);
+    const summary = folds[0]!.findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
+    expect(summary.props["aria-expanded"]).toBe(false);
+    expect(textOf(summary)).toBe(line);
+    expect(
+      folds[0]!.findAll((node) => node.type === "button" && textOf(node).startsWith("Author · ")),
+    ).toHaveLength(1);
+    await act(async () => view.unmount());
+  },
+);
 
-it("names a delivery thread titled after the item by its role and last run, not the item's title", async () => {
+it("names a delivery's threads by role, state and last run, not their titles", async () => {
   const link = (threadId: string, run: WorkThreadLink["run"]) =>
     ({
       ref,
@@ -667,18 +753,156 @@ it("names a delivery thread titled after the item by its role and last run, not 
     const named = linked
       .findAll((node) => node.type === "button" && node.props.onClick)
       .map(textOf)
-      .filter((text) => text.startsWith("Author") || text.includes("docs"));
-    expect(named[0]).toMatch(/^Author · last run failed /);
-    expect(named[0]).not.toContain("Ship");
-    expect(named[0]).not.toContain("fd-7k3qa2");
-    // Another thread keeps its own title.
-    expect(named).toContain("Check the docs build");
+      .filter((text) => text.startsWith("Author") || text.startsWith("Reviewer"));
+    expect(named[0]).toBe("Author · Idle · 4m ago");
+    // A delivery's thread reads its role whatever its title.
+    expect(named).toContain("Reviewer · Idle");
+    expect(textOf(linked)).not.toContain("Ship");
+    expect(textOf(linked)).not.toContain("Check the docs build");
     // The delivery's status badge is the Factory heading's, not each thread's.
     expect(textOf(linked)).not.toContain("Blocked");
   } finally {
     threadShells.current = [];
     await act(async () => view.unmount());
   }
+});
+
+describe("a delivery's thread rows", () => {
+  const link = (threadId: string, settledAt?: string) =>
+    ({
+      ref,
+      threadId: ThreadId.make(threadId),
+      source: "started",
+      origin: "factory",
+      linkedAt: "2026-12-06T09:00:00.000Z",
+      ...(settledAt === undefined ? {} : { settledAt }),
+      snapshot: {
+        key: "fd-7k3qa2",
+        title: "Ship",
+        status: "todo",
+        url: null,
+        revision: "r1",
+        autoStarted: false,
+      },
+      run: settledAt === undefined ? null : { status: "completed", at: settledAt },
+    }) satisfies WorkThreadLink;
+  const shell = (id: string, title: string, settledAt: string | null) => ({
+    id: ThreadId.make(id),
+    environmentId: EnvironmentId.make("env"),
+    title,
+    latestRun: { status: "completed" },
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    settledAt,
+    archivedAt: null,
+  });
+  const settledAt = "2026-12-06T10:00:00.000Z";
+  const threadDeliveries = ({
+    children,
+  }: {
+    readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+  }) =>
+    children((threadId) =>
+      threadId === "reviewer"
+        ? { deliveryId: "d1", role: "Reviewer", name: "Review 2", latest: true }
+        : { deliveryId: "d1", role: "Author", latest: true },
+    );
+  const render = async () => {
+    threadShells.current = [
+      shell("author", "Ship · fd-7k3qa2", null),
+      shell("reviewer", "Review: Ship", settledAt),
+    ];
+    shownItem = detailItem({ links: [link("author"), link("reviewer", settledAt)] });
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <WorkItemDetail
+          environmentId={EnvironmentId.make("env")}
+          projectId={ProjectId.make("project")}
+          itemRef={ref}
+          threadDeliveries={threadDeliveries}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    return view;
+  };
+  afterEach(() => {
+    threadShells.current = [];
+  });
+  const rowLines = (root: ReactTestInstance) =>
+    root
+      .findAll(
+        (node) =>
+          node.type === "button" &&
+          node.props.onClick &&
+          node.props["data-menu-item"] === undefined &&
+          node.props["data-menu-trigger"] === undefined,
+      )
+      .map(textOf);
+
+  it("names a review thread titled after the item by its round and state, not the title", async () => {
+    const view = await render();
+    const lines = rowLines(section(view, "Threads"));
+    expect(lines).toContain("Review 2 · Settled · 4m ago");
+    expect(lines).toContain("Author · Idle");
+    expect(lines.filter((line) => line.includes("Ship"))).toEqual([]);
+    expect(textOf(section(view, "Threads"))).not.toContain("Reviewer");
+    await act(async () => view.unmount());
+  });
+
+  it("puts Unlink in each row's menu, with Open and Copy link, not as a button", async () => {
+    const view = await render();
+    const threads = section(view, "Threads");
+    const menuItems = (name: string) =>
+      buttonsNamed(threads, name).filter((node) => node.props["data-menu-item"] !== undefined);
+    expect(
+      buttonsNamed(threads, "Unlink").filter((node) => node.props["data-menu-item"] === undefined),
+    ).toEqual([]);
+    for (const name of ["Open", "Copy link", "Unlink"]) expect(menuItems(name)).toHaveLength(2);
+    const triggers = threads.findAll(
+      (node) =>
+        node.type === "button" &&
+        node.props["data-menu-trigger"] &&
+        typeof node.props["aria-label"] === "string" &&
+        node.props["aria-label"].startsWith("Actions for "),
+    );
+    expect(triggers.map((node) => node.props["aria-label"])).toEqual([
+      "Actions for Ship · fd-7k3qa2",
+      "Actions for Review: Ship",
+    ]);
+    await act(async () => view.unmount());
+  });
+
+  it("opens a row's menu at the pointer on right-click", async () => {
+    const view = await render();
+    const [card] = section(view, "Threads").findAll(
+      (node) => typeof node.type === "string" && typeof node.props.onContextMenu === "function",
+    );
+    const rowMenus = () =>
+      card!.findAll((node) => typeof node.props.onOpenChange === "function" && node.props.open);
+    expect(rowMenus()).toHaveLength(0);
+    const preventDefault = vi.fn();
+    await act(async () => card!.props.onContextMenu({ preventDefault, clientX: 10, clientY: 20 }));
+    expect(preventDefault).toHaveBeenCalled();
+    expect(rowMenus()).toHaveLength(1);
+    // Anchored at the pointer, not under the "⋯" button.
+    expect(card!.findAll((node) => node.props.anchor !== undefined)).toHaveLength(1);
+    await act(async () => view.unmount());
+  });
+
+  it("leads with Continue on an open thread and keeps Start in the menu", async () => {
+    const view = await render();
+    const threads = section(view, "Threads");
+    const top = (name: string) =>
+      buttonsNamed(threads, name).filter((node) => node.props["data-menu-item"] === undefined);
+    expect(top("Continue")).toHaveLength(1);
+    for (const name of ["Start", "Add to prompt", "Link to a thread"]) {
+      expect(top(name)).toEqual([]);
+      expect(buttonsNamed(threads, name)).toHaveLength(1);
+    }
+    await act(async () => view.unmount());
+  });
 });
 
 it("shows the item's labels in the status row, beside the label picker and no text field", async () => {
@@ -791,6 +1015,102 @@ describe("an item whose read failed", () => {
     expect(view.root.findAll((node) => node.props["data-spinner"] !== undefined)).toHaveLength(0);
     expect(buttonsNamed(view.root, "Retry")).toHaveLength(0);
     expect(textOf(view.root)).not.toContain("The source could not be reached.");
+    await act(async () => view.unmount());
+  });
+});
+
+describe("a finished item's threads", () => {
+  const endedAt = "2026-12-06T10:00:00.000Z";
+  const settledLink = (threadId: string) =>
+    ({
+      ref,
+      threadId: ThreadId.make(threadId),
+      source: "started",
+      origin: "factory",
+      linkedAt: "2026-12-06T09:00:00.000Z",
+      settledAt: endedAt,
+      snapshot: {
+        key: "fd-7k3qa2",
+        title: "Ship",
+        status: "todo",
+        url: null,
+        revision: "r1",
+        autoStarted: false,
+      },
+      run: null,
+    }) satisfies WorkThreadLink;
+  const roles: Record<string, string> = { author: "Author", reviewer: "Reviewer" };
+  const threadDeliveries = ({
+    children,
+  }: {
+    readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+  }) =>
+    children((threadId) => ({
+      deliveryId: "d1",
+      role: roles[threadId]!,
+      latest: true,
+      ended: { outcome: "delivered", at: endedAt },
+    }));
+  // Factory's section, which says how the delivery ended and when.
+  const factorySection: WorkItemSection = () => (
+    <section aria-label="Factory">
+      Done · PR #417 merged <time dateTime={endedAt}>4m ago</time>
+    </section>
+  );
+  const render = async (status: WorkItemDetailValue["status"]) => {
+    shownItem = detailItem({ status, links: [settledLink("author"), settledLink("reviewer")] });
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <WorkItemDetail
+          environmentId={EnvironmentId.make("env")}
+          projectId={ProjectId.make("project")}
+          itemRef={ref}
+          itemSection={factorySection}
+          threadDeliveries={threadDeliveries}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    return view;
+  };
+  const topLevel = (root: ReactTestInstance, name: string) =>
+    buttonsNamed(root, name).filter((node) => node.props["data-menu-item"] === undefined);
+  const menuItems = (root: ReactTestInstance, name: string) =>
+    buttonsNamed(root, name).filter((node) => node.props["data-menu-item"] !== undefined);
+
+  it.each(["done", "cancelled"] as const)(
+    "says once when a %s item's delivery ended and puts the thread actions in one menu",
+    async (status) => {
+      const view = await render(status);
+      expect(view.root.findAll((node) => node.type === "time")).toHaveLength(1);
+      expect(textOf(view.root).split("4m ago")).toHaveLength(2);
+      const threads = section(view, "Threads");
+      for (const name of ["Start", "Add to prompt", "Link to a thread"]) {
+        expect(topLevel(view.root, name)).toHaveLength(0);
+        expect(menuItems(threads, name)).toHaveLength(1);
+      }
+      expect(
+        threads.findAll(
+          (node) =>
+            node.type === "button" &&
+            node.props["data-menu-trigger"] &&
+            node.props["aria-label"] === "Thread actions",
+        ),
+      ).toHaveLength(1);
+      await act(async () => view.unmount());
+    },
+  );
+
+  it("leads an open item's thread actions with Start and folds the rest into one menu", async () => {
+    const view = await render("in_progress");
+    const threads = section(view, "Threads");
+    expect(topLevel(threads, "Start")).toHaveLength(1);
+    expect(menuItems(threads, "Start")).toHaveLength(0);
+    for (const name of ["Add to prompt", "Link to a thread"]) {
+      expect(topLevel(threads, name)).toHaveLength(0);
+      expect(menuItems(threads, name)).toHaveLength(1);
+    }
     await act(async () => view.unmount());
   });
 });
@@ -1379,7 +1699,12 @@ describe("the status button while a picked status is written", () => {
     );
     const view = await renderDetail(backlog);
     const trigger = () =>
-      view.root.find((node) => node.type === "button" && node.props["data-menu-trigger"] === true);
+      view.root.find(
+        (node) =>
+          node.type === "button" &&
+          node.props["data-menu-trigger"] === true &&
+          node.props["aria-label"] !== "Thread actions",
+      );
     const spinners = () =>
       trigger().findAll((node) => node.type === "span" && node.props["data-spinner"] === true);
     await act(async () => {

@@ -77,7 +77,17 @@ export const IssueDetailJson = Schema.Struct({
       ),
     ),
   ),
-  blocking: Schema.optional(Schema.NullOr(Connection(Schema.Struct({ number: Schema.Int })))),
+  blocking: Schema.optional(
+    Schema.NullOr(
+      Connection(
+        Schema.Struct({
+          number: Schema.Int,
+          state: Schema.optional(Schema.String),
+          stateReason: Schema.optional(Schema.NullOr(Schema.String)),
+        }),
+      ),
+    ),
+  ),
   comments: Schema.Struct({
     totalCount: Schema.Int,
     pageInfo: Schema.optional(CommentsPageInfo),
@@ -319,6 +329,20 @@ export const toDetail = (sourceId: WorkSourceId, issue: IssueDetailJson): WorkSo
     ...optionalCursor(olderCommentsCursor(issue.comments.pageInfo)),
     children,
     blocking: nodes(issue.blocking).map((entry) => WorkItemId.make(String(entry.number))),
+    related: [
+      ...nodes(issue.blockedBy).filter((blocker) => isOpenState(blocker.state)),
+      ...nodes(issue.blocking),
+    ].flatMap((entry) =>
+      entry.state === undefined
+        ? []
+        : [
+            {
+              itemId: WorkItemId.make(String(entry.number)),
+              key: `#${entry.number}`,
+              status: issueStatus(entry.state, "stateReason" in entry ? entry.stateReason : null),
+            },
+          ],
+    ),
     transitions: [],
   };
 };

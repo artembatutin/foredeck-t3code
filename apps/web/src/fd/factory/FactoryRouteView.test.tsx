@@ -1,6 +1,7 @@
 import type {
   FactoryFinishedEnvironment,
   FactoryFleetEnvironment,
+  FactoryIdleCounts,
   FactoryUpNextList,
 } from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
@@ -116,10 +117,14 @@ const page = vi.hoisted(() => ({
   start: "automatic" as "automatic" | "owner",
   refresh: (() => {}) as () => void,
   openProjectSettings: vi.fn(),
+  navigate: vi.fn(),
+  /** What the open items of the projects the idle line reads wait on. */
+  idle: null as FactoryIdleCounts | null,
+  idleProjects: [] as ReadonlyArray<unknown>,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => page.navigate,
   useLocation: () => undefined,
 }));
 vi.mock("./hooks", () => ({
@@ -134,6 +139,10 @@ vi.mock("./hooks", () => ({
   useFactoryUpNext: () =>
     page.showsUpNext ? [{ ...upNext(projectA, 2), start: page.start }, upNext(projectB, 3)] : [],
   useRefreshFactoryFleet: () => page.refresh,
+  useFactoryIdleCounts: (projects: ReadonlyArray<unknown>) => {
+    page.idleProjects = projects;
+    return page.idle;
+  },
 }));
 vi.mock("../../hooks/useLiveRefresh", () => ({ useLiveRefresh: () => {} }));
 vi.mock("../../hooks/useNowMinute", () => ({ useNowMinute: () => "2026-12-05T15:00" }));
@@ -231,6 +240,9 @@ afterEach(() => {
   page.start = "automatic";
   page.refresh = () => {};
   page.openProjectSettings.mockReset();
+  page.navigate.mockReset();
+  page.idle = null;
+  page.idleProjects = [];
 });
 
 const render = () => {
@@ -327,18 +339,58 @@ describe("FactoryRouteView", () => {
     );
   });
 
-  it("names the project of the newest pull request with every project shown, and not on a project's tab", () => {
+  it("says what the chosen project's open items wait on when nothing runs or is queued", () => {
+    page.fleet = { environments: [{ environmentId, supported: true, deliveries: [] }] };
+    page.showsUpNext = false;
+    page.idle = { open: 11, more: false, waitOnItem: 5, waitOnOwner: 0 };
+    act(() => {
+      renderer = create(<FactoryRouteView search={{ project: `${environmentId}:${projectB}` }} />);
+    });
+    const [idle] = renderer!.root.findAll(
+      (node) => node.type === "p" && /^Nothing running/.test(textOf(node)),
+    );
+    expect(textOf(idle!)).toBe("Nothing running. 11 open, none queued: 5 wait on another item.");
+    expect(page.idleProjects).toEqual([{ environmentId, projectId: projectB }]);
+  });
+
+  it("opens the chosen project's Work list from the idle line, and the projects page with All", () => {
+    page.fleet = { environments: [{ environmentId, supported: true, deliveries: [] }] };
+    page.showsUpNext = false;
+    const openWork = () => {
+      const [button] = renderer!.root.findAll(
+        (node) => node.type === "button" && textOf(node) === "Open Work",
+      );
+      act(() => button!.props.onClick());
+    };
+    const project = `${environmentId}:${projectB}`;
+    act(() => {
+      renderer = create(<FactoryRouteView search={{ project }} />);
+    });
+    openWork();
+    expect(page.navigate).toHaveBeenLastCalledWith({ to: "/work", search: { project } });
+
+    act(() => renderer?.unmount());
+    act(() => {
+      renderer = create(<FactoryRouteView search={{ project: "all" }} />);
+    });
+    openWork();
+    expect(page.navigate).toHaveBeenLastCalledWith({ to: "/work" });
+    // With every project shown, the line reads no project's items.
+    expect(page.idleProjects).toEqual([]);
+  });
+
+  it("leaves the newest pull request out of the finished heading on every tab while its row is shown", () => {
     const heading = (root: ReturnType<typeof render>) =>
       root
         .findAllByType("h2")
         .map(textOf)
         .find((text) => text.startsWith("Finished"));
-    expect(heading(render())).toContain("newest PR #12 in Alpha, 8m ago");
+    expect(heading(render())).toBe("Finished in the last 24 hours · 7 merged");
     act(() => renderer?.unmount());
     act(() => {
       renderer = create(<FactoryRouteView search={{ project: `${environmentId}:${projectB}` }} />);
     });
-    expect(heading(renderer!.root)).toContain("newest PR #11, 8m ago");
+    expect(heading(renderer!.root)).toBe("Finished in the last 24 hours · 1 merged");
   });
 
   it("heads the page with refresh, then the settings icon, which opens the project's Factory settings", () => {

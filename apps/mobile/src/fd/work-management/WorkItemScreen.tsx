@@ -15,10 +15,10 @@ import {
   workSentryFactsText,
   workStartEntry,
   type WorkItemHold,
-  type WorkDeliveryEnd,
   type WorkLinkedThreadRow,
   type WorkThreadDeliveryOf,
   workLinkedThreadGroups,
+  workSettledThreadsLine,
   workStatusInput,
   workStatusUndo,
   type WorkUndo,
@@ -42,6 +42,7 @@ import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type {
   WorkComment,
   WorkItemDetail,
+  WorkItemId,
   WorkNativeStatus,
   WorkPriority,
   WorkSourceKind,
@@ -109,6 +110,7 @@ import { useOpenWorkThread } from "./useOpenWorkThread";
 import type { WorkEditField } from "./WorkEditSheet";
 import { workTimeSummary } from "./WorkTimeSheet";
 import { WorkParentRow } from "./WorkParentRow";
+import { useWorkRelatedRows } from "./useWorkRelatedRows";
 
 export type { WorkItemParams };
 
@@ -333,6 +335,14 @@ function LoadedItem({
     itemId: item.ref.itemId,
   };
   const edit = (field: WorkEditField) => navigation.navigate("WorkEdit", { ...params, field });
+  const openItem = (itemId: WorkItemId) =>
+    navigation.dispatch(StackActions.push("WorkItem", { ...params, itemId }));
+  const relatedRows = useWorkRelatedRows({
+    item,
+    editable: { parent: can("parent"), blockedBy: can("blockedBy") },
+    onEdit: edit,
+    onOpenItem: openItem,
+  });
   const [older, setOlder] = useAtom(workOlderCommentsAtom(workOlderCommentsKey(params)));
   const [loadingOlder, setLoadingOlder] = useState(false);
   const openStart = () => navigation.navigate("WorkStart", params);
@@ -752,23 +762,7 @@ function LoadedItem({
     );
   };
 
-  const settledSummary = (roles: string, ended: WorkDeliveryEnd | null) => {
-    if (ended === null) {
-      return gt({
-        context: "the settled threads of an item's latest delivery",
-      })`Settled · ${{ roles }}`;
-    }
-    const time = relativeTime(ended.at, undefined, m);
-    return ended.outcome === "delivered"
-      ? gt({
-          context: "the settled threads of a delivered item",
-        })`Settled · ${{ roles }} · delivered ${{ time }} ago`
-      : gt({
-          context: "the settled threads of a cancelled delivery",
-        })`Settled · ${{ roles }} · cancelled ${{ time }} ago`;
-  };
-
-  const renderLinkRow = ({ link }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
+  const renderLinkRow = ({ link, name }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
     const shell = shellById.get(link.threadId);
     const title = shell?.title ?? gt({ context: "fallback title of a thread" })`Thread`;
     const prompts = linkPrompts(link, item);
@@ -793,7 +787,8 @@ function LoadedItem({
           onPress={() => openThread(environmentId, link.threadId)}
         >
           <ListRowLayout
-            label={title}
+            // A delivery's thread is named for its role, not a title that repeats the item's.
+            label={name ?? title}
             description={[
               m(RUN_STATE_LABELS[runStateOf(shell)]),
               link.run ? gt`last run ${{ status: workRunStatusLabel(link.run.status, m) }}` : null,
@@ -831,8 +826,7 @@ function LoadedItem({
   const linkedThreads = (deliveryOf: WorkThreadDeliveryOf | null) => {
     const groups = workLinkedThreadGroups(item.links, deliveryOf);
     const settled = groups.settled;
-    const settledLine =
-      settled === null ? "" : settledSummary(settled.roles.join(", "), settled.ended);
+    const settledLine = settled === null ? "" : workSettledThreadsLine(settled, m);
     return (
       <ListSection title={gt`Threads`}>
         <Rows>
@@ -1116,29 +1110,9 @@ function LoadedItem({
                 item={item}
                 editable={can("parent")}
                 onEdit={() => edit("parent")}
-                onOpenItem={(itemId) =>
-                  navigation.dispatch(StackActions.push("WorkItem", { ...params, itemId }))
-                }
+                onOpenItem={openItem}
               />
-              {can("blockedBy") ? (
-                <ListRow
-                  label={gt`Blocked by`}
-                  description={
-                    item.blockedBy.length === 0
-                      ? gt({ context: "no blocking work items" })`Nothing`
-                      : item.blockedBy.join(", ")
-                  }
-                  onPress={() => edit("blockedBy")}
-                />
-              ) : item.blockedBy.length > 0 ? (
-                <ListRowLayout label={gt`Blocked by`} description={item.blockedBy.join(", ")} />
-              ) : null}
-              {item.blocking.length > 0 ? (
-                <ListRowLayout
-                  label={gt({ context: "work items this one blocks" })`Blocking`}
-                  description={item.blocking.join(", ")}
-                />
-              ) : null}
+              {relatedRows}
             </Rows>
           </ListSection>
 
