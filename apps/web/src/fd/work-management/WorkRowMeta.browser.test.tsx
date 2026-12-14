@@ -90,3 +90,44 @@ it("keeps the priority's slot on a row without one, so its assignee starts in pl
 
   expect(leftOf("fd-ts0004", "· Ann")).toBe(leftOf("fd-ts0002", "· Ann"));
 });
+
+const people = [
+  { key: "fd-as0001", assignee: { id: "a", label: "Ann" } },
+  { key: "fd-as0002", assignee: { id: "b", label: "Maximilian Schwarzenegger" } },
+  { key: "fd-as0003", assignee: null },
+] as const;
+
+it("starts a row's labels in the same place whatever its assignee's name, or with none", async () => {
+  using _styles = appStyles();
+  await using _screen = await render(
+    <div style={{ width: 640 }}>
+      {people.map(({ key, assignee }) => (
+        <div key={key} data-row={key}>
+          <FdListRow
+            glyph={null}
+            reference={key}
+            title={`Title of ${key}`}
+            meta={
+              <WorkRowMeta
+                priorityScheme={null}
+                prioritySlot
+                assigneeSlot
+                parts={workRowMeta({
+                  item: { priority: "medium", labels: ["ui"], assignee },
+                  sourceLabel: "Tasks",
+                  sourceCount: 1,
+                  ownedLabels: [],
+                })}
+              />
+            }
+            onSelect={() => undefined}
+          />
+        </div>
+      ))}
+    </div>,
+  );
+
+  const labels = people.map(({ key }) => leftOf(key, "· ui"));
+  expect(labels[1]).toBe(labels[0]);
+  expect(labels[2]).toBe(labels[0]);
+});

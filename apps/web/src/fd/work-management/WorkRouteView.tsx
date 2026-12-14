@@ -1054,8 +1054,9 @@ function WorkProjectView({
   });
   const isSelected = refMatches;
   const ownedLabels = rowSignal?.ownedLabels ?? NO_LABELS;
-  // One row's priority keeps the slot on every row, so labels start in place down the list.
+  // One row's priority or assignee keeps that slot on every row, so labels start in place.
   const prioritySlot = rowEntries.some(({ item }) => item.priority !== null);
+  const assigneeSlot = rowEntries.some(({ item }) => Boolean(item.assignee));
   const renderRow = (
     { source, item, signal, markDone }: (typeof rowEntries)[number],
     place?: WorkQueuePlace,
@@ -1077,6 +1078,7 @@ function WorkProjectView({
         place={rowPlace(item, place)}
         placeTitle={rowPlaceTitle(item, place)}
         prioritySlot={prioritySlot}
+        assigneeSlot={assigneeSlot}
         markDone={markDone}
         mention={workSearchMention(item, term)}
         priorityScheme={prioritySchemeOf(item)}
@@ -1866,6 +1868,7 @@ const WorkItemRow = memo(function WorkItemRow({
   place,
   placeTitle,
   prioritySlot,
+  assigneeSlot,
   markDone,
   mention,
   priorityScheme,
@@ -1893,6 +1896,8 @@ const WorkItemRow = memo(function WorkItemRow({
   placeTitle: string | undefined;
   /** Whether the list's rows keep a priority slot where they have no priority. */
   prioritySlot: boolean;
+  /** Whether the list's rows keep an assignee slot where they have no assignee. */
+  assigneeSlot: boolean;
   /** Whether the item's panel offers Mark done. */
   markDone: boolean;
   /** The key-shaped search the row was found by only through its body, shown for its labels. */
@@ -1959,6 +1964,7 @@ const WorkItemRow = memo(function WorkItemRow({
         <WorkRowMeta
           priorityScheme={priorityScheme}
           prioritySlot={prioritySlot}
+          assigneeSlot={assigneeSlot}
           parts={workRowMeta(
             {
               item,
