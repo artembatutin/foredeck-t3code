@@ -18,6 +18,8 @@ const host = vi.hoisted(() => {
     fleet: null as unknown,
     upNext: [] as unknown,
     projects: [] as unknown,
+    idle: null as unknown,
+    idleProjects: [] as unknown,
     refresh: vi.fn(),
     navigate: vi.fn(),
     openDetail: vi.fn(),
@@ -150,9 +152,11 @@ vi.mock("@effect/atom-react", () => ({
       ? host.permitted[atom.slice("permitted:".length)]
       : atom === "upNext"
         ? host.upNext
-        : atom === "providers"
-          ? []
-          : host.fleet,
+        : atom === "idle"
+          ? host.idle
+          : atom === "providers"
+            ? []
+            : host.fleet,
   useAtomRefresh: () => host.refresh,
 }));
 vi.mock("@react-navigation/native", () => ({
@@ -179,7 +183,27 @@ vi.mock("../../components/ui/AppText", () => ({
     ),
 }));
 vi.mock("../../components/ui/EmptyState", () => ({
-  EmptyState: ({ title }: { title: string }) => <p>{title}</p>,
+  EmptyState: ({
+    title,
+    detail,
+    actionLabel,
+    onAction,
+  }: {
+    title: string;
+    detail?: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  }) => (
+    <div data-empty>
+      <p>{title}</p>
+      {detail === undefined ? null : <p data-detail>{detail}</p>}
+      {actionLabel === undefined ? null : (
+        <button type="button" onClick={onAction}>
+          {actionLabel}
+        </button>
+      )}
+    </div>
+  ),
 }));
 vi.mock("../../components/ui/ErrorBanner", () => ({ ErrorBanner: () => null }));
 vi.mock("../../components/ui/Notice", () => ({ Notice: () => null }));
@@ -238,6 +262,10 @@ vi.mock("./state", () => {
     },
     factoryFleetAtom: "fleet",
     factoryUpNextAtom: () => "upNext",
+    factoryIdleAtom: (projects: unknown) => {
+      host.idleProjects = projects;
+      return "idle";
+    },
   };
 });
 
@@ -285,6 +313,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  host.projects = [];
+  host.idle = null;
 });
 
 const render = async (fleet: FactoryFleetState) => {
@@ -333,6 +363,23 @@ describe("FactoryListScreen", () => {
     expect(headings()).toEqual([]);
     expect(container.querySelector(".tabular-nums")).toBeNull();
     expect(container.textContent).toContain("No active deliveries");
+  });
+
+  it("says what the sole project's open items wait on, and Open Work opens its list", async () => {
+    host.projects = [{ environmentId, id: projectId, title: "App" }];
+    host.upNext = [];
+    host.idle = { open: 11, more: false, waitOnItem: 5, waitOnOwner: 0 };
+    await render(fleetOf([]));
+
+    expect(host.idleProjects).toEqual([{ environmentId, projectId }]);
+    expect(container.querySelector("[data-detail]")?.textContent).toBe(
+      "11 open, none queued: 5 wait on another item.",
+    );
+    const open = [...container.querySelectorAll<HTMLButtonElement>("[data-empty] button")].find(
+      (node) => node.textContent === "Open Work",
+    );
+    await act(async () => open?.click());
+    expect(host.navigate).toHaveBeenCalledWith("WorkList", { environmentId, projectId });
   });
 
   it("says why a delivery is blocked in a sentence, for how long, and draws its stages", async () => {

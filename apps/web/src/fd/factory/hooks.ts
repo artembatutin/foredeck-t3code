@@ -8,6 +8,7 @@ import {
   factoryThreadStatus,
   factoryStartSetupSettings,
   type FactoryStatusPresentation,
+  createFactoryIdleAtoms,
   createFactoryUpNextAtoms,
   type FactoryUpNextList,
   type FactoryUpNextProject,
@@ -241,6 +242,22 @@ export function useFactoryUpNext(
   const readable = new Set(useReadableWorkEnvironments());
   return useAtomValue(
     upNextAtom(projects.filter(({ environmentId }) => readable.has(environmentId))),
+  );
+}
+
+const idleAtom = createFactoryIdleAtoms({
+  sources: (query) => workEnvironment.sources(query),
+  pagedList: (input) => workEnvironment.pagedList(input),
+});
+
+/**
+ * What the given projects' open items wait on, for the line that says why nothing runs; null
+ * while unread. Pass no projects unless nothing runs or is queued, so it reads nothing otherwise.
+ */
+export function useFactoryIdleCounts(projects: ReadonlyArray<FactoryUpNextProject>) {
+  const readable = new Set(useReadableWorkEnvironments());
+  return useAtomValue(
+    idleAtom(projects.filter(({ environmentId }) => readable.has(environmentId))),
   );
 }
 

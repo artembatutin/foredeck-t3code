@@ -5271,6 +5271,28 @@
   "0cb3ef0a31d378bd": [["count"], " h"],
   "1c5bbc27975de5fd": [["count"], " d"],
   "c43bf503e3b39e97": ["blockerad i ", ["elapsed"]],
+  "11a79e2a909f81a2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnItem"], " waits on another item"],
+        "other": [["waitOnItem"], " wait on another item"]
+      }
+    ]
+  ],
+  "3237c57fd6136e2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnOwner"], " waits on you"],
+        "other": [["waitOnOwner"], " wait on you"]
+      }
+    ]
+  ],
+  "eedd67c70bd2339a": [["open"], " open, none queued."],
+  "ea8274fe8c4a9f57": [["open"], " open, none queued: ", ["reasons"], "."],
   "533a8dfdd44cd3b7": "Utanför kön tills du köar eller levererar det igen.",
   "be96ae9e6127946b": "Köa",
   "8696f5b4541ae22f": "Leverera nu",
@@ -22900,6 +22922,7 @@
   "04fa13268b1e6bd1": "Factory är inte tillgänglig",
   "a8176b7646549478": "Anslut till en server som erbjuder Factory.",
   "80dfb3287e18cb1f": "Nothing running",
+  "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "Öppna Arbete",
   "7dccce45019811f5": "Leverera ett objekt från Arbete, eller granska och starta en idé med assistenten, så visas dess förlopp här.",
   "5e688ee237421cf6": [
