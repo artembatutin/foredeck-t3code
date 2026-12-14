@@ -257,15 +257,29 @@ export interface FactoryBlockedLine {
   readonly text: string;
 }
 
+/** The prefix the server puts on a reviewer's owner question: `Criterion 2 (its requirement): `. */
+const CRITERION_PREFIX = /^Criterion \d+(?: \((?:[^()]|\([^()]*\))*\))?: /;
+
 /**
- * What a blocked delivery leads with: an owner decision's first question, else "Factory stopped"
- * with the first line of its reason. Undefined unless it is blocked.
+ * What a blocked delivery leads with: what only the owner can do, read from what its last review
+ * left to them (`ownerDecision`) when its review blocked it, else from an owner decision's first
+ * question; otherwise "Factory stopped" with the first line of its reason. Undefined unless it is
+ * blocked.
  */
 export const factoryBlockedLine = (
-  delivery: Pick<FactoryDelivery, "status" | "needsYou" | "blockReason">,
+  delivery: Pick<FactoryDelivery, "status" | "needsYou" | "blockReason" | "stage"> & {
+    readonly reviews?: FactoryDelivery["reviews"] | undefined;
+  },
   resolve: M = mFallback,
 ): FactoryBlockedLine | undefined => {
   if (delivery.status !== "blocked") return undefined;
+  if (factoryBlockedByReview(delivery)) {
+    const decision = delivery.reviews
+      ?.at(-1)
+      ?.details?.criteria.map((criterion) => criterion.ownerDecision?.trim())
+      .find((text) => text !== undefined && text !== "");
+    if (decision !== undefined) return { ask: true, text: decision };
+  }
   const lines = (delivery.needsYou ?? "")
     .split("\n")
     .map((line) => line.trim())
@@ -275,6 +289,7 @@ export const factoryBlockedLine = (
     const question = lines
       .find((line) => line.startsWith("- "))
       ?.slice(2)
+      .replace(CRITERION_PREFIX, "")
       .trim();
     if (question !== undefined && question !== "") return { ask: true, text: question };
   }

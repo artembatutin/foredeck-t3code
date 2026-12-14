@@ -72,6 +72,8 @@ const world = vi.hoisted(() => ({
   passthrough: ({ children }: { children?: ReactNode }) => children ?? null,
   /** Factory's active deliveries, as its fleet lists them. */
   fleetRows: [] as Array<object>,
+  /** Factory's resume command, as a Work row's Resume runs it. */
+  resume: vi.fn(async (_input: object) => ({ _tag: "Success" })),
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -118,6 +120,7 @@ vi.mock("../../components/WorkspaceBreadcrumb", () => ({
   WorkspaceBreadcrumbText: world.passthrough,
 }));
 vi.mock("../../state/environments", () => ({
+  useConnectedEnvironmentIds: () => ["env-a"],
   useEnvironments: () => ({
     environments: [
       { environmentId: "env-a", label: "This Mac" },
@@ -200,8 +203,12 @@ vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (data: unknown) => ({ data, error: null, refresh: () => undefined }),
 }));
 vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: (command: string) =>
-    command === "saveSource" ? world.saveSource : () => undefined,
+  useAtomCommand: (command: unknown) =>
+    command === "saveSource"
+      ? world.saveSource
+      : (command as { tag?: string } | null)?.tag === "factoryResume"
+        ? world.resume
+        : () => undefined,
 }));
 vi.mock("../../state/use-atom-query-runner", () => ({
   useAtomQueryRunner: () => () => undefined,
@@ -222,7 +229,10 @@ vi.mock("../factory/hooks", () => ({
   }),
 }));
 vi.mock("../factory/state", () => ({
-  factoryEnvironment: { settings: () => ({ pipeline: { start: "automatic" } }) },
+  factoryEnvironment: {
+    settings: () => ({ pipeline: { start: "automatic" } }),
+    resume: { tag: "factoryResume", permissionAtom: () => [true] },
+  },
 }));
 vi.mock("../factory/FactoryMergePullRequest", () => ({
   FactoryMergeButton: () => null,
@@ -3024,7 +3034,7 @@ describe("a row under Factory's group headers", () => {
   });
 
   /** A blocked delivery of an item, listed as Factory's fleet lists it. */
-  const blockedRow = (itemId: string, block: Pick<FactoryDelivery, "needsYou" | "blockReason">) =>
+  const blockedRow = (itemId: string, block: Partial<FactoryDelivery>) =>
     factoryFleet([
       {
         environmentId: envA,
@@ -3062,7 +3072,7 @@ describe("a row under Factory's group headers", () => {
         blockReason: "owner_decision",
         needsYou: [
           "The reviewer needs your decision to go on:",
-          "- Enable GitHub Actions on the repository and add the dependency secret",
+          "- Criterion 1 (The workflow runs on push (main only)): Enable GitHub Actions on the repository and add the dependency secret",
           "Answer in a comment on the item, then Resume.",
         ].join("\n"),
       }),
@@ -3076,6 +3086,45 @@ describe("a row under Factory's group headers", () => {
     // The tracker's status stays in the panel.
     expect(text).not.toContain("In development");
     expect(text).not.toContain("Blocked");
+  });
+
+  it("says the reviewer's owner action on a row its review blocked on the same findings", async () => {
+    world.items = [item("fd-review", { title: "Run the workflow", status: "in_progress" })];
+    const ask = "Enable GitHub Actions on the repository and add the dependency secret";
+    world.fleetRows = [
+      blockedRow("fd-review", {
+        blockReason: "repeated_failure",
+        stage: { name: "review", kind: "agent" },
+        needsYou:
+          "The review blocked on the same findings after a repair, so Factory stopped repairing.",
+        reviews: [
+          {
+            headSha: "0123456789abcdef0123456789abcdef01234567",
+            verdict: "changes-required",
+            blocking: true,
+            findings: { high: 0, medium: 0, low: 0 },
+            reviewedAt: "2026-12-13T00:00:00.000Z",
+            details: {
+              findings: [],
+              criteria: [
+                {
+                  criterion: 1,
+                  status: "untested",
+                  detail: "actions/permissions returns enabled: false.",
+                  ownerDecision: ask,
+                },
+              ],
+              missingEvidence: [],
+              omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+            },
+          },
+        ],
+      }),
+    ];
+    const text = rowOf(await show({}), "fd-review");
+    expect(text).toContain(ask);
+    expect(text).toContain("Needs you");
+    expect(text).not.toContain("stopped repairing");
   });
 
   it("says Factory stopped and Blocked, not Needs you, on a row blocked with no ask", async () => {
@@ -3095,6 +3144,43 @@ describe("a row under Factory's group headers", () => {
     );
     expect(text).toContain("Blocked");
     expect(text).not.toContain("Needs you");
+  });
+
+  const resumeOf = (view: ReactTestRenderer, key: string) =>
+    view.root.findAll(
+      (node) =>
+        node.type === "button" && node.props["aria-label"] === `Resume the delivery of ${key}`,
+    )[0];
+
+  it("offers Resume on a row Factory stopped with no ask, and resumes its delivery", async () => {
+    world.items = [item("fd-stopped", { title: "Fix login", status: "in_progress" })];
+    world.fleetRows = [
+      blockedRow("fd-stopped", {
+        blockReason: "repeated_failure",
+        stage: { name: "verify", kind: "command" },
+        needsYou: "Verify failed the same way after a repair, so Factory stopped repairing.",
+      }),
+    ];
+    const view = await show({});
+    const resume = resumeOf(view, "fd-stopped");
+    expect(resume).toBeDefined();
+    await act(async () => resume!.props.onClick());
+    expect(world.resume).toHaveBeenCalledWith({
+      environmentId: envA,
+      input: { deliveryId: "delivery-fd-stopped" },
+    });
+  });
+
+  it("offers no Resume on a row that asks the owner first", async () => {
+    world.items = [item("fd-ask", { title: "Run the workflow", status: "in_progress" })];
+    world.fleetRows = [
+      blockedRow("fd-ask", {
+        blockReason: "owner_decision",
+        needsYou:
+          "The author needs your decision to go on:\n- Pick the release channel\nAnswer in a comment on the item, then Resume.",
+      }),
+    ];
+    expect(resumeOf(await show({}), "fd-ask")).toBeUndefined();
   });
 
   it("names a running delivery's stage once under In progress", async () => {

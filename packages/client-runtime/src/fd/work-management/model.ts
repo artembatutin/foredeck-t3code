@@ -498,18 +498,19 @@ export const workListGroup = (
 
 /**
  * What another feature driving an item (Factory) says of its row's one action: its pull request
- * is ready and the host allows the merge, or one of its deliveries holds the item otherwise (a plan
- * to approve, a stop to resume) and the owner reads it first. Work never reads it.
+ * is ready and the host allows the merge, its delivery stopped with nothing asked of the owner and
+ * Resume moves it, or one of its deliveries holds the item otherwise (a plan to approve, a question
+ * to answer) and the owner reads it first. Work never reads it.
  */
-export type WorkRowActionHint = "merge" | "delivery";
+export type WorkRowActionHint = "merge" | "resume" | "delivery";
 
 /** The one button beside a Work row whose next move is its owner's. */
-export type WorkRowAction = "mark-done" | "merge";
+export type WorkRowAction = "mark-done" | "merge" | "resume";
 
 /**
- * A row's one action: Merge where the driving feature says its pull request can merge, else Mark
- * done where the run finished and the panel would offer it (`markDone`). A blocked row, an item a
- * delivery holds otherwise and a closed item get none.
+ * A row's one action: Merge or Resume where the driving feature offers it, else Mark done where
+ * the run finished and the panel would offer it (`markDone`). A blocked row, an item a delivery
+ * holds otherwise and a closed item get none.
  */
 export const workRowAction = (input: {
   readonly item: Pick<WorkItemSummary, "status" | "blocked">;
@@ -520,6 +521,7 @@ export const workRowAction = (input: {
   const { item, signal, markDone, hint } = input;
   if (item.status === "done" || item.status === "cancelled" || item.blocked) return null;
   if (hint === "merge") return "merge";
+  if (hint === "resume") return "resume";
   if (hint === "delivery") return null;
   return signal === "finished" && markDone ? "mark-done" : null;
 };

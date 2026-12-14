@@ -515,7 +515,7 @@ describe("factoryWorkRowStatus", () => {
           status: "blocked",
           blockReason: "owner_decision",
           needsYou:
-            "The reviewer needs your decision to go on:\n- Enable GitHub Actions on the repository\nAnswer in a comment on the item, then Resume.",
+            "The reviewer needs your decision to go on:\n- Criterion 1 (The workflow runs on push (main only)): Enable GitHub Actions on the repository\nAnswer in a comment on the item, then Resume.",
         }),
         delivery("stopped", "2026-10-26T06:00:00.000Z", {
           status: "blocked",
@@ -1170,7 +1170,7 @@ describe("factoryWorkRowLine", () => {
           status: "blocked",
           blockReason: "owner_decision",
           needsYou:
-            "The reviewer needs your decision to go on:\n- Enable GitHub Actions on the repository and add the dependency secret\nAnswer in a comment on the item, then Resume.",
+            "The reviewer needs your decision to go on:\n- Criterion 1 (The workflow runs on push (main only)): Enable GitHub Actions on the repository and add the dependency secret\nAnswer in a comment on the item, then Resume.",
         }),
       ]),
     ]);

@@ -212,6 +212,7 @@ describe("workRowAction", () => {
     ],
     ["a delivery ready to merge", inProgress, null, false, "merge", "merge"],
     ["Merge over Mark done", inProgress, "finished", true, "merge", "merge"],
+    ["a delivery Factory stopped that Resume moves", inProgress, null, false, "resume", "resume"],
     ["a finished run the panel offers no Mark done for", inProgress, "finished", false, null, null],
     ["a plan waiting on approval", todo, "finished", false, "delivery", null],
     ["a delivery holding a finished run", inProgress, "finished", true, "delivery", null],

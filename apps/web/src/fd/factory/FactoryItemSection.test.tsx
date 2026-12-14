@@ -1410,7 +1410,7 @@ describe("reviewer notes on a card ready for review", () => {
         stage: { name: "review", kind: "agent" },
         needsYou: [
           "The reviewer needs your decision to go on:",
-          "- Enable GitHub Actions on the repository and add the dependency secret",
+          "- Criterion 1 (The workflow runs on push (main only)): Enable GitHub Actions on the repository and add the dependency secret",
           "Answer in a comment on the item, then Resume.",
         ].join("\n"),
       }),
