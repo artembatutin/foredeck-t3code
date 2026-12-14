@@ -896,8 +896,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const isWokeStatus = topStatus?.kind === "woke";
   // A status that takes the age's place; an unseen finish is a dot beside the age instead.
   const slotStatus = topStatus && threadStatusMarkReplacesAge(topStatus.kind) ? topStatus : null;
-  const unseenFinishDot =
-    topStatus !== null && slotStatus === null ? <UnseenFinishDot label={topStatus.label} /> : null;
+  const unseenFinishLabel = topStatus !== null && slotStatus === null ? topStatus.label : null;
+  // In a status slot the dot stays outside the time's span, which ignores the pointer and fades
+  // on hover, so its tooltip opens and it stays beside the row controls.
+  const slotUnseenFinishDot =
+    unseenFinishLabel === null ? null : (
+      <UnseenFinishDot label={unseenFinishLabel} className="me-1 self-center" />
+    );
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1334,12 +1339,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       providerEntryByInstanceId={props.providerEntryByInstanceId}
     />
   );
-  const activityTime = (
-    <>
-      <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
-      {unseenFinishDot}
-    </>
-  );
+  const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
   const runningSubagents = thread.pendingBackgroundTasks.filter(
     (task) => task.kind === "subagent",
   ).length;
@@ -1491,7 +1491,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return (
           // Inline, the status shrinks last rather than spilling, and its icon matches the line's text.
           <span className="min-w-0 shrink-[0.01] truncate text-secondary-label text-xs tabular-nums [&_svg]:size-3.5">
-            {statusNode ?? activityTime}
+            {statusNode ?? (
+              <>
+                {activityTime}
+                {unseenFinishLabel === null ? null : (
+                  <UnseenFinishDot label={unseenFinishLabel} className="ms-1" />
+                )}
+              </>
+            )}
           </span>
         );
       case "title":
@@ -1693,6 +1700,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
               >
+                {inFolder ? slotUnseenFinishDot : null}
                 <span
                   className={cn(
                     "inline-flex justify-end tabular-nums text-secondary-label transition-opacity",
@@ -1750,7 +1758,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       {slotStatus.label}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center text-xs">
+                    <span className="text-xs">
                       <RelativeTimeLabel
                         timestamp={
                           variantAction === "unsettle"
@@ -1758,7 +1766,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                             : resolveThreadActivityTimestamp(thread)
                         }
                       />
-                      {inFolder ? unseenFinishDot : null}
                     </span>
                   )}
                 </span>
@@ -1941,6 +1948,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
               >
+                {statusInSlot ? slotUnseenFinishDot : null}
                 <span
                   className={cn(
                     isWokeStatus && statusInSlot && !pendingSync
@@ -1954,9 +1962,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     ? statusNode
                     : timeInStatusSlot
                       ? activityTime
-                      : statusInSlot
-                        ? unseenFinishDot
-                        : null}
+                      : null}
                 </span>
                 {props.settlementSupported || showSnoozeButton || hasUnsentDraft ? (
                   <span

@@ -158,7 +158,7 @@ export function ThreadStatusMarkIcon(props: {
 }
 
 /** The unread dot beside a row's age, named and tooltipped since it has no word. */
-export function UnseenFinishDot(props: { label: string }) {
+export function UnseenFinishDot(props: { label: string; className?: string }) {
   return (
     <SharedTooltipTrigger
       render={
@@ -166,7 +166,7 @@ export function UnseenFinishDot(props: { label: string }) {
           role="img"
           aria-label={props.label}
           data-thread-status-mark="unread"
-          className="ms-1 inline-flex shrink-0 align-middle"
+          className={cn("inline-flex shrink-0 align-middle", props.className)}
         />
       }
       label={props.label}

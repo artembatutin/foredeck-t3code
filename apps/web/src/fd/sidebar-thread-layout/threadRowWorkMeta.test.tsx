@@ -93,6 +93,7 @@ const noop = () => {};
 function cardRow(
   threadId: ThreadId,
   overrides: Partial<Parameters<typeof makeThreadFixture>[0]> = {},
+  variant: "card" | "folder" = "card",
 ) {
   let renderer: ReturnType<typeof create> | undefined;
   act(() => {
@@ -108,7 +109,7 @@ function cardRow(
             title: "A delete dialog quotes the item it removes",
             ...overrides,
           })}
-          variant="card"
+          variant={variant}
           layout={DEFAULT_SIDEBAR_ROW_LAYOUT}
           variantAction="unsettle"
           settlementSupported
@@ -259,6 +260,38 @@ describe("a sidebar card row of a finished thread the owner has not opened since
       completedAt: hoursAgo(3.5),
     },
   };
+
+  const unseenDots = (root: ReactTestInstance) =>
+    root.findAll(
+      (node) =>
+        typeof node.type === "string" && node.props["aria-label"] === "Finished, not seen yet",
+    );
+  // Classes on the dot or its ancestors that would keep its tooltip shut or hide it on hover.
+  const hoverBlockers = (dot: ReactTestInstance) => {
+    const found: string[] = [];
+    for (let at: ReactTestInstance | null = dot; at !== null; at = at.parent) {
+      if (at.props["data-sidebar-row"] !== undefined) break;
+      if (typeof at.type !== "string") continue;
+      for (const token of String(at.props.className ?? "").split(/\s+/)) {
+        if (/(^|:)pointer-events-none$|(^|:)opacity-0$|(^|:)invisible$/.test(token)) {
+          found.push(token);
+        }
+      }
+    }
+    return found;
+  };
+
+  it.each(["card", "folder"] as const)(
+    "keeps the %s row's dot hoverable and visible while the row controls show",
+    (variant) => {
+      state.linkedThreadId = null;
+      const root = cardRow(ThreadId.make(`thread-unread-${variant}`), unread, variant);
+      const dots = unseenDots(root);
+      expect(dots).toHaveLength(1);
+      expect(hoverBlockers(dots[0]!)).toEqual([]);
+      expect(textOf(root)).toContain("3h");
+    },
+  );
 
   it("keeps its age, with the unread dot beside it instead of the word Done", () => {
     state.linkedThreadId = null;
