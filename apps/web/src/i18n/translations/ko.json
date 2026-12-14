@@ -5469,6 +5469,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", 시도 ", ["attempt"], ": 진행 중"],
   "fda315b3ad2e69d0": [["stage"], ", 시도 ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -21983,6 +21994,13 @@
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "전달 단계",
   "54009b362769d59f": "전달",
+  "f4028f46efa140eb": [
+    "Earlier runs of this scheduled task (",
+    ["runs"],
+    "), open while one of them is open"
+  ],
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "098babab93964418": [
     "이 전달의 ",
     ["count"],
@@ -21990,6 +22008,7 @@
   ],
   "b1c5440242fa8ec2": ["이 전달의 ", ["count"], " 숨기기"],
   "f256b358d2fca114": ["이 전달의 ", ["count"], " 보기"],
+  "79018d17948dfd1c": "Earlier runs of this scheduled task",
   "1cdd3218f6473ff6": "이 전달의 스레드",
   "a069b8e067b76254": "내 차례",
   "66e785d388691d91": "Deliver",

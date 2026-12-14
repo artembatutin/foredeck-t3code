@@ -2,12 +2,22 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import {
   factoryListUnderParent,
   factoryThreadGroups,
+  factoryThreadGroupShownCount,
   indexFactoryThreadGroups,
+  scheduledRunGroups,
+  scheduledRunOf,
 } from "@t3tools/client-runtime/fd/factory";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  RuntimeRequestId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildThreadActionItems } from "../../components/CommandPalette.logic";
@@ -115,5 +125,78 @@ describe("the sidebar's Factory thread groups", () => {
       "thread:environment-test:author",
       "thread:environment-test:reviewer",
     ]);
+  });
+});
+
+describe("the sidebar's stacks of a scheduled task's runs", () => {
+  const TASK = ScheduledTaskId.make("release-loop");
+  const DAY_START = DateTime.makeUnsafe("2026-12-14T00:00:00.000Z");
+  const ROOT_LINEAGE = { parentThreadId: null, relationshipToParent: null } as const;
+  /** A run started `minute` minutes into the day, by `TASK` unless told otherwise. */
+  const run = (id: string, minute: number, waits = false) => ({
+    id: ThreadId.make(id),
+    projectId: PROJECT,
+    scheduledTaskId: TASK,
+    lineage: { ...ROOT_LINEAGE, rootThreadId: ThreadId.make(id) },
+    createdAt: DateTime.add(DAY_START, { minutes: minute }),
+    status: "completed" as const,
+    pendingRuntimeRequest: waits
+      ? {
+          id: RuntimeRequestId.make(`approval-${id}`),
+          kind: "permission" as const,
+          createdAt: DateTime.add(DAY_START, { minutes: minute }),
+        }
+      : null,
+    settledOverride: null,
+  });
+  const groupsOfRuns = (runs: ReadonlyArray<ReturnType<typeof run>>) =>
+    indexFactoryThreadGroups(
+      scheduledRunGroups(
+        ENV,
+        runs.flatMap((shell) => scheduledRunOf(shell) ?? []),
+        new Set(),
+      ),
+    );
+  const key = (id: string) => threadKey({ environmentId: ENV, threadId: ThreadId.make(id) });
+
+  it("lists three runs of one task as one row counting 3, beside the other thread", () => {
+    const threads = [thread("run-1"), thread("run-2"), thread("run-3"), thread("other")];
+    const groups = groupsOfRuns([run("run-1", 1), run("run-2", 2), run("run-3", 3)]);
+    const rows = filterSidebarV2VisibleThreads(
+      threads,
+      null,
+      factoryListUnderParent(new Set(), groups),
+    );
+    expect(ids(rows)).toEqual([ThreadId.make("run-3"), ThreadId.make("other")]);
+    const stack = groups.byAuthor.get(key("run-3"));
+    expect(stack?.kind).toBe("scheduledTask");
+    expect(factoryThreadGroupShownCount(stack!)).toBe(3);
+    // The older runs under it, newest first.
+    expect(stack!.threads.map((grouped) => grouped.threadId)).toEqual([
+      ThreadId.make("run-2"),
+      ThreadId.make("run-1"),
+    ]);
+  });
+
+  it("keeps a run waiting on approval on its own row, out of the count", () => {
+    const threads = [thread("run-1"), thread("run-2"), thread("run-3"), thread("other")];
+    const groups = groupsOfRuns([run("run-1", 1), run("run-2", 2, true), run("run-3", 3)]);
+    const rows = filterSidebarV2VisibleThreads(
+      threads,
+      null,
+      factoryListUnderParent(new Set(), groups),
+    );
+    expect(ids(rows)).toEqual([
+      ThreadId.make("run-2"),
+      ThreadId.make("run-3"),
+      ThreadId.make("other"),
+    ]);
+    expect(factoryThreadGroupShownCount(groups.byAuthor.get(key("run-3"))!)).toBe(3 - 1);
+  });
+
+  it("stacks nothing for a single run or threads no scheduled task started", () => {
+    const groups = groupsOfRuns([run("run-1", 1)]);
+    expect(groups.byAuthor.size).toBe(0);
+    expect(scheduledRunOf({ ...run("plain", 1), scheduledTaskId: undefined })).toBeNull();
   });
 });
