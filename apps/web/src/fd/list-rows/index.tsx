@@ -102,7 +102,8 @@ export function FdListRow({
         >
           {metaLead}
         </span>
-        <span className="col-start-2 flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+        {/* A content basis, so a narrow list wraps it under a full lead instead of squeezing it. */}
+        <span className="col-start-2 flex min-w-0 flex-auto items-center gap-1.5 overflow-hidden">
           <span className={cn("min-w-0 truncate", overTitle)}>{meta}</span>
           {time}
         </span>

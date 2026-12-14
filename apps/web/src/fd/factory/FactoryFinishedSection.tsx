@@ -76,6 +76,9 @@ const OUTCOME_TONE = {
 
 function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
   const navigate = useNavigate();
+  // Slots one width down the list, so every row's delivery starts in the same place.
+  const prioritySlot = rows.some(({ item }) => item?.priority != null);
+  const assigneeSlot = rows.some(({ item }) => item?.assignee != null);
   return (
     <FdListRowGrid>
       {rows.map((row) => {
@@ -89,6 +92,8 @@ function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
               projectId={row.projectId}
               item={row.item}
               tone={tone}
+              prioritySlot={prioritySlot}
+              assigneeSlot={assigneeSlot}
               listItem={{ "data-outcome": row.outcome }}
               delivery={
                 <>

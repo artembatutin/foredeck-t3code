@@ -70,6 +70,14 @@ it("wraps a narrow list's lead rather than clipping it, and opens the row from i
   const delivery = boxOf("fd-1", "delivery")!;
   expect(delivery.right).toBeLessThanOrEqual(row.right);
   expect(delivery.width).toBeGreaterThan(0);
+  // The labels and the time wrap under a lead that fills the line, rather than being squeezed out.
+  const labelsBox = document.querySelector('[data-row="fd-1"] [data-labels]')!.parentElement!;
+  expect(labelsBox.clientWidth).toBeGreaterThan(0);
+  expect(labelsBox.scrollWidth).toBeLessThanOrEqual(labelsBox.clientWidth);
+  const rest = labelsBox.parentElement!.getBoundingClientRect();
+  const time = document.querySelector('[data-row="fd-1"] time')!.getBoundingClientRect();
+  expect(time.left).toBeGreaterThanOrEqual(rest.left);
+  expect(time.right).toBeLessThanOrEqual(rest.right + 0.5);
   // The labels and the time take the pointer through to the title's button over the row.
   const labels = boxOf("fd-1", "labels")!;
   const hit = document.elementFromPoint(labels.left + 2, labels.top + labels.height / 2);

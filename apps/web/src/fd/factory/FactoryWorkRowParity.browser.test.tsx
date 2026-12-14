@@ -463,14 +463,20 @@ describe("one item on the Work and Factory lists", () => {
 
   it("starts each finished row's delivery after its priority and its labels after that, in columns", async () => {
     using _styles = appStyles();
-    const finishedOf = (key: string, number: number, labels: ReadonlyArray<string>) => {
+    const finishedOf = (
+      key: string,
+      number: number,
+      labels: ReadonlyArray<string>,
+      priority: string | null,
+      assignee: typeof amy | null,
+    ) => {
       const item = {
         ...initialItem,
         ref: { sourceId, itemId: WorkItemId.make(key) },
         key,
         title: `Title of ${key}`,
-        priority: number % 2 === 0 ? "medium" : "low",
-        assignee: null,
+        priority,
+        assignee,
         labels,
       } as unknown as WorkItemSummary;
       return {
@@ -491,8 +497,10 @@ describe("one item on the Work and Factory lists", () => {
         {
           environmentId,
           deliveries: [
-            finishedOf("fd-2", 435, ["work", "design"]),
-            finishedOf("fd-3", 1431, ["settings", "work", "factory", "design"]),
+            finishedOf("fd-2", 435, ["work", "design"], "medium", amy),
+            finishedOf("fd-3", 1431, ["settings", "work", "factory", "design"], "low", null),
+            // Without a priority or an assignee, its delivery still starts in the column.
+            finishedOf("fd-4", 1432, ["work", "factory", "design"], null, null),
           ],
         },
       ],
@@ -512,9 +520,12 @@ describe("one item on the Work and Factory lists", () => {
       { router: false },
     );
     const rows = [...document.querySelectorAll<HTMLElement>('[role="listitem"]')];
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     const partsOfRow = (row: HTMLElement) => {
-      const priority = row.querySelector("[data-row-control='priority']")!;
+      // A row without a priority measures from its lead, where the priority would start.
+      const priority =
+        row.querySelector("[data-row-control='priority']") ??
+        row.querySelector("[data-row-meta-lead]")!;
       const delivery = row.querySelector("[data-row-delivery]");
       const labels = [...row.querySelectorAll("span")].find(
         (node) => node.childElementCount === 0 && node.textContent?.includes("design"),
@@ -524,19 +535,23 @@ describe("one item on the Work and Factory lists", () => {
       return { priority, delivery: delivery!, labels: labels! };
     };
     const left = (node: Element) => node.getBoundingClientRect().left;
-    const [first, second] = rows.map(partsOfRow);
-    for (const parts of [first!, second!]) {
+    const all = rows.map(partsOfRow);
+    const [first, second] = all;
+    for (const parts of all) {
       // One line: the priority, then the delivery, then the labels.
       expect(left(parts.delivery)).toBeGreaterThan(left(parts.priority));
       expect(left(parts.labels)).toBeGreaterThan(left(parts.delivery));
       const top = (node: Element) => node.getBoundingClientRect().top;
       expect(Math.abs(top(parts.labels) - top(parts.delivery))).toBeLessThan(4);
     }
-    expect(Math.abs(left(first!.delivery) - left(second!.delivery))).toBeLessThanOrEqual(1);
-    expect(Math.abs(left(first!.labels) - left(second!.labels))).toBeLessThanOrEqual(1);
+    for (const parts of all) {
+      expect(Math.abs(left(parts.delivery) - left(first!.delivery))).toBeLessThanOrEqual(1);
+      expect(Math.abs(left(parts.labels) - left(first!.labels))).toBeLessThanOrEqual(1);
+    }
+    expect(second).toBeDefined();
     // The labels start after the widest delivery, not after a guess.
-    for (const parts of [first!, second!]) {
-      for (const other of [first!, second!]) {
+    for (const parts of all) {
+      for (const other of all) {
         expect(left(parts.labels)).toBeGreaterThanOrEqual(
           other.delivery.getBoundingClientRect().right,
         );
