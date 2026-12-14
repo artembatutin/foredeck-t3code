@@ -795,6 +795,11 @@ function WorkProjectView({
     closedLists.length > 0 &&
     closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
   const doneUnread = grouped && !closedLoaded;
+  // Done's whole count where every source counts its matches; otherwise its loaded count is a part.
+  const closedTotal =
+    closedLoaded && closedLists.every(({ pages }) => pages.total !== null)
+      ? closedLists.reduce((sum, { pages }) => sum + (pages.total ?? 0), 0)
+      : null;
   const lastRefreshed = Math.max(0, ...lists.map(({ pages }) => pages.updatedAt));
   const prioritySchemeOf = (item: WorkItemSummary) =>
     workflows.priorities.get(item.ref.sourceId) ?? null;
@@ -955,8 +960,17 @@ function WorkProjectView({
     // its columns, unless a search or filter matches nothing.
     itemCount: items.length + ((doneUnread && !openPending) || (board && !filtering) ? 1 : 0),
   });
-  // An empty list offers its own clear button, so the toolbar's steps aside.
-  const toolbarClears = filtering && !(phase === "empty" && empty.action !== null);
+  // A list holding only done items says so above them, once every open item it could list is in.
+  const nothingOpen =
+    !board &&
+    phase === "items" &&
+    !(grouped ? openPending : pending) &&
+    !hasMore &&
+    openLists.every(({ pages }) => !pages.failed) &&
+    !items.some(({ item }) => workItemOpen(item));
+  // An empty list, or one with nothing open, offers its own clear button, so the toolbar's steps aside.
+  const toolbarClears =
+    filtering && !((phase === "empty" && empty.action !== null) || (nothingOpen && !grouped));
   const clearFilters = () => {
     setQuery("");
     setSearch({
@@ -1278,6 +1292,33 @@ function WorkProjectView({
       aria-label={gt`Work items`}
       onKeyDown={onListKeyDown}
     >
+      {nothingOpen ? (
+        <div
+          className="flex min-h-7 items-center gap-2 px-3 text-muted-foreground text-sm"
+          data-work-nothing-open
+        >
+          <span>
+            {grouped
+              ? gt`Nothing open`
+              : empty.action === "clear-search"
+                ? gt`Nothing open matches this search`
+                : gt`Nothing open matches these filters`}
+          </span>
+          {grouped ? (
+            createSource === null ? null : (
+              <Button size="xs" variant="outline" onClick={() => setCreating(createSource)}>
+                <PlusIcon />
+                <T>New item</T>
+              </Button>
+            )
+          ) : (
+            <Button size="xs" variant="outline" onClick={clearFilters}>
+              <XIcon />
+              {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
+            </Button>
+          )}
+        </div>
+      ) : null}
       {/* With no open group to sit under, the open read's Load more leads the list. */}
       {grouped && hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
         ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
@@ -1307,6 +1348,7 @@ function WorkProjectView({
                 group={group}
                 count={count}
                 more={more}
+                total={group === "done" ? closedTotal : null}
                 open={open}
                 onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
                 footer={

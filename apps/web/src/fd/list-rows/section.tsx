@@ -12,6 +12,7 @@ export function FdListSection({
   label,
   count,
   more = false,
+  of,
   mark,
   secondary = [],
   fold,
@@ -22,6 +23,8 @@ export function FdListSection({
   count?: number | null;
   /** The count is of the rows loaded so far. */
   more?: boolean;
+  /** With `more`, the whole it is part of, such as "of 411", in place of the "+". */
+  of?: string | undefined;
   /** Before the label. Give it to every section of a list or to none. */
   mark?: ReactNode;
   /** Quiet text after the count, each part after a "·". */
@@ -44,7 +47,7 @@ export function FdListSection({
       {count === undefined || count === null ? null : (
         <span className="shrink-0 font-normal text-muted-foreground tabular-nums">
           {count}
-          {more ? "+" : null}
+          {more ? (of === undefined ? "+" : ` ${of}`) : null}
         </span>
       )}
       {secondary.map((part) => (
