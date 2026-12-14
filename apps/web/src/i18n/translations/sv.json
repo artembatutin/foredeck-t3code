@@ -5818,6 +5818,7 @@
   "44faca1620404c24": "Körs i leveransens worktree efter varje ändring.",
   "036dd66cc5001142": "Krävs innan leverans.",
   "668fc69e1c299549": ["Lämna tomt för att köra ", ["command"], ", projektets eget skript."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23601,6 +23602,21 @@
   "20d49aa2edfbeecd": "Ingen beskrivning.",
   "94d8bea7a63ef1db": "Relationer",
   "7f1c1de6a74fa8d5": "Överordnat",
+  "e38eed78eed1d2a8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23707,6 +23723,7 @@
   "c3ba223fbd262ba3": "Hitta eller skapa en etikett…",
   "eff0199e7eb07877": "Inget objekt har en etikett än.",
   "f6df9fb5e46ca92b": "Ingen etikett matchar.",
+  "71784733d601678a": "Open",
   "0c4aae3a17d57ed8": [
     "Kunde inte läsa ",
     {

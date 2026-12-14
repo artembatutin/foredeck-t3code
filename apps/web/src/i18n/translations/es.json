@@ -5866,6 +5866,7 @@
     ["command"],
     ", el script propio del proyecto."
   ],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23762,6 +23763,21 @@
   "20d49aa2edfbeecd": "Sin descripción.",
   "94d8bea7a63ef1db": "Relaciones",
   "7f1c1de6a74fa8d5": "Padre",
+  "e38eed78eed1d2a8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23868,6 +23884,7 @@
   "c3ba223fbd262ba3": "Buscar o crear una etiqueta…",
   "eff0199e7eb07877": "Ningún elemento tiene etiquetas todavía.",
   "f6df9fb5e46ca92b": "Ninguna etiqueta coincide.",
+  "71784733d601678a": "Open",
   "0c4aae3a17d57ed8": [
     "No se pudo leer ",
     {

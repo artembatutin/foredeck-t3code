@@ -10,6 +10,8 @@ export interface FactoryThreadDelivery {
   readonly deliveryId: FactoryDeliveryId;
   /** Author, Reviewer or Planner; the stage's label for a thread of any other stage. */
   readonly role: string;
+  /** A review thread's row name, its round; absent for any other thread. */
+  readonly name?: string;
   /** Whether the delivery is the item's current one. */
   readonly latest: boolean;
   /** Delivered once done, else cancelled; null while it has not ended. */
@@ -48,11 +50,21 @@ export const factoryThreadDeliveries = (
 ): ((threadId: ThreadId) => FactoryThreadDelivery | null) => {
   const latest = currentDelivery(deliveries, itemRef);
   const byThread = new Map<ThreadId, FactoryThreadDelivery>();
+  // The newest review a thread ran, so its row names the round and not only "Reviewer".
+  const reviewRound = new Map<ThreadId, number>();
   const add = (delivery: FactoryDelivery, threadId: ThreadId | undefined, role: string) => {
     if (threadId === undefined || byThread.has(threadId)) return;
+    const round = reviewRound.get(threadId);
     byThread.set(threadId, {
       deliveryId: delivery.deliveryId,
       role,
+      ...(round === undefined
+        ? {}
+        : {
+            name: resolve(
+              msg({ context: "a Factory review thread, then its round" })`Review ${{ round }}`,
+            ),
+          }),
       latest: delivery === latest,
       ended: endOf(delivery),
     });
@@ -63,6 +75,11 @@ export const factoryThreadDeliveries = (
       delivery.itemRef.itemId !== itemRef.itemId
     ) {
       continue;
+    }
+    for (const run of delivery.stageRuns) {
+      if (run.stage === "review" && run.threadId !== undefined) {
+        reviewRound.set(run.threadId, run.reviewNumber ?? run.attempt);
+      }
     }
     for (const role of Object.keys(ROLE_LABELS) as ReadonlyArray<Role>) {
       add(delivery, delivery.threads[role], resolve(ROLE_LABELS[role]));

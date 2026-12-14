@@ -95,6 +95,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { FdCard, FdExternalLinkIcon, FdFold, FdRelativeTime, FdToneBadge } from "../list-rows";
 import { FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { LinkThreadDialog } from "./LinkThreadDialog";
+import { WorkLinkedThreadCard } from "./WorkLinkedThreadCard";
 import { workBackToTodoMove } from "./backToTodoMove";
 import {
   SOURCE_KIND_LABELS,
@@ -709,74 +710,85 @@ function LoadedWorkItem({
   };
   const releaseResult = (title: string) => void dismiss(title);
 
-  const renderLinkRow = ({ link, role }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
+  const renderLinkRow = ({ link, name }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
     const shell = shellById.get(link.threadId);
     // The top line already offers the waiting thread's prompts.
     const prompts =
       link.threadId === waitingThreadId
         ? { backToTodo: false, markDone: false }
         : linkPrompts(link, item);
-    const runStateBadge = (
-      <FdToneBadge tone="neutral">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</FdToneBadge>
-    );
-    // A title such as "<item title> · <key>" repeats the panel's header, so the row names its role.
+    const runState = messages(RUN_STATE_LABELS[runStateOf(shell)]);
+    // A title such as "Review: <item title>" repeats the panel's header, so the row names its role.
     const namedAfterItem =
-      shell !== undefined && item.title.trim() !== "" && shell.title.startsWith(item.title);
-    const roleName = role ?? gt({ context: "a thread linked to a work item" })`Thread`;
-    return (
-      <FdCard key={link.threadId}>
-        <div className="flex items-center gap-2">
-          {role === null || namedAfterItem ? null : (
-            <span className="shrink-0 text-muted-foreground text-xs">{role}</span>
-          )}
-          <button
-            type="button"
-            className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            onClick={() => openThread(link.threadId)}
-          >
-            {!namedAfterItem ? (
-              (shell?.title ?? link.threadId)
-            ) : link.run ? (
-              <T>
-                <Var>{roleName}</Var> · last run{" "}
-                <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
-                <Var>
-                  <FdRelativeTime at={link.run.at} />
-                </Var>
-              </T>
-            ) : (
-              roleName
+      shell !== undefined && item.title.trim() !== "" && shell.title.includes(item.title);
+    const at = link.run?.at;
+    const threadName = gt({ context: "a thread linked to a work item" })`Thread`;
+    const unlinkable = !(held && hold?.launched(link.threadId) === true);
+    const unlink = async () => {
+      report(
+        workWriteOutcome(
+          await setLink({
+            environmentId,
+            input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
+          }),
+        ),
+      );
+    };
+    const line =
+      name !== null ? (
+        <T>
+          <Var>{name}</Var> · <Var>{runState}</Var>
+          <Var>
+            {at === undefined ? null : (
+              <>
+                {" "}
+                · <FdRelativeTime at={at} />
+              </>
             )}
-          </button>
-          {/* A delivery's status shows once, at the Factory heading. */}
-          {ThreadSignal && role === null ? (
-            <ThreadSignal environmentId={environmentId} threadId={link.threadId}>
-              {runStateBadge}
-            </ThreadSignal>
-          ) : (
-            runStateBadge
-          )}
-          {held && hold?.launched(link.threadId) === true ? null : (
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={!canLink}
-              onClick={async () => {
-                report(
-                  workWriteOutcome(
-                    await setLink({
-                      environmentId,
-                      input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
-                    }),
-                  ),
-                );
-              }}
+          </Var>
+        </T>
+      ) : !namedAfterItem ? (
+        (shell?.title ?? link.threadId)
+      ) : link.run ? (
+        <T>
+          <Var>{threadName}</Var> · last run{" "}
+          <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
+          <Var>
+            <FdRelativeTime at={link.run.at} />
+          </Var>
+        </T>
+      ) : (
+        threadName
+      );
+    const runStateBadge = <FdToneBadge tone="neutral">{runState}</FdToneBadge>;
+    return (
+      <WorkLinkedThreadCard
+        key={link.threadId}
+        threadRef={scopeThreadRef(environmentId, link.threadId)}
+        title={shell?.title ?? link.threadId}
+        onOpen={() => openThread(link.threadId)}
+        onUnlink={!unlinkable ? null : canLink ? () => void unlink() : undefined}
+        line={
+          <>
+            <button
+              type="button"
+              className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              onClick={() => openThread(link.threadId)}
             >
-              <T>Unlink</T>
-            </Button>
-          )}
-        </div>
-        {link.run && !namedAfterItem ? (
+              {line}
+            </button>
+            {/* A delivery's own status shows once, at the Factory heading. */}
+            {name !== null ? null : ThreadSignal ? (
+              <ThreadSignal environmentId={environmentId} threadId={link.threadId}>
+                {runStateBadge}
+              </ThreadSignal>
+            ) : (
+              runStateBadge
+            )}
+          </>
+        }
+      >
+        {link.run && name === null && !namedAfterItem ? (
           <p className="text-muted-foreground text-xs">
             <T>
               Last run <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
@@ -816,7 +828,7 @@ function LoadedWorkItem({
             </Button>
           </div>
         ) : null}
-      </FdCard>
+      </WorkLinkedThreadCard>
     );
   };
 
@@ -827,8 +839,9 @@ function LoadedWorkItem({
     const startLabel = gt({
       context: "button that opens the dialog to start work on an item",
     })`Start`;
-    // A finished item's thread actions are rarely needed, so they wait in one menu.
-    const actions = held ? undefined : finished ? (
+    // One leading move; the rest, and all of a finished item's, wait in one menu.
+    const leading = finished ? null : continueThreadId !== null ? "continue" : "start";
+    const more = (
       <Menu>
         <MenuTrigger
           render={<Button size="icon-xs" variant="ghost" aria-label={gt`Thread actions`} />}
@@ -836,16 +849,18 @@ function LoadedWorkItem({
           <EllipsisIcon />
         </MenuTrigger>
         <MenuPopup align="end">
-          {continueThreadId !== null ? (
+          {continueThreadId !== null && leading !== "continue" ? (
             <MenuItem onClick={() => openThread(continueThreadId)}>
               <MessageSquareIcon />
               <T context="continue the open thread">Continue</T>
             </MenuItem>
           ) : null}
-          <MenuItem disabled={!entry.start} onClick={openStart}>
-            <PlayIcon />
-            {startLabel}
-          </MenuItem>
+          {leading !== "start" ? (
+            <MenuItem disabled={!entry.start} onClick={openStart}>
+              <PlayIcon />
+              {startLabel}
+            </MenuItem>
+          ) : null}
           <MenuItem onClick={() => void addToPrompt()}>
             <MessageSquarePlusIcon />
             <T>Add to prompt</T>
@@ -856,9 +871,10 @@ function LoadedWorkItem({
           </MenuItem>
         </MenuPopup>
       </Menu>
-    ) : (
+    );
+    const actions = held ? undefined : (
       <>
-        {continueThreadId !== null ? (
+        {leading === "continue" && continueThreadId !== null ? (
           <Button
             size="xs"
             variant={entry.primary === "continue" ? "default" : "outline"}
@@ -868,23 +884,18 @@ function LoadedWorkItem({
             <T context="continue the open thread">Continue</T>
           </Button>
         ) : null}
-        <Button
-          size="xs"
-          variant={entry.primary === "start" ? "default" : "outline"}
-          disabled={!entry.start}
-          onClick={openStart}
-        >
-          <PlayIcon />
-          {startLabel}
-        </Button>
-        <Button size="xs" variant="outline" onClick={() => void addToPrompt()}>
-          <MessageSquarePlusIcon />
-          <T>Add to prompt</T>
-        </Button>
-        <Button size="xs" variant="outline" disabled={!canLink} onClick={() => setLinkOpen(true)}>
-          <LinkIcon />
-          <T>Link to a thread</T>
-        </Button>
+        {leading === "start" ? (
+          <Button
+            size="xs"
+            variant={entry.primary === "start" ? "default" : "outline"}
+            disabled={!entry.start}
+            onClick={openStart}
+          >
+            <PlayIcon />
+            {startLabel}
+          </Button>
+        ) : null}
+        {more}
       </>
     );
     const settledFold =

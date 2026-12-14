@@ -12,6 +12,8 @@ export interface WorkThreadDelivery {
   readonly deliveryId: string;
   /** What the thread does in the delivery, shown before its title. */
   readonly role: string;
+  /** What the thread's row calls it, such as a review and its round; the role when absent. */
+  readonly name?: string | undefined;
   /** Whether the delivery is the item's latest. */
   readonly latest: boolean;
   /** Absent or null while the delivery has not ended. */
@@ -24,6 +26,8 @@ export interface WorkLinkedThreadRow<Link> {
   readonly link: Link;
   /** Null for a thread of no delivery. */
   readonly role: string | null;
+  /** What the row calls the thread; null for a thread of no delivery. */
+  readonly name: string | null;
 }
 
 /** The latest delivery's threads once every one of them settled, folded under one line. */
@@ -50,21 +54,28 @@ export const workLinkedThreadGroups = <
   readonly earlier: ReadonlyArray<WorkLinkedThreadRow<Link>>;
 } => {
   if (deliveryOf === null)
-    return { settled: null, shown: links.map((link) => ({ link, role: null })), earlier: [] };
-  const latest: Array<{ readonly link: Link; readonly role: string }> = [];
+    return {
+      settled: null,
+      shown: links.map((link) => ({ link, role: null, name: null })),
+      earlier: [],
+    };
+  const latest: Array<{ readonly link: Link; readonly role: string; readonly name: string }> = [];
   const loose: Array<WorkLinkedThreadRow<Link>> = [];
   const earlier = new Map<string, Array<WorkLinkedThreadRow<Link>>>();
   let ended: WorkDeliveryEnd | null = null;
   for (const link of links) {
     const delivery = deliveryOf(link.threadId);
     if (delivery === null) {
-      loose.push({ link, role: null });
-    } else if (delivery.latest) {
-      latest.push({ link, role: delivery.role });
+      loose.push({ link, role: null, name: null });
+      continue;
+    }
+    const row = { link, role: delivery.role, name: delivery.name ?? delivery.role };
+    if (delivery.latest) {
+      latest.push(row);
       ended = delivery.ended ?? null;
     } else {
       const rows = earlier.get(delivery.deliveryId) ?? [];
-      rows.push({ link, role: delivery.role });
+      rows.push(row);
       earlier.set(delivery.deliveryId, rows);
     }
   }
