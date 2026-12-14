@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
@@ -20,9 +20,11 @@ export function FdListRow({
   updatedAt,
   selected = false,
   onSelect,
+  onSelectPress,
   actions,
   aside,
   linkedMeta = false,
+  titleEditor,
 }: {
   glyph: ReactNode;
   /** The item's key or id, set in the monospace the pull request numbers use. */
@@ -36,7 +38,9 @@ export function FdListRow({
   meta?: ReactNode;
   updatedAt?: string | null | undefined;
   selected?: boolean;
-  onSelect: () => void;
+  onSelect: (event: MouseEvent<HTMLElement>) => void;
+  /** The press before `onSelect`'s click, for a row that tells a double-click from a click. */
+  onSelectPress?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
   /** Controls beside the row, outside its button, since a button cannot hold another. */
   actions?: ReactNode;
   /**
@@ -50,12 +54,15 @@ export function FdListRow({
    * button, stretched over the whole row, and the meta's links sit above it.
    */
   linkedMeta?: boolean;
+  /** With `linkedMeta`: shown in place of the title's button while the title is edited. */
+  titleEditor?: ReactNode;
 }) {
   const Shell = linkedMeta ? "div" : "button";
   const select = {
     type: "button",
     "aria-current": selected ? ("true" as const) : undefined,
     onClick: onSelect,
+    onMouseDown: onSelectPress,
   } as const;
   const row = (
     <Shell
@@ -78,7 +85,9 @@ export function FdListRow({
             {reference}
           </span>
         ) : null}
-        {linkedMeta ? (
+        {linkedMeta && titleEditor != null ? (
+          <span className="min-w-0 grow basis-0">{titleEditor}</span>
+        ) : linkedMeta ? (
           <button
             {...select}
             className="min-w-0 max-w-fit grow basis-0 cursor-pointer truncate text-left text-sm after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
