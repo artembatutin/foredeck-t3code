@@ -12,7 +12,8 @@ vi.mock("gt-react", async (importOriginal) => ({
   T: ({ children }: { children?: unknown }) => children ?? null,
   Var: ({ children }: { children?: unknown }) => children ?? null,
 }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+const navigation = vi.hoisted(() => ({ navigate: (() => {}) as (options: unknown) => unknown }));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigation.navigate }));
 vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
   FdListRow: (props: {
@@ -20,8 +21,9 @@ vi.mock("../list-rows", async (importOriginal) => ({
     glyph: ReactNode;
     meta: ReactNode;
     status?: ReactNode;
+    onSelect?: () => void;
   }) => (
-    <div data-row="">
+    <div data-row="" onClick={props.onSelect}>
       {props.glyph}
       <span data-title="">{props.title}</span>
       <span data-meta="">{props.meta}</span>
@@ -31,6 +33,10 @@ vi.mock("../list-rows", async (importOriginal) => ({
 }));
 
 const { FinishedRecently } = await import("./FactoryFinishedSection");
+const { validateFactorySearch } = await import("./projectFilter");
+const { validateWorkSearch, workItemCloseGoesBack } = await import("../work-management");
+const { createMemoryHistory, createRootRoute, createRoute, createRouter } =
+  await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
 
 const environmentId = EnvironmentId.make("env-a");
 const projectId = ProjectId.make("project-a");
@@ -77,6 +83,7 @@ let renderer: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = undefined;
+  navigation.navigate = () => {};
 });
 
 const render = (finished: FactoryFinished) => {
@@ -184,5 +191,79 @@ describe("FinishedRecently", () => {
     const tree = render(factoryFinished([{ environmentId, deliveries: ten.slice(0, 2) }], nowMs));
     expect(showAll(tree)).toEqual([]);
     expect(titles(tree)).toEqual(["d0", "d1"]);
+  });
+});
+
+describe("an item opened from a finished row", () => {
+  const chip = "env-a:project-a";
+  const appRouter = async (initial: string) => {
+    const root = createRootRoute();
+    const router = createRouter({
+      routeTree: root.addChildren([
+        createRoute({
+          getParentRoute: () => root,
+          path: "factory",
+          validateSearch: validateFactorySearch,
+        }),
+        createRoute({
+          getParentRoute: () => root,
+          path: "work",
+          validateSearch: validateWorkSearch,
+        }),
+      ]),
+      history: createMemoryHistory({ initialEntries: [initial] }),
+    });
+    await router.load();
+    navigation.navigate = (options) => router.navigate(options as never);
+    return router;
+  };
+  /** What the item panel's close button and Escape do. */
+  const closeItem = async (router: Awaited<ReturnType<typeof appRouter>>) => {
+    const search = router.state.location.search as Parameters<typeof workItemCloseGoesBack>[0];
+    if (workItemCloseGoesBack(search, router.history.canGoBack())) router.history.back();
+    else
+      await router.navigate({
+        to: "/work",
+        search: { ...search, back: undefined, item: undefined } as never,
+      });
+    await router.load();
+  };
+  const openFirstRow = async () => {
+    const tree = render(factoryFinished([{ environmentId, deliveries: ten.slice(0, 1) }], nowMs));
+    await act(async () => rows(tree)[0]!.props.onClick());
+  };
+
+  it("returns to Factory with the same project chip when it closes", async () => {
+    const router = await appRouter(`/factory?project=${chip}`);
+    await openFirstRow();
+    expect(router.state.location.pathname).toBe("/work");
+    expect(router.state.location.search).toMatchObject({ item: `${sourceId}:d0` });
+
+    await closeItem(router);
+    expect(router.state.location.pathname).toBe("/factory");
+    expect(router.state.location.search).toEqual({ project: chip });
+  });
+
+  it("stays in Work when the item was opened from Work", async () => {
+    const router = await appRouter("/factory");
+    await router.navigate({ to: "/work", search: { project: chip } });
+    await router.navigate({
+      to: "/work",
+      search: { project: chip, item: `${sourceId}:d0` },
+      replace: true,
+    });
+
+    await closeItem(router);
+    expect(router.state.location.pathname).toBe("/work");
+    expect(router.state.location.search).toEqual({ project: chip });
+  });
+
+  it("stays in Work when nothing is left to go back to", async () => {
+    const router = await appRouter(`/work?project=${chip}&item=${sourceId}:d0&back=true`);
+    expect(router.history.canGoBack()).toBe(false);
+
+    await closeItem(router);
+    expect(router.state.location.pathname).toBe("/work");
+    expect(router.state.location.search).toEqual({ project: chip });
   });
 });

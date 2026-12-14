@@ -123,7 +123,10 @@ const page = vi.hoisted(() => ({
   idleProjects: [] as ReadonlyArray<unknown>,
 }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => page.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => page.navigate,
+  useLocation: () => undefined,
+}));
 vi.mock("./hooks", () => ({
   useFactoryFleet: () => ({
     ...fleet,

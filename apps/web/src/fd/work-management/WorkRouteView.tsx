@@ -72,7 +72,7 @@ import {
   workItemRefString,
   workSourceBoardColumns,
 } from "@t3tools/contracts/fd/work-management";
-import { useNavigate } from "@tanstack/react-router";
+import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
@@ -211,6 +211,8 @@ export interface WorkSearch {
   readonly item?: string;
   /** Opens New item once the page can create, as the palette's New work item asks. */
   readonly new?: true;
+  /** Closing the open item goes back to the page that opened it, instead of staying in Work. */
+  readonly back?: true;
 }
 
 const readStoredPreferences = () => {
@@ -258,8 +260,13 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
     ...(sort === undefined ? {} : { sortBy: sort }),
     ...(text(raw.item, 300) === undefined ? {} : { item: text(raw.item, 300)! }),
     ...(raw.new === true ? { new: true as const } : {}),
+    ...(raw.back === true && text(raw.item, 300) !== undefined ? { back: true as const } : {}),
   };
 }
+
+/** Whether closing the open item goes back in history rather than staying in Work. */
+export const workItemCloseGoesBack = (search: WorkSearch, canGoBack: boolean) =>
+  search.back === true && search.item !== undefined && canGoBack;
 
 /**
  * Where the palette's New work item goes: over the Work page on screen with all of its search
@@ -489,12 +496,20 @@ function WorkProjectView({
   const setSearch = (patch: {
     readonly [Key in keyof WorkSearch]?: WorkSearch[Key] | undefined;
   }) => {
-    const next: Record<string, unknown> = { ...search, ...patch };
+    // Opening or closing an item in Work keeps the next close in Work.
+    const next: Record<string, unknown> = {
+      ...search,
+      ...("item" in patch ? { back: undefined } : {}),
+      ...patch,
+    };
     for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
     void navigate({ to: "/work", search: next as WorkSearch, replace: true });
   };
   const itemsRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   const closeItem = () => {
+    if (workItemCloseGoesBack(search, canGoBack)) return router.history.back();
     const ref = search.item;
     setSearch({ item: undefined });
     if (ref === undefined) return;
