@@ -44,6 +44,7 @@ vi.mock("./useWorkToasts", () => ({
 vi.mock("./WorkUnsentCommentMark", () => ({ WorkUnsentCommentMark: () => null }));
 
 import { act, fakeTimers, render } from "../../../test/render";
+import { FdListRowGrid } from "../list-rows";
 import { WorkBoard, type WorkBoardEntry } from "./WorkBoard";
 import { useWorkQuickEdits, WORK_DOUBLE_CLICK_MS } from "./WorkQuickEdit";
 import { WorkItemRow } from "./WorkRouteView";
@@ -129,7 +130,7 @@ type SurfaceProps = {
 function Rows({ entries, onSelect, holds = false, place }: SurfaceProps) {
   const quick = useWorkQuickEdits({ onStale: () => undefined, toastAnchor });
   return (
-    <div role="list">
+    <FdListRowGrid>
       {entries.map(({ source, item }) => (
         <WorkItemRow
           key={item.key}
@@ -161,7 +162,7 @@ function Rows({ entries, onSelect, holds = false, place }: SurfaceProps) {
           statusMenuOf={() => null}
         />
       ))}
-    </div>
+    </FdListRowGrid>
   );
 }
 
@@ -509,6 +510,36 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     expect(screen.onSelect).not.toHaveBeenCalled();
   });
 
+  it("opens the item from its blank space right of the title, and a field's menu from the field", async () => {
+    using _styles = appStyles();
+    await using screen = await mount({ source: writable, item: itemOf() });
+    const card = screen.card();
+    const bounds = card.getBoundingClientRect();
+    const titleText = document.createRange();
+    titleText.selectNodeContents(page.getByText("Title of fd-1").element());
+    const title = titleText.getBoundingClientRect();
+    const blank = {
+      x: title.right + 40 - bounds.left,
+      y: title.top + title.height / 2 - bounds.top,
+    };
+    expect(blank.x).toBeLessThan(bounds.width);
+    await userEvent.click(page.elementLocator(card), { position: blank });
+    expect(screen.onSelect).toHaveBeenCalledTimes(1);
+
+    screen.onSelect.mockClear();
+    const priority = card
+      .querySelector<HTMLElement>("[data-row-control='priority']")!
+      .getBoundingClientRect();
+    await userEvent.click(page.elementLocator(card), {
+      position: {
+        x: priority.left + priority.width / 2 - bounds.left,
+        y: priority.top + priority.height / 2 - bounds.top,
+      },
+    });
+    await expect.element(page.getByRole("menuitemradio", { name: "Low" })).toBeVisible();
+    expect(screen.onSelect).not.toHaveBeenCalled();
+  });
+
   it("keeps a later change to a field when an earlier one to it fails", async () => {
     using _styles = appStyles();
     await using screen = await mount({ source: writable, item: itemOf() });
@@ -556,6 +587,38 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     ]);
     expect(screen.onSelect).not.toHaveBeenCalled();
   });
+});
+
+it("opens a list row's item from its status and the blank space beside its menu", async () => {
+  using _styles = appStyles();
+  world.updateItem.mockReset().mockReturnValue(new Promise(() => undefined));
+  const onSelect = vi.fn();
+  await using screen = await render(
+    <div style={{ width: 640 }}>
+      <Rows entries={[{ source: writable, item: itemOf() }]} onSelect={onSelect} />
+    </div>,
+    { router: false },
+  );
+  const row = screen.container.querySelector<HTMLElement>("[data-work-item]")!;
+  const bounds = row.getBoundingClientRect();
+  const clickAt = (x: number, y: number) =>
+    userEvent.click(page.elementLocator(row), {
+      position: { x: x - bounds.left, y: y - bounds.top },
+    });
+
+  const status = page.getByText("To do").element().getBoundingClientRect();
+  await clickAt(status.left + status.width / 2, status.top + status.height / 2);
+  expect(onSelect).toHaveBeenCalledTimes(1);
+
+  const menu = page.getByRole("button", { name: "More actions for fd-1" });
+  const menuButton = menu.element().getBoundingClientRect();
+  expect(bounds.bottom - menuButton.bottom).toBeGreaterThan(4);
+  await clickAt(menuButton.left + menuButton.width / 2, bounds.bottom - 2);
+  expect(onSelect).toHaveBeenCalledTimes(2);
+
+  await userEvent.click(menu);
+  await expect.element(page.getByRole("menu")).toBeVisible();
+  expect(onSelect).toHaveBeenCalledTimes(2);
 });
 
 it("starts an editable row's labels where a read-only row's do, Unassigned holding the assignee's place", async () => {
