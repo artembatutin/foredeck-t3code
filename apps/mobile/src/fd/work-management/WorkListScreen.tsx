@@ -1045,7 +1045,11 @@ function WorkListRow({
           ) : null}
         </View>
         <Text
-          className="text-base leading-5 font-t3-medium text-foreground"
+          className={
+            item.blocked
+              ? "text-base leading-5 font-t3-medium text-foreground-muted"
+              : "text-base leading-5 font-t3-medium text-foreground"
+          }
           numberOfLines={2}
           ellipsizeMode="tail"
         >

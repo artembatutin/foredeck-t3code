@@ -38,12 +38,15 @@ export type WorkListEntry<Row> =
 /**
  * The rows of the mobile Work list: flat while a search or filter is on (`grouped` false), else
  * under web's group headers in web's order, each with its count, a folded group showing its header
- * alone. Done stays listed while its first page is unread (`doneUnread`), so it can be unfolded.
+ * alone, and Not started's waiting items after the rest. Done stays listed while its first page is
+ * unread (`doneUnread`), so it can be unfolded.
  */
 export const workListEntries = <
   Row extends {
     readonly key: string;
-    readonly item: Pick<WorkItemSummary, "status" | "held" | "assignedToOther">;
+    readonly item: Pick<WorkItemSummary, "status" | "held" | "assignedToOther"> & {
+      readonly blocked?: boolean;
+    };
     readonly signal: WorkItemSignal | null;
   },
 >(
@@ -71,6 +74,7 @@ export const workListEntries = <
     rows,
     (row) => workListGroup(row.item, row.signal, input.hintOf(row.item)),
     input.doneUnread ? ["done"] : [],
+    (row) => row.item.blocked === true,
   ).flatMap(({ group, entries }): Array<WorkListEntry<Row>> => {
     const open = input.open(group);
     const header: WorkListHeader = {
