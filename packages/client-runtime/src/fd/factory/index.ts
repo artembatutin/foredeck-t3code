@@ -283,7 +283,9 @@ export {
   createFactoryThreadGroupsAtom,
   factoryGroupedThreadLabel,
   factoryListUnderParent,
+  factoryScheduledRunCount,
   factoryThreadGroupCount,
+  factoryThreadGroupShownCount,
   factoryThreadGroupDisclosure,
   factoryThreadGroups,
   factoryTopLevelThreads,
@@ -294,5 +296,10 @@ export {
   type FactoryThreadGroup,
   type FactoryThreadGroups,
 } from "./threadGroups.ts";
+export {
+  scheduledRunGroups,
+  scheduledRunOf,
+  type ScheduledRunThread,
+} from "./scheduledRunGroups.ts";
 export { factoryScheduledStartNotice, factoryStartingScheduledTasks } from "./scheduledStart.ts";
 export { factoryWithStageUsage, type FactoryUsageView } from "./usage.ts";

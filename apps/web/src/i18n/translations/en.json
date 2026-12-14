@@ -5738,6 +5738,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", attempt ", ["attempt"], ": still running"],
   "fda315b3ad2e69d0": [["stage"], ", attempt ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -22766,12 +22777,20 @@
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Delivery stages",
   "54009b362769d59f": "Deliver",
+  "f4028f46efa140eb": [
+    "Earlier runs of this scheduled task (",
+    ["runs"],
+    "), open while one of them is open"
+  ],
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "098babab93964418": [
     ["count"],
     " under this delivery, open while one of them is open or waits for you"
   ],
   "b1c5440242fa8ec2": ["Hide ", ["count"], " under this delivery"],
   "f256b358d2fca114": ["Show ", ["count"], " under this delivery"],
+  "79018d17948dfd1c": "Earlier runs of this scheduled task",
   "1cdd3218f6473ff6": "Threads under this delivery",
   "a069b8e067b76254": "Waiting for you",
   "66e785d388691d91": "Deliver",

@@ -5912,6 +5912,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", tentative ", ["attempt"], " : toujours en cours"],
   "fda315b3ad2e69d0": [["stage"], ", tentative ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -7855,6 +7866,8 @@
   "f4d9737c582d5afc": "Étapes de la livraison",
   "88cb43c754a224d2": "Livrer",
   "a069b8e067b76254": "Vous attend",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["Masquer ", ["count"], " de cette livraison"],
   "f256b358d2fca114": ["Afficher ", ["count"], " de cette livraison"],
   "77c9fe3c79d5c72e": [["more"], " de plus, ", ["waiting"], " en attente d’autres éléments"],
@@ -8026,6 +8039,7 @@
   "16de23a63c6fabf6": "Détail",
   "2b28f45376f05f99": "Impossible de lancer la revue",
   "5e967ff6a8a89887": "Relire avec l'agent",
+  "2a198a0b08977644": "Finished, not seen yet",
   "dd0da2838ba51720": ["Dissocier ", ["key"], " ?"],
   "6238835f9a65ba3d": "L’élément et le fil sont tous deux conservés ; seul le lien entre eux est retiré.",
   "924e0352121dc0b3": "Dissocier",
@@ -13192,7 +13206,6 @@
   "b24786c2d168ef2b": "Ouvre le fil. Balayez vers la gauche pour les actions de clôture et de report.",
   "b457763e63509c34": ["Choisir quand reporter ", ["title"]],
   "898d04352debc06e": "Ouvre le fil",
-  "2a198a0b08977644": "Finished, not seen yet",
   "a94f4f487f873c7c": "Brouillon",
   "79e1c2414afe8ab5": "Envoi à la reconnexion",
   "b0ee53f27b5d15c8": ["Nouveau fil sur ", ["branch"]],

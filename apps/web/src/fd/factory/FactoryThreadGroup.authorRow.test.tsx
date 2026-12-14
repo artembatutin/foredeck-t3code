@@ -158,6 +158,7 @@ const groupedRowsIn = (root: ReactTestInstance) =>
 
 describe("a delivery's author row in every sidebar row variant", () => {
   state.group = {
+    kind: "delivery",
     environmentId: ENV,
     authorThreadId: AUTHOR,
     threads: [

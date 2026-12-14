@@ -5893,6 +5893,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", intento ", ["attempt"], ": aún en curso"],
   "fda315b3ad2e69d0": [["stage"], ", intento ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -7819,6 +7830,8 @@
   "f4d9737c582d5afc": "Fases de la entrega",
   "88cb43c754a224d2": "Entregar",
   "a069b8e067b76254": "Te espera",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["Ocultar ", ["count"], " de esta entrega"],
   "f256b358d2fca114": ["Mostrar ", ["count"], " de esta entrega"],
   "77c9fe3c79d5c72e": [["more"], " más, ", ["waiting"], " esperando a otros elementos"],
@@ -7990,6 +8003,7 @@
   "16de23a63c6fabf6": "Detalle menor",
   "2b28f45376f05f99": "No se pudo iniciar la revisión",
   "5e967ff6a8a89887": "Revisar con agente",
+  "2a198a0b08977644": "Finished, not seen yet",
   "dd0da2838ba51720": ["¿Desvincular ", ["key"], "?"],
   "6238835f9a65ba3d": "El elemento y el hilo se conservan; solo se quita el vínculo entre ellos.",
   "924e0352121dc0b3": "Desvincular",
@@ -13139,7 +13153,6 @@
   "b24786c2d168ef2b": "Abre el hilo. Desliza a la izquierda para resolver o posponer.",
   "b457763e63509c34": ["Elige hasta cuándo posponer ", ["title"]],
   "898d04352debc06e": "Abre el hilo",
-  "2a198a0b08977644": "Finished, not seen yet",
   "a94f4f487f873c7c": "Borrador",
   "79e1c2414afe8ab5": "Se envía al reconectar",
   "b0ee53f27b5d15c8": ["Nuevo hilo en ", ["branch"]],

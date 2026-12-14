@@ -6556,6 +6556,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", próba ", ["attempt"], ": nadal trwa"],
   "fda315b3ad2e69d0": [["stage"], ", próba ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -8719,6 +8730,8 @@
   "f4d9737c582d5afc": "Etapy dostarczenia",
   "88cb43c754a224d2": "Dostarcz",
   "a069b8e067b76254": "Czeka na Ciebie",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["Ukryj ", ["count"], " tego dostarczenia"],
   "f256b358d2fca114": ["Pokaż ", ["count"], " tego dostarczenia"],
   "77c9fe3c79d5c72e": ["Jeszcze ", ["more"], ", ", ["waiting"], " czeka na inne elementy"],
@@ -8890,6 +8903,7 @@
   "16de23a63c6fabf6": "Drobiazg",
   "2b28f45376f05f99": "Nie udało się rozpocząć przeglądu",
   "5e967ff6a8a89887": "Przejrzyj z agentem",
+  "2a198a0b08977644": "Finished, not seen yet",
   "dd0da2838ba51720": ["Usunąć powiązanie z ", ["key"], "?"],
   "6238835f9a65ba3d": "Element i wątek pozostają; usuwane jest tylko powiązanie między nimi.",
   "924e0352121dc0b3": "Odłącz",
@@ -14211,7 +14225,6 @@
   "b24786c2d168ef2b": "Otwiera wątek. Przesuń w lewo, aby dokończyć lub uśpić.",
   "b457763e63509c34": ["Wybierz, kiedy uśpić ", ["title"]],
   "898d04352debc06e": "Otwiera wątek",
-  "2a198a0b08977644": "Finished, not seen yet",
   "a94f4f487f873c7c": "Szkic",
   "79e1c2414afe8ab5": "Wyśle po ponownym połączeniu",
   "b0ee53f27b5d15c8": ["Nowy wątek na ", ["branch"]],

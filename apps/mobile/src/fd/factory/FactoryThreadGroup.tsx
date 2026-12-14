@@ -2,7 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   factoryGroupedThreadLabel,
   type FactoryGroupedThreadLabel,
+  factoryScheduledRunCount,
   factoryThreadGroupCount,
+  factoryThreadGroupShownCount,
   type FactoryGroupedThread,
   type FactoryThreadGroup,
   factoryThreadStatus,
@@ -101,17 +103,24 @@ function Group({
   const gt = useGT();
   const messages = useMessages();
   const { open, held, openThreadId, toggle } = useFactoryThreadGroupOpen(group);
-  const count = factoryThreadGroupCount(group.threads.length, messages);
+  const shown = factoryThreadGroupShownCount(group);
+  const scheduled = group.kind === "scheduledTask";
+  const count = scheduled
+    ? factoryScheduledRunCount(shown, messages)
+    : factoryThreadGroupCount(shown, messages);
+  const label = scheduled
+    ? open
+      ? gt`Hide earlier runs of this scheduled task (${{ runs: count }})`
+      : gt`Show earlier runs of this scheduled task (${{ runs: count }})`
+    : open
+      ? gt`Hide ${{ count }} under this delivery`
+      : gt`Show ${{ count }} under this delivery`;
   return (
     <View>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open, disabled: held }}
-        accessibilityLabel={
-          open
-            ? gt`Hide ${{ count }} under this delivery`
-            : gt`Show ${{ count }} under this delivery`
-        }
+        accessibilityLabel={label}
         onPress={held ? undefined : toggle}
         className="min-h-8 flex-row items-center gap-1.5 pr-4 pl-10 active:bg-row-hover"
       >

@@ -485,6 +485,9 @@ it.effect.each(
       );
       assert.equal(turnItem?.text, task.prompt);
       assert.equal(turnItem?.scheduledTaskId, task.id);
+      // Lists stack a task's runs by the thread a run started; a bound thread is not one.
+      const shell = yield* threads.getThreadShell(thread!.id);
+      assert.equal(shell?.scheduledTaskId, target === "new" ? task.id : undefined);
     }).pipe(Effect.provide(Layer.mergeAll(harness.layer, layerScheduledTasks)));
   },
 );

@@ -5257,6 +5257,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], "，第 ", ["attempt"], " 次尝试：仍在运行"],
   "fda315b3ad2e69d0": [["stage"], "，第 ", ["attempt"], " 次尝试"],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -6970,6 +6981,8 @@
   "f4d9737c582d5afc": "交付阶段",
   "88cb43c754a224d2": "交付",
   "a069b8e067b76254": "等你处理",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["隐藏此交付下的 ", ["count"]],
   "f256b358d2fca114": ["显示此交付下的 ", ["count"]],
   "77c9fe3c79d5c72e": ["另有 ", ["more"], " 项，", ["waiting"], " 项在等待其他事项"],
@@ -7138,6 +7151,7 @@
   "16de23a63c6fabf6": "小问题",
   "2b28f45376f05f99": "无法开始审查",
   "5e967ff6a8a89887": "用代理审查",
+  "2a198a0b08977644": "Finished, not seen yet",
   "dd0da2838ba51720": ["取消关联 ", ["key"], "？"],
   "6238835f9a65ba3d": "该项和会话都会保留；只会移除它们之间的关联。",
   "924e0352121dc0b3": "取消关联",
@@ -11968,7 +11982,6 @@
   "b24786c2d168ef2b": "打开会话。向左滑动可执行收尾和暂缓操作。",
   "b457763e63509c34": ["选择 ", ["title"], " 的暂缓时间"],
   "898d04352debc06e": "打开会话",
-  "2a198a0b08977644": "Finished, not seen yet",
   "a94f4f487f873c7c": "草稿",
   "79e1c2414afe8ab5": "重新连接后发送",
   "b0ee53f27b5d15c8": ["在 ", ["branch"], " 分支新建会话"],

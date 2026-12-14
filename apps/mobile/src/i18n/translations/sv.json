@@ -5845,6 +5845,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", försök ", ["attempt"], ": pågår fortfarande"],
   "fda315b3ad2e69d0": [["stage"], ", försök ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -7743,6 +7754,8 @@
   "f4d9737c582d5afc": "Leveransens faser",
   "88cb43c754a224d2": "Leverera",
   "a069b8e067b76254": "Väntar på dig",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["Dölj ", ["count"], " under den här leveransen"],
   "f256b358d2fca114": ["Visa ", ["count"], " under den här leveransen"],
   "77c9fe3c79d5c72e": [["more"], " till, ", ["waiting"], " väntar på andra objekt"],
@@ -7914,6 +7927,7 @@
   "16de23a63c6fabf6": "Petitess",
   "2b28f45376f05f99": "Det gick inte att starta granskningen",
   "5e967ff6a8a89887": "Granska med agent",
+  "2a198a0b08977644": "Finished, not seen yet",
   "dd0da2838ba51720": ["Ta bort länken till ", ["key"], "?"],
   "6238835f9a65ba3d": "Både objektet och tråden finns kvar; bara länken mellan dem tas bort.",
   "924e0352121dc0b3": "Ta bort länk",
@@ -13007,7 +13021,6 @@
   "b24786c2d168ef2b": "Öppnar tråden. Svep åt vänster för att markera som klar eller snooza.",
   "b457763e63509c34": ["Välj när ", ["title"], " ska snoozas"],
   "898d04352debc06e": "Öppnar tråden",
-  "2a198a0b08977644": "Finished, not seen yet",
   "a94f4f487f873c7c": "Utkast",
   "79e1c2414afe8ab5": "Skickas vid återanslutning",
   "b0ee53f27b5d15c8": ["Ny tråd på ", ["branch"]],
