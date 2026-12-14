@@ -155,8 +155,11 @@ vi.mock("./shared", () => ({
   Rows: ({ children }: { children?: ReactNode }) => <>{children}</>,
   Field: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   WorkSheet: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  STATUS_LABELS: { todo: "To do" },
-  STATUS_SYMBOLS: { todo: { icon: "circle", tint: "" } },
+  STATUS_LABELS: { todo: "To do", done: "Done" },
+  STATUS_SYMBOLS: {
+    todo: { icon: "circle", tint: "" },
+    done: { icon: "checkmark.circle", tint: "" },
+  },
 }));
 vi.mock("./state", () => ({
   useWorkItem: () => ({
@@ -345,6 +348,28 @@ describe("the item's Time row", () => {
 
     expect(row?.getAttribute("role")).toBe("row");
     expect(row?.dataset.description).toBe("2h logged of 8h, 6h left");
+  });
+});
+
+describe("the item's relationship rows", () => {
+  const blockersOf = () =>
+    [...details().querySelectorAll<HTMLElement>("[aria-label='Blocked by']")].map(
+      (row) => row.dataset.description,
+    );
+
+  it("shows each blocker with its status, and no empty Blocked by row", () => {
+    const blockers = [WorkItemId.make("PROJ-2"), WorkItemId.make("PROJ-3")];
+    render(
+      jira({
+        blockedBy: blockers,
+        related: blockers.map((itemId) => ({ itemId, key: itemId, status: "done" as const })),
+      }),
+    );
+    expect(blockersOf()).toEqual(["PROJ-2 · Done", "PROJ-3 · Done"]);
+
+    render(jira({ capabilities: { ...jira().capabilities, fields: ["blockedBy", "parent"] } }));
+    expect(blockersOf()).toEqual([]);
+    expect(byLabel(details(), "Add parent or blocker")).not.toBeNull();
   });
 });
 
