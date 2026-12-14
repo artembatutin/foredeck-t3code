@@ -61,6 +61,10 @@ vi.mock("../../components/ui/tooltip", () => ({
   TooltipPopup: () => null,
 }));
 
+// Rows read their age against this minute, not the wall clock.
+const FIXED_MINUTE = "2026-12-14T12:00";
+vi.mock("../../hooks/useNowMinute", () => ({ useNowMinute: () => FIXED_MINUTE }));
+
 // One delivery, open, and one thread linked to a Work item; every other thread has neither.
 vi.mock("../factory/threadGroups", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -86,7 +90,10 @@ const { makeThreadFixture } = await import("../../test-fixtures");
 
 const noop = () => {};
 
-function cardRow(threadId: ThreadId) {
+function cardRow(
+  threadId: ThreadId,
+  overrides: Partial<Parameters<typeof makeThreadFixture>[0]> = {},
+) {
   let renderer: ReturnType<typeof create> | undefined;
   act(() => {
     renderer = create(
@@ -99,6 +106,7 @@ function cardRow(threadId: ThreadId) {
             id: threadId,
             environmentId: ENV,
             title: "A delete dialog quotes the item it removes",
+            ...overrides,
           })}
           variant="card"
           layout={DEFAULT_SIDEBAR_ROW_LAYOUT}
@@ -228,5 +236,50 @@ describe("a sidebar card row's Work chip and delivery disclosure", () => {
       ),
     ).toHaveLength(0);
     expect(metaLines(root)).toHaveLength(0);
+  });
+});
+
+const textOf = (node: ReactTestInstance): string =>
+  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+
+describe("a sidebar card row of a finished thread the owner has not opened since", () => {
+  const NOW = Date.parse(`${FIXED_MINUTE}:00.000Z`);
+  const hoursAgo = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString();
+
+  // No live session, so the row is quiet rather than waiting on the agent.
+  const unread = {
+    runtime: null,
+    lastVisitedAt: hoursAgo(5),
+    latestRun: {
+      runId: "run-1" as never,
+      status: "completed" as const,
+      assistantMessageId: null,
+      requestedAt: hoursAgo(3.5),
+      startedAt: hoursAgo(3.5),
+      completedAt: hoursAgo(3.5),
+    },
+  };
+
+  it("keeps its age, with the unread dot beside it instead of the word Done", () => {
+    state.linkedThreadId = null;
+    const root = cardRow(ThreadId.make("thread-unread"), unread);
+    const text = textOf(root);
+    expect(text).toContain("3h");
+    expect(text).not.toContain("Done");
+    const dots = root.findAll(
+      (node) =>
+        typeof node.type === "string" && node.props["aria-label"] === "Finished, not seen yet",
+    );
+    expect(dots).toHaveLength(1);
+    expect(dots[0]!.props["data-tooltip"]).toBe("Finished, not seen yet");
+  });
+
+  it("has no dot once it has been opened", () => {
+    state.linkedThreadId = null;
+    const root = cardRow(ThreadId.make("thread-seen"), { ...unread, lastVisitedAt: hoursAgo(1) });
+    expect(textOf(root)).toContain("3h");
+    expect(
+      root.findAll((node) => node.props["aria-label"] === "Finished, not seen yet"),
+    ).toHaveLength(0);
   });
 });

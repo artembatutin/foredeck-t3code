@@ -12,7 +12,7 @@ export interface FactoryRowStatusLabel {
 }
 
 /**
- * What a thread row's status says: the delivery's word in place of the thread's own Waiting or Done
+ * What a thread row's status says: the delivery's word in place of the thread's own Waiting
  * (or no status at all), the owner's move in the warning tone and a stage muted; the row's own
  * status otherwise, since Working, Approval or Failed say more about the thread itself.
  */

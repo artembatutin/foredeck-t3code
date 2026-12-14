@@ -55,6 +55,7 @@ import {
   FactoryThreadGroupRows,
   useFactoryThreadSignal,
 } from "../../fd/factory";
+import { UnseenFinishDot, unseenFinishTimeSpeech } from "../../fd/unseen-finish";
 import { WorkingSpinner } from "../../fd/working-indicator";
 import {
   ProviderIcon,
@@ -185,12 +186,6 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListV2Status, StatusLabel>> =
     iconTintClassName: "accent-warning-foreground",
   },
 };
-const DONE_STATUS_LABEL: StatusLabel = {
-  label: msg({ context: "thread status, turn finished" })`Done`,
-  icon: "checkmark.circle",
-  className: "text-adaptive-emerald-700-300",
-  iconTintClassName: "accent-adaptive-emerald-700-300",
-};
 
 // DM Sans has no tabular figures, so a ticking timer in it reflows the row every second.
 const TABULAR_DURATION_STYLE = {
@@ -221,16 +216,19 @@ function ThreadListV2Duration(props: {
   );
 }
 
-/** The status a row with `status` shows, or undefined when it shows none. */
+/**
+ * The status a row with `status` shows in its time's place, or undefined when it shows none. An
+ * unseen finish is not one: it is a dot beside the time (`ThreadRowItemContent.unseenFinish`).
+ */
 export function threadRowStatusLabel(
   status: ThreadListV2Status,
-  options: { readonly goalActive: boolean; readonly unread: boolean },
+  options: { readonly goalActive: boolean },
 ): StatusLabel | undefined {
   const label = STATUS_LABEL_BY_STATUS[status];
   if (label && status === "working" && options.goalActive) {
     return { ...label, label: msg({ context: "thread status, working toward a goal" })`Goal` };
   }
-  return label ?? (options.unread ? DONE_STATUS_LABEL : undefined);
+  return label;
 }
 
 export type ThreadRowStatusValue =
@@ -1032,10 +1030,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const statusEntry = factoryThreadRowStatus(
     status,
     factorySignal,
-    threadRowStatusLabel(status, {
-      goalActive: thread.goal?.status === "active",
-      unread: isUnread,
-    }),
+    threadRowStatusLabel(status, { goalActive: thread.goal?.status === "active" }),
   );
   const statusLabel = statusEntry && {
     ...statusEntry,
@@ -1062,7 +1057,11 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           (status === "waiting"
             ? gt({ context: "thread status" })`Waiting`
             : gt({ context: "thread status" })`Working`)),
-      timeLabel,
+      timeLabel: unseenFinishTimeSpeech(
+        timeLabel,
+        isUnread && !pendingSync && variant === "card",
+        m,
+      ),
       snoozeWakeLabel: snoozedRow && !pendingSync ? snoozeWakeLabelText : undefined,
       providerNameLabel,
       hasQueuedMessages: props.hasQueuedMessages === true,
@@ -1609,6 +1608,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       : null,
     subagents: thread.pendingBackgroundTasks.filter((task) => task.kind === "subagent").length,
     timeLabel,
+    unseenFinish: isUnread && !pendingSync,
     metrics,
     tone: {
       text: selected
@@ -1949,6 +1949,8 @@ export interface ThreadRowItemContent {
   /** Subagents the thread is running. */
   readonly subagents: number;
   readonly timeLabel: string;
+  /** A finish the owner has not opened since: the unread dot beside the time. */
+  readonly unseenFinish?: boolean;
   readonly metrics: ThreadRowMetrics;
   readonly tone: {
     readonly text: string;
@@ -2121,7 +2123,10 @@ export function threadRowItemNode(
       ) : null;
     case "time":
       return content.timeLabel ? (
-        <Text className={cn("text-xs tabular-nums", tone.time)}>{content.timeLabel}</Text>
+        <View className="flex-row items-center gap-1">
+          <Text className={cn("text-xs tabular-nums", tone.time)}>{content.timeLabel}</Text>
+          {content.unseenFinish ? <UnseenFinishDot /> : null}
+        </View>
       ) : null;
     case "spacer":
       return <View className="flex-1" />;
