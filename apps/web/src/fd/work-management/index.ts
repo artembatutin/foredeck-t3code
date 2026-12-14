@@ -3,6 +3,7 @@ export {
   WorkItemRow,
   newWorkItemSearch,
   validateWorkSearch,
+  workItemCloseGoesBack,
   type WorkRowMenuItems,
   type WorkRowSignal,
   type WorkRowState,

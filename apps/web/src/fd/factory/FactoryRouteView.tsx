@@ -50,6 +50,7 @@ import {
   factoryFleetRowMeta,
   factoryFleetRowSince,
   factoryFleetRowTarget,
+  factoryPageItemTarget,
 } from "./fleetView";
 import { FactoryUpNextRows } from "./FactoryUpNextRows";
 import {
@@ -68,6 +69,7 @@ import {
   readRememberedFactoryProject,
   rememberFactoryProject,
 } from "./projectFilter";
+import { useFactoryPageScroll } from "./pageScroll";
 import { factoryMainCheckOnHold, factoryMainCheckText } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
@@ -79,6 +81,7 @@ import { factoryEnvironment } from "./state";
  */
 export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const navigate = useNavigate();
+  const { restore: restoreScroll, onScroll } = useFactoryPageScroll();
   const gt = useGT();
   const messages = useMessages();
   const fleet = useFactoryFleet();
@@ -216,7 +219,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
               sinceTitle={formatDateTimeTimestamp(factoryFleetRowSince(row), timestampFormat)}
               prioritySlot={rows.some(({ item }) => item?.priority != null)}
               assigneeSlot={rows.some(({ item }) => item?.assignee != null)}
-              onOpen={() => void navigate(factoryFleetRowTarget(row))}
+              onOpen={() => void navigate(factoryPageItemTarget(factoryFleetRowTarget(row)))}
             />
           )}
         />
@@ -288,7 +291,10 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     environmentId: EnvironmentId,
     projectId: ProjectId,
     item: { readonly ref: WorkItemRef },
-  ) => void navigate(factoryFleetRowTarget({ environmentId, projectId, itemRef: item.ref }));
+  ) =>
+    void navigate(
+      factoryPageItemTarget(factoryFleetRowTarget({ environmentId, projectId, itemRef: item.ref })),
+    );
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
@@ -321,7 +327,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
                 }
           }
         />
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={restoreScroll} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
           <WorkspacePageContainer width="expanded" className="gap-4">
             {notices.available && summary.length > 0 ? <FactorySummary parts={summary} /> : null}
             {notices.available
@@ -531,11 +537,13 @@ function UpNextList({
           toasts={toasts}
           onOpen={(ref) =>
             void navigate(
-              workItemLinkTarget({
-                environmentId: list.environmentId,
-                projectId: list.projectId,
-                ref,
-              }),
+              factoryPageItemTarget(
+                workItemLinkTarget({
+                  environmentId: list.environmentId,
+                  projectId: list.projectId,
+                  ref,
+                }),
+              ),
             )
           }
         />
