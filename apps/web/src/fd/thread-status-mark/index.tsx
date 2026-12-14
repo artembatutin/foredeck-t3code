@@ -2,7 +2,6 @@ import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
   AlarmClockIcon,
   CircleAlertIcon,
-  CircleCheckIcon,
   CircleDashedIcon,
   CircleDotDashedIcon,
   GaugeIcon,
@@ -16,10 +15,18 @@ import {
 import type { ComponentType } from "react";
 
 import type { SidebarThreadStatus } from "~/components/Sidebar.logic";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { WorkingSpinner } from "~/fd/working-indicator";
 import { cn } from "~/lib/utils";
 
 type MarkIcon = ComponentType<{ className?: string }>;
+
+// The unread convention: a dot, not a word, so the row keeps its age beside it.
+const UnseenFinishIcon: MarkIcon = (props) => (
+  <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" {...props}>
+    <circle cx="12" cy="12" r="5" />
+  </svg>
+);
 
 // The stage strip's blocked mark, the diamond, on lucide's 24px grid so it sits beside its marks.
 const DeliveryBlockedIcon: MarkIcon = (props) => (
@@ -45,7 +52,8 @@ export type ThreadStatusMarkKind =
   // words are the delivery's own.
   | "delivery-yours"
   | "delivery-stage"
-  | "done";
+  // A finish the owner has not seen yet: a dot beside the row's age, never in its place.
+  | "unread";
 
 /**
  * The one mark of each thread status, at Work's status marks' size and stroke. Shape changes
@@ -69,7 +77,7 @@ export const THREAD_STATUS_MARKS: Record<
   woke: { icon: AlarmClockIcon, className: "text-warning-foreground" },
   "delivery-yours": { icon: DeliveryBlockedIcon, className: "text-warning-foreground" },
   "delivery-stage": { icon: CircleDashedIcon, className: "text-muted-foreground" },
-  done: { icon: CircleCheckIcon, className: "text-success-foreground" },
+  unread: { icon: UnseenFinishIcon, className: "text-info-foreground" },
 };
 
 type OwnWordKind = Exclude<ThreadStatusMarkKind, "delivery-yours" | "delivery-stage">;
@@ -88,8 +96,12 @@ export const THREAD_STATUS_WORDS: Record<OwnWordKind, string | Msg> = {
   limited: msg({ context: "thread status: usage limited" })`Limited`,
   failed: msg({ context: "thread status" })`Failed`,
   woke: msg({ context: "thread status: woke from snooze" })`Woke`,
-  done: msg({ context: "thread status" })`Done`,
+  // The unread dot's accessible name and tooltip; the row never shows it as a word.
+  unread: msg({ context: "thread status: finished, not opened since" })`Finished, not seen yet`,
 };
+
+/** Whether a mark takes the row's age slot; the unread dot sits beside the age instead. */
+export const threadStatusMarkReplacesAge = (kind: ThreadStatusMarkKind) => kind !== "unread";
 
 export interface ThreadStatusMarkChoice {
   readonly kind: ThreadStatusMarkKind;
@@ -133,7 +145,7 @@ export function threadStatusMark(input: {
       label: factoryStatus.word,
     };
   }
-  return input.isUnread ? own("done") : null;
+  return input.isUnread ? own("unread") : null;
 }
 
 /** A thread status's mark; it sits beside or inside what names the status, so it is hidden. */
@@ -143,6 +155,25 @@ export function ThreadStatusMarkIcon(props: {
 }) {
   const { icon: Icon, className: tone } = THREAD_STATUS_MARKS[props.kind];
   return <Icon className={cn("size-3.5 shrink-0", tone, props.className)} />;
+}
+
+/** The unread dot beside a row's age, named and tooltipped since it has no word. */
+export function UnseenFinishDot(props: { label: string; className?: string }) {
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span
+          role="img"
+          aria-label={props.label}
+          data-thread-status-mark="unread"
+          className={cn("inline-flex shrink-0 align-middle", props.className)}
+        />
+      }
+      label={props.label}
+    >
+      <ThreadStatusMarkIcon kind="unread" className="size-2.5" />
+    </SharedTooltipTrigger>
+  );
 }
 
 /** A thread's mark with its word resolved and its tone, for a sidebar row; a goal's work reads Goal. */

@@ -123,12 +123,13 @@ function useSampleContent() {
     pr: null,
     subagents: 0,
     timeLabel: relativeTime(new Date(SAMPLE_NOW - 26 * HOUR).toISOString(), SAMPLE_NOW, m),
+    unseenFinish: true,
   };
   const statusOf = (
     status: "working" | "ready",
     timerStartedAt: string | null,
   ): ThreadRowStatusValue | null => {
-    const label = threadRowStatusLabel(status, { goalActive: false, unread: true });
+    const label = threadRowStatusLabel(status, { goalActive: false });
     return label ? { kind: "run", label, timerStartedAt } : null;
   };
   const rows = [
