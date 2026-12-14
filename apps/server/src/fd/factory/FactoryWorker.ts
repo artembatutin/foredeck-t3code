@@ -324,6 +324,8 @@ const describeEffect = (effect: FactoryEffect) => {
       return "send the review follow-up turn";
     case "send_conflict_turn":
       return "send the merge conflict turn";
+    case "send_owner_answer_turn":
+      return `send the owner's answer to the ${effect.role}`;
     case "record_approval":
       return "record the approval";
     case "open_pr":
@@ -787,6 +789,8 @@ const make = Effect.gen(function* () {
         return threads.sendRepairTurn(delivery, effect).pipe(Effect.map(turnStarted));
       case "send_review_follow_up_turn":
         return threads.sendReviewFollowUpTurn(delivery, effect).pipe(Effect.map(turnStarted));
+      case "send_owner_answer_turn":
+        return threads.sendOwnerAnswerTurn(delivery, effect).pipe(Effect.map(turnStarted));
       case "send_conflict_turn":
         return pullRequests.readBase(delivery).pipe(
           Effect.flatMap((base) => threads.sendConflictTurn(delivery, effect, base)),

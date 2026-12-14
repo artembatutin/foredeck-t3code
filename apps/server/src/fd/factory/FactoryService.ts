@@ -38,6 +38,7 @@ import {
 } from "@t3tools/contracts/fd/factory";
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
 import {
+  type WorkComment,
   type WorkHeldOutcome,
   type WorkItemId,
   workItemHeld,
@@ -225,6 +226,28 @@ export class FactoryPlanRefusedError extends Schema.TaggedError<FactoryPlanRefus
         return `The Factory plan of thread ${this.threadId} is not waiting for a submission.`;
       case "already_accepted":
         return `Factory already accepted this round's plan from thread ${this.threadId}.`;
+    }
+  }
+}
+
+/** Factory did not take an author's questions for its owner; nothing was recorded. */
+export class FactoryOwnerAskRefusedError extends Schema.TaggedError<FactoryOwnerAskRefusedError>()(
+  "FactoryOwnerAskRefusedError",
+  {
+    threadId: ThreadId,
+    /**
+     * `not_author`: no active delivery has this thread as its author. `ask_not_active`: it awaits
+     * no author run of the thread, or another than the one the thread is live in.
+     */
+    reason: Schema.Literals(["not_author", "ask_not_active"]),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "not_author":
+        return `Thread ${this.threadId} is not the author of an active Factory delivery.`;
+      case "ask_not_active":
+        return `The Factory delivery of thread ${this.threadId} is not waiting on this author turn.`;
     }
   }
 }
@@ -1014,6 +1037,18 @@ export class FactoryService extends Context.Service<
     }) => Effect.Effect<
       { readonly deliveryId: FactoryDeliveryId },
       FactoryDoneRefusedError | ProjectionStore.ProjectionStoreV2Error | FactoryStoreError
+    >;
+    /**
+     * An author's `factory_ask_owner`: it cannot go further without its owner's answer to these
+     * questions. Taken only from the registered author's awaited run; when that run completes, the
+     * delivery blocks `owner_decision` with them.
+     */
+    readonly askOwner: (input: {
+      readonly threadId: ThreadId;
+      readonly questions: ReadonlyArray<string>;
+    }) => Effect.Effect<
+      { readonly deliveryId: FactoryDeliveryId },
+      FactoryOwnerAskRefusedError | ProjectionStore.ProjectionStoreV2Error | FactoryStoreError
     >;
     /**
      * Factory's change epoch: its value on subscribe, then each move. It moves after every
@@ -2164,6 +2199,44 @@ const make = Effect.gen(function* () {
     return { deliveryId };
   });
 
+  const askOwner: FactoryService["Service"]["askOwner"] = Effect.fn("FactoryService.askOwner")(
+    function* ({ threadId, questions }) {
+      const refuse = (reason: FactoryOwnerAskRefusedError["reason"]) =>
+        Effect.fail(new FactoryOwnerAskRefusedError({ threadId, reason }));
+      const owner = (yield* deliveries.listActive()).find(
+        ({ state }) => state.threads.author === threadId,
+      );
+      if (owner === undefined) return yield* refuse("not_author");
+      const { deliveryId } = owner;
+      // Taken under the delivery's lock, so the run cannot end between these checks and the step.
+      const stepped = yield* worker.stepWith(deliveryId, (current) =>
+        Effect.gen(function* () {
+          const { state } = current;
+          const { awaiting } = state;
+          if (state.threads.author !== threadId) return yield* refuse("not_author");
+          if (
+            !runsStages(state) ||
+            (state.stage !== "author" && state.stage !== "repair") ||
+            awaiting?.type !== "run" ||
+            awaiting.threadId !== threadId ||
+            (yield* threads.liveRun(threadId)) !== awaiting.runId
+          ) {
+            return yield* refuse("ask_not_active");
+          }
+          const event: FactoryEvent = {
+            type: "owner.asked",
+            threadId,
+            runId: awaiting.runId,
+            questions,
+          };
+          return { event, value: undefined };
+        }),
+      );
+      if (Option.isNone(stepped)) return yield* refuse("not_author");
+      return { deliveryId };
+    },
+  );
+
   // Both decide and step under the delivery's lock, so no run end or effect result lands between
   // the status they check and the step.
   const stop: FactoryService["Service"]["stop"] = Effect.fn("FactoryService.stop")(
@@ -2179,6 +2252,39 @@ const make = Effect.gen(function* () {
   );
 
   /**
+   * The owner's answer to a delivery blocked `owner_decision`: the comments people left on its item
+   * since it blocked, oldest first, as one text. Work's own posts, Factory's updates among them,
+   * are not answers. None when there are none, or the item cannot be read: the asker then goes on
+   * without one.
+   */
+  const ownerAnswerOf = Effect.fn("FactoryService.ownerAnswerOf")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+  ) {
+    const blockedAt = Date.parse(delivery.updatedAt);
+    const comments = yield* work.getItem(itemReader, { ref: delivery.itemRef }).pipe(
+      Effect.map((item) => item.comments),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("factory could not read the owner's answer", cause).pipe(
+          Effect.as([] as ReadonlyArray<WorkComment>),
+        ),
+      ),
+    );
+    const answers = comments
+      .filter(
+        (comment) =>
+          comment.postedByWork !== true &&
+          comment.body.trim().length > 0 &&
+          Date.parse(comment.createdAt) >= blockedAt,
+      )
+      .map((comment) =>
+        comment.author === null
+          ? comment.body.trim()
+          : `${comment.author.label}: ${comment.body.trim()}`,
+      );
+    return answers.length === 0 ? undefined : answers.join("\n\n");
+  });
+
+  /**
    * What a resume of a stopped or blocked delivery finds: which of its threads are gone and, once
    * its author has launched, its branch, HEAD and the commit its task was approved for. A parent
    * has no author, but once it recorded the thread its pull request is linked to, its follow-through
@@ -2188,6 +2294,9 @@ const make = Effect.gen(function* () {
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
   ) {
     const { deliveryId, state } = delivery;
+    const ownerAnswer =
+      state.block?.reason === "owner_decision" ? yield* ownerAnswerOf(delivery) : undefined;
+    const answered = ownerAnswer === undefined ? {} : { ownerAnswer };
     const recorded = [
       ...new Set([
         ...Object.values(state.threads),
@@ -2224,6 +2333,7 @@ const make = Effect.gen(function* () {
           ? {}
           : { unrecordedPlannerRunEnded: planner.found === "ended" }),
         worktree: null,
+        ...answered,
       } satisfies FactoryResumeCheck;
     }
     const settle = yield* readSettle(state).pipe(Effect.provideContext(gitContext));
@@ -2245,6 +2355,7 @@ const make = Effect.gen(function* () {
       deletedThreads: gone,
       unrecordedAuthorRunEnded: false,
       worktree: { settle, commit, approvedSha },
+      ...answered,
     } satisfies FactoryResumeCheck;
   });
 
@@ -2768,6 +2879,7 @@ const make = Effect.gen(function* () {
     replan,
     submitPlan,
     submitDone,
+    askOwner,
     submitReview,
     subscribe: changes.changes,
     listingChanges: Stream.suspend(() =>

@@ -149,6 +149,17 @@ export type FactoryEffectRequest =
    */
   | { readonly type: "send_conflict_turn"; readonly threadId: ThreadId }
   /**
+   * The owner's answer to a delivery blocked `owner_decision`, as a turn on the thread that asked:
+   * the author goes on with its task, a reviewer judges the commit again in review round `round`.
+   * The questions and the answer are the delivery's `ownerAnswer`.
+   */
+  | {
+      readonly type: "send_owner_answer_turn";
+      readonly threadId: ThreadId;
+      readonly role: FactoryOwnerAsker;
+      readonly round: number;
+    }
+  /**
    * The record gate: approve the delivery's task for the worktree's commit, which must be the one
    * its last receipt verified and its last accepted review judged, on a clean tree.
    */
@@ -210,7 +221,8 @@ export type FactoryTurnEffect = Extract<
       | "send_review_retry_turn"
       | "send_repair_turn"
       | "send_review_follow_up_turn"
-      | "send_conflict_turn";
+      | "send_conflict_turn"
+      | "send_owner_answer_turn";
   }
 >;
 
@@ -221,7 +233,8 @@ export const isTurnEffect = (effect: FactoryEffect): effect is FactoryTurnEffect
   effect.type === "send_review_retry_turn" ||
   effect.type === "send_repair_turn" ||
   effect.type === "send_review_follow_up_turn" ||
-  effect.type === "send_conflict_turn";
+  effect.type === "send_conflict_turn" ||
+  effect.type === "send_owner_answer_turn";
 
 /**
  * Whether an effect changes nothing outside Factory and so may simply run again when a restart
@@ -241,6 +254,7 @@ const REPEATABLE: Readonly<Record<FactoryEffect["type"], boolean>> = {
   send_repair_turn: false,
   send_review_follow_up_turn: false,
   send_conflict_turn: false,
+  send_owner_answer_turn: false,
   record_approval: false,
   open_pr: false,
   merge_pr: false,
@@ -314,6 +328,11 @@ export interface FactoryAcceptedReview {
   readonly details?: FactoryReviewDetails;
   /** The reviewer thread that submitted it; absent on reviews accepted before passes. */
   readonly threadId?: ThreadId;
+  /**
+   * Set on a blocking review whose only unmet criteria are ones the reviewer marked as the owner's
+   * (see `owner_decision`): each such criterion and what the owner must decide or supply.
+   */
+  readonly ownerDecision?: ReadonlyArray<string>;
 }
 
 /**
@@ -368,6 +387,26 @@ export interface FactoryDoneClaim {
   readonly threadId: ThreadId;
   readonly runId: RunId;
   readonly report: FactoryDoneReport;
+}
+
+/** The roles that can stop a delivery for its owner's decision. */
+export type FactoryOwnerAsker = Extract<FactoryRole, "author" | "reviewer">;
+
+/** The author run's questions for the owner (`factory_ask_owner`); only that run's end acts on them. */
+export interface FactoryOwnerQuestions {
+  readonly threadId: ThreadId;
+  readonly runId: RunId;
+  readonly questions: ReadonlyArray<string>;
+}
+
+/**
+ * What the owner was asked and what they answered, in comments on the item, before the resume
+ * that took it: the turns after it, the author's and reviewers', read it until a review is
+ * accepted. `answer` is null when the owner resumed without commenting.
+ */
+export interface FactoryOwnerAnswer {
+  readonly questions: ReadonlyArray<string>;
+  readonly answer: string | null;
 }
 
 /** A commit and its tree. */
@@ -595,6 +634,11 @@ export interface FactoryResumeCheck {
   /** Set when the forge still reports the token scope a blocked push was refused for missing. */
   readonly credentialScopeMissing?: true;
   /**
+   * For a delivery blocked `owner_decision`: the comments people left on its item since it blocked,
+   * as one text; absent when there are none or they could not be read.
+   */
+  readonly ownerAnswer?: string;
+  /**
    * The worktree once the author has launched, or once a parent recorded the thread its pull
    * request is linked to; null before.
    */
@@ -757,6 +801,16 @@ export type FactoryEvent =
       readonly threadId: ThreadId;
       readonly runId: RunId;
       readonly report: FactoryDoneReport;
+    }
+  /**
+   * The author's `factory_ask_owner` call, taken while its run is going: it cannot go further
+   * without its owner's answer to these questions.
+   */
+  | {
+      readonly type: "owner.asked";
+      readonly threadId: ThreadId;
+      readonly runId: RunId;
+      readonly questions: ReadonlyArray<string>;
     }
   /** A `read_fallback_review` result. */
   | {
@@ -1015,6 +1069,17 @@ export type FactoryBlock =
    * summary is that review's.
    */
   | { readonly reason: "done_refused"; readonly summary: FactoryReviewSummary }
+  /**
+   * Only the owner can take the delivery further: the author asked these questions, or the
+   * reviewer's only unmet criteria are the owner's to decide or supply. Resume sends the owner's
+   * comments on the item to `threadId`.
+   */
+  | {
+      readonly reason: "owner_decision";
+      readonly role: FactoryOwnerAsker;
+      readonly threadId: ThreadId;
+      readonly questions: ReadonlyArray<string>;
+    }
   /** A review was submitted after HEAD moved from the verified receipt or the tree got dirty. */
   | { readonly reason: "code_changed"; readonly changes: ReadonlyArray<FactoryReceiptRefusal> }
   /**
@@ -1288,6 +1353,10 @@ export interface FactoryDeliveryState {
   readonly doneClaim?: FactoryDoneClaim;
   /** Reviews that refused such a report since the delivery started or last resumed. */
   readonly doneRefusals?: number;
+  /** Set while the author's current run asked its owner questions (`factory_ask_owner`). */
+  readonly ownerQuestions?: FactoryOwnerQuestions;
+  /** Set by the resume that answered an `owner_decision` block, until a review is accepted. */
+  readonly ownerAnswer?: FactoryOwnerAnswer;
   /** Set while the delivery is blocked. */
   readonly block: FactoryBlock | null;
   /**

@@ -646,7 +646,8 @@ function ItemSection({
             </p>
           )}
           {blocked ? (
-            <p className={detailClass}>{delivery.needsYou ?? detail}</p>
+            // An owner's decision lists its questions one to a line.
+            <p className={`${detailClass} whitespace-pre-line`}>{delivery.needsYou ?? detail}</p>
           ) : detail === undefined ? null : (
             <p className={detailClass}>{detail}</p>
           )}

@@ -588,6 +588,37 @@ describe("toFactoryDelivery", () => {
     },
   ];
 
+  it("lists the questions an owner decision waits on, five at most", () => {
+    const questions = Array.from({ length: 7 }, (_, index) => `Question ${index + 1}?`);
+    const blocked = (asked: ReadonlyArray<string>) =>
+      toFactoryDelivery(
+        stored({
+          ...running,
+          threads: { author, reviewer },
+          status: "blocked",
+          block: {
+            reason: "owner_decision",
+            role: "reviewer",
+            threadId: reviewer,
+            questions: asked,
+          },
+        }),
+      );
+    expect(blocked(questions.slice(0, 2)).needsYou).toBe(
+      "The reviewer needs your decision to go on:\n- Question 1?\n- Question 2?\nAnswer in a comment on the item, then Resume.",
+    );
+    const many = blocked(questions);
+    expect(many.blockReason).toBe("owner_decision");
+    expect(many.needsYou).toBe(
+      [
+        "The reviewer needs your decision to go on:",
+        ...questions.slice(0, 5).map((question) => `- ${question}`),
+        "- and 2 more in the delivery's thread.",
+        "Answer in a comment on the item, then Resume.",
+      ].join("\n"),
+    );
+  });
+
   it.each(blockCases)("tells the owner why it blocked: $block.reason", ({ block, needsYou }) => {
     const snapshot = toFactoryDelivery(
       stored({ ...running, threads: { author, reviewer }, status: "blocked", block }),

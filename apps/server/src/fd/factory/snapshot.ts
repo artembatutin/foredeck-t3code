@@ -312,7 +312,31 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
       return `This delivery used ${block.used} of the ${block.approved} ${ALLOWANCES[block.allowance]}${block.approved === 1 ? "" : "s"} its owner approved. Resuming adds none; more takes a fresh review.`;
     case "reviewed_refused":
       return block.detail;
+    case "owner_decision":
+      return ownerQuestions(block.role, block.questions);
   }
+};
+
+/** The questions an `owner_decision` block shows, at most this many, each cut to this length. */
+const OWNER_QUESTIONS_SHOWN = 5;
+const OWNER_QUESTION_MAX_LENGTH = 300;
+
+/**
+ * An `owner_decision` block as a short list: who asked, each question on its own line, and how to
+ * answer. The questions are the asker's own words, bounded.
+ */
+const ownerQuestions = (role: "author" | "reviewer", questions: ReadonlyArray<string>) => {
+  const shown = questions.slice(0, OWNER_QUESTIONS_SHOWN).map((question) => {
+    const line = question.replace(/\s+/g, " ").trim();
+    return `- ${line.length > OWNER_QUESTION_MAX_LENGTH ? `${line.slice(0, OWNER_QUESTION_MAX_LENGTH - 1)}…` : line}`;
+  });
+  const more = questions.length - shown.length;
+  return [
+    `The ${role} needs your decision to go on:`,
+    ...shown,
+    ...(more > 0 ? [`- and ${more} more in the delivery's thread.`] : []),
+    "Answer in a comment on the item, then Resume.",
+  ].join("\n");
 };
 
 /** What a delivery waiting at a gate waits on its owner for. */
@@ -333,6 +357,7 @@ export const needsYou = (state: FactoryDeliveryState): string | undefined => {
   const { block } = state;
   if (block === null) return "Factory blocked this delivery.";
   const reason = blockReason(state, block);
+  if (block.reason === "owner_decision") return reason;
   return block.reason === "effect_failed" || block.reason === "reviewed_refused"
     ? cappedBeforeLastSentence(reason)
     : capped(reason);

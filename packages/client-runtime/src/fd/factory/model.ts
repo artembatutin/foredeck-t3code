@@ -358,7 +358,9 @@ export const factoryBlockedNextStep = (
   resolve: M = mFallback,
 ): string | null => {
   switch (code) {
+    // The server's text ends in how to answer: a comment on the item, then Resume.
     case "allowance_exhausted":
+    case "owner_decision":
       return null;
     case "reviewed_refused":
       return resolve(

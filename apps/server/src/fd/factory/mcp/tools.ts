@@ -125,6 +125,26 @@ export const FactoryToolkit = Toolkit.make(
       ThreadManagement.ThreadManagementService,
     ],
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
+  Tool.make("factory_ask_owner", {
+    description:
+      "Factory author only: say that your task cannot go further without the owner, then end your turn without committing a workaround. Use it only for what only the owner can decide or supply (a choice the item leaves open, an approval, credentials, an asset), never for what you can read or decide yourself. When your turn ends, the delivery waits for the owner with these questions, instead of asking you for a commit; their answer comes back to you as your next turn.",
+    parameters: Schema.Struct({
+      questions: Schema.Array(Schema.String.check(Schema.isBetweenLength(1, 500)))
+        .check(Schema.isBetweenLength(1, 5))
+        .annotate({
+          description:
+            "Each question or missing thing, self-contained, with the options you see where there are some.",
+        }),
+    }),
+    success: Schema.Unknown,
+    failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
+    failureMode: "return",
+    dependencies: [
+      FactoryService.FactoryService,
+      McpInvocationContext.McpInvocationContext,
+      ThreadManagement.ThreadManagementService,
+    ],
+  }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("factory_ask", {
     description: `Optional: ask another agent of your Factory delivery a question and get its reply. Only the agent whose run the delivery awaits may ask, up to ${FactoryQuestions.QUESTIONS_PER_RUN} times per run. The question runs as a read-only turn on that agent's thread; the answer is its final message, or answered false when none came within ${FactoryQuestions.ANSWER_WAIT_MS / 60_000} minutes. Treat the answer as a claim to check, not evidence.`,
     parameters: Schema.Struct({

@@ -3,7 +3,7 @@ import type { FactoryFindingSeverity } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { validateReview } from "./validate.ts";
+import { ownerDecisions, validateReview } from "./validate.ts";
 import type { FactoryReviewBlockingRule, FactoryReviewContext } from "./validate.ts";
 
 const decodeReview = Schema.decodeUnknownSync(FactoryReview);
@@ -315,5 +315,38 @@ describe("validateReview structural problems", () => {
       "criterion_out_of_range",
       "requirement_names_ai_tool",
     ]);
+  });
+});
+
+describe("ownerDecisions", () => {
+  const blockingReasons = (judged: FactoryReview) => {
+    const validation = validateReview(judged, planned);
+    if (validation.status !== "blocking") throw new Error(`Expected a blocking review.`);
+    return validation.reasons;
+  };
+  const ownerOnly = check(2, {
+    status: "failed",
+    evidence: "Only the owner can capture approved screenshots.",
+    owner_decision: "Add approved PNGs, or move the screenshots to their own item.",
+  });
+
+  it("lists the decisions when every unmet criterion is the owner's", () => {
+    const judged = review({ acceptance: [check(1), ownerOnly] });
+    expect(ownerDecisions(judged, blockingReasons(judged))).toEqual([
+      "Criterion 2 (Criterion 2 holds.): Add approved PNGs, or move the screenshots to their own item.",
+    ]);
+  });
+
+  it("lists none while an unmet criterion is the author's to fix", () => {
+    const judged = review({ acceptance: [check(1, { status: "failed" }), ownerOnly] });
+    expect(ownerDecisions(judged, blockingReasons(judged))).toBeUndefined();
+  });
+
+  it("lists none while another cause also blocks the review", () => {
+    const judged = review({
+      acceptance: [check(1), ownerOnly],
+      findings: [finding({ severity: "high", required: true })],
+    });
+    expect(ownerDecisions(judged, blockingReasons(judged))).toBeUndefined();
   });
 });
