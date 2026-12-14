@@ -752,7 +752,8 @@ function WorkProjectView({
     );
   // A board search reads done items too, so a match in a folded column still shows.
   const doneOpen = board ? openColumns.size > 0 || filtering : (groupOpen.done ?? selectedDone);
-  const closedRead = groupedReads(doneOpen ? closedPageCount : 0)?.closed ?? null;
+  // The board reads a first page of done items while its columns are folded, for their counts.
+  const closedRead = groupedReads(doneOpen ? closedPageCount : board ? 1 : 0)?.closed ?? null;
   const closedAtom = !grouped || closedRead === null ? null : workEnvironment.pagedList(closedRead);
   const closedLists = useWorkSearchRows(
     `${listScope}|closed`,
@@ -785,6 +786,7 @@ function WorkProjectView({
   const pending = workListsWaiting(lists);
   const openPending = openLists.some(({ pages }) => pages.waiting);
   const hasMore = openLists.some(({ pages }) => pages.nextCursor !== null);
+  const openFailed = openLists.some(({ pages }) => pages.failed && !pages.waiting);
   const closedPending = closedLists.some(({ pages }) => pages.waiting);
   const closedMore = closedLists.some(({ pages }) => pages.nextCursor !== null);
   // Done counts nothing until each source's first closed page has come back.
@@ -986,7 +988,7 @@ function WorkProjectView({
   const typeSources =
     environmentSupport?.features.has("sources.types") === true ? filterSources("type") : [];
   // The list counts only once the whole result is read, so no count stands for a part of it. The
-  // board counts the cards it has loaded, as its folded done columns may never be read.
+  // board counts the cards it has loaded, as its folded done columns read only a first page.
   const countsKnown =
     !pending && failures.length === 0 && (board || (!hasMore && !closedMore && !doneUnread));
   const countBy = (nameOf: (item: WorkItemSummary) => string | undefined) => {
@@ -1389,7 +1391,7 @@ function WorkProjectView({
           setBoardOpen(next);
         }}
         matchKey={filtering ? listKey : undefined}
-        counts={{ openMore: hasMore, closedLoaded, closedMore }}
+        counts={{ openMore: hasMore, openFailed, closedLoaded, closedMore }}
         loadMore={{
           open: hasMore
             ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
@@ -1418,6 +1420,7 @@ function WorkProjectView({
         canEdit={canWrite}
         onEdit={quickEdits.update}
         suggestionsOf={suggestionsOf}
+        onNewItem={createSource === null ? undefined : () => setCreating(createSource)}
       />
     );
   const body = !supported ? (
