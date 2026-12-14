@@ -5889,6 +5889,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", tentativa ", ["attempt"], ": ainda em andamento"],
   "fda315b3ad2e69d0": [["stage"], ", tentativa ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5929,6 +5940,19 @@
     ]
   ],
   "782acf290b10128b": "Adicione checkouts Git existentes neste ambiente. Novas conversas usam esta lista; conversas existentes mantêm os repositórios salvos. Remover uma entrada mantém os arquivos. Vários repositórios compartilham seus checkouts e desativam worktrees e o desfazer de turnos inteiros.",
+  "8286402b302d6c64": ["Concluídas · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Precisa de resposta",
   "8e4718c779c60cce": "Concluída",
   "512c0fd8ae5f4b68": "Arquivado",
@@ -7811,6 +7835,8 @@
   "f4d9737c582d5afc": "Etapas da entrega",
   "88cb43c754a224d2": "Entregar",
   "a069b8e067b76254": "Aguardando você",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["Ocultar ", ["count"], " desta entrega"],
   "f256b358d2fca114": ["Mostrar ", ["count"], " desta entrega"],
   "77c9fe3c79d5c72e": [["more"], " a mais, ", ["waiting"], " aguardando outros itens"],
@@ -8098,9 +8124,6 @@
   "fb76e91f79908d64": [["author"], " escreveu:"],
   "99336c2af1808c7a": "editado",
   "07fb08ec6b154632": ["Ações do comentário de ", ["author"]],
-  "8286402b302d6c64": ["Concluídas · ", ["roles"]],
-  "482d9ae219a426c5": ["Concluídas · ", ["roles"], " · entregue há ", ["time"]],
-  "149ea2f85b10bd37": ["Concluídas · ", ["roles"], " · cancelada há ", ["time"]],
   "8f6dba89bf72fc44": "Thread",
   "9681a5809aa2fd0c": "Enviar atualização para a thread",
   "943a74ae98731f35": ["Mover ", ["key"], " de volta para A fazer"],

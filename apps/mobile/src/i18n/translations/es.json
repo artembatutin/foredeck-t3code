@@ -5893,6 +5893,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", intento ", ["attempt"], ": aún en curso"],
   "fda315b3ad2e69d0": [["stage"], ", intento ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5933,6 +5944,19 @@
     ]
   ],
   "782acf290b10128b": "Añade checkouts de Git existentes en este entorno. Las conversaciones nuevas usan esta lista; las existentes conservan sus repositorios guardados. Quitar una entrada conserva sus archivos. Varios repositorios comparten sus checkouts y desactivan los worktrees y la opción de deshacer un turno completo.",
+  "8286402b302d6c64": ["Resuelto · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Necesita información",
   "8e4718c779c60cce": "Resuelto",
   "512c0fd8ae5f4b68": "Archivado",
@@ -7820,6 +7844,8 @@
   "f4d9737c582d5afc": "Fases de la entrega",
   "88cb43c754a224d2": "Entregar",
   "a069b8e067b76254": "Te espera",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["Ocultar ", ["count"], " de esta entrega"],
   "f256b358d2fca114": ["Mostrar ", ["count"], " de esta entrega"],
   "77c9fe3c79d5c72e": [["more"], " más, ", ["waiting"], " esperando a otros elementos"],
@@ -8107,9 +8133,6 @@
   "fb76e91f79908d64": [["author"], " escribió:"],
   "99336c2af1808c7a": "editado",
   "07fb08ec6b154632": ["Acciones del comentario de ", ["author"]],
-  "8286402b302d6c64": ["Resuelto · ", ["roles"]],
-  "482d9ae219a426c5": ["Resuelto · ", ["roles"], " · entregado hace ", ["time"]],
-  "149ea2f85b10bd37": ["Resuelto · ", ["roles"], " · cancelado hace ", ["time"]],
   "8f6dba89bf72fc44": "Hilo",
   "9681a5809aa2fd0c": "Enviar actualización al hilo",
   "943a74ae98731f35": ["Devolver ", ["key"], " a Por hacer"],

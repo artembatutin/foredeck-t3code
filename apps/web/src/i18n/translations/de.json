@@ -5962,6 +5962,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", Versuch ", ["attempt"], ": läuft noch"],
   "fda315b3ad2e69d0": [["stage"], ", Versuch ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5995,6 +6006,19 @@
     ]
   ],
   "782acf290b10128b": "Füge vorhandene Git-Checkouts in dieser Umgebung hinzu. Neue Gespräche verwenden diese Liste; bestehende Gespräche behalten ihre gespeicherten Repositorys. Beim Entfernen eines Eintrags bleiben seine Dateien erhalten. Mehrere Repositorys teilen sich ihre Checkouts und deaktivieren Worktrees und das Rückgängigmachen ganzer Runden.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Eingabe nötig",
   "8e4718c779c60cce": "Erledigt",
   "512c0fd8ae5f4b68": "Archiviert",
@@ -23200,12 +23224,20 @@
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Lieferphasen",
   "54009b362769d59f": "Liefern",
+  "f4028f46efa140eb": [
+    "Earlier runs of this scheduled task (",
+    ["runs"],
+    "), open while one of them is open"
+  ],
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "098babab93964418": [
     ["count"],
     " unter dieser Lieferung, offen, solange einer davon geöffnet ist oder auf dich wartet"
   ],
   "b1c5440242fa8ec2": [["count"], " unter dieser Lieferung ausblenden"],
   "f256b358d2fca114": [["count"], " unter dieser Lieferung einblenden"],
+  "79018d17948dfd1c": "Earlier runs of this scheduled task",
   "1cdd3218f6473ff6": "Threads unter dieser Lieferung",
   "a069b8e067b76254": "Wartet auf dich",
   "66e785d388691d91": "Deliver",
@@ -23801,6 +23833,7 @@
   "dd3028169e8c189e": ["Rückgängig gemacht. Das Ergebnis von ", ["key"], " ist zurück"],
   "8341428fe131d0d8": "Thread",
   "08ba96589368cf87": "Starten",
+  "48d13bc9ce37be5e": "Thread actions",
   "50d3203aa7b9d6fb": ["Frühere Lieferungen (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Details zu ", ["key"]],
   "6cf2f95db0ac7fd8": "Element aktualisieren",
@@ -23878,37 +23911,6 @@
     "Blockiert: ",
     {
       "i": 1,
-      "v": "v"
-    }
-  ],
-  "6a5355dc3297e375": [
-    "Erledigt · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "da0f567624d30347": [
-    "Erledigt · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · geliefert vor ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "d092a69aeec625fc": [
-    "Erledigt · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · abgebrochen vor ",
-    {
-      "i": 2,
       "v": "v"
     }
   ],

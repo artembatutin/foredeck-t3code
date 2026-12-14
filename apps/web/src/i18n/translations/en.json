@@ -5738,6 +5738,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", attempt ", ["attempt"], ": still running"],
   "fda315b3ad2e69d0": [["stage"], ", attempt ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5771,6 +5782,19 @@
     ]
   ],
   "782acf290b10128b": "Add existing Git checkouts on this environment. New conversations use this list; existing conversations keep their saved repositories. Removing an entry keeps its files. Multiple repositories share their checkouts and disable worktrees and whole-turn undo.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Needs input",
   "8e4718c779c60cce": "Settled",
   "512c0fd8ae5f4b68": "Archived",
@@ -22767,12 +22791,20 @@
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Delivery stages",
   "54009b362769d59f": "Deliver",
+  "f4028f46efa140eb": [
+    "Earlier runs of this scheduled task (",
+    ["runs"],
+    "), open while one of them is open"
+  ],
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "098babab93964418": [
     ["count"],
     " under this delivery, open while one of them is open or waits for you"
   ],
   "b1c5440242fa8ec2": ["Hide ", ["count"], " under this delivery"],
   "f256b358d2fca114": ["Show ", ["count"], " under this delivery"],
+  "79018d17948dfd1c": "Earlier runs of this scheduled task",
   "1cdd3218f6473ff6": "Threads under this delivery",
   "a069b8e067b76254": "Waiting for you",
   "66e785d388691d91": "Deliver",
@@ -23355,6 +23387,7 @@
   "dd3028169e8c189e": ["Undone. The result of ", ["key"], " is back"],
   "8341428fe131d0d8": "Thread",
   "08ba96589368cf87": "Start",
+  "48d13bc9ce37be5e": "Thread actions",
   "50d3203aa7b9d6fb": ["Earlier deliveries (", ["count"], ")"],
   "34bcf7f14b4ea5a8": [["key"], " details"],
   "6cf2f95db0ac7fd8": "Refresh item",
@@ -23433,37 +23466,6 @@
     "Blocking: ",
     {
       "i": 1,
-      "v": "v"
-    }
-  ],
-  "6a5355dc3297e375": [
-    "Settled · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "da0f567624d30347": [
-    "Settled · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · delivered ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "d092a69aeec625fc": [
-    "Settled · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · cancelled ",
-    {
-      "i": 2,
       "v": "v"
     }
   ],

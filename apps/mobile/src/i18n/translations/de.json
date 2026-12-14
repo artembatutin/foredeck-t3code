@@ -5962,6 +5962,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", Versuch ", ["attempt"], ": läuft noch"],
   "fda315b3ad2e69d0": [["stage"], ", Versuch ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5995,6 +6006,19 @@
     ]
   ],
   "782acf290b10128b": "Füge vorhandene Git-Checkouts in dieser Umgebung hinzu. Neue Gespräche verwenden diese Liste; bestehende Gespräche behalten ihre gespeicherten Repositorys. Beim Entfernen eines Eintrags bleiben seine Dateien erhalten. Mehrere Repositorys teilen sich ihre Checkouts und deaktivieren Worktrees und das Rückgängigmachen ganzer Runden.",
+  "8286402b302d6c64": ["Erledigt · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Eingabe nötig",
   "8e4718c779c60cce": "Erledigt",
   "512c0fd8ae5f4b68": "Archiviert",
@@ -7877,6 +7901,8 @@
   "f4d9737c582d5afc": "Lieferphasen",
   "88cb43c754a224d2": "Liefern",
   "a069b8e067b76254": "Wartet auf dich",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": [["count"], " unter dieser Lieferung ausblenden"],
   "f256b358d2fca114": [["count"], " unter dieser Lieferung einblenden"],
   "77c9fe3c79d5c72e": [["more"], " weitere, ", ["waiting"], " warten auf andere Elemente"],
@@ -8172,9 +8198,6 @@
   "fb76e91f79908d64": [["author"], " schrieb:"],
   "99336c2af1808c7a": "bearbeitet",
   "07fb08ec6b154632": ["Aktionen für den Kommentar von ", ["author"]],
-  "8286402b302d6c64": ["Erledigt · ", ["roles"]],
-  "482d9ae219a426c5": ["Erledigt · ", ["roles"], " · geliefert vor ", ["time"]],
-  "149ea2f85b10bd37": ["Erledigt · ", ["roles"], " · abgebrochen vor ", ["time"]],
   "8f6dba89bf72fc44": "Thread",
   "9681a5809aa2fd0c": "Aktualisierung an den Thread senden",
   "943a74ae98731f35": [["key"], " zurück auf „Zu erledigen“ setzen"],

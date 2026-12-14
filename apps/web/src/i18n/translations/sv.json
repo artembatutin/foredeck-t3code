@@ -5845,6 +5845,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", försök ", ["attempt"], ": pågår fortfarande"],
   "fda315b3ad2e69d0": [["stage"], ", försök ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5878,6 +5889,19 @@
     ]
   ],
   "782acf290b10128b": "Lägg till befintliga Git-utcheckningar i den här miljön. Nya konversationer använder den här listan; befintliga konversationer behåller sina sparade repon. Om du tar bort en post behålls dess filer. Flera repon delar sina utcheckningar och inaktiverar worktrees och ångra för hela omgångar.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Behöver indata",
   "8e4718c779c60cce": "Klara",
   "512c0fd8ae5f4b68": "Arkiverade",
@@ -22961,12 +22985,20 @@
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Leveransens faser",
   "54009b362769d59f": "Leverera",
+  "f4028f46efa140eb": [
+    "Earlier runs of this scheduled task (",
+    ["runs"],
+    "), open while one of them is open"
+  ],
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "098babab93964418": [
     ["count"],
     " under den här leveransen, öppen medan en av dem är öppen eller väntar på dig"
   ],
   "b1c5440242fa8ec2": ["Dölj ", ["count"], " under den här leveransen"],
   "f256b358d2fca114": ["Visa ", ["count"], " under den här leveransen"],
+  "79018d17948dfd1c": "Earlier runs of this scheduled task",
   "1cdd3218f6473ff6": "Trådar under den här leveransen",
   "a069b8e067b76254": "Väntar på dig",
   "66e785d388691d91": "Deliver",
@@ -23556,6 +23588,7 @@
   "dd3028169e8c189e": ["Ångrat. Resultatet för ", ["key"], " är tillbaka"],
   "8341428fe131d0d8": "Tråd",
   "08ba96589368cf87": "Starta",
+  "48d13bc9ce37be5e": "Thread actions",
   "50d3203aa7b9d6fb": ["Tidigare leveranser (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detaljer för ", ["key"]],
   "6cf2f95db0ac7fd8": "Uppdatera objekt",
@@ -23635,39 +23668,6 @@
       "i": 1,
       "v": "v"
     }
-  ],
-  "6a5355dc3297e375": [
-    "Klara · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "da0f567624d30347": [
-    "Klara · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · levererad för ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " sedan"
-  ],
-  "d092a69aeec625fc": [
-    "Klara · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · avbruten för ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " sedan"
   ],
   "b48ee48d5e483150": [
     {

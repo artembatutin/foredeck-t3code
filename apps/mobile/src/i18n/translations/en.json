@@ -5738,6 +5738,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", attempt ", ["attempt"], ": still running"],
   "fda315b3ad2e69d0": [["stage"], ", attempt ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5771,6 +5782,19 @@
     ]
   ],
   "782acf290b10128b": "Add existing Git checkouts on this environment. New conversations use this list; existing conversations keep their saved repositories. Removing an entry keeps its files. Multiple repositories share their checkouts and disable worktrees and whole-turn undo.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "Needs input",
   "8e4718c779c60cce": "Settled",
   "512c0fd8ae5f4b68": "Archived",
@@ -7631,6 +7655,8 @@
   "f4d9737c582d5afc": "Delivery stages",
   "88cb43c754a224d2": "Deliver",
   "a069b8e067b76254": "Waiting for you",
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "b1c5440242fa8ec2": ["Hide ", ["count"], " under this delivery"],
   "f256b358d2fca114": ["Show ", ["count"], " under this delivery"],
   "77c9fe3c79d5c72e": [["more"], " more, ", ["waiting"], " waiting on other items"],
@@ -7911,9 +7937,6 @@
   "fb76e91f79908d64": [["author"], " wrote:"],
   "99336c2af1808c7a": "edited",
   "07fb08ec6b154632": ["Actions for ", ["author"], "'s comment"],
-  "8286402b302d6c64": ["Settled · ", ["roles"]],
-  "482d9ae219a426c5": ["Settled · ", ["roles"], " · delivered ", ["time"], " ago"],
-  "149ea2f85b10bd37": ["Settled · ", ["roles"], " · cancelled ", ["time"], " ago"],
   "8f6dba89bf72fc44": "Thread",
   "9681a5809aa2fd0c": "Send update to thread",
   "943a74ae98731f35": ["Move ", ["key"], " back to To do"],

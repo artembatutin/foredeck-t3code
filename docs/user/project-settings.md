@@ -122,6 +122,7 @@ Create and manage scheduled tasks in **Settings → Scheduled tasks** (web, desk
 
 - **Schedules**: Recurring fixed-time schedules use the target environment's time zone. **Once** uses your local time zone (runs on reconnect if offline).
 - **Destination**: Choose **New thread each run**, **One thread (continue conversation)**, or **One thread (fresh session each run)**. Deleting a target thread deletes tasks bound to it; archiving a target thread causes runs to fail (settle it instead).
+- **Stacked runs**: With **New thread each run**, the thread list shows a task's runs as one row, its newest run, with a count you open to reach the older runs. A run that needs you (an approval, a question, or a failure you have not settled) keeps its own row. Settling or snoozing the row moves the older runs with it.
 - **Controls**: Edit, pause, resume, run now (except webhook tasks), or delete from the list.
 
 ### Webhook automations

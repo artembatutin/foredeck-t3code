@@ -177,6 +177,7 @@ const metaLines = (root: ReactTestInstance) =>
 
 describe("a sidebar card row's Work chip and delivery disclosure", () => {
   state.group = {
+    kind: "delivery",
     environmentId: ENV,
     authorThreadId: AUTHOR,
     threads: [

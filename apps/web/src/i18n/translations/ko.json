@@ -5469,6 +5469,17 @@
   ],
   "1eb58502a7cf82ae": [["stage"], ", 시도 ", ["attempt"], ": 진행 중"],
   "fda315b3ad2e69d0": [["stage"], ", 시도 ", ["attempt"]],
+  "c67a84a95056be0c": ["Run started ", ["when"]],
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -5501,6 +5512,19 @@
     ]
   ],
   "782acf290b10128b": "이 환경에 있는 기존 Git 체크아웃을 추가합니다. 새 대화는 이 목록을 사용하고, 기존 대화는 저장된 저장소를 유지합니다. 항목을 제거해도 파일은 유지됩니다. 여러 저장소를 사용하면 체크아웃을 공유하며 워크트리와 턴 전체 실행 취소가 비활성화됩니다.",
+  "8286402b302d6c64": ["Settled · ", ["roles"]],
+  "2cdbb7cd86c70e86": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ],
+    " · ",
+    ["roles"]
+  ],
   "ab3eb29c2afd79f9": "입력 필요",
   "8e4718c779c60cce": "정리됨",
   "512c0fd8ae5f4b68": "보관됨",
@@ -21983,6 +22007,13 @@
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "전달 단계",
   "54009b362769d59f": "전달",
+  "f4028f46efa140eb": [
+    "Earlier runs of this scheduled task (",
+    ["runs"],
+    "), open while one of them is open"
+  ],
+  "936f682ca0c639aa": ["Hide earlier runs of this scheduled task (", ["runs"], ")"],
+  "7633ccfd00969908": ["Show earlier runs of this scheduled task (", ["runs"], ")"],
   "098babab93964418": [
     "이 전달의 ",
     ["count"],
@@ -21990,6 +22021,7 @@
   ],
   "b1c5440242fa8ec2": ["이 전달의 ", ["count"], " 숨기기"],
   "f256b358d2fca114": ["이 전달의 ", ["count"], " 보기"],
+  "79018d17948dfd1c": "Earlier runs of this scheduled task",
   "1cdd3218f6473ff6": "이 전달의 스레드",
   "a069b8e067b76254": "내 차례",
   "66e785d388691d91": "Deliver",
@@ -22568,6 +22600,7 @@
   "dd3028169e8c189e": ["실행 취소됨. ", ["key"], "의 결과가 돌아옴"],
   "8341428fe131d0d8": "스레드",
   "08ba96589368cf87": "시작",
+  "48d13bc9ce37be5e": "Thread actions",
   "50d3203aa7b9d6fb": ["이전 전달 (", ["count"], ")"],
   "34bcf7f14b4ea5a8": [["key"], " 세부 정보"],
   "6cf2f95db0ac7fd8": "항목 새로 고침",
@@ -22647,39 +22680,6 @@
       "i": 1,
       "v": "v"
     }
-  ],
-  "6a5355dc3297e375": [
-    "정리됨 · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "da0f567624d30347": [
-    "정리됨 · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " 전 전달됨"
-  ],
-  "d092a69aeec625fc": [
-    "정리됨 · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " 전 취소됨"
   ],
   "b48ee48d5e483150": [
     "편집하는 동안 ",
