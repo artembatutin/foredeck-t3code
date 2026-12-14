@@ -23,6 +23,7 @@ import {
   followSettingsTarget,
   scrollSettingsTargetIntoPane,
 } from "../../fd/settings-target-follow";
+import { useScopeSentencePinned } from "../../fd/project-settings-band";
 import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -638,6 +639,7 @@ export function SettingsPageContainer({
     select: (location) => location.state.settingsTargetHighlight !== false,
   });
   const targetId = hash.replace(/^#/, "") || null;
+  const scopeSentencePinned = useScopeSentencePinned();
   const clearTargetHash = () => {
     void navigate({
       hash: "",
@@ -659,7 +661,7 @@ export function SettingsPageContainer({
         data-settings-page-scroll
       >
         <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
-          <SettingsScopeSentence />
+          {scopeSentencePinned ? null : <SettingsScopeSentence />}
           {children}
         </WorkspacePageContainer>
       </div>
