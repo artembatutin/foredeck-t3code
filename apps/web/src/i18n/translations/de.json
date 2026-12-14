@@ -5935,6 +5935,7 @@
     ["command"],
     " auszuführen, das eigene Skript des Projekts."
   ],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23846,6 +23847,21 @@
   "20d49aa2edfbeecd": "Keine Beschreibung.",
   "94d8bea7a63ef1db": "Beziehungen",
   "7f1c1de6a74fa8d5": "Übergeordnet",
+  "e38eed78eed1d2a8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23956,6 +23972,7 @@
   "c3ba223fbd262ba3": "Label suchen oder erstellen…",
   "eff0199e7eb07877": "Noch kein Element hat ein Label.",
   "f6df9fb5e46ca92b": "Kein Label passt.",
+  "71784733d601678a": "Open",
   "0c4aae3a17d57ed8": [
     {
       "i": 1,

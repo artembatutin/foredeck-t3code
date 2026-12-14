@@ -5885,6 +5885,7 @@
   "44faca1620404c24": "S’exécute dans le worktree de la livraison après chaque modification.",
   "036dd66cc5001142": "Requise avant de livrer.",
   "668fc69e1c299549": ["Laissez vide pour exécuter ", ["command"], ", le script propre au projet."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",

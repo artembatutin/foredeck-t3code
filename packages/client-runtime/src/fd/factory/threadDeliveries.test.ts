@@ -99,6 +99,27 @@ describe("factoryThreadDeliveries", () => {
     expect(deliveryOf(ThreadId.make("verify-2"))?.role).toBe("Verify");
   });
 
+  it("names a review thread by its round, and no other thread", () => {
+    expect(deliveryOf(ThreadId.make("reviewer-2"))?.name).toBe("Review 1");
+    expect(deliveryOf(ThreadId.make("author-2"))?.name).toBeUndefined();
+    expect(deliveryOf(ThreadId.make("verify-2"))?.name).toBeUndefined();
+    const rounds = delivery({
+      threads: { reviewer: ThreadId.make("reviewer-3") },
+      stageRuns: [
+        { ...run("review", "reviewer-3"), reviewNumber: 1 },
+        { ...run("review", "reviewer-3"), attempt: 2, reviewNumber: 2 },
+        { ...run("review", "review-1"), reviewNumber: 1 },
+      ],
+    });
+    const named = factoryThreadDeliveries([rounds], itemRef);
+    // A thread that ran several reviews is named for the newest.
+    expect(named(ThreadId.make("reviewer-3"))).toMatchObject({
+      role: "Reviewer",
+      name: "Review 2",
+    });
+    expect(named(ThreadId.make("review-1"))).toMatchObject({ role: "Reviewer", name: "Review 1" });
+  });
+
   it("ignores deliveries of other items", () => {
     const other = delivery({
       deliveryId: FactoryDeliveryId.make("d3"),

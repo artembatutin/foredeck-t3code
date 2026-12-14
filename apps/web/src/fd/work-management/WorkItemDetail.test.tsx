@@ -76,13 +76,21 @@ vi.mock("../../components/ui/menu", () => {
       disabled,
       "aria-busy": busy,
       ref,
+      render,
     }: {
       children?: ReactNode;
       disabled?: boolean;
       "aria-busy"?: boolean;
       ref?: Ref<HTMLButtonElement>;
+      render?: { props?: { "aria-label"?: string } };
     }) => (
-      <button ref={ref} data-menu-trigger disabled={disabled} aria-busy={busy}>
+      <button
+        ref={ref}
+        data-menu-trigger
+        disabled={disabled}
+        aria-busy={busy}
+        aria-label={render?.props?.["aria-label"]}
+      >
         {children}
       </button>
     ),
@@ -605,13 +613,13 @@ it.each([
     expect(summary.props["aria-expanded"]).toBe(false);
     expect(textOf(summary)).toBe(line);
     expect(
-      folds[0]!.findAll((node) => node.type === "button" && textOf(node) === "author"),
+      folds[0]!.findAll((node) => node.type === "button" && textOf(node).startsWith("Author · ")),
     ).toHaveLength(1);
     await act(async () => view.unmount());
   },
 );
 
-it("names a delivery thread titled after the item by its role and last run, not the item's title", async () => {
+it("names a delivery's threads by role, state and last run, not their titles", async () => {
   const link = (threadId: string, run: WorkThreadLink["run"]) =>
     ({
       ref,
@@ -674,18 +682,156 @@ it("names a delivery thread titled after the item by its role and last run, not 
     const named = linked
       .findAll((node) => node.type === "button" && node.props.onClick)
       .map(textOf)
-      .filter((text) => text.startsWith("Author") || text.includes("docs"));
-    expect(named[0]).toMatch(/^Author · last run failed /);
-    expect(named[0]).not.toContain("Ship");
-    expect(named[0]).not.toContain("fd-7k3qa2");
-    // Another thread keeps its own title.
-    expect(named).toContain("Check the docs build");
+      .filter((text) => text.startsWith("Author") || text.startsWith("Reviewer"));
+    expect(named[0]).toBe("Author · Idle · 4m ago");
+    // A delivery's thread reads its role whatever its title.
+    expect(named).toContain("Reviewer · Idle");
+    expect(textOf(linked)).not.toContain("Ship");
+    expect(textOf(linked)).not.toContain("Check the docs build");
     // The delivery's status badge is the Factory heading's, not each thread's.
     expect(textOf(linked)).not.toContain("Blocked");
   } finally {
     threadShells.current = [];
     await act(async () => view.unmount());
   }
+});
+
+describe("a delivery's thread rows", () => {
+  const link = (threadId: string, settledAt?: string) =>
+    ({
+      ref,
+      threadId: ThreadId.make(threadId),
+      source: "started",
+      origin: "factory",
+      linkedAt: "2026-12-06T09:00:00.000Z",
+      ...(settledAt === undefined ? {} : { settledAt }),
+      snapshot: {
+        key: "fd-7k3qa2",
+        title: "Ship",
+        status: "todo",
+        url: null,
+        revision: "r1",
+        autoStarted: false,
+      },
+      run: settledAt === undefined ? null : { status: "completed", at: settledAt },
+    }) satisfies WorkThreadLink;
+  const shell = (id: string, title: string, settledAt: string | null) => ({
+    id: ThreadId.make(id),
+    environmentId: EnvironmentId.make("env"),
+    title,
+    latestRun: { status: "completed" },
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    settledAt,
+    archivedAt: null,
+  });
+  const settledAt = "2026-12-06T10:00:00.000Z";
+  const threadDeliveries = ({
+    children,
+  }: {
+    readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+  }) =>
+    children((threadId) =>
+      threadId === "reviewer"
+        ? { deliveryId: "d1", role: "Reviewer", name: "Review 2", latest: true }
+        : { deliveryId: "d1", role: "Author", latest: true },
+    );
+  const render = async () => {
+    threadShells.current = [
+      shell("author", "Ship · fd-7k3qa2", null),
+      shell("reviewer", "Review: Ship", settledAt),
+    ];
+    shownItem = detailItem({ links: [link("author"), link("reviewer", settledAt)] });
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <WorkItemDetail
+          environmentId={EnvironmentId.make("env")}
+          projectId={ProjectId.make("project")}
+          itemRef={ref}
+          threadDeliveries={threadDeliveries}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    return view;
+  };
+  afterEach(() => {
+    threadShells.current = [];
+  });
+  const rowLines = (root: ReactTestInstance) =>
+    root
+      .findAll(
+        (node) =>
+          node.type === "button" &&
+          node.props.onClick &&
+          node.props["data-menu-item"] === undefined &&
+          node.props["data-menu-trigger"] === undefined,
+      )
+      .map(textOf);
+
+  it("names a review thread titled after the item by its round and state, not the title", async () => {
+    const view = await render();
+    const lines = rowLines(section(view, "Threads"));
+    expect(lines).toContain("Review 2 · Settled · 4m ago");
+    expect(lines).toContain("Author · Idle");
+    expect(lines.filter((line) => line.includes("Ship"))).toEqual([]);
+    expect(textOf(section(view, "Threads"))).not.toContain("Reviewer");
+    await act(async () => view.unmount());
+  });
+
+  it("puts Unlink in each row's menu, with Open and Copy link, not as a button", async () => {
+    const view = await render();
+    const threads = section(view, "Threads");
+    const menuItems = (name: string) =>
+      buttonsNamed(threads, name).filter((node) => node.props["data-menu-item"] !== undefined);
+    expect(
+      buttonsNamed(threads, "Unlink").filter((node) => node.props["data-menu-item"] === undefined),
+    ).toEqual([]);
+    for (const name of ["Open", "Copy link", "Unlink"]) expect(menuItems(name)).toHaveLength(2);
+    const triggers = threads.findAll(
+      (node) =>
+        node.type === "button" &&
+        node.props["data-menu-trigger"] &&
+        typeof node.props["aria-label"] === "string" &&
+        node.props["aria-label"].startsWith("Actions for "),
+    );
+    expect(triggers.map((node) => node.props["aria-label"])).toEqual([
+      "Actions for Ship · fd-7k3qa2",
+      "Actions for Review: Ship",
+    ]);
+    await act(async () => view.unmount());
+  });
+
+  it("opens a row's menu at the pointer on right-click", async () => {
+    const view = await render();
+    const [card] = section(view, "Threads").findAll(
+      (node) => typeof node.type === "string" && typeof node.props.onContextMenu === "function",
+    );
+    const rowMenus = () =>
+      card!.findAll((node) => typeof node.props.onOpenChange === "function" && node.props.open);
+    expect(rowMenus()).toHaveLength(0);
+    const preventDefault = vi.fn();
+    await act(async () => card!.props.onContextMenu({ preventDefault, clientX: 10, clientY: 20 }));
+    expect(preventDefault).toHaveBeenCalled();
+    expect(rowMenus()).toHaveLength(1);
+    // Anchored at the pointer, not under the "⋯" button.
+    expect(card!.findAll((node) => node.props.anchor !== undefined)).toHaveLength(1);
+    await act(async () => view.unmount());
+  });
+
+  it("leads with Continue on an open thread and keeps Start in the menu", async () => {
+    const view = await render();
+    const threads = section(view, "Threads");
+    const top = (name: string) =>
+      buttonsNamed(threads, name).filter((node) => node.props["data-menu-item"] === undefined);
+    expect(top("Continue")).toHaveLength(1);
+    for (const name of ["Start", "Add to prompt", "Link to a thread"]) {
+      expect(top(name)).toEqual([]);
+      expect(buttonsNamed(threads, name)).toHaveLength(1);
+    }
+    await act(async () => view.unmount());
+  });
 });
 
 it("shows the item's labels in the status row, beside the label picker and no text field", async () => {
@@ -874,18 +1020,25 @@ describe("a finished item's threads", () => {
         expect(menuItems(threads, name)).toHaveLength(1);
       }
       expect(
-        threads.findAll((node) => node.type === "button" && node.props["data-menu-trigger"]),
+        threads.findAll(
+          (node) =>
+            node.type === "button" &&
+            node.props["data-menu-trigger"] &&
+            node.props["aria-label"] === "Thread actions",
+        ),
       ).toHaveLength(1);
       await act(async () => view.unmount());
     },
   );
 
-  it("keeps an open item's thread actions as buttons", async () => {
+  it("leads an open item's thread actions with Start and folds the rest into one menu", async () => {
     const view = await render("in_progress");
     const threads = section(view, "Threads");
-    for (const name of ["Start", "Add to prompt", "Link to a thread"]) {
-      expect(topLevel(threads, name)).toHaveLength(1);
-      expect(menuItems(threads, name)).toHaveLength(0);
+    expect(topLevel(threads, "Start")).toHaveLength(1);
+    expect(menuItems(threads, "Start")).toHaveLength(0);
+    for (const name of ["Add to prompt", "Link to a thread"]) {
+      expect(topLevel(threads, name)).toHaveLength(0);
+      expect(menuItems(threads, name)).toHaveLength(1);
     }
     await act(async () => view.unmount());
   });
@@ -1475,7 +1628,12 @@ describe("the status button while a picked status is written", () => {
     );
     const view = await renderDetail(backlog);
     const trigger = () =>
-      view.root.find((node) => node.type === "button" && node.props["data-menu-trigger"] === true);
+      view.root.find(
+        (node) =>
+          node.type === "button" &&
+          node.props["data-menu-trigger"] === true &&
+          node.props["aria-label"] !== "Thread actions",
+      );
     const spinners = () =>
       trigger().findAll((node) => node.type === "span" && node.props["data-spinner"] === true);
     await act(async () => {

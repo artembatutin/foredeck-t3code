@@ -5862,6 +5862,7 @@
   "44faca1620404c24": "Executa no worktree da entrega após cada alteração.",
   "036dd66cc5001142": "Obrigatório antes de entregar.",
   "668fc69e1c299549": ["Deixe vazio para executar ", ["command"], ", o script próprio do projeto."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",

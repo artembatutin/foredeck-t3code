@@ -5885,6 +5885,7 @@
   "44faca1620404c24": "S’exécute dans le worktree de la livraison après chaque modification.",
   "036dd66cc5001142": "Requise avant de livrer.",
   "668fc69e1c299549": ["Laissez vide pour exécuter ", ["command"], ", le script propre au projet."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23863,6 +23864,21 @@
   "20d49aa2edfbeecd": "Aucune description.",
   "94d8bea7a63ef1db": "Relations",
   "7f1c1de6a74fa8d5": "Parent",
+  "e38eed78eed1d2a8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23969,6 +23985,7 @@
   "c3ba223fbd262ba3": "Trouver ou créer un libellé…",
   "eff0199e7eb07877": "Aucun élément n’a encore de libellé.",
   "f6df9fb5e46ca92b": "Aucun libellé ne correspond.",
+  "71784733d601678a": "Open",
   "0c4aae3a17d57ed8": [
     "Impossible de lire ",
     {
