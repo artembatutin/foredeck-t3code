@@ -1,5 +1,9 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { factoryFleetNotices, type FactorySummaryPart } from "@t3tools/client-runtime/fd/factory";
+import {
+  factoryFleetNotices,
+  factoryIdleReason,
+  type FactorySummaryPart,
+} from "@t3tools/client-runtime/fd/factory";
 import type { WorkUndoToast } from "@t3tools/client-runtime/fd/work-management";
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -22,7 +26,7 @@ import { useReadableWorkEnvironments } from "../work-management";
 import { FactoryFleetRow } from "./FactoryFleetRow";
 import { FactoryUpNext, FactoryUpNextNotice } from "./FactoryUpNext";
 import { type MobileFleetListItem, type MobileFleetRow, mobileFleetList } from "./fleetList";
-import { factoryFleetAtom, factoryUpNextAtom } from "./state";
+import { factoryFleetAtom, factoryIdleAtom, factoryUpNextAtom } from "./state";
 
 /**
  * Every active delivery in the Factory environments under "Needs you", then "Running", and each
@@ -57,12 +61,16 @@ export function FactoryListScreen() {
     factoryEnvironmentIds.has(project.environmentId),
   );
   const readable = new Set(useReadableWorkEnvironments());
-  const upNext = useAtomValue(
-    factoryUpNextAtom(
-      factoryProjects
-        .filter((project) => readable.has(project.environmentId))
-        .map((project) => ({ environmentId: project.environmentId, projectId: project.id })),
-    ),
+  const readableProjects = factoryProjects
+    .filter((project) => readable.has(project.environmentId))
+    .map((project) => ({ environmentId: project.environmentId, projectId: project.id }));
+  const upNext = useAtomValue(factoryUpNextAtom(readableProjects));
+  // With one project, nothing running and nothing queued, say what its open items wait on.
+  const soleProject = readableProjects.length === 1 ? readableProjects[0] : undefined;
+  const idle = !fleet.loading && items.length === 0 && upNext.length === 0;
+  const idleReason = factoryIdleReason(
+    useAtomValue(factoryIdleAtom(idle && soleProject !== undefined ? [soleProject] : [])),
+    messages,
   );
   const [removed, setRemoved] = useState<{ readonly id: number; readonly toast: WorkUndoToast }>();
   const notices = factoryFleetNotices(
@@ -143,9 +151,9 @@ export function FactoryListScreen() {
             <EmptyState
               variant="plain"
               title={gt`No active deliveries`}
-              detail={gt`Deliver an item from Work and its progress shows here.`}
+              detail={idleReason ?? gt`Deliver an item from Work and its progress shows here.`}
               actionLabel={gt`Open Work`}
-              onAction={() => navigation.navigate("WorkList", {})}
+              onAction={() => navigation.navigate("WorkList", soleProject ?? {})}
             />
           )
         }

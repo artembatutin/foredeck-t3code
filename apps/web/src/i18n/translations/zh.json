@@ -4766,6 +4766,28 @@
   "0cb3ef0a31d378bd": [["count"], " 小时"],
   "1c5bbc27975de5fd": [["count"], " 天"],
   "c43bf503e3b39e97": ["已阻塞 ", ["elapsed"]],
+  "11a79e2a909f81a2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnItem"], " waits on another item"],
+        "other": [["waitOnItem"], " wait on another item"]
+      }
+    ]
+  ],
+  "3237c57fd6136e2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnOwner"], " waits on you"],
+        "other": [["waitOnOwner"], " wait on you"]
+      }
+    ]
+  ],
+  "eedd67c70bd2339a": [["open"], " open, none queued."],
+  "ea8274fe8c4a9f57": [["open"], " open, none queued: ", ["reasons"], "."],
   "533a8dfdd44cd3b7": "已移出队列，直到你重新加入队列或重新交付。",
   "be96ae9e6127946b": "加入队列",
   "8696f5b4541ae22f": "立即交付",
@@ -5237,6 +5259,7 @@
   "44faca1620404c24": "每次改动后在交付的工作树中运行。",
   "036dd66cc5001142": "交付前必须设置。",
   "668fc69e1c299549": ["留空则运行项目自己的脚本 ", ["command"], "。"],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [["reviewer"], " ", ["number"], "：已被后续审查取代 · ", ["commit"]],
   "e54c9d778563560a": [["reviewer"], " ", ["number"], "：已通过 · ", ["commit"]],
   "8f82df318312b09b": [["reviewer"], " ", ["number"], "：阻塞 · ", ["commit"]],
@@ -16768,6 +16791,7 @@
   "c92657bb7f2293ff": "待批准",
   "f1e5c1be1ac92361": "批准",
   "fcb5f3c4d4753326": "此连接无法批准命令。请使用可以使用终端的客户端。",
+  "fbecd088fa73cff9": "Import",
   "8e312c92e9aaa529": "选择一个项目，管理其名称、图标、工作副本和操作。",
   "067beea7d8f6e2c9": "显示所有环境",
   "eb576a5feda7b535": "打开",
@@ -21445,6 +21469,7 @@
   "04fa13268b1e6bd1": "Factory 不可用",
   "a8176b7646549478": "请连接到提供 Factory 的服务器。",
   "80dfb3287e18cb1f": "Nothing running",
+  "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "打开工作项",
   "7dccce45019811f5": "从工作项中交付一个项，或与助手审阅并开始一个想法，其进度会显示在这里。",
   "5e688ee237421cf6": [
@@ -22131,6 +22156,21 @@
   "7cc0cd9b89a2ce75": "被阻塞于",
   "1d96d3ae7365d101": "Blocking",
   "8ff55ff287bd4691": [["key"], ", ", ["status"]],
+  "e38eed78eed1d2a8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -22216,6 +22256,7 @@
   "c3ba223fbd262ba3": "查找或创建标签…",
   "eff0199e7eb07877": "还没有条目带标签。",
   "f6df9fb5e46ca92b": "没有匹配的标签。",
+  "71784733d601678a": "Open",
   "0c4aae3a17d57ed8": [
     "无法读取 ",
     {
@@ -22549,6 +22590,7 @@
   "d5ab66d923736091": "打开工作项",
   "14d64803e12bc236": "新建工作项",
   "743335f793bb919c": "将工作项关联到会话",
+  "dfe699a6e33935d5": "Looking in Work…",
   "453c33aa14b961d2": "此连接无法读取工作项",
   "538646ce2615ad59": "此设备在工作项功能推出之前配对。请从具有工作项访问权限的会话重新配对此设备以授予权限。",
   "6900d688a8e65c9d": [

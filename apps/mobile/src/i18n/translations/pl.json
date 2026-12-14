@@ -5933,6 +5933,28 @@
   "0cb3ef0a31d378bd": [["count"], "h"],
   "1c5bbc27975de5fd": [["count"], "d"],
   "c43bf503e3b39e97": ["zablokowane od ", ["elapsed"]],
+  "11a79e2a909f81a2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnItem"], " waits on another item"],
+        "other": [["waitOnItem"], " wait on another item"]
+      }
+    ]
+  ],
+  "3237c57fd6136e2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnOwner"], " waits on you"],
+        "other": [["waitOnOwner"], " wait on you"]
+      }
+    ]
+  ],
+  "eedd67c70bd2339a": [["open"], " open, none queued."],
+  "ea8274fe8c4a9f57": [["open"], " open, none queued: ", ["reasons"], "."],
   "533a8dfdd44cd3b7": "Poza kolejką, dopóki nie dodasz go ponownie do kolejki lub nie dostarczysz ponownie.",
   "be96ae9e6127946b": "Dodaj do kolejki",
   "8696f5b4541ae22f": "Dostarcz teraz",
@@ -6527,6 +6549,7 @@
   "44faca1620404c24": "Uruchamiane w worktree dostarczenia po każdej zmianie.",
   "036dd66cc5001142": "Wymagane przed dostarczaniem.",
   "668fc69e1c299549": ["Pozostaw puste, aby uruchomić ", ["command"], ", własny skrypt projektu."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",

@@ -762,7 +762,7 @@ function LoadedItem({
     );
   };
 
-  const renderLinkRow = ({ link }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
+  const renderLinkRow = ({ link, name }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
     const shell = shellById.get(link.threadId);
     const title = shell?.title ?? gt({ context: "fallback title of a thread" })`Thread`;
     const prompts = linkPrompts(link, item);
@@ -787,7 +787,8 @@ function LoadedItem({
           onPress={() => openThread(environmentId, link.threadId)}
         >
           <ListRowLayout
-            label={title}
+            // A delivery's thread is named for its role, not a title that repeats the item's.
+            label={name ?? title}
             description={[
               m(RUN_STATE_LABELS[runStateOf(shell)]),
               link.run ? gt`last run ${{ status: workRunStatusLabel(link.run.status, m) }}` : null,

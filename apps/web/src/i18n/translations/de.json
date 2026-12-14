@@ -5364,6 +5364,28 @@
   "0cb3ef0a31d378bd": [["count"], " Std."],
   "1c5bbc27975de5fd": [["count"], " T."],
   "c43bf503e3b39e97": ["blockiert seit ", ["elapsed"]],
+  "11a79e2a909f81a2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnItem"], " waits on another item"],
+        "other": [["waitOnItem"], " wait on another item"]
+      }
+    ]
+  ],
+  "3237c57fd6136e2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["waitOnOwner"], " waits on you"],
+        "other": [["waitOnOwner"], " wait on you"]
+      }
+    ]
+  ],
+  "eedd67c70bd2339a": [["open"], " open, none queued."],
+  "ea8274fe8c4a9f57": [["open"], " open, none queued: ", ["reasons"], "."],
   "533a8dfdd44cd3b7": "Aus der Warteschlange, bis du es wieder einreihst oder erneut lieferst.",
   "be96ae9e6127946b": "Einreihen",
   "8696f5b4541ae22f": "Jetzt liefern",
@@ -5935,6 +5957,7 @@
     ["command"],
     " auszuführen, das eigene Skript des Projekts."
   ],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -18173,6 +18196,7 @@
   "c92657bb7f2293ff": "Genehmigung nötig",
   "f1e5c1be1ac92361": "Genehmigen",
   "fcb5f3c4d4753326": "Über diese Verbindung lassen sich keine Befehle genehmigen. Verwende einen Client, der das Terminal verwenden darf.",
+  "fbecd088fa73cff9": "Import",
   "8e312c92e9aaa529": "Wähle ein Projekt, um Name, Symbol, Checkouts und Aktionen zu verwalten.",
   "067beea7d8f6e2c9": "Alle Umgebungen anzeigen",
   "eb576a5feda7b535": "Öffnen",
@@ -23139,6 +23163,7 @@
   "04fa13268b1e6bd1": "Factory ist nicht verfügbar",
   "a8176b7646549478": "Verbinde dich mit einem Server, der Factory anbietet.",
   "80dfb3287e18cb1f": "Nothing running",
+  "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "„Arbeit“ öffnen",
   "7dccce45019811f5": "Liefere ein Element aus „Arbeit“ oder prüfe und starte eine Idee mit dem Assistenten, und ihr Fortschritt erscheint hier.",
   "5e688ee237421cf6": [
@@ -23848,6 +23873,21 @@
   "7cc0cd9b89a2ce75": "Blockiert durch",
   "1d96d3ae7365d101": "Blocking",
   "8ff55ff287bd4691": [["key"], ", ", ["status"]],
+  "e38eed78eed1d2a8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23936,6 +23976,7 @@
   "c3ba223fbd262ba3": "Label suchen oder erstellen…",
   "eff0199e7eb07877": "Noch kein Element hat ein Label.",
   "f6df9fb5e46ca92b": "Kein Label passt.",
+  "71784733d601678a": "Open",
   "0c4aae3a17d57ed8": [
     {
       "i": 1,
@@ -24282,6 +24323,7 @@
   "d5ab66d923736091": "„Arbeit“ öffnen",
   "14d64803e12bc236": "Neues Arbeitselement",
   "743335f793bb919c": "Arbeitselement mit Thread verknüpfen",
+  "dfe699a6e33935d5": "Looking in Work…",
   "453c33aa14b961d2": "Diese Verbindung kann „Arbeit“ nicht lesen",
   "538646ce2615ad59": "Es wurde gekoppelt, bevor es „Arbeit“ gab. Kopple dieses Gerät erneut aus einer Sitzung mit Zugriff auf „Arbeit“, um ihn zu gewähren.",
   "6900d688a8e65c9d": [

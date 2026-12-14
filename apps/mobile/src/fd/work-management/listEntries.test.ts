@@ -4,7 +4,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { workListEntries } from "./listEntries";
 
-type Item = Pick<WorkItemSummary, "status" | "held" | "assignedToOther">;
+type Item = Pick<WorkItemSummary, "status" | "held" | "assignedToOther"> & {
+  blocked?: boolean;
+};
 const row = (key: string, item: Item) => ({
   key,
   item,
@@ -53,6 +55,26 @@ describe("the mobile Work list's entries", () => {
       "# done 1",
       "done",
     ]);
+  });
+
+  it("lists Not started's items that wait on an open item after those that can start", () => {
+    const listed = [
+      row("waits", { status: "todo", blocked: true }),
+      row("ready", { status: "todo" }),
+      row("busy-waits", { status: "in_progress", blocked: true }),
+      row("busy", { status: "in_progress" }),
+    ];
+    expect(
+      shape(
+        workListEntries(listed, {
+          grouped: true,
+          hintOf: () => null,
+          open: () => true,
+          doneUnread: false,
+          reads,
+        }),
+      ),
+    ).toEqual(["# in-progress 2", "busy-waits", "busy", "# not-started 2", "ready", "waits"]);
   });
 
   it("files a row by the hint another feature gives, and leaves a folded group's rows out", () => {

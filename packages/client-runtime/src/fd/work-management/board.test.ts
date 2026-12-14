@@ -238,6 +238,25 @@ describe("workBoardLayout", () => {
       .filter(({ entries }) => entries.length > 0)
       .map(({ column }) => column.name);
 
+  it("puts To do cards that wait on an open item after those that can start", () => {
+    const cards = [
+      item(tasks, "waits-1", { blocked: true, blockedBy: [WorkItemId.make("x")] }),
+      item(tasks, "ready-1"),
+      item(tasks, "busy-waits", { status: "in_progress", blocked: true }),
+      item(tasks, "waits-2", { blocked: true }),
+      item(tasks, "busy-ready", { status: "in_progress" }),
+      item(tasks, "ready-2"),
+    ];
+    const byColumn = Object.fromEntries(
+      workBoardLayout(columns, cards, (entry) => entry).map(({ column, entries }) => [
+        column.name,
+        entries.map((entry) => entry.key),
+      ]),
+    );
+    expect(byColumn["To Do"]).toEqual(["ready-1", "ready-2", "waits-1", "waits-2"]);
+    expect(byColumn["In Progress"]).toEqual(["busy-waits", "busy-ready"]);
+  });
+
   it("shows a card being moved in the column it was dropped on", () => {
     const pending = new Map([
       [
