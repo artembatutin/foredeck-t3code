@@ -55,8 +55,8 @@ const OWNED_LABELS: ReadonlyArray<string> = [FACTORY_AUTOPILOT_LABEL];
 
 /**
  * A Factory row of a Work item, drawn and edited as Work's own row is, its Factory moves last in
- * its menu. The delivery's state follows the item's meta (`delivery`, `deliveryBelow`) and tones
- * the glyph; `children` sit under the row.
+ * its menu. The delivery's state follows the item's priority (`delivery`, `deliveryBelow`) and
+ * tones the glyph; `children` sit under the row.
  */
 export function FactoryItemRow({
   environmentId,

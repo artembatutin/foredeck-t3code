@@ -461,6 +461,104 @@ describe("one item on the Work and Factory lists", () => {
     for (const screen of SCREENS) expect(left(screen), screen).toBe(left("Work"));
   });
 
+  it("starts each finished row's delivery after its priority and its labels after that, in columns", async () => {
+    using _styles = appStyles();
+    const finishedOf = (
+      key: string,
+      number: number,
+      labels: ReadonlyArray<string>,
+      priority: string | null,
+      assignee: typeof amy | null,
+    ) => {
+      const item = {
+        ...initialItem,
+        ref: { sourceId, itemId: WorkItemId.make(key) },
+        key,
+        title: `Title of ${key}`,
+        priority,
+        assignee,
+        labels,
+      } as unknown as WorkItemSummary;
+      return {
+        deliveryId: FactoryDeliveryId.make(key),
+        projectId,
+        itemRef: item.ref,
+        key,
+        title: item.title,
+        status: "done" as const,
+        pullRequest: { number, url: `https://example.test/pull/${number}` },
+        startedAt: "2026-12-11T07:00:00.000Z",
+        endedAt: number === 435 ? "2026-12-11T08:00:00.000Z" : "2026-12-11T08:30:00.000Z",
+        item: factoryDeliveryItem(item),
+      };
+    };
+    const finished = factoryFinished(
+      [
+        {
+          environmentId,
+          deliveries: [
+            finishedOf("fd-2", 435, ["work", "design"], "medium", amy),
+            finishedOf("fd-3", 1431, ["settings", "work", "factory", "design"], "low", null),
+            // Without a priority or an assignee, its delivery still starts in the column.
+            finishedOf("fd-4", 1432, ["work", "factory", "design"], null, null),
+          ],
+        },
+      ],
+      nowMs,
+      m,
+    );
+    await using _screen = await render(
+      <div style={{ width: 1000 }}>
+        <FactoryRowEditingProvider
+          people={() => []}
+          onStale={() => undefined}
+          openItem={() => undefined}
+        >
+          <FinishedRecently finished={finished} />
+        </FactoryRowEditingProvider>
+      </div>,
+      { router: false },
+    );
+    const rows = [...document.querySelectorAll<HTMLElement>('[role="listitem"]')];
+    expect(rows).toHaveLength(3);
+    const partsOfRow = (row: HTMLElement) => {
+      // A row without a priority measures from its lead, where the priority would start.
+      const priority =
+        row.querySelector("[data-row-control='priority']") ??
+        row.querySelector("[data-row-meta-lead]")!;
+      const delivery = row.querySelector("[data-row-delivery]");
+      const labels = [...row.querySelectorAll("span")].find(
+        (node) => node.childElementCount === 0 && node.textContent?.includes("design"),
+      );
+      expect(delivery?.textContent).toContain("Merged");
+      expect(labels).toBeDefined();
+      return { priority, delivery: delivery!, labels: labels! };
+    };
+    const left = (node: Element) => node.getBoundingClientRect().left;
+    const all = rows.map(partsOfRow);
+    const [first, second] = all;
+    for (const parts of all) {
+      // One line: the priority, then the delivery, then the labels.
+      expect(left(parts.delivery)).toBeGreaterThan(left(parts.priority));
+      expect(left(parts.labels)).toBeGreaterThan(left(parts.delivery));
+      const top = (node: Element) => node.getBoundingClientRect().top;
+      expect(Math.abs(top(parts.labels) - top(parts.delivery))).toBeLessThan(4);
+    }
+    for (const parts of all) {
+      expect(Math.abs(left(parts.delivery) - left(first!.delivery))).toBeLessThanOrEqual(1);
+      expect(Math.abs(left(parts.labels) - left(first!.labels))).toBeLessThanOrEqual(1);
+    }
+    expect(second).toBeDefined();
+    // The labels start after the widest delivery, not after a guess.
+    for (const parts of all) {
+      for (const other of all) {
+        expect(left(parts.labels)).toBeGreaterThanOrEqual(
+          other.delivery.getBoundingClientRect().right,
+        );
+      }
+    }
+  });
+
   it("gives a Work row its delivery's state as Factory's row has it: a glyph tone and a word", async () => {
     using _styles = appStyles();
     await using _screen = await mount();

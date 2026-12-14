@@ -111,6 +111,8 @@ export function WorkRowMeta({
   assigneeSlot = false,
   className,
   edit,
+  only,
+  separated = false,
 }: {
   parts: ReadonlyArray<WorkRowMetaPart>;
   priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
@@ -119,6 +121,10 @@ export function WorkRowMeta({
   className?: string;
   /** Where given, the priority and assignee open their menus. */
   edit?: WorkRowMetaEdit | null | undefined;
+  /** Only the lead (priority, assignee) or the rest, for a row that puts something between. */
+  only?: "lead" | "rest" | undefined;
+  /** Something sits between, so the rest starts after a separator. */
+  separated?: boolean;
 }) {
   const gt = useGT();
   const priority = parts.find((part) => part.kind === "priority");
@@ -170,9 +176,17 @@ export function WorkRowMeta({
   );
   // Unassigned takes the assignee's slot where the list keeps one, and otherwise trails the line.
   const unassignedInSlot = unassigned && showAssignee && assignee === undefined;
+  const lead = only !== "rest";
+  const trailing = only !== "lead";
+  const trailingUnassigned = trailing && unassigned && !unassignedInSlot;
+  if (!lead && rest.length === 0 && !trailingUnassigned) return null;
+  if (!trailing && !showPriority && !showAssignee) return null;
   return (
-    <span className={cn("flex min-w-0 items-center gap-1.5", className)} data-row-meta>
-      {showPriority ? (
+    <span
+      className={cn("flex min-w-0 items-center gap-1.5", className)}
+      {...(only === "lead" ? { "data-row-meta-lead": true } : { "data-row-meta": true })}
+    >
+      {lead && showPriority ? (
         <WorkRowPriority
           priority={
             priority === undefined ? null : { level: priority.priority, name: priority.name }
@@ -181,7 +195,7 @@ export function WorkRowMeta({
           edit={edit?.priority === true ? edit : null}
         />
       ) : null}
-      {showAssignee ? (
+      {lead && showAssignee ? (
         assignee !== undefined && picker !== null ? (
           <span
             className="flex w-24 min-w-0 shrink-0 items-center gap-1"
@@ -206,10 +220,10 @@ export function WorkRowMeta({
           </span>
         )
       ) : null}
-      {rest.map((part, index) => {
+      {(trailing ? rest : []).map((part, index) => {
         const text = (
           <>
-            {index === 0 && !showPriority && !showAssignee ? null : "· "}
+            {index === 0 && !showPriority && !showAssignee && !separated ? null : "· "}
             {part.text}
           </>
         );
@@ -232,7 +246,7 @@ export function WorkRowMeta({
           </Tooltip>
         );
       })}
-      {unassigned && !unassignedInSlot ? unassignedTarget(showPriority || rest.length > 0) : null}
+      {trailingUnassigned ? unassignedTarget(showPriority || rest.length > 0 || separated) : null}
     </span>
   );
 }

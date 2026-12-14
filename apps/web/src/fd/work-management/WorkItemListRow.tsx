@@ -117,9 +117,9 @@ export function WorkItemGlyph({
 
 /**
  * The item row both lists draw: the source glyph; then the key (after a place, as Up next numbers
- * it), the title, signals and the item's own status at the right; then the item's meta as Work
- * shows it, with what the screen adds of it after a separator, and the updated time. Its one move
- * and its "⋯" menu sit in the aside columns.
+ * it), the title, signals and the item's own status at the right; then the item's priority, what
+ * the screen says of its delivery and the rest of its meta, each starting in a column of the list,
+ * and the updated time. Its one move and its "⋯" menu sit in the aside columns.
  */
 export function WorkItemListRowView({
   edits,
@@ -152,7 +152,7 @@ export function WorkItemListRowView({
   priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
   prioritySlot?: boolean;
   assigneeSlot?: boolean;
-  /** What the screen says of the item's delivery, after the item's own meta. */
+  /** What the screen says of the item's delivery, between its priority and its labels. */
   delivery?: ReactNode;
   /** A line under the meta, such as why the item's delivery waits. */
   deliveryBelow?: ReactNode;
@@ -162,13 +162,15 @@ export function WorkItemListRowView({
   selected?: boolean;
   onOpen: () => void;
 }) {
-  const own = (
+  const own = (only: "lead" | "rest") => (
     <WorkRowMeta
       priorityScheme={priorityScheme}
       edit={edits.metaEdit}
       prioritySlot={prioritySlot}
       assigneeSlot={assigneeSlot}
       parts={metaParts}
+      only={only}
+      separated={only === "rest" && delivery != null}
     />
   );
   return (
@@ -199,27 +201,25 @@ export function WorkItemListRowView({
         (!deliveryText && (delivery != null || deliveryBelow != null))
       }
       titleEditor={edits.titleEditor}
-      meta={
-        delivery == null && deliveryBelow == null ? (
-          own
-        ) : (
-          <span className="flex min-w-0 flex-col gap-0.5">
-            {/* A narrow row moves the delivery under the item's own meta rather than clip it. */}
-            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-              {metaParts.length > 0 ? (
-                <span className="flex min-w-0 shrink items-center">{own}</span>
-              ) : null}
-              {delivery == null ? null : (
-                <span data-row-delivery="" className="flex min-w-0 items-center gap-1.5">
-                  {metaParts.length > 0 ? <span aria-hidden>·</span> : null}
-                  {delivery}
-                </span>
-              )}
+      // The delivery follows the priority and the labels follow it, each in a column of the list.
+      metaLead={
+        <>
+          {own("lead")}
+          {delivery == null ? null : (
+            <span
+              data-row-delivery=""
+              className="flex min-w-0 items-center gap-1.5 [&:first-child>[data-row-delivery-dot]]:hidden"
+            >
+              <span data-row-delivery-dot="" aria-hidden>
+                ·
+              </span>
+              {delivery}
             </span>
-            {deliveryBelow}
-          </span>
-        )
+          )}
+        </>
       }
+      meta={own("rest")}
+      metaBelow={deliveryBelow}
       updatedAt={item.updatedAt}
       selected={selected}
       onSelect={edits.select(onOpen)}
