@@ -376,18 +376,18 @@ describe("FactoryRouteView", () => {
     expect(page.idleProjects).toEqual([]);
   });
 
-  it("names the project of the newest pull request with every project shown, and not on a project's tab", () => {
+  it("leaves the newest pull request out of the finished heading on every tab while its row is shown", () => {
     const heading = (root: ReturnType<typeof render>) =>
       root
         .findAllByType("h2")
         .map(textOf)
         .find((text) => text.startsWith("Finished"));
-    expect(heading(render())).toContain("newest PR #12 in Alpha, 8m ago");
+    expect(heading(render())).toBe("Finished in the last 24 hours · 7 merged");
     act(() => renderer?.unmount());
     act(() => {
       renderer = create(<FactoryRouteView search={{ project: `${environmentId}:${projectB}` }} />);
     });
-    expect(heading(renderer!.root)).toContain("newest PR #11, 8m ago");
+    expect(heading(renderer!.root)).toBe("Finished in the last 24 hours · 1 merged");
   });
 
   it("heads the page with refresh, then the settings icon, which opens the project's Factory settings", () => {
