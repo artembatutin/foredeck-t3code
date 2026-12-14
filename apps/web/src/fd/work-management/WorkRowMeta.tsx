@@ -223,7 +223,11 @@ export function WorkRowMeta({
           </span>
         ) : (
           <Tooltip key={part.kind}>
-            <TooltipTrigger render={<span className={className} />}>{text}</TooltipTrigger>
+            {/* An editable row's or card's meta lets the pointer through to its opener; its
+                tooltip still needs the hover. */}
+            <TooltipTrigger render={<span className={cn(className, "pointer-events-auto")} />}>
+              {text}
+            </TooltipTrigger>
             <TooltipPopup>{part.title}</TooltipPopup>
           </Tooltip>
         );

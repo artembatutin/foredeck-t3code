@@ -121,10 +121,12 @@ type SurfaceProps = {
   onSelect: (item: WorkItemSummary) => void;
   /** Opening an item would hide or move its title: a narrow Work area, a board not yet compacted. */
   holds?: boolean;
+  /** Its place in the queue or what it waits on, and that place's whole meaning. */
+  place?: { text: string; title: string } | undefined;
 };
 
 /** The list's rows, written through the list's own edits. */
-function Rows({ entries, onSelect, holds = false }: SurfaceProps) {
+function Rows({ entries, onSelect, holds = false, place }: SurfaceProps) {
   const quick = useWorkQuickEdits({ onStale: () => undefined, toastAnchor });
   return (
     <div role="list">
@@ -141,8 +143,8 @@ function Rows({ entries, onSelect, holds = false }: SurfaceProps) {
           showStatus={false}
           sourceCount={1}
           ownedLabels={[]}
-          place={undefined}
-          placeTitle={undefined}
+          place={place?.text}
+          placeTitle={place?.title}
           prioritySlot={entries.some(({ item }) => item.priority !== null)}
           assigneeSlot={entries.some(({ item }) => item.assignee !== null)}
           markDone={false}
@@ -165,7 +167,7 @@ function Rows({ entries, onSelect, holds = false }: SurfaceProps) {
 }
 
 /** The board's cards, written through the same edits. */
-function Board({ entries, onSelect, holds = false }: SurfaceProps) {
+function Board({ entries, onSelect, holds = false, place }: SurfaceProps) {
   const quick = useWorkQuickEdits({ onStale: () => undefined, toastAnchor });
   return (
     <div className="flex h-[600px] w-[1000px] flex-col">
@@ -187,6 +189,7 @@ function Board({ entries, onSelect, holds = false }: SurfaceProps) {
           ...(item.assignee === null
             ? []
             : [{ kind: "assignee" as const, text: item.assignee.label }]),
+          ...(place === undefined ? [] : [{ kind: "place" as const, ...place }]),
         ]}
         renderSignal={() => null}
         onStale={() => undefined}
@@ -218,18 +221,24 @@ const pointer = (type: string, x: number, y: number) =>
   });
 
 describe.each(surfaces)("$name", ({ Surface }) => {
-  const mountAll = async (entries: ReadonlyArray<WorkBoardEntry>, holds = false) => {
+  const mountAll = async (
+    entries: ReadonlyArray<WorkBoardEntry>,
+    holds = false,
+    place?: SurfaceProps["place"],
+  ) => {
     world.updateItem.mockReset().mockReturnValue(new Promise(() => undefined));
     world.setStatus.mockReset();
     world.toasts.length = 0;
     const onSelect = vi.fn();
-    const screen = await render(<Surface entries={entries} onSelect={onSelect} holds={holds} />, {
-      router: false,
-    });
+    const screen = await render(
+      <Surface entries={entries} onSelect={onSelect} holds={holds} place={place} />,
+      { router: false },
+    );
     const card = () => screen.container.querySelector<HTMLElement>("[data-work-item]")!;
     return Object.assign(screen, { onSelect, card });
   };
-  const mount = (entry: WorkBoardEntry, holds = false) => mountAll([entry], holds);
+  const mount = (entry: WorkBoardEntry, holds = false, place?: SurfaceProps["place"]) =>
+    mountAll([entry], holds, place);
   /** The button a title opens its item from. */
   const titleButton = (title: string) => page.getByText(title).element().closest("button")!;
   /** One press and click of a pointer as the browser counts it, `clicks` being its `detail`. */
@@ -281,6 +290,17 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     expect(getComputedStyle(target).opacity).toBe("0");
     await userEvent.hover(screen.card(), { force: true });
     await vi.waitFor(() => expect(getComputedStyle(target).opacity).toBe("1"));
+  });
+
+  it("names every blocker when the place of a blocked, editable item is hovered", async () => {
+    using _styles = appStyles();
+    await using screen = await mount({ source: writable, item: itemOf() }, false, {
+      text: "waits on fd-2 and 1 more",
+      title: "Waits on fd-2 and fd-3",
+    });
+    await userEvent.hover(page.getByText("· waits on fd-2 and 1 more"));
+    await expect.element(page.getByText("Waits on fd-2 and fd-3")).toBeVisible();
+    expect(screen.onSelect).not.toHaveBeenCalled();
   });
 
   it("renames the item in place with Enter, showing the new title at once", async () => {
