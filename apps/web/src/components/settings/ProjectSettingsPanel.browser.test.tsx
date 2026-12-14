@@ -1,3 +1,4 @@
+import appCss from "~/index.css?inline";
 import { RegistryContext } from "@effect/atom-react";
 import type {
   DeleteProjectInput,
@@ -128,6 +129,18 @@ vi.mock(import("./ProjectActionsSettings"), async (original) => ({
   ...(await original()),
   ProjectActionsSettings: (() => <div data-testid="project-actions" />) as never,
 }));
+// Factory settings read a Factory-capable server, and fd/factory's import cycle deadlocks importOriginal.
+vi.mock(
+  import("../../fd/factory"),
+  () =>
+    ({
+      FactorySettings: (() => (
+        <section id="factory" className="h-96">
+          Factory
+        </section>
+      )) as never,
+    }) as never,
+);
 
 vi.mock(import("../files/projectFilesQueryState"), async (original) => ({
   ...(await original()),
@@ -790,6 +803,36 @@ describe("project settings scope", () => {
     await expect
       .element(page.getByRole("button", { name: "Remove project", exact: true }))
       .toBeEnabled();
+  });
+});
+
+describe("pinned project band", () => {
+  it("keeps the project's name pinned above Factory while Import projects scrolls", async () => {
+    setup();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _styles = { [Symbol.dispose]: () => style.remove() };
+    await using screen = await mountSettings({ project: projectKey(), machine: primaryId });
+    screen.container.style.cssText = "display: flex; flex-direction: column; height: 480px";
+    const pane = await vi.waitFor(() => {
+      const element = screen.container.querySelector<HTMLElement>("[data-settings-page-scroll]");
+      expect(element?.querySelector("#factory")).not.toBeNull();
+      return element!;
+    });
+
+    pane.querySelector("#factory")!.scrollIntoView({ block: "start" });
+    await vi.waitFor(() => expect(pane.scrollTop).toBeGreaterThan(0));
+
+    const picker = page.getByRole("button", { name: "Project scope: Shared repo" });
+    await expect.element(picker).toBeVisible();
+    const pinned = picker.element();
+    expect(pane.contains(pinned)).toBe(false);
+    expect(pinned.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      pane.getBoundingClientRect().top,
+    );
+    const importRow = page.getByText("Import projects and their threads").element();
+    expect(pane.contains(importRow)).toBe(true);
   });
 });
 
