@@ -122,12 +122,18 @@ export function WorkCommentsSection({
   const notified = workMentionsIn(draft, draftMentions);
   const authorOf = (entry: WorkComment) =>
     entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
-  // The comment as shown now; one missing while every comment is shown was deleted.
+  const stored = saved.draft.replyTo;
+  const windowStart = item.comments[0]?.createdAt;
+  // The comment as shown now. One missing from the comments read was deleted, unless it is older
+  // than all of them and so may sit on a page not loaded.
   const replyTo =
-    saved.draft.replyTo === undefined
+    stored === undefined
       ? undefined
-      : (shown.find((entry) => entry.id === saved.draft.replyTo?.id) ??
-        (olderLeft ? saved.draft.replyTo : undefined));
+      : (shown.find((entry) => entry.id === stored.id) ??
+        (olderLeft &&
+        (windowStart === undefined || Date.parse(stored.createdAt) <= Date.parse(windowStart))
+          ? stored
+          : undefined));
   const replies = new Map(
     shown.map((entry, index) => [entry.id, workReplyQuoted(entry.body, shown.slice(0, index))]),
   );

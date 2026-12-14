@@ -357,6 +357,45 @@ it("keeps the reply with the draft when the item is closed and opened again", as
   expect(box().props.value).toBe("");
 });
 
+const at = (day: number) => ({
+  createdAt: `2026-12-${String(day).padStart(2, "0")}T10:00:00.000Z`,
+});
+const rerender = (value: WorkItemDetailValue) =>
+  act(async () =>
+    view.update(<WorkCommentsSection environmentId={EnvironmentId.make("env")} item={value} />),
+  );
+
+it("drops the reply when the comment it answers is deleted in the source of an item with older comments", async () => {
+  const older = comment("c2", "Older.", at(2));
+  const answered = comment("c3", "Login fails.", at(3));
+  await render(item({ commentsTruncated: true, comments: [older, answered] }));
+  await pressReply("c3");
+  expect(replyingTo()).toEqual(["Replying to Ann: Login fails."]);
+  await rerender(item({ commentsTruncated: true, comments: [older] }));
+  expect(replyingTo()).toEqual([]);
+});
+
+it("keeps a reply to a comment that newer ones push past the item's latest comments", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
+  const answered = comment("c1", "Login fails.", at(1));
+  await render(item({ commentsTruncated: true, comments: [answered, comment("c2", "B.", at(2))] }));
+  await pressReply("c1");
+  await act(async () => view.unmount());
+  await render(
+    item({
+      commentsTruncated: true,
+      comments: [comment("c2", "B.", at(2)), comment("c3", "C.", at(3))],
+    }),
+  );
+  expect(replyingTo()).toEqual(["Replying to Ann: Login fails."]);
+  await act(async () => box().props.onChange({ target: { value: "Fixed." } }));
+  await act(async () => box().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).toHaveBeenCalledWith({
+    environmentId: "env",
+    input: { ref, body: "> Ann wrote:\n> Login fails.\n\nFixed.", clientRequestId: "uuid" },
+  });
+});
+
 it("drops the reply when the comment it answers is deleted, here or in the source", async () => {
   command.mockResolvedValue({ _tag: "Success", value: undefined });
   const mine = comment("mine", "Mine.", { mine: true, author: { id: "me", label: "Me" } });
