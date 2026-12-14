@@ -16,12 +16,23 @@ export interface WorkListHeader {
   /** Null until the group's read has come back. */
   readonly count: number | null;
   readonly more: boolean;
+  /** With `more`, every item the group's read matches, where its sources count them. */
+  readonly total: number | null;
   readonly open: boolean;
 }
+
+/**
+ * A line of the list that is no item: "nothing open" above the rest once the open read is in and
+ * listed none, or loading under an open group whose first page is still being read.
+ */
+export type WorkListNote =
+  | { readonly kind: "nothing-open"; readonly key: string }
+  | { readonly kind: "loading"; readonly key: string };
 
 /** A row, with the group header it sits under; no group in a flat list. */
 export type WorkListEntry<Row> =
   | WorkListHeader
+  | WorkListNote
   | (Row & { readonly kind: "row"; readonly group?: WorkListGroup | undefined });
 
 /**
@@ -46,26 +57,37 @@ export const workListEntries = <
       readonly openMore: boolean;
       readonly closedRead: boolean;
       readonly closedMore: boolean;
+      /** Done's whole count where every source counted it, else null. */
+      readonly closedTotal?: number | null;
     };
+    /** The open read is in and every row listed is done. */
+    readonly nothingOpen?: boolean;
   },
 ): Array<WorkListEntry<Row>> => {
-  if (!input.grouped) return rows.map((row) => ({ ...row, kind: "row" as const }));
-  return workListGroups(
+  const lead: Array<WorkListNote> =
+    input.nothingOpen === true ? [{ kind: "nothing-open", key: "\u0000nothing-open" }] : [];
+  if (!input.grouped) return [...lead, ...rows.map((row) => ({ ...row, kind: "row" as const }))];
+  const grouped = workListGroups(
     rows,
     (row) => workListGroup(row.item, row.signal, input.hintOf(row.item)),
     input.doneUnread ? ["done"] : [],
-  ).flatMap(({ group, entries }) => {
+  ).flatMap(({ group, entries }): Array<WorkListEntry<Row>> => {
     const open = input.open(group);
     const header: WorkListHeader = {
       kind: "header",
       key: `\u0000group:${group}`,
       group,
       ...workListGroupCount(group, entries.length, input.reads),
+      total: group === "done" ? (input.reads.closedTotal ?? null) : null,
       open,
     };
+    const loading: Array<WorkListNote> =
+      open && header.count === null ? [{ kind: "loading", key: `\u0000loading:${group}` }] : [];
     return [
       header,
       ...(open ? entries.map((row) => ({ ...row, kind: "row" as const, group })) : []),
+      ...loading,
     ];
   });
+  return [...lead, ...grouped];
 };
