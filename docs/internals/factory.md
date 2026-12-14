@@ -443,6 +443,24 @@ serialized in-process from reading its earlier deliveries to storing the new one
 starts are: a delivery stored and cancelled in between would free the active-item index and leave
 both deliveries on one name.
 
+### An item no delivery holds does not stay in progress
+
+A delivery's launch moves a Markdown item to in progress, and its cancel moves it back. Anything
+that ends a delivery without that undo (a crash between storing the cancel and the undo, or a
+delivery row this database no longer has) would leave the item in progress, and the queue reads
+only todo items, so Factory would skip it with nothing showing it stuck. Every queue read, and a
+check of every project at boot, therefore moves back to todo, with a note, an item that a Factory
+launch auto-started while no delivery of the item is active
+([`FactoryService.repairDrift`](../../apps/server/src/fd/factory/FactoryService.ts)). It goes
+through Work's `undoAutoStart`, so a thread linked since, or an item someone moved, is left alone,
+and it runs under the item's start lock, so a delivery starting at that moment counts as active.
+
+Delivery rows are never deleted. The deliveries this was found on (2026-12-13) never reached the
+owner's database: a second server with its own database ran the autopilot over the same checkout's
+Markdown items, and its links and rows went with it. This server cannot tell such a server's live
+delivery from a dead one, so the repair keys on its own links only; never run a server with the
+autopilot on over a copied database against a real checkout.
+
 ## A review judges the verified commit
 
 A passing receipt starts the review stage, and every review is judged against the commit and tree

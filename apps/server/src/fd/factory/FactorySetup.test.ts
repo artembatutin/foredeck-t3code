@@ -805,9 +805,10 @@ describe("Factory setup and core's workspace preparation", () => {
 
           const state = yield* stateOf(deliveryId);
           assert.strictEqual(state.status, "blocked");
-          assert.strictEqual(
+          // The block says what failed, so a resume is not a guess.
+          assert.include(
             state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-            `Factory could not launch the author thread. Factory could not prepare the workspace of thread ${threadId}.`,
+            `Factory could not launch the author thread. Factory could not prepare the workspace of thread ${threadId}: running the project's setup command failed: Project setup script operation 'openTerminal' failed`,
           );
           assert.deepStrictEqual(yield* markedRuns(marker), []);
           assert.deepStrictEqual(world.provider.started, []);
@@ -1121,7 +1122,7 @@ describe("Factory setup after a restart", () => {
               assert.strictEqual(state.status, "blocked");
               assert.strictEqual(
                 state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-                `Factory could not launch the author thread. Factory could not prepare the workspace of thread ${left.threadId}.`,
+                `Factory could not launch the author thread. Factory could not prepare the workspace of thread ${left.threadId}: branch ${branch} is checked out in the project's own checkout.`,
               );
               const thread = yield* threadProjection(left.threadId).pipe(Effect.orDie);
               assert.isNull(thread.thread.worktreePath);
