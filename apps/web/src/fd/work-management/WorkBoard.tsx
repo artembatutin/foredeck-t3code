@@ -1377,7 +1377,11 @@ function WorkBoardCardFace({
       {titleEditor != null ? (
         heading(titleEditor)
       ) : opener === undefined ? (
-        heading(<span className="line-clamp-3 text-sm">{item.title}</span>)
+        heading(
+          <span className={cn("line-clamp-3 text-sm", item.blocked && "text-muted-foreground")}>
+            {item.title}
+          </span>,
+        )
       ) : (
         <button
           type="button"
@@ -1385,7 +1389,16 @@ function WorkBoardCardFace({
           {...opener}
           className="block w-full cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-md"
         >
-          {heading(<span className="mt-1 line-clamp-3 block text-sm">{item.title}</span>)}
+          {heading(
+            <span
+              className={cn(
+                "mt-1 line-clamp-3 block text-sm",
+                item.blocked && "text-muted-foreground",
+              )}
+            >
+              {item.title}
+            </span>,
+          )}
         </button>
       )}
       <span

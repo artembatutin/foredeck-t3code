@@ -186,7 +186,10 @@ export function WorkItemListRowView({
           </>
         )
       }
-      title={item.title}
+      title={
+        // Muted while it waits on an open item, so the rows that can start read first.
+        item.blocked ? <span className="text-muted-foreground">{item.title}</span> : item.title
+      }
       signals={signals}
       status={<WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />}
       // A button cannot hold the meta's controls or the title's field, so the title is the button.

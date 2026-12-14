@@ -1328,6 +1328,7 @@ function WorkProjectView({
           rowEntries,
           (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
           doneUnread ? ["done"] : [],
+          (entry) => entry.item.blocked,
         ).map(({ group, entries }, index, shown) => {
           const open =
             group === "done"
