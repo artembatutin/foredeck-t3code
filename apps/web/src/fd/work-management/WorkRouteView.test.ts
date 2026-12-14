@@ -698,7 +698,7 @@ describe("following a Work item link under a stored Ready view", () => {
     expect(lastListRead()?.statuses).toEqual(["todo", "in_progress", "unknown"]);
     expect(groups(view).map(({ header, rows: listed }) => ({ header, rows: listed }))).toEqual([
       { header: "In progress2", rows: ["fd-active", "fd-inprog"] },
-      { header: "Not started2", rows: ["fd-blocked", "fd-captured"] },
+      { header: "Not started2", rows: ["fd-captured", "fd-blocked"] },
       { header: "Done", rows: [] },
     ]);
   });

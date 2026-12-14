@@ -1,4 +1,5 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { WorkThreadDeliveryOf } from "@t3tools/client-runtime/fd/work-management";
 import {
   type WorkComment,
   type WorkItemDetail,
@@ -439,6 +440,40 @@ describe("a comment's menu", () => {
     expect(world.alert).toHaveBeenCalledTimes(1);
     const [, , buttons] = world.alert.mock.calls[0] as [string, string, Array<{ text: string }>];
     expect(buttons.map((button) => button.text)).toEqual(["Cancel", "Unlink"]);
+  });
+
+  it("labels a delivery's thread by the name its delivery gives it, not the thread's title", () => {
+    const threadLink = {
+      ref,
+      threadId: "thread-review",
+      source: "started",
+      linkedAt: "2026-10-31T00:00:00.000Z",
+      snapshot: { key: "PROJ-1", title: "T", status: "todo", url: null, revision: "r1" },
+      run: null,
+    };
+    const deliveries = Object.assign(() => null, {
+      ThreadDeliveries: ({
+        children,
+      }: {
+        readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+      }) =>
+        children(() => ({ deliveryId: "d1", role: "Reviewer", name: "Review 2", latest: true })),
+    });
+    world.item = jira({ links: [threadLink] } as unknown as Partial<WorkItemDetail>);
+    act(() =>
+      root.render(
+        <WorkItemScreen
+          {...({
+            route: {
+              params: { environmentId, projectId, sourceId: ref.sourceId, itemId: ref.itemId },
+            },
+          } as Parameters<typeof WorkItemScreen>[0])}
+          itemSection={deliveries}
+        />,
+      ),
+    );
+    const threads = container.querySelector("section[aria-label='Threads']")!;
+    expect(byLabel(threads, "Review 2")?.getAttribute("role")).toBe("row");
   });
 
   it("offers no Edit or Delete for a comment Work posted, nor any entry without write access", () => {

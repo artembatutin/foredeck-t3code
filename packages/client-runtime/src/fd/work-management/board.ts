@@ -11,6 +11,7 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 
+import { workReadyFirst } from "./model.ts";
 import {
   sameStatusName,
   type WorkCommandResult,
@@ -231,10 +232,9 @@ export const workBoardStatusColumn = (
 };
 
 /**
- * The shown columns with their cards, each column keeping `entries`' order. A card being moved
- * sits in the column it was dropped on. An item whose column is hidden sits in the nearest shown
- * column of its Work status, else in a folded Other statuses column at the end, which refuses
- * every drop. An item no column has gets a column of its Work status, which refuses every drop.
+ * The shown columns with their cards in `entries`' order, To do's waiting cards last. A moved card
+ * sits where it was dropped; one whose column is hidden, in the nearest shown column of its Work
+ * status, else a folded Other statuses column; one no column has, in a column of its Work status.
  */
 export const workBoardLayout = <Entry>(
   columns: ReadonlyArray<WorkBoardColumn>,
@@ -298,10 +298,16 @@ export const workBoardLayout = <Entry>(
     }
     byKey.get(column.key)!.push(entry);
   }
-  return [...shown, ...(other === null ? [] : [other])].map((column) => ({
-    column,
-    entries: byKey.get(column.key) ?? [],
-  }));
+  return [...shown, ...(other === null ? [] : [other])].map((column) => {
+    const listed = byKey.get(column.key) ?? [];
+    return {
+      column,
+      entries:
+        column.status === "todo"
+          ? workReadyFirst(listed, (entry) => itemOf(entry).blocked)
+          : listed,
+    };
+  });
 };
 
 /** Whether a card of `sourceId` may be dropped on `column`: its source has that status. */

@@ -5840,6 +5840,7 @@
   "44faca1620404c24": "Körs i leveransens worktree efter varje ändring.",
   "036dd66cc5001142": "Krävs innan leverans.",
   "668fc69e1c299549": ["Lämna tomt för att köra ", ["command"], ", projektets eget skript."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",

@@ -6549,6 +6549,7 @@
   "44faca1620404c24": "Uruchamiane w worktree dostarczenia po każdej zmianie.",
   "036dd66cc5001142": "Wymagane przed dostarczaniem.",
   "668fc69e1c299549": ["Pozostaw puste, aby uruchomić ", ["command"], ", własny skrypt projektu."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",

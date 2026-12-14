@@ -5733,6 +5733,7 @@
   "44faca1620404c24": "Runs in the delivery's worktree after each change.",
   "036dd66cc5001142": "Required before delivering.",
   "668fc69e1c299549": ["Leave it empty to run ", ["command"], ", the project's own script."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23423,6 +23424,21 @@
   "20d49aa2edfbeecd": "No description.",
   "94d8bea7a63ef1db": "Relationships",
   "7f1c1de6a74fa8d5": "Parent",
+  "e38eed78eed1d2a8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23530,6 +23546,7 @@
   "c3ba223fbd262ba3": "Find or create a label…",
   "eff0199e7eb07877": "No item has a label yet.",
   "f6df9fb5e46ca92b": "No label matches.",
+  "71784733d601678a": "Open",
   "0c4aae3a17d57ed8": [
     "Could not read ",
     {

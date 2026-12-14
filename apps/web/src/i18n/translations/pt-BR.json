@@ -5884,6 +5884,7 @@
   "44faca1620404c24": "Executa no worktree da entrega após cada alteração.",
   "036dd66cc5001142": "Obrigatório antes de entregar.",
   "668fc69e1c299549": ["Deixe vazio para executar ", ["command"], ", o script próprio do projeto."],
+  "6b81e381fa89f13c": ["Review ", ["round"]],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23790,6 +23791,21 @@
   "20d49aa2edfbeecd": "Sem descrição.",
   "94d8bea7a63ef1db": "Relações",
   "7f1c1de6a74fa8d5": "Pai",
+  "e38eed78eed1d2a8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "485f41b907cd0ad0": [
     {
       "i": 1,
@@ -23896,6 +23912,7 @@
   "c3ba223fbd262ba3": "Encontrar ou criar um rótulo…",
   "eff0199e7eb07877": "Nenhum item tem rótulo ainda.",
   "f6df9fb5e46ca92b": "Nenhum rótulo corresponde.",
+  "71784733d601678a": "Open",
   "0c4aae3a17d57ed8": [
     "Não foi possível ler ",
     {
