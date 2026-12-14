@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { AuthWorkReadScope, AuthWorkWriteScope, type ThreadId } from "@t3tools/contracts";
 import {
   FACTORY_AUTOPILOT_LABEL,
+  FACTORY_NEEDS_OWNER_LABEL,
   type FactoryDeliveryId,
   type FactoryNextAttempt,
   type FactoryProjectSettings,
@@ -218,6 +219,40 @@ describe("FactoryAutoStart on a delivery's events", () => {
         yield* mergeFirst(first);
         yield* startedOne(world, labeled);
         assert.deepStrictEqual(yield* deliveriesOf(world, unlabeled), []);
+      }),
+    ),
+  );
+
+  it.live("starts no autopilot item that needs its owner, and starts it once the label goes", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, oneAtOnce);
+        const first = yield* openSingle(world);
+        const waiting = yield* writeWaiting(world, {
+          id: "fd-a00003",
+          labels: `${FACTORY_AUTOPILOT_LABEL}, ${FACTORY_NEEDS_OWNER_LABEL}`,
+        });
+        yield* editSettings(world, startAutomatically);
+
+        yield* mergeFirst(first);
+        yield* drainFactory;
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+        const autoStart = yield* Factory.FactoryAutoStart.FactoryAutoStart;
+        const attempt = Option.getOrUndefined(yield* autoStart.status(world.projectId))?.attempt;
+        assert.deepStrictEqual(attempt, { type: "nothing_ready", incomplete: false });
+
+        const work = yield* WorkService.WorkService;
+        yield* work
+          .updateItem(owner, {
+            ref: waiting,
+            labels: { add: [], remove: [FACTORY_NEEDS_OWNER_LABEL] },
+          })
+          .pipe(Effect.orDie);
+        // Work's change makes the next check once Work is quiet; signal that check here.
+        const signals = yield* FactoryStartSignals.FactoryStartSignals;
+        yield* signals.signal(world.projectId);
+        yield* drainFactory;
+        yield* startedOne(world, waiting);
       }),
     ),
   );

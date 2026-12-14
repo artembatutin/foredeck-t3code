@@ -277,6 +277,9 @@ export const FACTORY_REVIEWERS_MAX = 5;
 /** The label of the Ready items a project whose pipeline starts automatically starts by itself. */
 export const FACTORY_AUTOPILOT_LABEL = "autopilot";
 
+/** The label of an item that waits on the owner: Factory never starts it by itself or next. */
+export const FACTORY_NEEDS_OWNER_LABEL = "needs-owner";
+
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 
 /**

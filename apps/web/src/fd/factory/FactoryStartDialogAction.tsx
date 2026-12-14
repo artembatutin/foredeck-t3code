@@ -28,6 +28,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenProjectSettings } from "../work-management";
+import { confirmFactoryDeliver } from "./confirmNeedsOwner";
 import { FACTORY_START_TEXT, factoryDeliverable } from "./deliver";
 import { CommandEditor, CommandRule, RoleEditor } from "./FactorySettings";
 import {
@@ -55,7 +56,11 @@ export function FactoryStartDialogAction({
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly item: { readonly ref: WorkItemRef; readonly kind: WorkSourceKind };
+  readonly item: {
+    readonly ref: WorkItemRef;
+    readonly kind: WorkSourceKind;
+    readonly labels?: ReadonlyArray<string> | undefined;
+  };
   readonly disabled: boolean;
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
   readonly children: (
@@ -191,9 +196,10 @@ export function FactoryStartDialogAction({
     };
     const save = factoryStartSetupSave(missing, draft);
     const proposals = factoryFieldProposals(discovery, "verifyCommand");
-    const saveAndDeliver = () => {
-      if (save._tag !== "Save") return undefined;
-      return runStart(async () => (await setupStart(target, save.fix))?.message ?? null);
+    const saveAndDeliver = async () => {
+      if (save._tag !== "Save") return;
+      if (!(await confirmFactoryDeliver(item, gt`This item waits on you. Deliver anyway?`))) return;
+      await runStart(async () => (await setupStart(target, save.fix))?.message ?? null);
     };
     return children({
       fields: (
@@ -266,7 +272,12 @@ export function FactoryStartDialogAction({
       <Button
         size="sm"
         disabled={disabled}
-        onClick={() => void runStart(async () => (await start(target))?.message ?? null)}
+        onClick={async () => {
+          if (!(await confirmFactoryDeliver(item, gt`This item waits on you. Deliver anyway?`))) {
+            return;
+          }
+          await runStart(async () => (await start(target))?.message ?? null);
+        }}
       >
         {starting ? (
           startingLabel

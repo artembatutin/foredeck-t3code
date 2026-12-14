@@ -24387,6 +24387,7 @@
   "196fdbad371c6631": "Otwórz element",
   "1b7c524fccf06537": "Czeka na ciebie",
   "622a159ad0eabdcb": "W toku",
+  "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Wczytywanie Factory…",
   "babcd4b974e6ebd8": "Otwórz pull request",
@@ -24755,9 +24756,13 @@
   "f256b358d2fca114": ["Pokaż ", ["count"], " tego dostarczenia"],
   "1cdd3218f6473ff6": "Wątki tego dostarczenia",
   "a069b8e067b76254": "Czeka na Ciebie",
+  "1e6b05bea2c7e71a": [["key"], " no longer waits on you"],
+  "2d6b67d1f15c1565": ["Undone. ", ["key"], " waits on you again"],
   "4922bb99b6524009": [["key"], " usunięto z kolejki"],
   "d30b3f20bc399347": ["Cofnięto. ", ["key"], " znów jest w kolejce"],
   "f1e482bf8bf162c4": "Dostarczanie…",
+  "537d2001dca6b769": "Letting Factory start it…",
+  "fa289d0943696417": "Let Factory start it",
   "bd3386b20bcef1b8": [
     {
       "i": 1,
@@ -24772,6 +24777,7 @@
       "v": "v"
     }
   ],
+  "1cdbdb6e059110f2": "Waits on you",
   "69961bb44d534f58": [
     "po ",
     {

@@ -22869,6 +22869,7 @@
   "196fdbad371c6631": "Ouvrir l’élément",
   "1b7c524fccf06537": "Vous attend",
   "622a159ad0eabdcb": "En cours",
+  "52ec1f659d2a8260": "This item waits on you. Deliver anyway?",
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Chargement de Factory…",
   "babcd4b974e6ebd8": "Ouvrir la pull request",
@@ -23224,9 +23225,13 @@
   "f256b358d2fca114": ["Afficher ", ["count"], " de cette livraison"],
   "1cdd3218f6473ff6": "Fils de cette livraison",
   "a069b8e067b76254": "Vous attend",
+  "1e6b05bea2c7e71a": [["key"], " no longer waits on you"],
+  "2d6b67d1f15c1565": ["Undone. ", ["key"], " waits on you again"],
   "4922bb99b6524009": [["key"], " retiré de la file"],
   "d30b3f20bc399347": ["Annulé. ", ["key"], " est de nouveau dans la file"],
   "f1e482bf8bf162c4": "Livraison…",
+  "537d2001dca6b769": "Letting Factory start it…",
+  "fa289d0943696417": "Let Factory start it",
   "bd3386b20bcef1b8": [
     {
       "i": 1,
@@ -23241,6 +23246,7 @@
     },
     " en attente d’autres éléments"
   ],
+  "1cdbdb6e059110f2": "Waits on you",
   "69961bb44d534f58": [
     "après ",
     {

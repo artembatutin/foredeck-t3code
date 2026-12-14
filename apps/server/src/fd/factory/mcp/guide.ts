@@ -1,3 +1,5 @@
+import { FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
+
 import { WORK_ITEM_SIZE_RULE } from "../../work-management/index.ts";
 
 /**
@@ -7,7 +9,8 @@ import { WORK_ITEM_SIZE_RULE } from "../../work-management/index.ts";
 export const factoryGuide = (queueLabel: string) => `How Work and Factory fit together
 
 Work holds the items. Factory delivers one item as one pull request.
-- Ready: an item that is todo, not blocked by an open item, with no open thread, no delivery in progress and no result waiting on the owner.
+- Ready: an item that is todo, not blocked by an open item, with no open thread, no delivery in progress, no result waiting on the owner and no label "${FACTORY_NEEDS_OWNER_LABEL}".
+- An item labeled "${FACTORY_NEEDS_OWNER_LABEL}" waits on the owner: Factory never starts it and the queue skips it as needs_owner. Do not deliver it; tell the owner. It starts once they remove the label.
 - The queue: Ready items with the label \`${queueLabel}\`. Factory takes them by priority, then oldest first, up to the project's Deliveries at once.
 - A delivery: an author writes on a new branch, the server runs the project's verify command, reviewers check the verified commit, failures go back to the author for a limited number of rounds, then a pull request, the merge, and the item is done.
 - A blocked delivery waits for the owner and holds no place in the queue.

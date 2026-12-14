@@ -5,7 +5,7 @@ import {
   type ProjectId,
   ThreadId,
 } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import { FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
@@ -113,6 +113,10 @@ describe("factory_guide", () => {
         });
         assert.include(answer.guide, `Ready items with the label \`${FACTORY_AUTOPILOT_LABEL}\``);
         assert.notInclude(answer.guide, "{queueLabel}");
+        assert.include(
+          answer.guide,
+          `An item labeled "${FACTORY_NEEDS_OWNER_LABEL}" waits on the owner: Factory never starts it and the queue skips it as needs_owner.`,
+        );
         assert.isBelow(answer.guide.length, 3_500);
       }),
     ),

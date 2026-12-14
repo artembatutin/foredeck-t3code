@@ -1,4 +1,4 @@
-import { factoryWaitingOn } from "@t3tools/client-runtime/fd/factory";
+import { factoryNeedsOwner, factoryWaitingOn } from "@t3tools/client-runtime/fd/factory";
 import { workItemPriority, workQueueBeforeLabel } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
@@ -30,10 +30,9 @@ type UpNextEntry = {
 const SHOWN_READY = 5;
 
 /**
- * A project's Up next rows, one line each: the items that can start next, numbered in the order
- * Factory starts them, the first few shown and the rest folded, each moved ahead of its own
- * priority naming the item waiting on it, then those waiting on other items folded under one
- * line, each naming what it waits for. Each row's menu offers its item's queue moves.
+ * A project's Up next rows: those that can start, numbered in Factory's order (the first few shown,
+ * one waiting on its owner unnumbered and saying so), each moved ahead of its priority naming who
+ * waits on it; then those waiting on other items, folded, each naming its blocker. Each has a menu.
  */
 export function FactoryUpNextRows({
   environmentId,
@@ -60,7 +59,12 @@ export function FactoryUpNextRows({
   const keyOf = (ref: WorkItemRef) =>
     rows.find(({ item }) => item.ref.sourceId === ref.sourceId && item.ref.itemId === ref.itemId)
       ?.item.key;
-  const row = (entry: UpNextEntry, position: number | null) => (
+  // Factory starts none waiting on the owner, so the numbers count only the others.
+  const positions = new Map<UpNextEntry, number>();
+  for (const entry of ready) {
+    if (!factoryNeedsOwner(entry.item)) positions.set(entry, positions.size + 1);
+  }
+  const row = (entry: UpNextEntry, position: number | "owner" | null) => (
     <UpNextRow
       key={`${entry.item.ref.sourceId}:${entry.item.ref.itemId}`}
       environmentId={environmentId}
@@ -78,7 +82,7 @@ export function FactoryUpNextRows({
     <>
       {ready.length > 0 ? (
         <div className="space-y-0.5" role="list">
-          {ready.slice(0, SHOWN_READY).map((entry, index) => row(entry, index + 1))}
+          {ready.slice(0, SHOWN_READY).map((entry) => row(entry, positions.get(entry) ?? "owner"))}
         </div>
       ) : null}
       {folded.length > 0 ? (
@@ -93,7 +97,7 @@ export function FactoryUpNextRows({
           }
         >
           <div className="space-y-0.5 pt-1" role="list">
-            {folded.map((entry, index) => row(entry, SHOWN_READY + index + 1))}
+            {folded.map((entry) => row(entry, positions.get(entry) ?? "owner"))}
           </div>
         </FdFold>
       ) : null}
@@ -132,8 +136,11 @@ function UpNextRow({
   environmentId: EnvironmentId;
   projectId: ProjectId;
   entry: UpNextEntry;
-  /** Where it stands in the order Factory starts the project's items, from 1; null when waiting. */
-  position: number | null;
+  /**
+   * Where it stands in the order Factory starts the project's items, from 1; "owner" when it waits
+   * on its owner and null when it waits on other items.
+   */
+  position: number | "owner" | null;
   waitingOn: ReturnType<typeof factoryWaitingOn>;
   removable: boolean;
   toasts: ReturnType<typeof useWorkToasts>;
@@ -157,7 +164,7 @@ function UpNextRow({
     <div role="listitem">
       <FdListRow
         glyph={
-          position === null ? (
+          typeof position !== "number" ? (
             <WorkSourceGlyph kind={source.kind} className="size-4" />
           ) : (
             <span
@@ -189,6 +196,11 @@ function UpNextRow({
                 {workQueueBeforeLabel(before, messages)}
               </span>
             )}
+            {position === "owner" ? (
+              <span className="whitespace-nowrap text-2xs text-muted-foreground">
+                <T>Waits on you</T>
+              </span>
+            ) : null}
             {waitingOn === null ? null : (
               <span className="whitespace-nowrap text-2xs text-muted-foreground">
                 {waitingOn.more === 0 ? (

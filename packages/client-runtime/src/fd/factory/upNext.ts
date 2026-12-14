@@ -1,5 +1,6 @@
 import {
   FACTORY_AUTOPILOT_LABEL,
+  FACTORY_NEEDS_OWNER_LABEL,
   FACTORY_NEXT_OVERLAP_CANDIDATES,
   type FactoryDelivery,
   factoryLiftedPickOrder,
@@ -38,10 +39,9 @@ const startOrder = <Item extends Pick<WorkItemSummary, "ref" | "priority" | "cre
 };
 
 /**
- * A project's queued items as Factory would start them: the ones it may pick, in the order it
- * tries them (`overlapping` as its last attempt reported), then the ones another item blocks. It
- * applies `startNext`'s filter to a listing, except that an item with an open thread stays listed,
- * since a listing does not show links; Factory skips it.
+ * A project's queued items as Factory would start them: those it may pick in its order
+ * (`overlapping` as its last attempt reported), then those another item blocks. Items with an open
+ * thread (a listing shows no links) or waiting on their owner stay listed; Factory skips both.
  */
 export const factoryUpNext = <
   Item extends Pick<
@@ -135,3 +135,7 @@ export const factoryQueuedPlaces = <
 };
 
 export const factoryWaitingOn = workWaitingOn;
+
+/** Whether the item waits on its owner: Factory never starts it until they remove the label. */
+export const factoryNeedsOwner = (item: { readonly labels?: ReadonlyArray<string> | undefined }) =>
+  item.labels?.includes(FACTORY_NEEDS_OWNER_LABEL) === true;

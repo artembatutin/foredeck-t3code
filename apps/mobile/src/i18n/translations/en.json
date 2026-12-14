@@ -7628,6 +7628,7 @@
   "7562dc5a1cce0cce": ["Up next · ", ["title"]],
   "0893f8c294c11464": ["Up next · ", ["reason"]],
   "1d2ccbb7332740ed": "More items are queued.",
+  "9f43c0e723e2d45f": "Waits on you",
   "4922bb99b6524009": [["key"], " removed from the queue"],
   "c9d86f68f5e2e61f": "Undo",
   "d30b3f20bc399347": ["Undone. ", ["key"], " is queued again"],
