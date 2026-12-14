@@ -5947,6 +5947,7 @@
   "d09e51ec3cc7ad40": "Próximo",
   "316c51f5ae60085f": ["aguarda ", ["key"]],
   "7b316e4cbec18d27": ["aguarda ", ["key"], " e mais ", ["count"]],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["menciona ", ["query"]],
   "8802b83a58a6a0a3": "Precisam de você",
   "92bfa4be5c9fcb58": "Em andamento",
