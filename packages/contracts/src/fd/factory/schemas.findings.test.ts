@@ -77,7 +77,12 @@ const FINDING_KEYS: Keys<FindingDetail> = {
   line: true,
   detail: true,
 };
-const CRITERION_KEYS: Keys<CriterionDetail> = { criterion: true, status: true, detail: true };
+const CRITERION_KEYS: Keys<CriterionDetail> = {
+  criterion: true,
+  status: true,
+  detail: true,
+  ownerDecision: true,
+};
 const OMITTED_KEYS: Keys<FactoryReviewDetails["omitted"]> = {
   findings: true,
   criteria: true,

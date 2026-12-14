@@ -66,7 +66,16 @@ export const reviewDetails = (
     review.acceptance.flatMap((check) =>
       check.status === "verified"
         ? []
-        : [{ criterion: check.criterion, status: check.status, detail: truncated(check.evidence) }],
+        : [
+            {
+              criterion: check.criterion,
+              status: check.status,
+              detail: truncated(check.evidence),
+              ...(check.owner_decision === undefined
+                ? {}
+                : { ownerDecision: truncated(check.owner_decision) }),
+            },
+          ],
     ),
   );
   const missingEvidence = capped(review.missing_evidence.map(truncated));

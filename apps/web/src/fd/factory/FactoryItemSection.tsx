@@ -5,6 +5,7 @@ import {
   FACTORY_OUT_OF_QUEUE_TEXT,
   factoryBlockedAtVerify,
   factoryBlockedByReview,
+  factoryBlockedLine,
   factoryCancelOffered,
   type FactoryChangePart,
   factoryDeliveryTook,
@@ -420,6 +421,7 @@ function ItemSection({
     ({ deliveryId }) => deliveryId === delivery.deliveryId,
   );
   const blocked = listed?.status === "blocked";
+  const blockedLine = listed === undefined ? undefined : factoryBlockedLine(listed, messages);
   const atVerify = listed !== undefined && factoryBlockedAtVerify(listed);
   const verifyCard =
     listed === undefined
@@ -639,6 +641,7 @@ function ItemSection({
         <FdCard className="text-sm" aria-label={gt`What this delivery needs next`}>
           {/* A card waiting on the owner says why and what to do before its buttons. */}
           {delivery.nextAction.forYou ? null : actions}
+          {blockedLine === undefined ? null : <p className="font-medium">{blockedLine.text}</p>}
           <FactoryStageStrip steps={stageStrip} />
           {delivery.nextAction.titleRestatesStatus || title === undefined ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
@@ -659,7 +662,7 @@ function ItemSection({
             <p className="text-muted-foreground text-xs">{delivery.nextAction.step}</p>
           ) : null}
           {delivery.nextAction.forYou ? actions : null}
-          <ReviewerNotesForYou notes={reviewerNotes} />
+          <ReviewerNotesForYou notes={reviewerNotes} folded={blockedLine !== undefined} />
           <DeliverySummary parts={delivery.summaryParts} />
           {blocked ? (
             <BlockedDeliveryLog environmentId={environmentId} deliveryId={delivery.deliveryId} />
@@ -1230,20 +1233,39 @@ const CARD_REVIEW_NOTES = 3;
  * The last review's notes on a card that waits on the owner, so a merge does not skip them and a
  * delivery its review blocked says what to fix.
  */
-function ReviewerNotesForYou({ notes }: { readonly notes: ReadonlyArray<FactoryReviewNote> }) {
+function ReviewerNotesForYou({
+  notes,
+  folded,
+}: {
+  readonly notes: ReadonlyArray<FactoryReviewNote>;
+  /** Under a blocked card's lead sentence the notes are its evidence, folded. */
+  readonly folded: boolean;
+}) {
   const gt = useGT();
   if (notes.length === 0) return null;
   const count = notes.length;
   const more = count - CARD_REVIEW_NOTES;
-  return (
-    <div className="space-y-1 text-xs" aria-label={gt`Reviewer notes`}>
-      <p className="font-medium">
-        {gt`${plural({ count }, { one: part`The reviewer left ${{ count }} note for you.`, other: part`The reviewer left ${{ count }} notes for you.` })}`}
-      </p>
+  const heading = gt`${plural({ count }, { one: part`The reviewer left ${{ count }} note for you.`, other: part`The reviewer left ${{ count }} notes for you.` })}`;
+  const body = (
+    <>
       <ReviewNotesList notes={notes.slice(0, CARD_REVIEW_NOTES)} />
       {more > 0 ? (
         <p className="ps-3 text-muted-foreground">{gt`${{ more }} more under Details`}</p>
       ) : null}
+    </>
+  );
+  return (
+    <div className="space-y-1 text-xs" aria-label={gt`Reviewer notes`}>
+      {folded ? (
+        <FdFold summary={heading}>
+          <div className="space-y-1 pt-1">{body}</div>
+        </FdFold>
+      ) : (
+        <>
+          <p className="font-medium">{heading}</p>
+          {body}
+        </>
+      )}
     </div>
   );
 }

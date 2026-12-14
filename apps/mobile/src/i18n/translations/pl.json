@@ -5883,6 +5883,7 @@
   "acaf3d2a854437ca": "Nie udało się potwierdzić, czy to zapisano. Poproś asystenta o sprawdzenie.",
   "1445fc2b094a68da": "Albo przekaż to do Factory",
   "5e801e280704d1fa": "Factory samodzielnie pisze, weryfikuje i recenzuje zmianę na własnej gałęzi, a potem otwiera pull request.",
+  "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " w toku"],
   "83395089806753db": [
     [
@@ -5960,6 +5961,8 @@
   "21520eb30b88f5c3": "Przegląd",
   "02a724d4e16c8e5f": "Pull request",
   "0c039e50e9088fcc": "Scalenie",
+  "d050990b81ab2b1f": "Factory stopped.",
+  "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
   "4b15dad4e858851f": ["Czeka na limit użycia modelu · wznowienie ", ["time"]],
   "a3d961dec91e9e67": "Obsługa pull requesta",
   "f53497a730f44493": "Factory pracuje nad jego uwagami i wypycha tylko to, co przechodzi weryfikację i recenzję. Nic nie jest od Ciebie potrzebne.",
@@ -6618,6 +6621,7 @@
   "d09e51ec3cc7ad40": "Następne",
   "316c51f5ae60085f": ["czeka na ", ["key"]],
   "7b316e4cbec18d27": ["czeka na ", ["key"], " i ", ["count"], " innych"],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["mentions ", ["query"]],
   "8802b83a58a6a0a3": "Potrzebuje Ciebie",
   "92bfa4be5c9fcb58": "W toku",

@@ -273,6 +273,35 @@ describe("reviewDetails", () => {
     expect(details.omitted).toEqual({ findings: 0, criteria: 10, missingEvidence: 5 });
   });
 
+  it("carries what only the owner can decide on an unmet criterion, and nothing on the rest", () => {
+    const details = reviewDetails(
+      review({
+        verdict: "changes-required",
+        acceptance: [
+          {
+            criterion: 1,
+            requirement: "The workflow runs on push",
+            status: "untested",
+            evidence: "actions/permissions returns enabled: false.",
+            paths: [],
+            owner_decision: "Enable GitHub Actions on the repository and add the dependency secret",
+          },
+          { criterion: 2, status: "failed", evidence: "The cache key is wrong.", paths: [] },
+        ],
+      }),
+      ["high"],
+    );
+    expect(details.criteria).toEqual([
+      {
+        criterion: 1,
+        status: "untested",
+        detail: "actions/permissions returns enabled: false.",
+        ownerDecision: "Enable GitHub Actions on the repository and add the dependency secret",
+      },
+      { criterion: 2, status: "failed", detail: "The cache key is wrong." },
+    ]);
+  });
+
   it("marks findings as blocking by the severities given", () => {
     const finding = (id: string, severity: "high" | "medium" | "low") => ({
       id,

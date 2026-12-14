@@ -11,17 +11,21 @@ import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 import { describe, expect } from "vite-plus/test";
 
-import { countRunningDeliveries, waitForIdle } from "./factoryIdle.ts";
+import { countRunningDeliveries, FactoryStateReadError, waitForIdle } from "./factoryIdle.ts";
 
 const capture = () => {
   const printed: Array<string> = [];
+  const errors: Array<string> = [];
   const console = {
     ...globalThis.console,
     log: (...args: ReadonlyArray<unknown>) => {
       printed.push(args.join(" "));
     },
+    error: (...args: ReadonlyArray<unknown>) => {
+      errors.push(args.join(" "));
+    },
   } satisfies Console.Console;
-  return { printed, console };
+  return { printed, errors, console };
 };
 
 // Each check takes the next count; the last one repeats.
@@ -33,7 +37,90 @@ const counts = (values: ReadonlyArray<number>) => {
   };
 };
 
+// Each check fails with the next error until they run out, then counts `after`.
+const failing = (errors: ReadonlyArray<string>, after: number) => {
+  let checks = 0;
+  return {
+    running: Effect.suspend(() => {
+      const error = errors[checks++];
+      return error === undefined
+        ? Effect.succeed(after)
+        : Effect.fail(new FactoryStateReadError({ cause: new Error(error) }));
+    }),
+    checks: () => checks,
+  };
+};
+
 describe("waitForIdle", () => {
+  it.effect("counts a failed read as still running and goes on to the next check", () =>
+    Effect.gen(function* () {
+      const { printed, errors, console } = capture();
+      const source = failing(["database disk image is malformed", "torn"], 0);
+      const fiber = yield* waitForIdle({
+        running: source.running,
+        limit: "30 minutes",
+        interval: "15 seconds",
+      }).pipe(Effect.provideService(Console.Console, console), Effect.forkChild);
+
+      yield* TestClock.adjust("15 seconds");
+      expect(fiber.pollUnsafe()).toBeUndefined();
+      yield* TestClock.adjust("15 seconds");
+      const result = yield* Fiber.join(fiber);
+
+      expect(result).toEqual({ idle: true });
+      expect(source.checks()).toBe(3);
+      expect(printed).toEqual([]);
+      expect(errors).toEqual([
+        "Could not read the Factory state, counting it as still running: database disk image is malformed",
+      ]);
+    }),
+  );
+
+  it.effect("gives up with the last error after five failed reads in a row", () =>
+    Effect.gen(function* () {
+      const { errors, console } = capture();
+      const source = failing(["one", "two", "three", "four", "five"], 0);
+      const fiber = yield* waitForIdle({
+        running: source.running,
+        limit: "30 minutes",
+        interval: "15 seconds",
+      }).pipe(Effect.provideService(Console.Console, console), Effect.flip, Effect.forkChild);
+
+      yield* TestClock.adjust("1 minute");
+      const error = yield* Fiber.join(fiber);
+
+      expect(error.message).toBe("five");
+      expect(source.checks()).toBe(5);
+      expect(errors).toHaveLength(1);
+    }),
+  );
+
+  it.effect("starts counting failed reads again after a good one", () =>
+    Effect.gen(function* () {
+      const { console } = capture();
+      let checks = 0;
+      const pattern = [false, false, false, false, true, false, false, false, false];
+      const running = Effect.suspend(() => {
+        const ok = pattern[checks++];
+        if (ok === undefined) return Effect.succeed(0);
+        return ok
+          ? Effect.succeed(1)
+          : Effect.fail(new FactoryStateReadError({ cause: `check ${checks}` }));
+      });
+      const fiber = yield* waitForIdle({
+        running,
+        limit: "30 minutes",
+        interval: "15 seconds",
+      }).pipe(Effect.provideService(Console.Console, console), Effect.forkChild);
+
+      yield* TestClock.adjust("3 minutes");
+      const result = yield* Fiber.join(fiber);
+
+      expect(result).toEqual({ idle: true });
+      expect(checks).toBe(10);
+    }),
+  );
+
   it.effect("ends at once when no stage is running", () =>
     Effect.gen(function* () {
       const { printed, console } = capture();
@@ -171,5 +258,17 @@ describe("countRunningDeliveries", () => {
           expect(after.toSorted()).toEqual(before.toSorted());
         }),
     ),
+  );
+
+  it.effect("fails rather than dies when the copy is not a database", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "fd-factory-idle-test-" });
+      const statePath = path.join(dir, "statev2.sqlite");
+      yield* fs.writeFileString(statePath, "not a database, just a torn copy ".repeat(200));
+      const error = yield* countRunningDeliveries(statePath).pipe(Effect.flip);
+      expect(error.message).toMatch(/not a database/);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

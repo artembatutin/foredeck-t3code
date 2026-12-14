@@ -482,11 +482,13 @@ export function WorkFilterMenu({
 }
 
 function FilterSection({
+  field,
   title,
   heading,
   onOpen,
   children,
 }: {
+  field: WorkFilterField;
   title: string;
   /** Shown where several fields are listed together; a field opened alone has its title above. */
   heading: boolean;
@@ -502,6 +504,7 @@ function FilterSection({
         <h3>
           <button
             type="button"
+            data-filter-field={field}
             className="group flex w-full items-center gap-1 rounded-md px-2 pt-1 text-left font-medium text-muted-foreground text-xs hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onClick={onOpen}
           >
@@ -639,7 +642,7 @@ function AssigneeOptions({
       shown.push(assignee);
     }
     return (
-      <FilterSection title={gt`Assignee`} heading onOpen={preview.onMore}>
+      <FilterSection field="assignee" title={gt`Assignee`} heading onOpen={preview.onMore}>
         {shown.map((choice) => (
           <FilterOption
             key={keyOf(choice)}
@@ -664,7 +667,7 @@ function AssigneeOptions({
   );
   if (heading && choices.length === 0 && found.length === 0 && !people.error) return null;
   return (
-    <FilterSection title={gt`Assignee`} heading={heading}>
+    <FilterSection field="assignee" title={gt`Assignee`} heading={heading}>
       {choices.map((choice) => (
         <FilterOption
           key={keyOf(choice)}
@@ -746,6 +749,7 @@ function TypeOptions({
   if (heading && offered.length === 0) return null;
   return (
     <FilterSection
+      field="type"
       title={gt({ context: "work item type" })`Type`}
       heading={heading}
       onOpen={preview?.onMore}
@@ -797,6 +801,7 @@ function StatusOptions({
   if (heading && offered.length === 0) return null;
   return (
     <FilterSection
+      field="status"
       title={gt({ context: "work item status" })`Status`}
       heading={heading}
       onOpen={preview?.onMore}
@@ -918,7 +923,7 @@ function VersionOptions({
       ),
     ];
     return (
-      <FilterSection title={gt`Fix version`} heading onOpen={preview.onMore}>
+      <FilterSection field="version" title={gt`Fix version`} heading onOpen={preview.onMore}>
         {shown.map(option)}
         {ranked.length > top.length || opened.released.length > 0 ? (
           <MoreOption onSelect={preview.onMore} />
@@ -927,7 +932,7 @@ function VersionOptions({
     );
   }
   return (
-    <FilterSection title={gt`Fix version`} heading={heading}>
+    <FilterSection field="version" title={gt`Fix version`} heading={heading}>
       {finding ? (
         found.map(option)
       ) : (
@@ -975,7 +980,7 @@ function LabelOptions({
   const shown = usePreviewed(names, preview, selected);
   if (preview !== null && shown !== null) {
     return (
-      <FilterSection title={gt`Labels`} heading onOpen={preview.onMore}>
+      <FilterSection field="labels" title={gt`Labels`} heading onOpen={preview.onMore}>
         {shown.shown.map((label) => (
           <FilterOption
             key={label}
@@ -1003,7 +1008,7 @@ function LabelOptions({
   }).flatMap((choice) => (choice.kind === "label" ? [choice] : []));
   if (heading && offered.length === 0) return null;
   return (
-    <FilterSection title={gt`Labels`} heading={heading}>
+    <FilterSection field="labels" title={gt`Labels`} heading={heading}>
       {offered.map((choice) => (
         <FilterOption
           key={choice.label}

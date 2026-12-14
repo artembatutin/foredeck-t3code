@@ -19,6 +19,7 @@ import {
   factoryItemFacts,
   factoryNeedsYou,
   factoryBlockedByReview,
+  factoryBlockedLine,
   factoryBlockedNextStep,
   factoryBlockedOnVerifyText,
   factoryNextAction,
@@ -139,6 +140,123 @@ describe("factoryCapacityNote", () => {
     const waiting = delivery({ capacityWait: true });
     expect(factoryNeedsYou(waiting)).toBeUndefined();
     expect(factoryControls(waiting)).toEqual(factoryControls(delivery()));
+  });
+});
+
+describe("factoryBlockedLine", () => {
+  const ask = "Enable GitHub Actions on the repository and add the dependency secret";
+  // As the server words a reviewer's block: each question after its criterion and requirement.
+  const reviewerDecision = [
+    "The reviewer needs your decision to go on:",
+    `- Criterion 1 (The workflow runs on push (main only)): ${ask}`,
+    "- Criterion 2: Pick the release channel",
+    "Answer in a comment on the item, then Resume.",
+  ].join("\n");
+  const blockingReview = (
+    criteria: ReadonlyArray<{ ownerDecision?: string }>,
+  ): FactoryReviewSummary => ({
+    headSha: "0123456789abcdef0123456789abcdef01234567",
+    verdict: "changes-required",
+    blocking: true,
+    findings: { high: 0, medium: 0, low: 0 },
+    reviewedAt: "2026-12-13T00:00:00.000Z",
+    details: {
+      findings: [],
+      criteria: criteria.map((entry, index) => ({
+        criterion: index + 1,
+        status: "untested" as const,
+        detail: "actions/permissions returns enabled: false, so the workflow cannot run.",
+        ...entry,
+      })),
+      missingEvidence: [],
+      omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+    },
+  });
+  const atReview = { name: "review", kind: "agent" } as const;
+
+  it("leads with a reviewer's first question without its criterion, never the preamble", () => {
+    expect(
+      factoryBlockedLine({
+        status: "blocked",
+        blockReason: "owner_decision",
+        needsYou: reviewerDecision,
+      }),
+    ).toEqual({ ask: true, text: ask });
+  });
+
+  it("leads with an author's question as it was asked", () => {
+    expect(
+      factoryBlockedLine({
+        status: "blocked",
+        blockReason: "owner_decision",
+        stage: { name: "author", kind: "agent" },
+        needsYou:
+          "The author needs your decision to go on:\n- Pick the release channel\nAnswer in a comment on the item, then Resume.",
+      }),
+    ).toEqual({ ask: true, text: "Pick the release channel" });
+  });
+
+  it("reads what a blocking review left to the owner, even when other criteria also failed", () => {
+    expect(
+      factoryBlockedLine({
+        status: "blocked",
+        blockReason: "repeated_failure",
+        stage: atReview,
+        needsYou:
+          "The review blocked on the same findings after a repair, so Factory stopped repairing.",
+        reviews: [blockingReview([{}, { ownerDecision: ask }])],
+      }),
+    ).toEqual({ ask: true, text: ask });
+    expect(
+      factoryBlockedLine({
+        status: "blocked",
+        blockReason: "owner_decision",
+        stage: atReview,
+        needsYou: reviewerDecision,
+        reviews: [blockingReview([{ ownerDecision: "Pick the release channel" }])],
+      }),
+    ).toEqual({ ask: true, text: "Pick the release channel" });
+  });
+
+  it("says Factory stopped for a blocking review that left nothing to the owner", () => {
+    expect(
+      factoryBlockedLine({
+        status: "blocked",
+        blockReason: "review_changes_required",
+        stage: atReview,
+        needsYou:
+          "The review requires changes with no review round left (1 high, 0 medium, 0 low).",
+        reviews: [blockingReview([{}])],
+      })?.ask,
+    ).toBe(false);
+  });
+
+  it("says Factory stopped, not that the owner is needed, when it names no ask", () => {
+    expect(
+      factoryBlockedLine({
+        status: "blocked",
+        blockReason: "repeated_failure",
+        needsYou:
+          "The review blocked on the same findings after a repair, so Factory stopped repairing.",
+      }),
+    ).toEqual({
+      ask: false,
+      text: "Factory stopped: The review blocked on the same findings after a repair, so Factory stopped repairing.",
+    });
+    // A question-shaped line from another block is not an ask.
+    expect(
+      factoryBlockedLine({ status: "blocked", blockReason: "effect_failed", needsYou: "- x" }),
+    ).toEqual({ ask: false, text: "Factory stopped: - x" });
+    expect(factoryBlockedLine({ status: "blocked" })).toEqual({
+      ask: false,
+      text: "Factory stopped.",
+    });
+  });
+
+  it("is undefined for a delivery that is not blocked", () => {
+    expect(
+      factoryBlockedLine({ status: "waiting", needsYou: "A plan awaits your approval." }),
+    ).toBeUndefined();
   });
 });
 
@@ -407,6 +525,21 @@ describe("factoryBlockedByReview", () => {
         stage: { name: "review", kind: "agent" },
       }),
     ).toBe(true);
+    // A reviewer's question to the owner keeps its review's notes as the evidence.
+    expect(
+      factoryBlockedByReview({
+        status: "blocked",
+        blockReason: "owner_decision",
+        stage: { name: "review", kind: "agent" },
+      }),
+    ).toBe(true);
+    expect(
+      factoryBlockedByReview({
+        status: "blocked",
+        blockReason: "owner_decision",
+        stage: { name: "author", kind: "agent" },
+      }),
+    ).toBe(false);
   });
 
   it("does not hold for other blocks or a delivery no longer blocked", () => {

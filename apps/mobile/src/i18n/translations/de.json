@@ -5316,6 +5316,7 @@
   "acaf3d2a854437ca": "Ob das erfasst wurde, konnte nicht bestätigt werden. Bitte den Assistenten, es zu prüfen.",
   "1445fc2b094a68da": "Oder übergib es an Factory",
   "5e801e280704d1fa": "Factory schreibt, verifiziert und reviewt die Änderung auf einem eigenen Branch und öffnet dann einen Pull Request.",
+  "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " laufen"],
   "83395089806753db": [
     [
@@ -5391,6 +5392,8 @@
   "21520eb30b88f5c3": "Review",
   "02a724d4e16c8e5f": "Pull Request",
   "0c039e50e9088fcc": "Zusammenführen",
+  "d050990b81ab2b1f": "Factory stopped.",
+  "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
   "4b15dad4e858851f": ["Wartet auf das Nutzungslimit des Modells · weiter um ", ["time"]],
   "a3d961dec91e9e67": "Pull Request wird nachverfolgt",
   "f53497a730f44493": "Factory arbeitet das Feedback ein und pusht nur, was Verifizierung und Review besteht. Von dir wird nichts gebraucht.",
@@ -6013,6 +6016,7 @@
   "d09e51ec3cc7ad40": "Als Nächstes",
   "316c51f5ae60085f": ["wartet auf ", ["key"]],
   "7b316e4cbec18d27": ["wartet auf ", ["key"], " und ", ["count"], " weitere"],
+  "5ce061e90923e7b0": ["Waits on ", ["keys"]],
   "5b60366a9699f49c": ["mentions ", ["query"]],
   "8802b83a58a6a0a3": "Braucht dich",
   "92bfa4be5c9fcb58": "In Arbeit",
