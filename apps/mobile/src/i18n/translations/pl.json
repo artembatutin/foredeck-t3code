@@ -7147,7 +7147,6 @@
   "e80ac53c256085a3": "Pliki",
   "bbf9a49fb1803539": "Uruchom",
   "4caaafb5bd6e5556": "Informacje prawne",
-  "7ab6ee084822c3f4": ["Skonfiguruj ", ["product"]],
   "3859db6da9308af9": "Factory",
   "9e7efc7aa9e65225": "Asystent",
   "29b30bc91fe8ae36": "Pomysł",
@@ -8052,7 +8051,6 @@
   ],
   "25ea9413fd563724": "Nie udało się sparować ze środowiskiem.",
   "795f6b613f378165": "Usuń",
-  "c90db88f9421b5ae": ["Otwórz ", ["account"]],
   "744985ab3a0d1e4e": "Anuluj",
   "819a868b666b7c22": "Usunąć z tego urządzenia?",
   "76f6f402837b10f8": [
@@ -8151,66 +8149,6 @@
   "04c97ae61f290b83": "Czaty boczne rozpoczynają się po pierwszej wiadomości.",
   "48b6684ebd5e0190": "Dostępne po skonfigurowaniu worktree wątku.",
   "dda9fdfd76d93cca": ["Działa od ", ["elapsed"], "s"],
-  "222febaf80bd2401": "Nieaktualne",
-  "8f29268b15b0a3c9": "Nieudane",
-  "23690dc2752c51ab": "Dokończone",
-  "4489e5aa60e36321": "Praca agenta nie powiodła się",
-  "1e214b4c22f50149": "Praca agenta ukończona",
-  "6b2f7deb47aa1b0f": "Status agenta nieaktualny",
-  "12e4510bcfeef6b2": "Zatwierdzenie",
-  "7d9704d50fa99df2": "Wkład",
-  "9a26c77caf8469e4": "Brak aktywnych agentów",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " aktywne agenty"],
-        "many": [["count"], " aktywnych agentów"],
-        "one": [["count"], " aktywny agent"],
-        "other": [["count"], " aktywnych agentów"]
-      }
-    ]
-  ],
-  "7ab883f5e0a44930": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " aktywne"],
-        "many": [["count"], " aktywnych"],
-        "one": [["count"], " aktywny"],
-        "other": [["count"], " aktywnych"]
-      }
-    ]
-  ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " wymagają uwagi"],
-        "many": [["count"], " wymaga uwagi"],
-        "one": [["count"], " wymaga uwagi"],
-        "other": [["count"], " wymaga uwagi"]
-      }
-    ]
-  ],
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " potrzebują Ciebie"],
-        "many": [["count"], " potrzebuje Ciebie"],
-        "one": [["count"], " potrzebuje Ciebie"],
-        "other": [["count"], " potrzebuje Ciebie"]
-      }
-    ]
-  ],
-  "f5d52ecc6e4e824d": ["Zaloguj się do ", ["product"], ", aby zobaczyć agentów"],
-  "48e19f09d546191b": ["Nie udało się połączyć z ", ["product"]],
-  "46031a631d8ffd36": "Ładowanie agentów…",
   "715f10c75e69c6df": "Konto",
   "018f9e5edf0f7b0a": ["Otwórz ", ["app"], ", aby odświeżyć"],
   "b41df0905d0e909e": "Brak zgłoszonego limitu sesji",
@@ -8941,6 +8879,7 @@
   "2b28f45376f05f99": "Nie udało się rozpocząć przeglądu",
   "5e967ff6a8a89887": "Przejrzyj z agentem",
   "2a198a0b08977644": "Finished, not seen yet",
+  "db7944a0aacb6a76": "Foredeck does not check for or download updates. Update it by reinstalling from its own repository.",
   "dd0da2838ba51720": ["Usunąć powiązanie z ", ["key"], "?"],
   "6238835f9a65ba3d": "Element i wątek pozostają; usuwane jest tylko powiązanie między nimi.",
   "924e0352121dc0b3": "Odłącz",
@@ -9317,11 +9256,6 @@
   "b305fcdc873e6c9c": ["Open ", ["key"], " in Work"],
   "1fe14190112874fd": "Add parent or blocker",
   "1d96d3ae7365d101": "Blokujące",
-  "25d449961765212f": "Nie udało się odczytać uprawnień do powiadomień.",
-  "e2609c7786505d7f": "Nie udało się poprosić o uprawnienia do powiadomień.",
-  "6a23e2b2e563f467": "Alerty agentów",
-  "69da2e5010a95425": "Praca agenta w toku",
-  "9d9c18268cdf1faf": "Łączenie",
   "3ef2f40a87c9dfca": "Zarchiwizowane wątki",
   "a1cf50ddc345b7f3": "Przeszukaj zarchiwizowane wątki",
   "8483b7ab8af1d10a": "Opcje zarchiwizowanego wątku",
@@ -9465,51 +9399,6 @@
     }
   },
   "d3525873a1d4f72a": "Nowa karta",
-  "a7ddc2e3231f2462": "Odśwież środowiska",
-  "b7a9f45c51f95881": ["Zaloguj się do swojego konta T3, aby skonfigurować ", ["product"], "."],
-  "bb42e5259b4a0da4": "Pomaga zespołowi T3 Code naprawiać problemy z połączeniami. Ślady zawierają czasy, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji, nigdy Twoje wątki, prompty ani kod. Możesz to zmienić w Ustawienia > O T3 Code > Diagnostyka.",
-  "ec88a8212d95fe67": "Nie pokazuj tego ponownie",
-  "e6c774f715d65012": "Data połączenia niedostępna",
-  "94faa9bf76c95da8": ["Połączono ", ["date"]],
-  "d72c13c30407b66f": "Zarządzany tunel",
-  "e05efae41456075d": "Tylko publikowanie aktywności",
-  "9c8411f7f834de25": "Wyrejestrować serwer?",
-  "b6156f7ff674672f": [
-    "“",
-    ["environment"],
-    "” zostanie usunięte z tego konta. Dostęp ",
-    ["product"],
-    " zostanie cofnięty, wszelki zarządzany tunel zostanie usunięty, a miejsce hosta stanie się dostępne. Połączenia lokalne na Twoich urządzeniach nie są zmieniane."
-  ],
-  "69ab232e17f6e4b2": "Wyrejestruj",
-  "899d14ca4313cbfc": "Nie udało się wyrejestrować serwera.",
-  "c99e8d1021a90ea8": "Nie udało się wyrejestrować serwera",
-  "6f56ff5d7cff7b06": [["message"], "\n\nIdentyfikator trace'a: ", ["traceId"]],
-  "2ca15ba9ec14d00b": "Skopiuj identyfikator trace'a",
-  "ccea560ea29dcb76": "Zarejestrowane serwery",
-  "db714e2e3e4ef7a4": ["Nie udało się wczytać środowisk ", ["product"]],
-  "303f9e0e53a6ce33": ["Akcje dla ", ["environment"]],
-  "4c233923f48b1abf": "Brak zarejestrowanych serwerów",
-  "a82f6e5f21e1a8d8": [
-    "Podłącz serwer z jego lokalnych Ustawień, aby mieć do niego dostęp przez ",
-    ["product"],
-    "."
-  ],
-  "380ac33a4ff9f22e": "Wczytywanie środowisk",
-  "5db99c0d6e154509": "Połączenia na tym urządzeniu są zarządzane w Ustawieniach.",
-  "b5875c7ea9458719": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [
-          "Nie udało się zachować lokalnych szkiców dla ",
-          ["count"],
-          " środowisk chmurowych przed wylogowaniem."
-        ]
-      }
-    ]
-  ],
   "cecfa113874fcc15": "Dostępne · Relay online",
   "f2435b5aff67d882": "Relay jest offline.",
   "8c90379238e33099": "Dostępne · Sprawdzanie stanu Relay...",
@@ -9524,34 +9413,15 @@
   "17b09eb2eeb5b554": "Nie udało się zapisać klucza dowodowego DPoP.",
   "a707480bc6b4d1ff": "Nie udało się zaimportować klucza prywatnego DPoP.",
   "3f9563182b529c14": "Nie udało się podpisać dowodu DPoP.",
-  "8d24ceefd60e376d": [["url"], " failed: ", ["detail"]],
-  "8644905e6409f91f": [["url"], " failed"],
-  "df5bf028621064e9": "URL Relay nie jest skonfigurowany.",
-  "702ff6b513e4f343": "Relay zwróciło dane uwierzytelniające dla innego środowiska.",
-  "5cf4c79bd08492bb": "Relay zwróciło dane uwierzytelniające dla innego dostawcy punktu końcowego.",
-  "8312a274eac915b3": ["Środowisko zwróciło HTTP ", ["status"], "."],
-  "fa96493137f6517a": "Nie udało się zaktualizować preferencji Live Activity środowiska.",
-  "1f20368626cd44e0": [
-    "Nie udało się zaktualizować preferencji Live Activity środowiska: ",
-    ["detail"]
-  ],
-  "9136892ded43caed": "Nie udało się włączyć publikowania aktywności agenta.",
-  "8ff401289f9af99e": ["Nie udało się włączyć publikowania aktywności agenta: ", ["detail"]],
-  "73aa965230811f18": "Nie udało się wczytać identyfikatora urządzenia mobilnego.",
-  "aecb67f22b3e24ad": ["Nie udało się wczytać identyfikatora urządzenia mobilnego: ", ["detail"]],
-  "f8df23da823ee450": "Nie udało się uzyskać dowodu połączenia środowiska.",
-  "0bb9f236205a2fd7": ["Nie udało się uzyskać dowodu połączenia środowiska: ", ["detail"]],
-  "e2899c8054fbb173": "Nie udało się skonfigurować dostępu do środowiska przez Relay.",
-  "c378c8beacc25fb8": [
-    "Nie udało się skonfigurować dostępu do środowiska przez Relay: ",
-    ["detail"]
-  ],
+  "db714e2e3e4ef7a4": ["Nie udało się wczytać środowisk ", ["product"]],
+  "eb0ff0d7d146fd7b": "Needs pairing again",
   "0252bf89fc49c890": "Wyłączone",
   "1ae1c265cf9f96a7": "Identyfikator trace'a:",
   "4bd35765a78a3771": ["Zarządzaj ", ["environment"]],
   "35d3aee0a3844ea9": ["Usuń ", ["environment"], " z tego urządzenia"],
   "6e83fbbb615c4c51": "Przytrzymaj długo, aby usunąć z tego urządzenia",
   "607d719bf7cd6933": ["Włącz ", ["environment"]],
+  "2ca15ba9ec14d00b": "Skopiuj identyfikator trace'a",
   "a35685d9ad9de747": "Wczytywanie połączonych środowisk chmurowych.",
   "91ca3ba7b2f9d6b6": "Brak dodatkowych połączonych środowisk chmurowych.",
   "25ac3bfd75b701a9": ["Nowe urządzenie zalogowało się do ", ["environment"]],
@@ -9593,10 +9463,10 @@
   "561f8e3097bf9636": ["Zwiń szczegóły ", ["environment"]],
   "e3bd74271920fc48": ["Rozwiń szczegóły ", ["environment"]],
   "4d740e0fd35a516f": ["Ponawianie · próba ", ["attempt"]],
-  "67e439ff3d0be9b6": [
-    "Zarządzane przez ",
+  "7d12ca4824b86d29": [
+    "This connection went through a ",
     ["product"],
-    ". Szczegóły tunelu aktualizują się automatycznie."
+    " account, which this app no longer uses. Pair this environment again with Add route."
   ],
   "4511b9ef8154582f": "Etykieta",
   "85ef3a0deeaf2ece": "Mój MacBook",
@@ -9625,11 +9495,8 @@
   "db241d2806290873": "Dla maszyn w Twojej sieci lokalnej lub tailnecie. Maszyna zachowuje własne dane uwierzytelniające dostawcy.",
   "7faad0b047fe4aa9": "Zeskanuj kod QR",
   "fe7ed9a799b19956": ["Zeskanuj kod z ", ["command"], " lub z ustawień Połączeń na komputerze"],
-  "52e33943213027a8": ["Zaloguj się do ", ["product"]],
-  "215302adde97fdc9": "Docieraj do swoich maszyn z dowolnego miejsca, bez konfiguracji sieci.",
   "b39cfcc77695cca9": "Albo wpisz go",
   "5aecefdf7630f733": "Dotknij, aby zeskanować",
-  "230a7de3117292db": "Albo skorzystaj z zarządzanego Relay",
   "5883004554464d02": "Zamknij środowiska",
   "8d43a9845a4ebde2": ["Czekanie, aż ", ["environment"], " zatwierdzi to urządzenie"],
   "710b4429b8e77959": "Jesteś offline",
@@ -9812,12 +9679,6 @@
   "21909c9df33e218b": "Akcje",
   "f0f10661820bdfea": "Skopiowano",
   "b2f86b4d505ef0ab": "Skopiuj raport awarii",
-  "ca49803f0ea85df9": "Diagnostyka połączeń",
-  "e98d7b1583b5057c": [
-    "Gdy aplikacja łączy się z komputerem przez ",
-    ["product"],
-    ", wysyła zespołowi T3 Code czas trwania każdego kroku, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji. Ślady nigdy nie zawierają Twoich wątków, promptów ani kodu."
-  ],
   "93eb8ae0bf209025": "Odczytywanie dziennika awarii…",
   "4429ccae147b2b2f": "Wklej raport do zgłoszenia na GitHubie. Zawiera wersję aplikacji, komunikat błędu JavaScript i stos komponentów. Komunikaty błędów mogą cytować wartości z aplikacji, więc przeczytaj go przed udostępnieniem.",
   "1dd993097b000338": "Nie udało się wyświetlić diffu",
@@ -10238,7 +10099,6 @@
   "94085cbbb38a0351": "Poszerz panel",
   "d80ba0b64baf79e6": "Zwęż panel",
   "8451b629b604f32b": ["Szerokość: ", ["width"], " pkt"],
-  "ae81653f020635c8": "Wysyłaj ślady połączeń",
   "d3f64b38320167b5": "Projekt już istnieje",
   "cbb42841a3261502": [["title"], " jest nadal zarchiwizowany. Spróbuj ponownie później."],
   "f5e7433b460e2114": "Projekt nie został dodany",
@@ -11560,6 +11420,18 @@
       }
     ]
   ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wymagają uwagi"],
+        "many": [["count"], " wymaga uwagi"],
+        "one": [["count"], " wymaga uwagi"],
+        "other": [["count"], " wymaga uwagi"]
+      }
+    ]
+  ],
   "574f50e3062ab501": "Kontrole wymagają uwagi",
   "46c60b6d49263467": [
     [
@@ -12110,68 +11982,8 @@
   "93e4cb5e21ff0d3c": ["Przenieś ", ["tab"], " wyżej"],
   "4f64e3b547e31a00": ["Przenieś ", ["tab"], " niżej"],
   "efc1c9bd6297535c": "Resetuj karty",
-  "2e6a07a7d9171845": ["Powiadomienia wymagają ", ["product"], " w tej wersji aplikacji."],
-  "ef321515d35aa916": "Zainstaluj nowszą wersję aplikacji, aby włączyć powiadomienia",
-  "b06180a9433ec7bc": "Powiadomienia niedostępne",
-  "a38154647e6810ab": "Nie udało się poprosić o uprawnienie do powiadomień.",
-  "20c5f881388e0d08": "Nie udało się dokończyć włączania powiadomień",
-  "ba8ca8505f83237b": [
-    "Dostęp do powiadomień został przyznany, ale nie udało się zarejestrować tego urządzenia w ",
-    ["product"],
-    ". Powiadomienia zaczną działać, gdy rejestracja się uda."
-  ],
-  "a4003c18149ab034": "Powiadomienia agenta są niedostępne na tej platformie.",
-  "3b3b00b87a721ef5": "Powiadomienia wyłączone",
-  "c32e8b907cbdc263": "Powiadomienia nie zostały włączone.",
-  "dfe4a75c3fdd310a": "Powiadomienia zostały odrzucone dla tej aplikacji. Otwórz Ustawienia, aby je włączyć.",
-  "5489739014bd2a51": [
-    "Aktualizacje Live Activity wymagają ",
-    ["product"],
-    ", aby relay mógł dostarczać aktualizacje na to urządzenie."
-  ],
-  "c37bed0bc91263e4": "Bieżąca aktywność niedostępna",
-  "6262bd719c6b7cbc": "Nie udało się włączyć powiadomień agenta.",
-  "454f7656edd90f01": "Wymagane uprawnienie do powiadomień",
-  "83ed1551f2c3d1be": "Włącz powiadomienia w ustawieniach systemu, aby pokazywać bieżącą aktywność agenta.",
-  "63b1d0d5fac389c6": "Live Activities niedostępne",
-  "afe11ecd36dac56f": "Nie udało się włączyć aktualizacji aktywności agenta.",
-  "015efd07ad28c06c": "Niektóre środowiska wymagają aktualizacji",
-  "fffee9da1a1944db": "Preferencja urządzenia została zapisana. Zaktualizuj starsze serwery środowisk, aby zastosować tam to ustawienie.",
-  "f37342ee0afd686a": "Bieżąca aktywność włączona",
-  "efdbea5c2d108c35": "Live Activities włączone",
-  "505fb5b0a5ca1385": "Aktualizacje aktywności agenta są włączone dla kwalifikujących się środowisk.",
-  "55b84e11252e3862": "Aktualizacje aktywności agenta są włączone. Dodaj środowisko, aby zacząć otrzymywać aktualizacje.",
-  "11efbf5181ffa65f": "Nie udało się dokończyć włączania aktualizacji aktywności",
-  "91e6b455c731e2d0": [
-    "Nie udało się zarejestrować tego urządzenia w ",
-    ["product"],
-    ", więc aktualizacje aktywności jeszcze się nie pojawią. Zaczną działać, gdy rejestracja się uda."
-  ],
-  "af303641e397a79c": "Wyłącz powiadomienia",
-  "e51066bbde412e6d": [
-    "Otwórz ustawienia systemu, aby wyłączyć powiadomienia dla ",
-    ["product"],
-    "."
-  ],
-  "dfcfe85561376db5": "Niektóre środowiska zostały zaktualizowane",
-  "7b645ac406ceafe3": [
-    "Ustawienie urządzenia nie zostało zapisane. Nowe ustawienie zastosowano do: ",
-    ["environments"],
-    "."
-  ],
-  "1d8d992f311ad550": "Aktywność agenta",
-  "4bc673fc6e560b1e": "Powiadomienia urządzenia",
-  "8550992440d452e9": "Aktualizacje na żywo agenta",
-  "6d63f6013a39f986": "Bieżąca aktywność agenta",
-  "776b65760a83bf16": "Aktualizacje Live Activity",
-  "e23d70029f516309": "Wyłącz preferencję Live Activity",
-  "3282ec1a1be28f04": "Ustawienia aktualizacji na żywo",
-  "e9d767f444ae7a87": "Nie udało się otworzyć Ustawień",
-  "abaa2b6c8a1e93c9": [
-    "Otwórz ustawienia Androida, wybierz ",
-    ["product"],
-    ", a następnie włącz Live Updates w Powiadomieniach."
-  ],
+  "3e46ab8adff7a5d9": "While the app is open and connected, threads waiting for your approval or input show in the thread list.",
+  "fe38aba9a3d11e2c": "The app sends no alerts while it is closed: this device registers with no push service.",
   "e6a12b29a5c2e085": "Szukaj pakietów",
   "5446e5374cd0f737": "Szukaj licencji open source",
   "4a80e125de9c47ab": "Wyczyść wyszukiwanie pakietów",
@@ -12295,10 +12107,7 @@
     },
     " na stronie logowania."
   ],
-  "b10ae6065e6c2f3f": "Niedostępne na tej platformie",
   "776b57ff6b80a04d": "Szukaj ustawień",
-  "851798a4c85015c2": "Sprawdzanie",
-  "e629567149ce1724": "Konto T3",
   "b35682794f0edef1": "Połączenia",
   "a2e7c3bdcb180f43": ["Żadne ustawienia nie pasują do “", ["query"], "”."],
   "3a062e698b951ddc": "Niedostępny projekt",
@@ -12991,6 +12800,7 @@
   "bcf3678c7b69f65d": "Jeden udostępniony element nie był obsługiwanym obrazem.",
   "605b0c558dad1c54": ["'", ["name"], "' nie jest obsługiwanym typem obrazu."],
   "fb9cfa823dc71795": "Wątek",
+  "69da2e5010a95425": "Praca agenta w toku",
   "06714781700eb884": "Wyświetlanie wyjścia terminala.",
   "a2921f05005996dc": "Terminal natywny jest niedostępny. Korzystam z tekstowego zamiennika.",
   "44cf6b259a833938": "Otwórz terminal, aby uruchomić powłokę.",

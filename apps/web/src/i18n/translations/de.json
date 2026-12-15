@@ -9652,10 +9652,6 @@
   "857a246a038cdef7": "Das Projekt ist nicht in der Desktop-App erschienen.",
   "8c938d7e3d55f453": "Foredeck sends no telemetry.",
   "004b2b37fbbf025e": ["Verwaltet von ", ["organization"], "."],
-  "32fc030f2962f0cf": "Verbinde dich mit diesem Server, um nach Releases zu suchen.",
-  "14cba9a2080ebbc9": "Dieser Server unterstützt keine Registry-Abfragen. Aktualisiere ihn, bevor du den Kanal wechselst.",
-  "5d381e48fec89417": "Die npm-Registry dieser Umgebung konnte nicht geprüft werden. Prüfe die Verbindung und die Registry-Einstellungen.",
-  "86fc7cdafcf9b958": "Verbinde dich mit einem Server, um nach Releases zu suchen.",
   "b7aedb07ed89a954": "Es ließ sich nicht feststellen, ob diese Umgebung auf diesem Computer läuft.",
   "6f0b47519a5e3916": "Portweiterleitung braucht die Desktop-App.",
   "e92a5ec017519378": [
@@ -19159,35 +19155,6 @@
   "f3941fb9826ff5bc": "Status und Nachrichten",
   "a6256e93c82bea1a": "Alles",
   "44f0287ad13c4ac1": "Nie",
-  "2fcaef7c15ea7ab2": "Update konnte nicht bestätigt werden",
-  "a03f1edc7c67a30c": "Bestätigung des Updates fehlgeschlagen.",
-  "d37284be709c98cf": "Update konnte nicht installiert werden",
-  "922783a6b2755f58": "Installation fehlgeschlagen.",
-  "3ef224a6d1edb064": "Es konnte nicht nach Updates gesucht werden",
-  "3bd99f4244a51051": "Suche nach Updates fehlgeschlagen.",
-  "a2574f8f3909bcee": "Herunterladen",
-  "4785cb44c3a35f8c": "Aktuell",
-  "93a0de7f3ff8287b": "Nach Updates suchen",
-  "68898ceffcc969e0": "Update verfügbar.",
-  "074d225fd9ccdd66": "Aktuelle Version der Anwendung.",
-  "57c78e9c8d07f649": [
-    ["policy"],
-    " Nightly-Builds sind nicht verfügbar; wechsle zu Stable, um weiterhin Updates zu erhalten."
-  ],
-  "ca076b96fd7c5815": [["policy"], " Nightly-Builds sind nicht verfügbar."],
-  "26ce9e63ab01b36f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Rechner verwendet noch ", ["track"], "."],
-        "other": [["count"], " Rechner verwenden noch ", ["track"], "."]
-      }
-    ]
-  ],
-  "f6e315143348a1ff": "Stellt diese App und jeden verbundenen Rechner um, dessen Datenbank die Ziel-Version unterstützt.",
-  "22ebda96e6e5d30b": "Update-Kanal",
-  "8e331bd08e2e005e": "Stellt den Release-Kanal der gehosteten App um.",
   "660d62a2c17be79f": "Design",
   "0acdabe0cc54abe7": "System folgen",
   "a0e2f0f6d62630a3": "Design-Mischung",
@@ -19368,15 +19335,12 @@
     ["organization"],
     " verwaltet. Einige Einstellungen und Funktionen folgen deren Richtlinie."
   ],
+  "074d225fd9ccdd66": "Aktuelle Version der Anwendung.",
   "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "4caaafb5bd6e5556": "Rechtliches",
   "3f03f3e80b3c8c28": "Wie wir mit deinen Daten umgehen, einschließlich der pseudonymen Produktnutzungsdaten, die T3 Code erfasst.",
   "839480a750be0623": ["Wie wir mit deinen Daten umgehen. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die T3 Code verwendet.",
-  "e39a57514be028e9": "Review",
-  "7c0512387c3a42ea": "Stable",
-  "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Neueste",
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "609da998ca13521e": "Reihenfolge der Projekte in der Projektauswahl der Seitenleiste und in der Befehlspalette.",
@@ -20343,58 +20307,6 @@
   "a899361f5deb3476": "Beliebige lokale Dateien",
   "8c92f29a2b29adb5": "Nicht committete Änderungen",
   "deb572d6e83f3818": "Bearbeitete versionierte Dateien",
-  "d359c0e820b71a1f": "Traces-Endpunkt",
-  "e3c9ceb7fbf1f7e7": "Metriken-Endpunkt",
-  "92331a279d905231": "Logs-Endpunkt",
-  "a6fb4a7a5e002875": "Durch Umgebung festgelegt",
-  "f0381bc9a7b934d9": "Durch Desktop festgelegt",
-  "af08214326726066": "Aus",
-  "c27287920a7628e6": ["Verbunden · ", ["ms"], " ms"],
-  "a93110dedc086b1c": ["Abgelehnt · HTTP ", ["status"]],
-  "1471c1a627424816": "Zeitüberschreitung",
-  "ae8232a856c7a755": "OpenTelemetry-Export",
-  "56658a30ce5e5c0a": "Wähle eine Umgebung, um ihre Telemetrie-Exporte zu konfigurieren.",
-  "94c6908fba9b107a": "Gespeichert. Starte den Server neu, um es anzuwenden.",
-  "9025be40db4cc87f": [
-    "Dieser Verbindung fehlt die Berechtigung, Einstellungen auf ",
-    ["environment"],
-    " zu ändern."
-  ],
-  "cf24fc99165c6b36": "Gib einen HTTP- oder HTTPS-Endpunkt ein oder lass das Feld leer, um den Export zu deaktivieren.",
-  "87fb0a5eaba4f3c3": ["Aktiv: ", ["url"]],
-  "e5de18ea241cee1e": "Laufend: Deaktiviert",
-  "6d0831556a517821": "Traces, Metriken und Logs an einen OTLP-HTTP-Empfänger senden. Starte den Server neu, um es anzuwenden. Umgebungsvariablen überschreiben diese Einstellungen.",
-  "f7c3ae7a79ede728": "Testen",
-  "32714b603fb8d007": [
-    "Aktiv: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " aus",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    }
-  ],
-  "8fb3727695864f33": [
-    "Laufend: Deaktiviert über",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
-  "97585565390197f6": "Verwerfen",
   "9d751177d2dfe094": "Verbinden",
   "1be0173cb31a7f78": "Verwenden",
   "55691ca2a2110600": "Thread-Titel und andere generierte Texte",
@@ -20481,6 +20393,7 @@
     " hat geantwortet. Es funktioniert."
   ],
   "74718b8533319acb": "Folgt dem Modell für Textgenerierung",
+  "f7c3ae7a79ede728": "Testen",
   "b2ae5ae37b088f1b": "Keine passenden Modelle.",
   "726e44c1a56e4a44": "Hintergrund",
   "89d6e86f80c8fc6b": "Hintergrund der Werkzeugleiste",
@@ -20810,33 +20723,6 @@
   "aa30e856573729b0": "Codeblöcke, Diffs, Dateivorschauen und das Terminal.",
   "08b028810a47dcf4": "Typografie",
   "a1fdf30827883729": ["Schriftfamilie für ", ["title"]],
-  "f185179de4cad4e1": [
-    "Die neueste Version von ",
-    ["label"],
-    " wurde in der npm-Registry dieser Umgebung nicht gefunden."
-  ],
-  "6809d46f90948c8f": "Versionen werden geprüft…",
-  "9009d3dd5fa62bb6": ["Wechsel zu ", ["label"], " nicht möglich"],
-  "c92ee2b4eb62994b": ["Diese App hat nichts heruntergeladen, weder ", ["version"], " noch neuer."],
-  "f33eefd0ed491c5f": [
-    "Diese App hat ",
-    ["downloaded"],
-    " heruntergeladen, nicht ",
-    ["version"],
-    " oder neuer."
-  ],
-  "203b0c7de6b8a59b": ["Zu ", ["label"], " wechseln?"],
-  "b12bea69716ccd10": "Updates dieser App sind hier deaktiviert, daher musst du sie selbst neu installieren, um zu wechseln.",
-  "b5e89aa812a44aa8": "Falls sich T3 Code nach dem Neustart nicht wieder öffnet, öffne es erneut.",
-  "af1ffbe630449b72": ["Zu ", ["label"], " wechseln"],
-  "3f2a49a89d19f97d": [
-    "Zu ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " wechseln"
-  ],
   "72c93eccca3a0af2": "Keine Nutzungsquellen konfiguriert.",
   "2a942f0bc16dcc63": "HTTP-Kontingentquelle",
   "d0c48c036ea14b08": [["name"], " · Deaktiviert"],
@@ -21292,8 +21178,7 @@
   "2446344cc0192553": "generierte thread-titel versionskontrolle inhalt standard anbieter",
   "dd4200e3fc4c7204": "automatische Thread-Namen umbenennen neu generieren Titel Datenschutz Anbieter automatic thread names rename regenerate title privacy provider",
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
-  "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
-  "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
+  "a45d784779928ca4": "about release build",
   "57e546f4a6e5972e": "t3-Befehl",
   "53950e7deed2d40e": "cli terminal shell pfad installieren kommandozeile",
   "91b2507cf21becbe": "Mobile App",
@@ -21302,7 +21187,6 @@
   "52cc0414cbdbfbcf": "onboarding einrichtung erster start erste schritte agenten import projekte",
   "c3bdc69d53bbc007": "Datenschutzerklärung",
   "0c46d104588a93ed": "telemetrie analyse nutzungsdaten tracking rechtliches deaktivieren",
-  "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
   "ed563ada609c0b4a": "logs traces prozesse ressourcenverlauf fehler spans cpu speicher",
   "6d39b0ef101b8992": "bericht fehler problem t3 team senden feedback agenten tools automatisch wenn ich darum bitte",
   "5201b8c26ff58c79": "tastenkürzel hotkeys befehle tastenzuweisungen json",
@@ -21416,31 +21300,6 @@
         ]
       }
     ]
-  ],
-  "9ca6dc8dd0127c29": "Der Update-Kanal hat sich nicht geändert.",
-  "62a91a077eb715c2": [
-    "Diese App hat ",
-    ["found"],
-    " gefunden, das älter als ",
-    ["version"],
-    " ist. Versuch es in ein paar Minuten erneut."
-  ],
-  "0a00f9710fca6bfb": [
-    "Diese App hat keinen Build von ",
-    ["version"],
-    " zum Installieren gefunden."
-  ],
-  "041ee8b4635da2e2": ["Jeder verbundene Rechner ist bereits auf ", ["label"], "."],
-  "e8008eac68e87309": ["Kein Rechner kann jetzt zu ", ["label"], " wechseln."],
-  "a771da0f0109a587": [
-    "Jeder verbundene Rechner ist bereits auf ",
-    ["label"],
-    ". Es wird nur der Kanal gespeichert."
-  ],
-  "8e37da8f57090188": [
-    "Kein Rechner kann jetzt zu ",
-    ["label"],
-    " wechseln. Es wird nur der Kanal gespeichert."
   ],
   "1591611d81463719": "Diese Verbindung kann keine Geräte-Hosts testen.",
   "abf442f5d96ccc55": "Projektaktionen konnten nicht gespeichert werden",
@@ -21650,7 +21509,12 @@
   "013b586a2034d312": "Neu starten zum Aktualisieren",
   "bf51e139bf7b5f36": "Update konnte nicht heruntergeladen werden",
   "f2b9f0ec0a0cdd88": "Download des Updates konnte nicht gestartet werden",
+  "d37284be709c98cf": "Update konnte nicht installiert werden",
   "090e7070ddac5217": "Suche nach Updates…",
+  "2fcaef7c15ea7ab2": "Update konnte nicht bestätigt werden",
+  "a03f1edc7c67a30c": "Bestätigung des Updates fehlgeschlagen.",
+  "3ef224a6d1edb064": "Es konnte nicht nach Updates gesucht werden",
+  "3bd99f4244a51051": "Suche nach Updates fehlgeschlagen.",
   "8c7ca771b5379228": "Nicht alles konnte aktualisiert werden",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "27800417c1db21cd": "Versionshinweise zum Update",
@@ -23226,6 +23090,7 @@
   "eb1255001a34d33b": "Befunde mit diesen Schweregraden erfordern eine Korrektur, auch wenn das Review-Urteil bestanden lautet.",
   "6ea80a8668ba41d7": "Aufwand bei hohem Risiko",
   "62bb357b3b2b9205": "Wird für Aufgaben mit hohem Risiko und spätere Runden verwendet, wenn das Modell es anbietet; senkt den Aufwand nie.",
+  "97585565390197f6": "Verwerfen",
   "8c15fa4aa39df586": "Neue Lieferungen verwenden diese Einstellungen. Eine bereits laufende Lieferung behält die Pipeline und die Rundenlimits, mit denen sie gestartet ist.",
   "c2948da13b7d083c": "Lieferungen verwenden diese Einstellungen ab ihrem nächsten Schritt, auch laufende.",
   "b94f623bd6f87373": "Laufende Lieferungen verwenden die übrigen Einstellungen ab ihrem nächsten Schritt und behalten die Pipeline und die Rundenlimits, mit denen sie gestartet sind.",
