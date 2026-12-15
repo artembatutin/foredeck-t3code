@@ -1,3 +1,6 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
@@ -59,4 +62,18 @@ it("sends no crash or error reports, even when a relay is built in", async () =>
   expect(plugins.filter((name) => String(name).includes("observe"))).toEqual([]);
   expect(config.extra?.eas).not.toHaveProperty("observe");
   expect(JSON.stringify(config)).not.toContain("/v1/mobile/observe");
+});
+
+it("leaves no app source importing expo-observe", () => {
+  const sources = (
+    NodeFS.readdirSync(NodePath.join(import.meta.dirname, "src"), {
+      recursive: true,
+    }) as string[]
+  ).filter((file) => /\.(ts|tsx|js|jsx)$/.test(file));
+  const importers = sources.filter((file) =>
+    NodeFS.readFileSync(NodePath.join(import.meta.dirname, "src", file), "utf8").includes(
+      "expo-observe",
+    ),
+  );
+  expect(importers).toEqual([]);
 });
