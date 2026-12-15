@@ -737,6 +737,10 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         Layer.provide(WorkManagement.layerGitHub),
         Layer.provide(layerCodeQuality),
         Layer.provide(Factory.layerWorkOwnedLabels),
+        // Implement and plan threads start where the project's Factory branch settings say.
+        Layer.provide(
+          Factory.layerWorkStartBase.pipe(Layer.provide(Factory.FactorySettings.layer)),
+        ),
       ),
     ),
     Layer.provideMerge(layerOrchestrationApplication),

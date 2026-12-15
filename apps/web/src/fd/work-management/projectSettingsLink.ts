@@ -21,6 +21,7 @@ export type ProjectSettingsSection =
   | "factory-main-check"
   | "factory-models"
   | "factory-pipeline"
+  | "factory-branches"
   | "factory-limits";
 
 /**

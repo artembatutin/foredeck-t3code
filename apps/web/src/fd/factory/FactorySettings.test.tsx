@@ -156,7 +156,11 @@ vi.mock("../../components/ui/select", () => {
   };
 });
 vi.mock("../../components/ui/toggle-group", () => ({
-  ToggleGroup: ({ children }: { children?: ReactNode }) => <div role="group">{children}</div>,
+  ToggleGroup: ({ children, ...props }: { children?: ReactNode }) => (
+    <div role="group" {...props}>
+      {children}
+    </div>
+  ),
   Toggle: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
 
@@ -297,6 +301,64 @@ describe("FactorySettings", () => {
     }
   });
 
+  it("shows the three branch settings, each with its line, and saves what the owner sets", async () => {
+    save.mockClear();
+    const renderer = render();
+    const text = textOf(renderer);
+    expect(text).toContain("Top-level items start from");
+    expect(text).toContain(
+      "An item with no parent starts from the remote's default branch, freshly fetched.",
+    );
+    expect(text).toContain("Parent branch pattern");
+    expect(text).toContain("is its key,");
+    expect(text).toContain("Parent pull request as draft");
+    expect(text).toContain(
+      "Opens a parent branch's pull request as a draft once all its children are done.",
+    );
+
+    const start = renderer.root.findByProps({ "aria-label": "Top-level items start from" });
+    expect(start.props.value).toEqual(["default"]);
+    act(() => start.props.onValueChange(["checkout"]));
+    expect(textOf(renderer)).toContain(
+      "An item with no parent starts from what the project folder has checked out.",
+    );
+    const pattern = renderer.root.findByProps({ "aria-label": "Parent branch pattern" });
+    expect(pattern.props.value).toBe("release/{key}");
+    act(() => pattern.props.onChange({ target: { value: "epic/{key}-{slug}" } }));
+    const draftLabel = renderer.root.find(
+      (node) =>
+        node.type === "p" &&
+        node.props.children?.props?.children === "Parent pull request as draft",
+    );
+    const draftSwitch = renderer.root.find(
+      (node) => node.type === "input" && node.props["aria-labelledby"] === draftLabel.props.id,
+    );
+    act(() => draftSwitch.props.onCheckedChange(true));
+
+    const saveButton = renderer.root.find(
+      (node) => node.type === "button" && node.props.children === "Save",
+    );
+    await act(async () => saveButton.props.onClick());
+    expect(save).toHaveBeenCalledOnce();
+    const saved = save.mock.calls[0]![0].input.settings as FactoryProjectSettings;
+    expect(saved.branches).toEqual({
+      topLevelStart: "checkout",
+      parentBranchPattern: "epic/{key}-{slug}",
+      parentPullRequestDraft: true,
+    });
+  });
+
+  it("refuses to save a parent branch pattern without {key} and says why", () => {
+    const renderer = render();
+    const pattern = renderer.root.findByProps({ "aria-label": "Parent branch pattern" });
+    act(() => pattern.props.onChange({ target: { value: "release/{slug}" } }));
+    expect(textOf(renderer)).toContain("Include {key}, so each parent gets a branch of its own.");
+    const saveButton = renderer.root.find(
+      (node) => node.type === "button" && node.props.children === "Save",
+    );
+    expect(saveButton.props.disabled).toBe(true);
+  });
+
   it("folds Advanced with the shared fold, not a native details element", () => {
     const renderer = render();
     expect(renderer.root.findAllByType("details")).toHaveLength(0);
@@ -319,6 +381,7 @@ describe("FactorySettings", () => {
       "Commands",
       "Role models",
       "Pipeline",
+      "Branches",
       "Limits",
       "Advanced",
     ]);

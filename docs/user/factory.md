@@ -65,10 +65,17 @@ Choose **Start** on an item in Work, then **Deliver**, or **Deliver work item** 
 palette. Deliver is offered on a connection allowed to run agents, while the item has no delivery
 in progress.
 
-Each delivery fetches the branch your checkout tracks and, when your checkout is only behind it,
-starts from that remote branch, so it includes pull requests already merged on the host. A
-checkout with commits of its own, no upstream or a failed fetch starts from its current commit.
-Your checkout is never moved.
+Each delivery starts from your repository's default branch, freshly fetched, whatever branch your
+project folder has checked out, and its pull request targets that branch. The default branch is
+the one your host names, or else the one your remote's `HEAD` points at. If it cannot be found or
+fetched, the delivery does not start and says why. A Work item's **Implement** and **Plan**
+threads that work in their own worktree start from the same place. Your checkout is never moved.
+
+To start from your checkout instead, set **Top-level items start from** to **Checkout** under
+**Branches** in **Settings → Factory**. Then a delivery fetches the branch your checkout tracks and,
+when your checkout is only behind it, starts from that remote branch; a checkout with commits of
+its own, no upstream or a failed fetch starts from its current commit. A delivery or thread
+already started keeps the base it started from.
 
 An item does not need acceptance criteria: a title or one line is enough. When it lists none, the
 author and the reviewer each infer the few behaviors it asks for, and the pull request

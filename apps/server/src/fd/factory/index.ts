@@ -6,7 +6,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { RepositorySet } from "../multirepo/index.ts";
-import { WorkOwnedLabels } from "../work-management/index.ts";
+import { WorkOwnedLabels, WorkThreads } from "../work-management/index.ts";
 import * as FactoryAutoStart from "./FactoryAutoStart.ts";
 import * as FactoryAutomaticTurns from "./FactoryAutomaticTurns.ts";
 import * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
@@ -25,6 +25,7 @@ import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import * as FactoryForgeScopes from "./git/credentialScope.ts";
+import { makeNewWorkBaseRef } from "./git/startBase.ts";
 import * as FactoryAutomaticTurnStore from "./persistence/FactoryAutomaticTurnStore.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryMigrations from "./persistence/FactoryMigrations.ts";
@@ -83,6 +84,27 @@ export const layerPersistence = Layer.mergeAll(
  * it from its parent would start a delivery as soon as it was created.
  */
 export const layerWorkOwnedLabels = Layer.succeed(WorkOwnedLabels, [FACTORY_AUTOPILOT_LABEL]);
+
+/**
+ * Where Work's implement and plan threads start: the project's Factory branch settings, read by
+ * the same function a delivery's start uses, so a thread and a delivery of an item agree. Needs
+ * `FactorySettings.layer`, the instance `layerLive` builds.
+ */
+export const layerWorkStartBase = Layer.effect(
+  WorkThreads.WorkStartBase,
+  Effect.gen(function* () {
+    const settings = yield* FactorySettings.FactorySettings;
+    const newWorkBase = yield* makeNewWorkBaseRef;
+    return ({ projectId, workspaceRoot }) =>
+      settings
+        .get(projectId)
+        .pipe(
+          Effect.flatMap(({ branches }) =>
+            newWorkBase({ cwd: workspaceRoot, topLevelStart: branches.topLevelStart }),
+          ),
+        );
+  }),
+);
 
 export const layerLive = FactoryAutoStart.layer.pipe(
   Layer.provideMerge(FactoryService.layer),

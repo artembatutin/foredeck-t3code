@@ -36,6 +36,8 @@ export {
   FACTORY_REVIEWERS_MAX,
   FactoryReviewerSpec,
   FactoryPipelineSettings,
+  FactoryBranchSettings,
+  FACTORY_PARENT_BRANCH_PATTERN_DEFAULT,
   FactoryPromptName,
   FactoryReviewedExecution,
   FactoryVerifyReceiptSummary,

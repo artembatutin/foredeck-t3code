@@ -1958,6 +1958,8 @@ export const withProject = <A, E>(
           limits: options.limits ?? {},
           // Tests opt in to automatic start, so queued items wait unless one turns it on.
           pipeline: { start: "owner", merge: options.merge ?? "owner" },
+          // The task is committed in the checkout only, so deliveries start from it.
+          branches: { topLevelStart: "checkout" },
         }),
       );
 

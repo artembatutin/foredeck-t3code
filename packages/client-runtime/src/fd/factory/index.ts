@@ -197,6 +197,7 @@ export {
   type FactoryCommandName,
   type FactoryLimitName,
   type FactoryPipelineDraft,
+  type FactoryBranchesDraft,
   type FactoryReviewerDraft,
   type FactoryRoleName,
   type FactoryRoleOptionChoice,

@@ -1,5 +1,6 @@
 import {
   AuthOrchestrationOperateScope,
+  type ProjectId,
   AuthWorkReadScope,
   CommandId,
   MessageId,
@@ -58,6 +59,20 @@ export interface WorkThreadStart {
 }
 
 /**
+ * Where an implement or plan thread's new worktree starts in a project's checkout, declared by
+ * a feature composed above Work (Factory's branch settings), so a thread starts where a delivery
+ * of the item would. Without one, the checkout's `HEAD`. A refusal's message reaches the caller.
+ */
+export class WorkStartBase extends Context.Reference<
+  (input: {
+    readonly projectId: ProjectId;
+    readonly workspaceRoot: string;
+  }) => Effect.Effect<string, { readonly message: string }>
+>("t3/fd/work-management/WorkThreads/WorkStartBase", {
+  defaultValue: () => () => Effect.succeed("HEAD"),
+}) {}
+
+/**
  * Starts an agent thread from a Work item. Starts per canonical item are serialized and the link
  * row is written first, reserving it while the launch runs; a launch ending without a thread
  * removes it. An open earlier thread is returned instead unless the caller forces a new one.
@@ -80,6 +95,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const settings = yield* ServerSettings.ServerSettingsService;
   const crypto = yield* SecureRandom.SecureRandom;
+  const startBase = yield* WorkStartBase;
 
   // One server owns a T3 home, so an in-process lock per item is enough. Locks are tiny and
   // bounded by the items ever started in this process.
@@ -203,10 +219,18 @@ const make = Effect.gen(function* () {
           ? requested.type === "worktree"
           : !RepositorySet.isMultiRepo(project.repositories) &&
             resolved.defaultThreadEnvMode === "worktree";
+    // Implement and plan threads start where a delivery of the item would; others from HEAD.
+    const baseRef =
+      worktree && (input.mode === "implement" || input.mode === "plan")
+        ? yield* startBase({
+            projectId: project.projectId,
+            workspaceRoot: project.workspaceRoot,
+          }).pipe(Effect.mapError((error) => new WorkInvalid({ detail: error.message })))
+        : "HEAD";
     const workspaceStrategy: ThreadLaunch.ThreadLaunchWorkspaceStrategy = worktree
       ? {
           type: "worktree",
-          baseRef: "HEAD",
+          baseRef,
           branch:
             requested?.type === "worktree" && requested.branch !== undefined
               ? requested.branch

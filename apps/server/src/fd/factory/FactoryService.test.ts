@@ -107,6 +107,10 @@ interface World {
   hasRemote: boolean;
   /** Whether the checkout's branch tracks `origin/main` and is behind it after the fetch. */
   behindUpstream: boolean;
+  /** Whether the remote cannot be reached, so neither `ls-remote` nor a fetch answers. */
+  remoteUnreachable: boolean;
+  /** The arguments of each fetch. */
+  readonly fetches: Array<ReadonlyArray<string>>;
   /** Runs inside each base check, before its answer. */
   onCheck: Effect.Effect<void> | null;
   /** What each `currentSummaries` asked for, by source. */
@@ -251,13 +255,22 @@ const fakes = (world: World) =>
             stderrTruncated: false,
           });
           if (args[0] === "symbolic-ref") return answer(0, "refs/heads/main\n");
+          // The remote's HEAD names its default branch, `main`.
+          if (args[0] === "ls-remote") {
+            if (world.remoteUnreachable) return answer(128, "");
+            return answer(0, `ref: refs/heads/main\tHEAD\n${"d".repeat(40)}\tHEAD\n`);
+          }
           if (args[0] === "for-each-ref" && args[1]?.startsWith("--format=%(upstream)")) {
             return answer(
               0,
               world.behindUpstream ? "refs/remotes/origin/main\0origin\0refs/heads/main\n" : "\n",
             );
           }
-          if (args[0] === "fetch" || args[0] === "merge-base" || args[0] === "ls-tree") {
+          if (args[0] === "fetch") {
+            world.fetches.push(args);
+            return answer(world.remoteUnreachable ? 128 : 0, "");
+          }
+          if (args[0] === "merge-base" || args[0] === "ls-tree" || args[0] === "check-ref-format") {
             return answer(0, "");
           }
           if (args[0] === "rev-parse" && args.length === 3) {
@@ -327,6 +340,8 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     committed: true,
     hasRemote: true,
     behindUpstream: false,
+    remoteUnreachable: false,
+    fetches: [],
     onCheck: null,
     summaryReads: [],
     summaries: null,
@@ -338,10 +353,14 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
 };
 
 const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
+/** A verify command, with new work starting from the checkout as before the branch settings. */
 const useVerify = Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
   settings.set(
     projectId,
-    decodeSettings({ verifyCommand: { executable: "vp", args: ["test", "run"] } }),
+    decodeSettings({
+      verifyCommand: { executable: "vp", args: ["test", "run"] },
+      branches: { topLevelStart: "checkout" },
+    }),
   ),
 );
 
@@ -759,6 +778,58 @@ describe("FactoryService.start", () => {
         yield* assertNothingStarted(world);
       }),
     ),
+  );
+
+  it.effect("starts from the fetched default branch whatever the checkout has, by default", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
+          settings.set(
+            projectId,
+            decodeSettings({ verifyCommand: { executable: "vp", args: ["test", "run"] } }),
+          ),
+        );
+        // The checkout is not behind its remote branch: today's rule would start from HEAD.
+        world.behindUpstream = false;
+        const started = yield* start(canonicalRef);
+        yield* drain;
+        assert.strictEqual(started.state.baseRef, "refs/remotes/origin/main");
+        assert.deepStrictEqual(world.checks, [
+          { type: "worktree", baseRef: "refs/remotes/origin/main", branch },
+        ]);
+        assert.deepStrictEqual(world.fetches, [
+          [
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+          ],
+        ]);
+      }),
+    ),
+  );
+
+  it.effect(
+    "refuses the start, naming the setting, when the default branch cannot be fetched",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          yield* Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
+            settings.set(
+              projectId,
+              decodeSettings({ verifyCommand: { executable: "vp", args: ["test", "run"] } }),
+            ),
+          );
+          world.remoteUnreachable = true;
+          const error = yield* Effect.flip(start(canonicalRef));
+          assert.strictEqual(error._tag, "ProjectStartBaseError");
+          assert.include(error.message, '"Top-level items start from"');
+          assert.deepStrictEqual(world.checks, []);
+          yield* assertNothingStarted(world);
+        }),
+      ),
   );
 
   it.effect("refuses a repository with no remote before any agent work", () =>

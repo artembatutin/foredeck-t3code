@@ -339,6 +339,8 @@ const useVerify = (extraArgs: ReadonlyArray<string> = []) =>
       projectId,
       decodeSettings({
         verifyCommand: { executable: process.execPath, args: ["-e", verifyScript, ...extraArgs] },
+        // The test repository starts deliveries from its checkout, as before the branch settings.
+        branches: { topLevelStart: "checkout" },
       }),
     ),
   );

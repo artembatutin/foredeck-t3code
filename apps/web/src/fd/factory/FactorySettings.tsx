@@ -57,6 +57,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdFold } from "../list-rows";
 import { FdFailure, FdInlineError, FdNotice, FdSectionLoading } from "../states";
+import { BRANCHES_ID, BRANCHES_LABEL, BranchesEditor } from "./BranchesEditor";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryErrorText } from "./deliver";
 import { FactorySettingsHeading } from "./FactorySettingsHeading";
@@ -133,6 +134,7 @@ const SECTION_LINKS: ReadonlyArray<{
   { id: COMMANDS_ID, label: COMMANDS_LABEL },
   { id: "factory-models", label: MODELS_LABEL },
   { id: "factory-pipeline", label: PIPELINE_LABEL, pipeline: true },
+  { id: BRANCHES_ID, label: BRANCHES_LABEL },
   { id: "factory-limits", label: LIMITS_LABEL },
   { id: ADVANCED_ID, label: ADVANCED_LABEL },
 ];
@@ -567,6 +569,7 @@ function SettingsEditor({
           onDraft={setDraft}
         />
       ) : null}
+      <BranchesEditor draft={draft} errors={errors} disabled={disabled} onDraft={setDraft} />
       <div className="space-y-2">
         <FactorySettingsHeading id="factory-limits">
           {messages(LIMITS_LABEL)}

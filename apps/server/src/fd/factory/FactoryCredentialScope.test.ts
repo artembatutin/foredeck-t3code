@@ -220,6 +220,8 @@ const useVerify = Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
     projectId,
     decodeSettings({
       verifyCommand: { executable: process.execPath, args: ["-e", 'console.log("checks pass")'] },
+      // The test repository starts deliveries from its checkout, as before the branch settings.
+      branches: { topLevelStart: "checkout" },
     }),
   ),
 );
