@@ -1,3 +1,6 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
@@ -7,7 +10,12 @@ import assetLinks from "../web/public/.well-known/assetlinks.json";
 // Keep config parsing independent of local env files and build credentials.
 const buildEnv = vi.hoisted(() => ({ tracing: {} as Record<string, string> }));
 vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT, ...buildEnv.tracing }),
+  loadRepoEnv: () => ({
+    APP_VARIANT: process.env.APP_VARIANT,
+    // app.config.ts copies the env into process.env, where undefined would become "undefined".
+    ...(process.env.T3CODE_RELAY_URL ? { T3CODE_RELAY_URL: process.env.T3CODE_RELAY_URL } : {}),
+    ...buildEnv.tracing,
+  }),
 }));
 
 afterEach(() => {
@@ -64,4 +72,29 @@ it.each([
   expect(config.extra).not.toHaveProperty("observability");
   const resolved = JSON.stringify(config);
   expect(resolved).not.toMatch(/axiom|traces\.example\.com|mobile-traces|xaat-secret|v1\/traces/);
+});
+
+it("sends no crash or error reports, even when a relay is built in", async () => {
+  vi.stubEnv("T3CODE_RELAY_URL", "https://relay.test");
+  const config = await loadConfig("production");
+  const plugins = (config.plugins ?? []).map((plugin) =>
+    Array.isArray(plugin) ? plugin[0] : plugin,
+  );
+  expect(plugins.filter((name) => String(name).includes("observe"))).toEqual([]);
+  expect(config.extra?.eas).not.toHaveProperty("observe");
+  expect(JSON.stringify(config)).not.toContain("/v1/mobile/observe");
+});
+
+it("leaves no app source importing expo-observe", () => {
+  const sources = (
+    NodeFS.readdirSync(NodePath.join(import.meta.dirname, "src"), {
+      recursive: true,
+    }) as string[]
+  ).filter((file) => /\.(ts|tsx|js|jsx)$/.test(file));
+  const importers = sources.filter((file) =>
+    NodeFS.readFileSync(NodePath.join(import.meta.dirname, "src", file), "utf8").includes(
+      "expo-observe",
+    ),
+  );
+  expect(importers).toEqual([]);
 });

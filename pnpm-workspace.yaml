@@ -224,6 +224,9 @@ overrides:
   # zod 3 has a high advisory (GHSA-mrhx-c7xc-m3w5) fixed only in 4.6.6. @vercel/config only
   # builds a z.object of z.string().regex() and calls parse, which zod 4 keeps unchanged.
   "@vercel/config>zod": 4.6.7
+  # blume 2.2.7 takes @astrojs/mdx ^8.0.2 and @astrojs/markdown-satteri ^0.4.1, but mdx 8.2.0
+  # needs satteri ^0.5.0, so a lockfile-free resolve fails strict peer checks. Drop with blume's fix.
+  "blume>@astrojs/mdx": 8.1.6
 
 packageExtensions:
   "@clerk/expo@*":
