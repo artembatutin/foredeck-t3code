@@ -1,6 +1,6 @@
 # Product usage data and diagnostics
 
-**Foredeck sends no telemetry.** It never sends the product usage events or agent feedback reports described below, and no environment variable, setting or policy turns them back on. Relay connection traces need a collector token that only upstream T3 Code release builds carry. Local logs and traces under the state directory, and an [OpenTelemetry receiver of your own](#export-diagnostics-to-your-own-opentelemetry-receiver), still work.
+**Foredeck sends no telemetry.** It never sends the product usage events or agent feedback reports described below, and no environment variable, setting or policy turns them back on. It sends no traces, metrics or logs either: relay connection traces, the mobile app's connection traces and OpenTelemetry (OTLP) export are removed, and `OTEL_*` or `T3CODE_OTLP_*` variables have no effect. Local logs and traces under the state directory and the [Diagnostics view](./diagnostics.md#diagnostics-view) still work.
 
 T3 Code sends lightweight product usage events and relay connection traces to keep the app reliable and fast. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
 
@@ -13,11 +13,7 @@ The server sends usage events to `ingest.t3.codes` under a hashed random install
 - **Server / CLI**: Set `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` before starting (`DO_NOT_TRACK=1` takes precedence). CI environments (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, `JENKINS_URL`) disable telemetry by default unless `T3CODE_TELEMETRY_ENABLED=true`.
 - **Desktop app**: Export `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` in your shell profile (macOS/Linux) or user environment variables (Windows) and restart.
 - **Managed policy**: Administrators can set `"telemetry": false` in [managed policy](./managed-policy.md#other-capabilities) for servers and desktop apps.
-- **Mobile app**: Toggle **Send crash reports** and **Send connection traces** separately in **Settings → About T3 Code → Diagnostics**.
-
-## Relay connection diagnostics
-
-T3 Connect sends connection timings, request paths, environment/thread IDs, and error types (no addresses, logs, or stack frames) to Axiom. Disabled by the server telemetry opt-outs above or by `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED`.
+- **Mobile app**: Toggle **Send crash reports** in **Settings → About T3 Code → Diagnostics**.
 
 ## Agent feedback
 
@@ -32,9 +28,3 @@ Approval cards show exact payloads (expected/actual/workaround, turn outline wit
 ## Agent activity for mobile notifications
 
 **Settings → Sharing & access → Publish agent activity** sends project/thread titles, model names, and turn status to the T3 Connect relay for [mobile notifications and live activities](./mobile-notifications.md). This is independent of telemetry—turn it off directly on the host if you don't want it.
-
-## Export diagnostics to your own OpenTelemetry receiver
-
-Open **Settings → Maintenance → Diagnostics** (per environment) and enter OTLP HTTP endpoints (e.g. `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to verify connectivity.
-
-`T3CODE_OTLP_*_URL` and standard `OTEL_EXPORTER_OTLP_*` env vars override saved settings (use `T3CODE_OTLP_HEADERS` / `T3CODE_OTLP_PROTOCOL=http/protobuf` or the standard `OTEL_EXPORTER_OTLP_*` equivalents for auth and protobuf).
