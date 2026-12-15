@@ -2,6 +2,11 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import type { ManagedUpdatesPolicy } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  FOREDECK_RUNTIME_DOWNLOAD_REFUSAL,
+  FOREDECK_UPDATES_MESSAGE,
+} from "@t3tools/shared/fd/updates";
+import * as NetService from "@t3tools/shared/Net";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -11,6 +16,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
+import { Command } from "effect/cli";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -33,6 +39,7 @@ import {
   resolveMirrorVersion,
   resolveNewestVersion,
   runUpdate,
+  updateCommand,
 } from "./update.ts";
 
 // lsof listing one process, so prune sees a process list in which no runtime is running.
@@ -51,6 +58,29 @@ const unrelatedLsof = ProcessRunner.ProcessRunner.of({
 });
 
 afterEach(() => vi.restoreAllMocks());
+
+it.effect.each([
+  { name: "t3 update", args: [] },
+  { name: "t3 update --channel nightly", args: ["--channel", "nightly"] },
+  { name: "t3 update 99.0.0", args: ["99.0.0"] },
+])("$name makes no request and says Foredeck updates by reinstalling", ({ args }) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-foredeck-" });
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("t3 update must not make a request"));
+    const exit = yield* Command.runWith(updateCommand, { version: packageJson.version })([
+      ...args,
+      "--base-dir",
+      baseDir,
+      "--yes",
+    ]).pipe(Effect.exit);
+    assert.equal(fetch.mock.calls.length, 0);
+    assert.isTrue(Exit.isFailure(exit));
+    assert.include(String(Exit.isFailure(exit) ? exit.cause : ""), FOREDECK_UPDATES_MESSAGE);
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NetService.layer))),
+);
 
 it.effect("authenticates each release page until the requested channel is found", () =>
   Effect.gen(function* () {
@@ -917,11 +947,12 @@ it.layer(NodeServices.layer)("t3 update checks the database before switching", (
     ),
   );
 
-  it.effect("suggests rerunning with --github-token when an unauthenticated release 404s", () =>
+  it.effect("downloads no release a requested version needs, so no 404 can arise", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-404-" });
+      const requests: string[] = [];
       const service = Layer.mock(BootService.BootService, {
         status: Effect.succeed<BootService.BootServiceStatus>({
           supported: true,
@@ -950,21 +981,20 @@ it.layer(NodeServices.layer)("t3 update checks the database before switching", (
             ManagedPolicy.layerTest(),
             Layer.succeed(
               HttpClient.HttpClient,
-              HttpClient.make((request) =>
-                Effect.succeed(
+              HttpClient.make((request) => {
+                requests.push(request.url);
+                return Effect.succeed(
                   HttpClientResponse.fromWeb(request, new Response("Not Found", { status: 404 })),
-                ),
-              ),
+                );
+              }),
             ),
             Layer.fresh(TestConsole.layer),
           ),
         ),
       );
 
-      assert.equal(
-        error.message,
-        "No release archive was found for t3@99.0.0. If it's behind auth, run `t3 update 99.0.0 --yes --github-token $(gh auth token)`.",
-      );
+      assert.include(error.message, FOREDECK_RUNTIME_DOWNLOAD_REFUSAL);
+      assert.deepEqual(requests, []);
     }).pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(HostProcess.Architecture, "x64"),

@@ -38,7 +38,7 @@ import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
-import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
+import { SidebarUpdateArchitectureWarning } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -268,13 +268,12 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </>
       )}
       <SidebarThreadUndoNotice />
-      <SidebarUpdatePill />
       {isOnUtilityPage && !isOnWorkOrFactory ? null : (
         <SidebarUtilityItem
           icon={<SettingsIcon />}
           label={gt`Settings`}
           onClick={handleSettingsClick}
-          // Pushes right on its own; once the update pill holds the auto margin it sits beside it.
+          // Pushes right on its own; after an item that holds the auto margin it sits beside it.
           className="ml-auto [.ml-auto~&]:ml-0"
         />
       )}

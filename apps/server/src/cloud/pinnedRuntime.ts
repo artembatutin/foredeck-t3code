@@ -25,6 +25,7 @@ import {
 } from "@t3tools/shared/cliRelease";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { FOREDECK_RUNTIME_DOWNLOAD_REFUSAL } from "@t3tools/shared/fd/updates";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
@@ -632,8 +633,34 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
   );
 });
 
+/**
+ * Foredeck downloads no t3 release and asks no release source whether one is listed: only a
+ * runtime already on disk is used, so nothing can install upstream's build over Foredeck.
+ */
+const refuseReleaseDownload = Effect.fn("cloud.pinned_runtime.refuse_release_download")(function* (
+  input: PinnedRuntimeInstallInput,
+) {
+  const paths = pinnedRuntimePaths(input.path, input.baseDir, input.version, input.platform);
+  const [entryExists, sentinel] = yield* Effect.all([
+    input.fs.exists(paths.entryPath),
+    input.fs.readFileString(paths.sentinelPath).pipe(Effect.option),
+  ]).pipe(
+    Effect.mapError(
+      (cause) => new PinnedRuntimeInstallError({ step: "checking the pinned runtime", cause }),
+    ),
+  );
+  const onDisk = entryExists && Option.isSome(sentinel) && sentinel.value.trim() === input.version;
+  if (!onDisk || input.requirePublishedRelease === true) {
+    return yield* new PinnedRuntimeInstallError({
+      step: `getting t3 ${input.version}: ${FOREDECK_RUNTIME_DOWNLOAD_REFUSAL}`,
+    });
+  }
+});
+
 export const ensurePinnedRuntimeInstalled = (input: PinnedRuntimeInstallInput) =>
-  pinnedRuntimeInstallLock.withPermit(installPinnedRuntime(input));
+  pinnedRuntimeInstallLock.withPermit(
+    refuseReleaseDownload(input).pipe(Effect.andThen(installPinnedRuntime(input))),
+  );
 
 const PINNED_RUNTIME_STAGING_PREFIX = ".staging-";
 const PINNED_RUNTIME_PRUNED_PREFIX = ".pruned-";
