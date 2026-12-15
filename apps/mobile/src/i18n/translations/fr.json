@@ -6495,7 +6495,6 @@
   "e80ac53c256085a3": "Fichiers",
   "bbf9a49fb1803539": "Exécution",
   "4caaafb5bd6e5556": "Mentions légales",
-  "7ab6ee084822c3f4": ["Configurer ", ["product"]],
   "3859db6da9308af9": "Factory",
   "9e7efc7aa9e65225": "Assistant",
   "29b30bc91fe8ae36": "Idée",
@@ -7225,7 +7224,6 @@
   ],
   "25ea9413fd563724": "Échec de l’appairage avec l’environnement.",
   "795f6b613f378165": "Supprimer",
-  "c90db88f9421b5ae": ["Ouvrir ", ["account"]],
   "744985ab3a0d1e4e": "Annuler",
   "819a868b666b7c22": "Retirer de cet appareil ?",
   "76f6f402837b10f8": ["Oublier ", ["name"], " et ses fils en cache sur cet appareil."],
@@ -7304,58 +7302,6 @@
   "04c97ae61f290b83": "Les discussions annexes sont disponibles après le premier message.",
   "48b6684ebd5e0190": "Disponible une fois le worktree du fil configuré.",
   "dda9fdfd76d93cca": ["En cours depuis ", ["elapsed"], " s"],
-  "222febaf80bd2401": "Obsolète",
-  "8f29268b15b0a3c9": "En échec",
-  "23690dc2752c51ab": "Terminé",
-  "4489e5aa60e36321": "Échec du travail de l’agent",
-  "1e214b4c22f50149": "Travail de l’agent terminé",
-  "6b2f7deb47aa1b0f": "Statut de l’agent obsolète",
-  "12e4510bcfeef6b2": "Approbation",
-  "7d9704d50fa99df2": "Réponse",
-  "9a26c77caf8469e4": "Aucun agent actif",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent actif"],
-        "other": [["count"], " agents actifs"]
-      }
-    ]
-  ],
-  "7ab883f5e0a44930": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " actif"],
-        "other": [["count"], " actifs"]
-      }
-    ]
-  ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " demande votre attention"],
-        "other": [["count"], " demandent votre attention"]
-      }
-    ]
-  ],
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " a besoin de vous"],
-        "other": [["count"], " ont besoin de vous"]
-      }
-    ]
-  ],
-  "f5d52ecc6e4e824d": ["Connectez-vous à ", ["product"], " pour voir les agents"],
-  "48e19f09d546191b": ["Impossible de joindre ", ["product"]],
-  "46031a631d8ffd36": "Chargement des agents…",
   "715f10c75e69c6df": "Compte",
   "018f9e5edf0f7b0a": ["Ouvrez ", ["app"], " pour actualiser"],
   "b41df0905d0e909e": "Aucune limite de session signalée",
@@ -8444,11 +8390,6 @@
   "b305fcdc873e6c9c": ["Open ", ["key"], " in Work"],
   "1fe14190112874fd": "Add parent or blocker",
   "1d96d3ae7365d101": "Bloquant",
-  "25d449961765212f": "Impossible de lire les autorisations de notification.",
-  "e2609c7786505d7f": "Impossible de demander les autorisations de notification.",
-  "6a23e2b2e563f467": "Alertes des agents",
-  "69da2e5010a95425": "Travail des agents en cours",
-  "9d9c18268cdf1faf": "Connexion",
   "3ef2f40a87c9dfca": "Fils archivés",
   "a1cf50ddc345b7f3": "Rechercher dans les fils archivés",
   "8483b7ab8af1d10a": "Options des fils archivés",
@@ -8596,55 +8537,6 @@
     }
   },
   "d3525873a1d4f72a": "Nouvel onglet",
-  "a7ddc2e3231f2462": "Actualiser les environnements",
-  "b7a9f45c51f95881": ["Connectez-vous à votre compte T3 pour configurer ", ["product"], "."],
-  "ec88a8212d95fe67": "Ne plus afficher",
-  "e6c774f715d65012": "Date d’association indisponible",
-  "94faa9bf76c95da8": ["Associé le ", ["date"]],
-  "d72c13c30407b66f": "Tunnel géré",
-  "e05efae41456075d": "Publication de l’activité uniquement",
-  "9c8411f7f834de25": "Désinscrire le serveur ?",
-  "b6156f7ff674672f": [
-    "« ",
-    ["environment"],
-    " » sera retiré de ce compte. L’accès ",
-    ["product"],
-    " sera révoqué, tout tunnel géré sera supprimé et un emplacement d’hôte sera libéré. Les connexions locales sur vos appareils ne sont pas modifiées."
-  ],
-  "69ab232e17f6e4b2": "Désinscrire",
-  "899d14ca4313cbfc": "Impossible de désinscrire le serveur.",
-  "c99e8d1021a90ea8": "Impossible de désinscrire le serveur",
-  "6f56ff5d7cff7b06": [["message"], "\n\nID de trace : ", ["traceId"]],
-  "2ca15ba9ec14d00b": "Copier l’ID de trace",
-  "ccea560ea29dcb76": "Serveurs inscrits",
-  "db714e2e3e4ef7a4": ["Impossible de charger les environnements ", ["product"]],
-  "303f9e0e53a6ce33": ["Actions pour ", ["environment"]],
-  "4c233923f48b1abf": "Aucun serveur inscrit",
-  "a82f6e5f21e1a8d8": [
-    "Associez un serveur depuis ses Paramètres locaux pour le joindre via ",
-    ["product"],
-    "."
-  ],
-  "380ac33a4ff9f22e": "Chargement des environnements",
-  "5db99c0d6e154509": "Les connexions de cet appareil sont gérées dans les Paramètres.",
-  "b5875c7ea9458719": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Impossible de conserver les brouillons locaux de ",
-          ["count"],
-          " environnement cloud avant la déconnexion."
-        ],
-        "other": [
-          "Impossible de conserver les brouillons locaux de ",
-          ["count"],
-          " environnements cloud avant la déconnexion."
-        ]
-      }
-    ]
-  ],
   "cecfa113874fcc15": "Disponible · Relais en ligne",
   "f2435b5aff67d882": "Le relais est hors ligne.",
   "8c90379238e33099": "Disponible · Vérification du statut du relais...",
@@ -8659,40 +8551,15 @@
   "17b09eb2eeb5b554": "Impossible de stocker la clé de preuve DPoP.",
   "a707480bc6b4d1ff": "Impossible d’importer la clé privée DPoP.",
   "3f9563182b529c14": "Impossible de signer la preuve DPoP.",
-  "8d24ceefd60e376d": [["url"], " a échoué : ", ["detail"]],
-  "8644905e6409f91f": ["Échec de ", ["url"]],
-  "df5bf028621064e9": "L’URL du relais n’est pas configurée.",
-  "702ff6b513e4f343": "Le relais a renvoyé des identifiants pour un autre environnement.",
-  "5cf4c79bd08492bb": "Le relais a renvoyé des identifiants pour un autre fournisseur de point de terminaison.",
-  "8312a274eac915b3": ["L’environnement a renvoyé HTTP ", ["status"], "."],
-  "fa96493137f6517a": "Impossible de mettre à jour la préférence d’activités en direct de l’environnement.",
-  "1f20368626cd44e0": [
-    "Impossible de mettre à jour la préférence d’activités en direct de l’environnement : ",
-    ["detail"]
-  ],
-  "9136892ded43caed": "Impossible d’activer la publication de l’activité de l’agent.",
-  "8ff401289f9af99e": [
-    "Impossible d’activer la publication de l’activité de l’agent : ",
-    ["detail"]
-  ],
-  "73aa965230811f18": "Impossible de charger l’ID de l’appareil mobile.",
-  "aecb67f22b3e24ad": ["Impossible de charger l’ID de l’appareil mobile : ", ["detail"]],
-  "f8df23da823ee450": "Impossible d’obtenir la preuve d’association de l’environnement.",
-  "0bb9f236205a2fd7": [
-    "Impossible d’obtenir la preuve d’association de l’environnement : ",
-    ["detail"]
-  ],
-  "e2899c8054fbb173": "Impossible de configurer l’accès relais de l’environnement.",
-  "c378c8beacc25fb8": [
-    "Impossible de configurer l’accès au relais de l’environnement : ",
-    ["detail"]
-  ],
+  "db714e2e3e4ef7a4": ["Impossible de charger les environnements ", ["product"]],
+  "eb0ff0d7d146fd7b": "Needs pairing again",
   "0252bf89fc49c890": "Éteint",
   "1ae1c265cf9f96a7": "ID de trace :",
   "4bd35765a78a3771": ["Gérer ", ["environment"]],
   "35d3aee0a3844ea9": ["Retirer ", ["environment"], " de cet appareil"],
   "6e83fbbb615c4c51": "Appuyez longuement pour retirer de cet appareil",
   "607d719bf7cd6933": ["Activer ", ["environment"]],
+  "2ca15ba9ec14d00b": "Copier l’ID de trace",
   "a35685d9ad9de747": "Chargement des environnements cloud associés.",
   "91ca3ba7b2f9d6b6": "Aucun autre environnement cloud associé.",
   "25ac3bfd75b701a9": ["Nouvel appareil connecté à ", ["environment"]],
@@ -8732,10 +8599,10 @@
   "561f8e3097bf9636": ["Réduire les détails de ", ["environment"]],
   "e3bd74271920fc48": ["Développer les détails de ", ["environment"]],
   "4d740e0fd35a516f": ["Nouvelle tentative · essai ", ["attempt"]],
-  "67e439ff3d0be9b6": [
-    "Géré par ",
+  "7d12ca4824b86d29": [
+    "This connection went through a ",
     ["product"],
-    ". Les détails du tunnel se mettent à jour automatiquement."
+    " account, which this app no longer uses. Pair this environment again with Add route."
   ],
   "4511b9ef8154582f": "Libellé",
   "85ef3a0deeaf2ece": "Mon MacBook",
@@ -8768,11 +8635,8 @@
     ["command"],
     " ou des paramètres Connexions du bureau"
   ],
-  "52e33943213027a8": ["Se connecter à ", ["product"]],
-  "215302adde97fdc9": "Accédez à vos machines de partout, sans configuration réseau.",
   "b39cfcc77695cca9": "Ou saisissez-le",
   "5aecefdf7630f733": "Touchez pour scanner",
-  "230a7de3117292db": "Ou utilisez le relais géré",
   "5883004554464d02": "Fermer les environnements",
   "8d43a9845a4ebde2": ["En attente de l’approbation de cet appareil par ", ["environment"]],
   "710b4429b8e77959": "Vous êtes hors ligne",
@@ -10597,6 +10461,16 @@
       }
     ]
   ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " demande votre attention"],
+        "other": [["count"], " demandent votre attention"]
+      }
+    ]
+  ],
   "574f50e3062ab501": "Les vérifications requièrent votre attention",
   "46c60b6d49263467": [
     [
@@ -11139,68 +11013,8 @@
   "93e4cb5e21ff0d3c": ["Monter ", ["tab"]],
   "4f64e3b547e31a00": ["Descendre ", ["tab"]],
   "efc1c9bd6297535c": "Réinitialiser les onglets",
-  "2e6a07a7d9171845": ["Les notifications nécessitent ", ["product"], " dans ce build de l’app."],
-  "ef321515d35aa916": "Installez un build plus récent de l’app pour activer les notifications",
-  "b06180a9433ec7bc": "Notifications indisponibles",
-  "a38154647e6810ab": "Impossible de demander l’autorisation de notification.",
-  "20c5f881388e0d08": "Impossible de terminer l’activation des notifications",
-  "ba8ca8505f83237b": [
-    "L’accès aux notifications a été accordé, mais cet appareil n’a pas pu être inscrit auprès de ",
-    ["product"],
-    ". Les notifications commenceront dès que l’inscription aura réussi."
-  ],
-  "a4003c18149ab034": "Les notifications des agents ne sont pas disponibles sur cette plateforme.",
-  "3b3b00b87a721ef5": "Notifications désactivées",
-  "c32e8b907cbdc263": "Les notifications n’ont pas été activées.",
-  "dfe4a75c3fdd310a": "Les notifications ont été refusées pour cette app. Ouvrez les Réglages pour les activer.",
-  "5489739014bd2a51": [
-    "Les mises à jour des Live Activities nécessitent ",
-    ["product"],
-    " pour que le relais puisse les envoyer sur cet appareil."
-  ],
-  "c37bed0bc91263e4": "Activité en cours indisponible",
-  "6262bd719c6b7cbc": "Impossible d’activer les notifications des agents.",
-  "454f7656edd90f01": "Autorisation de notification requise",
-  "83ed1551f2c3d1be": "Activez les notifications dans les Réglages du système pour afficher l’activité en cours des agents.",
-  "63b1d0d5fac389c6": "Live Activities indisponibles",
-  "afe11ecd36dac56f": "Impossible d’activer les mises à jour de l’activité des agents.",
-  "015efd07ad28c06c": "Certains environnements doivent être mis à jour",
-  "fffee9da1a1944db": "La préférence de l’appareil a été enregistrée. Mettez à jour les anciens serveurs d’environnement pour l’y appliquer.",
-  "f37342ee0afd686a": "Activité en cours activée",
-  "efdbea5c2d108c35": "Live Activities activées",
-  "505fb5b0a5ca1385": "Les mises à jour d’activité des agents sont activées pour les environnements compatibles.",
-  "55b84e11252e3862": "Les mises à jour de l’activité des agents sont activées. Ajoutez un environnement pour commencer à les recevoir.",
-  "11efbf5181ffa65f": "Impossible de terminer l’activation des mises à jour d’activité",
-  "91e6b455c731e2d0": [
-    "Cet appareil n’a pas pu être inscrit auprès de ",
-    ["product"],
-    ", les mises à jour d’activité n’apparaîtront donc pas encore. Elles commenceront dès que l’inscription aura réussi."
-  ],
-  "af303641e397a79c": "Désactiver les notifications",
-  "e51066bbde412e6d": [
-    "Ouvrez les Réglages du système pour désactiver les notifications de ",
-    ["product"],
-    "."
-  ],
-  "dfcfe85561376db5": "Certains environnements ont été mis à jour",
-  "7b645ac406ceafe3": [
-    "Le réglage de l’appareil n’a pas été enregistré. Le nouveau réglage a été appliqué à : ",
-    ["environments"],
-    "."
-  ],
-  "1d8d992f311ad550": "Activité des agents",
-  "4bc673fc6e560b1e": "Notifications de l’appareil",
-  "8550992440d452e9": "Live Updates des agents",
-  "6d63f6013a39f986": "Activité en cours des agents",
-  "776b65760a83bf16": "Mises à jour des Live Activities",
-  "e23d70029f516309": "Désactiver la préférence Live Activity",
-  "3282ec1a1be28f04": "Paramètres des Live Updates",
-  "e9d767f444ae7a87": "Impossible d’ouvrir les Réglages",
-  "abaa2b6c8a1e93c9": [
-    "Ouvrez les paramètres Android, sélectionnez ",
-    ["product"],
-    ", puis activez les Live Updates dans Notifications."
-  ],
+  "3e46ab8adff7a5d9": "While the app is open and connected, threads waiting for your approval or input show in the thread list.",
+  "fe38aba9a3d11e2c": "The app sends no alerts while it is closed: this device registers with no push service.",
   "e6a12b29a5c2e085": "Rechercher des paquets",
   "5446e5374cd0f737": "Rechercher dans les licences open source",
   "4a80e125de9c47ab": "Effacer la recherche de paquets",
@@ -11317,10 +11131,7 @@
     },
     " sur la page de connexion."
   ],
-  "b10ae6065e6c2f3f": "Indisponible sur cette plateforme",
   "776b57ff6b80a04d": "Rechercher dans les paramètres",
-  "851798a4c85015c2": "Vérification",
-  "e629567149ce1724": "Compte T3",
   "b35682794f0edef1": "Connexions",
   "a2e7c3bdcb180f43": ["Aucun paramètre ne correspond à « ", ["query"], " »."],
   "3a062e698b951ddc": "Projet indisponible",
@@ -12008,6 +11819,7 @@
   "bcf3678c7b69f65d": "Un élément partagé n’était pas une image prise en charge.",
   "605b0c558dad1c54": ["« ", ["name"], " » n’est pas un type d’image pris en charge."],
   "fb9cfa823dc71795": "Fil",
+  "69da2e5010a95425": "Travail des agents en cours",
   "06714781700eb884": "Affichage de la sortie du terminal.",
   "a2921f05005996dc": "Terminal natif indisponible. Utilisation de la version texte.",
   "44cf6b259a833938": "Ouvrez le terminal pour démarrer un shell.",

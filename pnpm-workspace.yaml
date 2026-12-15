@@ -42,7 +42,6 @@ catalog:
   "@clerk/clerk-js": 6.47.0
   "@clerk/electron": 0.1.20
   "@clerk/electron-passkeys": 0.0.3
-  "@clerk/expo": 4.17.6
   "@clerk/react": 6.19.6
   "@clerk/shared": 4.49.0
   # Must match the version alchemy depends on: the relay overrides its
@@ -119,7 +118,6 @@ overrides:
   alchemy: "catalog:"
   expo-audio: 58.0.12
   expo-network: 58.0.5
-  "@clerk/expo-native-components": 0.4.8
   "@cursor/sdk": 1.5.3
   expo-sharing: 58.0.23
   expo-widgets: 58.0.29
@@ -171,7 +169,6 @@ overrides:
   "@clerk/clerk-js>@wallet-standard/core": "-"
   "@clerk/electron": "catalog:"
   "@clerk/electron-passkeys": "catalog:"
-  "@clerk/expo": "catalog:"
   "@clerk/react": "catalog:"
   "@clerk/shared": "catalog:"
   "@effect/atom-react": "catalog:"
@@ -229,12 +226,6 @@ overrides:
   "blume>@astrojs/mdx": 8.1.6
 
 packageExtensions:
-  "@clerk/expo@*":
-    dependencies:
-      "@expo/config-plugins": 58.0.13
-  "@clerk/expo-native-components@*":
-    dependencies:
-      "@expo/config-plugins": 58.0.13
   # Our patch makes @effect/vitest import vite-plus/test. A catalog: spec here
   # resolves through the vite-plus override above.
   "@effect/vitest@*":
@@ -259,7 +250,6 @@ patchedDependencies:
   expo-audio@58.0.12: patches/expo-audio@58.0.12.patch
   expo-video@58.0.14: patches/expo-video@58.0.14.patch
   expo-network@58.0.5: patches/expo-network@58.0.5.patch
-  "@clerk/expo-native-components@0.4.8": patches/@clerk__expo-native-components@0.4.8.patch
   "@alchemy.run/test@2.0.0-beta.85": patches/@alchemy.run__test@2.0.0-beta.85.patch
   "@effect/vitest@4.2.0": patches/@effect__vitest@4.2.0.patch
   expo-sharing@58.0.23: patches/expo-sharing@58.0.23.patch
@@ -402,8 +392,6 @@ minimumReleaseAgeExclude:
   - "@clerk/backend@3.33.0"
   - "@clerk/clerk-js@6.47.0"
   - "@clerk/electron@0.1.20"
-  - "@clerk/expo-native-components@0.4.8"
-  - "@clerk/expo@4.17.6"
   - "@clerk/react@6.19.6"
   - "@clerk/shared@4.49.0"
   - "@generaltranslation/api@0.7.0-samsara.4"
