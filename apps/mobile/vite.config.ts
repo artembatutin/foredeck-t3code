@@ -98,6 +98,7 @@ const reactTests = [
   "src/fd/pull-request-review/AgentReviewSheet.test.tsx",
   "src/fd/pull-request-review/ThreadReviewRow.test.tsx",
   "src/fd/pull-request-review/useReviewWithAgent.test.tsx",
+  "src/features/diagnostics/SettingsDiagnosticsRouteScreen.test.tsx",
 ];
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;
