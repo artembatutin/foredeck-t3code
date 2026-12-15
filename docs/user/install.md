@@ -28,7 +28,7 @@ Set `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin
 | Start server without browser  | `t3 serve`                                                              |
 | Set up remote access          | `t3 up` ([Remote access](./remote-access.md))                           |
 | Run in the background         | `t3 service install` ([Background service](./background-service.md))    |
-| Update                        | `t3 update`                                                             |
+| Update                        | Reinstall from Foredeck's repository ([Updating](./updating.md))        |
 | Reclaim database space        | `t3 doctor` ([Details](./background-service.md#reclaim-database-space)) |
 | Uninstall                     | `t3 uninstall`                                                          |
 
@@ -56,8 +56,12 @@ Download from [GitHub Releases](https://github.com/pingdotgg/t3code/releases) or
 | Arch Linux              | `yay -S t3code-bin` (or `yay -S t3code-nightly-bin`)             |
 | Nix (flakes, Nix 2.30+) | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`     |
 
-- **Linux AppImage**: `chmod +x ./T3-Code-*.AppImage && ./T3-Code-*.AppImage` (x86_64 and ARM64). `.deb` self-updates with a password prompt; update AUR packages via your AUR helper (`yay -Syu`).
-- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Update via Nix rather than the in-app updater.
+- **Linux AppImage**: `chmod +x ./T3-Code-*.AppImage && ./T3-Code-*.AppImage` (x86_64 and ARM64). Update AUR packages via your AUR helper (`yay -Syu`).
+- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Update via Nix.
+
+### Updates
+
+Foredeck asks neither the upstream release feeds nor npm about updates. The desktop app has no update check, prompt or update track, and `t3 update` downloads nothing. To update, reinstall Foredeck from its own repository.
 
 ### The `t3` command
 

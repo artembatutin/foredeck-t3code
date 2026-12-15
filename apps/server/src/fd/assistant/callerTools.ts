@@ -93,7 +93,6 @@ const ALLOWED: ReadonlySet<string> = new Set([
   "t3_environment_links",
   "t3_environment_preferences_update",
   "t3_environment_read",
-  "t3_feedback",
   "t3_mcp_server_update",
   "t3_mcp_servers_read",
   "t3_preview_close",

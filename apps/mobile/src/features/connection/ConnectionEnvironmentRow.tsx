@@ -223,7 +223,7 @@ export function ConnectionEnvironmentRow(props: {
           ) : null}
           {props.environment.isRelayManaged ? (
             <Text className="text-sm text-foreground-muted">
-              {gt`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`}
+              {gt`This connection went through a ${{ product: "T3 Connect" }} account, which this app no longer uses. Pair this environment again with Add route.`}
             </Text>
           ) : (
             <>

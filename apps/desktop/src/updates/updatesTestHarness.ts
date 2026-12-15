@@ -44,6 +44,10 @@ export interface UpdatesHarnessOptions {
   readonly savedChannel?: DesktopAppSettings.DesktopSettings["updateChannel"];
   /** Adds a WSL backend beside the primary, as on a Windows host with WSL enabled. */
   readonly wslBackend?: boolean;
+  /** The app-update.yml a build baked into the app's resources. */
+  readonly appUpdateYml?: string;
+  /** The DesktopUpdates layer under test, in place of upstream's. */
+  readonly updatesLayer?: typeof DesktopUpdates.layer;
 }
 
 export function makeHarness(options: UpdatesHarnessOptions = {}) {
@@ -256,6 +260,9 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
         ? (installRecords.get(path) ?? previousInstallRecord)
         : undefined;
       if (installRecord !== undefined) return Effect.succeed(installRecord);
+      if (path.endsWith("app-update.yml") && options.appUpdateYml !== undefined) {
+        return Effect.succeed(options.appUpdateYml);
+      }
       return path === "/missing/resources/package-type" && options.packageType !== undefined
         ? Effect.succeed(options.packageType)
         : Effect.fail(
@@ -292,7 +299,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       }),
   });
 
-  const layer = DesktopUpdates.layer.pipe(
+  const layer = (options.updatesLayer ?? DesktopUpdates.layer).pipe(
     Layer.provide(layerFileSystem),
     Layer.provide(DesktopUpdatePolicy.layerTest(options.policy)),
     Layer.provideMerge(layerUpdater),

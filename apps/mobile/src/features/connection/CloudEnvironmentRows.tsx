@@ -2,7 +2,6 @@ import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ConnectionTraceId } from "./ConnectionTraceId";
-import { useAuth } from "@clerk/expo";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   hasSavedBearerRoute,
@@ -28,7 +27,6 @@ import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-typ
 import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
 import { availableCloudEnvironmentPresentation } from "../cloud/cloudEnvironmentPresentation";
-import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { ConnectionStatusDot } from "./ConnectionStatusDot";
 import { useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";
 import { environmentStatusText } from "./environmentStatusText";
@@ -45,21 +43,12 @@ interface CloudEnvironmentRowsProps {
 }
 
 export function CloudEnvironmentRows(props: CloudEnvironmentRowsProps) {
-  // Showcase lacks ClerkProvider; use fixture auth state to avoid a throwing useAuth call.
+  // Showcase has no saved relay environments; use fixture rows instead.
   if (props.showcaseSignedIn !== undefined) {
     return props.showcaseSignedIn ? <CloudEnvironmentRowsContent {...props} /> : null;
   }
-  // No cloud config means no `ClerkProvider` either, so `useAuth` would throw.
-  if (!hasCloudPublicConfig()) {
-    return <ConnectedOnlyCloudEnvironmentRows {...props} />;
-  }
-  return <SignedInCloudEnvironmentRows {...props} />;
-}
-
-function SignedInCloudEnvironmentRows(props: CloudEnvironmentRowsProps) {
-  const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
-  if (!isSignedIn) return <ConnectedOnlyCloudEnvironmentRows {...props} />;
-  return <CloudEnvironmentRowsContent {...props} />;
+  // Foredeck has no account sign-in, so only saved relay environments are listed, to pair again.
+  return <ConnectedOnlyCloudEnvironmentRows {...props} />;
 }
 
 function ConnectedOnlyCloudEnvironmentRows(props: CloudEnvironmentRowsProps) {
@@ -219,11 +208,13 @@ function ConnectedCloudEnvironmentRow(props: {
       onValueChange={props.onSetEnabled}
       onToggleError={props.onToggleError}
       disabled={unsupported && !canRetry}
-      {...(enabled || unsupported
-        ? diagnosis
-          ? { statusText: diagnosis.headline }
-          : {}
-        : { statusText: gt({ context: "environment is switched off" })`Off` })}
+      {...(enabled && props.environment.connectionState !== "connected"
+        ? { statusText: gt`Needs pairing again` }
+        : enabled || unsupported
+          ? diagnosis
+            ? { statusText: diagnosis.headline }
+            : {}
+          : { statusText: gt({ context: "environment is switched off" })`Off` })}
       value={enabled}
     />
   );

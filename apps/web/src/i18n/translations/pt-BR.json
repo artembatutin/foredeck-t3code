@@ -9592,10 +9592,6 @@
   "857a246a038cdef7": "O projeto não apareceu no app para desktop.",
   "8c938d7e3d55f453": "Foredeck sends no telemetry.",
   "004b2b37fbbf025e": ["Gerenciado por ", ["organization"], "."],
-  "32fc030f2962f0cf": "Conecte-se a este servidor para verificar as versões.",
-  "14cba9a2080ebbc9": "Este servidor não permite consultas ao registro. Atualize-o antes de trocar de canal.",
-  "5d381e48fec89417": "Não foi possível verificar o registro npm deste ambiente. Verifique a conexão e as configurações do registro.",
-  "86fc7cdafcf9b958": "Conecte-se a um servidor para verificar as versões.",
   "b7aedb07ed89a954": "Não foi possível saber se este ambiente roda neste computador.",
   "6f0b47519a5e3916": "O encaminhamento de portas precisa do app para desktop.",
   "e92a5ec017519378": [
@@ -19116,35 +19112,6 @@
   "f3941fb9826ff5bc": "Status e mensagens",
   "a6256e93c82bea1a": "Tudo",
   "44f0287ad13c4ac1": "Nunca",
-  "2fcaef7c15ea7ab2": "Não foi possível confirmar a atualização",
-  "a03f1edc7c67a30c": "A confirmação da atualização falhou.",
-  "d37284be709c98cf": "Não foi possível instalar a atualização",
-  "922783a6b2755f58": "A instalação falhou.",
-  "3ef224a6d1edb064": "Não foi possível verificar atualizações",
-  "3bd99f4244a51051": "A verificação de atualizações falhou.",
-  "a2574f8f3909bcee": "Baixar",
-  "4785cb44c3a35f8c": "Atualizado",
-  "93a0de7f3ff8287b": "Verificar atualizações",
-  "68898ceffcc969e0": "Atualização disponível.",
-  "074d225fd9ccdd66": "Versão atual do aplicativo.",
-  "57c78e9c8d07f649": [
-    ["policy"],
-    " As builds Nightly não estão disponíveis; mude para Estável para continuar recebendo atualizações."
-  ],
-  "ca076b96fd7c5815": [["policy"], " As builds Nightly não estão disponíveis."],
-  "26ce9e63ab01b36f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " máquina ainda roda ", ["track"], "."],
-        "other": [["count"], " máquinas ainda rodam ", ["track"], "."]
-      }
-    ]
-  ],
-  "f6e315143348a1ff": "Muda este app e todas as máquinas conectadas cujo banco de dados a versão de destino suporta.",
-  "22ebda96e6e5d30b": "Canal de atualização",
-  "8e331bd08e2e005e": "Muda o canal de versão do app hospedado.",
   "660d62a2c17be79f": "Tema",
   "0acdabe0cc54abe7": "Seguir o sistema",
   "a0e2f0f6d62630a3": "Mistura de temas",
@@ -19325,15 +19292,12 @@
     ["organization"],
     ". Algumas configurações e recursos seguem a política dela."
   ],
+  "074d225fd9ccdd66": "Versão atual do aplicativo.",
   "f21837892a7c1322": "Veja seus agentes, importe projetos e configure seu celular.",
   "4caaafb5bd6e5556": "Jurídico",
   "3f03f3e80b3c8c28": "Como tratamos seus dados, incluindo os dados de uso do produto pseudonimizados que o T3 Code coleta.",
   "839480a750be0623": ["Como tratamos seus dados. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Avisos de dependências, recursos e ferramentas opcionais usados pelo T3 Code.",
-  "e39a57514be028e9": "Revisar",
-  "7c0512387c3a42ea": "Estável",
-  "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Mais recente",
   "cbf6a6bbc17e75e1": "Mostra um aviso quando outra thread termina, falha ou precisa de uma resposta ou aprovação enquanto o app está em foco.",
   "83ca942c7163904f": "Combina repositórios correspondentes entre ambientes.",
   "609da998ca13521e": "Ordem dos projetos no seletor da barra lateral e na paleta de comandos.",
@@ -20296,58 +20260,6 @@
   "a899361f5deb3476": "Quaisquer arquivos locais",
   "8c92f29a2b29adb5": "Alterações sem commit",
   "deb572d6e83f3818": "Arquivos rastreados editados",
-  "d359c0e820b71a1f": "Endpoint de traces",
-  "e3c9ceb7fbf1f7e7": "Endpoint de métricas",
-  "92331a279d905231": "Endpoint de logs",
-  "a6fb4a7a5e002875": "Definido pelo ambiente",
-  "f0381bc9a7b934d9": "Definido pelo desktop",
-  "af08214326726066": "Desativado",
-  "c27287920a7628e6": ["Conectado · ", ["ms"], " ms"],
-  "a93110dedc086b1c": ["Rejeitado · HTTP ", ["status"]],
-  "1471c1a627424816": "Tempo esgotado",
-  "ae8232a856c7a755": "Exportação OpenTelemetry",
-  "56658a30ce5e5c0a": "Escolha um ambiente para configurar as exportações de telemetria dele.",
-  "94c6908fba9b107a": "Salvo. Reinicie o servidor para aplicar.",
-  "9025be40db4cc87f": [
-    "Esta conexão não tem permissão para alterar configurações em ",
-    ["environment"],
-    "."
-  ],
-  "cf24fc99165c6b36": "Informe um endpoint HTTP ou HTTPS ou deixe vazio para desativar a exportação.",
-  "87fb0a5eaba4f3c3": ["Em execução: ", ["url"]],
-  "e5de18ea241cee1e": "Em execução: desativado",
-  "6d0831556a517821": "Envia traces, métricas e logs a um receptor OTLP HTTP. Reinicie o servidor para aplicar. Variáveis de ambiente substituem estas configurações.",
-  "f7c3ae7a79ede728": "Testar",
-  "32714b603fb8d007": [
-    "Em execução: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " de",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    }
-  ],
-  "8fb3727695864f33": [
-    "Em execução: desativado por",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
-  "97585565390197f6": "Descartar",
   "9d751177d2dfe094": "Conectar",
   "1be0173cb31a7f78": "Usar",
   "55691ca2a2110600": "Títulos de threads e outros textos gerados",
@@ -20435,6 +20347,7 @@
     " respondeu. Funciona."
   ],
   "74718b8533319acb": "Segue o modelo de geração de texto",
+  "f7c3ae7a79ede728": "Testar",
   "b2ae5ae37b088f1b": "Nenhum modelo corresponde.",
   "726e44c1a56e4a44": "Fundo",
   "89d6e86f80c8fc6b": "Fundo da barra de ferramentas",
@@ -20752,32 +20665,6 @@
   "aa30e856573729b0": "Blocos de código, diffs, pré-visualizações de arquivos e o terminal.",
   "08b028810a47dcf4": "Tipografia",
   "a1fdf30827883729": ["Família de ", ["title"]],
-  "f185179de4cad4e1": [
-    "Não foi possível encontrar a versão mais recente de ",
-    ["label"],
-    " no registro npm deste ambiente."
-  ],
-  "6809d46f90948c8f": "Verificando versões…",
-  "9009d3dd5fa62bb6": ["Não foi possível mudar para ", ["label"]],
-  "c92ee2b4eb62994b": ["Este app não baixou nada, nem ", ["version"], " nem mais recente."],
-  "f33eefd0ed491c5f": [
-    "Este app baixou ",
-    ["downloaded"],
-    ", não ",
-    ["version"],
-    " ou mais recente."
-  ],
-  "203b0c7de6b8a59b": ["Mudar para ", ["label"], "?"],
-  "b12bea69716ccd10": "As atualizações deste app estão desativadas aqui, então reinstale-o você mesmo para mudar.",
-  "b5e89aa812a44aa8": "Se o T3 Code não abrir novamente depois de reiniciar, abra-o de novo.",
-  "af1ffbe630449b72": ["Mudar para ", ["label"]],
-  "3f2a49a89d19f97d": [
-    "Mudar para ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "72c93eccca3a0af2": "Nenhuma fonte de uso configurada.",
   "2a942f0bc16dcc63": "Fonte de cotas HTTP",
   "d0c48c036ea14b08": [["name"], " · Desativado"],
@@ -21234,8 +21121,7 @@
   "2446344cc0192553": "títulos gerados de threads controle de versão conteúdo provedor padrão",
   "dd4200e3fc4c7204": "nomes automáticos de threads renomear gerar novamente título privacidade provedor",
   "d503b7b5c884e329": "títulos gerados de threads prompt estilo personalizado nomenclatura renomear gerar novamente",
-  "4a586e2689f2d497": "sobre verificar atualizações baixar instalar atualizar versão",
-  "44d8a71d6a8af6ff": "canal de versões estável latest nightly pré-lançamento",
+  "a45d784779928ca4": "about release build",
   "57e546f4a6e5972e": "Comando t3",
   "53950e7deed2d40e": "cli terminal shell path instalar linha de comando",
   "91b2507cf21becbe": "App móvel",
@@ -21244,7 +21130,6 @@
   "52cc0414cbdbfbcf": "integração configuração primeira execução primeiros passos agentes importar projetos",
   "c3bdc69d53bbc007": "Política de privacidade",
   "0c46d104588a93ed": "telemetria analytics dados de uso rastreamento legal desativar",
-  "4a235d1b7925d25e": "OTel OTLP telemetria exportar endpoints logs traces métricas Grafana",
   "ed563ada609c0b4a": "logs traces processos histórico de recursos falhas spans cpu memória",
   "6d39b0ef101b8992": "relatório bug problema t3 equipe enviar feedback agentes ferramentas automático quando eu pedir",
   "5201b8c26ff58c79": "atalhos de teclado teclas de atalho comandos bindings json",
@@ -21352,27 +21237,6 @@
         ]
       }
     ]
-  ],
-  "9ca6dc8dd0127c29": "O canal de atualização não mudou.",
-  "62a91a077eb715c2": [
-    "Este app encontrou ",
-    ["found"],
-    ", que é mais antiga que ",
-    ["version"],
-    ". Tente novamente em alguns minutos."
-  ],
-  "0a00f9710fca6bfb": ["Este app não encontrou nenhuma build de ", ["version"], " para instalar."],
-  "041ee8b4635da2e2": ["Todas as máquinas conectadas já estão em ", ["label"], "."],
-  "e8008eac68e87309": ["Nenhuma máquina pode mudar para ", ["label"], " agora."],
-  "a771da0f0109a587": [
-    "Todas as máquinas conectadas já estão em ",
-    ["label"],
-    ". Isso só salva o canal."
-  ],
-  "8e37da8f57090188": [
-    "Nenhuma máquina pode mudar para ",
-    ["label"],
-    " agora. Isso só salva o canal."
   ],
   "1591611d81463719": "Esta conexão não pode testar hosts de dispositivos.",
   "abf442f5d96ccc55": "Falha ao salvar as ações do projeto",
@@ -21582,7 +21446,12 @@
   "013b586a2034d312": "Reiniciar para atualizar",
   "bf51e139bf7b5f36": "Não foi possível baixar a atualização",
   "f2b9f0ec0a0cdd88": "Não foi possível iniciar o download da atualização",
+  "d37284be709c98cf": "Não foi possível instalar a atualização",
   "090e7070ddac5217": "Verificando atualizações…",
+  "2fcaef7c15ea7ab2": "Não foi possível confirmar a atualização",
+  "a03f1edc7c67a30c": "A confirmação da atualização falhou.",
+  "3ef224a6d1edb064": "Não foi possível verificar atualizações",
+  "3bd99f4244a51051": "A verificação de atualizações falhou.",
   "8c7ca771b5379228": "Não foi possível atualizar tudo",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "27800417c1db21cd": "Notas da versão da atualização",
@@ -23154,6 +23023,7 @@
   "eb1255001a34d33b": "Apontamentos com estas severidades exigem correção mesmo quando o veredito da revisão é aprovado.",
   "6ea80a8668ba41d7": "Esforço de alto risco",
   "62bb357b3b2b9205": "Usado em tarefas de alto risco e em rodadas posteriores quando o modelo oferece; nunca reduz o esforço.",
+  "97585565390197f6": "Descartar",
   "8c15fa4aa39df586": "Novas entregas usam estas configurações. Uma entrega já em andamento mantém o pipeline e os limites de rodadas com que começou.",
   "c2948da13b7d083c": "As entregas usam estas configurações a partir da próxima etapa, incluindo as que estão em andamento.",
   "b94f623bd6f87373": "Entregas em andamento usam o restante a partir da próxima etapa e mantêm o pipeline e os limites de rodadas com que começaram.",

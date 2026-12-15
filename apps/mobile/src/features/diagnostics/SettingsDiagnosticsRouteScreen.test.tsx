@@ -25,10 +25,6 @@ vi.mock("../../state/preferences", () => ({
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: vi.fn() }));
-vi.mock("../observability/ConnectionTracesSwitch", () => ({
-  ConnectionTracesSwitch: () => null,
-  connectionTracesAvailable: false,
-}));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));

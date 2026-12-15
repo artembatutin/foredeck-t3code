@@ -59,7 +59,7 @@ cd foredeck-t3
 git remote add upstream https://github.com/pingdotgg/t3code.git
 git config remote.pushDefault origin
 vp i --frozen-lockfile
-T3CODE_TELEMETRY_ENABLED=false vp run dev --home-dir "$PWD/.t3" --host 127.0.0.1
+vp run dev --home-dir "$PWD/.t3" --host 127.0.0.1
 ```
 
 Do not substitute upstream installation commands (`npx t3`, install scripts,
@@ -72,7 +72,7 @@ foredeck_primary=$(git rev-parse --show-toplevel)
 git worktree add -b feature/my-change ../foredeck-my-change main
 cd ../foredeck-my-change
 T3CODE_PROJECT_ROOT="$foredeck_primary" node scripts/setup-worktree.ts
-T3CODE_TELEMETRY_ENABLED=false vp run dev --home-dir "$PWD/.t3" --host 127.0.0.1
+vp run dev --home-dir "$PWD/.t3" --host 127.0.0.1
 ```
 
 [t3.json](../../t3.json) runs the same setup action automatically when T3 creates
@@ -529,11 +529,11 @@ defined. Before installing or shipping a fork artifact, resolve these boundaries
 | Boundary               | Current behavior and required decision                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Desktop identity/state | Packaging uses Foredeck display names, but retains `com.t3tools.t3code`, `t3code`/`t3code-dev` schemes and upstream Linux identifiers. Normal state lives under `.t3`; a fork can collide with upstream. Choose coherent app, protocol, keychain, installer, and data identities. `--home-dir` isolates development, not an installed product.                                                                               |
-| Desktop updates        | Packaging uses `T3CODE_DESKTOP_UPDATE_REPOSITORY`, then `GITHUB_REPOSITORY`; without either there is no feed. Preview versions also omit feeds. Inspect `app-update.yml`; development disables updates. `--publish never` prevents an upload, not identity collisions or a configured updater.                                                                                                                               |
-| CLI/services/SSH       | `t3` and `@t3code/t3-*` are upstream package names. `packages/shared/src/cliRelease.ts` discovers upstream GitHub releases; `T3CODE_RELEASE_BASE_URL` overrides asset downloads but does not replace release discovery. Service and SSH provisioning/update paths need a coordinated fork release design.                                                                                                                    |
+| Desktop updates        | Packaging bakes in no update feed, whatever `T3CODE_DESKTOP_UPDATE_REPOSITORY` or `GITHUB_REPOSITORY` say, and the desktop uses the fd updates layer, which never checks, polls or downloads; the update menu items, sidebar banner, Settings update controls and update-track dialog are gone. Foredeck updates by reinstalling from its own repository.                                                                    |
+| CLI/services/SSH       | `t3` and `@t3code/t3-*` are upstream package names. `t3 update` downloads nothing, the server answers no npm release lookup, and pinned-runtime installs (service install, server self-update) use only a runtime already on disk. SSH provisioning still installs `t3` from upstream's GitHub releases (`packages/shared/src/cliRelease.ts`); a fork release design would replace it.                                       |
 | Mobile identity/OTA    | `app.config.ts` uses upstream bundle IDs, URL schemes and Clerk relying party; `eas.json` includes store submission IDs. Over-the-air updates are off in every build, with no owner or EAS project, so the app runs the bundle it was installed with, and mobile scripts set `EXPO_NO_TELEMETRY=1`. Do not distribute until app IDs, signing and push are ours. Personal Team overrides alone do not replace all identities. |
 | Cloud/hosted web       | Empty config disables Connect. `.env.example` opts into upstream Clerk and `relay.t3.codes`; hosted auth defaults to `app.t3.codes`. Decide whether cloud services are needed, then configure owned origins, OAuth/passkeys, relay/tunnel domains and infrastructure together. Direct pairing remains server-owned.                                                                                                          |
-| Analytics/diagnostics  | Server PostHog collection defaults on; use `T3CODE_TELEMETRY_ENABLED=false` for fork development. Mobile/relay tracing has separate public OTLP configuration. Decide consent and receivers before distribution; do not embed private service credentials.                                                                                                                                                                   |
+| Analytics/diagnostics  | The server has no product analytics or feedback reports to send. Relay, mobile and OTLP trace export are removed, so nothing configures a trace receiver. Decide consent and receivers before distribution; do not embed private service credentials.                                                                                                                                                                        |
 
 See [release operations](release.md) and [Connect setup](connect-setup.md) for mechanisms,
 not authorization to publish upstream identities. No production secrets, replacement
