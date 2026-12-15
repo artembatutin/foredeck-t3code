@@ -98,7 +98,13 @@ import {
 } from "./WorkMoveMenu";
 import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
 import { useWorkItemQuickEdit, type WorkQuickUpdate } from "./WorkQuickEdit";
-import { WorkRowMeta, type WorkRowMetaEdit } from "./WorkRowMeta";
+import {
+  WorkRowAssignee,
+  WorkRowDetails,
+  type WorkRowMetaEdit,
+  WorkRowPlace,
+  WorkRowPriority,
+} from "./WorkRowMeta";
 import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
 
 export interface WorkBoardEntry {
@@ -265,6 +271,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   canEdit = false,
   onEdit,
   suggestionsOf,
+  labelCountsOf,
   onNewItem,
 }: {
   environmentId: EnvironmentId;
@@ -322,6 +329,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   onEdit?: WorkQuickUpdate | undefined;
   /** People to offer as assignees, by source. */
   suggestionsOf?: ((sourceId: WorkSourceId) => ReadonlyArray<WorkPerson>) | undefined;
+  /** The labels a source's loaded items carry, which a card's label picker offers. */
+  labelCountsOf?: ((sourceId: WorkSourceId) => ReadonlyMap<string, number>) | undefined;
   /** Opens New item, offered beside Nothing open; absent where this connection cannot create. */
   onNewItem?: (() => void) | undefined;
 }) {
@@ -1086,6 +1095,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                           canEdit={canEdit}
                           onEdit={onEdit}
                           suggestionsOf={suggestionsOf}
+                          labelCountsOf={labelCountsOf}
                           // Opening an item compacts the columns, moving the card it was opened from.
                           holdOpen={() => !compact || openHidesBoard?.() === true}
                           dragging={dragging === keyOf(entry)}
@@ -1369,7 +1379,7 @@ function WorkBoardCardFace({
   return (
     <span
       className={cn(
-        "flex min-w-0 flex-col gap-1 rounded-md border bg-card px-3 py-2 text-left shadow-xs/5",
+        "flex min-w-0 flex-col gap-1 rounded-lg border bg-card px-3 py-2.5 text-left shadow-xs/5 transition-colors",
         opener !== undefined && "has-[[data-board-card]:focus-visible]:border-ring",
         opener !== undefined && (selected ? "bg-accent" : "group-hover/card:bg-accent/60"),
       )}
@@ -1404,7 +1414,7 @@ function WorkBoardCardFace({
       <span
         id={metaId}
         className={cn(
-          "flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground",
+          "flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5 text-2xs text-muted-foreground",
           opener !== undefined && "pointer-events-none relative z-10",
         )}
       >
@@ -1414,12 +1424,13 @@ function WorkBoardCardFace({
             <span className="truncate">{status.name}</span>
           </span>
         )}
-        <WorkRowMeta
-          parts={meta}
-          priorityScheme={priorityScheme}
-          className="flex-1"
-          edit={metaEdit}
-        />
+        <WorkRowPriority parts={meta} scheme={priorityScheme} edit={metaEdit} folded />
+        {/* The labels give way first; what follows them keeps the card's right edge. */}
+        <span className="flex min-w-8 flex-1 basis-0">
+          <WorkRowDetails parts={meta} labels={item.labels} edit={metaEdit} folded />
+        </span>
+        <WorkRowPlace parts={meta} />
+        <WorkRowAssignee parts={meta} edit={metaEdit} folded />
         <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
         {signal}
       </span>
@@ -1447,6 +1458,7 @@ function WorkBoardCard({
   canEdit,
   onEdit,
   suggestionsOf,
+  labelCountsOf,
   holdOpen,
 }: {
   environmentId: EnvironmentId;
@@ -1470,6 +1482,7 @@ function WorkBoardCard({
   canEdit: boolean;
   onEdit: WorkQuickUpdate | undefined;
   suggestionsOf: ((sourceId: WorkSourceId) => ReadonlyArray<WorkPerson>) | undefined;
+  labelCountsOf: ((sourceId: WorkSourceId) => ReadonlyMap<string, number>) | undefined;
   holdOpen: () => boolean;
 }) {
   const gt = useGT();
@@ -1494,6 +1507,7 @@ function WorkBoardCard({
     priorities: priorityScheme,
     suggestions: () => suggestionsOf?.(item.ref.sourceId) ?? [],
     update: onEdit ?? NO_EDIT,
+    labelCounts: labelCountsOf === undefined ? undefined : () => labelCountsOf(item.ref.sourceId),
     focusTarget: () => opener.current,
     status: movable ? () => ({ move, loading: waiting, onOpen: onMenuOpen, onMove }) : null,
     holdOpen,

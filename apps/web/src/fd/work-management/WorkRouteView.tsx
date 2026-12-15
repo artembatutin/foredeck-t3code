@@ -129,7 +129,14 @@ import { cn } from "../../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FD_TONE_MARK, FdListRowGrid, type FdTone, FdToneBadge } from "../list-rows";
+import {
+  FD_TONE_MARK,
+  FdListColumnsMenu,
+  FdListRowGrid,
+  FdListTable,
+  type FdTone,
+  FdToneBadge,
+} from "../list-rows";
 import { FdInlineError, FdListGhost } from "../states";
 import { MenuItem } from "../../components/ui/menu";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -1094,6 +1101,9 @@ function WorkProjectView({
   const suggestionsOf = useStableCallback((sourceId: WorkSourceId) =>
     workAssigneeSuggestions(loadedItems, sourceId),
   );
+  const labelCountsOf = useStableCallback((sourceId: WorkSourceId) =>
+    workLabelCounts(loadedItems, sourceId),
+  );
   const statusMenuOf = useStableCallback(
     (source: WorkSource, item: WorkItemSummary): WorkItemMenuStatus => {
       if (environmentId === null || !canSetStatus) return null;
@@ -1157,9 +1167,6 @@ function WorkProjectView({
     (workArea.current?.clientWidth ?? 0) <
     52 * parseFloat(getComputedStyle(document.documentElement).fontSize);
   const ownedLabels = rowSignal?.ownedLabels ?? NO_LABELS;
-  // One row's priority or assignee keeps that slot on every row, so labels start in place.
-  const prioritySlot = rowEntries.some(({ item }) => item.priority !== null);
-  const assigneeSlot = rowEntries.some(({ item }) => Boolean(item.assignee));
   const renderRow = (
     { source, item, signal, markDone }: (typeof rowEntries)[number],
     place?: WorkQueuePlace,
@@ -1179,8 +1186,6 @@ function WorkProjectView({
         ownedLabels={ownedLabels}
         place={rowPlace(item, place)}
         placeTitle={rowPlaceTitle(item, place)}
-        prioritySlot={prioritySlot}
-        assigneeSlot={assigneeSlot}
         markDone={markDone}
         mention={workSearchMention(item, term)}
         priorityScheme={prioritySchemeOf(item)}
@@ -1193,6 +1198,7 @@ function WorkProjectView({
         canMove={canSetStatus}
         onEdit={quickEdits.update}
         suggestionsOf={suggestionsOf}
+        labelCountsOf={labelCountsOf}
         statusMenuOf={statusMenuOf}
       />
     );
@@ -1307,85 +1313,87 @@ function WorkProjectView({
       aria-label={gt`Work items`}
       onKeyDown={onListKeyDown}
     >
-      {nothingOpen ? (
-        <div
-          className="flex min-h-7 items-center gap-2 px-3 text-muted-foreground text-sm"
-          data-work-nothing-open
-        >
-          <span>
-            {grouped
-              ? gt`Nothing open`
-              : empty.action === "clear-search"
-                ? gt`Nothing open matches this search`
-                : gt`Nothing open matches these filters`}
-          </span>
-          {grouped ? (
-            createSource === null ? null : (
-              <Button size="xs" variant="outline" onClick={() => setCreating(createSource)}>
-                <PlusIcon />
-                <T>New item</T>
+      <FdListTable>
+        {nothingOpen ? (
+          <div
+            className="flex min-h-7 items-center gap-2 px-3 text-muted-foreground text-sm"
+            data-work-nothing-open
+          >
+            <span>
+              {grouped
+                ? gt`Nothing open`
+                : empty.action === "clear-search"
+                  ? gt`Nothing open matches this search`
+                  : gt`Nothing open matches these filters`}
+            </span>
+            {grouped ? (
+              createSource === null ? null : (
+                <Button size="xs" variant="outline" onClick={() => setCreating(createSource)}>
+                  <PlusIcon />
+                  <T>New item</T>
+                </Button>
+              )
+            ) : (
+              <Button size="xs" variant="outline" onClick={clearFilters}>
+                <XIcon />
+                {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
               </Button>
-            )
-          ) : (
-            <Button size="xs" variant="outline" onClick={clearFilters}>
-              <XIcon />
-              {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
-            </Button>
-          )}
-        </div>
-      ) : null}
-      {/* With no open group to sit under, the open read's Load more leads the list. */}
-      {grouped && hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
-        ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
-        : null}
-      {grouped ? (
-        workListGroups(
-          rowEntries,
-          (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
-          doneUnread ? ["done"] : [],
-          (entry) => entry.item.blocked,
-        ).map(({ group, entries }, index, shown) => {
-          const open =
-            group === "done"
-              ? doneOpen ||
-                (groupOpen.done === undefined && entries.some(({ item }) => isSelected(item)))
-              : (groupOpen[group] ?? true);
-          const { count, more } = workListGroupCount(group, entries.length, {
-            openMore: hasMore,
-            closedRead: closedLoaded,
-            closedMore,
-          });
-          const lastOpenGroup =
-            group !== "done" &&
-            (shown[index + 1] === undefined || shown[index + 1]!.group === "done");
-          return (
-            <Fragment key={group}>
-              <WorkListGroupSection
-                group={group}
-                count={count}
-                more={more}
-                total={group === "done" ? closedTotal : null}
-                open={open}
-                onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
-                footer={
-                  group === "done" && closedMore
-                    ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
-                    : null
-                }
-              >
-                {renderGroupRows(group, entries)}
-              </WorkListGroupSection>
-              {lastOpenGroup && hasMore
-                ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
-                : null}
-            </Fragment>
-          );
-        })
-      ) : (
-        <FdListRowGrid role="presentation">
-          {rowEntries.map((entry) => renderRow(entry))}
-        </FdListRowGrid>
-      )}
+            )}
+          </div>
+        ) : null}
+        {/* With no open group to sit under, the open read's Load more leads the list. */}
+        {grouped && hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
+          ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
+          : null}
+        {grouped ? (
+          workListGroups(
+            rowEntries,
+            (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
+            doneUnread ? ["done"] : [],
+            (entry) => entry.item.blocked,
+          ).map(({ group, entries }, index, shown) => {
+            const open =
+              group === "done"
+                ? doneOpen ||
+                  (groupOpen.done === undefined && entries.some(({ item }) => isSelected(item)))
+                : (groupOpen[group] ?? true);
+            const { count, more } = workListGroupCount(group, entries.length, {
+              openMore: hasMore,
+              closedRead: closedLoaded,
+              closedMore,
+            });
+            const lastOpenGroup =
+              group !== "done" &&
+              (shown[index + 1] === undefined || shown[index + 1]!.group === "done");
+            return (
+              <Fragment key={group}>
+                <WorkListGroupSection
+                  group={group}
+                  count={count}
+                  more={more}
+                  total={group === "done" ? closedTotal : null}
+                  open={open}
+                  onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
+                  footer={
+                    group === "done" && closedMore
+                      ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
+                      : null
+                  }
+                >
+                  {renderGroupRows(group, entries)}
+                </WorkListGroupSection>
+                {lastOpenGroup && hasMore
+                  ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
+                  : null}
+              </Fragment>
+            );
+          })
+        ) : (
+          <FdListRowGrid role="presentation">
+            {rowEntries.map((entry) => renderRow(entry))}
+          </FdListRowGrid>
+        )}
+      </FdListTable>
     </div>
   );
   const GroupHints = grouped ? rowSignal?.GroupHints : undefined;
@@ -1436,6 +1444,7 @@ function WorkProjectView({
         canEdit={canWrite}
         onEdit={quickEdits.update}
         suggestionsOf={suggestionsOf}
+        labelCountsOf={labelCountsOf}
         onNewItem={createSource === null ? undefined : () => setCreating(createSource)}
       />
     );
@@ -1706,6 +1715,28 @@ function WorkProjectView({
                           onBlur={() => setSearchOpen(false)}
                         />
                       </InputGroup>
+                      {sources.length > 1 ? (
+                        <WorkSourceMenu
+                          sources={sources}
+                          source={search.source}
+                          onSource={(source) => setSearch({ source })}
+                        />
+                      ) : null}
+                      <WorkFilterMenu
+                        key={JSON.stringify([search.project, search.source])}
+                        filters={listFilters}
+                        offers={filterOffers}
+                        onChange={setListFilters}
+                        view={filterView}
+                        onViewChange={setFilterView}
+                      />
+                      <WorkSortMenu
+                        sort={sort}
+                        onSort={(next) =>
+                          setSearch({ sortBy: next === "updated" ? undefined : next })
+                        }
+                      />
+                      {layout === "list" ? <FdListColumnsMenu /> : null}
                       <ToggleGroup
                         aria-label={gt({ context: "how the work page lays items out" })`Layout`}
                         value={[layout]}
@@ -1721,51 +1752,24 @@ function WorkProjectView({
                           <KanbanIcon />
                         </Toggle>
                       </ToggleGroup>
-                      {sources.length > 1 ? (
-                        <WorkSourceMenu
-                          sources={sources}
-                          source={search.source}
-                          onSource={(source) => setSearch({ source })}
-                        />
-                      ) : null}
-                      <WorkSortMenu
-                        sort={sort}
-                        onSort={(next) =>
-                          setSearch({ sortBy: next === "updated" ? undefined : next })
-                        }
-                      />
-                      <WorkFilterMenu
-                        key={JSON.stringify([search.project, search.source])}
-                        filters={listFilters}
-                        offers={filterOffers}
-                        onChange={setListFilters}
-                        view={filterView}
-                        onViewChange={setFilterView}
-                      />
-                      {/* Always laid out, so applying or clearing a filter moves no control. */}
-                      <div
-                        className={cn(!toolbarClears && "invisible")}
-                        aria-hidden={toolbarClears ? undefined : true}
-                      >
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={!toolbarClears}
-                          onClick={clearFilters}
-                        >
-                          <T>Clear filters</T>
-                        </Button>
-                      </div>
                     </div>
                   </div>
                 ) : null}
                 {readable && selectedProject !== undefined ? (
-                  <WorkFilterChips
-                    filters={listFilters}
-                    statusMarks={statusMarks}
-                    onChange={setListFilters}
-                    onOpen={(field) => setFilterView({ field })}
-                  />
+                  <div className="flex flex-wrap items-center gap-1 empty:hidden" data-work-applied>
+                    <WorkFilterChips
+                      filters={listFilters}
+                      statusMarks={statusMarks}
+                      onChange={setListFilters}
+                      onOpen={(field) => setFilterView({ field })}
+                    />
+                    {toolbarClears ? (
+                      <Button size="xs" variant="ghost" onClick={clearFilters}>
+                        <XIcon aria-hidden />
+                        <T>Clear filters</T>
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : null}
               </>
             }
@@ -2010,8 +2014,6 @@ export const WorkItemRow = memo(function WorkItemRow({
   ownedLabels,
   place,
   placeTitle,
-  prioritySlot,
-  assigneeSlot,
   markDone,
   mention,
   priorityScheme,
@@ -2024,6 +2026,7 @@ export const WorkItemRow = memo(function WorkItemRow({
   canMove,
   onEdit,
   suggestionsOf,
+  labelCountsOf,
   statusMenuOf,
 }: {
   environmentId: EnvironmentId;
@@ -2041,10 +2044,6 @@ export const WorkItemRow = memo(function WorkItemRow({
   place: string | undefined;
   /** The place's whole meaning, such as every blocker it waits on. */
   placeTitle: string | undefined;
-  /** Whether the list's rows keep a priority slot where they have no priority. */
-  prioritySlot: boolean;
-  /** Whether the list's rows keep an assignee slot where they have no assignee. */
-  assigneeSlot: boolean;
   /** Whether the item's panel offers Mark done. */
   markDone: boolean;
   /** The key-shaped search the row was found by only through its body, shown for its labels. */
@@ -2064,6 +2063,8 @@ export const WorkItemRow = memo(function WorkItemRow({
   canMove: boolean;
   onEdit: WorkQuickUpdate;
   suggestionsOf: (sourceId: WorkSourceId) => ReadonlyArray<WorkPerson>;
+  /** The labels the source's loaded items carry, which the row's label picker offers. */
+  labelCountsOf: (sourceId: WorkSourceId) => ReadonlyMap<string, number>;
   /** The right-click menu's Status for the item; null where its status cannot be set here. */
   statusMenuOf: (source: WorkSource, item: WorkItemSummary) => WorkItemMenuStatus;
 }) {
@@ -2084,6 +2085,7 @@ export const WorkItemRow = memo(function WorkItemRow({
       priorities: priorityScheme,
       update: onEdit,
       suggestions: () => suggestionsOf(item.ref.sourceId),
+      labels: () => labelCountsOf(item.ref.sourceId),
       status: canMove ? () => statusMenuOf(source, item) : null,
     },
     holdOpen: openHidesList,
@@ -2177,8 +2179,6 @@ export const WorkItemRow = memo(function WorkItemRow({
         }
         statusWorkflow={statusWorkflow}
         priorityScheme={priorityScheme}
-        prioritySlot={prioritySlot}
-        assigneeSlot={assigneeSlot}
         metaParts={workRowMeta(
           {
             item,
