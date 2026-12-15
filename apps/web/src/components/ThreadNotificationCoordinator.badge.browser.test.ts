@@ -294,6 +294,47 @@ it("presents completion notifications and sound as soon as the shell completes",
   expect(state.sound).toHaveBeenCalledWith("completion", expect.any(Function));
 });
 
+it("raises no notification for a waiting guest message, which web and desktop cannot answer", async () => {
+  await using app = setup();
+  state.mode = "notifications-and-sound";
+  app.start();
+  state.shells.set("one", {
+    status: "live",
+    snapshot: Option.some({
+      threads: [{ ...toV2ThreadShell(thread), pendingGuestMessageCount: 1 }],
+    }),
+  });
+  expect(TestNotification.sent).toEqual([]);
+  expect(state.sound).not.toHaveBeenCalled();
+  expect(state.badge).not.toHaveBeenCalledWith(1);
+});
+
+it("keeps a snoozed thread quiet when it completes with a guest message waiting", async () => {
+  await using app = setup();
+  app.start();
+  state.shells.set("one", {
+    status: "live",
+    snapshot: Option.some({
+      threads: [
+        {
+          ...toV2ThreadShell({
+            ...thread,
+            latestTurn: {
+              turnId: "turn",
+              state: "completed",
+              completedAt: "2026-09-13T07:00:01.000Z",
+            },
+          }),
+          snoozedAt: SHELL_NOW,
+          snoozedUntil: DateTime.makeUnsafe("2099-01-01T00:00:00.000Z"),
+          pendingGuestMessageCount: 1,
+        },
+      ],
+    }),
+  });
+  expect(TestNotification.sent).toEqual([]);
+});
+
 it.each([
   { client: "desktop app", when: "at startup", bridge: {}, beforeGesture: 1 },
   { client: "browser", when: "on the first gesture", bridge: undefined, beforeGesture: 0 },

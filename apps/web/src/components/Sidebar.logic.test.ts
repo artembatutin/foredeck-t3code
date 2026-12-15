@@ -254,17 +254,14 @@ describe("resolveSidebarThreadStatus", () => {
     ).toBe("approval");
   });
 
-  it("shows a waiting guest message as a Request, below the agent's own requests", () => {
-    expect(resolveSidebarThreadStatus({ ...idle, pendingGuestMessageCount: 1, runtime })).toBe(
-      "request",
+  it("gives a waiting guest message no status, since web and desktop cannot answer one", () => {
+    const guestWaiting = { ...idle, runtime, pendingGuestMessageCount: 1 };
+    expect(resolveSidebarThreadStatus(guestWaiting)).toBe("working");
+    const thread = makeThreadFixture();
+    const threadWithGuest = { ...thread, pendingGuestMessageCount: 1 };
+    expect(resolveThreadStatusPill({ thread: threadWithGuest })).toEqual(
+      resolveThreadStatusPill({ thread }),
     );
-    expect(
-      resolveSidebarThreadStatus({
-        ...idle,
-        hasPendingUserInput: true,
-        pendingGuestMessageCount: 1,
-      }),
-    ).toBe("input");
   });
 
   it("keeps usage-limit stops Limited and visible until the thread recovers", () => {
