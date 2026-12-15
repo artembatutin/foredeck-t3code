@@ -22189,6 +22189,13 @@
     " のデリバリーをキャンセルしますか？"
   ],
   "3060426f9f2a2610": "デリバリーをキャンセル",
+  "552ae1b4b2538872": "Status",
+  "9ca409a0fc81ab38": "Priority",
+  "be7b96e8255dbe82": "Assignee",
+  "08913452bb275c1b": "ラベル",
+  "005e847276bb7f72": "Delivery",
+  "af992d403e6fbed1": "Updated",
+  "46ef16d72c0ec8c4": "Columns",
   "7c277a8e814ddfc6": "会話のスナップショット · 差分を表示するリポジトリを選択してください",
   "86f77ff50bf1662e": [
     "ターン ",
@@ -22404,7 +22411,6 @@
   "4a3f5271a75de59d": "1d 4h",
   "dc98bebe3be7e5f7": "修正バージョン",
   "fa6d441c0f93f084": ["修正バージョン ", ["version"], " を削除"],
-  "08913452bb275c1b": "ラベル",
   "84b9d13a2c2e73a6": [
     {
       "i": 1,
@@ -22841,6 +22847,7 @@
   "fb40693aea388a7f": [["status"], " is not in this item's workflow."],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "a49da190d84e03d9": ["Title of ", ["key"]],
+  "83295048fb9a7ed8": ["Status of ", ["key"]],
   "6738d52f5e7831f6": "Assignee",
   "cc3cd8e5d9a5be7c": "Find a person…",
   "ad11534ec878a1f3": "Status",
@@ -22887,6 +22894,7 @@
   "2253352adc39d2b0": "このプロジェクトの作業を管理する",
   "1d16f116211ddf94": "タスクはリポジトリ内のフォルダーにある Markdown ファイルです。Factory がそれらを納品します。",
   "844d0b58acce190d": "追加しています…",
+  "4a20d0fe0345ce3b": ["Labels of ", ["key"]],
   "a992ae5f423f73cb": "作業",
   "4af59d8ba9c897f2": "作業",
   "583524f59e05bf41": "Issue の検索",

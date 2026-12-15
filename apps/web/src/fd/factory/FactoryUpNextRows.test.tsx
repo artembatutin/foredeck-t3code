@@ -31,18 +31,14 @@ vi.mock("./FactoryItemRow", () => ({
     item,
     place,
     delivery,
-    prioritySlot,
-    assigneeSlot,
     renderMenuItems,
   }: {
     item: { key: string };
     place: number | null;
     delivery?: ReactNode;
-    prioritySlot?: boolean;
-    assigneeSlot?: boolean;
     renderMenuItems?: () => ReactNode;
   }) => (
-    <div data-row={item.key} data-place={place} data-slots={`${prioritySlot}/${assigneeSlot}`}>
+    <div data-row={item.key} data-place={place}>
       <span data-delivery>{delivery}</span>
       {renderMenuItems?.()}
     </div>
@@ -145,7 +141,7 @@ const folds = (root: ReactTestInstance) =>
   root.findAll((node) => node.type === "button" && node.props["aria-expanded"] !== undefined);
 
 describe("FactoryUpNextRows", () => {
-  it("numbers the rows that can start, says nothing more of a plain one, and keeps a slot any row fills", () => {
+  it("numbers the rows that can start and says nothing more of a plain one", () => {
     const { root } = render(false);
     const shownRows = rows(root);
     expect(shownRows.map((row) => [row.props["data-row"], placeOf(row)])).toEqual([
@@ -153,8 +149,6 @@ describe("FactoryUpNextRows", () => {
       ["fd-ready2", "2"],
     ]);
     for (const row of shownRows) expect(deliveryOf(row)).toBe("");
-    // One queued item has a priority and none an assignee.
-    expect(shownRows.map((row) => row.props["data-slots"])).toEqual(["true/false", "true/false"]);
   });
 
   it("shows the first five that can start and folds the rest under how many more", () => {

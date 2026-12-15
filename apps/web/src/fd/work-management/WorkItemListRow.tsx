@@ -9,20 +9,27 @@ import type {
   WorkPerson,
   WorkPriorityOption,
   WorkSource,
-  WorkSourceKind,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
 
 import { cn } from "../../lib/utils";
-import { FD_TONE_MARK, FdListRow, type FdTone } from "../list-rows";
-import { WorkSourceGlyph, WorkStatusBadge } from "./shared";
+import {
+  FD_LIST_COLUMNS,
+  FD_TONE_MARK,
+  type FdListColumn,
+  FdListRow,
+  FdRelativeTime,
+  type FdTone,
+  useFdListTable,
+} from "../list-rows";
+import { WorkStatusBadge, WorkStatusMark } from "./shared";
 import {
   useWorkItemQuickEdit,
   type WorkItemMenuStatus,
   type WorkQuickUpdate,
 } from "./WorkQuickEdit";
-import { WorkRowMeta } from "./WorkRowMeta";
+import { WorkRowAssignee, WorkRowDetails, WorkRowPlace, WorkRowPriority } from "./WorkRowMeta";
 
 /** What a screen lets an item's row change, read from the item's source and this connection. */
 export interface WorkItemRowEdit {
@@ -37,6 +44,8 @@ export interface WorkItemRowEdit {
   readonly suggestions: () => ReadonlyArray<WorkPerson>;
   /** The menu's Status, read only while it is open; null where the status cannot be set here. */
   readonly status: (() => WorkItemMenuStatus) | null;
+  /** The labels the label picker offers with their counts, read only while it is open. */
+  readonly labels?: (() => ReadonlyMap<string, number>) | undefined;
 }
 
 const rowButton = (listItem: Element | null) =>
@@ -73,6 +82,7 @@ export function useWorkItemListRow({
     update: edit.update,
     focusTarget: () => rowButton(listItem.current),
     status: edit.status,
+    labelCounts: edit.labels,
     holdOpen: () => holdOpen?.() === true,
     menuItems,
   });
@@ -88,19 +98,21 @@ export function useWorkItemListRow({
 }
 
 /**
- * The item's source glyph, with a delivery's state as a small dot in its tone at its corner; the
+ * The item's status as its mark, with a delivery's state as a small dot in its tone at its corner; the
  * state's word is in the row's meta, so the dot only marks it.
  */
 export function WorkItemGlyph({
-  kind,
+  status,
+  workflow,
   tone,
 }: {
-  kind: WorkSourceKind;
+  status: Parameters<typeof WorkStatusBadge>[0]["status"];
+  workflow?: ReadonlyArray<WorkWorkflowStatus> | null | undefined;
   tone?: FdTone | null | undefined;
 }) {
   return (
     <span className="relative flex">
-      <WorkSourceGlyph kind={kind} className="size-4" />
+      <WorkStatusMark status={status} workflow={workflow} className="size-4" />
       {tone == null ? null : (
         <span
           aria-hidden
@@ -116,10 +128,10 @@ export function WorkItemGlyph({
 }
 
 /**
- * The item row both lists draw: the source glyph; then the key (after a place, as Up next numbers
- * it), the title, signals and the item's own status at the right; then the item's priority, what
- * the screen says of its delivery and the rest of its meta, each starting in a column of the list,
- * and the updated time. Its one move and its "⋯" menu sit in the aside columns.
+ * The item row both lists draw: the item's status as its mark, the key (after a place, as Up next
+ * numbers it), the title and signals on a line of their own; then a table's line of the page's
+ * columns: the item's status, priority and assignee, what the screen says of its delivery, when
+ * it last changed and its labels. Its one move and its "⋯" menu sit in the aside columns.
  */
 export function WorkItemListRowView({
   edits,
@@ -130,8 +142,6 @@ export function WorkItemListRowView({
   statusWorkflow,
   metaParts,
   priorityScheme,
-  prioritySlot = false,
-  assigneeSlot = false,
   delivery,
   deliveryBelow,
   deliveryText = false,
@@ -150,11 +160,9 @@ export function WorkItemListRowView({
   statusWorkflow?: ReadonlyArray<WorkWorkflowStatus> | null;
   metaParts: ReadonlyArray<WorkRowMetaPart>;
   priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
-  prioritySlot?: boolean;
-  assigneeSlot?: boolean;
-  /** What the screen says of the item's delivery, between its priority and its labels. */
+  /** What the screen says of the item's delivery; without it, the item's place in the queue. */
   delivery?: ReactNode;
-  /** A line under the meta, such as why the item's delivery waits. */
+  /** A line under the cells, such as why the item's delivery waits. */
   deliveryBelow?: ReactNode;
   /** Whether `delivery` and `deliveryBelow` are plain text, which the row's button may hold. */
   deliveryText?: boolean;
@@ -162,20 +170,32 @@ export function WorkItemListRowView({
   selected?: boolean;
   onOpen: () => void;
 }) {
-  const own = (only: "lead" | "rest") => (
-    <WorkRowMeta
-      priorityScheme={priorityScheme}
-      edit={edits.metaEdit}
-      prioritySlot={prioritySlot}
-      assigneeSlot={assigneeSlot}
-      parts={metaParts}
-      only={only}
-      separated={only === "rest" && delivery != null}
-    />
-  );
+  const table = useFdListTable();
+  const edit = edits.metaEdit;
+  const content: Record<FdListColumn, ReactNode> = {
+    status: edits.statusControl(
+      <WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />,
+    ),
+    priority: <WorkRowPriority parts={metaParts} scheme={priorityScheme} edit={edit} />,
+    assignee: <WorkRowAssignee parts={metaParts} edit={edit} />,
+    labels: <WorkRowDetails parts={metaParts} labels={item.labels} edit={edit} />,
+    delivery:
+      delivery == null ? (
+        <WorkRowPlace parts={metaParts} />
+      ) : (
+        <span data-row-delivery="" className="flex min-w-0 items-center gap-1.5">
+          {delivery}
+        </span>
+      ),
+    updated: item.updatedAt ? <FdRelativeTime at={item.updatedAt} /> : null,
+  };
+  const cells = (table?.columns ?? FD_LIST_COLUMNS).map((column) => ({
+    id: column,
+    content: content[column],
+  }));
   return (
     <FdListRow
-      glyph={<WorkItemGlyph kind={item.kind} tone={tone} />}
+      glyph={<WorkItemGlyph status={workItemStatus(item)} workflow={statusWorkflow} tone={tone} />}
       reference={
         place == null ? (
           workItemKeyLabel(item)
@@ -193,7 +213,6 @@ export function WorkItemListRowView({
         item.blocked ? <span className="text-muted-foreground">{item.title}</span> : item.title
       }
       signals={signals}
-      status={<WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />}
       // A button cannot hold the meta's controls or the title's field, so the title is the button.
       linkedMeta={
         edits.metaEdit !== null ||
@@ -201,26 +220,8 @@ export function WorkItemListRowView({
         (!deliveryText && (delivery != null || deliveryBelow != null))
       }
       titleEditor={edits.titleEditor}
-      // The delivery follows the priority and the labels follow it, each in a column of the list.
-      metaLead={
-        <>
-          {own("lead")}
-          {delivery == null ? null : (
-            <span
-              data-row-delivery=""
-              className="flex min-w-0 items-center gap-1.5 [&:first-child>[data-row-delivery-dot]]:hidden"
-            >
-              <span data-row-delivery-dot="" aria-hidden>
-                ·
-              </span>
-              {delivery}
-            </span>
-          )}
-        </>
-      }
-      meta={own("rest")}
+      cells={cells}
       metaBelow={deliveryBelow}
-      updatedAt={item.updatedAt}
       selected={selected}
       onSelect={edits.select(onOpen)}
       onSelectPress={edits.press}

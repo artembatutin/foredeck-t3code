@@ -247,6 +247,11 @@ export function WorkFilterMenu({
   const [seenLabels, setSeenLabels] = useState<ReadonlyArray<string>>([]);
   const newLabels = (offers.listedLabels ?? []).filter((label) => !seenLabels.includes(label));
   if (newLabels.length > 0) setSeenLabels([...seenLabels, ...newLabels]);
+  const applied =
+    (filters.assignee === null ? 0 : 1) +
+    [filters.types, filters.statusNames, filters.fixVersions, filters.labels].filter(
+      (values) => values.length > 0,
+    ).length;
   const field = view?.field ?? null;
   // What was applied as the menu opened, and whether a pick was made since, order the first level.
   const [opened, setOpened] = useState<{ filters: WorkListFilters; picked: boolean } | null>(null);
@@ -365,9 +370,14 @@ export function WorkFilterMenu({
       <PopoverTrigger render={<Button size="sm" variant="outline" />}>
         <ListFilterIcon aria-hidden />
         <T>Filter</T>
+        {applied === 0 ? null : (
+          <span data-filter-count="" className="font-medium tabular-nums text-foreground">
+            {applied}
+          </span>
+        )}
       </PopoverTrigger>
-      {/* Beside the button, not under it, so the chips and the release line below stay in view. */}
-      <PopoverPopup width="sm" side="left" align="start" padding="compact" initialFocus={inputRef}>
+      {/* Under the button at the toolbar's right, clear of the chips, which start at its left. */}
+      <PopoverPopup width="sm" side="bottom" align="end" padding="compact" initialFocus={inputRef}>
         {field === null ? null : (
           <div className="flex items-center gap-1 pb-1">
             <Button

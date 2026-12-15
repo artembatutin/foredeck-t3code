@@ -25,6 +25,7 @@ import {
   workCommands,
   workEnvironment,
 } from "./state";
+import { workLabelCounts } from "./labelChoices";
 import type { WorkItemRowEdit } from "./WorkItemListRow";
 import { workMoveTargets } from "./WorkMoveMenu";
 import { useWorkListStatusMoves, useWorkQuickEdits } from "./WorkQuickEdit";
@@ -62,7 +63,7 @@ export function useWorkItemRowEdit({
   projectId: ProjectId;
   item: WorkItemSummary;
   quickEdits: ReturnType<typeof useWorkRowQuickEdits>;
-  people: () => ReadonlyArray<Pick<WorkItemSummary, "ref" | "assignee">>;
+  people: () => ReadonlyArray<Pick<WorkItemSummary, "ref" | "assignee" | "labels">>;
   onStale: () => void;
   /** Opens the item where a status move needs its panel to finish. */
   openItem: (item: WorkItemSummary) => void;
@@ -98,6 +99,7 @@ export function useWorkItemRowEdit({
       priorities: workflows.priorities.get(sourceId) ?? null,
       update: quickEdits.update,
       suggestions: () => workAssigneeSuggestions(people(), sourceId),
+      labels: () => workLabelCounts(people(), sourceId),
       status:
         source === null || !canSetStatus
           ? null

@@ -1,7 +1,12 @@
-import { workRowMeta } from "@t3tools/client-runtime/fd/work-management";
+import { workItemLinkTarget, workRowMeta } from "@t3tools/client-runtime/fd/work-management";
+import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
-import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import {
+  type WorkItemRef,
+  type WorkItemSummary,
+  workItemRefString,
+} from "@t3tools/contracts/fd/work-management";
 import { useMessages } from "gt-react";
 import { createContext, type ReactNode, useContext } from "react";
 
@@ -17,14 +22,16 @@ import {
 interface FactoryRowEditing {
   readonly quickEdits: ReturnType<typeof useWorkRowQuickEdits>;
   /** The screen's items, whose assignees the picker suggests. */
-  readonly people: () => ReadonlyArray<Pick<WorkItemSummary, "ref" | "assignee">>;
+  readonly people: () => ReadonlyArray<Pick<WorkItemSummary, "ref" | "assignee" | "labels">>;
   readonly onStale: () => void;
-  /** Opens an item in Work, where a status move needs its panel to finish. */
+  /** Opens an item beside the screen's rows, where a status move's panel can finish it. */
   readonly openItem: (
     environmentId: EnvironmentId,
     projectId: ProjectId,
-    item: WorkItemSummary,
+    item: { readonly ref: WorkItemRef },
   ) => void;
+  /** The item open beside the rows, whose row is marked. */
+  readonly open?: { readonly environmentId: EnvironmentId; readonly ref: WorkItemRef } | undefined;
 }
 
 const FactoryRowEditingContext = createContext<FactoryRowEditing | null>(null);
@@ -34,11 +41,12 @@ export function FactoryRowEditingProvider({
   people,
   onStale,
   openItem,
+  open,
   children,
 }: Omit<FactoryRowEditing, "quickEdits"> & { children: ReactNode }) {
   const quickEdits = useWorkRowQuickEdits({ onStale });
   return (
-    <FactoryRowEditingContext.Provider value={{ quickEdits, people, onStale, openItem }}>
+    <FactoryRowEditingContext.Provider value={{ quickEdits, people, onStale, openItem, open }}>
       {children}
     </FactoryRowEditingContext.Provider>
   );
@@ -49,6 +57,22 @@ const useFactoryRowEditing = (): FactoryRowEditing => {
   if (editing === null) throw new Error("A Factory item row needs a FactoryRowEditingProvider.");
   return editing;
 };
+
+/**
+ * Opens an item from a Factory row: beside the rows where the screen holds an item panel, and in
+ * the Work page, with a way back, where it does not.
+ */
+export function useFactoryOpenItem(): FactoryRowEditing["openItem"] {
+  const editing = useContext(FactoryRowEditingContext);
+  const navigate = useNavigate();
+  return (
+    editing?.openItem ??
+    ((environmentId, projectId, item) => {
+      const target = workItemLinkTarget({ environmentId, projectId, ref: item.ref });
+      void navigate({ ...target, search: { ...target.search, back: true } });
+    })
+  );
+}
 
 /** The labels Factory shows as its own state: a row under Up next is queued already. */
 const OWNED_LABELS: ReadonlyArray<string> = [FACTORY_AUTOPILOT_LABEL];
@@ -68,8 +92,6 @@ export function FactoryItemRow({
   deliveryBelow,
   move,
   renderMenuItems,
-  prioritySlot,
-  assigneeSlot,
   onOpen,
   listItem,
   children,
@@ -84,8 +106,6 @@ export function FactoryItemRow({
   move?: ReactNode;
   /** The row's own moves, drawn only while its menu is open. */
   renderMenuItems?: () => ReactNode;
-  prioritySlot?: boolean | undefined;
-  assigneeSlot?: boolean | undefined;
   onOpen: () => void;
   /** Data attributes for the row's list item. */
   listItem?: Readonly<Record<`data-${string}`, string>>;
@@ -127,8 +147,11 @@ export function FactoryItemRow({
           messages,
         )}
         priorityScheme={edit.priorities}
-        prioritySlot={prioritySlot ?? false}
-        assigneeSlot={assigneeSlot ?? false}
+        selected={
+          editing.open !== undefined &&
+          editing.open.environmentId === environmentId &&
+          workItemRefString(editing.open.ref) === workItemRefString(item.ref)
+        }
         delivery={delivery}
         deliveryBelow={deliveryBelow}
         move={move}

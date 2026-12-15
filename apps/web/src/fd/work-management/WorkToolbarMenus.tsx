@@ -12,7 +12,7 @@ import {
 } from "../../components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 
-/** The list's order as an icon menu; its tooltip and label say the order chosen. */
+/** The list's order as a menu whose button names the order chosen. */
 export function WorkSortMenu({
   sort,
   onSort,
@@ -30,11 +30,12 @@ export function WorkSortMenu({
         <TooltipTrigger
           render={
             <MenuTrigger
-              render={<Button size="icon-sm" variant="outline" aria-label={label} data-work-sort />}
+              render={<Button size="sm" variant="outline" aria-label={label} data-work-sort />}
             />
           }
         >
           <ArrowUpDownIcon aria-hidden />
+          <span className="@max-[38rem]/work-toolbar:hidden">{current}</span>
         </TooltipTrigger>
         <TooltipPopup>{label}</TooltipPopup>
       </Tooltip>

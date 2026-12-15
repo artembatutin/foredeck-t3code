@@ -4,7 +4,6 @@ import {
   type FactoryFinishedOutcome,
   type FactoryFinishedRow,
 } from "@t3tools/client-runtime/fd/factory";
-import { useNavigate } from "@tanstack/react-router";
 import { T, Var } from "gt-react";
 import { CircleSlashIcon, HandIcon } from "lucide-react";
 import { Fragment, useState } from "react";
@@ -20,8 +19,7 @@ import {
   FdListSection,
   type FdTone,
 } from "../list-rows";
-import { FactoryItemRow } from "./FactoryItemRow";
-import { factoryFleetRowTarget, factoryPageItemTarget } from "./fleetView";
+import { FactoryItemRow, useFactoryOpenItem } from "./FactoryItemRow";
 
 /**
  * What ended in the last day, newest first, cut at a few rows with "Show all". The heading names
@@ -75,14 +73,11 @@ const OUTCOME_TONE = {
 } as const satisfies Record<FactoryFinishedOutcome, FdTone>;
 
 function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
-  const navigate = useNavigate();
-  // Slots one width down the list, so every row's delivery starts in the same place.
-  const prioritySlot = rows.some(({ item }) => item?.priority != null);
-  const assigneeSlot = rows.some(({ item }) => item?.assignee != null);
+  const openItem = useFactoryOpenItem();
   return (
     <FdListRowGrid>
       {rows.map((row) => {
-        const open = () => void navigate(factoryPageItemTarget(factoryFleetRowTarget(row)));
+        const open = () => openItem(row.environmentId, row.projectId, { ref: row.itemRef });
         if (row.item !== undefined) {
           const tone = OUTCOME_TONE[row.outcome];
           return (
@@ -92,8 +87,6 @@ function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
               projectId={row.projectId}
               item={row.item}
               tone={tone}
-              prioritySlot={prioritySlot}
-              assigneeSlot={assigneeSlot}
               listItem={{ "data-outcome": row.outcome }}
               delivery={
                 <>

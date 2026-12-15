@@ -1,4 +1,6 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
+
+import { useFdListTable } from "./columns";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
@@ -6,11 +8,17 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
 
 /**
- * The row the fd list pages (Work, Factory) share, in the pull request list's geometry: a glyph
- * column, then two lines. The first holds the reference, the title, quiet signals after it and the
- * status at the right edge; the second holds what the row belongs to, with the time at the right.
- * Its one move and its menu sit in the `aside` columns beside it.
+ * The row the fd list pages (Work, Factory) share: a glyph column, then the reference and title
+ * on a line of their own, then the row's `cells`, each in its column down the page (or its `meta`
+ * and time). Its one move and its menu sit in the `aside` columns beside it.
  */
+export interface FdListRowCell {
+  readonly id: string;
+  /** Null leaves the column blank, which keeps the columns after it in place. */
+  readonly content: ReactNode;
+  readonly align?: "end";
+}
+
 export function FdListRow({
   glyph,
   reference,
@@ -18,7 +26,7 @@ export function FdListRow({
   signals,
   status,
   meta,
-  metaLead,
+  cells,
   metaBelow,
   updatedAt,
   selected = false,
@@ -39,10 +47,10 @@ export function FdListRow({
   /** Left of the second line: source, project, stage. */
   meta?: ReactNode;
   /**
-   * Before `meta`, in the list's first column: what each row of an `FdListRowGrid` starts at the
-   * same place, so the `meta` after it does too. A narrow list wraps it with `meta` instead.
+   * In place of `meta` and the time, in an `FdListRowGrid`: the second line as a table's cells. A
+   * narrow list wraps the cells that hold something instead.
    */
-  metaLead?: ReactNode;
+  cells?: ReadonlyArray<FdListRowCell> | undefined;
   /** A line under the second, such as why a delivery waits. */
   metaBelow?: ReactNode;
   updatedAt?: string | null | undefined;
@@ -74,12 +82,11 @@ export function FdListRow({
     onClick: onSelect,
     onMouseDown: onSelectPress,
   } as const;
-  // In an `FdListRowGrid` the row's text spans the list's two text columns as subgrids, down to
-  // the second line, whose lead takes the first column and the rest the second.
+  // In an `FdListRowGrid` the row's text spans the list's text columns as subgrids.
   const inGrid = aside !== undefined;
   const time = updatedAt ? <FdRelativeTime at={updatedAt} className="ml-auto" /> : null;
   const metaLine =
-    metaLead === undefined ? (
+    cells === undefined ? (
       meta || updatedAt ? (
         <span className="col-span-full flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
           <span className={cn("min-w-0 truncate", overTitle)}>{meta}</span>
@@ -88,25 +95,24 @@ export function FdListRow({
       ) : null
     ) : (
       <span
-        className={cn(
-          "col-span-full flex min-w-0 flex-wrap items-center text-2xs text-muted-foreground",
-          inGrid && "@min-[28rem]/fd-list:grid @min-[28rem]/fd-list:grid-cols-subgrid",
-        )}
+        data-fd-row-cells=""
+        className="col-span-full mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground @min-[48rem]/fd-list:grid @min-[48rem]/fd-list:grid-cols-[var(--fd-list-cells,repeat(6,minmax(0,1fr)))]"
       >
-        {/* Empty, it takes no room, so a list without a lead starts its meta at the left. */}
-        <span
-          className={cn(
-            "col-start-1 flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 overflow-hidden pr-1.5 empty:hidden",
-            overTitle,
-          )}
-        >
-          {metaLead}
-        </span>
-        {/* A content basis, so a narrow list wraps it under a full lead instead of squeezing it. */}
-        <span className="col-start-2 flex min-w-0 flex-auto items-center gap-1.5 overflow-hidden">
-          <span className={cn("min-w-0 truncate", overTitle)}>{meta}</span>
-          {time}
-        </span>
+        {cells.map((cell) => (
+          <span
+            key={cell.id}
+            data-fd-row-cell={cell.id}
+            className={cn(
+              // Wrapped, a blank cell takes no room; in its column it keeps the column's place.
+              "flex min-w-0 max-w-full items-center empty:hidden @min-[48rem]/fd-list:empty:block",
+              cell.align === "end" &&
+                "ml-auto @min-[48rem]/fd-list:ml-0 @min-[48rem]/fd-list:justify-end",
+              overTitle,
+            )}
+          >
+            {cell.content}
+          </span>
+        ))}
       </span>
     );
   const row = (
@@ -128,7 +134,7 @@ export function FdListRow({
         className={cn("min-w-0", inGrid ? "col-span-full grid grid-cols-subgrid" : "flex flex-col")}
       >
         {/* The row's own width, less the glyph's column, picks its first line's layout. */}
-        <span className="@container/fd-row col-span-full min-w-0">
+        <span className={cn("@container/fd-row col-span-full min-w-0")}>
           {/* A narrow row gives the title its first line, signals and status the second and the
               meta its own last line, so no badge pushes its priority or place out. The title's
               zero basis keeps it from wrapping a line itself. */}
@@ -200,7 +206,7 @@ export function FdListRow({
       >
         <div
           data-fd-row-blank=""
-          className="col-span-2 grid min-w-0 grid-cols-subgrid @max-[28rem]/fd-list:col-span-full"
+          className="col-[1/-3] grid min-w-0 grid-cols-subgrid @max-[28rem]/fd-list:col-span-full"
         >
           {row}
         </div>
@@ -212,14 +218,14 @@ export function FdListRow({
           <span
             data-fd-row-aside-part="move"
             data-fd-row-blank=""
-            className="flex min-w-0 pl-1.5 @max-[28rem]/fd-list:pl-0 @max-[28rem]/fd-list:empty:hidden"
+            className="z-10 flex min-w-0 pl-1.5 @max-[28rem]/fd-list:pl-0 @max-[28rem]/fd-list:empty:hidden"
           >
             {aside.move}
           </span>
           <span
             data-fd-row-aside-part="menu"
             data-fd-row-blank=""
-            className="flex min-w-0 justify-end pl-1.5 @max-[28rem]/fd-list:pl-0 @max-[28rem]/fd-list:empty:hidden"
+            className="z-10 flex min-w-0 justify-end pl-1.5 @max-[28rem]/fd-list:pl-0 @max-[28rem]/fd-list:empty:hidden"
           >
             {aside.menu}
           </span>
@@ -231,9 +237,9 @@ export function FdListRow({
 }
 
 /**
- * A list of rows drawn with `aside`, as a grid whose columns are each as wide as the widest row's,
- * so they line up down the list: the rows' `metaLead`, the rest of their text, then their move and
- * menu. A narrow list stacks each aside under its row's text, aligned with the title.
+ * A list of rows drawn with `aside`, as a grid whose aside columns are each as wide as the widest
+ * row's, so the rows' text, then their move and menu line up down the list. A narrow list stacks
+ * each aside under its row's text, aligned with the title.
  * `presentation` leaves the list to an outer element that holds it.
  */
 export function FdListRowGrid({
@@ -243,11 +249,18 @@ export function FdListRowGrid({
   role?: "list" | "presentation";
   children: ReactNode;
 }) {
+  const table = useFdListTable();
   return (
     <div className="@container/fd-list">
       <div
         role={role}
-        className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-y-0.5 @max-[28rem]/fd-list:grid-cols-1"
+        style={
+          table === null ? undefined : ({ "--fd-list-cells": table.template } as CSSProperties)
+        }
+        className={cn(
+          "grid grid-cols-[minmax(0,1fr)_auto_auto] @max-[28rem]/fd-list:grid-cols-1",
+          table === null ? "gap-y-0.5" : "divide-y divide-border/60",
+        )}
       >
         {children}
       </div>
@@ -275,6 +288,13 @@ export function FdRelativeTime({ at, className }: { at: string; className?: stri
   );
 }
 
+export {
+  FD_LIST_COLUMNS,
+  type FdListColumn,
+  FdListColumnsMenu,
+  FdListTable,
+  useFdListTable,
+} from "./columns";
 export { FdFold, FdListSection } from "./section";
 export { CancelDeliveryDialog } from "./CancelDeliveryDialog";
 export {

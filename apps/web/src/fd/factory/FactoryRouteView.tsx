@@ -1,4 +1,3 @@
-import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_START_SETUP_TEXT,
   factoryFinished,
@@ -10,13 +9,23 @@ import {
   factorySummaryParts,
   factoryUpNextReason,
 } from "@t3tools/client-runtime/fd/factory";
-import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
+import {
+  parseScopedProjectKey,
+  scopedProjectKey,
+  scopeProjectRef,
+} from "@t3tools/client-runtime/environment";
+import { workAssigneeSuggestions } from "@t3tools/client-runtime/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import {
+  parseWorkItemRefString,
+  type WorkItemRef,
+  workItemRefString,
+} from "@t3tools/contracts/fd/work-management";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { FactoryIcon } from "lucide-react";
-import { useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -29,7 +38,9 @@ import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
-import { FdListSection } from "../list-rows";
+import { isEditableFocused } from "../../lib/editableFocus";
+import { cn } from "../../lib/utils";
+import { FdListColumnsMenu, FdListSection, FdListTable } from "../list-rows";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
 import { FdPageHeader, FdPageRefreshButton } from "../page-header";
 import {
@@ -37,21 +48,22 @@ import {
   useWorkToasts,
   useWorkWritable,
   workCommands,
+  WorkItemDetail,
+  WorkItemPanel,
+  workLabelCounts,
 } from "../work-management";
+import { FactoryItemSection } from "./FactoryItemSection";
+import { FactoryStartDialogAction } from "./FactoryStartDialogAction";
+import { FactoryThreadDeliveries } from "./FactoryThreadDeliveries";
+import { FactoryThreadSignal } from "./FactoryThreadSignal";
 import { CheckMainNow } from "./CheckMainNow";
 import { FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryFleetSections } from "./FactoryFleetSections";
 import { FactoryProjectChips } from "./FactoryProjectChips";
 import { FactorySettingsLink } from "./FactorySettingsLink";
-import { FactoryRowEditingProvider } from "./FactoryItemRow";
-import {
-  factoryFleetNotices,
-  factoryFleetRowMeta,
-  factoryFleetRowSince,
-  factoryFleetRowTarget,
-  factoryPageItemTarget,
-} from "./fleetView";
+import { FactoryRowEditingProvider, useFactoryOpenItem } from "./FactoryItemRow";
+import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowSince } from "./fleetView";
 import { FactoryUpNextRows } from "./FactoryUpNextRows";
 import {
   type FactoryUpNextList,
@@ -76,9 +88,12 @@ import { factoryEnvironment } from "./state";
 /**
  * The Factory page: every active delivery across the connected environments that serve Factory,
  * headed by whose move it is, those that need you first; a Factory server that is not connected
- * is named instead. Each row opens its item in the Work page. Its project chips narrow every
- * section to one project.
+ * is named instead. Each row opens its item in a panel beside the rows, as Work's rows do. Its
+ * project chips narrow every section to one project.
  */
+// A delivery says how far its item is; the item's own status beside it would say it twice.
+const NO_STATUS_COLUMN = ["status"] as const;
+
 export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const navigate = useNavigate();
   const { restore: restoreScroll, onScroll } = useFactoryPageScroll();
@@ -185,6 +200,21 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     projectTitles.get(scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))) ??
     list.projectId;
 
+  // The item opens beside the rows, so the screen and its place in it stay where they are.
+  const openItem = (
+    environmentId: EnvironmentId,
+    projectId: ProjectId,
+    item: { readonly ref: WorkItemRef },
+  ) =>
+    void navigate({
+      to: "/factory",
+      search: {
+        ...(search.project === undefined ? {} : { project: search.project }),
+        item: workItemRefString(item.ref),
+        itemProject: scopedProjectKey(scopeProjectRef(environmentId, projectId)),
+      },
+    });
+
   const body = !notices.available ? (
     <FdEmpty
       title={<T>Factory is not available</T>}
@@ -217,9 +247,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
                 resolve: messages,
               }).filter((part) => part.kind !== "project" || spansProjects)}
               sinceTitle={formatDateTimeTimestamp(factoryFleetRowSince(row), timestampFormat)}
-              prioritySlot={rows.some(({ item }) => item?.priority != null)}
-              assigneeSlot={rows.some(({ item }) => item?.assignee != null)}
-              onOpen={() => void navigate(factoryPageItemTarget(factoryFleetRowTarget(row)))}
+              onOpen={() => openItem(row.environmentId, row.projectId, { ref: row.itemRef })}
             />
           )}
         />
@@ -287,85 +315,140 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     ...upNext.flatMap((list) => list.rows.map(({ item }) => item)),
     ...finished.rows.flatMap(({ item }) => (item === undefined ? [] : [item])),
   ];
-  const openItem = (
-    environmentId: EnvironmentId,
-    projectId: ProjectId,
-    item: { readonly ref: WorkItemRef },
-  ) =>
-    void navigate(
-      factoryPageItemTarget(factoryFleetRowTarget({ environmentId, projectId, itemRef: item.ref })),
-    );
+  const openProject =
+    search.itemProject === undefined ? null : parseScopedProjectKey(search.itemProject);
+  const openRef = search.item === undefined ? undefined : parseWorkItemRefString(search.item);
+  const open =
+    openProject === null || openRef === undefined
+      ? undefined
+      : {
+          environmentId: openProject.environmentId,
+          projectId: openProject.projectId,
+          ref: openRef,
+        };
+  const closeItem = () =>
+    void navigate({
+      to: "/factory",
+      search: search.project === undefined ? {} : { project: search.project },
+    });
+  const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented || isEditableFocused(event.target)) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"]')
+    )
+      return;
+    event.preventDefault();
+    closeItem();
+  };
 
+  const items = screenItems();
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
-      <div className="flex min-h-0 flex-1 flex-col bg-background">
-        <FdPageHeader
-          title={
-            <WorkspaceBreadcrumb ariaLabel={gt`Factory breadcrumb`}>
-              <WorkspaceBreadcrumbItem current>
-                <h1 className="truncate">
-                  <T context="feature that delivers work items">Factory</T>
-                </h1>
-              </WorkspaceBreadcrumbItem>
-            </WorkspaceBreadcrumb>
-          }
-          refresh={
-            notices.available ? (
-              <FdPageRefreshButton
-                label={gt`Refresh deliveries`}
-                refreshing={fleet.loading}
-                onClick={refreshFleet}
-              />
-            ) : null
-          }
-          settings={
-            settingsProject === undefined
-              ? undefined
-              : {
-                  label: messages(FACTORY_START_SETUP_TEXT.openSettings),
-                  onOpen: () => openProjectSettings(settingsProject, "factory"),
-                }
-          }
-        />
-        <div ref={restoreScroll} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
-          <WorkspacePageContainer width="expanded" className="gap-4">
-            {notices.available && summary.length > 0 ? <FactorySummary parts={summary} /> : null}
-            {notices.available
-              ? narrowed.projects.map((project) => (
-                  <MainCheckHoldNotice
-                    key={scopedProjectKey(scopeProjectRef(project.environmentId, project.id))}
-                    environmentId={project.environmentId}
-                    projectId={project.id}
-                    title={project.title}
-                  />
-                ))
-              : null}
-            {notices.available
-              ? upNext.map((list) => (
-                  <QueueHeldNotice
-                    key={scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))}
-                    list={list}
-                    deliveries={projectDeliveries(list)}
-                    title={projectTitle(list)}
-                  />
-                ))
-              : null}
-            {notices.available ? (
-              <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />
-            ) : null}
-            <FactoryRowEditingProvider
-              people={screenItems}
-              onStale={refreshFleet}
-              openItem={openItem}
-            >
-              {body}
-            </FactoryRowEditingProvider>
-          </WorkspacePageContainer>
+      <div className="@container/work flex min-h-0 flex-1">
+        {/* In a narrow Factory area an open item replaces the rows; closing it brings them back. */}
+        <div
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col bg-background",
+            open !== undefined && "@max-[52rem]/work:hidden",
+          )}
+        >
+          <FdPageHeader
+            primary={notices.available ? <FdListColumnsMenu variant="ghost" /> : null}
+            title={
+              <WorkspaceBreadcrumb ariaLabel={gt`Factory breadcrumb`}>
+                <WorkspaceBreadcrumbItem current>
+                  <h1 className="truncate">
+                    <T context="feature that delivers work items">Factory</T>
+                  </h1>
+                </WorkspaceBreadcrumbItem>
+              </WorkspaceBreadcrumb>
+            }
+            refresh={
+              notices.available ? (
+                <FdPageRefreshButton
+                  label={gt`Refresh deliveries`}
+                  refreshing={fleet.loading}
+                  onClick={refreshFleet}
+                />
+              ) : null
+            }
+            settings={
+              settingsProject === undefined
+                ? undefined
+                : {
+                    label: messages(FACTORY_START_SETUP_TEXT.openSettings),
+                    onOpen: () => openProjectSettings(settingsProject, "factory"),
+                  }
+            }
+          />
+          <div ref={restoreScroll} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspacePageContainer width="expanded" className="gap-4">
+              {notices.available && summary.length > 0 ? <FactorySummary parts={summary} /> : null}
+              {notices.available
+                ? narrowed.projects.map((project) => (
+                    <MainCheckHoldNotice
+                      key={scopedProjectKey(scopeProjectRef(project.environmentId, project.id))}
+                      environmentId={project.environmentId}
+                      projectId={project.id}
+                      title={project.title}
+                    />
+                  ))
+                : null}
+              {notices.available
+                ? upNext.map((list) => (
+                    <QueueHeldNotice
+                      key={scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))}
+                      list={list}
+                      deliveries={projectDeliveries(list)}
+                      title={projectTitle(list)}
+                    />
+                  ))
+                : null}
+              {notices.available ? (
+                <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />
+              ) : null}
+              <FactoryRowEditingProvider
+                people={screenItems}
+                onStale={refreshFleet}
+                openItem={openItem}
+                open={open}
+              >
+                <FdListTable wideDelivery without={NO_STATUS_COLUMN}>
+                  {body}
+                </FdListTable>
+              </FactoryRowEditingProvider>
+            </WorkspacePageContainer>
+          </div>
         </div>
+        {open === undefined ? null : (
+          <div className="contents" onKeyDown={onPanelKeyDown}>
+            <WorkItemPanel>
+              <WorkItemDetail
+                key={`${search.itemProject}:${search.item}`}
+                environmentId={open.environmentId}
+                projectId={open.projectId}
+                itemRef={open.ref}
+                itemSection={FactoryItemSection}
+                startAction={FactoryStartDialogAction}
+                threadSignal={FactoryThreadSignal}
+                threadDeliveries={FactoryThreadDeliveries}
+                assigneeSuggestions={workAssigneeSuggestions(items, open.ref.sourceId)}
+                labelSuggestions={workLabelCounts(items, open.ref.sourceId)}
+                ownedLabels={OWNED_LABELS}
+                onOpenItem={(ref) => openItem(open.environmentId, open.projectId, { ref })}
+                onClose={closeItem}
+              />
+            </WorkItemPanel>
+          </div>
+        )}
       </div>
     </SidebarInset>
   );
 }
+
+/** The labels Factory shows as its own state, which the item panel leaves out of its chips. */
+const OWNED_LABELS: ReadonlyArray<string> = [FACTORY_AUTOPILOT_LABEL];
 
 /** How things stand on the screen as it is narrowed: one line, what needs you in the warning tone. */
 function FactorySummary({ parts }: { parts: ReturnType<typeof factorySummaryParts> }) {
@@ -509,7 +592,7 @@ function UpNextList({
   waitingOpen: boolean;
   onWaitingOpenChange: (open: boolean) => void;
 }) {
-  const navigate = useNavigate();
+  const openItem = useFactoryOpenItem();
   const messages = useMessages();
   const project = { environmentId: list.environmentId, input: { projectId: list.projectId } };
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
@@ -535,17 +618,7 @@ function UpNextList({
           projectId={list.projectId}
           removable={(source) => writable && source.capabilities.fields.includes("labels")}
           toasts={toasts}
-          onOpen={(ref) =>
-            void navigate(
-              factoryPageItemTarget(
-                workItemLinkTarget({
-                  environmentId: list.environmentId,
-                  projectId: list.projectId,
-                  ref,
-                }),
-              ),
-            )
-          }
+          onOpen={(ref) => openItem(list.environmentId, list.projectId, { ref })}
         />
         {list.more ? (
           <p className="px-3 text-muted-foreground text-xs">
