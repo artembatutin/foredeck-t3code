@@ -34,6 +34,7 @@ import { useRemoteConnections } from "../../state/use-remote-environment-registr
 import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
 import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
 import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
+import { environmentUpdatesNotice } from "../../fd/updates";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -104,8 +105,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const capabilities = config?.environment.capabilities;
   const managedPolicy = config?.managedPolicy;
   const supportUrl = managedPolicy?.supportUrl;
-  // The server refuses checks and installs; say so instead of offering them.
-  const updatesDenial = managedUpdatesDenial(managedPolicy, messages);
+  // The server refuses checks and installs; say so instead of offering them. Foredeck makes no
+  // checks either, so it explains how it is updated instead.
+  const updatesDenial = managedUpdatesDenial(managedPolicy, messages) ?? environmentUpdatesNotice();
 
   async function run(label: string, action: () => Promise<void>) {
     if (pendingRef.current) return;

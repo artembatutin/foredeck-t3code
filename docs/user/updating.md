@@ -2,7 +2,7 @@
 
 T3 Code clients and servers can run on different machines and must share a compatible orchestration protocol.
 
-Foredeck asks neither the upstream release feeds nor npm about updates. The desktop app ships with no update feed, so it never checks for, offers or downloads an update, and it has no update track. `t3 update` downloads nothing and says so. To update the app or a server, reinstall Foredeck from its own repository on that machine.
+Foredeck asks neither the upstream release feeds nor npm about updates, from any client. The desktop app ships with no update feed, so it never checks for, offers or downloads an update, and it has no update track. `t3 update` downloads nothing and says so. To update the app or a server, reinstall Foredeck from its own repository on that machine.
 
 ## Continue threads after restarts
 
@@ -29,7 +29,7 @@ Open **Settings → Providers** and click **Update now** on individual providers
 
 ## Mobile updates
 
-- Update connected environments and providers from **Settings → Environments** on mobile.
+- Update providers of connected environments from **Settings → Environments** on mobile. The mobile app does not check for T3 Code releases; reinstall Foredeck on the environment's machine to update it.
 - Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
 
 ## Troubleshooting
