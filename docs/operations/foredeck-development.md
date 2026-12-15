@@ -59,7 +59,7 @@ cd foredeck-t3
 git remote add upstream https://github.com/pingdotgg/t3code.git
 git config remote.pushDefault origin
 vp i --frozen-lockfile
-T3CODE_TELEMETRY_ENABLED=false vp run dev --home-dir "$PWD/.t3" --host 127.0.0.1
+vp run dev --home-dir "$PWD/.t3" --host 127.0.0.1
 ```
 
 Do not substitute upstream installation commands (`npx t3`, install scripts,
@@ -72,7 +72,7 @@ foredeck_primary=$(git rev-parse --show-toplevel)
 git worktree add -b feature/my-change ../foredeck-my-change main
 cd ../foredeck-my-change
 T3CODE_PROJECT_ROOT="$foredeck_primary" node scripts/setup-worktree.ts
-T3CODE_TELEMETRY_ENABLED=false vp run dev --home-dir "$PWD/.t3" --host 127.0.0.1
+vp run dev --home-dir "$PWD/.t3" --host 127.0.0.1
 ```
 
 [t3.json](../../t3.json) runs the same setup action automatically when T3 creates
@@ -533,7 +533,7 @@ defined. Before installing or shipping a fork artifact, resolve these boundaries
 | CLI/services/SSH       | `t3` and `@t3code/t3-*` are upstream package names. `packages/shared/src/cliRelease.ts` discovers upstream GitHub releases; `T3CODE_RELEASE_BASE_URL` overrides asset downloads but does not replace release discovery. Service and SSH provisioning/update paths need a coordinated fork release design.                                                                                                           |
 | Mobile identity/OTA    | `app.config.ts` uses upstream bundle IDs, URL schemes, Clerk relying party, owner and EAS project; `eas.json` includes store submission IDs/channels. OTA is enabled against upstream by default. Use `T3CODE_MOBILE_UPDATES_ENABLED=0` for local experiments, and do not distribute until app IDs, EAS project, signing, push, and channels are ours. Personal Team overrides alone do not replace all identities. |
 | Cloud/hosted web       | Empty config disables Connect. `.env.example` opts into upstream Clerk and `relay.t3.codes`; hosted auth defaults to `app.t3.codes`. Decide whether cloud services are needed, then configure owned origins, OAuth/passkeys, relay/tunnel domains and infrastructure together. Direct pairing remains server-owned.                                                                                                 |
-| Analytics/diagnostics  | Server PostHog collection defaults on; use `T3CODE_TELEMETRY_ENABLED=false` for fork development. Relay, mobile and OTLP trace export are removed, so nothing configures a trace receiver. Decide consent and receivers before distribution; do not embed private service credentials.                                                                                                                              |
+| Analytics/diagnostics  | The server has no product analytics or feedback reports to send. Relay, mobile and OTLP trace export are removed, so nothing configures a trace receiver. Decide consent and receivers before distribution; do not embed private service credentials.                                                                                                                                                               |
 
 See [release operations](release.md) and [Connect setup](connect-setup.md) for mechanisms,
 not authorization to publish upstream identities. No production secrets, replacement
