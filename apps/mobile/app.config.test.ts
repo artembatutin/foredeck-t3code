@@ -14,6 +14,9 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
     APP_VARIANT: process.env.APP_VARIANT,
     // app.config.ts copies the env into process.env, where undefined would become "undefined".
     ...(process.env.T3CODE_RELAY_URL ? { T3CODE_RELAY_URL: process.env.T3CODE_RELAY_URL } : {}),
+    ...(process.env.T3CODE_MOBILE_UPDATES_ENABLED
+      ? { T3CODE_MOBILE_UPDATES_ENABLED: process.env.T3CODE_MOBILE_UPDATES_ENABLED }
+      : {}),
     ...buildEnv.tracing,
   }),
 }));
@@ -81,7 +84,7 @@ it("sends no crash or error reports, even when a relay is built in", async () =>
     Array.isArray(plugin) ? plugin[0] : plugin,
   );
   expect(plugins.filter((name) => String(name).includes("observe"))).toEqual([]);
-  expect(config.extra?.eas).not.toHaveProperty("observe");
+  expect(config.extra?.eas?.observe).toBeUndefined();
   expect(JSON.stringify(config)).not.toContain("/v1/mobile/observe");
 });
 
@@ -97,6 +100,85 @@ it("leaves no app source importing expo-observe", () => {
     ),
   );
   expect(importers).toEqual([]);
+});
+
+it.each(["development", "preview", "production"])(
+  "takes no over-the-air updates from upstream's Expo project for APP_VARIANT=%s",
+  async (variant) => {
+    const config = await loadConfig(variant);
+    expect(config.updates?.enabled).toBe(false);
+    expect(config.updates?.url).toBeUndefined();
+    expect(config.owner).toBeUndefined();
+    expect(config.extra?.eas?.projectId).toBeUndefined();
+    const resolved = JSON.stringify(config);
+    expect(resolved).not.toContain("u.expo.dev");
+    expect(resolved).not.toContain("pingdotgg");
+    expect(resolved).not.toContain("d763fcb8-d37c-41ea-a773-b54a0ab4a454");
+  },
+);
+
+it("keeps updates off even when a build asks for them", async () => {
+  vi.stubEnv("T3CODE_MOBILE_UPDATES_ENABLED", "1");
+  const config = await loadConfig("production");
+  expect(config.updates?.enabled).toBe(false);
+});
+
+it("leaves no app source checking for or installing over-the-air updates", () => {
+  const sources = (
+    NodeFS.readdirSync(NodePath.join(import.meta.dirname, "src"), {
+      recursive: true,
+    }) as string[]
+  ).filter((file) => /\.(ts|tsx|js|jsx)$/.test(file) && !/\.test\.tsx?$/.test(file));
+  const checkers = sources.filter((file) =>
+    /checkForUpdateAsync|fetchUpdateAsync|reloadAsync/.test(
+      NodeFS.readFileSync(NodePath.join(import.meta.dirname, "src", file), "utf8"),
+    ),
+  );
+  expect(checkers).toEqual([]);
+});
+
+it("turns off Expo usage data in every mobile script that runs expo or eas", () => {
+  const { scripts } = JSON.parse(
+    NodeFS.readFileSync(NodePath.join(import.meta.dirname, "package.json"), "utf8"),
+  ) as { scripts: Record<string, string> };
+  const leaking = Object.entries(scripts).flatMap(([name, script]) =>
+    script
+      .split(" && ")
+      .filter((command) => /(^|\s)(expo|eas) /.test(command))
+      .filter((command) => !command.startsWith("EXPO_NO_TELEMETRY=1 "))
+      .map(() => name),
+  );
+  expect(Object.keys(scripts).some((name) => name.startsWith("ios"))).toBe(true);
+  expect(leaking).toEqual([]);
+});
+
+it("turns off Expo usage data in every repo script that starts expo", () => {
+  // Expo records the command before it loads app.config.ts, so the env must be set by the caller.
+  const scriptsRoot = NodePath.join(import.meta.dirname, "../../scripts");
+  const sources = (NodeFS.readdirSync(scriptsRoot, { recursive: true }) as string[]).filter(
+    (file) => /\.[cm]?[jt]s$/.test(file) && !/\.test\.[cm]?[jt]s$/.test(file),
+  );
+  const starters = sources.filter((file) =>
+    /["']expo["'],\s*["'](?:start|prebuild|run:\w+|export(?::\w+)?)["']/.test(
+      NodeFS.readFileSync(NodePath.join(scriptsRoot, file), "utf8"),
+    ),
+  );
+  const leaking = starters.filter(
+    (file) =>
+      !NodeFS.readFileSync(NodePath.join(scriptsRoot, file), "utf8").includes(
+        'EXPO_NO_TELEMETRY: "1"',
+      ),
+  );
+  expect(starters).toContain("mobile-showcase.ts");
+  expect(starters).toContain(NodePath.join("mobile-behavior", "session.ts"));
+  expect(leaking).toEqual([]);
+});
+
+it("has prebuild turn off Expo usage data for Xcode's bundle phase", async () => {
+  const config = await loadConfig("production");
+  const plugin = "./src/fd/expo-telemetry/withXcodeEnvNoTelemetry.cjs";
+  expect(config.plugins).toContain(plugin);
+  expect(NodeFS.existsSync(NodePath.join(import.meta.dirname, plugin))).toBe(true);
 });
 
 it("builds in no account sign-in or relay URL, even with their keys in the build environment", async () => {

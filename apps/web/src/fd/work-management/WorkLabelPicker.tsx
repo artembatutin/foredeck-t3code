@@ -1,11 +1,13 @@
 import { parseWorkLabelFilter } from "@t3tools/client-runtime/fd/work-management";
 import { useGT } from "gt-react";
 import { PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import { type WorkLabelChoice, workLabelChoices } from "./labelChoices";
 import { WorkSearchPicker } from "./WorkSearchPicker";
+
+const NO_LABELS: ReadonlyMap<string, number> = new Map();
 
 /**
  * Adds labels from those the source's loaded items carry, with their counts; an applied one is
@@ -19,19 +21,28 @@ export function WorkLabelPicker({
   canCreate,
   onAdd,
   onRemove,
+  trigger,
+  triggerLabel,
+  triggerContent,
 }: {
-  carried: ReadonlyMap<string, number>;
+  /** The labels offered with their counts; a function is read only while the picker is open. */
+  carried: ReadonlyMap<string, number> | (() => ReadonlyMap<string, number>);
   applied: ReadonlyArray<string>;
   canCreate: boolean;
   onAdd: (labels: ReadonlyArray<string>) => void;
   onRemove: (label: string) => void;
+  /** In place of the Add label button, such as a row's labels. */
+  trigger?: ReactElement | undefined;
+  triggerLabel?: string | undefined;
+  triggerContent?: ReactNode;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const counts = typeof carried === "function" ? (open ? carried() : NO_LABELS) : carried;
   const choices = workLabelChoices({
-    carried: [...carried.keys()],
-    counts: carried,
+    carried: [...counts.keys()],
+    counts,
     applied,
     query,
     create: canCreate,
@@ -67,13 +78,15 @@ export function WorkLabelPicker({
   };
   return (
     <WorkSearchPicker
-      trigger={<Button size="sm" variant="ghost" />}
-      triggerLabel={gt`Add label`}
+      trigger={trigger ?? <Button size="sm" variant="ghost" />}
+      triggerLabel={triggerLabel ?? gt`Add label`}
       triggerContent={
-        <>
-          <PlusIcon />
-          {gt`Add label`}
-        </>
+        triggerContent ?? (
+          <>
+            <PlusIcon />
+            {gt`Add label`}
+          </>
+        )
       }
       open={open}
       onOpenChange={(next) => (next ? setOpen(true) : close())}

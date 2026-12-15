@@ -22637,6 +22637,13 @@
     "?"
   ],
   "3060426f9f2a2610": "Cancelar entrega",
+  "552ae1b4b2538872": "Status",
+  "9ca409a0fc81ab38": "Priority",
+  "be7b96e8255dbe82": "Assignee",
+  "08913452bb275c1b": "Rótulos",
+  "005e847276bb7f72": "Delivery",
+  "af992d403e6fbed1": "Updated",
+  "46ef16d72c0ec8c4": "Columns",
   "7c277a8e814ddfc6": "Snapshots da conversa · selecione um repositório para ler o diff",
   "86f77ff50bf1662e": [
     "Snapshots do turno ",
@@ -22851,7 +22858,6 @@
   "4a3f5271a75de59d": "1d 4h",
   "dc98bebe3be7e5f7": "Versões de correção",
   "fa6d441c0f93f084": ["Remover a versão de correção ", ["version"]],
-  "08913452bb275c1b": "Rótulos",
   "84b9d13a2c2e73a6": [
     {
       "i": 1,
@@ -23286,6 +23292,7 @@
   "fb40693aea388a7f": [["status"], " is not in this item's workflow."],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "a49da190d84e03d9": ["Title of ", ["key"]],
+  "83295048fb9a7ed8": ["Status of ", ["key"]],
   "6738d52f5e7831f6": "Assignee",
   "cc3cd8e5d9a5be7c": "Find a person…",
   "ad11534ec878a1f3": "Status",
@@ -23332,6 +23339,7 @@
   "2253352adc39d2b0": "Acompanhe o trabalho deste projeto",
   "1d16f116211ddf94": "As tarefas são arquivos Markdown em uma pasta do repositório. O Factory as entrega.",
   "844d0b58acce190d": "Adicionando…",
+  "4a20d0fe0345ce3b": ["Labels of ", ["key"]],
   "a992ae5f423f73cb": "Trabalho",
   "4af59d8ba9c897f2": "Trabalho",
   "583524f59e05bf41": "Pesquisa de issues",

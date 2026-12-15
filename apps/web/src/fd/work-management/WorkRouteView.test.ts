@@ -25,7 +25,7 @@ type TestItem = {
   blocked: boolean;
   blockedBy: ReadonlyArray<string>;
   labels: ReadonlyArray<string>;
-  assignee?: "me" | "someone";
+  assignee?: { id: "me" | "someone"; label: string };
   priority: WorkPriority | null;
   updatedAt: string;
   worked?: boolean;
@@ -192,12 +192,20 @@ vi.mock("../../components/ui/menu", () => ({
     cloneElement(render, {}, children),
   MenuRadioGroup: (props: object) => createElement("div", { ...props, "data-menu-choices": true }),
   MenuRadioItem: (props: object) => createElement("div", props),
+  MenuGroup: world.passthrough,
+  MenuGroupLabel: world.passthrough,
+  MenuCheckboxItem: (props: object) => createElement("div", props),
 }));
 vi.mock("../../components/ui/toggle-group", () => ({
   Toggle: world.passthrough,
   ToggleGroup: (props: object) => createElement("div", { ...props, "data-views": true }),
 }));
 vi.mock("../../env", () => ({ isElectron: false }));
+// The test's window is a stub with no listeners; the rows' column choice needs none here.
+vi.mock("../../hooks/useLocalStorage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../hooks/useLocalStorage")>()),
+  subscribeLocalStorageKey: () => () => undefined,
+}));
 vi.mock("../../hooks/useLiveRefresh", () => ({ useLiveRefresh: () => undefined }));
 vi.mock("../../hooks/useNavigateBack", () => ({ useEscapeToGoBack: () => undefined }));
 vi.mock("../../state/entities", () => ({
@@ -323,6 +331,8 @@ const item = (itemId: string, patch: Partial<TestItem> = {}): TestItem => ({
   updatedAt: "2026-10-31T00:00:00.000Z",
   ...patch,
 });
+const mine = { id: "me", label: "Me" } as const;
+const theirs = { id: "someone", label: "Someone" } as const;
 const project = (environmentId: EnvironmentId, title: string) => ({
   environmentId,
   id: projectId,
@@ -395,6 +405,14 @@ const lastListRead = () => listReads().findLast((input) => !isClosedRead(input))
 const lastClosedRead = () => listReads().findLast(isClosedRead);
 const buttonLabelled = (view: ReactTestRenderer, label: string) =>
   view.root.findAllByType("button").find((node) => labelOf(node.props.children) === label);
+/** The Clear filters under the toolbar, which is there only while something is applied. */
+const appliedClear = (view: ReactTestRenderer) =>
+  view.root
+    .findAll((node) => node.props["data-work-applied"] === true)
+    .flatMap((applied) => applied.findAllByType("button"))
+    .find((node) =>
+      [node.props.children].flat().some((child) => labelOf(child) === "Clear filters"),
+    );
 /** The Filter menu's first-level rows, by field. */
 const filterFields = (view: ReactTestRenderer) =>
   view.root
@@ -467,7 +485,7 @@ beforeEach(() => {
         (input.search === undefined || entry.title.includes(input.search)) &&
         (input.labels === undefined ||
           input.labels.every((label) => entry.labels.includes(label))) &&
-        (input.assignee === undefined || entry.assignee === input.assignee),
+        (input.assignee === undefined || entry.assignee?.id === input.assignee),
     );
     const shown = input.pageCount * world.pageSize;
     return [
@@ -1489,10 +1507,8 @@ describe("the Work filter toolbar", () => {
         (node) =>
           `${node.type}:${node.props["data-filter-field"] ?? node.props["aria-label"] ?? textOf(node)}`,
       );
-  const clearButton = (view: ReactTestRenderer) =>
-    controlsRow(view)
-      .findAllByType("button")
-      .find((node) => textOf(node) === "Clear filters");
+  const appliedRow = (view: ReactTestRenderer) =>
+    view.root.find((node) => node.props["data-work-applied"] === true);
 
   beforeEach(() => {
     stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "ready", assignedToMe: false })]]);
@@ -1514,22 +1530,33 @@ describe("the Work filter toolbar", () => {
     const plain = await open({ project: "env-a:project-a" });
     const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
 
-    expect(controlsOf(plain)).toEqual(controlsOf(filtered));
     expect(controlsOf(plain)).toEqual([
       "button:Open search",
       "input:Search work",
-      "div:Layout",
-      "button:Sort: Updated",
       "button:Filter",
       "input:Find a filter",
       "button:assignee",
       "button:labels",
-      "button:Clear filters",
+      "button:Sort: Updated",
+      "button:Columns",
+      "div:Layout",
     ]);
+    // Only the Filter button changes, to count the fields applied: the label, not the search.
+    expect(controlsOf(filtered)).toEqual(
+      controlsOf(plain).map((control) =>
+        control === "button:Filter" ? "button:Filter1" : control,
+      ),
+    );
+    const count = (view: ReactTestRenderer) =>
+      controlsRow(view)
+        .findAll((node) => node.props["data-filter-count"] !== undefined)
+        .map(textOf);
+    expect(count(plain)).toEqual([]);
+    expect(count(filtered)).toEqual(["1"]);
     expect(controlsOf(plain).filter((control) => control.includes("Assigned to me"))).toEqual([]);
   });
 
-  it("keeps every control on one row at 730 px, the sort an icon menu naming the order", async () => {
+  it("keeps every control on one row at 730 px, the sort naming its order until the search folds", async () => {
     const view = await open({ project: "env-a:project-a" });
     const row = controlsRow(view);
     const classes = String(row.props.className).split(/\s+/);
@@ -1551,9 +1578,15 @@ describe("the Work filter toolbar", () => {
       (node) => node.type === "button" && node.props["data-work-sort"] === true,
     );
     expect(sort.props["aria-label"]).toBe("Sort: Updated");
-    expect(textOf(sort)).toBe("");
-    const choices = row.find((node) => node.props["data-menu-choices"] === true);
-    expect(choices.props.value).toBe("updated");
+    expect(textOf(sort)).toBe("Updated");
+    // The order's name gives way at the width the search does, leaving the icon and its label.
+    const name = sort.find((node) => node.type === "span" && textOf(node) === "Updated");
+    expect(String(name.props.className).split(/\s+/)).toContain(
+      `@max-[${fold![1]}rem]/work-toolbar:hidden`,
+    );
+    const choices = row.find(
+      (node) => node.props["data-menu-choices"] === true && node.props.value === "updated",
+    );
     await act(async () => choices.props.onValueChange("priority"));
     expect(world.navigate).toHaveBeenLastCalledWith({
       to: "/work",
@@ -1562,42 +1595,50 @@ describe("the Work filter toolbar", () => {
     });
   });
 
-  it("reserves a disabled Clear filters without a filter and enables it with one", async () => {
+  it("offers Clear filters under the toolbar, after the chips, only while a filter is applied", async () => {
+    const clearsIn = (node: ReactTestInstance) =>
+      node.findAllByType("button").filter((button) => textOf(button) === "Clear filters");
     const plain = await open({ project: "env-a:project-a" });
-    expect(clearButton(plain)?.props.disabled).toBe(true);
+    expect(clearsIn(plain.root)).toEqual([]);
+    expect(appliedRow(plain).findAllByType("button")).toEqual([]);
+
     world.items = [item("fd-aaaaaa", { title: "Fix the box", labels: ["bug"] })];
     const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
-    expect(clearButton(filtered)?.props.disabled).toBe(false);
+    expect(clearsIn(controlsRow(filtered))).toEqual([]);
+    const applied = appliedRow(filtered);
+    expect(clearsIn(applied)).toHaveLength(1);
+    expect(clearsIn(applied)[0]!.props.disabled).not.toBe(true);
+    const order = applied.findAll(
+      (node) =>
+        (node.type === "ul" && node.props["aria-label"] === "Applied filters") ||
+        (node.type === "button" && textOf(node) === "Clear filters"),
+    );
+    expect(order.map((node) => node.type)).toEqual(["ul", "button"]);
+
+    await act(async () => clearsIn(applied)[0]!.props.onClick());
+    expect(world.navigate).toHaveBeenLastCalledWith({
+      to: "/work",
+      search: { project: "env-a:project-a", assignedToMe: false },
+      replace: true,
+    });
   });
 
-  it("leaves one visible clear control when a search matches nothing, and the toolbar's when it matches", async () => {
-    const visibleClears = (view: ReactTestRenderer) =>
-      view.root
+  it("leaves one clear control when a search matches nothing, and the one under the toolbar when it matches", async () => {
+    const clears = (node: ReactTestInstance) =>
+      node
         .findAllByType("button")
-        .filter(
-          (node) =>
-            /^Clear (search|filters)$/.test(textOf(node)) &&
-            !node.props.disabled &&
-            !hiddenByAncestor(node),
-        );
-    const hiddenByAncestor = (node: ReactTestInstance): boolean =>
-      node.parent !== null &&
-      (node.parent.props["aria-hidden"] === true ||
-        String(node.parent.props.className ?? "")
-          .split(/\s+/)
-          .includes("invisible") ||
-        hiddenByAncestor(node.parent));
+        .filter((button) => /^Clear (search|filters)$/.test(textOf(button)));
     world.items = [item("fd-aaaaaa", { title: "Fix the login form" })];
 
     const nothing = await open({ project: "env-a:project-a", q: "zzzz" });
     expect(JSON.stringify(nothing.toJSON())).toContain("Nothing matches");
-    expect(visibleClears(nothing).map(textOf)).toEqual(["Clear search"]);
-    // The toolbar's stays laid out, so nothing moves.
-    expect(clearButton(nothing)).toBeDefined();
+    expect(clears(nothing.root).map(textOf)).toEqual(["Clear search"]);
+    // The empty list offers its own, so the row under the toolbar holds none.
+    expect(clears(appliedRow(nothing))).toEqual([]);
 
     const found = await open({ project: "env-a:project-a", q: "login" });
-    expect(visibleClears(found).map(textOf)).toEqual(["Clear filters"]);
-    expect(clearButton(found)?.props.disabled).toBe(false);
+    expect(clears(found.root).map(textOf)).toEqual(["Clear filters"]);
+    expect(clears(appliedRow(found))).toHaveLength(1);
   });
 
   it("lists an applied label's chip outside the controls row", async () => {
@@ -1636,9 +1677,9 @@ describe("Work label and assignee filters", () => {
       ],
     }));
     world.items = [
-      item("mine-auth", { labels: ["auth", "urgent"], assignee: "me" }),
-      item("their-auth", { labels: ["auth", "urgent"], assignee: "someone" }),
-      item("mine-ui", { labels: ["ui"], assignee: "me" }),
+      item("mine-auth", { labels: ["auth", "urgent"], assignee: mine }),
+      item("their-auth", { labels: ["auth", "urgent"], assignee: theirs }),
+      item("mine-ui", { labels: ["ui"], assignee: mine }),
     ];
   });
 
@@ -1646,10 +1687,7 @@ describe("Work label and assignee filters", () => {
     const view = await open({ project: "env-a:project-a", labels: ["urgent", "auth"] });
     expect(rows(view).map((row) => row.text)).toEqual([expect.stringContaining("mine-auth")]);
     expect(lastListRead()).toMatchObject({ assignee: "me", labels: ["auth", "urgent"] });
-    const clear = view.root
-      .findAllByType("button")
-      .find((node) => labelOf(node.props.children) === "Clear filters")!;
-    await act(async () => clear.props.onClick());
+    await act(async () => appliedClear(view)!.props.onClick());
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
     expect(rows(view)).toHaveLength(3);
@@ -1660,8 +1698,8 @@ describe("Work label and assignee filters", () => {
   it("applies labels absent from the first page and resets pagination", async () => {
     world.pageSize = 30;
     world.items = [
-      ...Array.from({ length: 35 }, (_, index) => item(`other-${index}`, { assignee: "me" })),
-      item("matching", { labels: ["later"], assignee: "me" }),
+      ...Array.from({ length: 35 }, (_, index) => item(`other-${index}`, { assignee: mine })),
+      item("matching", { labels: ["later"], assignee: mine }),
     ];
     const view = await open({ project: "env-a:project-a" });
     const more = view.root
@@ -2120,7 +2158,12 @@ describe("the Work Filter menu", () => {
         sortBy: "priority",
       });
 
-      await act(async () => buttonLabelled(projectView, "Clear filters")!.props.onClick());
+      // Nothing matches, so the one clear control is the empty list's own.
+      const clears = projectView.root
+        .findAllByType("button")
+        .filter((node) => /^Clear (search|filters)$/.test(textOf(node)));
+      expect(clears.map(textOf)).toEqual(["Clear filters"]);
+      await act(async () => clears[0]!.props.onClick());
       await follow(projectView);
       expect(chips(projectView)).toEqual([]);
       projectView = await reopen();
@@ -2684,6 +2727,15 @@ describe("the board layout", () => {
     expect(rows(view)).toEqual([]);
     expect(viewTabs(view)).toEqual([]);
     expect(layoutSwitch(view).props.value).toEqual(["board"]);
+  });
+
+  it("offers the row columns in the list layout only", async () => {
+    const columnMenus = (view: ReactTestRenderer) =>
+      view.root.findAll(
+        (node) => node.type === "button" && node.props["data-fd-list-columns"] === true,
+      );
+    expect(columnMenus(await open({ project: "env-a:project-a" }))).toHaveLength(1);
+    expect(columnMenus(await open({ project: "env-a:project-a", layout: "board" }))).toEqual([]);
   });
 
   it("opens the layout this device kept when the link names none", async () => {

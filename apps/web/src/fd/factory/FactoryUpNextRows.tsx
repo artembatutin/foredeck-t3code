@@ -54,11 +54,6 @@ export function FactoryUpNextRows({
   const keyOf = (ref: WorkItemRef) =>
     rows.find(({ item }) => item.ref.sourceId === ref.sourceId && item.ref.itemId === ref.itemId)
       ?.item.key;
-  // One row's priority or assignee keeps that slot on every row, so what follows starts in place.
-  const slots = {
-    priority: rows.some(({ item }) => item.priority !== null),
-    assignee: rows.some(({ item }) => item.assignee !== null),
-  };
   // Factory starts none waiting on the owner, so the numbers count only the others.
   const positions = new Map<UpNextEntry, number>();
   for (const entry of ready) {
@@ -72,7 +67,6 @@ export function FactoryUpNextRows({
       entry={entry}
       position={position}
       waitingOn={position === null ? factoryWaitingOn(entry.item, keyOf) : null}
-      slots={slots}
       removable={removable(entry.source)}
       toasts={toasts}
       onOpen={onOpen}
@@ -132,7 +126,6 @@ function UpNextRow({
   entry: { item, before },
   position,
   waitingOn,
-  slots,
   removable,
   toasts,
   onOpen,
@@ -146,7 +139,6 @@ function UpNextRow({
    */
   position: number | "owner" | null;
   waitingOn: ReturnType<typeof factoryWaitingOn>;
-  slots: { readonly priority: boolean; readonly assignee: boolean };
   removable: boolean;
   toasts: ReturnType<typeof useWorkToasts>;
   onOpen: (ref: WorkItemRef) => void;
@@ -196,8 +188,6 @@ function UpNextRow({
       item={item}
       place={typeof position === "number" ? position : null}
       delivery={delivery}
-      prioritySlot={slots.priority}
-      assigneeSlot={slots.assignee}
       onOpen={() => onOpen(item.ref)}
       renderMenuItems={() => (
         <FactoryUpNextRowActions

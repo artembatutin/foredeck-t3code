@@ -19,12 +19,6 @@ export const factoryFleetRowTarget = (
     ref: row.itemRef,
   });
 
-/** An item opened from the Factory page: closing it goes back to Factory where it was. */
-export const factoryPageItemTarget = (target: ReturnType<typeof workItemLinkTarget>) => ({
-  ...target,
-  search: { ...target.search, back: true as const },
-});
-
 /**
  * The badge a fleet row shows under its heading, or null: under Needs you a blocked delivery shows
  * none, since its heading and its meta's "blocked 2h" already say it.

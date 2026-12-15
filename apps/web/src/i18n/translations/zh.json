@@ -21080,6 +21080,13 @@
     " 的交付吗？"
   ],
   "3060426f9f2a2610": "取消交付",
+  "552ae1b4b2538872": "Status",
+  "9ca409a0fc81ab38": "Priority",
+  "be7b96e8255dbe82": "Assignee",
+  "08913452bb275c1b": "标签",
+  "005e847276bb7f72": "Delivery",
+  "af992d403e6fbed1": "Updated",
+  "46ef16d72c0ec8c4": "Columns",
   "7c277a8e814ddfc6": "对话快照 · 选择一个仓库以查看其差异",
   "86f77ff50bf1662e": ["第 ", ["turn"], " 轮快照 · 选择一个仓库以查看其差异"],
   "41b709f1c3eb106c": "历史仓库组",
@@ -21283,7 +21290,6 @@
   "4a3f5271a75de59d": "1d 4h",
   "dc98bebe3be7e5f7": "修复版本",
   "fa6d441c0f93f084": ["移除修复版本 ", ["version"]],
-  "08913452bb275c1b": "标签",
   "84b9d13a2c2e73a6": [
     {
       "i": 1,
@@ -21712,6 +21718,7 @@
   "fb40693aea388a7f": [["status"], " is not in this item's workflow."],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "a49da190d84e03d9": ["Title of ", ["key"]],
+  "83295048fb9a7ed8": ["Status of ", ["key"]],
   "6738d52f5e7831f6": "Assignee",
   "cc3cd8e5d9a5be7c": "Find a person…",
   "ad11534ec878a1f3": "Status",
@@ -21758,6 +21765,7 @@
   "2253352adc39d2b0": "跟踪此项目的工作",
   "1d16f116211ddf94": "任务是仓库某个文件夹中的 Markdown 文件。Factory 负责交付它们。",
   "844d0b58acce190d": "正在添加…",
+  "4a20d0fe0345ce3b": ["Labels of ", ["key"]],
   "a992ae5f423f73cb": "工作项",
   "4af59d8ba9c897f2": "工作项",
   "583524f59e05bf41": "issue 搜索",

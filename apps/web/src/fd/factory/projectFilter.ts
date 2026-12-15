@@ -6,14 +6,24 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 export interface FactorySearch {
   /** `<environmentId>:<projectId>`, the scoped project key, or `all`. */
   readonly project?: string;
+  /** `<sourceId>:<itemId>` of the item open beside the rows. */
+  readonly item?: string;
+  /** The scoped key of the open item's project, which no chip need have chosen. */
+  readonly itemProject?: string;
 }
 
 export const FACTORY_ALL_PROJECTS = "all";
 
 export function validateFactorySearch(raw: Record<string, unknown>): FactorySearch {
-  return typeof raw.project === "string" && raw.project.length > 0
-    ? { project: raw.project.slice(0, 400) }
-    : {};
+  const text = (value: unknown, max: number) =>
+    typeof value === "string" && value.length > 0 ? value.slice(0, max) : undefined;
+  const project = text(raw.project, 400);
+  const item = text(raw.item, 300);
+  const itemProject = text(raw.itemProject, 400);
+  return {
+    ...(project === undefined ? {} : { project }),
+    ...(item === undefined || itemProject === undefined ? {} : { item, itemProject }),
+  };
 }
 
 const STORAGE_KEY = "t3code:factory-project";

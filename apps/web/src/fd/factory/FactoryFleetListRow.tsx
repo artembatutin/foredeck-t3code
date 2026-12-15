@@ -37,8 +37,6 @@ export function FactoryFleetListRow({
   section,
   metaParts,
   sinceTitle,
-  prioritySlot,
-  assigneeSlot,
   onOpen,
 }: {
   row: FactoryFleetRow;
@@ -48,8 +46,6 @@ export function FactoryFleetListRow({
   metaParts: ReadonlyArray<FactoryFleetMetaPart>;
   /** The absolute time the elapsed part counts from. */
   sinceTitle: string;
-  prioritySlot?: boolean;
-  assigneeSlot?: boolean;
   onOpen: () => void;
 }) {
   const gt = useGT();
@@ -193,8 +189,6 @@ export function FactoryFleetListRow({
       deliveryBelow={<FactoryFleetRowReason parts={metaParts} />}
       move={action}
       renderMenuItems={() => actions.items}
-      prioritySlot={prioritySlot}
-      assigneeSlot={assigneeSlot}
       onOpen={onOpen}
       listItem={{ "data-delivery": row.key }}
     >
