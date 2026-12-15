@@ -34,6 +34,8 @@ import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
+import * as SourceControlProviderRegistry from "../../sourceControl/SourceControlProviderRegistry.ts";
+import { sourceControlDefinitions } from "../../sourceControl/sourceControlDefinitions.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import { type WorkActor, type WorkDomainError, WorkService } from "../work-management/index.ts";
 import { taskOfChild } from "./FactoryChildren.ts";
@@ -46,6 +48,7 @@ import {
   watchStartedBy,
 } from "./followThrough.ts";
 import { readBranchApproval } from "./FactoryRecord.ts";
+import * as FactorySettings from "./FactorySettings.ts";
 import { launchThreadId } from "./FactoryThreadEffects.ts";
 import {
   FactoryBranchReadError,
@@ -67,6 +70,7 @@ import {
   retryingHostRequest,
 } from "./git/hostRetry.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
+import { openParentPullRequest } from "./parentPullRequest.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
@@ -727,6 +731,7 @@ const make = Effect.gen(function* () {
   const identities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const pullRequestDetails = yield* PullRequestService.PullRequestService;
   const work = yield* WorkService.WorkService;
+  const settings = yield* FactorySettings.FactorySettings;
   const patience = yield* FactoryCloseOutPatience;
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
@@ -742,6 +747,10 @@ const make = Effect.gen(function* () {
     | RepositoryIdentityResolver.RepositoryIdentityResolver
     | FactoryEvidence.FactoryEvidence
   >();
+  // Where a parent's pull request opens: the host the project's checkout names, if any is set up.
+  const hosts = yield* Effect.serviceOption(
+    SourceControlProviderRegistry.SourceControlProviderRegistry,
+  );
 
   /** A single item's approved task and what its approval rests on. */
   const basisOf = Effect.fn("FactoryPullRequest.basis")(function* (
@@ -1874,7 +1883,62 @@ const make = Effect.gen(function* () {
         yield* work.setStatus(writer, { ref, status: "done" });
       }
     }
+    yield* closeOutParent(delivery);
   });
+
+  /**
+   * The parent's pull request, once the delivery's item was its last child to be done (see
+   * `openParentPullRequest`). Never fails: the child's own close-out has already merged.
+   */
+  const closeOutParent = Effect.fn("FactoryPullRequest.closeOutParent")(
+    function* (delivery: FactoryDeliveryStore.StoredFactoryDelivery) {
+      const project = Option.getOrUndefined(yield* projectService.getShell(delivery.projectId));
+      if (project === undefined) return;
+      const { branches } = yield* settings.get(delivery.projectId);
+      const identity = yield* identities.resolve(project.workspaceRoot);
+      const outcome = yield* openParentPullRequest({
+        cwd: project.workspaceRoot,
+        child: delivery.itemRef,
+        childPullRequestUrl: delivery.state.pullRequest?.url ?? null,
+        projectRepository: sourceControlDefinitions.repositorySelector(
+          identity ?? project.repositoryIdentity,
+        ),
+        branches,
+        work,
+        actor: itemWriter(delivery.deliveryId),
+        noteKey: `factory:${delivery.deliveryId}`,
+        pullRequestOf: (ref) =>
+          deliveries.listByItem(ref).pipe(
+            Effect.map((stored) => {
+              const merged = stored.findLast(
+                ({ state }) => state.status === "done" && state.pullRequest !== null,
+              )?.state.pullRequest;
+              return merged == null ? undefined : { number: merged.number, url: merged.url };
+            }),
+            Effect.orElseSucceed(() => undefined),
+          ),
+      });
+      yield* Effect.logDebug("factory looked at a closed-out item's parent", outcome);
+    },
+    (effect, delivery) =>
+      effect.pipe(
+        (inner) =>
+          Option.isSome(hosts)
+            ? Effect.provideService(
+                inner,
+                SourceControlProviderRegistry.SourceControlProviderRegistry,
+                hosts.value,
+              )
+            : inner,
+        Effect.provideContext(context),
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("factory could not look at a closed-out item's parent", cause),
+        ),
+        Effect.annotateLogs({ deliveryId: delivery.deliveryId }),
+      ),
+  );
 
   const holdCancelledItem: FactoryPullRequest["Service"]["holdCancelledItem"] = Effect.fn(
     "FactoryPullRequest.holdCancelledItem",

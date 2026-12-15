@@ -90,6 +90,21 @@ be read or its branch cannot be made or pushed, the delivery does not start and 
 and the branch; it never falls back to the default branch. Factory's answer to a start names the
 branch the delivery started from.
 
+When Factory merges a child's pull request and sets the child done, it checks the parent. If every
+child of the parent is done and the parent's branch has commits its base lacks, Factory opens a
+pull request from the parent's branch into the branch it was made from. It is titled with the
+parent's key and title, and lists the children merged into it with their pull requests. Turn on
+**Parent pull request as draft** under **Branches** to open it as a draft. Factory writes a note on
+the parent linking the pull request. It never opens a second one while one is open, and it never
+sets the parent done: review and merge the pull request yourself. If the pull request cannot be
+opened, the reason is written as a note on the parent, and the child's delivery still finishes.
+
+Factory checks only when it closes out a merged child. If you close the last child by hand in your
+tracker, no pull request opens for the parent; open it yourself. The same applies one level up: a
+story's pull request into its epic's branch leads to the epic's pull request only when Factory
+closes the story out after a merge. If you merge the story's pull request by hand, open the epic's
+yourself when its children are done.
+
 An item does not need acceptance criteria: a title or one line is enough. When it lists none, the
 author and the reviewer each infer the few behaviors it asks for, and the pull request
 description lists the criteria the review judged, so check there that the item was understood as

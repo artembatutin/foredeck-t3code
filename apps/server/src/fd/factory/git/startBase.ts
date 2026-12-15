@@ -250,7 +250,7 @@ export class ParentBranchError extends Schema.TaggedError<ParentBranchError>()(
 }
 
 /** `pattern` filled in for `item`, with its key and title slug as `workBranchName` makes them. */
-const parentBranchName = (
+export const parentBranchName = (
   pattern: string,
   item: Pick<WorkItemSummary, "ref" | "kind" | "title">,
 ) => {
