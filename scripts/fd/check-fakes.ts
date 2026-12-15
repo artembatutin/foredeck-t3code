@@ -15,7 +15,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { decide, readWorkspace } from "../../.github/scripts/ci-changes.cjs";
 import { vitePlusCommand } from "../check-changed-command.ts";
-import { comparisonBase, docReaderTests, git, gitLines, splitTests } from "../check-changed.ts";
+import { comparisonBase, git, gitLines, splitTests } from "../check-changed.ts";
 
 const SERVER = "apps/server/";
 const SERVER_SRC = "apps/server/src/";
@@ -359,7 +359,6 @@ const testStepFiles = Effect.fn("fdCheck.testStepFiles")(function* (
     candidates.push(...entries.map((entry) => `${dir}/${entry}`));
   }
   const tests = checkChangedTests(code, candidates);
-  for (const test of docReaderTests(changedFiles)) tests.add(test);
   if (decide(changedFiles, readWorkspace(), false).affected.includes("t3")) {
     tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
   }
