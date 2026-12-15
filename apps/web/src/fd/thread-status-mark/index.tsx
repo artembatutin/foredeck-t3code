@@ -10,7 +10,6 @@ import {
   PlugZapIcon,
   ShieldQuestionIcon,
   UnplugIcon,
-  UserRoundIcon,
 } from "lucide-react";
 import type { ComponentType } from "react";
 
@@ -44,7 +43,6 @@ export type ThreadStatusMarkKind =
   | "waiting"
   | "approval"
   | "input"
-  | "request"
   | "limited"
   | "failed"
   | "woke"
@@ -71,7 +69,6 @@ export const THREAD_STATUS_MARKS: Record<
   waiting: { icon: CircleDotDashedIcon, className: "text-muted-foreground" },
   approval: { icon: ShieldQuestionIcon, className: "text-warning-foreground" },
   input: { icon: MessageCircleQuestionIcon, className: "text-work-mark-violet" },
-  request: { icon: UserRoundIcon, className: "text-guest-foreground" },
   limited: { icon: GaugeIcon, className: "text-warning-foreground" },
   failed: { icon: CircleAlertIcon, className: "text-error-foreground" },
   woke: { icon: AlarmClockIcon, className: "text-warning-foreground" },
@@ -92,7 +89,6 @@ export const THREAD_STATUS_WORDS: Record<OwnWordKind, string | Msg> = {
   waiting: msg({ context: "thread status" })`Waiting`,
   approval: msg({ context: "thread status: needs approval" })`Approval`,
   input: msg({ context: "thread status: needs user input" })`Input`,
-  request: msg({ context: "thread status: guest request" })`Request`,
   limited: msg({ context: "thread status: usage limited" })`Limited`,
   failed: msg({ context: "thread status" })`Failed`,
   woke: msg({ context: "thread status: woke from snooze" })`Woke`,
@@ -128,7 +124,6 @@ export function threadStatusMark(input: {
     case "working":
     case "approval":
     case "input":
-    case "request":
     case "limited":
     case "failed":
       return own(status);

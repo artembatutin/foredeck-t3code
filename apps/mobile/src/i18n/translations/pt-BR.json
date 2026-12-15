@@ -2841,7 +2841,6 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' excede o limite de anexo de ", ["size"], "."],
-  "7a852a806bf97a90": "Não foi possível acessar esse ambiente pelo T3 Connect com esta conta.",
   "2cab5cc58b8bf952": "As versões das ferramentas de dispositivo não foram verificadas.",
   "faf9a54c3da0cfa0": "Hub de dispositivos",
   "dd60f32ec278b01d": "Ferramentas do agente",
@@ -5963,6 +5962,7 @@
     ]
   ],
   "782acf290b10128b": "Adicione checkouts Git existentes neste ambiente. Novas conversas usam esta lista; conversas existentes mantêm os repositórios salvos. Remover uma entrada mantém os arquivos. Vários repositórios compartilham seus checkouts e desativam worktrees e o desfazer de turnos inteiros.",
+  "de159b85e20d8b0f": "This machine was added through T3 Connect, which this app does not use. Remove it in Settings → Environments, then pair the machine with a link or QR code.",
   "8286402b302d6c64": ["Concluídas · ", ["roles"]],
   "2cdbb7cd86c70e86": [
     [

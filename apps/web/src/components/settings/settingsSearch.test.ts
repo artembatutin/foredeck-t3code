@@ -346,6 +346,10 @@ describe("searchSettings", () => {
     }
   });
 
+  it("offers no guest links, since Foredeck has no T3 Connect tunnel for guests", () => {
+    expect(searchSettings("Guest links").map((item) => item.id)).not.toContain("guest-links");
+  });
+
   it("offers no OpenTelemetry export, since Foredeck exports no telemetry", () => {
     expect(searchSettings("OpenTelemetry export").map((item) => item.id)).not.toContain(
       "telemetry-export",
@@ -360,7 +364,9 @@ describe("searchSettings", () => {
 
 describe("settings search targets", () => {
   it("requires an environment for an environment's own setting", () => {
-    const result = searchSettings("Guest links").find((item) => item.id === "guest-links")!;
+    const result = searchSettings("Linked environments").find(
+      (item) => item.id === "linked-environments-beta",
+    )!;
     const target = getSettingsSearchTargetScope(result.targetId ?? result.id)!;
     expect(isSettingsSearchScopeAvailable(target.scope, "all")).toBe(false);
     expect(isSettingsSearchScopeAvailable(target.scope, "project")).toBe(false);

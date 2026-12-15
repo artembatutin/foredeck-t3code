@@ -86,6 +86,12 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.map((item) => item.id)).not.toContain("mark-unread");
   });
 
+  it("offers no guest link, even to a caller that still grants one", () => {
+    const callerGrantingGuestLinks = { ...baseState, canShareWithGuest: true };
+    const items = buildThreadActionMenuItems(callerGrantingGuestLinks);
+    expect(items.map((item) => item.label)).not.toContain("Share with guest");
+  });
+
   it("disables only rename where no inline title editor exists", () => {
     const items = buildThreadActionMenuItems({ ...baseState, canRename: false });
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);

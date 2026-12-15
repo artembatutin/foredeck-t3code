@@ -18,6 +18,7 @@ import { v2Now, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixt
 import { threadKey } from "./entities.ts";
 import { applyShellStreamEvent } from "./shellReducer.ts";
 import { isThreadWorking } from "./threadInbox.ts";
+import { canSnooze, threadRaisedHandWhileSnoozed } from "./threadSettled.ts";
 import {
   childThreadInputsTitle,
   createEnvironmentThreadShellAtoms,
@@ -29,7 +30,10 @@ const environmentId = EnvironmentId.make("environment-v2");
 const remoteEnvironmentId = EnvironmentId.make("remote-environment-v2");
 const otherProjectId = ProjectId.make("other-project");
 
-function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environmentId]) {
+function makeHarness(
+  environmentIds: ReadonlyArray<EnvironmentId> = [environmentId],
+  options: { readonly ignoreGuestMessages?: boolean } = {},
+) {
   const connectionPhaseAtom = Atom.family((_environmentId: EnvironmentId) =>
     Atom.make<EnvironmentConnectionPhase>("connected"),
   );
@@ -64,9 +68,35 @@ function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environment
       snapshotAtom,
       connectionPhaseAtom,
       hiddenThreadTagsAtom: () => Atom.make(null),
+      ...options,
     }),
   };
 }
+
+describe("pending guest messages", () => {
+  const waiting = { ...v2ThreadShell, pendingGuestMessageCount: 2, snoozedAt: v2Now };
+  const readShell = (options: { readonly ignoreGuestMessages?: boolean }) => {
+    const { registry, threads, snapshotAtom } = makeHarness([environmentId], options);
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [waiting] });
+    const shell = registry.get(threads.threadShellAtom({ environmentId, threadId: waiting.id }))!;
+    registry.dispose();
+    return shell;
+  };
+
+  it("ask for attention by default", () => {
+    const shell = readShell({});
+    expect(shell.pendingGuestMessageCount).toBe(2);
+    expect(canSnooze(shell, { now: DateTime.formatIso(v2Now) })).toBe(false);
+    expect(threadRaisedHandWhileSnoozed(shell)).toBe(true);
+  });
+
+  it("ask nothing of a client with no guest link controls", () => {
+    const shell = readShell({ ignoreGuestMessages: true });
+    expect(shell.pendingGuestMessageCount).toBe(0);
+    expect(canSnooze(shell, { now: DateTime.formatIso(v2Now) })).toBe(true);
+    expect(threadRaisedHandWhileSnoozed(shell)).toBe(false);
+  });
+});
 
 describe("v2 thread shell lists", () => {
   it("updates cached point and list reads on connection loss and recovery without changing runtime", () => {

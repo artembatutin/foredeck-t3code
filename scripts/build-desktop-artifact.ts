@@ -1587,9 +1587,16 @@ const stageClerkPasskeyNativeBinaries = Effect.fn("stageClerkPasskeyNativeBinari
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const packageEntryPath = yield* fs.realPath(
-    path.join(stageAppDir, "node_modules", "@clerk", "electron-passkeys", "index.js"),
+  const stagedEntryPath = path.join(
+    stageAppDir,
+    "node_modules",
+    "@clerk",
+    "electron-passkeys",
+    "index.js",
   );
+  // Foredeck's desktop has no Clerk sign-in, so it stages no passkey package.
+  if (!(yield* fs.exists(stagedEntryPath))) return;
+  const packageEntryPath = yield* fs.realPath(stagedEntryPath);
   const packageDir = path.dirname(packageEntryPath);
   const packageRequire = NodeModule.createRequire(packageEntryPath);
 

@@ -2498,7 +2498,6 @@
     ]
   ],
   "5906e2d9c2a37c35": ["‘", ["name"], "’이(가) 첨부 파일 한도 ", ["size"], "을(를) 초과합니다."],
-  "7a852a806bf97a90": "이 계정으로는 T3 Connect를 통해 해당 환경에 연결할 수 없습니다.",
   "2cab5cc58b8bf952": "기기 도구 버전을 아직 확인하지 않았습니다.",
   "faf9a54c3da0cfa0": "기기 허브",
   "dd60f32ec278b01d": "에이전트 도구",
@@ -5534,6 +5533,7 @@
     ]
   ],
   "782acf290b10128b": "이 환경에 있는 기존 Git 체크아웃을 추가합니다. 새 대화는 이 목록을 사용하고, 기존 대화는 저장된 저장소를 유지합니다. 항목을 제거해도 파일은 유지됩니다. 여러 저장소를 사용하면 체크아웃을 공유하며 워크트리와 턴 전체 실행 취소가 비활성화됩니다.",
+  "de159b85e20d8b0f": "This machine was added through T3 Connect, which this app does not use. Remove it in Settings → Environments, then pair the machine with a link or QR code.",
   "8286402b302d6c64": ["정리됨 · ", ["roles"]],
   "2cdbb7cd86c70e86": [
     [

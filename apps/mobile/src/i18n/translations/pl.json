@@ -3402,7 +3402,6 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' przekracza limit załącznika ", ["size"], "."],
-  "7a852a806bf97a90": "Nie udało się dotrzeć do tego środowiska przez T3 Connect z tego konta.",
   "2cab5cc58b8bf952": "Wersje narzędzi urządzenia nie zostały sprawdzone.",
   "faf9a54c3da0cfa0": "Centrum urządzeń",
   "dd60f32ec278b01d": "Narzędzia agenta",
@@ -6634,6 +6633,7 @@
     ]
   ],
   "782acf290b10128b": "Dodaj istniejące checkouty Git w tym środowisku. Nowe rozmowy używają tej listy; istniejące rozmowy zachowują zapisane repozytoria. Usunięcie wpisu zachowuje jego pliki. Wiele repozytoriów współdzieli checkouty i wyłącza worktree oraz cofanie całych tur.",
+  "de159b85e20d8b0f": "This machine was added through T3 Connect, which this app does not use. Remove it in Settings → Environments, then pair the machine with a link or QR code.",
   "8286402b302d6c64": ["Dokończone · ", ["roles"]],
   "2cdbb7cd86c70e86": [
     [

@@ -54,6 +54,14 @@ function setup(policies: ReadonlyArray<readonly [EnvironmentId, ManagedPolicySum
   state.policies = new Map(policies);
 }
 
+/** The Clerk and relay values a build from a checkout with T3 Connect configured carries. */
+function stubConnectBuild(): Disposable {
+  vi.stubEnv("VITE_CLERK_PUBLISHABLE_KEY", `pk_test_${btoa("clerk.example.invalid$")}`);
+  vi.stubEnv("VITE_CLERK_JWT_TEMPLATE", "t3-relay");
+  vi.stubEnv("VITE_T3CODE_RELAY_URL", "https://relay.example.invalid");
+  return { [Symbol.dispose]: () => vi.unstubAllEnvs() };
+}
+
 const renderHeader = (environmentId: EnvironmentId) =>
   render(
     <AuthorizedClientsHeaderAction
@@ -68,6 +76,16 @@ const renderHeader = (environmentId: EnvironmentId) =>
 
 describe("AuthorizedClientsHeaderAction", () => {
   const denial = managedCapabilityDenial(remoteClientsOff, "remoteClients")!;
+
+  it("offers a pairing link and nothing that needs T3 Connect, with Clerk and relay values built in", async () => {
+    using _build = stubConnectBuild();
+    setup([]);
+    await using screen = await renderHeader(localId);
+
+    await expect.element(screen.getByRole("button", { name: "Create link" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /another app/i }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: /sign in/i }).query()).toBeNull();
+  });
 
   it("follows the selected service's policy, not the primary's", async () => {
     setup([[serviceId, remoteClientsOff]]);
