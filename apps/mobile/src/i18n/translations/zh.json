@@ -2403,7 +2403,6 @@
     ]
   ],
   "5906e2d9c2a37c35": ["“", ["name"], "”超出了 ", ["size"], " 的附件大小限制。"],
-  "7a852a806bf97a90": "无法使用此账号通过 T3 Connect 访问该环境。",
   "2cab5cc58b8bf952": "尚未检查设备工具版本。",
   "faf9a54c3da0cfa0": "设备中心",
   "dd60f32ec278b01d": "智能体工具",
@@ -5319,6 +5318,7 @@
     ]
   ],
   "782acf290b10128b": "添加此环境中已有的 Git 检出。新对话使用此列表；现有对话保留其已保存的仓库。移除条目会保留其文件。多个仓库共享其检出，并会停用工作树和整轮撤销。",
+  "de159b85e20d8b0f": "This machine was added through T3 Connect, which this app does not use. Remove it in Settings → Environments, then pair the machine with a link or QR code.",
   "8286402b302d6c64": ["已收尾 · ", ["roles"]],
   "2cdbb7cd86c70e86": [
     [

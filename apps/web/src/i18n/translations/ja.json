@@ -5667,6 +5667,7 @@
     ]
   ],
   "782acf290b10128b": "この環境にある既存の Git チェックアウトを追加します。新しい会話はこのリストを使用し、既存の会話は保存済みのリポジトリを維持します。エントリを削除してもファイルは残ります。複数のリポジトリはチェックアウトを共有し、ワークツリーとターン全体の取り消しは無効になります。",
+  "de159b85e20d8b0f": "This machine was added through T3 Connect, which this app does not use. Remove it in Settings → Environments, then pair the machine with a link or QR code.",
   "8286402b302d6c64": ["Settled · ", ["roles"]],
   "2cdbb7cd86c70e86": [
     [

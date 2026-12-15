@@ -129,6 +129,7 @@ const makeHarness = Effect.fn("TestRemoteAuthorization.makeHarness")(function* (
   readonly clerkToken?: ClientCapabilities.CloudSession["Service"]["clerkToken"];
   readonly credentials?: ReadonlyArray<readonly [string, ConnectionCredential]>;
   readonly directWebSocketHeaders?: boolean;
+  readonly relayUrl?: string;
 }) {
   const tokens = yield* Ref.make(
     new Map(
@@ -187,7 +188,7 @@ const makeHarness = Effect.fn("TestRemoteAuthorization.makeHarness")(function* (
   });
   const unexpected = () => Effect.die("Unexpected relay request");
   const relay = ManagedRelay.ManagedRelayClient.of({
-    relayUrl: "https://relay.example.test",
+    relayUrl: input.relayUrl ?? "https://relay.example.test",
     listEnvironments: unexpected,
     listDevices: unexpected,
     createEnvironmentLinkChallenge: unexpected,
@@ -1238,6 +1239,22 @@ describe("RemoteEnvironmentAuthorization", () => {
         expect(loaded.httpAuthorization.accessToken).toBe("loaded-token");
       }).pipe(Effect.provide(harness.layer));
       expect(yield* Ref.get(harness.bootstrapCalls)).toBe(1);
+    }),
+  );
+
+  it.effect("asks to pair again instead of waiting for a sign-in when no relay is configured", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ responses: [], relayUrl: "" });
+      yield* Ref.set(harness.session, Option.none());
+      const failure = yield* Effect.gen(function* () {
+        const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
+        return yield* remote
+          .authorizeDpopHttp({ expectedEnvironmentId: ENVIRONMENT_ID })
+          .pipe(Effect.flip);
+      }).pipe(Effect.provide(harness.layer));
+      expect(failure).toMatchObject({ _tag: "ConnectionBlockedError", reason: "configuration" });
+      expect(failure.detail).toMatch(/pair the machine/i);
+      expect(yield* Ref.get(harness.bootstrapCalls)).toBe(0);
     }),
   );
 

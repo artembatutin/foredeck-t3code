@@ -2778,7 +2778,6 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' exceeds the ", ["size"], " attachment limit."],
-  "7a852a806bf97a90": "Could not reach that environment through T3 Connect with this account.",
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
   "faf9a54c3da0cfa0": "Device hub",
   "dd60f32ec278b01d": "Agent tools",
@@ -5805,6 +5804,7 @@
     ]
   ],
   "782acf290b10128b": "Add existing Git checkouts on this environment. New conversations use this list; existing conversations keep their saved repositories. Removing an entry keeps its files. Multiple repositories share their checkouts and disable worktrees and whole-turn undo.",
+  "de159b85e20d8b0f": "This machine was added through T3 Connect, which this app does not use. Remove it in Settings → Environments, then pair the machine with a link or QR code.",
   "8286402b302d6c64": ["Settled · ", ["roles"]],
   "2cdbb7cd86c70e86": [
     [

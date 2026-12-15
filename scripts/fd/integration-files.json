@@ -81,6 +81,8 @@
     "apps/mobile/src/lib/mobileTheme.ts": "Connects shared fd native palette roles to the existing theme resolver and keeps explicit legacy/named selections available.",
     "apps/mobile/src/lib/mobileThemeRuntime.ts": "Keeps unconfigured Foredeck and explicitly saved legacy/Material You choices on distinct registered runtime variants.",
     "apps/mobile/src/lib/mobileThemeVariables.ts": "Connects generated Foredeck defaults to native APIs without applying legacy platform surface adjustments to the new palette.",
+    "packages/client-runtime/src/authorization/layer.test.ts": "Covers a client without a relay: a missing session asks to pair again instead of waiting for a sign-in.",
+    "packages/client-runtime/src/authorization/service.ts": "Fails a T3 Connect connection at once when the client has no relay, instead of waiting forever for a sign-in that cannot exist.",
     "packages/client-runtime/src/providerClients.ts": "Registers browser-safe local and Cloud definitions so native clients share provider identity, glyphs and supported settings metadata.",
     "apps/mobile/src/lib/typography.ts": "Maps existing native text roles to the shared fd typography without changing their public API.",
     "apps/mobile/src/lib/fontFamilies.ts": "Defaults the existing font preference to the platform system family on every platform instead of a bundled display font.",

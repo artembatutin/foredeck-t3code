@@ -5804,6 +5804,7 @@
     ]
   ],
   "782acf290b10128b": "Add existing Git checkouts on this environment. New conversations use this list; existing conversations keep their saved repositories. Removing an entry keeps its files. Multiple repositories share their checkouts and disable worktrees and whole-turn undo.",
+  "de159b85e20d8b0f": "This machine was added through T3 Connect, which this app does not use. Remove it in Settings → Environments, then pair the machine with a link or QR code.",
   "8286402b302d6c64": ["Settled · ", ["roles"]],
   "2cdbb7cd86c70e86": [
     [

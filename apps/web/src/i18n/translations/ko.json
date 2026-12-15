@@ -5534,6 +5534,7 @@
     ]
   ],
   "782acf290b10128b": "이 환경에 있는 기존 Git 체크아웃을 추가합니다. 새 대화는 이 목록을 사용하고, 기존 대화는 저장된 저장소를 유지합니다. 항목을 제거해도 파일은 유지됩니다. 여러 저장소를 사용하면 체크아웃을 공유하며 워크트리와 턴 전체 실행 취소가 비활성화됩니다.",
+  "de159b85e20d8b0f": "This machine was added through T3 Connect, which this app does not use. Remove it in Settings → Environments, then pair the machine with a link or QR code.",
   "8286402b302d6c64": ["Settled · ", ["roles"]],
   "2cdbb7cd86c70e86": [
     [

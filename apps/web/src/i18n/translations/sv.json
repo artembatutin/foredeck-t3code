@@ -5911,6 +5911,7 @@
     ]
   ],
   "782acf290b10128b": "Lägg till befintliga Git-utcheckningar i den här miljön. Nya konversationer använder den här listan; befintliga konversationer behåller sina sparade repon. Om du tar bort en post behålls dess filer. Flera repon delar sina utcheckningar och inaktiverar worktrees och ångra för hela omgångar.",
+  "de159b85e20d8b0f": "This machine was added through T3 Connect, which this app does not use. Remove it in Settings → Environments, then pair the machine with a link or QR code.",
   "8286402b302d6c64": ["Settled · ", ["roles"]],
   "2cdbb7cd86c70e86": [
     [
