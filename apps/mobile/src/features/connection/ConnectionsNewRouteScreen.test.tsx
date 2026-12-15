@@ -33,7 +33,17 @@ vi.mock("@react-navigation/native", () => ({
   useRoute: () => ({ name: "ConnectionsNew" }),
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
-vi.mock("@clerk/expo", () => ({ useAuth: () => ({ isLoaded: false, isSignedIn: false }) }));
+// A build that still carries the account and relay keys an upstream build would have.
+vi.mock("expo-constants", () => ({
+  default: {
+    expoConfig: {
+      extra: {
+        relay: { url: "https://relay.example.test" },
+        clerk: { publishableKey: "pk_test_example", jwtTemplate: "relay" },
+      },
+    },
+  },
+}));
 vi.mock("expo-camera", () => ({
   CameraView: () => null,
   useCameraPermissions: () => [null, vi.fn()],
@@ -42,7 +52,6 @@ vi.mock("expo-haptics", () => ({
   notificationAsync: vi.fn(async () => {}),
   NotificationFeedbackType: { Success: "success", Error: "error" },
 }));
-vi.mock("../../components/ui/ListRow", () => ({ ListRow: () => null }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/AppText", () => ({
@@ -76,11 +85,6 @@ vi.mock("../settings/settings-navigation", () => ({
 }));
 vi.mock("../layout/workspace/workspace-selection-store", () => ({
   workspaceHasColumns: () => false,
-}));
-vi.mock("../cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
-vi.mock("./CloudEnvironmentRows", () => ({ CloudEnvironmentRows: () => null }));
-vi.mock("./environmentSections", () => ({
-  splitEnvironmentSections: () => ({ connectedCloudEnvironments: [] }),
 }));
 vi.mock("./devAutoConnect", () => ({
   autoConnectReport: () => ({ connecting: false, error: null }),
@@ -152,6 +156,24 @@ it("splits a pasted pairing link and preserves the code during address edits", (
       expect(address.value).toBe(value);
       expect(code.value).toBe("replacement-code");
     }
+  } finally {
+    act(() => root.unmount());
+  }
+});
+
+it("offers pairing and no account sign-in, even in a build with account keys", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal("__DEV__", false);
+  harness.pendingConnectionError = null;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+
+  try {
+    act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    expect(container.querySelector('input[aria-label="Address"]')).not.toBeNull();
+    expect(container.querySelector('input[aria-label="Code"]')).not.toBeNull();
+    expect(container.textContent).toContain("t3 pair");
+    expect(container.textContent).not.toMatch(/sign in|T3 Connect|managed relay/i);
   } finally {
     act(() => root.unmount());
   }

@@ -98,3 +98,34 @@ it("leaves no app source importing expo-observe", () => {
   );
   expect(importers).toEqual([]);
 });
+
+it("builds in no account sign-in or relay URL, even with their keys in the build environment", async () => {
+  vi.stubEnv("T3CODE_RELAY_URL", "https://relay.test");
+  buildEnv.tracing = {
+    EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_example",
+    EXPO_PUBLIC_CLERK_JWT_TEMPLATE: "relay",
+    EXPO_PUBLIC_CLERK_GOOGLE_WEB_CLIENT_ID: "google-web-client",
+  };
+  const config = await loadConfig("production");
+  const plugins = (config.plugins ?? []).map((plugin) =>
+    Array.isArray(plugin) ? plugin[0] : plugin,
+  );
+  expect(plugins.filter((name) => String(name).includes("clerk"))).toEqual([]);
+  expect(config.extra).not.toHaveProperty("clerk");
+  expect(config.extra).not.toHaveProperty("relay");
+  expect(JSON.stringify(config.extra)).not.toMatch(/pk_test_example|google-web-client|relay\.test/);
+});
+
+it("leaves no app source signing in to an account or registering with the relay", () => {
+  const sources = (
+    NodeFS.readdirSync(NodePath.join(import.meta.dirname, "src"), {
+      recursive: true,
+    }) as string[]
+  ).filter((file) => /\.(ts|tsx|js|jsx)$/.test(file) && !/\.test\.tsx?$/.test(file));
+  const importers = sources.filter((file) =>
+    /@clerk\/|\.registerDevice\(|\.registerLiveActivity\(|getDevicePushTokenAsync/.test(
+      NodeFS.readFileSync(NodePath.join(import.meta.dirname, "src", file), "utf8"),
+    ),
+  );
+  expect(importers).toEqual([]);
+});

@@ -1,20 +1,15 @@
 # Mobile notifications
 
-Get push alerts, Live Activities, and home-screen widgets on iOS and Android when agents finish, fail, or need your approval or input.
+The Foredeck mobile app shows agent activity while it is open and connected to your machines. It sends no alerts while it is closed.
 
-## Prerequisites
+## While the app is open
 
-- Sign in to **T3 Connect** on both your phone and host machine (direct/Tailscale connections alone do not deliver background push notifications).
-- Enable **Publish agent activity** in **Settings → Sharing & access** on the host.
-- Enable **Device Notifications** in **Settings → Notifications** on mobile (Android requires Android 7.0+ and Google Play services).
+- Threads that are waiting for your approval or input show that state in the thread list and on the thread, as soon as the host reports it.
+- The app reaches your machines by pairing alone, over your local network or Tailscale. See [Remote access](./remote-access.md#pair-over-a-lan-or-private-network).
 
-## Live updates and widgets
+## While the app is closed
 
-- **Live progress**: Enable **Live Activity Updates** (iOS), **Agent Live Updates** (Android 16+, check **Live Update Settings** if missing), or **Ongoing Agent Activity** (older Android). Finished results stay visible for up to 15 minutes.
-- **Silent live updates (Android 8+)**: Keep **Ongoing agent activity** on and disable **Agent alerts** in Android system notification settings.
-- **iOS widget**: Add the **Agent Activity** widget to your Home Screen or Lock Screen (refreshes when you open T3; marks unfinished work stale after 10 minutes).
+- No push alerts, Live Activities or Android Live Updates arrive. The phone registers no push token or device id with any relay or push service, so nothing can reach it while the app is closed.
+- The **Agent Activity** widget no longer updates. The **Subscription usage** widget keeps showing the quotas the app last read from your connected machines.
 
-## Notes
-
-- Ordinary alerts are muted while the mobile app is in the foreground, though viewing a thread on another device does not silence your phone.
-- Force-stopping T3 Code in Android system Settings pauses push delivery until you reopen the app.
+Open the app to catch up on threads that finished or need you while it was closed.
