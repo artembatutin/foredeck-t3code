@@ -29,7 +29,11 @@ When an agent opens a device, it floats over chat by default (disable **Settings
 
 ## Remote connections
 
-Device video streams through the environment server (works over LAN, Tailscale, and T3 Connect). Live video requires HTTPS or `localhost`—plain HTTP remote origins fall back to still images on iOS and disable video on Android (except Expo Simulators).
+Device video streams through the environment server (works over LAN and Tailscale). Live video requires HTTPS or `localhost`—plain HTTP remote origins fall back to still images on iOS and disable video on Android (except Expo Simulators).
+
+## Connect a phone or browser
+
+No account is needed. On the host, enable **Settings → Sharing & access → Network access** (and **Tailscale HTTPS** to reach it from outside your LAN), then create a pairing link there. Scan its QR code with the mobile app, or open the link in a browser on the other machine. A CLI host runs `t3 pair` instead. See [Remote access](./remote-access.md#pair-over-a-lan-or-private-network).
 
 ## SSH device hosts
 
