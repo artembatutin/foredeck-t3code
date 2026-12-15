@@ -349,6 +349,8 @@ export function createEnvironmentThreadShellAtoms(input: {
   readonly hiddenThreadTagsAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<ReadonlyArray<string> | null>;
+  /** For a client with no guest link controls: a waiting guest message then asks nothing of its user. */
+  readonly ignoreGuestMessages?: boolean;
 }) {
   // Point reads and aggregate lists share values without keeping an atom alive
   // for every listed thread. Replaced source objects can be collected.
@@ -379,7 +381,12 @@ export function createEnvironmentThreadShellAtoms(input: {
         threadRuntimeIsActive(shell.runtime) ||
         shell.runtime?.status === "idle" ||
         shell.runtime?.status === "failed";
-      value = { ...shell, connectionPhase, remoteWorking: remote && !ownState };
+      value = {
+        ...shell,
+        ...(input.ignoreGuestMessages && { pendingGuestMessageCount: 0 }),
+        connectionPhase,
+        remoteWorking: remote && !ownState,
+      };
       byEnvironment.set(key, value);
     }
     return value;

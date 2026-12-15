@@ -424,7 +424,7 @@
     "apps/server/src/orchestration-v2/testkit/fixtures/tool_call_read_only_on_request/output.ts": "Verifies a registry agent's approval lists exactly what its request offers, nothing longer included.",
     "apps/server/src/orchestration-v2/testkit/fixtures/tool_call_read_only_on_request/registry_once_only_transcript.ndjson": "Records a registry agent's request offering only allow-once and reject-once, the case an invented session choice broke.",
     "apps/server/src/orchestration-v2/testkit/AcpRegistryReplayFixtures.integration.test.ts": "Checks that the registry approval replays, with and without a longer-lasting choice, stay in the registry provider's fixture suite.",
-    "apps/web/src/state/threads.ts": "Gives the shared thread commands this client's live provider snapshots, which they judge a host's refusal by before dispatching a turn.",
+    "apps/web/src/state/threads.ts": "Gives the shared thread commands this client's live provider snapshots, which they judge a host's refusal by before dispatching a turn. Builds web thread shells that ignore waiting guest messages, since web and desktop have no guest link controls to answer them.",
     "apps/mobile/src/state/threads.ts": "Gives the shared thread commands this client's live provider snapshots, which they judge a host's refusal by before dispatching a turn.",
     "apps/mobile/src/state/use-selected-thread-requests.ts": "Tells the shared answer command whether the answer starts a turn, so it can refuse one the provider's host would.",
     "apps/mobile/src/features/threads/PendingUserInputCard.tsx": "Holds an answer whose turn the provider's host would refuse, saying why and offering the modes that host allows since this card replaces the composer, while leaving the question dismissible.",
@@ -1033,6 +1033,9 @@
     "apps/web/src/hooks/useThreadActionMenu.ts": "Drops the Share with guest action and its flag.",
     "apps/web/src/routes/guest.tsx": "Deleted: the /guest route of the removed guest page.",
     "apps/web/src/routes/pair.tsx": "Drops the guest auth state, which only the removed guest page had.",
-    "apps/web/src/connection/runtime.browser.test.ts": "Deleted: it only checked that the removed guest page opened no connection."
+    "apps/web/src/connection/runtime.browser.test.ts": "Deleted: it only checked that the removed guest page opened no connection.",
+    "packages/client-runtime/src/state/threadShell.ts": "Lets a client with no guest link controls build thread shells that count no waiting guest messages, so its status, snooze and inbox rules ask nothing it cannot answer. Mobile keeps the default.",
+    "packages/client-runtime/src/state/threadShell.test.ts": "Checks that waiting guest messages ask for attention by default and ask nothing when a client ignores them.",
+    "apps/web/src/state/threads.guestMessages.test.ts": "Checks that the web's own thread shells raise no guest request and keep Snooze open for a thread with guest messages waiting."
   }
 }
