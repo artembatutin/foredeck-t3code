@@ -518,7 +518,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }),
   );
 
-  it.effect("omits update feeds for pull request preview builds", () =>
+  it.effect("bakes no update feed into any build, even with a repository named", () =>
     Effect.gen(function* () {
       const preview = yield* createBuildConfig(
         "mac",
@@ -551,14 +551,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
 
       assert.isNull(preview.publish);
       assert.isNull(previewChannel.publish);
-      assert.deepStrictEqual(release.publish, [
-        {
-          provider: "github",
-          owner: "pingdotgg",
-          repo: "t3code",
-          releaseType: "release",
-        },
-      ]);
+      // Foredeck updates by reinstalling, so GITHUB_REPOSITORY can never point a build at upstream.
+      assert.isNull(release.publish);
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
@@ -645,8 +639,9 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
 
   it.effect("names updatable AppImages without a version and apart per channel", () =>
     Effect.gen(function* () {
+      // Only a local mock-updates build still has a feed to update an AppImage from.
       const appImageName = (version: string) =>
-        createBuildConfig("linux", "AppImage", version, false, false, undefined, undefined).pipe(
+        createBuildConfig("linux", "AppImage", version, false, true, 4141, undefined).pipe(
           Effect.map((config) => (config.appImage as { artifactName: string }).artifactName),
         );
 
@@ -2098,9 +2093,12 @@ it.layer(NodeServices.layer)("the UX preview build", (it) => {
       assert.equal(assistant.productName, "Foredeck Assistant Preview");
       assert.isNull(assistant.publish);
       assert.deepStrictEqual((assistant.mac as { protocols: unknown }).protocols, []);
-      const ordinary = yield* macConfig("0.0.45");
-      assert.equal(ordinary.appId, "com.t3tools.t3code");
-      assert.isNotNull(ordinary.publish);
+      // A repository named at build time no longer bakes in a feed for any release track.
+      for (const version of ["0.0.45", "0.0.45-nightly.20261017.2"]) {
+        const ordinary = yield* macConfig(version);
+        assert.equal(ordinary.appId, "com.t3tools.t3code");
+        assert.isNull(ordinary.publish, version);
+      }
     }),
   );
 

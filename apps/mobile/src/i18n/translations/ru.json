@@ -8714,6 +8714,7 @@
   "2b28f45376f05f99": "Не удалось начать ревью",
   "5e967ff6a8a89887": "Ревью агентом",
   "2a198a0b08977644": "Finished, not seen yet",
+  "db7944a0aacb6a76": "Foredeck does not check for or download updates. Update it by reinstalling from its own repository.",
   "dd0da2838ba51720": ["Отвязать ", ["key"], "?"],
   "6238835f9a65ba3d": "И элемент, и тред останутся; удаляется только связь между ними.",
   "924e0352121dc0b3": "Отвязать",
