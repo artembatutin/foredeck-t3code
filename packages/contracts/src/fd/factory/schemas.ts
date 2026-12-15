@@ -430,6 +430,33 @@ export const FactoryPipelineSettings = Schema.Struct({
 });
 export type FactoryPipelineSettings = typeof FactoryPipelineSettings.Type;
 
+/** The parent branch pattern before a project changes it. */
+export const FACTORY_PARENT_BRANCH_PATTERN_DEFAULT = "release/{key}";
+
+/** Where new work branches start and how a parent's own branch is named. */
+export const FactoryBranchSettings = Schema.Struct({
+  /**
+   * Where an item with no parent starts: `default`, the remote's default branch, freshly
+   * fetched; `checkout`, what the project folder has checked out (its remote branch when only
+   * behind it).
+   */
+  topLevelStart: Schema.Literals(["default", "checkout"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("default" as const)),
+  ),
+  /** A parent item's branch name: `{key}` is the item's key, `{slug}` its title. */
+  parentBranchPattern: TrimmedNonEmptyString.check(
+    Schema.isMaxLength(200),
+    Schema.makeFilter(
+      (pattern) =>
+        pattern.includes("{key}") ||
+        "The parent branch pattern needs {key}, so each parent gets a branch of its own.",
+    ),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(FACTORY_PARENT_BRANCH_PATTERN_DEFAULT))),
+  /** Whether a parent branch's pull request opens as a draft. */
+  parentPullRequestDraft: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+});
+export type FactoryBranchSettings = typeof FactoryBranchSettings.Type;
+
 /**
  * A project's Factory settings, stored in Factory's own table. Absent keys decode to the
  * defaults, so a row saved by an older server keeps loading. A delivery refuses to start while
@@ -488,6 +515,7 @@ export const FactoryProjectSettings = Schema.Struct({
   ),
   pipelineId: FactorySlug.pipe(Schema.withDecodingDefault(Effect.succeed("standard"))),
   pipeline: FactoryPipelineSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  branches: FactoryBranchSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /**
    * `automatic` lets the project assistant authorize a brief the rater (a scheduled task's run)
    * proposed, within the project's caps and unless it changes Factory's own checks. Every other

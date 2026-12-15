@@ -7,7 +7,13 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+
+import * as ServerConfig from "../../config.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
+import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as Factory from "./index.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -41,7 +47,42 @@ const settingsRows = Effect.gen(function* () {
   return rows[0]?.count;
 });
 
+/** `live` with Git, which checks a parent branch pattern before it is saved. */
+const withGit = live.pipe(
+  Layer.provideMerge(GitVcsDriver.layer),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "fd-factory-settings-" })),
+  Layer.provideMerge(VcsProcess.layer),
+  Layer.provideMerge(NodeCrypto.layer),
+  Layer.provideMerge(NodeServices.layer),
+);
+
 describe("FactorySettings", () => {
+  it.effect("saves the branch settings and refuses a pattern Git cannot take as a branch", () =>
+    Effect.gen(function* () {
+      const settings = yield* FactorySettings.FactorySettings;
+      const branches = {
+        topLevelStart: "checkout" as const,
+        parentBranchPattern: "epic/{key}-{slug}",
+        parentPullRequestDraft: true,
+      };
+      yield* settings.set(alpha, { ...verifiable, branches });
+      assert.deepStrictEqual((yield* settings.get(alpha)).branches, branches);
+
+      for (const parentBranchPattern of [
+        "release/{key}..{slug}",
+        "release/{key}.lock",
+        "{key} x",
+      ]) {
+        const refused = yield* Effect.flip(
+          settings.set(alpha, { ...verifiable, branches: { ...branches, parentBranchPattern } }),
+        );
+        assert.strictEqual(refused._tag, "FactoryBranchPatternInvalidError");
+        assert.include(refused.message, `"${parentBranchPattern}" cannot name a Git branch`);
+      }
+      assert.deepStrictEqual((yield* settings.get(alpha)).branches, branches);
+    }).pipe(Effect.provide(withGit)),
+  );
+
   it.effect("returns the defaults without writing, then the stored settings", () =>
     Effect.gen(function* () {
       const settings = yield* FactorySettings.FactorySettings;
@@ -66,6 +107,11 @@ describe("FactorySettings", () => {
           planApproval: "owner",
           merge: "owner",
           reviewers: [],
+        },
+        branches: {
+          topLevelStart: "default",
+          parentBranchPattern: "release/{key}",
+          parentPullRequestDraft: false,
         },
         intake: "owner",
       });

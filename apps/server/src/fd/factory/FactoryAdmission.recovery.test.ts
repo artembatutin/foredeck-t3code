@@ -177,8 +177,15 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
 
 const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
 
+// The fake repository has no remote default branch: new work starts from the checkout.
 const useVerify = Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
-  settings.set(projectId, decodeSettings({ verifyCommand: { executable: "vp", args: ["test"] } })),
+  settings.set(
+    projectId,
+    decodeSettings({
+      verifyCommand: { executable: "vp", args: ["test"] },
+      branches: { topLevelStart: "checkout" },
+    }),
+  ),
 );
 const service = FactoryService.FactoryService;
 const drain = Effect.flatMap(FactoryWorker.FactoryWorker, (worker) => worker.drain);

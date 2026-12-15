@@ -97,7 +97,7 @@ import { type FactoryBranchUnavailableError, freshBranchName } from "./git/fresh
 import { FactoryForgeScopes } from "./git/credentialScope.ts";
 import { hasNoCommit } from "./git/headCommit.ts";
 import { FactoryRemoteMissingError, hasNoRemote } from "./git/remote.ts";
-import { deliveryBaseRef } from "./git/startBase.ts";
+import { makeNewWorkBaseRef, type ProjectStartBaseError } from "./git/startBase.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import { readChangedPaths } from "./git/changedPaths.ts";
@@ -523,6 +523,7 @@ export type FactoryStartError =
   | TaskFolderError
   | FactoryBranchUnavailableError
   | FactoryRemoteMissingError
+  | ProjectStartBaseError
   | FactoryDeliveryIdError
   | FactoryDeliveryIdConflictError
   | FactoryReviewedExecutionInvalidError
@@ -1154,6 +1155,7 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const crypto = yield* SecureRandom.SecureRandom;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
+  const newWorkBase = yield* makeNewWorkBaseRef;
   // Starts of one item, by its canonical spelling. One server owns a T3 home, so an in-process
   // lock is enough, as for Work's thread starts.
   const itemLocks = yield* KeyedLock.make<string>();
@@ -1619,9 +1621,11 @@ const make = Effect.gen(function* () {
         if (yield* hasNoRemote(project.workspaceRoot).pipe(Effect.provideContext(gitContext))) {
           return yield* new FactoryRemoteMissingError({ workspaceRoot: project.workspaceRoot });
         }
-        const baseRef = yield* deliveryBaseRef(project.workspaceRoot).pipe(
-          Effect.provideContext(gitContext),
-        );
+        const { branches } = yield* settings.get(projectId);
+        const baseRef = yield* newWorkBase({
+          cwd: project.workspaceRoot,
+          topLevelStart: branches.topLevelStart,
+        });
         const workspace = { type: "worktree", baseRef, branch } as const;
         yield* launches.checkWorktreeBase({ projectId, workspaceStrategy: workspace });
 

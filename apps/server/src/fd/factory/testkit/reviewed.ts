@@ -91,9 +91,16 @@ export const markerWritten = (world: World, marker: string) =>
       .pipe(Effect.orElseSucceed(() => false));
   });
 
-/** The settings given, the rest at their defaults, with the author on a model the catalog offers. */
+/**
+ * The settings given, the rest at their defaults, with the author on a model the catalog offers
+ * and new work starting from the checkout, where the harness commits its task.
+ */
 const settingsOf = (settings: object) =>
-  decodeSettings({ roles: { author: selection("test-model") }, ...settings });
+  decodeSettings({
+    roles: { author: selection("test-model") },
+    branches: { topLevelStart: "checkout" },
+    ...settings,
+  });
 
 /** Replaces the project's settings. */
 export const setSettings = (world: World, settings: object) =>

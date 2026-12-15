@@ -9,6 +9,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as FactorySettingsStore from "./persistence/FactorySettingsStore.ts";
@@ -53,6 +54,19 @@ export class FactoryPipelineInvalidError extends Schema.TaggedError<FactoryPipel
     return this.reason === "no_review"
       ? `The Factory pipeline of project ${this.projectId} needs the code review or a reviewer.`
       : `Two reviewers in the Factory pipeline of project ${this.projectId} share an id.`;
+  }
+}
+
+/** The key and slug a parent branch pattern is tried with before it is saved. */
+const SAMPLE_PARENT = { key: "FD-12", slug: "add-the-export-menu" } as const;
+
+/** The parent branch pattern gives, for a sample parent, a name Git refuses as a branch. */
+export class FactoryBranchPatternInvalidError extends Schema.TaggedError<FactoryBranchPatternInvalidError>()(
+  "FactoryBranchPatternInvalidError",
+  { projectId: ProjectId, pattern: Schema.String, sample: Schema.String },
+) {
+  override get message(): string {
+    return `The parent branch pattern "${this.pattern}" cannot name a Git branch: for key ${SAMPLE_PARENT.key} and slug ${SAMPLE_PARENT.slug} it gives "${this.sample}", which Git refuses as a branch name.`;
   }
 }
 
@@ -107,7 +121,10 @@ export class FactorySettings extends Context.Service<
       settings: FactoryProjectSettings,
     ) => Effect.Effect<
       void,
-      FactorySettingsStorageError | FactoryUnknownPipelineError | FactoryPipelineInvalidError
+      | FactorySettingsStorageError
+      | FactoryUnknownPipelineError
+      | FactoryPipelineInvalidError
+      | FactoryBranchPatternInvalidError
     >;
     /**
      * The settings a delivery runs with. With no verify command saved, the project's own script
@@ -146,6 +163,36 @@ const make = Effect.gen(function* () {
   const projects = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
   const fileSystem = yield* Effect.serviceOption(FileSystem.FileSystem);
   const path = yield* Effect.serviceOption(Path.Path);
+  const git = yield* Effect.serviceOption(GitVcsDriver.GitVcsDriver);
+
+  /** Whether Git takes the pattern, filled in for a sample parent, as a branch name. */
+  const checkParentBranchPattern = Effect.fn("FactorySettings.checkParentBranchPattern")(function* (
+    projectId: ProjectId,
+    pattern: string,
+  ) {
+    if (Option.isNone(git)) return;
+    const sample = pattern
+      .replaceAll("{key}", SAMPLE_PARENT.key)
+      .replaceAll("{slug}", SAMPLE_PARENT.slug);
+    const checked = yield* git.value
+      .execute({
+        operation: "FactorySettings.checkParentBranchPattern",
+        cwd: process.cwd(),
+        args: ["check-ref-format", "--branch", sample],
+        allowNonZeroExit: true,
+        timeoutMs: 10_000,
+      })
+      .pipe(
+        Effect.map((result) => result.exitCode === 0),
+        Effect.catchTags({
+          GitCommandError: (cause) =>
+            Effect.fail(new FactorySettingsStorageError({ operation: "set", projectId, cause })),
+        }),
+      );
+    if (!checked) {
+      return yield* new FactoryBranchPatternInvalidError({ projectId, pattern, sample });
+    }
+  });
 
   const verifyCommandOf = Effect.fn("FactorySettings.verifyCommandOf")(function* (
     projectId: ProjectId,
@@ -203,6 +250,7 @@ const make = Effect.gen(function* () {
       if (new Set(reviewers.map(({ id }) => id)).size !== reviewers.length) {
         return yield* new FactoryPipelineInvalidError({ projectId, reason: "duplicate_reviewer" });
       }
+      yield* checkParentBranchPattern(projectId, settings.branches.parentBranchPattern);
       const write = Effect.gen(function* () {
         const before = yield* store.get(projectId);
         const commandChanged = !sameCommand(

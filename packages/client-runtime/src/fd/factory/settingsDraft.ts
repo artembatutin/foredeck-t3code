@@ -6,6 +6,7 @@ import type {
 } from "@t3tools/contracts";
 import {
   FACTORY_REVIEWERS_MAX,
+  type FactoryBranchSettings,
   type FactoryCommand,
   type FactoryCommandProposal,
   type FactoryPipelineSettings,
@@ -28,6 +29,7 @@ export const FACTORY_SETTINGS_BOUNDS = {
   highRiskEffortLength: 64,
   reviewerNameLength: 60,
   reviewerInstructionsLength: 4000,
+  parentBranchPatternLength: 200,
 } as const;
 
 /** A command as the form edits it: the executable and each argument on its own, never a shell line. */
@@ -60,6 +62,9 @@ export interface FactoryPipelineDraft {
   readonly merge: FactoryPipelineSettings["merge"];
 }
 
+/** Branch settings as the form edits them; the pattern holds the text its input holds. */
+export type FactoryBranchesDraft = FactoryBranchSettings;
+
 /**
  * Project settings as the Factory form edits them. Limits hold the text their inputs hold.
  * `base` is the server value the draft keeps the fields it does not edit from (pipelineId).
@@ -75,6 +80,7 @@ export interface FactorySettingsDraft {
   readonly highRiskEffort: string;
   readonly pipeline: FactoryPipelineDraft;
   readonly intake: FactoryProjectSettings["intake"];
+  readonly branches: FactoryBranchesDraft;
   /** Options a model change took off a role because its new model does not offer them. */
   readonly droppedRoleOptions: Partial<
     Record<FactoryRoleName, ReadonlyArray<ProviderOptionSelection>>
@@ -87,6 +93,7 @@ export type FactorySettingsField =
   | "highRiskEffort"
   | `limits.${FactoryLimitName}`
   | "pipeline.review"
+  | "branches.parentBranchPattern"
   | `pipeline.reviewers.${string}.name`
   | `pipeline.reviewers.${string}.instructions`;
 
@@ -134,6 +141,7 @@ export const factorySettingsDraft = (settings: FactoryProjectSettings): FactoryS
   },
   pipeline: pipelineDraft(settings.pipeline),
   intake: settings.intake,
+  branches: { ...settings.branches },
   droppedRoleOptions: {},
 });
 
@@ -253,6 +261,23 @@ const pipelineFromDraft = (
   };
 };
 
+const branchesFromDraft = (
+  draft: FactoryBranchesDraft,
+  errors: FactorySettingsErrors,
+): FactoryBranchSettings => {
+  const parentBranchPattern = draft.parentBranchPattern.trim();
+  if (parentBranchPattern.length === 0) {
+    errors["branches.parentBranchPattern"] = "Enter a pattern with {key}.";
+  } else if (parentBranchPattern.length > FACTORY_SETTINGS_BOUNDS.parentBranchPatternLength) {
+    errors["branches.parentBranchPattern"] =
+      `Use at most ${FACTORY_SETTINGS_BOUNDS.parentBranchPatternLength} characters.`;
+  } else if (!parentBranchPattern.includes("{key}")) {
+    errors["branches.parentBranchPattern"] =
+      "Include {key}, so each parent gets a branch of its own.";
+  }
+  return { ...draft, parentBranchPattern };
+};
+
 /**
  * The settings a draft saves, or a message for each field it cannot save. The fields the draft
  * does not edit come from its base unchanged.
@@ -297,6 +322,7 @@ export const factorySettingsFromDraft = (
     ),
   };
   const pipeline = pipelineFromDraft(draft.pipeline, errors);
+  const branches = branchesFromDraft(draft.branches, errors);
   if (Object.keys(errors).length > 0) return { _tag: "Invalid", errors };
   return {
     _tag: "Valid",
@@ -311,6 +337,7 @@ export const factorySettingsFromDraft = (
       highRiskEffort,
       pipeline,
       intake: draft.intake,
+      branches,
     },
   };
 };
@@ -353,6 +380,11 @@ const samePipeline = (left: FactoryPipelineDraft, right: FactoryPipelineDraft) =
   left.merge === right.merge &&
   sameReviewers(left.reviewers, right.reviewers);
 
+const sameBranches = (left: FactoryBranchesDraft, right: FactoryBranchesDraft) =>
+  left.topLevelStart === right.topLevelStart &&
+  left.parentBranchPattern === right.parentBranchPattern &&
+  left.parentPullRequestDraft === right.parentPullRequestDraft;
+
 const FACTORY_LIMIT_NAMES = [
   "maxFixRounds",
   "maxReviewRounds",
@@ -389,7 +421,10 @@ export type FactorySettingKey =
   | "merge"
   | FactoryLimitName
   | "blockingSeverities"
-  | "highRiskEffort";
+  | "highRiskEffort"
+  | "topLevelStart"
+  | "parentBranchPattern"
+  | "parentPullRequestDraft";
 
 const factorySettingLabels = {
   verifyCommand: msg("Verify command"),
@@ -407,6 +442,9 @@ const factorySettingLabels = {
   ...factoryLimitLabels,
   blockingSeverities: msg("Blocking severities"),
   highRiskEffort: msg("High-risk effort"),
+  topLevelStart: msg("Top-level items start from"),
+  parentBranchPattern: msg("Parent branch pattern"),
+  parentPullRequestDraft: msg("Parent pull request as draft"),
 } satisfies Record<FactorySettingKey, Parameters<M>[0]>;
 
 type FactorySettingChange = { readonly differs: boolean; readonly key: FactorySettingKey };
@@ -450,6 +488,18 @@ const factorySettingsComparison = (
       key: "blockingSeverities",
     },
     { differs: draft.highRiskEffort !== unedited.highRiskEffort, key: "highRiskEffort" },
+    {
+      differs: draft.branches.topLevelStart !== unedited.branches.topLevelStart,
+      key: "topLevelStart",
+    },
+    {
+      differs: draft.branches.parentBranchPattern !== unedited.branches.parentBranchPattern,
+      key: "parentBranchPattern",
+    },
+    {
+      differs: draft.branches.parentPullRequestDraft !== unedited.branches.parentPullRequestDraft,
+      key: "parentPullRequestDraft",
+    },
   ];
 };
 
@@ -469,7 +519,8 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
     ) ||
     FACTORY_ROLE_NAMES.some((role) => !sameSelection(draft.roles[role], unedited.roles[role])) ||
     FACTORY_LIMIT_NAMES.some((limit) => draft.limits[limit] !== unedited.limits[limit]) ||
-    !samePipeline(draft.pipeline, unedited.pipeline)
+    !samePipeline(draft.pipeline, unedited.pipeline) ||
+    !sameBranches(draft.branches, unedited.branches)
   );
 };
 
@@ -501,6 +552,10 @@ const FACTORY_SETTINGS_FIXED_AT_START: ReadonlySet<FactorySettingKey> = new Set(
   "merge",
   "maxFixRounds",
   "maxReviewRounds",
+  // Read when a delivery starts and picks its branch; one already started keeps its base.
+  "topLevelStart",
+  "parentBranchPattern",
+  "parentPullRequestDraft",
 ]);
 
 /**
@@ -534,6 +589,9 @@ export const rebaseFactorySettingsDraft = (
     pipeline: samePipeline(draft.pipeline, pipelineDraft(draft.base.pipeline))
       ? pipelineDraft(next.pipeline)
       : draft.pipeline,
+    branches: sameBranches(draft.branches, draft.base.branches)
+      ? { ...next.branches }
+      : draft.branches,
     roles: {
       planner: followed("planner"),
       author: followed("author"),

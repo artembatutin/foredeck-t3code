@@ -16,6 +16,7 @@ import {
   factoryMainCheckText,
   type FactoryLimitName,
   factoryProjectProviders,
+  type FactoryBranchesDraft,
   type FactoryPipelineDraft,
   type FactoryReviewerDraft,
   factoryReviewerModelChoice,
@@ -547,6 +548,7 @@ function SettingsEditor({
           onDraft={setDraft}
         />
       ) : null}
+      <BranchesSection draft={draft} errors={errors} disabled={disabled} onDraft={setDraft} />
       <View className="gap-3">
         <Text textRole="footnote" className="px-2 font-t3-medium text-foreground-muted">
           <T>Limits</T>
@@ -746,6 +748,81 @@ export function RoleEditor({
 }
 
 /** The queue's choice, then each stage-strip step under the strip's name; only the steps a project decides hold a control. */
+/** Where new work branches start, how a parent's branch is named and how its pull request opens. */
+function BranchesSection({
+  draft,
+  errors,
+  disabled,
+  onDraft,
+}: {
+  readonly draft: FactorySettingsDraft;
+  readonly errors: FactorySettingsErrors;
+  readonly disabled: boolean;
+  readonly onDraft: (draft: FactorySettingsDraft) => void;
+}) {
+  const gt = useGT();
+  const { branches } = draft;
+  const setBranches = (change: Partial<FactoryBranchesDraft>) =>
+    onDraft({ ...draft, branches: { ...branches, ...change } });
+  const starts = [
+    {
+      id: "default",
+      title: gt({ context: "where new work branches start" })`Default branch`,
+      description: gt`An item with no parent starts from the remote's default branch, freshly fetched.`,
+    },
+    {
+      id: "checkout",
+      title: gt({ context: "where new work branches start" })`Checkout`,
+      description: gt`An item with no parent starts from what the project folder has checked out.`,
+    },
+  ] as const;
+  const start = starts.find((entry) => entry.id === branches.topLevelStart) ?? starts[0];
+  return (
+    <View className="gap-3">
+      <ListSection title={gt({ context: "Factory settings block" })`Branches`}>
+        <ChoiceRow
+          label={gt`Top-level items start from`}
+          value={start.title}
+          description={start.description}
+          disabled={disabled}
+          choices={starts.map((entry) => ({
+            id: entry.id,
+            title: entry.title,
+            selected: entry.id === branches.topLevelStart,
+          }))}
+          onChoose={(id) => {
+            const chosen = starts.find((entry) => entry.id === id);
+            if (chosen !== undefined) setBranches({ topLevelStart: chosen.id });
+          }}
+        />
+        <View className="border-t border-border-subtle">
+          <ListToggleRow
+            label={gt`Parent pull request as draft`}
+            description={gt`Opens a parent branch's pull request as a draft once all its children are done.`}
+            disabled={disabled}
+            value={branches.parentPullRequestDraft}
+            onValueChange={(parentPullRequestDraft) => setBranches({ parentPullRequestDraft })}
+          />
+        </View>
+      </ListSection>
+      <Field
+        label={gt`Parent branch pattern`}
+        hint={gt`The branch a parent item's children build on: ${{ keyToken: "{key}" }} is its key, ${{ slugToken: "{slug}" }} its title.`}
+        error={errors["branches.parentBranchPattern"]}
+      >
+        <AppTextInput
+          accessibilityLabel={gt`Parent branch pattern`}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!disabled}
+          value={branches.parentBranchPattern}
+          onChangeText={(parentBranchPattern) => setBranches({ parentBranchPattern })}
+        />
+      </Field>
+    </View>
+  );
+}
+
 function PipelineSection({
   draft,
   errors,
