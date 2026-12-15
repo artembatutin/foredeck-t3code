@@ -847,6 +847,47 @@ describe("WorkThreads.start with Factory's branch settings", () => {
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
 
+  it.effect("starts a child's implement thread on its parent's branch, made from main", () =>
+    Effect.gen(function* () {
+      const { checkout, merged } = yield* checkoutOnFeatureBranch;
+      const { control, layer } = yield* setup({
+        workspaceRoot: checkout,
+        startBase: factoryStartBase,
+      });
+      const parent = yield* Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const threads = yield* WorkThreads.WorkThreads;
+        const source = yield* work.saveSource(owner, {
+          projectId,
+          label: "Tasks",
+          config: markdownConfig("tasks"),
+        });
+        const epic = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Epic" });
+        const child = yield* work.createItem(owner, {
+          sourceId: source.sourceId,
+          title: "Ticket",
+          parent: epic.ref.itemId,
+        });
+        yield* threads.start(starter, {
+          ref: child.ref,
+          creationSource: "web",
+          mode: "implement",
+          workspaceStrategy: { type: "worktree" },
+          force: true,
+        });
+        return epic;
+      }).pipe(Effect.provide(layer));
+
+      const branch = `release/${parent.ref.itemId}`;
+      assert.deepStrictEqual(launchedBases(control), [`refs/remotes/origin/${branch}`]);
+      assert.include(yield* git(checkout, ["ls-remote", "--heads", "origin", branch]), merged);
+      assert.strictEqual(
+        yield* git(checkout, ["config", `branch.${branch}.t3-merge-base`]),
+        "main",
+      );
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
   it.effect(
     "refuses an implement start, naming the setting, when the default branch cannot be fetched",
     () =>

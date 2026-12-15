@@ -418,6 +418,20 @@ const pullRequestOf = ({ pullRequest, pullRequestThread, threads }: FactoryDeliv
 };
 
 /**
+ * What a start tells its caller: the branch the work is on and the branch it started from, which
+ * its pull request targets. An item with a parent starts from its parent's branch.
+ */
+export const startedMessage = ({
+  branch,
+  baseRef,
+}: Pick<FactoryDeliveryState, "branch" | "baseRef">) => {
+  const base = baseRef.replace(/^refs\/(remotes\/[^/]+|heads)\//, "");
+  return base === "HEAD"
+    ? `Delivering on branch ${branch}, started from the project checkout's HEAD.`
+    : `Delivering on branch ${branch}, started from ${base}; its pull request targets ${base}.`;
+};
+
+/**
  * A delivery as clients see it: summaries of receipts, reviews and newest stage attempts, never
  * evidence paths, and no log but the bounded end of a blocking verify's when `getForClient` read
  * one. The current plan round's plan rides along for the plan gate. `needsYou` is set only at the

@@ -11,6 +11,7 @@ import {
 } from "@t3tools/contracts";
 import {
   type WorkItemRef,
+  type WorkItemSummary,
   type WorkStartThreadInput,
   type WorkStartThreadResult,
   type WorkThreadMode,
@@ -61,12 +62,20 @@ export interface WorkThreadStart {
 /**
  * Where an implement or plan thread's new worktree starts in a project's checkout, declared by
  * a feature composed above Work (Factory's branch settings), so a thread starts where a delivery
- * of the item would. Without one, the checkout's `HEAD`. A refusal's message reaches the caller.
+ * of the item would: an item with a parent on its parent's branch, whose parents `read` reads.
+ * Without one, the checkout's `HEAD`. A refusal's message reaches the caller.
  */
 export class WorkStartBase extends Context.Reference<
   (input: {
     readonly projectId: ProjectId;
     readonly workspaceRoot: string;
+    readonly item: Pick<WorkItemSummary, "ref" | "kind" | "key" | "title" | "parent">;
+    readonly read: (
+      ref: WorkItemRef,
+    ) => Effect.Effect<
+      Pick<WorkItemSummary, "ref" | "kind" | "key" | "title" | "parent">,
+      { readonly _tag: string }
+    >;
   }) => Effect.Effect<string, { readonly message: string }>
 >("t3/fd/work-management/WorkThreads/WorkStartBase", {
   defaultValue: () => () => Effect.succeed("HEAD"),
@@ -225,6 +234,8 @@ const make = Effect.gen(function* () {
         ? yield* startBase({
             projectId: project.projectId,
             workspaceRoot: project.workspaceRoot,
+            item,
+            read: (ref) => adapter.get(runtime, ref.itemId),
           }).pipe(Effect.mapError((error) => new WorkInvalid({ detail: error.message })))
         : "HEAD";
     const workspaceStrategy: ThreadLaunch.ThreadLaunchWorkspaceStrategy = worktree

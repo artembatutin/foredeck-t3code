@@ -77,6 +77,19 @@ when your checkout is only behind it, starts from that remote branch; a checkout
 its own, no upstream or a failed fetch starts from its current commit. A delivery or thread
 already started keeps the base it started from.
 
+An item with a parent, such as a Jira ticket under an epic or a GitHub sub-issue, works on its
+parent's branch instead, so an epic's tickets collect there rather than landing on the default
+branch one at a time. The branch is named by **Parent branch pattern** under **Branches** in
+**Settings → Factory**, `release/{key}` unless you change it: `{key}` is the parent's key and
+`{slug}` its title, as in the item's own `feature/` branch. When the parent's branch does not exist
+yet, Factory makes it from where an item with no parent starts and pushes it to your remote; when
+it does, Factory fetches it first. The item's pull request targets the parent's branch, and before
+it merges Factory brings in what merged into the parent's branch since. A sub-task under a story
+under an epic works on the story's branch, which is made from the epic's. When the parent cannot
+be read or its branch cannot be made or pushed, the delivery does not start and names the parent
+and the branch; it never falls back to the default branch. Factory's answer to a start names the
+branch the delivery started from.
+
 An item does not need acceptance criteria: a title or one line is enough. When it lists none, the
 author and the reviewer each infer the few behaviors it asks for, and the pull request
 description lists the criteria the review judged, so check there that the item was understood as

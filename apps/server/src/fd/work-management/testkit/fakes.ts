@@ -446,6 +446,7 @@ export const fakeAdapter = (
             body: body.text,
             bodyTruncated: body.truncated,
             labels: input.labels ?? [],
+            parent: input.parent ?? null,
           });
         }),
       ),

@@ -12,7 +12,7 @@ import type * as FactorySettings from "./FactorySettings.ts";
 import type * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import type { FactoryBranchUnavailableError } from "./git/freshBranch.ts";
 import type { FactoryRemoteMissingError } from "./git/remote.ts";
-import type { ProjectStartBaseError } from "./git/startBase.ts";
+import type { ParentBranchError, ProjectStartBaseError } from "./git/startBase.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import type { FactoryReviewedExecutionInvalidError } from "./reviewedExecution.ts";
 import type * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -46,6 +46,7 @@ export type FactoryServiceError =
   | FactoryBranchUnavailableError
   | FactoryRemoteMissingError
   | ProjectStartBaseError
+  | ParentBranchError
   | FactoryStoreError
   | ThreadLaunch.ThreadLaunchBaseRefError
   | ThreadLaunch.ThreadLaunchBranchExistsError
@@ -218,6 +219,8 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
       });
     // Its message names the setting that chose the default branch, and none of Git's own text.
     case "ProjectStartBaseError":
+    // Its message names the parent and its branch.
+    case "ParentBranchError":
       return new FactoryError({ reason: "refused", message: error.message });
     case "ThreadLaunchBranchConflictError":
       return new FactoryError({
