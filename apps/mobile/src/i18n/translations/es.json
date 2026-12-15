@@ -7276,58 +7276,6 @@
   "04c97ae61f290b83": "Los chats laterales empiezan después del primer mensaje.",
   "48b6684ebd5e0190": "Disponible cuando el worktree del hilo esté configurado.",
   "dda9fdfd76d93cca": ["En ejecución desde hace ", ["elapsed"], " s"],
-  "222febaf80bd2401": "Desactualizado",
-  "8f29268b15b0a3c9": "Con errores",
-  "23690dc2752c51ab": "Terminado",
-  "4489e5aa60e36321": "El trabajo del agente falló",
-  "1e214b4c22f50149": "El trabajo del agente terminó",
-  "6b2f7deb47aa1b0f": "Estado del agente desactualizado",
-  "12e4510bcfeef6b2": "Aprobación",
-  "7d9704d50fa99df2": "Respuesta",
-  "9a26c77caf8469e4": "No hay agentes activos",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agente activo"],
-        "other": [["count"], " agentes activos"]
-      }
-    ]
-  ],
-  "7ab883f5e0a44930": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " activo"],
-        "other": [["count"], " activos"]
-      }
-    ]
-  ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " requiere atención"],
-        "other": [["count"], " requieren atención"]
-      }
-    ]
-  ],
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " te necesita"],
-        "other": [["count"], " te necesitan"]
-      }
-    ]
-  ],
-  "f5d52ecc6e4e824d": ["Inicia sesión en ", ["product"], " para ver los agentes"],
-  "48e19f09d546191b": ["No se pudo contactar con ", ["product"]],
-  "46031a631d8ffd36": "Cargando agentes…",
   "715f10c75e69c6df": "Cuenta",
   "018f9e5edf0f7b0a": ["Abre ", ["app"], " para actualizar"],
   "b41df0905d0e909e": "No se informó límite de sesión",
@@ -10471,6 +10419,16 @@
       {
         "one": [["count"], " comprobación con fallos"],
         "other": [["count"], " comprobaciones con fallos"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " requiere atención"],
+        "other": [["count"], " requieren atención"]
       }
     ]
   ],

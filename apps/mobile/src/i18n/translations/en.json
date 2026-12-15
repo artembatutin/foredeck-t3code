@@ -7081,58 +7081,6 @@
   "04c97ae61f290b83": "Side chats start after the first message.",
   "48b6684ebd5e0190": "Available once the thread's worktree is set up.",
   "dda9fdfd76d93cca": ["Running for ", ["elapsed"], "s"],
-  "222febaf80bd2401": "Out of date",
-  "8f29268b15b0a3c9": "Failed",
-  "23690dc2752c51ab": "Done",
-  "4489e5aa60e36321": "Agent work failed",
-  "1e214b4c22f50149": "Agent work completed",
-  "6b2f7deb47aa1b0f": "Agent status out of date",
-  "12e4510bcfeef6b2": "Approval",
-  "7d9704d50fa99df2": "Input",
-  "9a26c77caf8469e4": "No active agents",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " active agent"],
-        "other": [["count"], " active agents"]
-      }
-    ]
-  ],
-  "7ab883f5e0a44930": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " active"],
-        "other": [["count"], " active"]
-      }
-    ]
-  ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " needs attention"],
-        "other": [["count"], " need attention"]
-      }
-    ]
-  ],
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " needs you"],
-        "other": [["count"], " need you"]
-      }
-    ]
-  ],
-  "f5d52ecc6e4e824d": ["Sign in to ", ["product"], " to see agents"],
-  "48e19f09d546191b": ["Couldn't reach ", ["product"]],
-  "46031a631d8ffd36": "Loading agents…",
   "715f10c75e69c6df": "Account",
   "018f9e5edf0f7b0a": ["Open ", ["app"], " to refresh"],
   "b41df0905d0e909e": "No session limit reported",
@@ -10261,6 +10209,16 @@
       {
         "one": [["count"], " check failing"],
         "other": [["count"], " checks failing"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs attention"],
+        "other": [["count"], " need attention"]
       }
     ]
   ],

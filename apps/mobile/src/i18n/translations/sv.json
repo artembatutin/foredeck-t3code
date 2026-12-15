@@ -7201,58 +7201,6 @@
   "04c97ae61f290b83": "Sidochattar startar efter det första meddelandet.",
   "48b6684ebd5e0190": "Tillgängligt när trådens worktree har konfigurerats.",
   "dda9fdfd76d93cca": ["Har körts i ", ["elapsed"], " s"],
-  "222febaf80bd2401": "Inaktuell",
-  "8f29268b15b0a3c9": "Misslyckades",
-  "23690dc2752c51ab": "Klar",
-  "4489e5aa60e36321": "Agentens arbete misslyckades",
-  "1e214b4c22f50149": "Agentens arbete slutfördes",
-  "6b2f7deb47aa1b0f": "Agentstatus inaktuell",
-  "12e4510bcfeef6b2": "Godkännande",
-  "7d9704d50fa99df2": "Indata",
-  "9a26c77caf8469e4": "Inga aktiva agenter",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiv agent"],
-        "other": [["count"], " aktiva agenter"]
-      }
-    ]
-  ],
-  "7ab883f5e0a44930": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiv"],
-        "other": [["count"], " aktiva"]
-      }
-    ]
-  ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " behöver uppmärksamhet"],
-        "other": [["count"], " behöver uppmärksamhet"]
-      }
-    ]
-  ],
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " behöver dig"],
-        "other": [["count"], " behöver dig"]
-      }
-    ]
-  ],
-  "f5d52ecc6e4e824d": ["Logga in på ", ["product"], " för att se agenter"],
-  "48e19f09d546191b": ["Kunde inte nå ", ["product"]],
-  "46031a631d8ffd36": "Läser in agenter…",
   "715f10c75e69c6df": "Konto",
   "018f9e5edf0f7b0a": ["Öppna ", ["app"], " för att uppdatera"],
   "b41df0905d0e909e": "Ingen sessionsgräns rapporterades",
@@ -10366,6 +10314,16 @@
       {
         "one": [["count"], " kontroll misslyckas"],
         "other": [["count"], " kontroller misslyckas"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " behöver uppmärksamhet"],
+        "other": [["count"], " behöver uppmärksamhet"]
       }
     ]
   ],

@@ -7302,58 +7302,6 @@
   "04c97ae61f290b83": "Les discussions annexes sont disponibles après le premier message.",
   "48b6684ebd5e0190": "Disponible une fois le worktree du fil configuré.",
   "dda9fdfd76d93cca": ["En cours depuis ", ["elapsed"], " s"],
-  "222febaf80bd2401": "Obsolète",
-  "8f29268b15b0a3c9": "En échec",
-  "23690dc2752c51ab": "Terminé",
-  "4489e5aa60e36321": "Échec du travail de l’agent",
-  "1e214b4c22f50149": "Travail de l’agent terminé",
-  "6b2f7deb47aa1b0f": "Statut de l’agent obsolète",
-  "12e4510bcfeef6b2": "Approbation",
-  "7d9704d50fa99df2": "Réponse",
-  "9a26c77caf8469e4": "Aucun agent actif",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent actif"],
-        "other": [["count"], " agents actifs"]
-      }
-    ]
-  ],
-  "7ab883f5e0a44930": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " actif"],
-        "other": [["count"], " actifs"]
-      }
-    ]
-  ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " demande votre attention"],
-        "other": [["count"], " demandent votre attention"]
-      }
-    ]
-  ],
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " a besoin de vous"],
-        "other": [["count"], " ont besoin de vous"]
-      }
-    ]
-  ],
-  "f5d52ecc6e4e824d": ["Connectez-vous à ", ["product"], " pour voir les agents"],
-  "48e19f09d546191b": ["Impossible de joindre ", ["product"]],
-  "46031a631d8ffd36": "Chargement des agents…",
   "715f10c75e69c6df": "Compte",
   "018f9e5edf0f7b0a": ["Ouvrez ", ["app"], " pour actualiser"],
   "b41df0905d0e909e": "Aucune limite de session signalée",
@@ -10510,6 +10458,16 @@
       {
         "one": [["count"], " vérification en échec"],
         "other": [["count"], " vérifications en échec"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " demande votre attention"],
+        "other": [["count"], " demandent votre attention"]
       }
     ]
   ],

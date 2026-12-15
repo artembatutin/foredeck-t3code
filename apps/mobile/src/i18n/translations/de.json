@@ -7334,58 +7334,6 @@
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "48b6684ebd5e0190": "Verfügbar, sobald der Worktree des Threads eingerichtet ist.",
   "dda9fdfd76d93cca": ["Läuft seit ", ["elapsed"], " s"],
-  "222febaf80bd2401": "Veraltet",
-  "8f29268b15b0a3c9": "Fehlgeschlagen",
-  "23690dc2752c51ab": "Fertig",
-  "4489e5aa60e36321": "Agentenarbeit fehlgeschlagen",
-  "1e214b4c22f50149": "Agentenarbeit abgeschlossen",
-  "6b2f7deb47aa1b0f": "Agentenstatus veraltet",
-  "12e4510bcfeef6b2": "Genehmigung",
-  "7d9704d50fa99df2": "Eingabe",
-  "9a26c77caf8469e4": "Keine aktiven Agenten",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiver Agent"],
-        "other": [["count"], " aktive Agenten"]
-      }
-    ]
-  ],
-  "7ab883f5e0a44930": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiv"],
-        "other": [["count"], " aktiv"]
-      }
-    ]
-  ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " braucht Aufmerksamkeit"],
-        "other": [["count"], " brauchen Aufmerksamkeit"]
-      }
-    ]
-  ],
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " braucht dich"],
-        "other": [["count"], " brauchen dich"]
-      }
-    ]
-  ],
-  "f5d52ecc6e4e824d": ["Melde dich bei ", ["product"], " an, um Agenten zu sehen"],
-  "48e19f09d546191b": [["product"], " nicht erreichbar"],
-  "46031a631d8ffd36": "Agenten werden geladen…",
   "715f10c75e69c6df": "Konto",
   "018f9e5edf0f7b0a": ["Öffne ", ["app"], " zum Aktualisieren"],
   "b41df0905d0e909e": "Kein Sitzungslimit gemeldet",
@@ -10494,6 +10442,16 @@
       {
         "one": [["count"], " Check fehlgeschlagen"],
         "other": [["count"], " Checks fehlgeschlagen"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " braucht Aufmerksamkeit"],
+        "other": [["count"], " brauchen Aufmerksamkeit"]
       }
     ]
   ],

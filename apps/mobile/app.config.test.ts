@@ -129,3 +129,12 @@ it("leaves no app source signing in to an account or registering with the relay"
   );
   expect(importers).toEqual([]);
 });
+
+it("offers only widgets that the app fills from local data", async () => {
+  const config = await loadConfig("production");
+  const widgetsPlugin = (config.plugins ?? []).find(
+    (plugin) => Array.isArray(plugin) && plugin[0] === "expo-widgets",
+  ) as [string, { readonly widgets: ReadonlyArray<{ readonly name: string }> }] | undefined;
+  // Only the relay fed the Agent Activity widget, so it would show a stale or empty state.
+  expect(widgetsPlugin?.[1].widgets.map((widget) => widget.name)).toEqual(["SubscriptionUsage"]);
+});
