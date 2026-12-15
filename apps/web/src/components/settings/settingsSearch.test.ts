@@ -346,6 +346,12 @@ describe("searchSettings", () => {
     }
   });
 
+  it("offers no OpenTelemetry export, since Foredeck exports no telemetry", () => {
+    expect(searchSettings("OpenTelemetry export").map((item) => item.id)).not.toContain(
+      "telemetry-export",
+    );
+  });
+
   it("keeps catalog result ids unique", () => {
     const ids = SETTINGS_SEARCH_ITEMS.map((item) => item.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -353,10 +359,8 @@ describe("searchSettings", () => {
 });
 
 describe("settings search targets", () => {
-  it("requires an environment for the resolved telemetry export destination", () => {
-    const result = searchSettings("OpenTelemetry export").find(
-      (item) => item.id === "telemetry-export",
-    )!;
+  it("requires an environment for an environment's own setting", () => {
+    const result = searchSettings("Guest links").find((item) => item.id === "guest-links")!;
     const target = getSettingsSearchTargetScope(result.targetId ?? result.id)!;
     expect(isSettingsSearchScopeAvailable(target.scope, "all")).toBe(false);
     expect(isSettingsSearchScopeAvailable(target.scope, "project")).toBe(false);
