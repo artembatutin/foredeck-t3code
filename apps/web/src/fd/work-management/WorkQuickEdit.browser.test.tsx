@@ -1,5 +1,5 @@
 import appCss from "~/index.css?inline";
-import { workBoardColumns } from "@t3tools/client-runtime/fd/work-management";
+import { workBoardColumnOf, workBoardColumns } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import {
   WorkItemId,
@@ -44,8 +44,9 @@ vi.mock("./useWorkToasts", () => ({
 vi.mock("./WorkUnsentCommentMark", () => ({ WorkUnsentCommentMark: () => null }));
 
 import { act, fakeTimers, render } from "../../../test/render";
-import { FdListRowGrid } from "../list-rows";
+import { FdListRowGrid, FdListTable } from "../list-rows";
 import { WorkBoard, type WorkBoardEntry } from "./WorkBoard";
+import { workMoveTargets } from "./WorkMoveMenu";
 import { useWorkQuickEdits, WORK_DOUBLE_CLICK_MS } from "./WorkQuickEdit";
 import { WorkItemRow } from "./WorkRouteView";
 
@@ -124,45 +125,62 @@ type SurfaceProps = {
   holds?: boolean;
   /** Its place in the queue or what it waits on, and that place's whole meaning. */
   place?: { text: string; title: string } | undefined;
+  /** A list row's status moves, as its status and its menu's Status offer them. */
+  onMove?: ((key: string) => void) | undefined;
 };
 
 /** The list's rows, written through the list's own edits. */
-function Rows({ entries, onSelect, holds = false, place }: SurfaceProps) {
+function Rows({ entries, onSelect, holds = false, place, onMove }: SurfaceProps) {
   const quick = useWorkQuickEdits({ onStale: () => undefined, toastAnchor });
   return (
-    <FdListRowGrid>
-      {entries.map(({ source, item }) => (
-        <WorkItemRow
-          key={item.key}
-          environmentId={environmentId}
-          projectId={ProjectId.make("project-a")}
-          source={source}
-          item={quick.shown(item)}
-          signal={null}
-          rowSignal={undefined}
-          group={undefined}
-          sourceCount={1}
-          ownedLabels={[]}
-          place={place?.text}
-          placeTitle={place?.title}
-          prioritySlot={entries.some(({ item }) => item.priority !== null)}
-          assigneeSlot={entries.some(({ item }) => item.assignee !== null)}
-          markDone={false}
-          mention={null}
-          priorityScheme={null}
-          statusWorkflow={null}
-          onMarkDone={async () => undefined}
-          selected={false}
-          onSelect={onSelect}
-          openHidesList={() => holds}
-          canWrite
-          canMove
-          onEdit={quick.update}
-          suggestionsOf={() => [amy]}
-          statusMenuOf={() => null}
-        />
-      ))}
-    </FdListRowGrid>
+    <FdListTable>
+      <FdListRowGrid>
+        {entries.map(({ source, item }) => (
+          <WorkItemRow
+            key={item.key}
+            environmentId={environmentId}
+            projectId={ProjectId.make("project-a")}
+            source={source}
+            item={quick.shown(item)}
+            signal={null}
+            rowSignal={undefined}
+            group={undefined}
+            sourceCount={1}
+            ownedLabels={[]}
+            place={place?.text}
+            placeTitle={place?.title}
+            markDone={false}
+            mention={null}
+            priorityScheme={null}
+            statusWorkflow={null}
+            onMarkDone={async () => undefined}
+            selected={false}
+            onSelect={onSelect}
+            openHidesList={() => holds}
+            canWrite
+            canMove
+            onEdit={quick.update}
+            suggestionsOf={() => [amy]}
+            labelCountsOf={() => new Map()}
+            statusMenuOf={(_, shown) =>
+              onMove === undefined
+                ? null
+                : {
+                    move: workMoveTargets(
+                      columns,
+                      tasks,
+                      workBoardColumnOf(columns, shown),
+                      null,
+                      (column) => column.name,
+                    ),
+                    loading: false,
+                    onMove,
+                  }
+            }
+          />
+        ))}
+      </FdListRowGrid>
+    </FdListTable>
   );
 }
 
@@ -277,9 +295,16 @@ describe.each(surfaces)("$name", ({ Surface }) => {
       { ref, assignToMe: true },
       { ref, assignee: null },
     ]);
-    await expect
-      .element(page.getByRole("combobox", { name: "Assignee: Unassigned" }))
-      .toBeInTheDocument();
+    // Unassigned is offered on hover: unseen in a row and taking no room on a card, so no role
+    // query finds it.
+    await vi.waitFor(() =>
+      expect(
+        screen
+          .card()
+          .querySelector("[data-row-unassigned] [data-row-control='assignee']")
+          ?.getAttribute("aria-label"),
+      ).toBe("Assignee: Unassigned"),
+    );
     expect(screen.onSelect).not.toHaveBeenCalled();
   });
 
@@ -287,9 +312,14 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     using _styles = appStyles();
     await using screen = await mount({ source: writable, item: itemOf({ assignee: null }) });
     const target = screen.card().querySelector<HTMLElement>("[data-row-unassigned]")!;
-    expect(getComputedStyle(target).opacity).toBe("0");
+    // A row keeps the column's room for it, unseen; a card gives it none.
+    const offered = () => {
+      const style = getComputedStyle(target);
+      return style.display !== "none" && style.opacity === "1";
+    };
+    expect(offered()).toBe(false);
     await userEvent.hover(screen.card(), { force: true });
-    await vi.waitFor(() => expect(getComputedStyle(target).opacity).toBe("1"));
+    await vi.waitFor(() => expect(offered()).toBe(true));
   });
 
   it("names every blocker when the place of a blocked, editable item is hovered", async () => {
@@ -298,7 +328,7 @@ describe.each(surfaces)("$name", ({ Surface }) => {
       text: "waits on fd-2 and 1 more",
       title: "Waits on fd-2 and fd-3",
     });
-    await userEvent.hover(page.getByText("· waits on fd-2 and 1 more"));
+    await userEvent.hover(page.getByText("waits on fd-2 and 1 more"));
     await expect.element(page.getByText("Waits on fd-2 and fd-3")).toBeVisible();
     expect(screen.onSelect).not.toHaveBeenCalled();
   });
@@ -476,8 +506,13 @@ describe.each(surfaces)("$name", ({ Surface }) => {
   it("shows no controls where the source cannot write the item", async () => {
     using _styles = appStyles();
     await using screen = await mount({ source: readOnly, item: itemOf() });
+    // A status is the source's to set apart from its fields, so a row's status control stays.
     expect(
-      screen.card().querySelectorAll("[data-row-control], [data-row-unassigned]"),
+      screen
+        .card()
+        .querySelectorAll(
+          "[data-row-control]:not([data-row-control='status']), [data-row-unassigned], [data-row-unlabelled]",
+        ),
     ).toHaveLength(0);
     expect(screen.card().textContent).toContain("High");
     const opener =
@@ -589,13 +624,14 @@ describe.each(surfaces)("$name", ({ Surface }) => {
   });
 });
 
-it("opens a list row's item from its status and the blank space beside its menu", async () => {
+it("opens a list row's statuses from its status, and its item from the blank space beside its menu", async () => {
   using _styles = appStyles();
   world.updateItem.mockReset().mockReturnValue(new Promise(() => undefined));
   const onSelect = vi.fn();
+  const onMove = vi.fn();
   await using screen = await render(
     <div style={{ width: 640 }}>
-      <Rows entries={[{ source: writable, item: itemOf() }]} onSelect={onSelect} />
+      <Rows entries={[{ source: writable, item: itemOf() }]} onSelect={onSelect} onMove={onMove} />
     </div>,
     { router: false },
   );
@@ -606,19 +642,30 @@ it("opens a list row's item from its status and the blank space beside its menu"
       position: { x: x - bounds.left, y: y - bounds.top },
     });
 
-  const status = page.getByText("To do").element().getBoundingClientRect();
+  // The status sits in the row's cells, under the title line, and is the control of its menu.
+  const control = row.querySelector<HTMLElement>(
+    '[data-fd-row-cell="status"] [data-row-control="status"]',
+  )!;
+  expect(control.getAttribute("aria-label")).toBe("Status of fd-1");
+  expect(control.textContent).toBe("To do");
+  const status = control.getBoundingClientRect();
+  expect(status.top).toBeGreaterThan(
+    page.getByText("Title of fd-1").element().getBoundingClientRect().bottom - 1,
+  );
   await clickAt(status.left + status.width / 2, status.top + status.height / 2);
-  expect(onSelect).toHaveBeenCalledTimes(1);
+  await userEvent.click(page.getByRole("menuitem", { name: "In progress" }));
+  expect(onMove).toHaveBeenCalledWith(columns.find((column) => column.name === "In progress")!.key);
+  expect(onSelect).not.toHaveBeenCalled();
 
   const menu = page.getByRole("button", { name: "More actions for fd-1" });
   const menuButton = menu.element().getBoundingClientRect();
   expect(bounds.bottom - menuButton.bottom).toBeGreaterThan(4);
   await clickAt(menuButton.left + menuButton.width / 2, bounds.bottom - 2);
-  expect(onSelect).toHaveBeenCalledTimes(2);
+  expect(onSelect).toHaveBeenCalledTimes(1);
 
   await userEvent.click(menu);
   await expect.element(page.getByRole("menu")).toBeVisible();
-  expect(onSelect).toHaveBeenCalledTimes(2);
+  expect(onSelect).toHaveBeenCalledTimes(1);
 });
 
 it("starts an editable row's labels where a read-only row's do, Unassigned holding the assignee's place", async () => {
@@ -632,30 +679,36 @@ it("starts an editable row's labels where a read-only row's do, Unassigned holdi
       labels: ["ui"],
       assignee,
     } as Partial<WorkItemSummary>);
+  const labelled = sourceOf(["title", "priority", "assignee", "labels"]);
   const entries = [
-    { source: writable, item: row("fd-1", amy) },
+    { source: labelled, item: row("fd-1", amy) },
     { source: writable, item: row("fd-2", { id: "max", label: "Maximilian Schwarzenegger" }) },
     { source: writable, item: row("fd-3", null) },
     { source: readOnly, item: row("fd-4", amy) },
   ];
   await using screen = await render(
-    <div style={{ width: 640 }}>
+    // Wide enough for the columns; a narrower list wraps its cells instead.
+    <div style={{ width: 900 }}>
       <Rows entries={entries} onSelect={vi.fn()} />
     </div>,
     { router: false },
   );
-  const labelsLeft = (key: string) => {
-    const meta = screen.container.querySelector(`[data-work-item$="fd-${key}"] [data-row-meta]`)!;
-    const labels = [...meta.querySelectorAll("*")].find(
-      (node) => node.childElementCount === 0 && node.textContent === "· ui",
+  const labelsOf = (key: string) => {
+    const labels = screen.container.querySelector(
+      `[data-work-item$="fd-${key}"] [data-fd-row-cell="labels"] [data-row-labels]`,
     );
-    expect(labels, `labels of fd-${key}`).toBeDefined();
-    return labels!.getBoundingClientRect().left;
+    expect(labels?.textContent, `labels of fd-${key}`).toBe("ui");
+    return labels!;
   };
-  const lefts = ["1", "2", "3", "4"].map(labelsLeft);
+  const lefts = ["1", "2", "3", "4"].map((key) => labelsOf(key).getBoundingClientRect().left);
   expect(lefts).toEqual([lefts[0], lefts[0], lefts[0], lefts[0]]);
+  // Where the source writes labels they open its label picker; elsewhere they are plain chips.
+  expect(labelsOf("1").closest("[data-row-control='labels']")).not.toBeNull();
+  expect(labelsOf("2").closest("[data-row-control]")).toBeNull();
   const unassigned = screen.container.querySelector("[data-row-unassigned]");
-  expect(unassigned?.closest("[data-row-meta-assignee]")).not.toBeNull();
+  expect(
+    unassigned?.closest('[data-work-item$="fd-3"] [data-fd-row-cell="assignee"]'),
+  ).not.toBeNull();
 });
 
 describe("Enter on a focused item", () => {

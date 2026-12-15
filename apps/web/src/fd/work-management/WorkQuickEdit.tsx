@@ -39,6 +39,7 @@ import {
   MenuSub,
   MenuSubPopup,
   MenuSubTrigger,
+  MenuTrigger,
 } from "../../components/ui/menu";
 import { openContextMenuFromKeyboard } from "../../contextMenuSource";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -77,6 +78,7 @@ export const withWorkQuickShown = (
     ...(native === undefined || native === null ? {} : { nativePriority: native }),
     ...(shown.priority === undefined ? {} : { priority: shown.priority.level }),
     ...(shown.assignee === undefined ? {} : { assignee: shown.assignee }),
+    ...(shown.labels === undefined ? {} : { labels: shown.labels }),
     ...(shown.title === undefined ? {} : { title: shown.title }),
   };
 };
@@ -567,6 +569,7 @@ export function useWorkItemQuickEdit({
   update,
   focusTarget,
   status,
+  labelCounts,
   holdOpen,
   menuItems,
 }: {
@@ -582,6 +585,8 @@ export function useWorkItemQuickEdit({
   focusTarget: () => HTMLElement | null;
   /** The right-click menu's Status, read only while it is open. */
   status: (() => WorkItemMenuStatus) | null;
+  /** The labels the label picker offers with their counts, read only while it is open. */
+  labelCounts?: (() => ReadonlyMap<string, number>) | undefined;
   /** Read at a title's click: whether opening the item would hide or move the title. */
   holdOpen: () => boolean;
   /** The screen's own actions, last in the item's menu, drawn only while it is open. */
@@ -604,7 +609,7 @@ export function useWorkItemQuickEdit({
         }
       : null;
   const metaEdit: WorkRowMetaEdit | null =
-    can("priority") || assignee !== null
+    can("priority") || assignee !== null || can("labels")
       ? {
           environmentId,
           item,
@@ -618,6 +623,7 @@ export function useWorkItemQuickEdit({
                   open: finding,
                   onOpenChange: setFinding,
                 },
+          labels: can("labels") ? { carried: labelCounts ?? noLabelCounts } : null,
           update: write,
         }
       : null;
@@ -645,6 +651,15 @@ export function useWorkItemQuickEdit({
   ) : null;
   return {
     metaEdit,
+    /** The item's status badge: where the status can be set here, it opens the statuses. */
+    statusControl: (badge: ReactNode): ReactNode =>
+      status === null || !writable ? (
+        badge
+      ) : (
+        <WorkRowStatusMenu status={status} label={gt`Status of ${{ key: item.key }}`}>
+          {badge}
+        </WorkRowStatusMenu>
+      ),
     renaming,
     startRename,
     titleEditor,
@@ -735,3 +750,55 @@ export function useWorkItemQuickEdit({
 }
 
 const NO_PEOPLE: ReadonlyArray<WorkPerson> = [];
+const NO_LABEL_COUNTS: ReadonlyMap<string, number> = new Map();
+const noLabelCounts = () => NO_LABEL_COUNTS;
+
+/**
+ * A row's status badge as the menu of the statuses the item can move to, the same rows as its
+ * right-click menu's Status. The statuses are read only while it is open.
+ */
+function WorkRowStatusMenu({
+  status,
+  label,
+  children,
+}: {
+  status: () => WorkItemMenuStatus;
+  label: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const shown = open ? status() : null;
+  return (
+    <Menu
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) status()?.onOpen?.();
+      }}
+    >
+      <MenuTrigger
+        render={
+          <button
+            type="button"
+            data-row-control="status"
+            aria-label={label}
+            className="pointer-events-auto relative z-10 flex cursor-pointer rounded-sm outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:opacity-80"
+          />
+        }
+      >
+        {children}
+      </MenuTrigger>
+      <MenuPopup align="end">
+        {shown === null ? null : (
+          <WorkMoveMenuItems
+            current={shown.move.current}
+            targets={shown.move.targets}
+            rows={workMoveRows(shown.move)}
+            loading={shown.loading}
+            onMove={shown.onMove}
+          />
+        )}
+      </MenuPopup>
+    </Menu>
+  );
+}

@@ -94,6 +94,7 @@ export interface WorkFieldShown {
   readonly priority?: { readonly level: WorkPriority | null; readonly name?: string | undefined };
   readonly nativePriority?: { readonly id: string; readonly name: string } | null;
   readonly assignee?: WorkPerson | null;
+  readonly labels?: ReadonlyArray<string>;
 }
 
 /** Writes a field; `shown` is what the item shows once the write lands. */
@@ -105,7 +106,7 @@ export type WorkFieldUpdate = (
 /** What the priority and assignee controls read of an item: its list row has all of it. */
 export type WorkFieldItem = Pick<
   WorkItemSummary,
-  "ref" | "priority" | "nativePriority" | "assignee"
+  "ref" | "key" | "priority" | "nativePriority" | "assignee"
 >;
 
 /** The choice an item's priority is now, by the value the menu writes it as. */

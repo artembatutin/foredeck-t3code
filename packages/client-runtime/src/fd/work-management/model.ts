@@ -352,6 +352,8 @@ export type WorkRowMetaPart =
       readonly text: string;
       /** Its whole meaning where the text shortens it, such as every blocker of `waits on`. */
       readonly title?: string;
+      /** The labels of `labels`, one by one, for a surface that draws each on its own. */
+      readonly list?: ReadonlyArray<string>;
     }
   | {
       readonly kind: "priority";
@@ -399,7 +401,7 @@ export const workRowMeta = (
       text: resolve(msg`mentions ${{ query: input.mention }}`),
     });
   } else if (labels.length > 0) {
-    parts.push({ kind: "labels", text: labels.join(", ") });
+    parts.push({ kind: "labels", text: labels.join(", "), list: labels });
   }
   if (item.fixVersions !== undefined && item.fixVersions.length > 0) {
     parts.push({ kind: "versions", text: item.fixVersions.join(", ") });

@@ -131,7 +131,9 @@ const jiraOffers = offers({
 });
 const noFilters: WorkListFilters = { ...filters, types: [] };
 const findField = () => page.getByRole("textbox", { name: "Find a filter" });
-const openMenu = () => userEvent.click(page.getByRole("button", { name: "Filter", exact: true }));
+// The button's name ends with how many fields are applied, once any is.
+const menuButton = () => page.getByRole("button", { name: /^Filter\s*\d*$/ });
+const openMenu = () => userEvent.click(menuButton());
 const fieldTitles = {
   assignee: "Assignee",
   type: "Type",
@@ -641,7 +643,7 @@ it("lets a field's values grow to the window's height, with no fixed cap", async
   expect(scroller.scrollHeight).toBeLessThanOrEqual(scroller.clientHeight);
 });
 
-it("opens beside the button, leaving the rows under the toolbar in view", async () => {
+it("opens under the button from its right end, and the button counts the applied fields", async () => {
   using _styles = appStyles();
   await using _window = await windowSize(1280, 900);
   await using _screen = await render(
@@ -649,13 +651,14 @@ it("opens beside the button, leaving the rows under the toolbar in view", async 
       <Harness initial={filters} offers={offers({ types: typeNames.slice(0, 5) })} />
     </div>,
   );
-  const trigger = page.getByRole("button", { name: "Filter", exact: true });
+  const trigger = menuButton();
+  expect(trigger.element().querySelector("[data-filter-count]")?.textContent).toBe("1");
   await openMenu();
   await expect.element(findField()).toBeVisible();
   const popup = (await settledPopup()).getBoundingClientRect();
   const button = trigger.element().getBoundingClientRect();
-  expect(popup.right).toBeLessThanOrEqual(button.left);
-  expect(Math.abs(popup.top - button.top)).toBeLessThanOrEqual(1);
+  expect(popup.top).toBeGreaterThanOrEqual(button.bottom);
+  expect(Math.abs(popup.right - button.right)).toBeLessThanOrEqual(1);
 });
 
 it("finds a version at the first level, grouped under its field, and Enter picks it", async () => {

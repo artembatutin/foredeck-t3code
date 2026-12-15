@@ -194,7 +194,7 @@ vi.mock("./WorkItemFields", () => {
 
 import { useWorkCommentDrafts } from "./commentDraft";
 import { WorkBoard, type WorkBoardEntry, workBoardKeyStep } from "./WorkBoard";
-import { WorkRowMeta } from "./WorkRowMeta";
+import { WorkRowDetails, WorkRowPlace, WorkRowPriority } from "./WorkRowMeta";
 
 const environmentId = EnvironmentId.make("env-a");
 const jira = WorkSourceId.make("11111111-1111-4111-8111-111111111111");
@@ -520,7 +520,7 @@ describe("a card's meta line", () => {
     place: "waits on fd-first",
   });
 
-  it("is the list row's meta for the same item: priority, labels, then what it waits on", async () => {
+  it("draws the list row's fields for the same item: priority, a chip per label, then what it waits on", async () => {
     let view!: ReactTestRenderer;
     let row!: ReactTestRenderer;
     await act(async () => {
@@ -528,13 +528,34 @@ describe("a card's meta line", () => {
         board(true, [labelled], undefined, (shown) => (shown === labelled ? parts : [])),
         { createNodeMock: nodeMock },
       );
-      row = create(<WorkRowMeta parts={parts} priorityScheme={null} />);
+      row = create(
+        <>
+          <WorkRowPriority parts={parts} scheme={null} />
+          <WorkRowDetails parts={parts} labels={labelled.item.labels} />
+          <WorkRowPlace parts={parts} />
+        </>,
+      );
     });
     views.push(view, row);
     const card = view.root.find((node) => node.props["data-work-item"] === refKey(labelled));
-    const meta = card.find((node) => node.props["data-row-meta"] === true);
-    expect(textOf(meta)).toBe(textOf(row.root.find((node) => node.props["data-row-meta"])));
-    expect(textOf(meta)).toBe("High· board, ui· waits on fd-first");
+    const fields = (root: ReactTestInstance) =>
+      root
+        .findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            ["data-row-priority", "data-row-labels", "data-row-place-text"].some(
+              (mark) => node.props[mark] !== undefined,
+            ),
+        )
+        .map((node) =>
+          node.props["data-row-labels"] === undefined
+            ? textOf(node)
+            : node.findAll((chip) => chip.type === "span" && chip !== node).map(textOf),
+        );
+    expect(fields(card)).toEqual(["High", ["board", "ui"], "waits on fd-first"]);
+    expect(fields(card)).toEqual(fields(row.root));
+    // The fields stand apart; nothing joins them into one line of text.
+    expect(textOf(card)).not.toContain("·");
   });
 });
 

@@ -56,5 +56,10 @@ export { useWorkWritable, workCommands } from "./state";
 /** Whether Factory runs a thread, so core surfaces withhold actions that would move its branch. */
 export { useFactoryOwnsThread } from "./state";
 
+/** The open item's panel and detail, for features that open an item beside their own rows. */
+export { WorkItemPanel } from "./WorkItemPanel";
+export { WorkItemDetail } from "./WorkItemDetail";
+export { workLabelCounts } from "./labelChoices";
+
 /** The item panel's section frame, for features that add a section to it. */
 export { WorkPanelSection } from "./WorkPanelSection";
