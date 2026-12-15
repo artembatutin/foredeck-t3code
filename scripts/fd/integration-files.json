@@ -185,7 +185,7 @@
     "apps/web/src/components/BranchToolbar.tsx": "Passes workspace capability availability through existing menus and prevents the previous-worktree shortcut when repositories require shared checkouts.",
     "apps/web/src/components/BranchToolbarBranchSelector.tsx": "Targets existing branch status and mutations at the selected repository, prevents worktree attachment, and avoids singular thread-branch metadata for multi-repository conversations. The middle-truncated branch chip gets a tooltip with the full branch name and its shortcut. Drops the remote wording and the \"Start from remote\" switch when the repository has no remote.",
     "apps/web/src/components/BranchToolbarEnvModeSelector.tsx": "Disables worktree and previous-worktree choices using an explicit capability reason supplied by the owning conversation.",
-    "apps/web/src/components/ChatMarkdown.browser.test.tsx": "Expects the repository argument that fd transcript navigation passes when a file link opens, and covers the visible plain-text fallback while a code block's highlighter loads.",
+    "apps/web/src/components/ChatMarkdown.browser.test.tsx": "Expects the repository argument that fd transcript navigation passes when a file link opens, and covers the visible plain-text fallback while a code block's highlighter loads. Expects chat links to keep the generic icon with no favicon request, public or private.",
     "apps/web/src/components/ChatMarkdown.permissions.browser.test.tsx": "Retains file-action permission revocation coverage with the repository argument that fd transcript navigation passes.",
     "apps/web/src/components/ChatMarkdown.tsx": "Routes transcript file and media links through fd immutable repository resolution before opening file tabs. Hands a closed json code block to the fd Factory review card, which renders a decoded review and falls back to the plain code block otherwise. Shows a code block's plain text while its highlighter loads.",
     "apps/web/src/components/DiffPanel.browser.test.tsx": "Mocks the full thread projection read that fd multi-repository history adds to the Diff panel, and the thread and project reads fd repository file opening makes, so the panel renders and opens files under the existing entity mock. Hides test files through the fd View options menu, where the Diff panel moved that preference.",
@@ -818,6 +818,8 @@
     "apps/mobile/src/features/diagnostics/SettingsDiagnosticsRouteScreen.tsx": "Removes the Send crash reports switch, since the app sends no crash or error reports.",
     "apps/mobile/src/features/diagnostics/SettingsDiagnosticsRouteScreen.test.tsx": "Checks that Diagnostics shows no crash-report switch, even in a build with a relay URL.",
     "apps/mobile/src/components/RenderErrorBoundary.tsx": "Logs a caught render error on the device instead of reporting it through the removed expo-observe.",
-    "apps/mobile/src/components/RenderErrorBoundary.test.tsx": "Checks that the render error boundary logs a caught error on the device."
+    "apps/mobile/src/components/RenderErrorBoundary.test.tsx": "Checks that the render error boundary logs a caught error on the device.",
+    "packages/shared/src/favicon.ts": "Stops asking Google's favicon service for link hosts and stops fetching favicons from public sites for tool activity on web, desktop and mobile; only local or private hosts keep their own favicon, since that request stays on the user's network.",
+    "packages/shared/src/favicon.test.ts": "Checks that public hosts yield no favicon URL from either helper while local and private tool-activity pages keep theirs."
   }
 }
