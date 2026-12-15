@@ -78,6 +78,14 @@ describe("renderAuthorPrompt", () => {
     );
   });
 
+  it("has the author put a statement the item asks for in a file the branch changes, never only a commit message", () => {
+    const prompt = renderAuthorPrompt({ item, branch: "feature/export", verifyCommand: null });
+
+    expect(prompt).toContain(
+      "\n- When the item asks you to say or state something, such as whether another client is affected, check it in the code first, then put the answer in a file this branch changes: a test that proves it where one can, otherwise the doc that owns the subject. A commit message or your summary alone does not count, and never add an empty commit.\n",
+    );
+  });
+
   it("drops the dependent-tests rule with the rest when a project overrides the rules", () => {
     const prompt = renderAuthorPrompt({
       item,

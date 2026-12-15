@@ -9,12 +9,13 @@ import {
   COMMIT_BEFORE_ENDING,
   DEPENDENT_TESTS,
   renderAuthorPrompt,
+  STATEMENT_IN_A_FILE,
   TEST_FAILS_WITHOUT_CHANGE,
 } from "./author.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./fixReview.ts";
 import { renderFixVerifyPrompt } from "./fixVerify.ts";
 import { type FactoryCurrentItem, withCurrentItem } from "./itemUpdate.ts";
-import { fence, type FactoryReviewFinding } from "./repair.ts";
+import { fence, type FactoryReviewFinding, repairRules } from "./repair.ts";
 import { renderReviewFollowUpPrompt } from "./reviewFollowUp.ts";
 
 const branch = "work/fd-aaaaaa";
@@ -133,12 +134,23 @@ const expectAuthorTurnRules = (prompt: string) => {
     CHECKS_IN_FOREGROUND,
     COMMIT_BEFORE_ENDING,
     DEPENDENT_TESTS,
+    STATEMENT_IN_A_FILE,
     TEST_FAILS_WITHOUT_CHANGE,
   ]) {
     expect(authorPrompt).toContain(`\n- ${rule}\n`);
     expect(prompt).toContain(`\n- ${rule}`);
   }
 };
+
+describe("repairRules", () => {
+  it("has a repair turn put a statement the item asks for in a file, never only a commit message", () => {
+    for (const round of [1, 2]) {
+      expect(repairRules({ branch, round })).toContain(
+        "\n- When the item asks you to say or state something, such as whether another client is affected, check it in the code first, then put the answer in a file this branch changes: a test that proves it where one can, otherwise the doc that owns the subject. A commit message or your summary alone does not count, and never add an empty commit.\n",
+      );
+    }
+  });
+});
 
 describe("renderFixVerifyPrompt", () => {
   const prompt = renderFixVerifyPrompt({ receipt: receipt(), tail, branch, round: 1 });
