@@ -130,3 +130,25 @@ it("turns off Expo usage data in every mobile script that runs expo or eas", () 
   expect(Object.keys(scripts).some((name) => name.startsWith("ios"))).toBe(true);
   expect(leaking).toEqual([]);
 });
+
+it("turns off Expo usage data in every repo script that starts expo", () => {
+  // Expo records the command before it loads app.config.ts, so the env must be set by the caller.
+  const scriptsRoot = NodePath.join(import.meta.dirname, "../../scripts");
+  const sources = (NodeFS.readdirSync(scriptsRoot, { recursive: true }) as string[]).filter(
+    (file) => /\.[cm]?[jt]s$/.test(file) && !/\.test\.[cm]?[jt]s$/.test(file),
+  );
+  const starters = sources.filter((file) =>
+    /["']expo["'],\s*["'](?:start|prebuild|run:\w+|export(?::\w+)?)["']/.test(
+      NodeFS.readFileSync(NodePath.join(scriptsRoot, file), "utf8"),
+    ),
+  );
+  const leaking = starters.filter(
+    (file) =>
+      !NodeFS.readFileSync(NodePath.join(scriptsRoot, file), "utf8").includes(
+        'EXPO_NO_TELEMETRY: "1"',
+      ),
+  );
+  expect(starters).toContain("mobile-showcase.ts");
+  expect(starters).toContain(NodePath.join("mobile-behavior", "session.ts"));
+  expect(leaking).toEqual([]);
+});
