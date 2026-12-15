@@ -9467,7 +9467,6 @@
   "d3525873a1d4f72a": "Nowa karta",
   "a7ddc2e3231f2462": "Odśwież środowiska",
   "b7a9f45c51f95881": ["Zaloguj się do swojego konta T3, aby skonfigurować ", ["product"], "."],
-  "bb42e5259b4a0da4": "Pomaga zespołowi T3 Code naprawiać problemy z połączeniami. Ślady zawierają czasy, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji, nigdy Twoje wątki, prompty ani kod. Możesz to zmienić w Ustawienia > O T3 Code > Diagnostyka.",
   "ec88a8212d95fe67": "Nie pokazuj tego ponownie",
   "e6c774f715d65012": "Data połączenia niedostępna",
   "94faa9bf76c95da8": ["Połączono ", ["date"]],
@@ -9812,12 +9811,6 @@
   "21909c9df33e218b": "Akcje",
   "f0f10661820bdfea": "Skopiowano",
   "b2f86b4d505ef0ab": "Skopiuj raport awarii",
-  "ca49803f0ea85df9": "Diagnostyka połączeń",
-  "e98d7b1583b5057c": [
-    "Gdy aplikacja łączy się z komputerem przez ",
-    ["product"],
-    ", wysyła zespołowi T3 Code czas trwania każdego kroku, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji. Ślady nigdy nie zawierają Twoich wątków, promptów ani kodu."
-  ],
   "93eb8ae0bf209025": "Odczytywanie dziennika awarii…",
   "4429ccae147b2b2f": "Wklej raport do zgłoszenia na GitHubie. Zawiera wersję aplikacji, komunikat błędu JavaScript i stos komponentów. Komunikaty błędów mogą cytować wartości z aplikacji, więc przeczytaj go przed udostępnieniem.",
   "1dd993097b000338": "Nie udało się wyświetlić diffu",
@@ -10238,7 +10231,6 @@
   "94085cbbb38a0351": "Poszerz panel",
   "d80ba0b64baf79e6": "Zwęż panel",
   "8451b629b604f32b": ["Szerokość: ", ["width"], " pkt"],
-  "ae81653f020635c8": "Wysyłaj ślady połączeń",
   "d3f64b38320167b5": "Projekt już istnieje",
   "cbb42841a3261502": [["title"], " jest nadal zarchiwizowany. Spróbuj ponownie później."],
   "f5e7433b460e2114": "Projekt nie został dodany",

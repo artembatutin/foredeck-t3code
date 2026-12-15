@@ -8,16 +8,19 @@ import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-as
 import assetLinks from "../web/public/.well-known/assetlinks.json";
 
 // Keep config parsing independent of local env files and build credentials.
+const buildEnv = vi.hoisted(() => ({ tracing: {} as Record<string, string> }));
 vi.mock("../../scripts/lib/public-config.ts", () => ({
   loadRepoEnv: () => ({
     APP_VARIANT: process.env.APP_VARIANT,
     // app.config.ts copies the env into process.env, where undefined would become "undefined".
     ...(process.env.T3CODE_RELAY_URL ? { T3CODE_RELAY_URL: process.env.T3CODE_RELAY_URL } : {}),
+    ...buildEnv.tracing,
   }),
 }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  buildEnv.tracing = {};
 });
 
 async function loadConfig(variant: string | undefined) {
@@ -51,6 +54,24 @@ it.each([
     { scheme: "https", host, pathPrefix: "/threads/" },
   ]);
   expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
+});
+
+it.each([
+  ["without tracing values", {}],
+  [
+    "with tracing values in the build environment",
+    {
+      EXPO_PUBLIC_OTLP_TRACES_URL: "https://traces.example.com/v1/traces",
+      EXPO_PUBLIC_OTLP_TRACES_DATASET: "mobile-traces",
+      EXPO_PUBLIC_OTLP_TRACES_TOKEN: "xaat-secret",
+    },
+  ],
+])("resolves no connection tracing URL or token %s", async (_name, tracing) => {
+  buildEnv.tracing = tracing;
+  const config = await loadConfig("production");
+  expect(config.extra).not.toHaveProperty("observability");
+  const resolved = JSON.stringify(config);
+  expect(resolved).not.toMatch(/axiom|traces\.example\.com|mobile-traces|xaat-secret|v1\/traces/);
 });
 
 it("sends no crash or error reports, even when a relay is built in", async () => {
