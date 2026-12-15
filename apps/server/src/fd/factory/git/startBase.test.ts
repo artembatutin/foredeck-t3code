@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { GitCommandError } from "@t3tools/contracts";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -474,6 +475,51 @@ describe("itemWorkBaseRef with a parent", () => {
       // Nothing left behind for the next start to take for the parent's branch.
       assert.strictEqual(yield* git(checkout, ["branch", "--list", "release/KEY-5"]), "");
     }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect.each(["ls-remote", "push"] as const)(
+    "refuses, naming the parent and its branch, when %s times out, and leaves no branch",
+    (command) =>
+      Effect.gen(function* () {
+        const { remote, checkout } = yield* repositories;
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        // Git's own timeout: the command fails by error, not with an exit code.
+        const timingOut = GitVcsDriver.GitVcsDriver.of({
+          ...driver,
+          execute: (input) =>
+            input.args[0] === command && input.operation.startsWith("ProjectStartBase.parent")
+              ? Effect.fail(
+                  new GitCommandError({
+                    operation: input.operation,
+                    command: `git ${command}`,
+                    cwd: input.cwd,
+                    detail: "Git command timed out.",
+                  }),
+                )
+              : driver.execute(input),
+        });
+
+        const refused = yield* Effect.flip(
+          startItem(checkout, "KEY-6").pipe(
+            Effect.provideService(GitVcsDriver.GitVcsDriver, timingOut),
+          ),
+        );
+        assert.strictEqual(refused._tag, "ParentBranchError");
+        assert.strictEqual(
+          refused._tag === "ParentBranchError" ? refused.reason : undefined,
+          command === "push" ? "push_failed" : "fetch_failed",
+        );
+        assert.include(refused.message, "parent KEY-5");
+        assert.include(refused.message, "release/KEY-5");
+        assert.notInclude(refused.message, "Top-level items start from");
+        assert.isFalse((yield* remoteBranches(remote)).has("release/KEY-5"));
+        // No unpushed branch is left for the next start to take for the parent's.
+        assert.strictEqual(yield* git(checkout, ["branch", "--list", "release/KEY-5"]), "");
+        assert.strictEqual(
+          yield* startItem(checkout, "KEY-7"),
+          "refs/remotes/origin/release/KEY-5",
+        );
+      }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
   it.effect("makes the parent's branch once when two children start together", () =>

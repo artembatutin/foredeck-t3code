@@ -1,3 +1,4 @@
+import type { GitCommandError } from "@t3tools/contracts";
 import type { FactoryBranchSettings } from "@t3tools/contracts/fd/factory";
 import {
   type WorkItemRef,
@@ -317,6 +318,11 @@ const ensureParentBranch = Effect.fn("ProjectStartBase.ensureParentBranch")(func
   const { cwd, remote, parent, branch } = input;
   const refused = (reason: ParentBranchError["reason"]) =>
     new ParentBranchError({ reason, parent, branch, remote });
+  // A Git command that times out or cannot run fails the step it belongs to, like a refusal.
+  const step =
+    (reason: ParentBranchError["reason"]) =>
+    <A, R>(effect: Effect.Effect<A, GitCommandError, R>) =>
+      effect.pipe(Effect.catchTags({ GitCommandError: () => Effect.fail(refused(reason)) }));
   const tracking = `refs/remotes/${remote}/${branch}`;
   const local = `refs/heads/${branch}`;
   const listed = yield* run(
@@ -325,7 +331,7 @@ const ensureParentBranch = Effect.fn("ProjectStartBase.ensureParentBranch")(func
     ["ls-remote", "--heads", "--", remote, local],
     120_000,
     STATUS_UPSTREAM_REFRESH_ENV,
-  );
+  ).pipe(step("fetch_failed"));
   if (listed.exitCode !== 0) return yield* refused("fetch_failed");
   const onRemote = listed.stdout.split("\n").some((line) => line.endsWith(`\t${local}`));
   const localCommit = yield* run(cwd, "ProjectStartBase.parentLocal", [
@@ -333,7 +339,7 @@ const ensureParentBranch = Effect.fn("ProjectStartBase.ensureParentBranch")(func
     "--verify",
     "--quiet",
     `${local}^{commit}`,
-  ]);
+  ]).pipe(step("fetch_failed"));
   const onLocal = localCommit.exitCode === 0;
   if (onRemote) {
     const fetched = yield* run(
@@ -342,7 +348,7 @@ const ensureParentBranch = Effect.fn("ProjectStartBase.ensureParentBranch")(func
       ["fetch", "--quiet", "--no-tags", "--", remote, `+${local}:${tracking}`],
       120_000,
       STATUS_UPSTREAM_REFRESH_ENV,
-    );
+    ).pipe(step("fetch_failed"));
     if (fetched.exitCode !== 0) return yield* refused("fetch_failed");
     if (!onLocal) return tracking;
     // The local branch wins only with commits of its own; one only behind takes the remote's tip.
@@ -351,7 +357,7 @@ const ensureParentBranch = Effect.fn("ProjectStartBase.ensureParentBranch")(func
       "--is-ancestor",
       local,
       tracking,
-    ]);
+    ]).pipe(step("fetch_failed"));
     return behind.exitCode === 0 ? tracking : local;
   }
   if (onLocal) return local;
@@ -363,35 +369,38 @@ const ensureParentBranch = Effect.fn("ProjectStartBase.ensureParentBranch")(func
     "--",
     branch,
     from,
-  ]);
+  ]).pipe(step("create_failed"));
   if (created.exitCode !== 0) return yield* refused("create_failed");
-  const pushed = yield* run(
-    cwd,
-    "ProjectStartBase.parentPush",
-    ["push", "--quiet", "--set-upstream", "--", remote, `${local}:${local}`],
-    120_000,
-  );
-  if (pushed.exitCode !== 0) {
-    // A branch left only here would be taken for the parent's on the next start, unpushed.
-    yield* run(cwd, "ProjectStartBase.parentDrop", ["branch", "--delete", "--force", "--", branch]);
-    return yield* refused("push_failed");
-  }
   // The parent's own pull request targets this base; recorded as a worktree's new branch does.
-  const baseBranch = yield* branchNameOf(cwd, remote, from);
-  if (baseBranch !== undefined) {
-    yield* run(cwd, "ProjectStartBase.parentBase", [
-      "config",
-      `branch.${branch}.t3-merge-base`,
-      baseBranch,
-    ]);
-    if (from.startsWith("refs/remotes/")) {
-      yield* run(cwd, "ProjectStartBase.parentBaseRef", [
-        "config",
-        `branch.${branch}.t3-merge-base-ref`,
-        from,
-      ]);
+  const record = (key: string, value: string) =>
+    run(cwd, "ProjectStartBase.parentBase", ["config", `branch.${branch}.${key}`, value]).pipe(
+      step("create_failed"),
+      Effect.flatMap((written) =>
+        written.exitCode === 0 ? Effect.void : Effect.fail(refused("create_failed")),
+      ),
+    );
+  const published = Effect.gen(function* () {
+    const baseBranch = yield* branchNameOf(cwd, remote, from).pipe(step("create_failed"));
+    if (baseBranch !== undefined) {
+      yield* record("t3-merge-base", baseBranch);
+      if (from.startsWith("refs/remotes/")) yield* record("t3-merge-base-ref", from);
     }
-  }
+    const pushed = yield* run(
+      cwd,
+      "ProjectStartBase.parentPush",
+      ["push", "--quiet", "--set-upstream", "--", remote, `${local}:${local}`],
+      120_000,
+    ).pipe(step("push_failed"));
+    if (pushed.exitCode !== 0) return yield* refused("push_failed");
+  });
+  // A branch left only here would be taken for the parent's on the next start, unpushed.
+  yield* published.pipe(
+    Effect.onError(() =>
+      run(cwd, "ProjectStartBase.parentDrop", ["branch", "--delete", "--force", "--", branch]).pipe(
+        Effect.ignore,
+      ),
+    ),
+  );
   return tracking;
 });
 
