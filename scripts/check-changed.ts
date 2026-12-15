@@ -482,6 +482,10 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       ? [command("lint", ["lint", "--no-error-on-unmatched-pattern", ...code])]
       : []),
     ...(runKnip ? [command("knip", ["run", "knip:check"])] : []),
+    // The fork sends no data to upstream hosts; an update merge must not bring a path back.
+    ...(present.length > 0
+      ? [command("denied hosts", ["exec", "node", "scripts/fd/deniedHosts.ts", ...present])]
+      : []),
     ...graphql.map((dir) =>
       command(`graphql (${dir})`, ["run", "--filter", `./${dir}`, "generate", "--check"]),
     ),

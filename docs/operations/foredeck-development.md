@@ -191,6 +191,9 @@ our old main for unintended behavior. Install using the linked-worktree setup ab
 Run focused tests, lint, and package typechecks for the affected areas. Use copied
 data for migrations/replay; never test a downgrade on the only database copy.
 
+When the [denied hosts check](../../scripts/fd/deniedHosts.ts) (run by `vp run check:changed`)
+fails, remove the path that sends data to that host rather than allow-list it.
+
 `git -C "$foredeck_worktree" merge --abort` abandons a failed rehearsal; main and the
 backup refs remain untouched. To resume, inspect status and continue resolving the
 existing merge, or abort and start a new attempt from the backups. Do not recreate

@@ -59,6 +59,10 @@ No. Code and prompts go directly from your machine to your chosen provider. Fore
 
 Foredeck sends no product usage events or feedback reports. See [Product usage data](./telemetry.md).
 
+## What does Foredeck send, and to whom?
+
+Only what your work needs: prompts and code go to the AI providers you use, and work items, pull requests and merge requests go to Jira, GitLab and GitHub when you connect them. Integrations you configure yourself, such as Sentry or SonarCloud, receive what you set them up to send. Foredeck sends nothing to T3 Code's servers and needs no T3 Code account.
+
 ## Worktrees are eating my disk. How do I clean them up?
 
 Enable automatic cleanup or run **Delete now** in **Settings → Worktrees → Cleanup**. See [Storage cleanup](./project-settings.md#storage-cleanup).
