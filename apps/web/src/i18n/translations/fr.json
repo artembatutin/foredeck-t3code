@@ -9552,10 +9552,6 @@
   "857a246a038cdef7": "Le projet n’est pas apparu dans l’app desktop.",
   "8c938d7e3d55f453": "Foredeck sends no telemetry.",
   "004b2b37fbbf025e": ["Géré par ", ["organization"], "."],
-  "32fc030f2962f0cf": "Connectez-vous à ce serveur pour vérifier les versions.",
-  "14cba9a2080ebbc9": "Ce serveur ne prend pas en charge les recherches dans le registre. Mettez-le à jour avant de changer de canal.",
-  "5d381e48fec89417": "Impossible de vérifier le registre npm de cet environnement. Vérifiez la connexion et les paramètres du registre.",
-  "86fc7cdafcf9b958": "Connectez-vous à un serveur pour vérifier les versions.",
   "b7aedb07ed89a954": "Impossible de savoir si cet environnement tourne sur cet ordinateur.",
   "6f0b47519a5e3916": "La redirection de ports nécessite l’app de bureau.",
   "e92a5ec017519378": [
@@ -18726,35 +18722,6 @@
   "f3941fb9826ff5bc": "Statut et messages",
   "a6256e93c82bea1a": "Tout",
   "44f0287ad13c4ac1": "Jamais",
-  "2fcaef7c15ea7ab2": "Impossible de confirmer la mise à jour",
-  "a03f1edc7c67a30c": "La confirmation de la mise à jour a échoué.",
-  "d37284be709c98cf": "Impossible d’installer la mise à jour",
-  "922783a6b2755f58": "L’installation a échoué.",
-  "3ef224a6d1edb064": "Impossible de rechercher des mises à jour",
-  "3bd99f4244a51051": "La recherche de mises à jour a échoué.",
-  "a2574f8f3909bcee": "Télécharger",
-  "4785cb44c3a35f8c": "À jour",
-  "93a0de7f3ff8287b": "Rechercher des mises à jour",
-  "68898ceffcc969e0": "Mise à jour disponible.",
-  "074d225fd9ccdd66": "Version actuelle de l’application.",
-  "57c78e9c8d07f649": [
-    ["policy"],
-    " Les builds Nightly ne sont pas disponibles ; passez à Stable pour continuer à recevoir les mises à jour."
-  ],
-  "ca076b96fd7c5815": [["policy"], " Les builds Nightly ne sont pas disponibles."],
-  "26ce9e63ab01b36f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " machine exécute encore ", ["track"], "."],
-        "other": [["count"], " machines exécutent encore ", ["track"], "."]
-      }
-    ]
-  ],
-  "f6e315143348a1ff": "Bascule cette app et chaque machine connectée dont la base de données est prise en charge par la version cible.",
-  "22ebda96e6e5d30b": "Canal de mise à jour",
-  "8e331bd08e2e005e": "Change le canal de version de l’app hébergée.",
   "660d62a2c17be79f": "Thème",
   "0acdabe0cc54abe7": "Suivre le système",
   "a0e2f0f6d62630a3": "Mélange du thème",
@@ -18935,15 +18902,12 @@
     ["organization"],
     ". Certains paramètres et fonctionnalités suivent sa politique."
   ],
+  "074d225fd9ccdd66": "Version actuelle de l’application.",
   "f21837892a7c1322": "Voyez vos agents, importez des projets et configurez votre téléphone.",
   "4caaafb5bd6e5556": "Mentions légales",
   "3f03f3e80b3c8c28": "Comment nous traitons vos données, y compris les données d’utilisation du produit pseudonymisées collectées par T3 Code.",
   "839480a750be0623": ["Comment nous traitons vos données. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par T3 Code.",
-  "e39a57514be028e9": "Consulter",
-  "7c0512387c3a42ea": "Stable",
-  "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Dernière",
   "cbf6a6bbc17e75e1": "Affiche une notification quand un autre fil se termine, échoue ou attend une réponse ou une approbation pendant que l’app est active.",
   "83ca942c7163904f": "Regroupe les dépôts identiques de tous les environnements.",
   "609da998ca13521e": "Ordre des projets dans le sélecteur de la barre latérale et dans la palette de commandes.",
@@ -20332,32 +20296,6 @@
   "aa30e856573729b0": "Blocs de code, diffs, aperçus de fichiers et terminal.",
   "08b028810a47dcf4": "Typographie",
   "a1fdf30827883729": ["Famille ", ["title"]],
-  "f185179de4cad4e1": [
-    "Impossible de trouver la dernière version ",
-    ["label"],
-    " dans le registre npm de cet environnement."
-  ],
-  "6809d46f90948c8f": "Vérification des versions…",
-  "9009d3dd5fa62bb6": ["Impossible de passer à ", ["label"]],
-  "c92ee2b4eb62994b": ["Cette app n’a rien téléchargé, ni ", ["version"], " ni plus récent."],
-  "f33eefd0ed491c5f": [
-    "Cette app a téléchargé ",
-    ["downloaded"],
-    ", et non ",
-    ["version"],
-    " ou plus récent."
-  ],
-  "203b0c7de6b8a59b": ["Passer à ", ["label"], " ?"],
-  "b12bea69716ccd10": "Les mises à jour de cette app sont désactivées ici, réinstallez-la vous-même pour changer.",
-  "b5e89aa812a44aa8": "Si T3 Code ne se rouvre pas après le redémarrage, ouvrez-le à nouveau.",
-  "af1ffbe630449b72": ["Passer à ", ["label"]],
-  "3f2a49a89d19f97d": [
-    "Passer à ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "72c93eccca3a0af2": "Aucune source de suivi de l’utilisation configurée.",
   "2a942f0bc16dcc63": "Source de quotas HTTP",
   "d0c48c036ea14b08": [["name"], " · Désactivé"],
@@ -20816,8 +20754,7 @@
   "2446344cc0192553": "titres de fils générés gestion de versions contenu fournisseur par défaut",
   "dd4200e3fc4c7204": "noms automatiques des fils renommer régénérer titre confidentialité fournisseur",
   "d503b7b5c884e329": "titres de fils générés prompt style personnalisé nommage renommer régénérer",
-  "4a586e2689f2d497": "à propos rechercher des mises à jour télécharger installer mettre à niveau version",
-  "44d8a71d6a8af6ff": "canal de publication stable latest nightly préversion",
+  "a45d784779928ca4": "about release build",
   "57e546f4a6e5972e": "Commande t3",
   "53950e7deed2d40e": "cli terminal shell chemin installer ligne de commande",
   "91b2507cf21becbe": "App mobile",
@@ -20936,27 +20873,6 @@
         ]
       }
     ]
-  ],
-  "9ca6dc8dd0127c29": "Le canal de mise à jour n’a pas changé.",
-  "62a91a077eb715c2": [
-    "Cette app a trouvé ",
-    ["found"],
-    ", plus ancien que ",
-    ["version"],
-    ". Réessayez dans quelques minutes."
-  ],
-  "0a00f9710fca6bfb": ["Cette app n’a trouvé aucun build de ", ["version"], " à installer."],
-  "041ee8b4635da2e2": ["Toutes les machines connectées sont déjà sur ", ["label"], "."],
-  "e8008eac68e87309": ["Aucune machine ne peut passer à ", ["label"], " pour l’instant."],
-  "a771da0f0109a587": [
-    "Toutes les machines connectées sont déjà sur ",
-    ["label"],
-    ". Seul le canal est enregistré."
-  ],
-  "8e37da8f57090188": [
-    "Aucune machine ne peut passer à ",
-    ["label"],
-    " pour l’instant. Seul le canal est enregistré."
   ],
   "1591611d81463719": "Cette connexion ne peut pas tester les hôtes d’appareils.",
   "abf442f5d96ccc55": "Échec de l’enregistrement des actions du projet",
@@ -21166,7 +21082,12 @@
   "013b586a2034d312": "Redémarrer pour mettre à jour",
   "bf51e139bf7b5f36": "Impossible de télécharger la mise à jour",
   "f2b9f0ec0a0cdd88": "Impossible de lancer le téléchargement de la mise à jour",
+  "d37284be709c98cf": "Impossible d’installer la mise à jour",
   "090e7070ddac5217": "Recherche de mises à jour…",
+  "2fcaef7c15ea7ab2": "Impossible de confirmer la mise à jour",
+  "a03f1edc7c67a30c": "La confirmation de la mise à jour a échoué.",
+  "3ef224a6d1edb064": "Impossible de rechercher des mises à jour",
+  "3bd99f4244a51051": "La recherche de mises à jour a échoué.",
   "8c7ca771b5379228": "Impossible de tout mettre à jour",
   "59872434619c8cae": [["tooltip"], " : ", ["detail"]],
   "27800417c1db21cd": "Notes de version de la mise à jour",

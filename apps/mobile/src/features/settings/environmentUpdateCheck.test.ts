@@ -4,17 +4,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { environmentReleaseCheckAtom, releaseCheckError } from "./environmentUpdateCheck";
 
-function stubHangingFetch() {
-  const { promise: called, resolve } = Promise.withResolvers<AbortSignal>();
-  vi.stubGlobal("fetch", (_url: string, init: { signal: AbortSignal }) => {
-    resolve(init.signal);
-    return new Promise((_resolve, reject) => {
-      init.signal.addEventListener("abort", () => reject(init.signal.reason));
-    });
-  });
-  return { called, [Symbol.dispose]: () => vi.unstubAllGlobals() };
-}
-
 function makeRegistry() {
   const tasks: Array<() => void> = [];
   const registry = AtomRegistry.make({
@@ -30,36 +19,22 @@ function makeRegistry() {
 }
 
 describe("environmentReleaseCheckAtom", () => {
-  it("aborts the release lookup when the screen stops reading it", async () => {
-    using fetchStub = stubHangingFetch();
-    const { registry, flush } = makeRegistry();
-    const atom = environmentReleaseCheckAtom(EnvironmentId.make("env-unmount"));
-    const unmount = registry.mount(atom);
-
-    registry.set(atom, async () => "0.0.40");
-    const signal = await fetchStub.called;
-    expect(signal.aborted).toBe(false);
-
-    unmount();
-    flush();
-    expect(signal.aborted).toBe(true);
-  });
-
-  it("reports a timeout in words after 20 seconds", async () => {
-    using fetchStub = stubHangingFetch();
+  it("asks no release source and explains how Foredeck is updated", async () => {
+    const fetchSpy = vi.fn(() => new Promise<never>(() => undefined));
+    vi.stubGlobal("fetch", fetchSpy);
+    using _fetch = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
     using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
     vi.useFakeTimers();
     const { registry, flush } = makeRegistry();
-    const atom = environmentReleaseCheckAtom(EnvironmentId.make("env-timeout"));
+    const atom = environmentReleaseCheckAtom(EnvironmentId.make("env-foredeck"));
     const unmount = registry.mount(atom);
 
     registry.set(atom, async () => "0.0.40");
-    const signal = await fetchStub.called;
-
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(signal.aborted).toBe(true);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
     expect(releaseCheckError(registry.get(atom))).toBe(
-      "Checking for updates timed out. Try again.",
+      "Foredeck does not check for or download updates. Update it by reinstalling from its own repository.",
     );
     unmount();
     flush();

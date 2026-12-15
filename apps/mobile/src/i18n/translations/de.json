@@ -6532,7 +6532,6 @@
   "e80ac53c256085a3": "Dateien",
   "bbf9a49fb1803539": "Ausführung",
   "4caaafb5bd6e5556": "Rechtliches",
-  "7ab6ee084822c3f4": [["product"], " einrichten"],
   "3859db6da9308af9": "Factory",
   "9e7efc7aa9e65225": "Assistent",
   "29b30bc91fe8ae36": "Idee",
@@ -7255,7 +7254,6 @@
   ],
   "25ea9413fd563724": "Kopplung mit der Umgebung fehlgeschlagen.",
   "795f6b613f378165": "Entfernen",
-  "c90db88f9421b5ae": [["account"], " öffnen"],
   "744985ab3a0d1e4e": "Abbrechen",
   "819a868b666b7c22": "Von diesem Gerät entfernen?",
   "76f6f402837b10f8": [
@@ -7336,58 +7334,6 @@
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "48b6684ebd5e0190": "Verfügbar, sobald der Worktree des Threads eingerichtet ist.",
   "dda9fdfd76d93cca": ["Läuft seit ", ["elapsed"], " s"],
-  "222febaf80bd2401": "Veraltet",
-  "8f29268b15b0a3c9": "Fehlgeschlagen",
-  "23690dc2752c51ab": "Fertig",
-  "4489e5aa60e36321": "Agentenarbeit fehlgeschlagen",
-  "1e214b4c22f50149": "Agentenarbeit abgeschlossen",
-  "6b2f7deb47aa1b0f": "Agentenstatus veraltet",
-  "12e4510bcfeef6b2": "Genehmigung",
-  "7d9704d50fa99df2": "Eingabe",
-  "9a26c77caf8469e4": "Keine aktiven Agenten",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiver Agent"],
-        "other": [["count"], " aktive Agenten"]
-      }
-    ]
-  ],
-  "7ab883f5e0a44930": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiv"],
-        "other": [["count"], " aktiv"]
-      }
-    ]
-  ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " braucht Aufmerksamkeit"],
-        "other": [["count"], " brauchen Aufmerksamkeit"]
-      }
-    ]
-  ],
-  "eb61a3b5f74c6a29": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " braucht dich"],
-        "other": [["count"], " brauchen dich"]
-      }
-    ]
-  ],
-  "f5d52ecc6e4e824d": ["Melde dich bei ", ["product"], " an, um Agenten zu sehen"],
-  "48e19f09d546191b": [["product"], " nicht erreichbar"],
-  "46031a631d8ffd36": "Agenten werden geladen…",
   "715f10c75e69c6df": "Konto",
   "018f9e5edf0f7b0a": ["Öffne ", ["app"], " zum Aktualisieren"],
   "b41df0905d0e909e": "Kein Sitzungslimit gemeldet",
@@ -8098,6 +8044,7 @@
   "2b28f45376f05f99": "Das Review konnte nicht gestartet werden",
   "5e967ff6a8a89887": "Mit Agent prüfen",
   "2a198a0b08977644": "Finished, not seen yet",
+  "db7944a0aacb6a76": "Foredeck does not check for or download updates. Update it by reinstalling from its own repository.",
   "dd0da2838ba51720": ["Verknüpfung mit ", ["key"], " aufheben?"],
   "6238835f9a65ba3d": "Element und Thread bleiben beide erhalten; nur die Verknüpfung zwischen ihnen wird entfernt.",
   "924e0352121dc0b3": "Verknüpfung aufheben",
@@ -8472,11 +8419,6 @@
   "b305fcdc873e6c9c": ["Open ", ["key"], " in Work"],
   "1fe14190112874fd": "Add parent or blocker",
   "1d96d3ae7365d101": "Blockierend",
-  "25d449961765212f": "Benachrichtigungsberechtigungen konnten nicht gelesen werden.",
-  "e2609c7786505d7f": "Benachrichtigungsberechtigungen konnten nicht angefordert werden.",
-  "6a23e2b2e563f467": "Agenten-Benachrichtigungen",
-  "69da2e5010a95425": "Agentenarbeit läuft",
-  "9d9c18268cdf1faf": "Verbindet",
   "3ef2f40a87c9dfca": "Archivierte Threads",
   "a1cf50ddc345b7f3": "Archivierte Threads durchsuchen",
   "8483b7ab8af1d10a": "Optionen für archivierte Threads",
@@ -8624,55 +8566,6 @@
     }
   },
   "d3525873a1d4f72a": "Neuer Tab",
-  "a7ddc2e3231f2462": "Umgebungen aktualisieren",
-  "b7a9f45c51f95881": ["Melde dich bei deinem T3-Konto an, um ", ["product"], " einzurichten."],
-  "ec88a8212d95fe67": "Nicht mehr anzeigen",
-  "e6c774f715d65012": "Verknüpfungsdatum nicht verfügbar",
-  "94faa9bf76c95da8": ["Verknüpft ", ["date"]],
-  "d72c13c30407b66f": "Verwalteter Tunnel",
-  "e05efae41456075d": "Nur Aktivitätsveröffentlichung",
-  "9c8411f7f834de25": "Server abmelden?",
-  "b6156f7ff674672f": [
-    "„",
-    ["environment"],
-    "“ wird aus diesem Konto entfernt. Der ",
-    ["product"],
-    "-Zugriff wird widerrufen, ein verwalteter Tunnel wird entfernt und ein Host-Platz wird frei. Lokale Verbindungen auf deinen Geräten bleiben unverändert."
-  ],
-  "69ab232e17f6e4b2": "Abmelden",
-  "899d14ca4313cbfc": "Der Server konnte nicht abgemeldet werden.",
-  "c99e8d1021a90ea8": "Server konnte nicht abgemeldet werden",
-  "6f56ff5d7cff7b06": [["message"], "\n\nTrace-ID: ", ["traceId"]],
-  "2ca15ba9ec14d00b": "Trace-ID kopieren",
-  "ccea560ea29dcb76": "Registrierte Server",
-  "db714e2e3e4ef7a4": [["product"], "-Umgebungen konnten nicht geladen werden"],
-  "303f9e0e53a6ce33": ["Aktionen für ", ["environment"]],
-  "4c233923f48b1abf": "Keine Server registriert",
-  "a82f6e5f21e1a8d8": [
-    "Verknüpfe einen Server über seine lokalen Einstellungen, um ihn über ",
-    ["product"],
-    " zu erreichen."
-  ],
-  "380ac33a4ff9f22e": "Umgebungen werden geladen",
-  "5db99c0d6e154509": "Verbindungen auf diesem Gerät werden in den Einstellungen verwaltet.",
-  "b5875c7ea9458719": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Lokale Entwürfe für ",
-          ["count"],
-          " Cloud-Umgebung konnten vor dem Abmelden nicht gesichert werden."
-        ],
-        "other": [
-          "Lokale Entwürfe für ",
-          ["count"],
-          " Cloud-Umgebungen konnten vor dem Abmelden nicht gesichert werden."
-        ]
-      }
-    ]
-  ],
   "cecfa113874fcc15": "Verfügbar · Relay online",
   "f2435b5aff67d882": "Relay ist offline.",
   "8c90379238e33099": "Verfügbar · Relay-Status wird geprüft...",
@@ -8687,37 +8580,15 @@
   "17b09eb2eeb5b554": "Der DPoP-Proof-Schlüssel konnte nicht gespeichert werden.",
   "a707480bc6b4d1ff": "Der private DPoP-Schlüssel konnte nicht importiert werden.",
   "3f9563182b529c14": "Der DPoP-Nachweis konnte nicht signiert werden.",
-  "8d24ceefd60e376d": [["url"], " fehlgeschlagen: ", ["detail"]],
-  "8644905e6409f91f": [["url"], " fehlgeschlagen"],
-  "df5bf028621064e9": "Relay-URL ist nicht konfiguriert.",
-  "702ff6b513e4f343": "Das Relay hat Anmeldedaten für eine andere Umgebung zurückgegeben.",
-  "5cf4c79bd08492bb": "Das Relay hat Anmeldedaten für einen anderen Endpunktanbieter zurückgegeben.",
-  "8312a274eac915b3": ["Die Umgebung meldete HTTP ", ["status"], "."],
-  "fa96493137f6517a": "Die Live-Aktivitätseinstellung der Umgebung konnte nicht geändert werden.",
-  "1f20368626cd44e0": [
-    "Die Live-Aktivitätseinstellung der Umgebung konnte nicht geändert werden: ",
-    ["detail"]
-  ],
-  "9136892ded43caed": "Die Veröffentlichung der Agentenaktivität konnte nicht aktiviert werden.",
-  "8ff401289f9af99e": [
-    "Die Veröffentlichung der Agentenaktivität konnte nicht aktiviert werden: ",
-    ["detail"]
-  ],
-  "73aa965230811f18": "Die ID des Mobilgeräts konnte nicht geladen werden.",
-  "aecb67f22b3e24ad": ["Die ID des Mobilgeräts konnte nicht geladen werden: ", ["detail"]],
-  "f8df23da823ee450": "Der Nachweis für die Umgebungsverknüpfung konnte nicht abgerufen werden.",
-  "0bb9f236205a2fd7": [
-    "Verknüpfungsnachweis der Umgebung konnte nicht abgerufen werden: ",
-    ["detail"]
-  ],
-  "e2899c8054fbb173": "Der Relay-Zugriff der Umgebung konnte nicht konfiguriert werden.",
-  "c378c8beacc25fb8": ["Relay-Zugriff der Umgebung konnte nicht konfiguriert werden: ", ["detail"]],
+  "db714e2e3e4ef7a4": [["product"], "-Umgebungen konnten nicht geladen werden"],
+  "eb0ff0d7d146fd7b": "Needs pairing again",
   "0252bf89fc49c890": "Aus",
   "1ae1c265cf9f96a7": "Trace-ID:",
   "4bd35765a78a3771": [["environment"], " verwalten"],
   "35d3aee0a3844ea9": [["environment"], " von diesem Gerät entfernen"],
   "6e83fbbb615c4c51": "Lange drücken, um von diesem Gerät zu entfernen",
   "607d719bf7cd6933": [["environment"], " aktivieren"],
+  "2ca15ba9ec14d00b": "Trace-ID kopieren",
   "a35685d9ad9de747": "Verknüpfte Cloud-Umgebungen werden geladen.",
   "91ca3ba7b2f9d6b6": "Keine weiteren verknüpften Cloud-Umgebungen.",
   "25ac3bfd75b701a9": ["Neues Gerät bei ", ["environment"], " angemeldet"],
@@ -8757,10 +8628,10 @@
   "561f8e3097bf9636": ["Details für ", ["environment"], " einklappen"],
   "e3bd74271920fc48": ["Details für ", ["environment"], " ausklappen"],
   "4d740e0fd35a516f": ["Neuer Versuch · Versuch ", ["attempt"]],
-  "67e439ff3d0be9b6": [
-    "Verwaltet von ",
+  "7d12ca4824b86d29": [
+    "This connection went through a ",
     ["product"],
-    ". Tunnel-Details werden automatisch aktualisiert."
+    " account, which this app no longer uses. Pair this environment again with Add route."
   ],
   "4511b9ef8154582f": "Bezeichnung",
   "85ef3a0deeaf2ece": "Mein MacBook",
@@ -8793,11 +8664,8 @@
     ["command"],
     " oder aus den Verbindungseinstellungen am Desktop"
   ],
-  "52e33943213027a8": ["Bei ", ["product"], " anmelden"],
-  "215302adde97fdc9": "Erreiche deine Rechner von überall, ohne Netzwerkeinrichtung.",
   "b39cfcc77695cca9": "Oder gib ihn ein",
   "5aecefdf7630f733": "Zum Scannen tippen",
-  "230a7de3117292db": "Oder das verwaltete Relay verwenden",
   "5883004554464d02": "Umgebungen schließen",
   "8d43a9845a4ebde2": ["Warte darauf, dass ", ["environment"], " dieses Gerät genehmigt"],
   "710b4429b8e77959": "Du bist offline",
@@ -10578,6 +10446,16 @@
       }
     ]
   ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " braucht Aufmerksamkeit"],
+        "other": [["count"], " brauchen Aufmerksamkeit"]
+      }
+    ]
+  ],
   "574f50e3062ab501": "Checks erfordern Aufmerksamkeit",
   "46c60b6d49263467": [
     [
@@ -11112,68 +10990,8 @@
   "93e4cb5e21ff0d3c": [["tab"], " nach oben verschieben"],
   "4f64e3b547e31a00": [["tab"], " nach unten verschieben"],
   "efc1c9bd6297535c": "Tabs zurücksetzen",
-  "2e6a07a7d9171845": ["Benachrichtigungen erfordern ", ["product"], " in diesem App-Build."],
-  "ef321515d35aa916": "Installiere einen neueren App-Build, um Benachrichtigungen zu aktivieren",
-  "b06180a9433ec7bc": "Benachrichtigungen nicht verfügbar",
-  "a38154647e6810ab": "Benachrichtigungsberechtigung konnte nicht angefordert werden.",
-  "20c5f881388e0d08": "Aktivieren der Benachrichtigungen konnte nicht abgeschlossen werden",
-  "ba8ca8505f83237b": [
-    "Der Benachrichtigungszugriff wurde gewährt, aber dieses Gerät konnte nicht bei ",
-    ["product"],
-    " registriert werden. Benachrichtigungen starten, sobald die Registrierung erfolgreich ist."
-  ],
-  "a4003c18149ab034": "Agenten-Benachrichtigungen sind auf dieser Plattform nicht verfügbar.",
-  "3b3b00b87a721ef5": "Benachrichtigungen deaktiviert",
-  "c32e8b907cbdc263": "Benachrichtigungen wurden nicht aktiviert.",
-  "dfe4a75c3fdd310a": "Benachrichtigungen wurden für diese App verweigert. Öffne die Einstellungen, um sie zu aktivieren.",
-  "5489739014bd2a51": [
-    "Live-Aktivitäten-Updates erfordern ",
-    ["product"],
-    ", damit das Relay Updates an dieses Gerät zustellen kann."
-  ],
-  "c37bed0bc91263e4": "Laufende Aktivität nicht verfügbar",
-  "6262bd719c6b7cbc": "Agenten-Benachrichtigungen konnten nicht aktiviert werden.",
-  "454f7656edd90f01": "Benachrichtigungsberechtigung erforderlich",
-  "83ed1551f2c3d1be": "Aktiviere Benachrichtigungen in den Systemeinstellungen, um laufende Agentenaktivität anzuzeigen.",
-  "63b1d0d5fac389c6": "Live-Aktivitäten nicht verfügbar",
-  "afe11ecd36dac56f": "Updates zur Agentenaktivität konnten nicht aktiviert werden.",
-  "015efd07ad28c06c": "Einige Umgebungen benötigen ein Update",
-  "fffee9da1a1944db": "Die Geräteeinstellung wurde gespeichert. Aktualisiere ältere Umgebungsserver, um die Einstellung auch dort anzuwenden.",
-  "f37342ee0afd686a": "Laufende Aktivität aktiviert",
-  "efdbea5c2d108c35": "Live-Aktivitäten aktiviert",
-  "505fb5b0a5ca1385": "Agentenaktivitäten werden für geeignete Umgebungen angezeigt.",
-  "55b84e11252e3862": "Updates zur Agentenaktivität sind aktiviert. Füge eine Umgebung hinzu, um Updates zu erhalten.",
-  "11efbf5181ffa65f": "Aktivieren der Aktivitäts-Updates konnte nicht abgeschlossen werden",
-  "91e6b455c731e2d0": [
-    "Dieses Gerät konnte nicht bei ",
-    ["product"],
-    " registriert werden, daher erscheinen noch keine Aktivitäts-Updates. Sie starten, sobald die Registrierung erfolgreich ist."
-  ],
-  "af303641e397a79c": "Benachrichtigungen deaktivieren",
-  "e51066bbde412e6d": [
-    "Öffne die Systemeinstellungen, um Benachrichtigungen für ",
-    ["product"],
-    " zu deaktivieren."
-  ],
-  "dfcfe85561376db5": "Einige Umgebungen wurden aktualisiert",
-  "7b645ac406ceafe3": [
-    "Die Geräteeinstellung wurde nicht gespeichert. Die neue Einstellung gilt für: ",
-    ["environments"],
-    "."
-  ],
-  "1d8d992f311ad550": "Agentenaktivität",
-  "4bc673fc6e560b1e": "Gerätebenachrichtigungen",
-  "8550992440d452e9": "Live-Updates der Agenten",
-  "6d63f6013a39f986": "Laufende Agentenaktivität",
-  "776b65760a83bf16": "Live-Aktivitäten-Updates",
-  "e23d70029f516309": "Live-Aktivitäten-Einstellung ausschalten",
-  "3282ec1a1be28f04": "Live-Update-Einstellungen",
-  "e9d767f444ae7a87": "Einstellungen konnten nicht geöffnet werden",
-  "abaa2b6c8a1e93c9": [
-    "Öffne die Android-Einstellungen, wähle ",
-    ["product"],
-    " und aktiviere dann Live-Updates unter Benachrichtigungen."
-  ],
+  "3e46ab8adff7a5d9": "While the app is open and connected, threads waiting for your approval or input show in the thread list.",
+  "fe38aba9a3d11e2c": "The app sends no alerts while it is closed: this device registers with no push service.",
   "e6a12b29a5c2e085": "Pakete suchen",
   "5446e5374cd0f737": "Open-Source-Lizenzen durchsuchen",
   "4a80e125de9c47ab": "Paketsuche leeren",
@@ -11290,10 +11108,7 @@
     },
     " auf der Anmeldeseite ein."
   ],
-  "b10ae6065e6c2f3f": "Auf dieser Plattform nicht verfügbar",
   "776b57ff6b80a04d": "Einstellungen durchsuchen",
-  "851798a4c85015c2": "Wird geprüft",
-  "e629567149ce1724": "T3-Konto",
   "b35682794f0edef1": "Verbindungen",
   "a2e7c3bdcb180f43": ["Keine Einstellungen für „", ["query"], "“ gefunden."],
   "3a062e698b951ddc": "Projekt nicht verfügbar",
@@ -11982,6 +11797,7 @@
   "bcf3678c7b69f65d": "Ein geteiltes Element war kein unterstütztes Bild.",
   "605b0c558dad1c54": ["'", ["name"], "' ist kein unterstützter Bildtyp."],
   "fb9cfa823dc71795": "Thread",
+  "69da2e5010a95425": "Agentenarbeit läuft",
   "06714781700eb884": "Terminal-Ausgabe wird angezeigt.",
   "a2921f05005996dc": "Natives Terminal nicht verfügbar. Textansicht wird verwendet.",
   "44cf6b259a833938": "Öffne das Terminal, um eine Shell zu starten.",

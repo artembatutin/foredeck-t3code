@@ -25,6 +25,7 @@ import {
 } from "@t3tools/shared/cliRelease";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { FOREDECK_RUNTIME_DOWNLOAD_REFUSAL } from "@t3tools/shared/fd/updates";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
@@ -632,8 +633,34 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
   );
 });
 
+/**
+ * Foredeck downloads no t3 release and asks no release source whether one is listed: only a
+ * runtime already on disk is used, so nothing can install upstream's build over Foredeck.
+ */
+const refuseReleaseDownload = Effect.fn("cloud.pinned_runtime.refuse_release_download")(function* (
+  input: PinnedRuntimeInstallInput,
+) {
+  const paths = pinnedRuntimePaths(input.path, input.baseDir, input.version, input.platform);
+  const [entryExists, sentinel] = yield* Effect.all([
+    input.fs.exists(paths.entryPath),
+    input.fs.readFileString(paths.sentinelPath).pipe(Effect.option),
+  ]).pipe(
+    Effect.mapError(
+      (cause) => new PinnedRuntimeInstallError({ step: "checking the pinned runtime", cause }),
+    ),
+  );
+  const onDisk = entryExists && Option.isSome(sentinel) && sentinel.value.trim() === input.version;
+  if (!onDisk || input.requirePublishedRelease === true) {
+    return yield* new PinnedRuntimeInstallError({
+      step: `getting t3 ${input.version}: ${FOREDECK_RUNTIME_DOWNLOAD_REFUSAL}`,
+    });
+  }
+});
+
 export const ensurePinnedRuntimeInstalled = (input: PinnedRuntimeInstallInput) =>
-  pinnedRuntimeInstallLock.withPermit(installPinnedRuntime(input));
+  pinnedRuntimeInstallLock.withPermit(
+    refuseReleaseDownload(input).pipe(Effect.andThen(installPinnedRuntime(input))),
+  );
 
 const PINNED_RUNTIME_STAGING_PREFIX = ".staging-";
 const PINNED_RUNTIME_PRUNED_PREFIX = ".pruned-";
@@ -885,11 +912,14 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
     // A runtime's own entry, on the macOS service PATH or recorded by an earlier prune, is no launcher.
     // It is named as `versions/<version>/t3`, and neither it nor its directory is a link.
     const entryDir = path.dirname(path.resolve(launcher));
-    const parent = path.dirname(entryDir);
+    // PATH may spell the versions directory through another link to it, as macOS does for /var.
+    const parent = yield* fs
+      .realPath(path.dirname(entryDir))
+      .pipe(Effect.orElseSucceed(() => path.dirname(entryDir)));
     if (
       platform !== "win32" &&
       scriptTarget === undefined &&
-      (parent === versionsDir || parent === realVersionsDir) &&
+      parent === realVersionsDir &&
       target === path.join(realVersionsDir, path.basename(entryDir), path.basename(launcher))
     ) {
       continue;

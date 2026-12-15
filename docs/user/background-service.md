@@ -12,13 +12,13 @@ Install the `t3` CLI first ([Command line](./install.md#command-line)), then run
 | Check how other devices reach it        | `t3 status`                                               |
 | Install and start (or repair)           | `t3 service install`                                      |
 | Check status and log path               | `t3 service status`                                       |
-| Update to a newer release               | `t3 update`                                               |
+| Update to a newer release               | Reinstall Foredeck from its own repository                |
 | Restart                                 | `t3 service restart`                                      |
 | Stop and remove from startup            | `t3 service uninstall`                                    |
 | Remove service, launcher, and downloads | `t3 uninstall` (keeps `~/.t3/userdata` and `service.env`) |
 
 - Pairing codes are never written to logs; run `t3 pair` or `t3 up` on the host to connect a device.
-- `t3 update` asks before restarting (pass `--yes` in scripts). Pin a version with `t3 update 0.0.42`, switch tracks with `--channel nightly`, or downgrade with `--allow-downgrade`.
+- `t3 update` downloads nothing, and `t3 service install` uses only a `t3` runtime already on the machine: Foredeck downloads no t3 release.
 
 ## Local network access
 

@@ -4,7 +4,7 @@ Drive T3 Code from your phone, browser (`app.t3.codes`), or another desktop app 
 
 ## No account needed
 
-Foredeck has no T3 Code account and offers no T3 Connect sign-in. Phones, browsers and other desktop apps connect to the host by pairing over your LAN or Tailscale, below. A host that was linked to T3 Connect before starts normally and shows no link.
+Foredeck has no T3 Code account and offers no T3 Connect sign-in. Phones, browsers and other desktop apps connect to the host by [pairing](#pair-over-a-lan-or-private-network) over your LAN or Tailscale; the mobile app has no account sign-in either. A host that was linked to T3 Connect before starts normally and shows no link.
 
 ## Pair over a LAN or private network
 
