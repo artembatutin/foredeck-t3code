@@ -9804,22 +9804,12 @@
       "t": "s"
     }
   },
-  "16f7045d6e848fd9": "Awarie przy uruchamianiu",
-  "464403aea87c6189": "Dziennik awarii niedostępny",
-  "7464b878a45eda77": "Zapisy awarii przy uruchamianiu są przechowywane tylko w wersjach ze sklepu i TestFlight.",
-  "02a6498aa557646c": "Brak awarii przy uruchamianiu",
-  "551565c1486bab13": "W ciągu ostatnich 7 dni nic nie spowodowało awarii aplikacji podczas uruchamiania.",
-  "21909c9df33e218b": "Akcje",
-  "f0f10661820bdfea": "Skopiowano",
-  "b2f86b4d505ef0ab": "Skopiuj raport awarii",
   "ca49803f0ea85df9": "Diagnostyka połączeń",
   "e98d7b1583b5057c": [
     "Gdy aplikacja łączy się z komputerem przez ",
     ["product"],
     ", wysyła zespołowi T3 Code czas trwania każdego kroku, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji. Ślady nigdy nie zawierają Twoich wątków, promptów ani kodu."
   ],
-  "93eb8ae0bf209025": "Odczytywanie dziennika awarii…",
-  "4429ccae147b2b2f": "Wklej raport do zgłoszenia na GitHubie. Zawiera wersję aplikacji, komunikat błędu JavaScript i stos komponentów. Komunikaty błędów mogą cytować wartości z aplikacji, więc przeczytaj go przed udostępnieniem.",
   "1dd993097b000338": "Nie udało się wyświetlić diffu",
   "9f5803fbf9c4c9f2": "Spróbuj ponownie wczytać widok diffu.",
   "6303d25312581389": "Ponów diff",
@@ -12007,6 +11997,7 @@
   "e1a3b3c72fc2b1b5": "Usuwa to dane offline dla każdego środowiska. Połączenia, dane uwierzytelniające, dane konta i preferencje aplikacji pozostają nienaruszone.",
   "8edd95f4b3296668": "Wyczyść całą pamięć podręczną",
   "e71312b4146fa272": "Pamięć podręczna środowisk",
+  "21909c9df33e218b": "Akcje",
   "07c08d8848b6b769": ["Wyczyść ", ["size"]],
   "3a006fac1ccf309d": "Wyczyść pamięć podręczną",
   "990fbcf67ee6866e": ["Wyczyść ", ["size"], " danych w pamięci podręcznej"],
@@ -13072,6 +13063,7 @@
   "b2ec7dff2dde1179": "Edytowanie wiadomości w kolejce",
   "3cf5edff32d8b019": "Odrzuć limity użycia",
   "3b83ac2c1d6ca9ae": "Limity użycia",
+  "f0f10661820bdfea": "Skopiowano",
   "08f84137ff220fcd": "Data i godzina",
   "3b5b767e7f5cb670": "Czas trwania",
   "ab1925265e8f195c": "Minuty",

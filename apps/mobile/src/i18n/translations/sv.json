@@ -8812,22 +8812,12 @@
       "t": "s"
     }
   },
-  "16f7045d6e848fd9": "Krascher vid start",
-  "464403aea87c6189": "Kraschloggen är inte tillgänglig",
-  "7464b878a45eda77": "Poster om krascher vid start sparas bara i App Store- och TestFlight-versioner.",
-  "02a6498aa557646c": "Inga krascher vid start",
-  "551565c1486bab13": "Inget har kraschat appen under start de senaste 7 dagarna.",
-  "21909c9df33e218b": "Åtgärder",
-  "f0f10661820bdfea": "Kopierat",
-  "b2f86b4d505ef0ab": "Kopiera kraschrapport",
   "ca49803f0ea85df9": "Anslutningsdiagnostik",
   "e98d7b1583b5057c": [
     "När appen ansluter till en dator via ",
     ["product"],
     " skickar den hur lång tid varje steg tog, feltypen, ett ID för den här appsessionen och appversionen till T3 Code-teamet. Spårningar innehåller aldrig dina trådar, prompter eller din kod."
   ],
-  "93eb8ae0bf209025": "Läser kraschloggen…",
-  "4429ccae147b2b2f": "Klistra in rapporten i ett GitHub-ärende. Den innehåller appversionen, JavaScript-felmeddelandet och komponentstacken. Felmeddelanden kan citera värden från appen, så läs igenom den innan du delar den.",
   "1dd993097b000338": "Kunde inte visa diffen",
   "9f5803fbf9c4c9f2": "Försök läsa in diff-vyn igen.",
   "6303d25312581389": "Försök med diffen igen",
@@ -10874,6 +10864,7 @@
   "e1a3b3c72fc2b1b5": "Detta tar bort offlinedata för alla miljöer. Anslutningar, autentiseringsuppgifter, kontodata och appinställningar påverkas inte.",
   "8edd95f4b3296668": "Rensa alla cacher",
   "e71312b4146fa272": "Miljöcacher",
+  "21909c9df33e218b": "Åtgärder",
   "07c08d8848b6b769": ["Rensa ", ["size"]],
   "3a006fac1ccf309d": "Rensa cacher",
   "990fbcf67ee6866e": ["Rensa ", ["size"], " cachade data"],
@@ -11920,6 +11911,7 @@
   "b2ec7dff2dde1179": "Redigerar köat meddelande",
   "3cf5edff32d8b019": "Stäng användningsgränser",
   "3b83ac2c1d6ca9ae": "Användningsgränser",
+  "f0f10661820bdfea": "Kopierat",
   "08f84137ff220fcd": "Datum och tid",
   "3b5b767e7f5cb670": "Varaktighet",
   "ab1925265e8f195c": "Minuter",

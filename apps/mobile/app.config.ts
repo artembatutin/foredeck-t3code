@@ -9,7 +9,8 @@ const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
 // Expo's TypeScript setup otherwise installs `typescript` on every start; we typecheck with tsrs.
 process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
-// Child processes (pod install, the Xcode bundle phase) inherit this, so Expo sends no usage data.
+// Commands this config's caller starts later, such as Gradle's bundle step under expo run:android,
+// inherit this. Expo has already recorded the running command, so scripts set it themselves too.
 process.env.EXPO_NO_TELEMETRY = "1";
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
@@ -473,6 +474,7 @@ const config: ExpoConfig = {
       },
     ],
     "./plugins/withIosCocoaPodsUuidCache.cjs",
+    "./src/fd/expo-telemetry/withXcodeEnvNoTelemetry.cjs",
     // Compile out the unused pedometer to avoid an iOS motion purpose string.
     ["expo-sensors", { motionPermission: false }],
     // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.

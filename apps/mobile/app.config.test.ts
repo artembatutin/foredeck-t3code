@@ -152,3 +152,10 @@ it("turns off Expo usage data in every repo script that starts expo", () => {
   expect(starters).toContain(NodePath.join("mobile-behavior", "session.ts"));
   expect(leaking).toEqual([]);
 });
+
+it("has prebuild turn off Expo usage data for Xcode's bundle phase", async () => {
+  const config = await loadConfig("production");
+  const plugin = "./src/fd/expo-telemetry/withXcodeEnvNoTelemetry.cjs";
+  expect(config.plugins).toContain(plugin);
+  expect(NodeFS.existsSync(NodePath.join(import.meta.dirname, plugin))).toBe(true);
+});

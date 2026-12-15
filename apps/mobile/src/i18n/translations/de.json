@@ -8968,22 +8968,12 @@
       "t": "s"
     }
   },
-  "16f7045d6e848fd9": "Abstürze beim Start",
-  "464403aea87c6189": "Absturzprotokoll nicht verfügbar",
-  "7464b878a45eda77": "Aufzeichnungen über Abstürze beim Start werden nur in Store- und TestFlight-Builds gespeichert.",
-  "02a6498aa557646c": "Keine Abstürze beim Start",
-  "551565c1486bab13": "In den letzten 7 Tagen ist die App beim Start nicht abgestürzt.",
-  "21909c9df33e218b": "Aktionen",
-  "f0f10661820bdfea": "Kopiert",
-  "b2f86b4d505ef0ab": "Absturzbericht kopieren",
   "ca49803f0ea85df9": "Verbindungsdiagnose",
   "e98d7b1583b5057c": [
     "Wenn die App über ",
     ["product"],
     " eine Verbindung zu einem Computer herstellt, sendet sie dem T3 Code-Team, wie lange jeder Schritt gedauert hat, den Fehlertyp, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."
   ],
-  "93eb8ae0bf209025": "Absturzprotokoll wird gelesen…",
-  "4429ccae147b2b2f": "Füge den Bericht in ein GitHub-Issue ein. Er enthält die App-Version, die JavaScript-Fehlermeldung und den Komponenten-Stack. Fehlermeldungen können Werte aus der App zitieren, also lies ihn vor dem Teilen durch.",
   "1dd993097b000338": "Diff konnte nicht angezeigt werden",
   "9f5803fbf9c4c9f2": "Versuch, die Diff-Ansicht erneut zu laden.",
   "6303d25312581389": "Diff erneut laden",
@@ -11014,6 +11004,7 @@
   "e1a3b3c72fc2b1b5": "Dadurch werden Offline-Daten aller Umgebungen entfernt. Verbindungen, Anmeldedaten, Kontodaten und App-Einstellungen bleiben erhalten.",
   "8edd95f4b3296668": "Alle Caches leeren",
   "e71312b4146fa272": "Umgebungs-Caches",
+  "21909c9df33e218b": "Aktionen",
   "07c08d8848b6b769": [["size"], " leeren"],
   "3a006fac1ccf309d": "Caches leeren",
   "990fbcf67ee6866e": [["size"], " zwischengespeicherte Daten leeren"],
@@ -12071,6 +12062,7 @@
   "b2ec7dff2dde1179": "Eingereihte Nachricht wird bearbeitet",
   "3cf5edff32d8b019": "Nutzungslimits ausblenden",
   "3b83ac2c1d6ca9ae": "Nutzungslimits",
+  "f0f10661820bdfea": "Kopiert",
   "08f84137ff220fcd": "Datum und Uhrzeit",
   "3b5b767e7f5cb670": "Dauer",
   "ab1925265e8f195c": "Minuten",

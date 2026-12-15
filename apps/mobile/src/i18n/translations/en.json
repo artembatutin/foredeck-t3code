@@ -8679,22 +8679,12 @@
       "t": "s"
     }
   },
-  "16f7045d6e848fd9": "Startup crashes",
-  "464403aea87c6189": "Crash log unavailable",
-  "7464b878a45eda77": "Startup crash records are only kept in store and TestFlight builds.",
-  "02a6498aa557646c": "No startup crashes",
-  "551565c1486bab13": "Nothing has taken the app down during launch in the last 7 days.",
-  "21909c9df33e218b": "Actions",
-  "f0f10661820bdfea": "Copied",
-  "b2f86b4d505ef0ab": "Copy crash report",
   "ca49803f0ea85df9": "Connection diagnostics",
   "e98d7b1583b5057c": [
     "When the app connects to a computer through ",
     ["product"],
     ", it sends the T3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
   ],
-  "93eb8ae0bf209025": "Reading crash log…",
-  "4429ccae147b2b2f": "Paste the report into a GitHub issue. It contains the app version, the JavaScript error message, and the component stack. Error messages can quote values from the app, so read it over before sharing.",
   "1dd993097b000338": "Could not display diff",
   "9f5803fbf9c4c9f2": "Try loading the diff view again.",
   "6303d25312581389": "Retry diff",
@@ -10762,6 +10752,7 @@
   "e1a3b3c72fc2b1b5": "This removes offline data for every environment. Connections, credentials, account data, and app preferences stay intact.",
   "8edd95f4b3296668": "Clear All Caches",
   "e71312b4146fa272": "Environment caches",
+  "21909c9df33e218b": "Actions",
   "07c08d8848b6b769": ["Clear ", ["size"]],
   "3a006fac1ccf309d": "Clear caches",
   "990fbcf67ee6866e": ["Clear ", ["size"], " of cached data"],
@@ -11788,6 +11779,7 @@
   "b2ec7dff2dde1179": "Editing queued message",
   "3cf5edff32d8b019": "Dismiss usage limits",
   "3b83ac2c1d6ca9ae": "Usage limits",
+  "f0f10661820bdfea": "Copied",
   "08f84137ff220fcd": "Date and time",
   "3b5b767e7f5cb670": "Duration",
   "ab1925265e8f195c": "Minutes",

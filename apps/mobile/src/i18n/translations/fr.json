@@ -8944,22 +8944,12 @@
       "t": "s"
     }
   },
-  "16f7045d6e848fd9": "Plantages au démarrage",
-  "464403aea87c6189": "Journal des plantages indisponible",
-  "7464b878a45eda77": "Les plantages au démarrage ne sont enregistrés que dans les builds de l’App Store et de TestFlight.",
-  "02a6498aa557646c": "Aucun plantage au démarrage",
-  "551565c1486bab13": "Rien n’a fait planter l’app au lancement ces 7 derniers jours.",
-  "21909c9df33e218b": "Actions",
-  "f0f10661820bdfea": "Copié",
-  "b2f86b4d505ef0ab": "Copier le rapport de plantage",
   "ca49803f0ea85df9": "Diagnostic de connexion",
   "e98d7b1583b5057c": [
     "Quand l’app se connecte à un ordinateur via ",
     ["product"],
     ", elle envoie à l’équipe T3 Code la durée de chaque étape, le type d’erreur, un identifiant de cette session de l’app et la version de l’app. Les traces n’incluent jamais vos fils, prompts ni votre code."
   ],
-  "93eb8ae0bf209025": "Lecture du journal des plantages…",
-  "4429ccae147b2b2f": "Collez le rapport dans une issue GitHub. Il contient la version de l’app, le message d’erreur JavaScript et la pile des composants. Les messages d’erreur peuvent citer des valeurs de l’app, relisez-le donc avant de le partager.",
   "1dd993097b000338": "Impossible d’afficher le diff",
   "9f5803fbf9c4c9f2": "Essayez de recharger la vue du diff.",
   "6303d25312581389": "Recharger le diff",
@@ -11039,6 +11029,7 @@
   "e1a3b3c72fc2b1b5": "Cela supprime les données hors ligne de chaque environnement. Les connexions, identifiants, données du compte et préférences de l’app restent intacts.",
   "8edd95f4b3296668": "Vider tous les caches",
   "e71312b4146fa272": "Caches des environnements",
+  "21909c9df33e218b": "Actions",
   "07c08d8848b6b769": ["Libérer ", ["size"]],
   "3a006fac1ccf309d": "Vider les caches",
   "990fbcf67ee6866e": ["Libérer ", ["size"], " de données en cache"],
@@ -12097,6 +12088,7 @@
   "b2ec7dff2dde1179": "Modification d’un message en file d’attente",
   "3cf5edff32d8b019": "Masquer les limites d’utilisation",
   "3b83ac2c1d6ca9ae": "Limites d’utilisation",
+  "f0f10661820bdfea": "Copié",
   "08f84137ff220fcd": "Date et heure",
   "3b5b767e7f5cb670": "Durée",
   "ab1925265e8f195c": "Minutes",

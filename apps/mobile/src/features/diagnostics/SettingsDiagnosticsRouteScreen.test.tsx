@@ -42,10 +42,14 @@ vi.mock("../settings/components/SettingsSection", () => ({
     <section aria-label={title}>{children}</section>
   ),
 }));
+vi.mock("../settings/components/SettingsRow", () => ({
+  SettingsRow: ({ label }: { label: string }) => <a>{label}</a>,
+}));
 vi.mock("../settings/components/SettingsSwitchRow", () => ({
   SettingsSwitchRow: ({ label }: { label: string }) => <input type="checkbox" aria-label={label} />,
 }));
 
+import { SettingsAboutRouteScreen } from "../settings/SettingsAboutRouteScreen";
 import { SettingsDiagnosticsRouteScreen } from "./SettingsDiagnosticsRouteScreen";
 
 let container: HTMLDivElement;
@@ -63,13 +67,25 @@ afterEach(() => {
   container.remove();
 });
 
-it("offers no crash report switch", async () => {
+it("offers no crash report switch and no startup crash log", async () => {
   await act(async () => {
     root.render(<SettingsDiagnosticsRouteScreen />);
   });
 
-  expect(container.querySelector('section[aria-label="Startup crashes"]')).not.toBeNull();
+  // Startup crash records came from expo-updates, which is off in every build.
+  expect(container.querySelector('section[aria-label="Startup crashes"]')).toBeNull();
+  expect(container.textContent).not.toContain("Crash log unavailable");
+  expect(container.textContent).not.toContain("Copy crash report");
   expect(container.querySelector('section[aria-label="Crash reports"]')).toBeNull();
   expect(container.querySelector('input[aria-label="Send crash reports"]')).toBeNull();
   expect(container.textContent).not.toContain("T3 Code team");
+});
+
+it("leaves Diagnostics out of About in a build with nothing to diagnose", async () => {
+  await act(async () => {
+    root.render(<SettingsAboutRouteScreen />);
+  });
+
+  expect(container.textContent).toContain("Open source licenses");
+  expect(container.textContent).not.toContain("Diagnostics");
 });

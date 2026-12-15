@@ -8899,22 +8899,12 @@
       "t": "s"
     }
   },
-  "16f7045d6e848fd9": "Fallos al iniciar",
-  "464403aea87c6189": "Registro de fallos no disponible",
-  "7464b878a45eda77": "Los registros de fallos al iniciar solo se guardan en las compilaciones de la tienda y de TestFlight.",
-  "02a6498aa557646c": "No hay fallos al iniciar",
-  "551565c1486bab13": "Nada ha tumbado la app durante el inicio en los últimos 7 días.",
-  "21909c9df33e218b": "Acciones",
-  "f0f10661820bdfea": "Copiado",
-  "b2f86b4d505ef0ab": "Copiar informe de fallo",
   "ca49803f0ea85df9": "Diagnóstico de conexión",
   "e98d7b1583b5057c": [
     "Cuando la app se conecta a un ordenador mediante ",
     ["product"],
     ", envía al equipo de T3 Code cuánto tardó cada paso, el tipo de error, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
   ],
-  "93eb8ae0bf209025": "Leyendo el registro de fallos…",
-  "4429ccae147b2b2f": "Pega el informe en una incidencia de GitHub. Contiene la versión de la app, el mensaje de error de JavaScript y la pila de componentes. Los mensajes de error pueden citar valores de la app, así que revísalo antes de compartirlo.",
   "1dd993097b000338": "No se pudo mostrar el diff",
   "9f5803fbf9c4c9f2": "Prueba a cargar de nuevo la vista del diff.",
   "6303d25312581389": "Reintentar diff",
@@ -10994,6 +10984,7 @@
   "e1a3b3c72fc2b1b5": "Esto quita los datos sin conexión de todos los entornos. Las conexiones, credenciales, datos de la cuenta y preferencias de la app se mantienen.",
   "8edd95f4b3296668": "Borrar todas las cachés",
   "e71312b4146fa272": "Cachés de entornos",
+  "21909c9df33e218b": "Acciones",
   "07c08d8848b6b769": ["Borrar ", ["size"]],
   "3a006fac1ccf309d": "Borrar cachés",
   "990fbcf67ee6866e": ["Borrar ", ["size"], " de datos en caché"],
@@ -12048,6 +12039,7 @@
   "b2ec7dff2dde1179": "Editando mensaje en cola",
   "3cf5edff32d8b019": "Descartar límites de uso",
   "3b83ac2c1d6ca9ae": "Límites de uso",
+  "f0f10661820bdfea": "Copiado",
   "08f84137ff220fcd": "Fecha y hora",
   "3b5b767e7f5cb670": "Duración",
   "ab1925265e8f195c": "Minutos",
