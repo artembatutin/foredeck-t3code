@@ -4,6 +4,7 @@ import {
   CHECKS_IN_FOREGROUND,
   COMMIT_BEFORE_ENDING,
   DEPENDENT_TESTS,
+  STATEMENT_IN_A_FILE,
   TEST_FAILS_WITHOUT_CHANGE,
 } from "./author.ts";
 
@@ -36,6 +37,7 @@ export const repairRules = (input: { readonly branch: string; readonly round: nu
     "Fix the cause, not the symptom. Never weaken, skip or delete checks or tests, and never adjust expected results to hide a bug.",
     "Add or update durable regression tests for what you fix.",
     TEST_FAILS_WITHOUT_CHANGE,
+    STATEMENT_IN_A_FILE,
     "Run focused checks while you work. The server verifies the commit again after your turn.",
     DEPENDENT_TESTS,
     CHECKS_IN_FOREGROUND,
