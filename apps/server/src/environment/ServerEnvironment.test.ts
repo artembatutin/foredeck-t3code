@@ -6,11 +6,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as TestClock from "effect/testing/TestClock";
 
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -362,7 +359,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
     }),
   );
 
-  it.effect("reports agent activity publishing from the current secret state", () =>
+  it.effect("advertises no agent activity publishing even when an earlier relay link asked", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const baseDir = yield* fileSystem.makeTempDirectoryScoped({
@@ -377,80 +374,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
         const secrets = yield* ServerSecretStore.ServerSecretStore;
         const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
         const encode = (value: string) => new TextEncoder().encode(value);
-
-        const unlinked = yield* serverEnvironment.getDescriptor;
-        expect(unlinked.capabilities.agentActivityPublishing).toBe(false);
-
         yield* secrets.set(PUBLISH_AGENT_ACTIVITY_SECRET, encode("true"));
-        const withoutLink = yield* serverEnvironment.getDescriptor;
-        expect(withoutLink.capabilities.agentActivityPublishing).toBe(false);
-
-        yield* secrets.set(RELAY_URL_SECRET, encode(""));
-        yield* secrets.set(RELAY_ENVIRONMENT_CREDENTIAL_SECRET, encode("credential"));
-        const emptyUrl = yield* serverEnvironment.getDescriptor;
-        expect(emptyUrl.capabilities.agentActivityPublishing).toBe(false);
-
         yield* secrets.set(RELAY_URL_SECRET, encode("https://relay.example"));
+        yield* secrets.set(RELAY_ENVIRONMENT_CREDENTIAL_SECRET, encode("credential"));
+
         const linked = yield* serverEnvironment.getDescriptor;
-        expect(linked.capabilities.agentActivityPublishing).toBe(true);
-
-        yield* secrets.set(PUBLISH_AGENT_ACTIVITY_SECRET, encode("false"));
-        const disabled = yield* serverEnvironment.getDescriptor;
-        expect(disabled.capabilities.agentActivityPublishing).toBe(false);
+        expect(linked.capabilities.agentActivityPublishing).toBe(false);
       }).pipe(Effect.provide(layerTest));
-    }),
-  );
-
-  // The descriptor is the clients' liveness probe; a stalled secrets read must not hang it.
-  it.effect("answers the descriptor while secret file reads are stalled", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-server-environment-stalled-secrets-test-",
-      });
-      let stalled = false;
-      let stalledReads = 0;
-      const layerStallableSecretStore = Layer.effect(
-        ServerSecretStore.ServerSecretStore,
-        Effect.map(ServerSecretStore.ServerSecretStore, (secrets) =>
-          ServerSecretStore.ServerSecretStore.of({
-            ...secrets,
-            get: (name) =>
-              stalled
-                ? Effect.sync(() => {
-                    stalledReads++;
-                  }).pipe(Effect.andThen(Effect.never))
-                : secrets.get(name),
-          }),
-        ),
-      ).pipe(Layer.provide(ServerSecretStore.layer));
-
-      const descriptor = yield* Effect.gen(function* () {
-        const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
-        yield* serverEnvironment.getDescriptor;
-        stalled = true;
-        const probe = Effect.gen(function* () {
-          const pending = yield* serverEnvironment.getDescriptor.pipe(
-            Effect.timeoutOption("10 seconds"),
-            Effect.forkChild,
-          );
-          yield* TestClock.adjust("10 seconds");
-          return yield* Fiber.join(pending);
-        });
-        yield* probe;
-        return yield* probe;
-      }).pipe(
-        Effect.provide(
-          ServerEnvironment.layer.pipe(
-            Layer.provide(layerStallableSecretStore),
-            Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
-          ),
-        ),
-      );
-
-      expect(Option.isSome(descriptor)).toBe(true);
-      // Both probes wait on the one stalled read instead of each starting another.
-      expect(stalledReads).toBe(1);
     }),
   );
 });

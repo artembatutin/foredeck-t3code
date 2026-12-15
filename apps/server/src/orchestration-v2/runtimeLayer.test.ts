@@ -127,7 +127,6 @@ import * as DeviceHost from "../device/DeviceHost.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as PreviewManager from "../preview/Manager.ts";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
-import * as CloudManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
@@ -578,7 +577,6 @@ const layerProductionTest = (gate: (typeof AutomaticTurnGate.AutomaticTurnGate)[
         // Built by the production runtime, but never reached by these tests.
         ManagedPolicy.layerTest(),
         Layer.mock(AnalyticsService.AnalyticsService)({}),
-        Layer.mock(CloudManagedEndpointRuntime.CloudManagedEndpointRuntime)({}),
         Layer.mock(DeviceService.DeviceService)({}),
         Layer.mock(DocumentText.DocumentText)({}),
         Layer.mock(PreviewManager.PreviewManager)({}),
