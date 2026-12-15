@@ -23,7 +23,7 @@ export type { WorkActor } from "./authority.ts";
 export { toWorkError, WorkDomainError } from "./errors.ts";
 export { canWriteMarkdownItem } from "./documents/taskDocument.ts";
 export { WORK_BREAKDOWN_RULE, WORK_ITEM_SIZE_RULE } from "./model/itemSize.ts";
-export { workBranchName } from "./model/prompt.ts";
+export { workBranchName, workBranchParts } from "./model/prompt.ts";
 export { workItemNotes, workItemScopeFingerprint } from "./model/scope.ts";
 export { actorFromSession, layerWsRpc, WS_METHOD_TAGS } from "./rpc/handlers.ts";
 export * as WorkService from "./WorkService.ts";

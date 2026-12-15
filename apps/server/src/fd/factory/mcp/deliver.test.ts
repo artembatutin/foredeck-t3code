@@ -196,10 +196,17 @@ describe("factory_deliver from a live thread", () => {
       Effect.gen(function* () {
         const caller = threadIn(world.projectId, { runtimeMode: "auto-accept-edits" });
 
-        const deliveryId = deliveredId(yield* deliver(caller, { item: world.itemKey }));
+        const answer = yield* deliver(caller, { item: world.itemKey });
+        const deliveryId = deliveredId(answer);
         const author = yield* world.launched(deliveryId);
 
         const state = yield* stateOf(deliveryId);
+        // The answer names where the work starts: the harness's project starts from its checkout.
+        assert.strictEqual(state.baseRef, "HEAD");
+        assert.strictEqual(
+          (answer.result as { readonly message: string }).message,
+          `Delivering on branch ${state.branch}, started from the project checkout's HEAD.`,
+        );
         assert.strictEqual(state.status, "running");
         assert.strictEqual(state.stage, "author");
         assert.strictEqual(state.runtimeModeCeiling, "auto-accept-edits");

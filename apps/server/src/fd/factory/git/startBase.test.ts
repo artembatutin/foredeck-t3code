@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -12,7 +13,13 @@ import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import { STATUS_UPSTREAM_REFRESH_ENV } from "../../../vcs/GitVcsDriverCore.ts";
 import * as VcsProcess from "../../../vcs/VcsProcess.ts";
 import * as SourceControlProviderRegistry from "../../../sourceControl/SourceControlProviderRegistry.ts";
-import { deliveryBaseRef, newWorkBaseRef } from "./startBase.ts";
+import {
+  deliveryBaseRef,
+  itemWorkBaseRef,
+  newWorkBaseRef,
+  type ParentChainItem,
+  type ReadParent,
+} from "./startBase.ts";
 
 const layer = GitVcsDriver.layer.pipe(
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "fd-factory-base-" })),
@@ -299,6 +306,226 @@ describe("deliveryBaseRef", () => {
       );
       assert.strictEqual(fetches.length, 1);
       assert.deepStrictEqual(fetches[0]?.env, STATUS_UPSTREAM_REFRESH_ENV);
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+});
+
+const sourceId = WorkSourceId.make("6f0c1d2e-0000-4000-8000-000000000001");
+
+/** A Jira item `key`, under `parent`. */
+const jira = (key: string, parent: string | null): ParentChainItem => ({
+  ref: { sourceId, itemId: WorkItemId.make(key) },
+  kind: "jira",
+  key,
+  title: `Item ${key}`,
+  parent: parent === null ? null : WorkItemId.make(parent),
+});
+
+/** Epic KEY-5 with tickets KEY-6 and KEY-7, story KEY-8 under the epic and sub-task KEY-9. */
+const items = new Map(
+  [
+    jira("KEY-5", null),
+    jira("KEY-6", "KEY-5"),
+    jira("KEY-7", "KEY-5"),
+    jira("KEY-8", "KEY-5"),
+    jira("KEY-9", "KEY-8"),
+  ].map((item) => [item.key, item]),
+);
+
+const read = (ref: { readonly itemId: string }) => {
+  const found = items.get(ref.itemId);
+  return found === undefined
+    ? Effect.fail({ _tag: "WorkItemNotFound" } as const)
+    : Effect.succeed(found);
+};
+
+const branches = { topLevelStart: "default", parentBranchPattern: "release/{key}" } as const;
+
+const startItem = (cwd: string, key: string, readParent: ReadParent = read) =>
+  itemWorkBaseRef({ cwd, branches, item: items.get(key)!, read: readParent });
+
+/** The remote's branches, by name, at their commits, as `remote` (a path) lists them. */
+const remoteBranches = (remote: string) =>
+  git(".", ["ls-remote", "--heads", remote]).pipe(
+    Effect.map(
+      (listed) =>
+        new Map(
+          listed
+            .split("\n")
+            .filter(Boolean)
+            .map((line) => {
+              const [commit = "", ref = ""] = line.split("\t");
+              return [ref.replace(/^refs\/heads\//, ""), commit] as const;
+            }),
+        ),
+    ),
+  );
+
+const configOf = (cwd: string, key: string) => git(cwd, ["config", "--get", key]);
+
+describe("itemWorkBaseRef with a parent", () => {
+  it.effect(
+    "makes the parent's missing branch from the default branch, pushes it and starts there",
+    () =>
+      Effect.gen(function* () {
+        const { root, remote, checkout, merge } = yield* repositories;
+        const main = yield* merge;
+
+        const base = yield* startItem(checkout, "KEY-6");
+        assert.strictEqual(base, "refs/remotes/origin/release/KEY-5");
+        // Pushed from the default branch's tip, tracked, and recording that base.
+        assert.strictEqual((yield* remoteBranches(remote)).get("release/KEY-5"), main);
+        assert.strictEqual(yield* configOf(checkout, "branch.release/KEY-5.remote"), "origin");
+        assert.strictEqual(yield* configOf(checkout, "branch.release/KEY-5.t3-merge-base"), "main");
+        assert.strictEqual(
+          yield* configOf(checkout, "branch.release/KEY-5.t3-merge-base-ref"),
+          "refs/remotes/origin/main",
+        );
+
+        // The child's own branch records the parent's as its base, so its pull request goes there.
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        const path = yield* Path.Path;
+        yield* driver.createWorktree({
+          cwd: checkout,
+          refName: base,
+          newRefName: "feature/KEY-6-item-key-6",
+          baseRefName: base,
+          path: path.join(root, "key-6"),
+        });
+        assert.strictEqual(
+          yield* driver.readBranchBase(checkout, "feature/KEY-6-item-key-6"),
+          "release/KEY-5",
+        );
+        assert.strictEqual(yield* head(path.join(root, "key-6")), main);
+      }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect(
+    "starts a second child from the remote parent branch, with what merged into it since",
+    () =>
+      Effect.gen(function* () {
+        const { root, remote, checkout } = yield* repositories;
+        yield* startItem(checkout, "KEY-6");
+        // KEY-6's pull request merges into the parent's branch on the host.
+        const host = (yield* Path.Path).join(root, "host");
+        yield* git(host, ["fetch", "--quiet", "origin"]);
+        yield* git(host, ["checkout", "--quiet", "-b", "release/KEY-5", "origin/release/KEY-5"]);
+        yield* commit(host, "feat(KEY-6): merged into the epic");
+        yield* git(host, ["push", "--quiet", "origin", "release/KEY-5"]);
+        const merged = yield* head(host);
+
+        const base = yield* startItem(checkout, "KEY-7");
+        assert.strictEqual(base, "refs/remotes/origin/release/KEY-5");
+        assert.strictEqual(yield* git(checkout, ["rev-parse", base]), merged);
+        assert.strictEqual((yield* remoteBranches(remote)).get("release/KEY-5"), merged);
+      }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("keeps a local parent branch with commits the remote lacks, and one only local", () =>
+    Effect.gen(function* () {
+      const { checkout } = yield* repositories;
+      yield* startItem(checkout, "KEY-6");
+      yield* git(checkout, ["checkout", "--quiet", "release/KEY-5"]);
+      yield* commit(checkout, "feat: not pushed yet");
+      assert.strictEqual(yield* startItem(checkout, "KEY-7"), "refs/heads/release/KEY-5");
+
+      // A branch named for story KEY-8 that only this checkout has is the story's.
+      yield* git(checkout, ["branch", "release/KEY-8", "release/KEY-5"]);
+      assert.strictEqual(yield* startItem(checkout, "KEY-9"), "refs/heads/release/KEY-8");
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("starts a sub-task from its story's branch, made from its epic's branch", () =>
+    Effect.gen(function* () {
+      const { remote, checkout, merge } = yield* repositories;
+      const main = yield* merge;
+
+      const base = yield* startItem(checkout, "KEY-9");
+      assert.strictEqual(base, "refs/remotes/origin/release/KEY-8");
+      const onRemote = yield* remoteBranches(remote);
+      assert.strictEqual(onRemote.get("release/KEY-5"), main);
+      assert.strictEqual(onRemote.get("release/KEY-8"), main);
+      assert.strictEqual(yield* configOf(checkout, "branch.release/KEY-5.t3-merge-base"), "main");
+      assert.strictEqual(
+        yield* configOf(checkout, "branch.release/KEY-8.t3-merge-base"),
+        "release/KEY-5",
+      );
+      assert.strictEqual(
+        yield* configOf(checkout, "branch.release/KEY-8.t3-merge-base-ref"),
+        "refs/remotes/origin/release/KEY-5",
+      );
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("refuses, naming the parent and its branch, when the new branch cannot be pushed", () =>
+    Effect.gen(function* () {
+      const { remote, checkout } = yield* repositories;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const hook = (yield* Path.Path).join(remote, "hooks", "pre-receive");
+      yield* fileSystem.writeFileString(hook, "#!/bin/sh\nexit 1\n");
+      yield* fileSystem.chmod(hook, 0o755);
+
+      const refused = yield* Effect.flip(startItem(checkout, "KEY-6"));
+      assert.strictEqual(refused._tag, "ParentBranchError");
+      assert.include(refused.message, "KEY-5");
+      assert.include(refused.message, "release/KEY-5");
+      assert.notInclude(refused.message, " main");
+      assert.isFalse((yield* remoteBranches(remote)).has("release/KEY-5"));
+      // Nothing left behind for the next start to take for the parent's branch.
+      assert.strictEqual(yield* git(checkout, ["branch", "--list", "release/KEY-5"]), "");
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("makes the parent's branch once when two children start together", () =>
+    Effect.gen(function* () {
+      const { remote, checkout } = yield* repositories;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const log = path.join(remote, "pushes.log");
+      const hook = path.join(remote, "hooks", "post-receive");
+      yield* fileSystem.writeFileString(hook, `#!/bin/sh\ncat >> "${log}"\n`);
+      yield* fileSystem.chmod(hook, 0o755);
+
+      const [first, second] = yield* Effect.all(
+        [startItem(checkout, "KEY-6"), startItem(checkout, "KEY-7")],
+        { concurrency: "unbounded" },
+      );
+      assert.strictEqual(first, "refs/remotes/origin/release/KEY-5");
+      assert.strictEqual(second, first);
+      const pushes = (yield* fileSystem.readFileString(log)).split("\n").filter(Boolean);
+      assert.strictEqual(pushes.length, 1);
+      assert.match(pushes[0] ?? "", / refs\/heads\/release\/KEY-5$/);
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("refuses a parent it cannot read, a loop, and more than five levels", () =>
+    Effect.gen(function* () {
+      const { remote, checkout } = yield* repositories;
+      const unreadable = yield* Effect.flip(
+        startItem(checkout, "KEY-6", () => Effect.fail({ _tag: "WorkUnavailable" } as const)),
+      );
+      assert.strictEqual(unreadable._tag, "ParentBranchError");
+      assert.include(unreadable.message, "parent KEY-5 could not be read");
+      assert.include(unreadable.message, "release/KEY-5");
+
+      const looping = (ref: { readonly itemId: string }) =>
+        Effect.succeed(jira(ref.itemId, ref.itemId === "KEY-5" ? "KEY-6" : "KEY-5"));
+      const loop = yield* Effect.flip(startItem(checkout, "KEY-6", looping));
+      assert.include(loop.message, "loop back to KEY-6");
+
+      const deep = (ref: { readonly itemId: string }) =>
+        Effect.succeed(jira(ref.itemId, `KEY-${Number(ref.itemId.slice(4)) - 1}`));
+      const tooDeep = yield* Effect.flip(startItem(checkout, "KEY-6", deep));
+      assert.include(tooDeep.message, "more than 5 levels");
+      // Nothing was made for any of them.
+      assert.deepStrictEqual([...(yield* remoteBranches(remote)).keys()], ["main"]);
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("starts an item with no parent where the setting says", () =>
+    Effect.gen(function* () {
+      const { checkout } = yield* repositories;
+      assert.strictEqual(yield* startItem(checkout, "KEY-5"), "refs/remotes/origin/main");
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 });

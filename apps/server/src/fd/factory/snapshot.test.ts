@@ -16,7 +16,7 @@ import {
   type FactoryDeliveryState,
   queuedDeliveryState,
 } from "./pipeline/state.ts";
-import { toFactoryDelivery } from "./snapshot.ts";
+import { startedMessage, toFactoryDelivery } from "./snapshot.ts";
 
 const deliveryId = FactoryDeliveryId.make("delivery-1");
 const projectId = ProjectId.make("project-alpha");
@@ -767,5 +767,26 @@ describe("toFactoryDelivery", () => {
     expect(decoded.stage).toEqual({ name: "unknown", kind: "unknown" });
     expect(decoded).not.toHaveProperty("mergeQueue");
     expect(decoded.threads).toEqual({ author });
+  });
+});
+
+describe("startedMessage", () => {
+  const branch = "feature/KEY-6-export-menu";
+  it("names the parent's branch a child starts from and its pull request targets", () => {
+    expect(startedMessage({ branch, baseRef: "refs/remotes/origin/release/KEY-5" })).toBe(
+      "Delivering on branch feature/KEY-6-export-menu, started from release/KEY-5; its pull request targets release/KEY-5.",
+    );
+    expect(startedMessage({ branch, baseRef: "refs/heads/release/KEY-5" })).toBe(
+      "Delivering on branch feature/KEY-6-export-menu, started from release/KEY-5; its pull request targets release/KEY-5.",
+    );
+  });
+
+  it("names the default branch, or the checkout's HEAD", () => {
+    expect(startedMessage({ branch, baseRef: "refs/remotes/origin/main" })).toBe(
+      "Delivering on branch feature/KEY-6-export-menu, started from main; its pull request targets main.",
+    );
+    expect(startedMessage({ branch, baseRef: "HEAD" })).toBe(
+      "Delivering on branch feature/KEY-6-export-menu, started from the project checkout's HEAD.",
+    );
   });
 });

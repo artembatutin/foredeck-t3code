@@ -76,6 +76,15 @@ const item = {
   title: "Add the export button",
 } as unknown as WorkItemDetail;
 
+/** The item's parent, read when the item names it. */
+const parentItem = {
+  ref: { sourceId, itemId: WorkItemId.make("fd-pppppp") },
+  kind: "markdown",
+  key: "fd-pppppp",
+  title: "Ship the export menu",
+  parent: null,
+} as unknown as WorkItemDetail;
+
 /** Stands in for a Work error, which only Work's own modules may construct. */
 class FakeItemNotFound extends Schema.TaggedError<FakeItemNotFound>()("WorkItemNotFound", {
   itemId: Schema.String,
@@ -107,6 +116,12 @@ interface World {
   hasRemote: boolean;
   /** Whether the checkout's branch tracks `origin/main` and is behind it after the fetch. */
   behindUpstream: boolean;
+  /** The item's parent, `fd-pppppp`, or none. */
+  itemParent: WorkItemId | null;
+  /** Whether the remote refuses a push. */
+  pushRefused: boolean;
+  /** The arguments of each push. */
+  readonly pushes: Array<ReadonlyArray<string>>;
   /** Whether the remote cannot be reached, so neither `ls-remote` nor a fetch answers. */
   remoteUnreachable: boolean;
   /** The arguments of each fetch. */
@@ -179,9 +194,12 @@ const fakes = (world: World) =>
       getItem: (_actor, { ref }) =>
         Effect.suspend(() => {
           world.reads.push(ref);
+          if (world.itemReadable && ref.itemId === parentItem.ref.itemId) {
+            return Effect.succeed(parentItem);
+          }
           return world.itemReadable &&
             (ref.itemId === canonicalRef.itemId || ref.itemId === otherItem.itemId)
-            ? Effect.succeed(item)
+            ? Effect.succeed({ ...item, parent: world.itemParent })
             : Effect.fail(
                 new FakeItemNotFound({ itemId: ref.itemId }) as unknown as WorkDomainError,
               );
@@ -255,6 +273,16 @@ const fakes = (world: World) =>
             stderrTruncated: false,
           });
           if (args[0] === "symbolic-ref") return answer(0, "refs/heads/main\n");
+          // No parent branch exists here or on the remote until a push makes it.
+          if (args[0] === "rev-parse" && args[3]?.startsWith("refs/heads/release/")) {
+            return answer(1, "");
+          }
+          if (args[0] === "branch") return answer(0, "");
+          if (args[0] === "config") return answer(0, "");
+          if (args[0] === "push") {
+            world.pushes.push(args);
+            return answer(world.pushRefused ? 1 : 0, "");
+          }
           // The remote's HEAD names its default branch, `main`.
           if (args[0] === "ls-remote") {
             if (world.remoteUnreachable) return answer(128, "");
@@ -340,6 +368,9 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     committed: true,
     hasRemote: true,
     behindUpstream: false,
+    itemParent: null,
+    pushRefused: false,
+    pushes: [],
     remoteUnreachable: false,
     fetches: [],
     onCheck: null,
@@ -830,6 +861,49 @@ describe("FactoryService.start", () => {
           yield* assertNothingStarted(world);
         }),
       ),
+  );
+
+  it.effect("starts an item with a parent on its parent's branch, made and pushed", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* useVerify;
+        world.itemParent = parentItem.ref.itemId;
+        const started = yield* start(canonicalRef);
+        yield* drain;
+        assert.strictEqual(started.state.baseRef, "refs/remotes/origin/release/fd-pppppp");
+        // The item's own branch keeps its name.
+        assert.strictEqual(started.state.branch, branch);
+        assert.deepStrictEqual(world.checks, [
+          { type: "worktree", baseRef: "refs/remotes/origin/release/fd-pppppp", branch },
+        ]);
+        assert.deepStrictEqual(world.pushes, [
+          [
+            "push",
+            "--quiet",
+            "--set-upstream",
+            "--",
+            "origin",
+            "refs/heads/release/fd-pppppp:refs/heads/release/fd-pppppp",
+          ],
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("refuses an item with a parent when the parent's branch cannot be pushed", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* useVerify;
+        world.itemParent = parentItem.ref.itemId;
+        world.pushRefused = true;
+        const error = yield* Effect.flip(start(canonicalRef));
+        assert.strictEqual(error._tag, "ParentBranchError");
+        assert.include(error.message, "fd-pppppp");
+        assert.include(error.message, "release/fd-pppppp");
+        assert.deepStrictEqual(world.checks, []);
+        yield* assertNothingStarted(world);
+      }),
+    ),
   );
 
   it.effect("refuses a repository with no remote before any agent work", () =>

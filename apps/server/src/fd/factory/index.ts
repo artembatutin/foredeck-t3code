@@ -25,7 +25,7 @@ import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import * as FactoryForgeScopes from "./git/credentialScope.ts";
-import { makeNewWorkBaseRef } from "./git/startBase.ts";
+import { makeItemWorkBaseRef } from "./git/startBase.ts";
 import * as FactoryAutomaticTurnStore from "./persistence/FactoryAutomaticTurnStore.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryMigrations from "./persistence/FactoryMigrations.ts";
@@ -87,20 +87,21 @@ export const layerWorkOwnedLabels = Layer.succeed(WorkOwnedLabels, [FACTORY_AUTO
 
 /**
  * Where Work's implement and plan threads start: the project's Factory branch settings, read by
- * the same function a delivery's start uses, so a thread and a delivery of an item agree. Needs
+ * the same function a delivery's start uses, so a thread and a delivery of an item agree, its
+ * parent's branch included. Needs
  * `FactorySettings.layer`, the instance `layerLive` builds.
  */
 export const layerWorkStartBase = Layer.effect(
   WorkThreads.WorkStartBase,
   Effect.gen(function* () {
     const settings = yield* FactorySettings.FactorySettings;
-    const newWorkBase = yield* makeNewWorkBaseRef;
-    return ({ projectId, workspaceRoot }) =>
+    const itemWorkBase = yield* makeItemWorkBaseRef;
+    return ({ projectId, workspaceRoot, item, read }) =>
       settings
         .get(projectId)
         .pipe(
           Effect.flatMap(({ branches }) =>
-            newWorkBase({ cwd: workspaceRoot, topLevelStart: branches.topLevelStart }),
+            itemWorkBase({ cwd: workspaceRoot, branches, item, read }),
           ),
         );
   }),
