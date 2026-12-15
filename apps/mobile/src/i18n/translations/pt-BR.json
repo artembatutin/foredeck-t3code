@@ -8899,8 +8899,6 @@
   "21909c9df33e218b": "Ações",
   "f0f10661820bdfea": "Copiado",
   "b2f86b4d505ef0ab": "Copiar relatório de falha",
-  "b769ecfb64585798": "Relatórios de falhas",
-  "dc7bb245682702c3": "Enviar relatórios de falhas",
   "ca49803f0ea85df9": "Diagnóstico de conexão",
   "e98d7b1583b5057c": [
     "Quando o app se conecta a um computador pelo ",
@@ -8909,7 +8907,6 @@
   ],
   "93eb8ae0bf209025": "Lendo log de falhas…",
   "4429ccae147b2b2f": "Cole o relatório em uma issue do GitHub. Ele contém a versão do app, a mensagem de erro do JavaScript e a pilha de componentes. As mensagens de erro podem citar valores do app, então revise antes de compartilhar.",
-  "58df920ec2681250": "Quando o app falha ou encontra um erro, ele envia a mensagem de erro, o stack trace, a versão do app e o modelo e a versão do sistema do dispositivo à equipe do T3 Code. Cada inicialização também envia os tempos de inicialização. Os relatórios levam um ID aleatório desta instalação.",
   "1dd993097b000338": "Não foi possível exibir o diff",
   "9f5803fbf9c4c9f2": "Tente carregar a visualização do diff novamente.",
   "6303d25312581389": "Tentar o diff novamente",

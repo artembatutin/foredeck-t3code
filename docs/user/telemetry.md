@@ -4,7 +4,7 @@
 
 ## Relay connection diagnostics
 
-T3 Connect can send connection timings, request paths, environment/thread IDs, and error types (no addresses, logs, or stack frames) to Axiom, only with the collector token upstream release builds carry. `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED` also turn it off. On mobile, **Send crash reports** and **Send connection traces** are separate switches in **Settings → About T3 Code → Diagnostics**.
+T3 Connect can send connection timings, request paths, environment/thread IDs, and error types (no addresses, logs, or stack frames) to Axiom, only with the collector token upstream release builds carry. `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED` also turn it off. On mobile, toggle **Send connection traces** in **Settings → About T3 Code → Diagnostics**. Foredeck's mobile app sends no crash or error reports.
 
 ## Agent activity for mobile notifications
 
