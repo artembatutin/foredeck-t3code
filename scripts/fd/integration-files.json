@@ -27,7 +27,7 @@
     "apps/desktop/src/window/DesktopApplicationMenu.ts": "Uses the shared visible product name in the existing update-status dialog.",
     "apps/desktop/src/window/DesktopWindow.ts": "Connects the existing window background, titlebar symbols and WSL startup surface to fd appearance; window lifecycle stays in core.",
     "apps/mobile/metro.config.js": "Handles errors from the WebView stream-script watchers, so knip loading this config in a sandboxed pre-commit hook no longer crashes with EMFILE.",
-    "apps/mobile/app.config.ts": "Sets native launcher names and permission descriptions to Foredeck and points the splash at the fd anchor in the existing Expo build configuration; bundle IDs, schemes and service configuration stay compatible unless a fork sets its own bundle ID and team. Drops the expo-observe endpoint, so builds send no crash or error reports to the relay.",
+    "apps/mobile/app.config.ts": "Sets native launcher names and permission descriptions to Foredeck and points the splash at the fd anchor in the existing Expo build configuration; bundle IDs, schemes and service configuration stay compatible unless a fork sets its own bundle ID and team. Drops the expo-observe endpoint, so builds send no crash or error reports to the relay. Turns over-the-air updates off in every build and drops upstream's update URL, owner and EAS project id, so the app runs the bundle it was installed with and sends nothing to Expo's update server; sets EXPO_NO_TELEMETRY for child processes.",
     "apps/mobile/clerk-theme.json": "Generated auth-surface colors follow the ordinary native palette without changing authentication configuration.",
     "apps/mobile/generated-uniwind-default-theme-variables.json": "Generated native runtime bridge for the ordinary Foredeck palette in both appearances.",
     "apps/mobile/generated-uniwind-theme-names.json": "Generated registered variant names preserve the legacy stock palette alongside the new default.",
@@ -811,15 +811,20 @@
     "apps/web/src/state/managedPolicy.ts": "Makes the usage-data notices in Settings and on the Welcome page say Foredeck sends no telemetry, in place of upstream's collection notice.",
     "apps/web/src/state/managedPolicy.test.ts": "Checks the usage-data notice says Foredeck sends no telemetry, with or without a managed policy.",
     "apps/server/src/orchestration-v2/ThreadForkService.ts": "Leaves a scheduled task id off a fork, which is not a run of that task, so lists do not stack it with the task's runs.",
-    "apps/mobile/app.config.test.ts": "Checks that the resolved app config, even with a relay built in, holds no expo-observe plugin or endpoint. Also checks that no mobile source imports expo-observe.",
+    "apps/mobile/app.config.test.ts": "Checks that the resolved app config, even with a relay built in, holds no expo-observe plugin or endpoint. Also checks that no mobile source imports expo-observe. Checks that updates are off in every variant with no u.expo.dev or pingdotgg value, that no app source checks for updates, and that every script running expo or eas sets EXPO_NO_TELEMETRY.",
     "apps/mobile/index.ts": "No longer loads the removed expo-observe crash reporting at startup; errors are only logged on the device.",
-    "apps/mobile/package.json": "Removes the expo-observe dependency, which sent crash and error reports to the relay.",
+    "apps/mobile/package.json": "Removes the expo-observe dependency, which sent crash and error reports to the relay. Sets EXPO_NO_TELEMETRY=1 on every script command that runs expo or eas, so builds and dev servers send no Expo usage data.",
     "apps/mobile/src/features/observability/observe.ts": "Removed: Foredeck sends no crash or error reports, so nothing configures expo-observe.",
     "apps/mobile/src/features/diagnostics/SettingsDiagnosticsRouteScreen.tsx": "Removes the Send crash reports switch, since the app sends no crash or error reports.",
     "apps/mobile/src/features/diagnostics/SettingsDiagnosticsRouteScreen.test.tsx": "Checks that Diagnostics shows no crash-report switch, even in a build with a relay URL.",
     "apps/mobile/src/components/RenderErrorBoundary.tsx": "Logs a caught render error on the device instead of reporting it through the removed expo-observe.",
     "apps/mobile/src/components/RenderErrorBoundary.test.tsx": "Checks that the render error boundary logs a caught error on the device.",
     "packages/shared/src/favicon.ts": "Stops asking Google's favicon service for link hosts and stops fetching favicons from public sites for tool activity on web, desktop and mobile; only local or private hosts keep their own favicon, since that request stays on the user's network.",
-    "packages/shared/src/favicon.test.ts": "Checks that public hosts yield no favicon URL from either helper while local and private tool-activity pages keep theirs."
+    "packages/shared/src/favicon.test.ts": "Checks that public hosts yield no favicon URL from either helper while local and private tool-activity pages keep theirs.",
+    "apps/mobile/eas.json": "Drops the update channels, since the app takes no over-the-air updates.",
+    "apps/mobile/src/App.tsx": "No longer starts the over-the-air update checks at launch.",
+    "apps/mobile/src/features/settings/SettingsAboutRouteScreen.tsx": "Removes the hidden five-tap update check from the version row; the app takes no over-the-air updates.",
+    "apps/mobile/src/features/updates/app-updates.ts": "Removed: the app takes no over-the-air updates from upstream's Expo project. Keep it deleted when upstream changes it.",
+    "apps/mobile/src/features/updates/app-updates.test.ts": "Removed with the over-the-air update checks it tested."
   }
 }
