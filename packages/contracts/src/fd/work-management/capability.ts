@@ -37,6 +37,8 @@ export const WorkManagementFeature = Schema.Literals([
   "sources.types",
   // A Jira or Markdown source keeps `boardColumns`; an older server drops the choice.
   "sources.board-columns",
+  // A Jira or Markdown source keeps `pickupStatus`, which Factory's queue follows.
+  "sources.pickup-status",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -113,6 +115,7 @@ export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManageme
     "versions.release",
     "sources.types",
     "sources.board-columns",
+    "sources.pickup-status",
   ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

@@ -66,6 +66,8 @@ export interface WorkFilterOffers {
   readonly listedLabels: ReadonlyArray<string> | null;
   /** The mark of each listed status, by name. */
   readonly statusMarks?: ReadonlyMap<string, WorkStatusMarkKind> | undefined;
+  /** Status names in board column order; the menu lists them so, any others after by name. */
+  readonly statusOrder?: ReadonlyArray<string> | undefined;
   /** Whether a shown source filters by status. */
   readonly statuses: boolean;
   /** The sources whose versions to offer; null where no shown source has versions. */
@@ -121,6 +123,8 @@ function usePreviewed(
   names: ReadonlyArray<string>,
   preview: Preview | null,
   applied: ReadonlyArray<string>,
+  /** Ranks the values in place of most held first. */
+  rank?: (left: string, right: string) => number,
 ) {
   const counts = preview?.counts ?? null;
   const ranked =
@@ -128,8 +132,9 @@ function usePreviewed(
       ? []
       : appliedFirst(
           [...new Set(names)].toSorted(
-            (left, right) =>
-              (counts?.get(right) ?? 0) - (counts?.get(left) ?? 0) || byTypeName(left, right),
+            rank ??
+              ((left, right) =>
+                (counts?.get(right) ?? 0) - (counts?.get(left) ?? 0) || byTypeName(left, right)),
           ),
           preview.applied,
         );
@@ -442,6 +447,7 @@ export function WorkFilterMenu({
               preview={preview("status", offers.counts?.statuses ?? null)}
               counts={offers.counts?.statuses ?? null}
               marks={offers.statusMarks ?? NO_MARKS}
+              order={offers.statusOrder ?? NO_ORDER}
               selected={filters.statusNames}
               onToggle={(name) =>
                 change({ ...filters, statusNames: toggled(filters.statusNames, name) })
@@ -702,6 +708,17 @@ function AssigneeOptions({
 /** The order the menu lists types in; other type pickers follow it. */
 export const byTypeName = (left: string, right: string) => left.localeCompare(right);
 
+const NO_ORDER: ReadonlyArray<string> = [];
+
+/** Names in `order` first, as it lists them, then the rest by name. */
+const byBoardOrder = (order: ReadonlyArray<string>) => {
+  const rank = (name: string) => {
+    const at = order.findIndex((other) => other.toLowerCase() === name.toLowerCase());
+    return at === -1 ? order.length : at;
+  };
+  return (left: string, right: string) => rank(left) - rank(right) || byTypeName(left, right);
+};
+
 /**
  * Every type of the sources that list theirs, read only once the field is shown, with the names
  * the page knows of; applied ones first. Each level reads one source's types, so the hooks stay
@@ -791,6 +808,7 @@ function StatusOptions({
   preview,
   counts,
   marks,
+  order,
   selected,
   onToggle,
 }: {
@@ -800,14 +818,22 @@ function StatusOptions({
   preview: Preview | null;
   counts: ReadonlyMap<string, number> | null;
   marks: ReadonlyMap<string, WorkStatusMarkKind>;
+  order: ReadonlyArray<string>;
   selected: ReadonlyArray<string>;
   onToggle: (name: string) => void;
 }) {
   const gt = useGT();
-  const shown = usePreviewed(names, preview, selected);
+  const shown = usePreviewed(
+    names,
+    preview,
+    selected,
+    order.length > 0 ? byBoardOrder(order) : undefined,
+  );
   const offered =
     shown?.shown ??
-    appliedFirst(names.toSorted(byTypeName), selected).filter((name) => matches(query, name));
+    appliedFirst(names.toSorted(byBoardOrder(order)), selected).filter((name) =>
+      matches(query, name),
+    );
   if (heading && offered.length === 0) return null;
   return (
     <FilterSection

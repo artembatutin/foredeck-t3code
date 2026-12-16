@@ -5,6 +5,7 @@ import {
   type FactoryNextStatus,
 } from "@t3tools/contracts/fd/factory";
 import {
+  workItemAtPickup,
   type WorkItemSummary,
   workItemRefString,
   type WorkSource,
@@ -100,7 +101,13 @@ export const createFactoryUpNextAtoms = (read: FactoryUpNextSources) => {
         const nextStatus = AsyncResult.value(
           get(read.nextStatus({ environmentId, input: { projectId } })),
         );
-        const items = lists.flatMap(({ pages }) => pages.items);
+        // As Factory's queue does, only the items waiting in their source's pickup status.
+        const items = lists.flatMap(({ pages }) =>
+          pages.items.filter((item) => {
+            const source = bySource.get(item.ref.sourceId);
+            return source === undefined || workItemAtPickup(source.config, item);
+          }),
+        );
         const lifted = factoryLiftedBefore(items);
         const rows = factoryUpNext(
           items,

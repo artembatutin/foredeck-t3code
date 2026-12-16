@@ -183,6 +183,13 @@ const boardColumns = Schema.optionalKey(
     ),
   ),
 );
+/**
+ * The id of the to-do status whose items Factory's queue holds. Absent or null holds every to-do
+ * status; null is how a save clears it, and a missing key keeps what the server has stored.
+ */
+const pickupStatus = Schema.optionalKey(
+  Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),
+);
 
 export const WorkMarkdownSourceConfig = Schema.Struct({
   kind: Schema.Literal("markdown"),
@@ -197,6 +204,7 @@ export const WorkMarkdownSourceConfig = Schema.Struct({
    */
   statuses: Schema.optionalKey(WorkMarkdownStatuses),
   boardColumns,
+  pickupStatus,
 });
 export const WorkGitHubSourceConfig = Schema.Struct({
   kind: Schema.Literal("github"),
@@ -239,6 +247,7 @@ export const WorkJiraSourceConfig = Schema.Struct({
   ),
   itemTemplate,
   boardColumns,
+  pickupStatus,
 });
 export type WorkJiraSourceConfig = typeof WorkJiraSourceConfig.Type;
 export const WorkSentrySourceConfig = Schema.Struct({
@@ -312,6 +321,19 @@ export const workSourceItemTemplate = (config: WorkSourceConfig): string | undef
 /** The workflow status ids a source shows as board columns; null shows them all. */
 export const workSourceBoardColumns = (config: WorkSourceConfig): ReadonlyArray<string> | null =>
   config.kind === "markdown" || config.kind === "jira" ? (config.boardColumns ?? null) : null;
+
+/** The status id a source's items wait in for Factory to pick them up; null for any to-do one. */
+export const workSourcePickupStatus = (config: WorkSourceConfig): string | null =>
+  config.kind === "markdown" || config.kind === "jira" ? (config.pickupStatus ?? null) : null;
+
+/** Whether an item sits where its source's Factory pickup takes items from. */
+export const workItemAtPickup = (
+  config: WorkSourceConfig,
+  item: { readonly status: WorkStatus; readonly nativeStatus: { readonly id: string } | null },
+): boolean => {
+  const pickup = workSourcePickupStatus(config);
+  return pickup === null || (item.nativeStatus?.id ?? item.status) === pickup;
+};
 
 /** Whether a source is set to close its items on merge. Off unless saved on; never for SonarQube. */
 export const workSourceClosesOnMerge = (config: WorkSourceConfig): boolean =>
@@ -697,6 +719,11 @@ export const WorkItemSummary = Schema.Struct({
   held: ForwardCompatibleOptional(WorkHeldResult),
   /** A thread or delivery was linked to the item, settled ones too. Absent from older servers. */
   worked: Schema.optionalKey(Schema.Boolean),
+  /**
+   * A to-do item outside its source's Factory pickup status, so Factory's queue leaves it out.
+   * Absent from older servers and wherever the source names no pickup status.
+   */
+  outsidePickup: Schema.optionalKey(Schema.Boolean),
   /**
    * Assigned to someone other than the account its source signs in as, where the source knows that
    * account. Absent from older servers and from sources with no signed-in person.

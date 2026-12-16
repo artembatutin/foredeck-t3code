@@ -325,12 +325,21 @@ describe("the columns a source's settings choose", () => {
     }
   });
 
-  it("shows exactly the statuses checked, in workflow order, an empty one included", () => {
+  it("shows exactly the statuses chosen, in the order chosen, an empty one included", () => {
     const shown = board(["16", "10", "13"], [inStatus("A-1", "10")]);
     expect(shown).toEqual([
+      { name: "Done", held: [] },
       { name: "Backlog", held: ["A-1"] },
       { name: "In Review", held: [] },
-      { name: "Done", held: [] },
+    ]);
+  });
+
+  it("keeps the chosen order where a status of another kind comes first", () => {
+    const shown = board(["13", "11", "12"], [inStatus("A-1", "10"), inStatus("A-2", "14")]);
+    expect(shown).toEqual([
+      { name: "In Review", held: [] },
+      { name: "Selected", held: ["A-1"] },
+      { name: "In Progress", held: ["A-2"] },
     ]);
   });
 

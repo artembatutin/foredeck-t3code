@@ -46,6 +46,7 @@ import {
   type WorkComment,
   type WorkHeldOutcome,
   type WorkItemId,
+  workItemAtPickup,
   workItemHeld,
   type WorkItemRef,
   workItemRefString,
@@ -1899,6 +1900,8 @@ const make = Effect.gen(function* () {
             drifted.push(item);
           }
           if (item.status !== "todo") continue;
+          // A source that names its pickup status queues only the items waiting in it.
+          if (!workItemAtPickup(source.config, item)) continue;
           queued.push(item);
           if (item.blocked) {
             skipped.push({ item, reason: "blocked", blockedBy: item.blockedBy });

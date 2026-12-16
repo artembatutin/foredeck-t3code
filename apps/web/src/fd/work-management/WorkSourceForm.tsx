@@ -16,6 +16,7 @@ import {
   type WorkSourceConfig,
   type WorkSourceKind,
   type WorkSourceSaveInput,
+  workSourcePickupStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
 import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
@@ -24,7 +25,6 @@ import { type ReactNode, useState } from "react";
 import { SecretInput } from "../../components/settings/SecretInput";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
-import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
 import {
   Select,
@@ -44,6 +44,7 @@ import {
   workBoardColumnsSave,
 } from "./boardColumns";
 import { jiraStatusMoveDraft, jiraStatusMovesSave } from "./jiraStatusMoves";
+import { BoardColumnsField } from "./BoardColumnsField";
 import { MarkdownStatusesField } from "./MarkdownStatusesField";
 import { markdownStatusesDraft, markdownStatusesSave } from "./markdownStatuses";
 import { SOURCE_KIND_LABELS, workCommandError } from "./shared";
@@ -589,6 +590,7 @@ export function StoredSourceForm({
   closeOnMergeKinds,
   statusMoves,
   boardColumns,
+  pickupStatus,
   disabled,
   saved,
   onSaved,
@@ -601,6 +603,8 @@ export function StoredSourceForm({
   readonly statusMoves: boolean;
   /** The server reads a source's workflow and keeps the board columns it chooses. */
   readonly boardColumns: boolean;
+  /** The server keeps the status Factory picks a source's items up from. */
+  readonly pickupStatus: boolean;
   readonly disabled: boolean;
   /** The last save of this source succeeded; shown until a field changes. */
   readonly saved: boolean;
@@ -634,7 +638,11 @@ export function StoredSourceForm({
   const [fields, setFields] = useState(initial.fields);
   const [template, setTemplate] = useState(initial.template);
   const [statuses, setStatuses] = useState(initial.statuses);
-  const [columns, setColumns] = useState<ReadonlySet<string> | null>(null);
+  const [columns, setColumns] = useState<ReadonlyArray<string> | null>(null);
+  const storedPickup = workSourcePickupStatus(stored);
+  const [pickup, setPickup] = useState(storedPickup);
+  const pickupOffered = pickupStatus && shownWorkflow !== null;
+  const pickupChoices = (shownWorkflow ?? []).filter((status) => status.status === "todo");
   const [moves, setMoves] = useState(initial.moves);
   const [statusNames, setStatusNames] = useState<ReadonlyArray<string> | null>(null);
   const [saving, setSaving] = useState(false);
@@ -658,8 +666,14 @@ export function StoredSourceForm({
       apply(next.save);
     }
     if (columns !== null && shownWorkflow !== null) {
-      if (columns.size === 0) return null;
+      if (columns.length === 0) return null;
       apply(workBoardColumnsSave(current, shownWorkflow, columns));
+    }
+    if (pickupOffered && pickup !== storedPickup) {
+      const config = current.config;
+      if (config.kind === "jira" || config.kind === "markdown") {
+        current = { ...current, config: { ...config, pickupStatus: pickup } };
+      }
     }
     return current.config;
   })();
@@ -669,7 +683,8 @@ export function StoredSourceForm({
     !sameJson(statuses, initial.statuses) ||
     (columns !== null &&
       shownWorkflow !== null &&
-      !sameJson([...columns].sort(), [...workBoardColumnsDraft(source, shownWorkflow)].sort())) ||
+      !sameJson(columns, workBoardColumnsDraft(source, shownWorkflow))) ||
+    (pickupOffered && pickup !== storedPickup) ||
     movesChanged;
 
   /** The Jira project's status names, read once; a string says why they could not be. */
@@ -813,37 +828,43 @@ export function StoredSourceForm({
           </div>
         ) : null}
         {shownWorkflow !== null ? (
-          <fieldset className="space-y-1.5 sm:col-span-2">
-            <legend className="mb-1.5 text-muted-foreground text-xs">
-              <T>Board columns</T>
-            </legend>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-3 gap-y-1.5">
-              {shownWorkflow.map((status) => {
-                const checked = columns ?? workBoardColumnsDraft(source, shownWorkflow);
-                return (
-                  <label key={status.id} className="flex min-w-0 items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={checked.has(status.id)}
-                      disabled={disabled}
-                      onCheckedChange={(on) => {
-                        const next = new Set(checked);
-                        if (on) next.add(status.id);
-                        else next.delete(status.id);
-                        setColumns(next);
-                      }}
-                    />
-                    <span className="truncate">{status.name}</span>
-                  </label>
-                );
-              })}
-            </div>
-            <p className="text-muted-foreground/80 text-xs">
-              <T>
-                The board shows a column for each status checked. An item in another status shows in
-                the nearest column of the same kind, or under Other statuses.
-              </T>
-            </p>
-          </fieldset>
+          <div className="sm:col-span-2">
+            <BoardColumnsField
+              workflow={shownWorkflow}
+              chosen={columns ?? workBoardColumnsDraft(source, shownWorkflow)}
+              disabled={disabled}
+              onChange={setColumns}
+            />
+          </div>
+        ) : null}
+        {pickupOffered ? (
+          <Field
+            label={gt`Factory picks up items in`}
+            hint={gt`Factory's queue holds only autopilot items in this status. Move an item here to queue it.`}
+          >
+            <Select
+              value={pickup ?? ""}
+              disabled={disabled}
+              onValueChange={(value) => setPickup(value === "" || value === null ? null : value)}
+            >
+              <SelectTrigger aria-label={gt`Factory picks up items in`} size="sm">
+                <SelectValue>
+                  {pickupChoices.find((status) => status.id === pickup)?.name ??
+                    (pickup === null
+                      ? gt`Any to-do status`
+                      : gt({ context: "a status the source no longer has" })`Unknown status`)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value="">{gt`Any to-do status`}</SelectItem>
+                {pickupChoices.map((status) => (
+                  <SelectItem key={status.id} value={status.id}>
+                    {status.name}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </Field>
         ) : null}
       </div>
       <div className="flex items-center justify-end gap-3">

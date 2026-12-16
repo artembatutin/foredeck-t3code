@@ -140,7 +140,9 @@ highest priority first, then the oldest, up to the project's deliveries-at-once 
 **You** to pause the queue; queued items keep their label.
 
 A Ready item is an unblocked `todo` item nobody is working on, with no delivery in progress and
-no result waiting on you. An item whose delivery ended is skipped until you
+no result waiting on you. To queue only items in one status, such as a Jira project's "Ready for
+Development", choose it in **Factory picks up items in** in the Jira or Markdown source's settings:
+queued items in other to-do statuses then wait until you move them there. An item whose delivery ended is skipped until you
 [act on its result](./work.md#when-work-on-an-item-ends), so nothing is delivered twice by
 itself; queue or deliver a cancelled item again to put it back. An item with an open linked thread
 waits until that thread is settled.

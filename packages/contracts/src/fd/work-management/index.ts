@@ -21,6 +21,8 @@ export {
   WorkSourceConfig,
   workSourceClosesOnMerge,
   workSourceBoardColumns,
+  workSourcePickupStatus,
+  workItemAtPickup,
   WORK_ITEM_TEMPLATE_MAX_CHARS,
   workSourceItemTemplate,
   WORK_JIRA_MOVE_MOMENTS,

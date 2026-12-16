@@ -495,10 +495,19 @@ export function usePendingThreadRequests(input: {
       }
       return result;
     };
-    return prepareAndRespond().finally(() => {
-      userInputResponsesInFlight.current.delete(responseKey);
-      setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
-    });
+    // fd: an accepted answer stays marked until its request leaves the projection; sent again in
+    // that gap, the server refuses it as resolved.
+    let accepted = false;
+    return prepareAndRespond()
+      .then((result) => {
+        accepted = result?._tag === "Success";
+        return result;
+      })
+      .finally(() => {
+        if (accepted) return;
+        userInputResponsesInFlight.current.delete(responseKey);
+        setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
+      });
   };
 
   const onDismissUserInput = async (requestId: RuntimeRequestId) => {

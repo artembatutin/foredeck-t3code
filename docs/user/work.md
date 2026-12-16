@@ -111,7 +111,10 @@ items use High, Medium and Low.
 remembered on the device and kept in the page's link, so a shared link opens the same layout. The
 board has one column per status of the project's sources, in the order of their workflow: a Jira
 project's own statuses, a Markdown source's [own statuses](#statuses-of-your-own) beside Work's, or
-To do, In progress, Done and Cancelled for sources without names of their own. A status two sources share, by name and meaning, is one column. Done and cancelled columns start
+To do, In progress, Done and Cancelled for sources without names of their own. A status two sources share, by name and meaning, is one column. To pick which statuses get a
+column and in what order, use **Board columns** in the source's settings: drag or step a row to
+move it, remove it to hide the column, and **Add column** to bring one back. A filter's status
+list follows the same order. Done and cancelled columns start
 folded and read their items when you open them. Search and **Filter** narrow the board as they
 narrow the list, except by status: the board shows every status, so it has no status filter. While a search or filter is on, a done or cancelled column that holds a match opens by
 itself, and folds again when you clear it unless you had opened it.

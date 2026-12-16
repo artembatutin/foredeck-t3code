@@ -106,7 +106,7 @@ const faulty =
 interface Task {
   readonly id: string;
   readonly title: string;
-  readonly status: "todo" | "in_progress";
+  readonly status: "todo" | "in_progress" | "ready";
   /** Sources list newest first, so the day decides the order; all sort before the harness item. */
   readonly day: number;
   readonly labels?: string;
@@ -447,6 +447,86 @@ describe("FactoryService.startNext picks", () => {
         const next = started(yield* startNext(input));
         assert.strictEqual(key(next.itemRef), key(waiting));
         yield* world.launched(next.deliveryId);
+      }),
+    ),
+  );
+
+  it.live("queues only the items in a source's pickup status, once one is named", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const factory = yield* FactoryService.FactoryService;
+        const config = {
+          kind: "markdown" as const,
+          directory: "flow",
+          autoStart: false,
+          statuses: [
+            { id: "todo", name: "To do", status: "todo" as const },
+            { id: "ready", name: "Ready", status: "todo" as const },
+            { id: "in_progress", name: "In progress", status: "in_progress" as const },
+            { id: "done", name: "Done", status: "done" as const },
+            { id: "cancelled", name: "Cancelled", status: "cancelled" as const },
+          ],
+        };
+        const flow = yield* work.saveSource(owner, {
+          projectId: world.projectId,
+          label: "Flow",
+          config: { ...config, pickupStatus: "ready" },
+        });
+        yield* writeTasks(world, "flow", [
+          {
+            id: "fd-p00001",
+            title: "Ready",
+            status: "ready",
+            day: 2,
+            labels: FACTORY_AUTOPILOT_LABEL,
+          },
+          {
+            id: "fd-p00002",
+            title: "Triage",
+            status: "todo",
+            day: 3,
+            labels: FACTORY_AUTOPILOT_LABEL,
+          },
+        ]);
+        yield* work.refresh(owner, { sourceId: flow.sourceId });
+        const input = { projectId: world.projectId, label: FACTORY_AUTOPILOT_LABEL };
+        const queued = yield* factory.queue({ ...input, limit: 10 }).pipe(Effect.orDie);
+        assert.deepStrictEqual(
+          queued.queue.map((item) => key(item.ref)),
+          [key(refOf(flow.sourceId, "fd-p00001"))],
+        );
+        // Work marks the item Factory leaves out, so every client says it is not queued.
+        const listed = yield* work
+          .listItems(owner, { sourceId: flow.sourceId, limit: 10 })
+          .pipe(Effect.orDie);
+        assert.deepStrictEqual(
+          listed.items
+            .map((item) => [String(item.ref.itemId), item.outsidePickup === true] as const)
+            .toSorted(),
+          [
+            ["fd-p00001", false],
+            ["fd-p00002", true],
+          ],
+        );
+
+        // Cleared, every to-do status queues again.
+        const cleared = yield* work.saveSource(owner, {
+          sourceId: flow.sourceId,
+          projectId: world.projectId,
+          label: "Flow",
+          config: { ...config, pickupStatus: null },
+          expectedVersion: flow.version,
+        });
+        yield* work.refresh(owner, { sourceId: cleared.sourceId });
+        const all = yield* factory.queue({ ...input, limit: 10 }).pipe(Effect.orDie);
+        assert.deepStrictEqual(
+          all.queue.map((item) => key(item.ref)).toSorted(),
+          [
+            key(refOf(flow.sourceId, "fd-p00001")),
+            key(refOf(flow.sourceId, "fd-p00002")),
+          ].toSorted(),
+        );
       }),
     ),
   );

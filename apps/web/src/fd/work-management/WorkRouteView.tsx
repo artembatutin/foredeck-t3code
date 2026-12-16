@@ -1075,6 +1075,12 @@ function WorkProjectView({
       : [...new Set(listedItems.flatMap(({ item }) => item.nativeStatus?.name ?? []))],
     listedLabels: pending ? null : [...new Set(listedItems.flatMap(({ item }) => item.labels))],
     statusMarks,
+    statusOrder:
+      statusSources.length > 0
+        ? statusColumns()
+            .toSorted((left, right) => Number(right.shown) - Number(left.shown))
+            .map((column) => column.name)
+        : [],
     statuses: !board && environmentId !== null && statusSources.length > 0,
     versions:
       environmentId === null || versionSources.length === 0
