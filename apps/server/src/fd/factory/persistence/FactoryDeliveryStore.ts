@@ -249,6 +249,8 @@ const StoredBlock = Schema.Union([
     differences: Schema.Array(
       Schema.Literals(["head_changed", "tree_changed", "not_reviewed", "tree_dirty"]),
     ),
+    // Added with deliveries of several repositories.
+    repositories: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   // Added with conflict rounds.
   Schema.Struct({ reason: Schema.Literal("merge_conflict"), files: Schema.Array(Schema.String) }),

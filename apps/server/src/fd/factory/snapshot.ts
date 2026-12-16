@@ -18,6 +18,7 @@ import * as Schema from "effect/Schema";
 
 import type { FactoryDeliveryWithRuns } from "./FactoryService.ts";
 import type { StoredBranchCleanup } from "./persistence/FactoryBranchStore.ts";
+import { repositoryLabel } from "./git/workspaceState.ts";
 import type { StoredFactoryStageRun } from "./persistence/FactoryStageRunStore.ts";
 import { standardStages } from "./pipeline/definitions.ts";
 import {
@@ -306,7 +307,9 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
         ? "The planner found nothing to plan."
         : `The planner found nothing to plan: ${block.note.replace(/\s+/g, " ")}`;
     case "record_mismatch":
-      return `The worktree no longer holds the verified, reviewed commit: ${listed(block.differences.map((difference) => RECORD_DIFFERENCES[difference]))}.`;
+      return block.repositories === undefined
+        ? `The worktree no longer holds the verified, reviewed commit: ${listed(block.differences.map((difference) => RECORD_DIFFERENCES[difference]))}.`
+        : `The workspace no longer holds the verified, reviewed commits: ${listed(block.differences.map((difference) => RECORD_DIFFERENCES[difference]))}. Moved: ${listed(block.repositories.map(repositoryLabel))}.`;
     case "watch_ended":
       return "The pull request's watch ended, so Factory no longer follows its feedback.";
     case "follow_through_exhausted":

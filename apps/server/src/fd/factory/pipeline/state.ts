@@ -444,6 +444,8 @@ export type FactoryRecordOutcome =
       readonly expected: FactoryCommit;
       readonly actual: FactoryCommit & { readonly clean: boolean };
       readonly differences: ReadonlyArray<FactoryRecordDifference>;
+      /** In a workspace of several repositories, each one no longer as the receipt says. */
+      readonly repositories?: ReadonlyArray<string>;
     };
 
 /** The delivery's pull request: the one the PR stage opened, or found already open. */
@@ -1146,6 +1148,8 @@ export type FactoryBlock =
       readonly expected: FactoryCommit;
       readonly actual: FactoryCommit & { readonly clean: boolean };
       readonly differences: ReadonlyArray<FactoryRecordDifference>;
+      /** In a workspace of several repositories, each one that moved, by its name there. */
+      readonly repositories?: ReadonlyArray<string>;
     };
 
 /** How many repair rounds of each kind a task may spend. */

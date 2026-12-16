@@ -583,6 +583,17 @@ describe("toFactoryDelivery", () => {
         "The worktree no longer holds the verified, reviewed commit: HEAD is not the verified commit, HEAD is not the reviewed commit and the worktree has uncommitted changes.",
     },
     {
+      block: {
+        reason: "record_mismatch",
+        expected: { headSha, tree },
+        actual: { headSha: "d".repeat(40), tree: "e".repeat(40), clean: true },
+        differences: ["head_changed", "tree_changed"],
+        repositories: ["api", "web"],
+      },
+      needsYou:
+        "The workspace no longer holds the verified, reviewed commits: HEAD is not the verified commit and HEAD's tree is not the verified tree. Moved: api and web.",
+    },
+    {
       block: { reason: "watch_ended" },
       needsYou: "The pull request's watch ended, so Factory no longer follows its feedback.",
     },

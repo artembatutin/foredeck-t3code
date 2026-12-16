@@ -22,6 +22,9 @@ export interface FactoryWorkspaceState extends FactoryWorktreeState {
   readonly repositories: ReadonlyArray<FactoryRepositoryState>;
 }
 
+/** How a settle problem or a block names a repository of a workspace, by its place there. */
+export const repositoryLabel = (name: string) => (name === "" ? "the project folder" : name);
+
 const READ_CONCURRENCY = 4;
 
 const byPath = <A extends { readonly path: string }>(entries: ReadonlyArray<A>) =>

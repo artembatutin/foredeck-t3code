@@ -38,6 +38,7 @@ import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import { errorTagOf, failureSentence } from "./failureDetail.ts";
 import { readBranchCreation } from "./git/branchStart.ts";
 import { credentialScopeRefusalOf, credentialScopeSentence } from "./git/credentialScope.ts";
+import { makeDeliveryCheckouts } from "./git/deliveryWorkspace.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { resolveSetupCommand, resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -506,6 +507,7 @@ const make = Effect.gen(function* () {
   const startSignals = yield* FactoryStartSignals.FactoryStartSignals;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
   const fileContext = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const checkoutsOf = yield* makeDeliveryCheckouts;
   // The server always provides it; without it a launch with no saved setup runs none.
   const projects = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
   const scope = yield* Effect.scope;
@@ -647,7 +649,7 @@ const make = Effect.gen(function* () {
     );
 
   const checkSettle = (state: FactoryDeliveryState): Effect.Effect<FactorySettleResult> =>
-    readSettle(state).pipe(Effect.provideContext(gitContext));
+    readSettle(state, checkoutsOf).pipe(Effect.provideContext(gitContext));
 
   const runCommand = Effect.fn("FactoryWorker.runCommand")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
@@ -664,10 +666,15 @@ const make = Effect.gen(function* () {
     const { reviewedExecution: reviewed } = delivery.state;
     const runSettings =
       reviewed ?? (yield* settings.requireDeliverySettings(delivery.projectId, worktreePath));
+    // A workspace of several repositories runs it once, in its project folder, over all of them.
+    const checkouts = yield* checkoutsOf(delivery.state);
     return yield* verifyRunner.run({
       deliveryId: delivery.deliveryId,
       worktreePath,
       settings: runSettings,
+      ...(checkouts === null
+        ? {}
+        : { repositories: checkouts.map(({ name, path }) => ({ name, path })) }),
     });
   });
 

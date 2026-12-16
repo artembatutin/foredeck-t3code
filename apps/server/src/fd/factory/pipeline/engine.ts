@@ -1811,8 +1811,8 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
               begin({ ...current, status: "approved" }, standardStages.pr),
             );
       }
-      const { expected, actual, differences } = outcome;
-      return blocked(delivery, { reason: "record_mismatch", expected, actual, differences });
+      const { type: _, ...mismatch } = outcome;
+      return blocked(delivery, { reason: "record_mismatch", ...mismatch });
     }
 
     case "pr.opened": {
