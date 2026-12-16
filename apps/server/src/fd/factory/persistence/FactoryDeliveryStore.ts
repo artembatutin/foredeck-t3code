@@ -292,6 +292,13 @@ const StoredAcceptedPlan = Schema.Struct({
 
 const StoredRoundLimit = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10 }));
 
+const StoredOpenedPullRequest = Schema.Struct({
+  number: PositiveInt,
+  url: Schema.String,
+  headBranch: Schema.String,
+  outcome: Schema.optionalKey(Schema.Literals(["merged", "closed"])),
+});
+
 const StoredDeliveryState = Schema.Struct({
   // Added with planning, as were the planner launch, plan round and plan: rows stored before it
   // are single items that never planned. `child` was added with the per-child phase; see
@@ -312,6 +319,9 @@ const StoredDeliveryState = Schema.Struct({
         path: Schema.String,
         baseRef: Schema.String,
         baseline: Schema.optionalKey(Schema.String),
+        // Added with a pull request in each changed repository: absent until its PR stage ran.
+        name: Schema.optionalKey(Schema.String),
+        pullRequest: Schema.optionalKey(StoredOpenedPullRequest),
       }),
     ),
   ),
@@ -375,14 +385,9 @@ const StoredDeliveryState = Schema.Struct({
   ),
   // Added with the PR stage: rows stored before it opened none. Its outcome was added with
   // follow-through: a pull request stored without one is open.
-  pullRequest: Schema.NullOr(
-    Schema.Struct({
-      number: PositiveInt,
-      url: Schema.String,
-      headBranch: Schema.String,
-      outcome: Schema.optionalKey(Schema.Literals(["merged", "closed"])),
-    }),
-  ).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  pullRequest: Schema.NullOr(StoredOpenedPullRequest).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   // Added with parents' follow-through: the thread a parent's pull request is linked to, absent
   // until its PR stage reports it, and from parents stored before.
   pullRequestThread: Schema.optionalKey(ThreadId),

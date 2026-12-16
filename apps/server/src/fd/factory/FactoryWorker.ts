@@ -852,15 +852,23 @@ const make = Effect.gen(function* () {
           })),
         );
       case "open_pr":
-        return pullRequests.open(delivery, effect).pipe(
-          Effect.map(({ pullRequest, threadId, publicationFailure }): FactoryEvent => ({
-            type: "pr.opened",
-            effectId: effect.id,
-            pullRequest,
-            pullRequestThread: threadId,
-            ...(publicationFailure === undefined ? {} : { publicationFailure }),
-          })),
-        );
+        return pullRequests
+          .open(delivery, effect, (repositories) =>
+            step(delivery.deliveryId, {
+              type: "pr.repositories",
+              effectId: effect.id,
+              repositories,
+            }),
+          )
+          .pipe(
+            Effect.map(({ pullRequest, threadId, publicationFailure }): FactoryEvent => ({
+              type: "pr.opened",
+              effectId: effect.id,
+              pullRequest,
+              pullRequestThread: threadId,
+              ...(publicationFailure === undefined ? {} : { publicationFailure }),
+            })),
+          );
       case "merge_pr":
         return mergeLocks
           .withLock(

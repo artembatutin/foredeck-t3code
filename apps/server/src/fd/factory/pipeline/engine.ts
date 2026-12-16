@@ -1260,6 +1260,34 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         },
       });
     }
+    case "pr.repositories": {
+      // Only while the PR stage that reports it runs; it moves nothing on.
+      const { awaiting } = delivery;
+      if (
+        delivery.repositories === undefined ||
+        awaiting?.type !== "effect" ||
+        awaiting.effect.type !== "open_pr" ||
+        awaiting.effect.id !== event.effectId
+      ) {
+        return unchanged(delivery);
+      }
+      return {
+        delivery: {
+          ...delivery,
+          repositories: delivery.repositories.map((repository) => {
+            const reported = event.repositories.find(({ path }) => path === repository.path);
+            if (reported === undefined) return repository;
+            const pullRequest = reported.pullRequest ?? repository.pullRequest;
+            return {
+              ...repository,
+              name: reported.name,
+              ...(pullRequest === undefined ? {} : { pullRequest }),
+            };
+          }),
+        },
+        effects: [],
+      };
+    }
     case "pr.recovered": {
       // Only the PR stage a restart cut short, blocked on that very effect, whose result was
       // never stored: what its watch command proves is recorded as the result would have been,
