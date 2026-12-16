@@ -24268,8 +24268,6 @@
     },
     ": automatyczne i zaplanowane starty są wstrzymane, ponieważ ostatnie sprawdzenie main nie powiodło się. Napraw gałąź bazową, a potem sprawdź main ponownie."
   ],
-  "a6e1d478878588a5": "Następne w kolejce",
-  "91335fa292c762a8": "W kolejce czeka więcej elementów.",
   "ec8f247bfb866ccd": "Uruchom na tym modelu",
   "130615d244375440": [
     "Uruchomić ",
@@ -24347,6 +24345,7 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Etapy dostarczenia",
+  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "Dostarcz",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -24372,20 +24371,9 @@
   "d30b3f20bc399347": ["Cofnięto. ", ["key"], " znów jest w kolejce"],
   "537d2001dca6b769": "Letting Factory start it…",
   "fa289d0943696417": "Let Factory start it",
-  "bd3386b20bcef1b8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " więcej"
-  ],
-  "fb6385f868e7fcc5": [
-    "Czekające na inne elementy: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "91335fa292c762a8": "W kolejce czeka więcej elementów.",
+  "a6e1d478878588a5": "Następne w kolejce",
+  "e89d61e474d27c04": "Waiting on other items",
   "1cdbdb6e059110f2": "Waits on you",
   "69961bb44d534f58": [
     "po ",
@@ -24461,6 +24449,15 @@
   "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
+  "dfd70c724f680ab4": "Show fewer",
+  "9eaf3353e8670bc0": [
+    "Show ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more"
+  ],
   "7c277a8e814ddfc6": "Migawki rozmowy · wybierz repozytorium, aby odczytać jego diff",
   "86f77ff50bf1662e": [
     "Migawki tury ",

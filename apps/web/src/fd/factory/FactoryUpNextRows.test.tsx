@@ -151,31 +151,22 @@ describe("FactoryUpNextRows", () => {
     for (const row of shownRows) expect(deliveryOf(row)).toBe("");
   });
 
-  it("shows the first five that can start and folds the rest under how many more", () => {
-    const many = Array.from({ length: 7 }, (_, index) => ({
-      item: item(`fd-many0${index + 1}`),
-      source,
-    }));
-    const { root } = render(false, many);
-    expect(rows(root).map((row) => [row.props["data-row"], placeOf(row)])).toEqual([
-      ["fd-many01", "1"],
-      ["fd-many02", "2"],
-      ["fd-many03", "3"],
-      ["fd-many04", "4"],
-      ["fd-many05", "5"],
-    ]);
-    const [fold] = folds(root);
-    expect(text(fold!)).toBe("2 more");
-    act(() => fold!.props.onClick());
-    expect(rows(root).map((row) => [row.props["data-row"], placeOf(row)])).toEqual([
-      ["fd-many01", "1"],
-      ["fd-many02", "2"],
-      ["fd-many03", "3"],
-      ["fd-many04", "4"],
-      ["fd-many05", "5"],
-      ["fd-many06", "6"],
-      ["fd-many07", "7"],
-    ]);
+  it("cuts each list at eight rows, the rest shown and taken away by the line under it", () => {
+    const keys = Array.from({ length: 10 }, (_, index) => `fd-many${index + 1}`);
+    const { root } = render(
+      false,
+      keys.map((key) => ({ item: item(key), source })),
+    );
+    const places = () => rows(root).map((row) => [row.props["data-row"], placeOf(row)]);
+    const all = keys.map((key, index) => [key, String(index + 1)]);
+    const line = () => folds(root).at(-1)!;
+    expect(places()).toEqual(all.slice(0, 8));
+    expect(text(line())).toBe("Show 2 more");
+    act(() => line().props.onClick());
+    expect(places()).toEqual(all);
+    expect(text(line())).toBe("Show fewer");
+    act(() => line().props.onClick());
+    expect(places()).toEqual(all.slice(0, 8));
   });
 
   it("still names the item a row moved ahead for", () => {
@@ -200,11 +191,11 @@ describe("FactoryUpNextRows", () => {
     expect(shownRows.map(deliveryOf)).toEqual(["", "Waits on you", ""]);
   });
 
-  it("folds the waiting ones under a count", () => {
+  it("folds the waiting ones under their own counted heading", () => {
     const { root, toggled } = render(false);
     const fold = folds(root).at(-1)!;
     expect(fold.props["aria-expanded"]).toBe(false);
-    expect(text(fold)).toBe("3 waiting on other items");
+    expect(text(fold)).toBe("Waiting on other items 3");
     act(() => fold.props.onClick());
     expect(toggled).toEqual([true]);
   });

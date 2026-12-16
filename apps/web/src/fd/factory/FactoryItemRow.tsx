@@ -10,7 +10,6 @@ import {
 import { useMessages } from "gt-react";
 import { createContext, type ReactNode, useContext } from "react";
 
-import type { FdTone } from "../list-rows";
 import {
   useWorkItemListRow,
   useWorkItemRowEdit,
@@ -79,14 +78,13 @@ const OWNED_LABELS: ReadonlyArray<string> = [FACTORY_AUTOPILOT_LABEL];
 
 /**
  * A Factory row of a Work item, drawn and edited as Work's own row is, its Factory moves last in
- * its menu. The delivery's state follows the item's priority (`delivery`, `deliveryBelow`) and
- * tones the glyph; `children` sit under the row.
+ * its menu. The delivery's state has its own column (`delivery`, `deliveryBelow`), so the glyph and
+ * the status are the item's alone; `children` sit under the row.
  */
 export function FactoryItemRow({
   environmentId,
   projectId,
   item,
-  tone,
   place,
   delivery,
   deliveryBelow,
@@ -99,7 +97,6 @@ export function FactoryItemRow({
   environmentId: EnvironmentId;
   projectId: ProjectId;
   item: WorkItemSummary;
-  tone?: FdTone | null | undefined;
   place?: ReactNode;
   delivery?: ReactNode;
   deliveryBelow?: ReactNode;
@@ -139,7 +136,6 @@ export function FactoryItemRow({
       <WorkItemListRowView
         edits={row.edits}
         item={shown}
-        tone={tone}
         place={place}
         statusWorkflow={workflow}
         metaParts={workRowMeta(

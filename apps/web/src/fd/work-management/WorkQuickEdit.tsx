@@ -16,7 +16,7 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
-import { EllipsisIcon } from "lucide-react";
+import { ChevronDownIcon, EllipsisIcon } from "lucide-react";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -782,13 +782,18 @@ function WorkRowStatusMenu({
             type="button"
             data-row-control="status"
             aria-label={label}
-            className="pointer-events-auto relative z-10 flex cursor-pointer rounded-sm outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:opacity-80"
+            className="group/status pointer-events-auto relative z-10 flex min-w-0 cursor-pointer items-center gap-0.5 rounded-sm outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:opacity-80"
           />
         }
       >
         {children}
+        {/* Says the badge opens a menu, once the row is pointed at or holds focus. */}
+        <ChevronDownIcon
+          aria-hidden
+          className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/work-item:opacity-100 group-focus-within/work-item:opacity-100 group-data-popup-open/status:opacity-100"
+        />
       </MenuTrigger>
-      <MenuPopup align="end">
+      <MenuPopup align="start">
         {shown === null ? null : (
           <WorkMoveMenuItems
             current={shown.move.current}

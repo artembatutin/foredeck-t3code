@@ -49,7 +49,7 @@ function FleetSection<Row extends { readonly key: string }>({
   renderRow: (row: Row) => ReactNode;
 }) {
   return (
-    <FdListSection label={label} count={rows.length}>
+    <FdListSection label={label} count={rows.length} defaultOpen>
       <FdListRowGrid>
         {rows.map((row) => (
           <Fragment key={row.key}>{renderRow(row)}</Fragment>

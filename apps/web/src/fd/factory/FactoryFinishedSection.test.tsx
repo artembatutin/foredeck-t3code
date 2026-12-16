@@ -100,11 +100,11 @@ const rows = (tree: ReactTestRenderer) =>
   tree.root.findAll((node) => node.props["data-row"] !== undefined && node.type === "div");
 const titles = (tree: ReactTestRenderer) =>
   rows(tree).map((row) => textOf(row.find((node) => node.props["data-title"] !== undefined)));
-const showAll = (tree: ReactTestRenderer) =>
-  tree.root.findAll((node) => node.type === "button" && textOf(node).startsWith("Show all"));
+const showMore = (tree: ReactTestRenderer) =>
+  tree.root.findAll((node) => node.type === "button" && textOf(node).startsWith("Show "));
 
 describe("FinishedRecently", () => {
-  it("lists merged and not merged together, newest first, cut at eight with Show all", () => {
+  it("lists merged and not merged together, newest first, cut at eight with a line that shows the rest and takes it away", () => {
     const tree = render(
       factoryFinished([{ environmentId, deliveries: ten, done: 8, cancelled: 2 }], nowMs),
     );
@@ -112,15 +112,16 @@ describe("FinishedRecently", () => {
       "Finished in the last 24 hours · 9 merged · 1 cancelled",
     ]);
     expect(titles(tree)).toEqual(["d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"]);
-    expect(tree.root.findAll((node) => node.props["aria-expanded"] !== undefined)).toEqual([]);
-    const [button] = showAll(tree);
-    expect(textOf(button!)).toBe("Show all 10");
+    const [button] = showMore(tree);
+    expect(textOf(button!)).toBe("Show 2 more");
     act(() => button!.props.onClick());
     expect(titles(tree)).toEqual(["d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9"]);
-    expect(showAll(tree)).toEqual([]);
+    expect(textOf(showMore(tree)[0]!)).toBe("Show fewer");
+    act(() => showMore(tree)[0]!.props.onClick());
+    expect(titles(tree)).toHaveLength(8);
   });
 
-  it("names the newest PR in the heading only while its row is folded behind Show all", () => {
+  it("names the newest PR in the heading only while its row is cut off", () => {
     const cancelledFirst = [
       ...Array.from({ length: 8 }, (_, index) =>
         ended(
@@ -136,7 +137,7 @@ describe("FinishedRecently", () => {
     expect(heading()).toEqual([
       "Finished in the last 24 hours · 1 merged · 8 cancelled · newest PR #200, 20m ago",
     ]);
-    act(() => showAll(tree)[0]!.props.onClick());
+    act(() => showMore(tree)[0]!.props.onClick());
     expect(titles(tree).at(-1)).toBe("m0");
     expect(heading()).toEqual(["Finished in the last 24 hours · 1 merged · 8 cancelled"]);
   });
@@ -183,13 +184,13 @@ describe("FinishedRecently", () => {
     );
     const tree = render(cut);
     expect(textOf(tree.root)).not.toContain("Showing the newest");
-    act(() => showAll(tree)[0]!.props.onClick());
+    act(() => showMore(tree)[0]!.props.onClick());
     expect(textOf(tree.root).endsWith("Showing the newest 10 of 62.")).toBe(true);
   });
 
-  it("draws no Show all for a short list", () => {
+  it("draws no such line for a short list", () => {
     const tree = render(factoryFinished([{ environmentId, deliveries: ten.slice(0, 2) }], nowMs));
-    expect(showAll(tree)).toEqual([]);
+    expect(showMore(tree)).toEqual([]);
     expect(titles(tree)).toEqual(["d0", "d1"]);
   });
 });

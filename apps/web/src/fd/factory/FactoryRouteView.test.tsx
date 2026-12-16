@@ -81,7 +81,7 @@ const upNext = (projectId: ProjectId, count: number) =>
     })),
   }) as unknown as FactoryUpNextList;
 
-// Project A: two need you and four run; project B: one needs you. Five queued, seven merged.
+// Project A: two need you and four run; project B: one needs you. Five queued, eight merged.
 const fleet: { environments: ReadonlyArray<FactoryFleetEnvironment> } = {
   environments: [
     {
@@ -103,7 +103,7 @@ const finished: ReadonlyArray<FactoryFinishedEnvironment> = [
   {
     environmentId,
     deliveries: [done("a-done", projectA, 12), done("b-done", projectB, 11)],
-    done: 7,
+    done: 8,
     cancelled: 0,
   },
 ];
@@ -283,12 +283,10 @@ describe("FactoryRouteView", () => {
 
     expect(text).toMatch(/Needs you\s+3/);
     expect(timesSaid(text, 3)).toBe(1);
-    expect(text).toContain("5 queued");
-    expect(timesSaid(text, 5)).toBe(1);
-    expect(text).toContain("7 merged");
+    expect(text).toContain("8 merged");
     // The note that the server cut the list ends the list, which is no longer folded.
-    expect(text).toContain("Showing the newest 2 of 7.");
-    expect(timesSaid(text.replace("Showing the newest 2 of 7.", ""), 7)).toBe(1);
+    expect(text).toContain("Showing the newest 2 of 8.");
+    expect(timesSaid(text.replace("Showing the newest 2 of 8.", ""), 8)).toBe(1);
     expect(text).toMatch(/Running\s+4/);
     expect(timesSaid(text, 4)).toBe(1);
   });
@@ -335,7 +333,7 @@ describe("FactoryRouteView", () => {
     const root = render();
     expect(fdStates(root, "empty")).toEqual([]);
     const [idle] = root.findAll(
-      (node) => node.type === "div" && /^Nothing running/.test(textOf(node)),
+      (node) => node.type === "div" && /^Nothing running.*Open Work$/.test(textOf(node)),
     );
     expect(idle).toBeDefined();
     expect(textOf(idle!)).toBe("Nothing runningOpen Work");
@@ -391,7 +389,7 @@ describe("FactoryRouteView", () => {
         .findAllByType("h2")
         .map(textOf)
         .find((text) => text.startsWith("Finished"));
-    expect(heading(render())).toBe("Finished in the last 24 hours · 7 merged");
+    expect(heading(render())).toBe("Finished in the last 24 hours · 8 merged");
     act(() => renderer?.unmount());
     act(() => {
       renderer = create(<FactoryRouteView search={{ project: `${environmentId}:${projectB}` }} />);

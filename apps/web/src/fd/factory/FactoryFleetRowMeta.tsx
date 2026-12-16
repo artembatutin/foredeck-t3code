@@ -2,76 +2,102 @@ import type { FactoryStageStep } from "@t3tools/client-runtime/fd/factory";
 import type { ReactNode } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
-import { FactoryStageMarks } from "./FactoryStageStrip";
+import { cn } from "../../lib/utils";
+import { FactoryStageLine } from "./FactoryStageStrip";
 import type { FactoryFleetMetaPart } from "./fleetView";
 
 /**
- * A fleet row's second line: its project, its stages as marks with the current one's name and
- * time beside them, and below, the reason it waits as one quiet line, whole on hover.
+ * A fleet row's second line: its project, then its pipeline with the current step's name and time,
+ * and below, the reason it waits as one quiet line, whole on hover.
  */
 export function FactoryFleetRowMeta({
   parts,
-  stages,
-  sinceTitle,
   line,
-}: {
-  parts: ReadonlyArray<FactoryFleetMetaPart>;
-  stages: ReadonlyArray<FactoryStageStep>;
-  /** The absolute time the elapsed part counts from, shown on hovering it. */
-  sinceTitle: string;
+  ...delivery
+}: Parameters<typeof FactoryFleetRowLine>[0] & {
   /** In place of the parts' own line, a line that holds it with more around it. */
   line?: ReactNode;
 }) {
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
-      {line ?? <FactoryFleetRowLine parts={parts} stages={stages} sinceTitle={sinceTitle} />}
+      {line ?? <FactoryFleetRowLine parts={parts} {...delivery} />}
       <FactoryFleetRowReason parts={parts} />
     </span>
   );
 }
 
-/** A fleet row's delivery parts on one line: project, stage marks and name, elapsed time. */
+/**
+ * A fleet row's delivery on one line: its project where the list spans several, then its pipeline,
+ * whose current step carries the state's word and time. A delivery at no step of one says its word,
+ * stage and time as text.
+ */
 export function FactoryFleetRowLine({
   parts,
   stages,
   sinceTitle,
+  word,
+  waitsOnOwner = false,
+  onPress,
 }: {
   parts: ReadonlyArray<FactoryFleetMetaPart>;
   stages: ReadonlyArray<FactoryStageStep>;
+  /** The absolute time the elapsed part counts from, shown on hovering it. */
   sinceTitle: string;
+  /** The delivery's state, where neither its heading nor its stage says it. */
+  word?: string | undefined;
+  waitsOnOwner?: boolean;
+  /** What the row's click does, for the parts that take the pointer. */
+  onPress?: (() => void) | undefined;
 }) {
-  const line = parts.filter((part) => part.kind !== "reason" && part.kind !== "reply");
+  const places = parts.filter((part) => part.kind === "project" || part.kind === "environment");
+  const stage = parts.find((part) => part.kind === "stage")?.text;
+  const elapsed = parts.find((part) => part.kind === "elapsed");
+  const atStep = stages.some((step) => step.state === "current" || step.state === "failed");
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      {line.map((part, index) => {
-        const separator = index === 0 ? "" : "· ";
-        if (part.kind === "elapsed") {
-          return (
-            <span key={part.kind} className="shrink-0 whitespace-nowrap tabular-nums">
-              {separator}
-              <Tooltip>
-                <TooltipTrigger render={<time dateTime={part.since} />}>{part.text}</TooltipTrigger>
-                <TooltipPopup>{sinceTitle}</TooltipPopup>
-              </Tooltip>
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      {places.length === 0 ? null : (
+        <span className="min-w-0 truncate">{places.map((part) => part.text).join(" · ")}</span>
+      )}
+      {atStep ? (
+        <FactoryStageLine
+          steps={stages}
+          word={word}
+          waitsOnOwner={waitsOnOwner}
+          elapsed={elapsed}
+          sinceTitle={sinceTitle}
+          onPress={onPress}
+        />
+      ) : (
+        <span className="flex min-w-0 items-center gap-1.5">
+          {word === undefined ? null : (
+            <span
+              data-row-delivery-state=""
+              className={cn(
+                "shrink-0 font-medium",
+                waitsOnOwner ? "text-warning-foreground" : "text-foreground",
+              )}
+            >
+              {word}
             </span>
-          );
-        }
-        if (part.kind === "stage") {
-          return (
-            <span key={part.kind} className="flex shrink-0 items-center gap-1.5">
-              {separator}
-              <FactoryStageMarks steps={stages} />
-              {part.text}
-            </span>
-          );
-        }
-        return (
-          <span key={part.kind} className="min-w-0 truncate">
-            {separator}
-            {part.text}
-          </span>
-        );
-      })}
+          )}
+          {stage === undefined ? null : <span className="min-w-0 truncate">{stage}</span>}
+          {elapsed === undefined ? null : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <time
+                    dateTime={elapsed.since}
+                    className="shrink-0 whitespace-nowrap tabular-nums"
+                  />
+                }
+              >
+                {elapsed.text}
+              </TooltipTrigger>
+              <TooltipPopup>{sinceTitle}</TooltipPopup>
+            </Tooltip>
+          )}
+        </span>
+      )}
     </span>
   );
 }

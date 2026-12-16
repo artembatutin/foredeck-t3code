@@ -103,8 +103,8 @@ const marks = (tree: ReactTestRenderer) =>
   tree.root
     .findAll((node) => node.props.role === "listitem")
     .map((item) => [
-      item.findByProps({ className: "sr-only" }).children.join(""),
-      item.findByProps({ "aria-hidden": true }).props["data-stage-state"],
+      item.findByProps({ "data-stage-name": "" }).children.join(""),
+      item.findByType("svg").props["data-stage-state"],
     ]);
 
 describe("FactoryFleetRowMeta", () => {
@@ -128,17 +128,11 @@ describe("FactoryFleetRowMeta", () => {
     expect(
       tree.root
         .findAll((node) => node.props["aria-current"] === "step")
-        .map((node) => node.findByProps({ className: "sr-only" }).children.join("")),
+        .map((node) => node.findByProps({ "data-stage-name": "" }).children.join("")),
     ).toEqual(["Review"]);
-    // The current stage's name and how long it has run, beside the strip.
-    const besideStrip = tree.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        node.children.includes("Review") &&
-        node.findAll((child) => child.props.role === "list").length === 1,
-    );
-    expect(besideStrip).toHaveLength(1);
-    expect(tree.root.findByType("time").children).toEqual(["5m"]);
+    // How long the current step has run stands at that step.
+    const current = tree.root.find((node) => node.props["aria-current"] === "step");
+    expect(current.findByType("time").children).toEqual(["5m"]);
     expect(factoryFleetRowPresentation(row).word).toBe("Review");
   });
 
