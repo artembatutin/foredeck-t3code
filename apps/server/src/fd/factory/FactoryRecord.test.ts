@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, RunId, type TaskFolder, ThreadId } from "@t3tools/contracts";
 import {
   type FactoryDeliveryId,
   FactoryProjectSettings,
@@ -29,8 +29,10 @@ import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { WorkService, workBranchName } from "../work-management/index.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
+import { readWorkspaceState } from "./git/workspaceState.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
 import * as FactoryPullRequest from "./FactoryPullRequest.ts";
 import * as FactoryRecord from "./FactoryRecord.ts";
@@ -69,6 +71,8 @@ const reviewRun = RunId.make("run-review");
 /** The worktree the fake launches report, and its task baseline. */
 interface World {
   worktree: { readonly cwd: string; readonly baseline: string } | null;
+  /** The task folder core reports for a workspace of several repositories. */
+  taskFolder: TaskFolder | null;
 }
 
 // Threads are faked: FactoryThreadEffects.test.ts and FactoryReview.test.ts cover their launches.
@@ -140,7 +144,13 @@ const makeLayer = (world: World) =>
     Layer.provide(FactoryReview.layer),
     Layer.provide(Layer.mock(FactoryChildren.FactoryChildren)({})),
     Layer.provide(Layer.mock(FactoryPlanning.FactoryPlanning)({})),
-    Layer.provide(FactoryRecord.layer),
+    Layer.provide(
+      FactoryRecord.layer.pipe(
+        Layer.provide(
+          Layer.mock(TaskFolders.TaskFolders)({ find: () => Effect.succeed(world.taskFolder) }),
+        ),
+      ),
+    ),
     Layer.provide(FactoryVerifyRunner.layer.pipe(Layer.provide(ProcessRunner.layer))),
     Layer.provide(FactoryEvidence.layer),
     Layer.provide(fakes(world)),
@@ -155,7 +165,7 @@ const makeLayer = (world: World) =>
   );
 
 const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
-  const world: World = { worktree: null };
+  const world: World = { worktree: null, taskFolder: null };
   return body(world).pipe(Effect.provide(makeLayer(world)), Effect.scoped);
 };
 
@@ -408,6 +418,145 @@ describe("the record gate", () => {
           reason: "effect_failed",
           effect: { id: 5, type: "record_approval" },
           detail: `Factory could not record the approval. Factory delivery ${deliveryId} has 0 tasks; record approves a delivery with one.`,
+        });
+        const fileSystem = yield* FileSystem.FileSystem;
+        const directory = yield* evidenceDirectory(deliveryId);
+        assert.isFalse(yield* fileSystem.exists(`${directory}/approval-item.json`));
+      }),
+    ),
+  );
+});
+
+/** Where the project's own checkouts of the workspace's repositories are, as the delivery stores them. */
+const projectRoot = "/projects/alpha";
+
+/**
+ * `reviewAccepted`, then the delivery moved to a workspace of two repositories, each with a commit
+ * on the branch: its verify receipt and accepted review are of that workspace, as a delivery of
+ * several repositories records them. Returns the delivery and each repository's worktree.
+ */
+const workspaceReviewed = (world: World) =>
+  Effect.gen(function* () {
+    const { deliveryId } = yield* reviewAccepted(world);
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-record-ws-" });
+    const checkouts = { api: path.join(root, "api"), web: path.join(root, "web") };
+    const baselines: Array<string> = [];
+    for (const [name, cwd] of Object.entries(checkouts)) {
+      yield* fileSystem.makeDirectory(cwd);
+      yield* git(cwd, ["init", "-b", "main"]);
+      yield* writeFile(cwd, "README.md", `# ${name}\n`);
+      yield* git(cwd, ["add", "-A"]);
+      yield* commit(cwd, ["-m", "chore: root"]);
+      baselines.push(yield* git(cwd, ["rev-parse", "HEAD"]));
+      yield* git(cwd, ["switch", "-c", branch]);
+      yield* writeFile(cwd, "src/export.ts", `export const ${name} = 1;\n`);
+      yield* git(cwd, ["add", "-A"]);
+      yield* commit(cwd, ["-m", `feat: export the ${name} table`]);
+    }
+    world.taskFolder = {
+      root,
+      projectId,
+      projectRoot,
+      anchor: projectRoot,
+      projectPath: root,
+      projectIsWorktree: false,
+      repositories: Object.entries(checkouts).map(([name, worktreePath]) => ({
+        repositoryPath: `${projectRoot}/${name}`,
+        worktreePath,
+        name,
+      })),
+    };
+
+    const verified = yield* readWorkspaceState(Object.values(checkouts));
+    const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+    const state = yield* stateOf(deliveryId);
+    const receipt = state.receipts.at(-1) ?? assert.fail("No receipt was recorded.");
+    const review = state.reviews.at(-1) ?? assert.fail("No review was accepted.");
+    yield* deliveries.update(deliveryId, {
+      ...state,
+      worktreePath: root,
+      baseline: null,
+      repositories: Object.keys(checkouts).map((name, index) => ({
+        path: `${projectRoot}/${name}`,
+        baseRef: "HEAD",
+        baseline: baselines[index] ?? "",
+      })),
+      receipts: [
+        {
+          ...receipt,
+          headSha: verified.headSha,
+          tree: verified.tree,
+          repositories: [
+            { path: "api", headSha: yield* git(checkouts.api, ["rev-parse", "HEAD"]) },
+            { path: "web", headSha: yield* git(checkouts.web, ["rev-parse", "HEAD"]) },
+          ],
+        },
+      ],
+      reviews: [{ ...review, summary: { ...review.summary, headSha: verified.headSha } }],
+    });
+    return { deliveryId, checkouts, verified };
+  });
+
+describe("the record gate in a workspace of several repositories", () => {
+  it.effect("approves the workspace every repository of which is as the receipt says", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const { deliveryId, verified } = yield* workspaceReviewed(world);
+
+        yield* runEnds(deliveryId, reviewer, reviewRun);
+
+        const state = yield* stateOf(deliveryId);
+        assert.isNull(state.block);
+        assert.strictEqual(state.status, "pr_open");
+        const directory = yield* evidenceDirectory(deliveryId);
+        const fileSystem = yield* FileSystem.FileSystem;
+        const approval = JSON.parse(
+          yield* fileSystem.readFileString(`${directory}/approval-item.json`),
+        );
+        assert.strictEqual(approval.headSha, verified.headSha);
+        assert.strictEqual(approval.tree, verified.tree);
+      }),
+    ),
+  );
+
+  it.effect.each([
+    {
+      name: "a commit in the second repository after the review",
+      change: (checkouts: { readonly web: string }) =>
+        writeFile(checkouts.web, "src/export.ts", "export const web = 2;\n").pipe(
+          Effect.andThen(git(checkouts.web, ["add", "-A"])),
+          Effect.andThen(commit(checkouts.web, ["-m", "fix: write the header row"])),
+        ),
+      differences: ["head_changed", "tree_changed", "not_reviewed"],
+      clean: true,
+    },
+    {
+      name: "an untracked file in the second repository",
+      change: (checkouts: { readonly web: string }) =>
+        writeFile(checkouts.web, "notes.txt", "scratch\n"),
+      differences: ["tree_dirty"],
+      clean: false,
+    },
+  ] as const)("blocks on $name, naming that repository", (testCase) =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const { deliveryId, checkouts, verified } = yield* workspaceReviewed(world);
+        yield* testCase.change(checkouts);
+        const actual = yield* readWorkspaceState(Object.values(checkouts));
+
+        yield* runEnds(deliveryId, reviewer, reviewRun);
+
+        const state = yield* stateOf(deliveryId);
+        assert.strictEqual(state.status, "blocked");
+        assert.strictEqual(state.stage, "record");
+        assert.deepStrictEqual(state.block, {
+          reason: "record_mismatch",
+          expected: { headSha: verified.headSha, tree: verified.tree },
+          actual: { headSha: actual.headSha, tree: actual.tree, clean: testCase.clean },
+          differences: [...testCase.differences],
+          repositories: ["web"],
         });
         const fileSystem = yield* FileSystem.FileSystem;
         const directory = yield* evidenceDirectory(deliveryId);

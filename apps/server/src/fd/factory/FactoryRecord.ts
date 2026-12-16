@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import { taskOfChild } from "./FactoryChildren.ts";
 import type { FactoryBranchReadError, FactoryWorktreeMissingError } from "./git/branchFacts.ts";
-import { readWorktreeState } from "./git/worktreeState.ts";
+import { makeDeliveryCheckouts, readDeliveryWorkspace } from "./git/deliveryWorkspace.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
@@ -98,9 +98,10 @@ export const readBranchApproval = Effect.fn("FactoryRecord.readBranchApproval")(
 });
 
 /**
- * Approves only when HEAD and its tree are the last receipt's, HEAD is the reviewed commit (or a
- * refresh round's merge of the base into the last approved one), and the worktree is clean. A task writes
- * `approval-<taskId>.json`, a parent `approval.json`; any difference writes nothing and blocks.
+ * Approves only when HEAD and tree are the last receipt's, HEAD is the reviewed commit (or a refresh
+ * merge of the base into the last approved one), and the tree is clean; a workspace reads as one, a
+ * difference naming each repository that moved. Writes `approval-<taskId>.json` (a parent's
+ * `approval.json`); any difference writes nothing and blocks.
  */
 export class FactoryRecord extends Context.Service<
   FactoryRecord,
@@ -117,6 +118,7 @@ const make = Effect.gen(function* () {
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
   const stageRuns = yield* FactoryStageRunStore.FactoryStageRunStore;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
+  const checkoutsOf = yield* makeDeliveryCheckouts;
   const evidenceContext = yield* Effect.context<
     FileSystem.FileSystem | FactoryEvidence.FactoryEvidence
   >();
@@ -198,7 +200,8 @@ const make = Effect.gen(function* () {
       // A parent's tasks are its children's; it approves its branch, not one of them.
       const task = delivery.state.kind === "parent" ? null : yield* taskOf(delivery);
 
-      const current = yield* readWorktreeState(basis.worktreePath).pipe(
+      const checkouts = yield* checkoutsOf(delivery.state);
+      const current = yield* readDeliveryWorkspace(basis.worktreePath, checkouts).pipe(
         Effect.provideContext(gitContext),
       );
       const { receipt } = basis;
@@ -221,11 +224,19 @@ const make = Effect.gen(function* () {
       }
       if (!current.clean) differences.push("tree_dirty");
       if (differences.length > 0) {
+        const moved = current.repositories
+          ?.filter(
+            ({ name, headSha, clean }) =>
+              !clean ||
+              receipt.repositories?.find((verified) => verified.path === name)?.headSha !== headSha,
+          )
+          .map(({ name }) => name);
         return {
           type: "mismatch",
           expected: { headSha: receipt.headSha, tree: receipt.tree },
           actual: { headSha: current.headSha, tree: current.tree, clean: current.clean },
           differences,
+          ...(moved === undefined ? {} : { repositories: moved }),
         } satisfies FactoryRecordOutcome;
       }
 

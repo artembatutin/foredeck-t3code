@@ -110,6 +110,7 @@ import {
   type ParentBranchError,
   type ProjectStartBaseError,
 } from "./git/startBase.ts";
+import { makeDeliveryCheckouts, readDeliveryWorkspace } from "./git/deliveryWorkspace.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import { readChangedPaths } from "./git/changedPaths.ts";
@@ -1246,6 +1247,7 @@ const make = Effect.gen(function* () {
   const crypto = yield* SecureRandom.SecureRandom;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
   const path = yield* Path.Path;
+  const checkoutsOf = yield* makeDeliveryCheckouts;
   // Always in a server. Tests that fake the project's checkout leave it out, and their projects
   // start as a single repository.
   const taskFolders = Option.getOrUndefined(yield* Effect.serviceOption(TaskFolders.TaskFolders));
@@ -2719,12 +2721,15 @@ const make = Effect.gen(function* () {
         ...answered,
       } satisfies FactoryResumeCheck;
     }
-    const settle = yield* readSettle(state).pipe(Effect.provideContext(gitContext));
-    // A worktree that cannot be read does not settle, and is never the approved commit.
+    const settle = yield* readSettle(state, checkoutsOf).pipe(Effect.provideContext(gitContext));
+    // A worktree that cannot be read does not settle, and is never the approved commit. A
+    // workspace of several repositories is read as one, as its receipts record it.
+    const { worktreePath } = state;
     const commit =
-      state.worktreePath === null
+      worktreePath === null
         ? null
-        : yield* readWorktreeState(state.worktreePath).pipe(
+        : yield* checkoutsOf(state).pipe(
+            Effect.flatMap((checkouts) => readDeliveryWorkspace(worktreePath, checkouts)),
             Effect.map(({ headSha, tree }) => ({ headSha, tree })),
             Effect.catchTags({
               FactoryWorktreeMissingError: () => Effect.succeed(null),

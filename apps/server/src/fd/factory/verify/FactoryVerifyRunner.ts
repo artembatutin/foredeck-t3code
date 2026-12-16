@@ -25,7 +25,7 @@ import * as Stream from "effect/Stream";
 import * as ProcessRunner from "../../../processRunner.ts";
 import type * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import type { FactoryBranchReadError, FactoryWorktreeMissingError } from "../git/branchFacts.ts";
-import { readWorktreeState } from "../git/worktreeState.ts";
+import { readDeliveryWorkspace } from "../git/deliveryWorkspace.ts";
 import type { FactoryCommandOutcome, FactoryReceiptRefusal } from "../pipeline/state.ts";
 import * as FactoryEvidence from "./FactoryEvidence.ts";
 
@@ -157,6 +157,11 @@ export class FactoryVerifyRunner extends Context.Service<
       readonly deliveryId: FactoryDeliveryId;
       readonly worktreePath: string;
       readonly settings: FactoryVerifySettings;
+      /**
+       * A workspace of several repositories: each one's name and worktree. The command still runs
+       * once, in `worktreePath`, and the receipt and its checks cover every one of them.
+       */
+      readonly repositories?: ReadonlyArray<{ readonly name: string; readonly path: string }>;
     }) => Effect.Effect<FactoryCommandOutcome, FactoryVerifyRunError>;
     /**
      * Runs the setup command in the worktree, its output streamed into `setup-<n>.log` in the
@@ -195,8 +200,10 @@ const make = Effect.gen(function* () {
   const evidence = yield* FactoryEvidence.FactoryEvidence;
   const platform = `${yield* HostProcess.Platform}-${yield* HostProcess.Architecture}`;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
-  const readWorktree = (path: string) =>
-    readWorktreeState(path).pipe(Effect.provideContext(gitContext));
+  const readWorktree = (
+    path: string,
+    repositories: ReadonlyArray<{ readonly name: string; readonly path: string }> | undefined,
+  ) => readDeliveryWorkspace(path, repositories ?? null).pipe(Effect.provideContext(gitContext));
 
   /**
    * Runs the command, appending its stdout and stderr chunks to a new log in arrival order and
@@ -288,7 +295,7 @@ const make = Effect.gen(function* () {
         return yield* new FactoryVerifyCommandError({ path: input.worktreePath });
       }
 
-      const before = yield* readWorktree(input.worktreePath);
+      const before = yield* readWorktree(input.worktreePath, input.repositories);
       // A run proves a commit only on a clean tree; a dirty one is refused before it runs.
       if (!before.clean) {
         return { type: "refused", refusals: ["tree_dirty"] } satisfies FactoryCommandOutcome;
@@ -307,7 +314,7 @@ const make = Effect.gen(function* () {
       });
       const finishedAt = yield* DateTime.now;
 
-      const after = yield* readWorktree(input.worktreePath);
+      const after = yield* readWorktree(input.worktreePath, input.repositories);
       const refusals: Array<FactoryReceiptRefusal> = [];
       if (after.headSha !== before.headSha) refusals.push("head_changed");
       if (!after.clean) refusals.push("tree_dirty");
@@ -333,6 +340,14 @@ const make = Effect.gen(function* () {
           DateTime.toEpochMillis(finishedAt) - DateTime.toEpochMillis(startedAt),
         ),
         outputHash: result.outputHash,
+        ...(before.repositories === undefined
+          ? {}
+          : {
+              repositories: before.repositories.map(({ name, headSha }) => ({
+                path: name,
+                headSha,
+              })),
+            }),
       };
       const receiptPath = files.file("json");
       yield* encodeReceipt(receipt).pipe(
