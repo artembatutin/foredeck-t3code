@@ -432,6 +432,17 @@ it("offers no status that no listed item has, and keeps one once seen", async ()
   expect(valueRows()).toEqual(["Backlog", "Done", "In Progress", "In Review"]);
 });
 
+it("lists statuses in the board's column order, at the first level and in the whole list", async () => {
+  const offers = { ...jiraOffers, statusOrder: ["In Review", "Backlog", "In Progress"] };
+  await using _screen = await render(<Harness initial={noFilters} offers={offers} />);
+  await openMenu();
+  expect(sectionValues("Status")).toEqual(["In Review", "Backlog", "In Progress"]);
+  await userEvent.keyboard("{Escape}");
+  await openField("status");
+  await expect.element(page.getByRole("button", { name: "Backlog" })).toBeVisible();
+  expect(valueRows()).toEqual(["In Review", "Backlog", "In Progress"]);
+});
+
 it("draws each status's mark beside it, in the menu and on its chip", async () => {
   const statusMarks = new Map([
     ["Backlog", "draft"],

@@ -19,7 +19,11 @@ import { createFactoryUpNextAtoms } from "./upNextList.ts";
 const environmentId = EnvironmentId.make("env-a");
 const projectId = ProjectId.make("project-a");
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
-const source = { sourceId, kind: "markdown" } as unknown as WorkSource;
+const source = {
+  sourceId,
+  kind: "markdown",
+  config: { kind: "markdown" },
+} as unknown as WorkSource;
 
 const item = (key: string, overrides: Partial<WorkItemSummary> = {}): WorkItemSummary => ({
   ref: { sourceId, itemId: WorkItemId.make(`id-${key}`) },
@@ -51,11 +55,12 @@ const harness = (
   start: "owner" | "automatic",
   items: ReadonlyArray<WorkItemSummary>,
   nextStatus: FactoryNextStatus | null = null,
+  shownSource: WorkSource = source,
 ) => {
   const listed: Array<WorkPagedListInput> = [];
   const upNext = createFactoryUpNextAtoms({
     settings: () => Atom.make(AsyncResult.success({ pipeline: { start } })),
-    sources: () => Atom.make(AsyncResult.success({ sources: [source] })),
+    sources: () => Atom.make(AsyncResult.success({ sources: [shownSource] })),
     deliveries: () =>
       Atom.make(AsyncResult.success({ deliveries: [] as ReadonlyArray<FactoryDelivery> })),
     nextStatus: () => Atom.make(AsyncResult.success(nextStatus)),
@@ -83,6 +88,20 @@ const harness = (
 };
 
 describe("createFactoryUpNextAtoms", () => {
+  it("lists only the items in the source's pickup status once it names one", () => {
+    const picking = {
+      ...source,
+      config: { kind: "markdown", pickupStatus: "ready" },
+    } as unknown as WorkSource;
+    const { read } = harness(
+      "automatic",
+      [item("fd-1", { nativeStatus: { id: "ready", name: "Ready" } }), item("fd-2")],
+      null,
+      picking,
+    );
+    expect(read()[0]?.rows.map((row) => row.item.key)).toEqual(["fd-1"]);
+  });
+
   it("keeps a queue whose Start is set to You, in the order Factory starts it", () => {
     const { read, listed } = harness("owner", [
       item("fd-3", { blocked: true }),

@@ -383,8 +383,12 @@ describe("WorkSourcesSettings", () => {
       { id: "done", name: "Done", status: "done" },
       { id: "cancelled", name: "Cancelled", status: "cancelled" },
     ];
-    const checkboxes = (view: ReactTestRenderer) =>
-      view.root.findAll((node) => node.type === "input" && node.props.type === "checkbox");
+    const rows = (view: ReactTestRenderer) =>
+      view.root
+        .findAll((node) => node.type === "ol")
+        .flatMap((list) => list.findAll((node) => node.type === "li", { deep: false }));
+    const labelled = (view: ReactTestRenderer, label: string) =>
+      view.root.find((node) => node.type === "button" && node.props["aria-label"] === label);
     const render = async () => {
       let view!: ReactTestRenderer;
       await act(async () => {
@@ -399,25 +403,28 @@ describe("WorkSourcesSettings", () => {
       mocks.save.mockReset();
     });
 
-    it("lists every status checked until a choice is saved, and saves the ones left checked", async () => {
+    it("lists every status until a choice is saved, and saves the ones kept in their order", async () => {
       mocks.features.add("sources.board-columns").add("sources.workflow");
       mocks.workflow = workflow;
       mocks.sources = [markdownSource(1)];
       mocks.save.mockResolvedValue({ _tag: "Success", value: markdownSource(2) });
       const view = await render();
       expect(JSON.stringify(view.toJSON())).toContain("Board columns");
-      expect(checkboxes(view).map((box) => box.props.checked)).toEqual(workflow.map(() => true));
+      expect(rows(view)).toHaveLength(workflow.length);
 
-      for (const index of [1, 3, 5]) {
-        await act(async () => checkboxes(view)[index]!.props.onChange());
+      for (const name of ["Triage", "In review", "Cancelled"]) {
+        await act(async () => labelled(view, `Hide the ${name} column`).props.onClick());
+      }
+      for (let step = 0; step < 2; step += 1) {
+        await act(async () => labelled(view, "Move the Done column up").props.onClick());
       }
       await act(async () => buttonsNamed(view, "Save")[0]!.props.onClick());
 
       expect(mocks.save).toHaveBeenCalledTimes(1);
       const { input } = mocks.save.mock.calls[0]![0] as { input: WorkSourceSaveInput };
-      expect(workSourceBoardColumns(input.config)).toEqual(["todo", "in_progress", "done"]);
+      expect(workSourceBoardColumns(input.config)).toEqual(["done", "todo", "in_progress"]);
 
-      // The board of the source as saved shows those columns, the empty Done one included.
+      // The board of the source as saved shows those columns in that order, empty ones included.
       const layout = workBoardLayout(
         workBoardColumns([
           {
@@ -429,7 +436,18 @@ describe("WorkSourcesSettings", () => {
         [],
         (entry: never) => entry,
       );
-      expect(layout.map(({ column }) => column.name)).toEqual(["To do", "In progress", "Done"]);
+      expect(layout.map(({ column }) => column.name)).toEqual(["Done", "To do", "In progress"]);
+    });
+
+    it("offers the Factory pickup status only where the server keeps it", async () => {
+      mocks.features.add("sources.board-columns").add("sources.workflow");
+      mocks.workflow = workflow;
+      mocks.sources = [markdownSource(1)];
+      const without = await render();
+      expect(JSON.stringify(without.toJSON())).not.toContain("Factory picks up items in");
+      mocks.features.add("sources.pickup-status");
+      const offered = await render();
+      expect(JSON.stringify(offered.toJSON())).toContain("Factory picks up items in");
     });
 
     it("is not offered by a server that cannot keep the choice", async () => {
@@ -438,7 +456,7 @@ describe("WorkSourcesSettings", () => {
       mocks.sources = [markdownSource(1)];
       const view = await render();
       expect(JSON.stringify(view.toJSON())).not.toContain("Board columns");
-      expect(checkboxes(view)).toHaveLength(0);
+      expect(rows(view)).toHaveLength(0);
     });
   });
   describe("the close-on-merge switch", () => {

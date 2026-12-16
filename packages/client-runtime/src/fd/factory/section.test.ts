@@ -1961,6 +1961,11 @@ describe("factoryQueueState", () => {
     expect(state(queued)).toBe("queued");
   });
 
+  it("leaves out a todo item outside its source's pickup status", () => {
+    expect(state({ ...queued, outsidePickup: true })).toBe("none");
+    expect(state({ ...todo, outsidePickup: true })).toBe("none");
+  });
+
   it("offers to queue a todo item in a project with no stored settings", () => {
     expect(state(todo, { settings: settings({}) })).toBe("can_queue");
     expect(state(queued, { settings: settings({}) })).toBe("queued");

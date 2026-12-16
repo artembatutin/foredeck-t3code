@@ -1526,16 +1526,15 @@ export const cancelConfirmationTarget = (
     : null;
 
 /**
- * Whether an item can wait for Factory's automatic start: `none` before the settings load, or
- * unless the item is `todo` with no delivery in progress and no result waiting on its owner;
- * otherwise `queued` when it carries `FACTORY_AUTOPILOT_LABEL`, `can_queue` when not. While the
- * project's pipeline does not start automatically, a queued item is `off` and any other `none`.
+ * `none` before settings load, or unless the item is a `todo` in its pickup status with no
+ * delivery in progress or result waiting; else `queued` with `FACTORY_AUTOPILOT_LABEL`, else
+ * `can_queue`. While the pipeline does not start automatically, queued reads `off`.
  */
 export type FactoryQueueState = "none" | "off" | "can_queue" | "queued";
 
 export const factoryQueueState = (input: {
   readonly item: Pick<WorkItemSummary, "status" | "labels"> &
-    Partial<Pick<WorkItemSummary, "held">>;
+    Partial<Pick<WorkItemSummary, "held" | "outsidePickup">>;
   /** The project's settings; null or undefined until they load. */
   readonly settings: Pick<FactoryProjectSettings, "pipeline"> | null | undefined;
   readonly deliveryInProgress: boolean;
@@ -1543,6 +1542,7 @@ export const factoryQueueState = (input: {
   const { item, settings } = input;
   if (settings === null || settings === undefined) return "none";
   if (item.status !== "todo" || input.deliveryInProgress || workItemHeld(item)) return "none";
+  if (item.outsidePickup === true) return "none";
   const queued = item.labels.includes(FACTORY_AUTOPILOT_LABEL);
   if (settings.pipeline.start !== "automatic") return queued ? "off" : "none";
   return queued ? "queued" : "can_queue";

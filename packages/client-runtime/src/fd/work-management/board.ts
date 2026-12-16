@@ -100,9 +100,8 @@ export const workBoardWorkflow = (
   );
 
 /**
- * The board's columns in the order each workflow lists them, as a Markdown source's editor does.
- * Statuses of two sources with the same name and Work status share a column; a status only a
- * later source has goes after the one it follows there.
+ * The board's columns in workflow order, or the order the first source that chose its columns
+ * chose them in. Same-named statuses of one Work status share a column across sources.
  * `workStatusColumns` keeps all four of Work's own statuses, as a server without workflows shows.
  */
 export const workBoardColumns = (
@@ -159,6 +158,17 @@ export const workBoardColumns = (
   };
   for (const workflow of workflows) place(workflow.sourceId, workflow.statuses);
   if (options.workStatusColumns === true) place(null, WORK_OWN_WORKFLOW);
+  // The first source that chose its columns orders them as it lists them, in the slots they hold.
+  const ordering = workflows.find((workflow) => (workflow.shown ?? null) !== null);
+  if (ordering !== undefined) {
+    const rankOf = (key: string) =>
+      ordering.shown!.indexOf(columns.get(key)!.statuses.get(ordering.sourceId)?.id ?? "");
+    const slots = keys.flatMap((key, index) => (rankOf(key) === -1 ? [] : [index]));
+    const ordered = slots.map((index) => keys[index]!).sort((a, b) => rankOf(a) - rankOf(b));
+    slots.forEach((slot, index) => {
+      keys[slot] = ordered[index]!;
+    });
+  }
   const chosen = new Map(workflows.map((workflow) => [workflow.sourceId, workflow.shown ?? null]));
   return keys.map((key) => {
     const column = columns.get(key)!;

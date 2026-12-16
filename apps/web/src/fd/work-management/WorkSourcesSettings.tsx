@@ -64,6 +64,10 @@ export function WorkSourcesSettings({
             support.features.has("sources.board-columns") &&
             support.features.has("sources.workflow")
           }
+          pickupStatus={
+            support.features.has("sources.pickup-status") &&
+            support.features.has("sources.workflow")
+          }
         />
       ) : (
         <div className="px-3 py-3 sm:px-4">
@@ -80,6 +84,7 @@ function SourcesEditor({
   closeOnMergeKinds,
   statusMoves,
   boardColumns,
+  pickupStatus,
 }: {
   project: EnvironmentProject;
   kinds: ReadonlyArray<WorkSourceKind>;
@@ -89,6 +94,8 @@ function SourcesEditor({
   statusMoves: boolean;
   /** The server reads a source's workflow and keeps the board columns it chooses. */
   boardColumns: boolean;
+  /** The server keeps the status Factory picks a source's items up from. */
+  pickupStatus: boolean;
 }) {
   const gt = useGT();
   const environmentId = project.environmentId;
@@ -319,6 +326,7 @@ function SourcesEditor({
                     closeOnMergeKinds={closeOnMergeKinds}
                     statusMoves={statusMoves}
                     boardColumns={boardColumns}
+                    pickupStatus={pickupStatus}
                     disabled={!permitted}
                     saved={saved.has(source.sourceId)}
                     onSaved={() => markSaved(source.sourceId)}

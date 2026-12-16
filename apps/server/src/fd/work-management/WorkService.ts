@@ -28,6 +28,7 @@ import {
   type WorkItemPatch,
   type WorkItemRef,
   type WorkItemSummary,
+  workItemAtPickup,
   type WorkLinkSetInput,
   type WorkLinkSetResult,
   type WorkLinksQuery,
@@ -1148,6 +1149,11 @@ const make = Effect.gen(function* () {
         !("boardColumns" in request.config)
           ? { boardColumns: previousConfig.boardColumns }
           : {}),
+        ...(previousConfig !== undefined &&
+        "pickupStatus" in previousConfig &&
+        !("pickupStatus" in request.config)
+          ? { pickupStatus: previousConfig.pickupStatus }
+          : {}),
       } as WorkSourceConfig;
       // An empty label or item template is how a save clears it.
       const unlabelled: WorkSourceConfig =
@@ -1598,13 +1604,34 @@ const make = Effect.gen(function* () {
       }),
     );
 
+  /** Marks the to-do items Factory's queue leaves out for sitting outside its pickup status. */
+  const withPickup = <Item extends Pick<WorkItemSummary, "status" | "nativeStatus">>(
+    sourceId: WorkSourceId,
+    items: ReadonlyArray<Item>,
+  ) =>
+    sources.get(sourceId).pipe(
+      Effect.mapError(storeFailure),
+      Effect.map((stored) => {
+        if (Option.isNone(stored)) return items;
+        const { config } = stored.value;
+        return items.map((item) =>
+          item.status === "todo" && !workItemAtPickup(config, item)
+            ? { ...item, outsidePickup: true }
+            : item,
+        );
+      }),
+    );
+
   const listItems: WorkService["Service"]["listItems"] = Effect.fn("WorkService.listItems")(
     function* (actor, query) {
       yield* requireGrants(actor, [AuthWorkReadScope]);
       const at = yield* cacheGeneration(query.sourceId);
       const listed = yield* Cache.get(listCache, encodeListKey([query.sourceId, query, at]));
-      const items = yield* withHeld(query.sourceId, listed.items);
-      return items === listed.items ? listed : { ...listed, items };
+      const held = yield* withHeld(query.sourceId, listed.items);
+      const items = yield* withPickup(query.sourceId, held);
+      return items.every((item, index) => item === listed.items[index])
+        ? listed
+        : { ...listed, items };
     },
   );
 
@@ -1708,8 +1735,10 @@ const make = Effect.gen(function* () {
         yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure)),
       );
       const { scopeFingerprint: _read, ...read } = detail;
+      const [marked] = yield* withPickup(ref.sourceId, [read]);
       return {
         ...read,
+        ...(marked?.outsidePickup === true ? { outsidePickup: true } : {}),
         comments: markWorkPostedComments(read.comments),
         links: itemLinks.map(toLink),
         ...(storedLinks.length === 0 ? {} : { worked: true }),
