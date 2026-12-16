@@ -2,6 +2,8 @@ import { ArrowUpRightIcon, ChevronRightIcon } from "lucide-react";
 import { type ComponentProps, createElement, type HTMLAttributes, type ReactNode } from "react";
 
 import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 
 // The fd button rule: panel and card actions `xs`, header icons `icon-sm`, row icons `icon-xs`,
@@ -59,6 +61,24 @@ export function FdCard({
     ...props,
     className: cn("space-y-2 rounded-md border p-2", className),
   });
+}
+
+/** A row's icon-only move, named by a tooltip and to a screen reader. */
+export function FdIconAction({
+  label,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof Button>, "size" | "aria-label"> & { readonly label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<Button variant="ghost" {...props} size="icon-xs" aria-label={label} />}
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipPopup>{label}</TooltipPopup>
+    </Tooltip>
+  );
 }
 
 /**

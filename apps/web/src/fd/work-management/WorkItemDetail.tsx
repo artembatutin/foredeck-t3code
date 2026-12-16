@@ -95,7 +95,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { FdCard, FdExternalLinkIcon, FdFold, FdRelativeTime, FdToneBadge } from "../list-rows";
 import { FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { LinkThreadDialog } from "./LinkThreadDialog";
-import { WorkLinkedThreadCard } from "./WorkLinkedThreadCard";
+import { LinkedThreadMenu, WorkLinkedThreadCard } from "./WorkLinkedThreadCard";
 import { workBackToTodoMove } from "./backToTodoMove";
 import {
   SOURCE_KIND_LABELS,
@@ -151,6 +151,8 @@ interface WorkItemSectionProps {
    * undefined without the grant.
    */
   readonly onReleaseResult: ((title: string) => void) | undefined;
+  /** The menu of a thread linked to the item, for a section that lists it; null for any other. */
+  readonly threadMenu: (threadId: ThreadId) => ReactNode;
 }
 
 /**
@@ -720,6 +722,27 @@ function LoadedWorkItem({
   };
   const releaseResult = (title: string) => void dismiss(title);
 
+  const linkedThreadOf = (threadId: ThreadId) => {
+    const unlink = async () => {
+      report(
+        workWriteOutcome(
+          await setLink({ environmentId, input: { ref: item.ref, threadId, action: "unlink" } }),
+        ),
+      );
+    };
+    const unlinkable = !(held && hold?.launched(threadId) === true);
+    return {
+      threadRef: scopeThreadRef(environmentId, threadId),
+      title: shellById.get(threadId)?.title ?? threadId,
+      onOpen: () => openThread(threadId),
+      onUnlink: !unlinkable ? null : canLink ? () => void unlink() : undefined,
+    };
+  };
+  const threadMenu = (threadId: ThreadId) =>
+    item.links.some((link) => link.threadId === threadId) ? (
+      <LinkedThreadMenu {...linkedThreadOf(threadId)} />
+    ) : null;
+
   const renderLinkRow = ({ link, name }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
     const shell = shellById.get(link.threadId);
     // The top line already offers the waiting thread's prompts.
@@ -733,17 +756,6 @@ function LoadedWorkItem({
       shell !== undefined && item.title.trim() !== "" && shell.title.includes(item.title);
     const at = link.run?.at;
     const threadName = gt({ context: "a thread linked to a work item" })`Thread`;
-    const unlinkable = !(held && hold?.launched(link.threadId) === true);
-    const unlink = async () => {
-      report(
-        workWriteOutcome(
-          await setLink({
-            environmentId,
-            input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
-          }),
-        ),
-      );
-    };
     const line =
       name !== null ? (
         <T>
@@ -774,10 +786,7 @@ function LoadedWorkItem({
     return (
       <WorkLinkedThreadCard
         key={link.threadId}
-        threadRef={scopeThreadRef(environmentId, link.threadId)}
-        title={shell?.title ?? link.threadId}
-        onOpen={() => openThread(link.threadId)}
-        onUnlink={!unlinkable ? null : canLink ? () => void unlink() : undefined}
+        {...linkedThreadOf(link.threadId)}
         line={
           <>
             <button
@@ -843,7 +852,13 @@ function LoadedWorkItem({
   };
 
   const linkedThreads = (deliveryOf: WorkThreadDeliveryOf | null) => {
-    const groups = workLinkedThreadGroups(item.links, deliveryOf);
+    // The section above lists its delivery's threads by stage; one whose item changed since it
+    // started stays here, where the update is sent.
+    const links = item.links.filter(
+      (link) => deliveryOf?.(link.threadId)?.listed !== true || changedSinceLink(link, item),
+    );
+    const elsewhere = links.length < item.links.length;
+    const groups = workLinkedThreadGroups(links, deliveryOf);
     const settled = groups.settled;
     const finished = item.status === "done" || item.status === "cancelled";
     const startLabel = gt({
@@ -932,8 +947,10 @@ function LoadedWorkItem({
         </section>
       );
     }
+    if (elsewhere && links.length === 0 && actions === undefined) return null;
+    const title = elsewhere ? gt`Other threads` : gt`Threads`;
     return (
-      <WorkPanelSection title={gt`Threads`} label={gt`Threads`} actions={actions}>
+      <WorkPanelSection title={title} label={title} actions={actions}>
         {item.links.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             <T>None yet.</T>
@@ -955,7 +972,7 @@ function LoadedWorkItem({
       className="flex min-h-0 flex-col overflow-y-auto"
       aria-label={gt`${{ key: item.key }} details`}
     >
-      <div className="flex min-w-0 flex-col gap-4 p-4 wrap-anywhere">
+      <div className="flex min-w-0 flex-col gap-4 p-4 wrap-anywhere [&>section]:border-t [&>section]:pt-4">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-muted-foreground text-xs">{workItemKeyLabel(item)}</p>
@@ -1256,6 +1273,7 @@ function LoadedWorkItem({
             onStart={openStart}
             openThread={openLink !== undefined}
             onReleaseResult={canDismiss && writable ? releaseResult : undefined}
+            threadMenu={threadMenu}
           />
         ) : null}
 

@@ -11,27 +11,23 @@ import {
   factoryDeliveryTook,
   factoryDetailsFold,
   type FactoryDetailsFold,
-  type FactoryEvidenceLine,
   factoryExecutionView,
-  type FactoryHistoryRow,
   factoryItemHold,
-  factoryNoteFolds,
-  type FactoryOutcomeTone,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
   factoryQueueState,
   factoryResumeMoves,
   factoryReviewNotes,
   type FactoryReviewNote,
+  factoryStageGroups,
   factoryStageStrip,
   factoryStatusWord,
-  type FactoryThreadTarget,
   factoryVerifyBlockCard,
   factoryWithStageUsage,
 } from "@t3tools/client-runtime/fd/factory";
 import { type WorkItemHold, workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemDetail, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
@@ -43,9 +39,7 @@ import { CommandBlock } from "../../components/CommandBlock";
 import { Button } from "../../components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useDiffPanelStore } from "../../diffPanelStore";
-import { cn } from "../../lib/utils";
 import { PendingActionsList } from "../approvals";
 import {
   CancelDeliveryDialog,
@@ -53,13 +47,11 @@ import {
   FdExternalLinkIcon,
   FdFold,
   FdRelativeTime,
-  FdToneBadge,
 } from "../list-rows";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useRightPanelStore } from "../../rightPanelStore";
-import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -68,8 +60,9 @@ import { confirmFactoryDeliver } from "./confirmNeedsOwner";
 import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
-import { FactoryStageStrip } from "./FactoryStageStrip";
-import { FACTORY_OUTCOME_TONE, FactoryStatusBadge } from "./FactoryStatusBadge";
+import { ReviewEvidence, ReviewNotesList } from "./FactoryReviewNotes";
+import { FactoryStageList } from "./FactoryStageList";
+import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
   FactoryQueueBlock,
   type FactoryQueueItem,
@@ -87,7 +80,6 @@ import {
   cancelConfirmationTarget,
   factoryItemSection,
   factoryMergeReference,
-  type FactoryReviewLine,
 } from "./itemSection";
 import { factoryItemPlanGate } from "./planGate";
 import { factoryEnvironment } from "./state";
@@ -108,6 +100,8 @@ interface FactoryItemSectionProps {
   readonly openThread?: boolean;
   /** Releases the item's held result under this title, with an Undo; undefined without the grant. */
   readonly onReleaseResult?: ((title: string) => void) | undefined;
+  /** The menu Work gives a thread linked to the item; null for one that is not. */
+  readonly threadMenu?: ((threadId: ThreadId) => ReactNode) | undefined;
 }
 
 /**
@@ -170,6 +164,7 @@ function ItemSection({
   onStart,
   openThread = false,
   onReleaseResult,
+  threadMenu,
 }: FactoryItemSectionProps) {
   const navigate = useNavigate();
   const gt = useGT();
@@ -443,10 +438,14 @@ function ItemSection({
     />
   ) : null;
   const pipeline = settings.data?.pipeline;
-  const stageStrip =
-    listed === undefined || delivery.ended
+  const stages =
+    listed === undefined
       ? []
-      : factoryStageStrip(pipeline === undefined ? listed : { ...listed, pipeline }, messages);
+      : factoryStageGroups(
+          factoryStageStrip(pipeline === undefined ? listed : { ...listed, pipeline }, messages),
+          delivery.runs,
+          delivery.ended,
+        );
   const took = listed === undefined ? undefined : factoryDeliveryTook(listed, messages);
   const lastReview =
     delivery.nextAction.readyForReview || (listed !== undefined && factoryBlockedByReview(listed))
@@ -646,7 +645,6 @@ function ItemSection({
           {blockedLine?.command === undefined ? null : (
             <CommandBlock command={blockedLine.command} />
           )}
-          <FactoryStageStrip steps={stageStrip} waitsOnOwner={delivery.nextAction.forYou} />
           {delivery.nextAction.titleRestatesStatus || title === undefined ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
               {title}
@@ -678,6 +676,16 @@ function ItemSection({
       ) : null}
       {delivery.ended ? queueBlock : null}
       {errorLine}
+      <FactoryStageList
+        groups={stages}
+        ended={delivery.ended}
+        waitsOnOwner={delivery.nextAction.forYou}
+        timestampFormat={timestampFormat}
+        onOpenThread={(thread) =>
+          void navigate({ to: "/$environmentId/$threadId", params: thread })
+        }
+        threadMenu={threadMenu}
+      />
       {gate !== null ? (
         // A draft belongs to one delivery; another delivery's plan starts a draft of its own.
         <FactoryPlanGate
@@ -767,36 +775,14 @@ function ItemSection({
               ) : null}
             </div>
           )}
-          {delivery.usage === null ? null : (
-            <dl
-              className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere text-xs"
-              aria-label={gt`Token usage`}
-            >
-              <div className="contents">
-                <dt className="text-muted-foreground">
-                  <T>Tokens used</T>
-                </dt>
-                <dd className="tabular-nums">{delivery.usage.line}</dd>
-              </div>
-              {delivery.usage.peakContext === undefined ? null : (
-                <div className="contents">
-                  <dt className="text-muted-foreground">
-                    <T>Highest context</T>
-                  </dt>
-                  <dd className="tabular-nums">{delivery.usage.peakContext}</dd>
-                </div>
-              )}
+          {delivery.usage?.peakContext === undefined ? null : (
+            <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere text-xs">
+              <dt className="text-muted-foreground">
+                <T>Highest context</T>
+              </dt>
+              <dd className="tabular-nums">{delivery.usage.peakContext}</dd>
             </dl>
           )}
-          {delivery.history.length > 0 ? (
-            <StageHistory
-              rows={delivery.history}
-              timestampFormat={timestampFormat}
-              onOpenThread={(thread) =>
-                void navigate({ to: "/$environmentId/$threadId", params: thread })
-              }
-            />
-          ) : null}
           {delivery.receipts.length > 0 || delivery.reviews.length > 0 ? (
             <FdCard className="text-xs" aria-label={gt`Receipts and reviews`}>
               <p className="text-muted-foreground">
@@ -953,288 +939,6 @@ function DeliveryRoles({
         <p className="text-muted-foreground">{view.note}</p>
       </div>
     </FdFold>
-  );
-}
-
-type TimestampFormat = Parameters<typeof formatDateTimeTimestamp>[1];
-
-/**
- * A delivery's stages, one line each: a review opens to its notes, and a run of verify attempts
- * and repairs opens to a line per attempt.
- */
-function StageHistory({
-  rows,
-  timestampFormat,
-  onOpenThread,
-}: {
-  readonly rows: ReadonlyArray<FactoryHistoryRow>;
-  readonly timestampFormat: TimestampFormat;
-  readonly onOpenThread: (thread: FactoryThreadTarget) => void;
-}) {
-  const gt = useGT();
-  return (
-    <div className="space-y-1">
-      <h4 className="font-medium text-muted-foreground text-xs">
-        <T>Stage history</T>
-      </h4>
-      <ol className="divide-y rounded-md border text-xs" aria-label={gt`Delivery timeline`}>
-        {rows.map((row) => (
-          <li key={row.key} className="space-y-1 px-2 py-1.5">
-            {row.kind === "verify" ? (
-              <FdFold
-                summary={
-                  <span className="flex min-w-0 flex-1 text-foreground">
-                    <HistoryLine
-                      title={row.title}
-                      round={null}
-                      outcome={row.outcome}
-                      outcomeTone={row.outcomeTone}
-                      detail={row.detail}
-                      startedAt={row.startedAt}
-                      duration={row.duration}
-                      usage={row.usage}
-                      thread={null}
-                      timestampFormat={timestampFormat}
-                      onOpenThread={onOpenThread}
-                    />
-                  </span>
-                }
-              >
-                <ol className="mt-1 space-y-1 border-s ps-3 ms-1.5">
-                  {row.attempts.map((attempt) => (
-                    <li key={attempt.key} className="space-y-0.5">
-                      <HistoryLine
-                        title={attempt.stage}
-                        round={attempt.round}
-                        outcome={attempt.outcome}
-                        outcomeTone={attempt.outcomeTone}
-                        detail={undefined}
-                        startedAt={attempt.startedAt}
-                        duration={attempt.duration}
-                        usage={attempt.usage}
-                        thread={attempt.thread}
-                        timestampFormat={timestampFormat}
-                        onOpenThread={onOpenThread}
-                      />
-                      <AttemptEvidence receipts={attempt.receipts} reviews={attempt.reviews} />
-                    </li>
-                  ))}
-                </ol>
-              </FdFold>
-            ) : (
-              <>
-                <HistoryLine
-                  title={row.title}
-                  round={row.round}
-                  outcome={row.outcome}
-                  outcomeTone={row.outcomeTone}
-                  detail={row.detail}
-                  startedAt={row.startedAt}
-                  duration={row.duration}
-                  usage={row.usage}
-                  thread={row.thread}
-                  timestampFormat={timestampFormat}
-                  onOpenThread={onOpenThread}
-                />
-                <AttemptEvidence receipts={row.receipts} reviews={row.reviews} />
-                <HistoryReviewNotes row={row} />
-              </>
-            )}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-/** One line of the stage history: what ran, how it went, how long it took and its thread. */
-function HistoryLine({
-  title,
-  round,
-  outcome,
-  outcomeTone,
-  detail,
-  startedAt,
-  duration,
-  usage,
-  thread,
-  timestampFormat,
-  onOpenThread,
-}: {
-  readonly title: string;
-  readonly round: number | null;
-  readonly outcome: string;
-  readonly outcomeTone: FactoryOutcomeTone;
-  readonly detail: string | undefined;
-  readonly startedAt: string | undefined;
-  readonly duration: string | undefined;
-  readonly usage: string | undefined;
-  readonly thread: FactoryThreadTarget | null;
-  readonly timestampFormat: TimestampFormat;
-  readonly onOpenThread: (thread: FactoryThreadTarget) => void;
-}) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="font-medium">{title}</span>
-      {round !== null && round > 1 ? (
-        <span className="text-muted-foreground">
-          <T>
-            Attempt <Var>{round}</Var>
-          </T>
-        </span>
-      ) : null}
-      <FdToneBadge tone={FACTORY_OUTCOME_TONE[outcomeTone]}>{outcome}</FdToneBadge>
-      {detail !== undefined ? (
-        <span className="min-w-0 truncate text-muted-foreground">{detail}</span>
-      ) : null}
-      <div className="flex-1" />
-      {startedAt === undefined ? null : duration !== undefined ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums" />
-            }
-          >
-            {duration}
-          </TooltipTrigger>
-          <TooltipPopup>
-            <T>
-              Started <Var>{formatDateTimeTimestamp(startedAt, timestampFormat)}</Var>
-            </T>
-          </TooltipPopup>
-        </Tooltip>
-      ) : (
-        <span className="text-muted-foreground">
-          <T>
-            Started{" "}
-            <Var>
-              <FdRelativeTime at={startedAt} />
-            </Var>
-          </T>
-        </span>
-      )}
-      {usage === undefined ? null : (
-        <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
-          {usage}
-        </span>
-      )}
-      {thread !== null ? (
-        <Button size="xs" variant="ghost" onClick={() => onOpenThread(thread)}>
-          <T>Open thread</T>
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
-function AttemptEvidence({
-  receipts,
-  reviews,
-}: {
-  readonly receipts: ReadonlyArray<FactoryEvidenceLine>;
-  readonly reviews: ReadonlyArray<FactoryReviewLine>;
-}) {
-  return (
-    <>
-      {receipts.map((receipt) => (
-        <p key={receipt.key}>
-          <T>
-            Verify: <Var>{receipt.text}</Var>
-          </T>
-        </p>
-      ))}
-      {reviews.map((review) => (
-        <ReviewEvidence key={review.key} review={review} />
-      ))}
-    </>
-  );
-}
-
-/** A review line's notes, folded except under the delivery's last review. */
-function HistoryReviewNotes({ row }: { readonly row: FactoryHistoryRow }) {
-  const gt = useGT();
-  const count = row.notes.length;
-  const omitted =
-    row.omitted !== undefined ? <p className="ps-3 text-muted-foreground">{row.omitted}</p> : null;
-  if (count === 0) return omitted;
-  return (
-    // Keyed by where it starts, so a reader's toggle stays until a newer review takes the open one.
-    <FdFold
-      key={String(row.notesOpen)}
-      defaultOpen={row.notesOpen}
-      summary={gt`${plural({ count }, { one: part`${{ count }} note`, other: part`${{ count }} notes` })}`}
-    >
-      <div className="space-y-1 pt-1">
-        <ReviewNotesList notes={row.notes} />
-        {omitted}
-      </div>
-    </FdFold>
-  );
-}
-
-/**
- * A review's line and what it raised. Reviewer text is rendered as text, never as HTML or
- * Markdown, so nothing in it can run or link anywhere.
- */
-function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
-  return (
-    <>
-      <p>
-        <T>
-          Review: <Var>{review.text}</Var>
-        </T>
-      </p>
-      <ReviewNotesList notes={review.notes} />
-      {review.omitted !== undefined ? (
-        <p className="ps-3 text-muted-foreground">{review.omitted}</p>
-      ) : null}
-    </>
-  );
-}
-
-/**
- * What a review raised, as plain text: severity, location and the reviewer's words. Never
- * rendered as HTML or Markdown.
- */
-function ReviewNotesList({ notes }: { readonly notes: ReadonlyArray<FactoryReviewNote> }) {
-  const gt = useGT();
-  if (notes.length === 0) return null;
-  return (
-    <ul className="space-y-1 ps-3" aria-label={gt`Review findings`}>
-      {notes.map((note) => (
-        <li key={note.key}>
-          <p>
-            <span className="font-medium">{note.label}</span>
-            {note.required ? ` · ${gt({ context: "review finding" })`Required`}` : null}
-            {note.blocking ? ` · ${gt({ context: "review finding" })`Blocking`}` : null}
-            {note.location !== undefined ? (
-              <span className="font-mono text-muted-foreground"> {note.location}</span>
-            ) : null}
-          </p>
-          <ReviewNoteDetail detail={note.detail} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** A note's words, cut to three lines with "more" when long; "more" opens it in place. */
-function ReviewNoteDetail({ detail }: { readonly detail: string }) {
-  const [shown, setShown] = useState(false);
-  const folded = !shown && factoryNoteFolds(detail);
-  return (
-    <>
-      <p className={cn("whitespace-pre-wrap break-words", folded && "line-clamp-3")}>{detail}</p>
-      {folded ? (
-        <button
-          type="button"
-          className="rounded-sm text-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          onClick={() => setShown(true)}
-        >
-          <T context="opens the rest of a cut review note">more</T>
-        </button>
-      ) : null}
-    </>
   );
 }
 

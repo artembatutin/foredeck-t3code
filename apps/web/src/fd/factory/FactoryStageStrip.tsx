@@ -5,8 +5,11 @@ import type { CSSProperties, ReactNode } from "react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 
-/** A step's state, its current one apart when it waits on the owner rather than runs. */
-type StageLook = FactoryStageStep["state"] | "waiting";
+/**
+ * A step's state, its current one apart when it waits on the owner rather than runs, and when the
+ * delivery ended there.
+ */
+export type StageLook = FactoryStageStep["state"] | "waiting" | "stopped";
 
 const lookOf = (step: FactoryStageStep, waitsOnOwner: boolean): StageLook =>
   step.state === "current" && waitsOnOwner ? "waiting" : step.state;
@@ -40,6 +43,12 @@ const STAGE_MARK: Record<StageLook, { readonly shape: ReactNode; readonly classN
     shape: <circle cx="8" cy="8" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.5" />,
     className: "text-muted-foreground/60",
   },
+  stopped: {
+    shape: (
+      <path fillRule="evenodd" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13ZM5 7.2h6v1.6H5Z" />
+    ),
+    className: "text-muted-foreground",
+  },
   failed: {
     shape: (
       <path
@@ -51,15 +60,16 @@ const STAGE_MARK: Record<StageLook, { readonly shape: ReactNode; readonly classN
   },
 };
 
-const STAGE_TEXT_CLASS: Record<StageLook, string> = {
+export const STAGE_TEXT_CLASS: Record<StageLook, string> = {
   done: "text-muted-foreground",
   current: "font-medium text-foreground",
   waiting: "font-medium text-warning-foreground",
   pending: "text-muted-foreground",
+  stopped: "font-medium text-foreground",
   failed: "font-medium text-destructive",
 };
 
-function StageMark({ look }: { look: StageLook }) {
+export function StageMark({ look }: { look: StageLook }) {
   const { shape, className } = STAGE_MARK[look];
   return (
     <svg
@@ -75,62 +85,11 @@ function StageMark({ look }: { look: StageLook }) {
 }
 
 /** The line into a step: solid once the delivery has reached it. */
-const lineClass = (reached: boolean) =>
+export const lineClass = (reached: boolean) =>
   reached ? "bg-muted-foreground/70" : "bg-muted-foreground/25";
 
 /**
- * A delivery's pipeline in its item's panel: its steps on one line from first to last, each named
- * under its mark with how long it took or who decides it.
- */
-export function FactoryStageStrip({
-  steps,
-  waitsOnOwner = false,
-}: {
-  steps: ReadonlyArray<FactoryStageStep>;
-  waitsOnOwner?: boolean;
-}) {
-  const gt = useGT();
-  if (steps.length === 0) return null;
-  return (
-    <ol aria-label={gt`Delivery stages`} className="flex py-1 text-2xs">
-      {steps.map((step, index) => {
-        const look = lookOf(step, waitsOnOwner);
-        const next = steps[index + 1];
-        return (
-          <li
-            key={step.key}
-            aria-current={step.state === "current" ? "step" : undefined}
-            className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center"
-          >
-            <span className="flex w-full items-center gap-1">
-              <span
-                className={cn("h-px flex-1", index > 0 && lineClass(step.state !== "pending"))}
-              />
-              <StageMark look={look} />
-              <span
-                className={cn(
-                  "h-px flex-1",
-                  next !== undefined && lineClass(next.state !== "pending"),
-                )}
-              />
-            </span>
-            <span className={cn("max-w-full px-0.5 leading-tight", STAGE_TEXT_CLASS[look])}>
-              {step.label}
-            </span>
-            {step.note === undefined ? null : (
-              <span className="max-w-full px-0.5 text-muted-foreground leading-tight tabular-nums">
-                {step.note}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/**
- * The same pipeline on one line of a list row, spans since a row is a button: the step the delivery
+ * A delivery's pipeline on one line of a list row, spans since a row is a button: the step the delivery
  * is at says its name, or `word` where its state says more, and its time. The other steps are named
  * too where the column has room; hovering lists every step with its time.
  */

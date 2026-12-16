@@ -583,7 +583,7 @@ describe("running delivery's stages", () => {
   const stages = () =>
     root().findAll((node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages");
 
-  it("lists its stages under the button row, marking the current one, with its start after the badge", async () => {
+  it("lists its stages under the card, marking the current one, with its start after the badge", async () => {
     await change(
       destination.get().deliveries,
       AsyncResult.success({
@@ -608,7 +608,14 @@ describe("running delivery's stages", () => {
     const [list] = stages();
     if (list === undefined) throw new Error("No stage list.");
     const steps = list.findAll((node) => node.type === "li");
-    expect(steps.map(textOf)).toEqual(["Author2m 0s", "Verify", "Review", "Pull request", "Merge"]);
+    expect(steps.map(textOf)).toEqual([
+      "Author2m 0s",
+      // The running stage says when it started.
+      expect.stringMatching(/^Verify.+ago$/),
+      "Review",
+      "Pull request",
+      "Merge",
+    ]);
     expect(steps.map((step) => step.props["aria-current"])).toEqual([
       undefined,
       "step",
@@ -621,7 +628,7 @@ describe("running delivery's stages", () => {
     );
   });
 
-  it("says how long it took once its pull request is open, and lists no stages once it ended", async () => {
+  it("says how long it took once its pull request is open, and lists only the stages it reached once it ended", async () => {
     const opened = {
       pullRequest: { number: 135, url: "https://example.test/pull/135" },
       stageRuns: [
@@ -655,7 +662,11 @@ describe("running delivery's stages", () => {
         deliveries: [delivery("delivery-a", { status: "done", ...opened })],
       }),
     );
-    expect(stages()).toEqual([]);
+    expect(
+      stages()[0]!
+        .findAll((node) => node.type === "li")
+        .map(textOf),
+    ).toEqual(["Author", "Verify", "Review", "Pull request#1351m 10s", "Merge"]);
     expect(status()).not.toContain("took");
   });
 });
@@ -1143,22 +1154,22 @@ describe("blocked delivery", () => {
     expect(buttons(root(), "Open verify settings")).toHaveLength(1);
   });
 
-  it("reads top-down: the stage strip, then the reason, then the buttons", async () => {
+  it("reads top-down: the reason, then the buttons, then the stages under the card", async () => {
     await mount();
     const card = root().findAll(
       (node) => node.props["aria-label"] === "What this delivery needs next",
     )[0]!;
-    const strip = card.findAll(
+    const strip = root().findAll(
       (node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages",
     )[0]!;
     const reason = card.findAll(
       (node) => node.type === "p" && textOf(node) === "Fix the check.",
     )[0]!;
     const resume = buttons(card, "Resume")[0]!;
-    expect(card.findAll((node) => node === strip || node === reason || node === resume)).toEqual([
-      strip,
+    expect(root().findAll((node) => node === strip || node === reason || node === resume)).toEqual([
       reason,
       resume,
+      strip,
     ]);
   });
 
@@ -1396,7 +1407,7 @@ describe("reviewer notes on a card ready for review", () => {
     },
   );
 
-  it("leads a blocked card with the owner's ask above the stages, its notes folded under it", async () => {
+  it("leads a blocked card with the owner's ask, above the stages, its notes folded under it", async () => {
     await mountCard(
       [passed(1)],
       blockedBy({
@@ -1415,10 +1426,10 @@ describe("reviewer notes on a card ready for review", () => {
     const text = textOf(card);
     const ask = "Enable GitHub Actions on the repository and add the dependency secret";
     const stages = textOf(
-      card.find((node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages"),
+      root().find((node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages"),
     );
     expect(text.indexOf(ask)).toBeGreaterThanOrEqual(0);
-    expect(text.indexOf(ask)).toBeLessThan(text.indexOf(stages));
+    expect(textOf(root()).indexOf(ask)).toBeLessThan(textOf(root()).indexOf(stages));
     const notes = card.find((node) => node.props["aria-label"] === "Reviewer notes");
     const fold = notes.findAll((node) => node.props["aria-expanded"] !== undefined)[0]!;
     expect(fold.props["aria-expanded"]).toBe(false);
@@ -1558,11 +1569,9 @@ describe("a delivery's token usage", () => {
   };
   const lines = () =>
     root()
-      .find((node) => node.type === "ol" && node.props["aria-label"] === "Delivery timeline")
+      .find((node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages")
       .findAll((node) => node.type === "li")
       .map(textOf);
-  const totals = () =>
-    root().findAll((node) => node.type === "dl" && node.props["aria-label"] === "Token usage");
 
   beforeEach(() => {
     // The listing carries no usage; the delivery's own read does.
@@ -1576,16 +1585,66 @@ describe("a delivery's token usage", () => {
     };
   });
 
-  it("shows a stage's usage on its line, none on a stage without, and the total in Details", async () => {
+  it("shows a stage's usage on its line, none on a stage without, and the total under them", async () => {
     host.record = delivery("delivery-a", {
       stageRuns: [{ ...authorRun, usage }, reviewRun],
     });
     await mount();
-    const [author, review] = lines();
-    expect(author).toContain("6.0M in · 98% cached · 23k out");
-    expect(review).not.toContain(" in · ");
-    const [total] = totals();
-    if (total === undefined) throw new Error("No token usage in Details.");
-    expect(textOf(total)).toBe("Tokens used6.0M in · 98% cached · 23k outHighest context230k");
+    const [author, , review] = lines();
+    expect(author).toContain("6.0M98%23k");
+    expect(review).toBe("Review1m 0s");
+    const total = root().find((node) => node.props["data-stage-total"] !== undefined);
+    expect(textOf(total)).toContain("Total3m 0s6.0M98%23k");
+    expect(textOf(detailsFold())).toContain("Highest context230k");
+  });
+
+  it("lists each attempt under the stage it worked for, with its thread's menu", async () => {
+    const at = (minute: number) => `2026-10-21T09:${String(minute).padStart(2, "0")}:00.000Z`;
+    const ran = (
+      stage: "author" | "verify" | "repair" | "review",
+      attempt: number,
+      outcome: "passed" | "failed",
+      start: number,
+      thread?: string,
+    ) => ({
+      stage,
+      attempt,
+      outcome,
+      startedAt: at(start),
+      finishedAt: at(start + 1),
+      ...(thread === undefined ? {} : { threadId: ThreadId.make(thread) }),
+    });
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({
+        deliveries: [
+          delivery("delivery-a", {
+            stage: { name: "review", kind: "agent" },
+            stageRuns: [
+              ran("author", 1, "passed", 0, "author"),
+              ran("verify", 1, "failed", 1),
+              ran("repair", 1, "passed", 2, "author"),
+              ran("verify", 2, "passed", 3),
+              ran("review", 1, "passed", 4, "reviewer"),
+            ],
+          }),
+        ],
+      }),
+    );
+    await mount("in_progress");
+    const under = root().find(
+      (node) => node.type === "ol" && node.props["aria-label"] === "Verify",
+    );
+    expect(under.findAll((node) => node.type === "li").map(textOf)).toEqual([
+      "VerifyFailed1m 0s",
+      "RepairPassed1m 0s",
+      "VerifyAttempt 2Passed1m 0s",
+    ]);
+    // Author, its repair and the review each open their thread; a command has none.
+    expect(
+      root().findAll(
+        (node) => node.type === "button" && node.props["aria-label"] === "Open thread",
+      ),
+    ).toHaveLength(3);
   });
 });

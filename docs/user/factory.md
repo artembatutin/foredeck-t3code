@@ -192,8 +192,11 @@ Either way, approving a parent's plan and merging stay yours.
 
 ## Follow a delivery
 
-The item's Factory section shows the delivery's status, a strip of its stages with the current
-one marked, and what you can do now. Every place that names a delivery's stage uses the same
+The item's Factory section shows the delivery's status and what you can do now, then its
+**Stages** in order with the current one marked. Each stage lists the attempts made for it, with
+their outcome, time and tokens: sent, the share of those read from cache, and written. **Open
+thread** opens the thread an attempt ran on, and its **⋯** menu copies its link or unlinks it. On
+web and desktop the item's **Threads** section then lists only the threads no stage shows. Every place that names a delivery's stage uses the same
 step names: a repair counts as the Verify or Review it answers.
 
 Once the pull request is open, the section links it with a one-line summary of the change,
@@ -203,10 +206,8 @@ verify and review. An open pull request is not done: only a merge finishes it.
 only ever decided in its thread. If the provider's host refuses the delivery's mode, it runs
 nothing and says so; see [permission modes](./permission-modes.md#when-a-hosts-policy-refuses-a-mode).
 
-**Details** holds the delivery's record: the repair rounds it used and has left, a timeline of
-each step with its outcome, time, verify receipt or review findings and the tokens it used, and
-what model and options each role asked for and what the provider reported. **Open thread** opens
-the thread a step ran on. Older messages in a thread stay as written; the section says what is
+**Details** holds the delivery's record: the repair rounds it used and has left, the
+largest context a run reached, and what model and options each role asked for and what the provider reported. Older messages in a thread stay as written; the section says what is
 true now.
 
 The delivery's status and the item's Work status are separate, and Factory never rewrites the

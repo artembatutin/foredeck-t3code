@@ -15,6 +15,12 @@ vi.mock("gt-react", async (importOriginal) => {
   const passthrough = ({ children }: { children?: unknown }) => children ?? null;
   return { ...gt, useGT: () => sourceGT, T: passthrough, Var: passthrough };
 });
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
+  TooltipPopup: () => null,
+}));
 vi.mock("../../components/ui/button", () => ({
   Button: ({ render: _render, ...props }: { render?: unknown }) => <button {...props} />,
 }));
@@ -103,7 +109,10 @@ const fullyLogged = {
 const textOf = (node: ReactTestInstance): string =>
   node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
 const button = (name: string) =>
-  view.root.find((node) => node.type === "button" && textOf(node) === name);
+  view.root.find(
+    (node) =>
+      node.type === "button" && (textOf(node) === name || node.props["aria-label"] === name),
+  );
 const input = (label: string) =>
   view.root.find((node) => node.type === "input" && node.props["aria-label"] === label);
 const type = (label: string, value: string) =>
@@ -148,7 +157,7 @@ it("turns the bar to the warning colour once logged time passes the estimate", a
 
 it("keeps the estimate editor's Save, Clear and Cancel together on one row", async () => {
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   let row = button("Cancel").parent!;
   while (row.type !== "div") row = row.parent!;
   expect(row.findAll((node) => node.type === "button").map(textOf)).toEqual([
@@ -162,14 +171,14 @@ it("keeps the estimate editor's Save, Clear and Cancel together on one row", asy
 
 it("fills the editor with the original and remaining estimates", async () => {
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   expect(input("Original estimate").props.value).toBe("1d");
   expect(input("Remaining estimate").props.value).toBe("4h");
 });
 
 it("raises a toast on a saved estimate whose Undo sends the earlier estimate and remaining", async () => {
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   await type("Original estimate", "2d");
   await act(async () => button("Save").props.onClick());
   expect(mocks.setEstimate).toHaveBeenCalledWith({
@@ -190,7 +199,7 @@ it("raises a toast on a saved estimate whose Undo sends the earlier estimate and
 
 it("raises a toast on a cleared estimate whose Undo restores it", async () => {
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   await act(async () => button("Clear").props.onClick());
   expect(mocks.setEstimate).toHaveBeenCalledWith({
     environmentId,
@@ -209,7 +218,7 @@ it("raises a toast on a cleared estimate whose Undo restores it", async () => {
 
 it("sends a changed remaining estimate with the original", async () => {
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   await type("Remaining estimate", " 2h ");
   await act(async () => button("Save").props.onClick());
   expect(mocks.setEstimate).toHaveBeenCalledWith({
@@ -220,7 +229,7 @@ it("sends a changed remaining estimate with the original", async () => {
 
 it("refuses a remaining estimate not in Jira's form without writing", async () => {
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   await type("Remaining estimate", "2 hours");
   await act(async () => button("Save").props.onClick());
   expect(mocks.setEstimate).not.toHaveBeenCalled();
@@ -232,7 +241,7 @@ it("refuses a remaining estimate not in Jira's form without writing", async () =
 
 it("re-plans a fully logged item and undoes back to no time remaining", async () => {
   await render(fullyLogged);
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   expect(input("Remaining estimate").props.value).toBe("0m");
   await type("Original estimate", "2d");
   await type("Remaining estimate", "1d");
@@ -252,7 +261,7 @@ it("re-plans a fully logged item and undoes back to no time remaining", async ()
 
 it("sets the remaining estimate to zero", async () => {
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   await type("Remaining estimate", "0m");
   await act(async () => button("Save").props.onClick());
   expect(mocks.setEstimate).toHaveBeenCalledWith({
@@ -268,7 +277,7 @@ it("raises no toast when the write fails", async () => {
     cause: Cause.fail({ _tag: "WorkUnavailable", detail: "Jira is down." }),
   });
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   await act(async () => button("Save").props.onClick());
   expect(mocks.setEstimate).toHaveBeenCalled();
   expect(mocks.toast).not.toHaveBeenCalled();
@@ -314,7 +323,7 @@ it("says Saving… on the estimate's Save until the write returns, then closes t
   const write = held();
   mocks.setEstimate.mockReturnValue(write.promise);
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   await type("Original estimate", "2d");
   await act(async () => {
     void button("Save").props.onClick();
@@ -334,7 +343,7 @@ it("puts Save back on the estimate when the write fails", async () => {
   const write = held();
   mocks.setEstimate.mockReturnValue(write.promise);
   await render();
-  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Change estimate").props.onClick());
   await act(async () => {
     void button("Save").props.onClick();
   });
@@ -406,7 +415,10 @@ it("says a work log delete is running and lets neither button be pressed until i
   );
   const dialog = () => view.root.find((node) => node.props.role === "alertdialog");
   const named = (name: string) =>
-    dialog().find((node) => node.type === "button" && textOf(node) === name);
+    dialog().find(
+      (node) =>
+        node.type === "button" && (textOf(node) === name || node.props["aria-label"] === name),
+    );
   expect(named("Cancel").props.disabled).toBe(false);
   await act(async () => named("Delete work log").props.onClick());
   expect(named("Deleting…").props.disabled).toBe(true);
@@ -515,9 +527,9 @@ describe("Escape in the time section's edit boxes", () => {
     expect(noteBox()[0]!.props.value).toBe("Paired on it");
   });
 
-  it("closes the estimate editor without writing, focusing Change", async () => {
+  it("closes the estimate editor without writing, focusing Change estimate", async () => {
     await renderWithFocus();
-    await act(async () => button("Change").props.onClick());
+    await act(async () => button("Change estimate").props.onClick());
     await type("Remaining estimate", "2h");
     const event = escapeKey();
     await act(async () => pressIn(input("Remaining estimate"), event));
@@ -528,6 +540,13 @@ describe("Escape in the time section's edit boxes", () => {
       ),
     ).toHaveLength(0);
     expect(mocks.setEstimate).not.toHaveBeenCalled();
-    expect(focused).toEqual([button("Change").props]);
+    expect(focused).toEqual([button("Change estimate").props]);
   });
+});
+
+it("leaves out what is left when nothing is, and says it when something is", async () => {
+  await render({ ...time, remaining: "0m", remainingSeconds: 0 });
+  expect(textOf(view.root)).not.toContain("left");
+  await render({ ...time, remaining: "1h", remainingSeconds: 3_600 });
+  expect(textOf(view.root)).toContain("1h left");
 });

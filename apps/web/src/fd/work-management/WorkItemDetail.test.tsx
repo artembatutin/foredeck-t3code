@@ -1,4 +1,4 @@
-import { isValidElement, type ReactNode, type Ref } from "react";
+import { cloneElement, isValidElement, type ReactNode, type Ref, type ReactElement } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -38,6 +38,12 @@ vi.mock("gt-react", async (importOriginal) => {
     Var: passthrough,
   };
 });
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
+  TooltipPopup: () => null,
+}));
 vi.mock("../../components/ui/button", () => ({
   Button: ({ render: _render, ...props }: { render?: unknown }) => <button {...props} />,
 }));
@@ -1413,7 +1419,6 @@ it("reads every figure in Time the same way: minutes under an hour, then hours a
   );
   const text = textOf(section(view, "Time"));
   expect(text).toContain("15m logged of 1h 30m, 45m left");
-  expect(text).toContain("Estimate: 1h 30m");
   expect(text).not.toContain("0.25h");
   expect(
     view.root.findAll(
@@ -1457,7 +1462,7 @@ it("undoes a log on an item with no estimate leaving it none, and says no time i
   });
   expect(textOf(time())).toContain("0m logged");
   expect(textOf(time())).not.toContain("left");
-  expect(textOf(time())).toContain("No estimate");
+  expect(textOf(time())).toContain("Add estimate");
   await act(async () => view.unmount());
 });
 
