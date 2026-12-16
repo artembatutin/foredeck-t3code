@@ -1327,8 +1327,50 @@ describe("factoryWorkRowLine", () => {
   ]);
   const presentation = row!.presentation;
 
-  it("says Factory stopped, with the first line of why, for a block that names no ask", () => {
-    expect(factoryWorkRowLine(row!)).toBe("Factory stopped: Verify failed: 2 tests");
+  it("leads with the action, then says Factory stopped with the first line of why", () => {
+    expect(factoryWorkRowLine(row!)).toBe(
+      "Fix what it names, then Resume or cancel it\nFactory stopped: Verify failed: 2 tests",
+    );
+  });
+
+  // As the server words a push refused for a token scope, and the command it carries beside it.
+  const command = "gh auth refresh -h github.com -s workflow";
+  const [scoped] = factoryFleet([
+    env(envA, [
+      delivery("scoped", "2026-10-26T09:00:00.000Z", {
+        status: "blocked",
+        blockReason: "credential_scope",
+        blockCommand: command,
+        needsYou:
+          "Factory could not open the pull request: github.com refused the push because the credential lacks the `workflow` scope, which .github/workflows/ci.yml needs. Run `gh auth refresh -h github.com -s workflow` on the machine that runs this project, then Resume.",
+      }),
+    ]),
+  ]);
+
+  it("leads a token-scope block with the whole command on both rows", () => {
+    const action = `Run \`${command}\`, then Resume`;
+    expect(scoped!.blockedLine?.command).toBe(command);
+    const workLines = factoryWorkRowLine(scoped!)?.split("\n");
+    expect(workLines?.[0]).toBe(action);
+    expect(workLines?.[1]).toMatch(/^Factory stopped: Factory could not open the pull request/);
+    const fleetLines = factoryFleetRowLine(scoped!)?.split("\n");
+    expect(fleetLines?.[0]).toBe(action);
+    expect(fleetLines?.[1]).toMatch(/^Factory could not open the pull request/);
+  });
+
+  it("leads each kind of block's Factory row with its action, its reason on one line after", () => {
+    const [failed] = factoryFleet([
+      env(envA, [
+        delivery("failed", "2026-10-26T09:00:00.000Z", {
+          status: "blocked",
+          blockReason: "merge_conflict",
+          needsYou: "The branch conflicts with its base.\nin a.ts",
+        }),
+      ]),
+    ]);
+    expect(factoryFleetRowLine(failed!)).toBe(
+      "Resolve the conflicts or Resume to let the author try\nThe branch conflicts with its base. in a.ts",
+    );
   });
 
   it("leads with the owner's question for a block on their decision", () => {
@@ -1343,6 +1385,11 @@ describe("factoryWorkRowLine", () => {
       ]),
     ]);
     expect(factoryWorkRowLine(asking!)).toBe(
+      "Enable GitHub Actions on the repository and add the dependency secret",
+    );
+    // Its Factory row says what was asked, with no action line before it.
+    expect(factoryFleetRowLine(asking!, mFallback)).toMatch(/^The reviewer needs your decision/);
+    expect(factoryFleetRowLine(asking!, mFallback)).toContain(
       "Enable GitHub Actions on the repository and add the dependency secret",
     );
   });

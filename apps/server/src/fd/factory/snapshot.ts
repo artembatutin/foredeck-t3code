@@ -474,6 +474,11 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(state.status === "blocked" && state.block?.reason === "owner_decision"
       ? { askingThreadId: state.block.threadId }
       : {}),
+    ...(code === "credential_scope" &&
+    state.block?.reason === "effect_failed" &&
+    state.block.credentialScope !== undefined
+      ? { blockCommand: state.block.credentialScope.command }
+      : {}),
     ...(awaitsCapacity(state) ? { capacityWait: true } : {}),
     // Only until its pull request opens: then the push it warns of has passed.
     ...(state.note === undefined || isTerminal(state) || state.pullRequest !== null

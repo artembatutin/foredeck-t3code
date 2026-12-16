@@ -19,6 +19,7 @@ import {
   factoryItemFacts,
   factoryNeedsYou,
   factoryBlockedByReview,
+  factoryBlockedAction,
   factoryBlockedLine,
   factoryBlockedNextStep,
   factoryBlockedOnVerifyText,
@@ -232,7 +233,7 @@ describe("factoryBlockedLine", () => {
     ).toBe(false);
   });
 
-  it("says Factory stopped, not that the owner is needed, when it names no ask", () => {
+  it("leads with the action, then says Factory stopped, when it names no ask", () => {
     expect(
       factoryBlockedLine({
         status: "blocked",
@@ -242,16 +243,85 @@ describe("factoryBlockedLine", () => {
       }),
     ).toEqual({
       ask: false,
-      text: "Factory stopped: The review blocked on the same findings after a repair, so Factory stopped repairing.",
+      text: "Resume to start again from verify",
+      reason:
+        "Factory stopped: The review blocked on the same findings after a repair, so Factory stopped repairing.",
     });
     // A question-shaped line from another block is not an ask.
     expect(
       factoryBlockedLine({ status: "blocked", blockReason: "effect_failed", needsYou: "- x" }),
-    ).toEqual({ ask: false, text: "Factory stopped: - x" });
+    ).toEqual({ ask: false, text: "Resume to try again", reason: "Factory stopped: - x" });
     expect(factoryBlockedLine({ status: "blocked" })).toEqual({
       ask: false,
-      text: "Factory stopped.",
+      text: "Fix what it names, then Resume or cancel it",
+      reason: "Factory stopped.",
     });
+  });
+
+  it("leads a token-scope block with the whole command to run, then why", () => {
+    const command = "gh auth refresh -h github.com -s workflow";
+    const line = factoryBlockedLine({
+      status: "blocked",
+      blockReason: "credential_scope",
+      blockCommand: command,
+      needsYou:
+        "Factory could not open the pull request: github.com refused the push because the credential lacks the `workflow` scope, which .github/workflows/ci.yml needs. Run `gh auth refresh -h github.com -s workflow` on the machine that runs this project, then Resume.",
+    });
+    expect(line).toEqual({
+      ask: false,
+      text: `Run \`${command}\`, then Resume`,
+      reason:
+        "Factory stopped: Factory could not open the pull request: github.com refused the push because the credential lacks the `workflow` scope, which .github/workflows/ci.yml needs. Run `gh auth refresh -h github.com -s workflow` on the machine that runs this project, then Resume.",
+      command,
+    });
+  });
+
+  // Every reason a client knows, and the one it reads a newer server's as.
+  const reasons = [
+    "run_ended",
+    "thread_deleted",
+    "effect_failed",
+    "unsettled",
+    "verify_failed",
+    "repeated_failure",
+    "receipt_refused",
+    "unsupported_stage",
+    "review_changes_required",
+    "code_changed",
+    "invalid_submission",
+    "plan_empty",
+    "watch_ended",
+    "follow_through_exhausted",
+    "allowance_exhausted",
+    "reviewed_refused",
+    "record_mismatch",
+    "merge_conflict",
+    "done_refused",
+    "credential_scope",
+    "owner_decision",
+    "unknown",
+  ] as const satisfies ReadonlyArray<NonNullable<FactoryDelivery["blockReason"]>>;
+
+  it.each(reasons)("leads a %s block with one short action, before its reason", (blockReason) => {
+    const reason = "Something failed at the step. More words follow on why it failed.";
+    const line = factoryBlockedLine({ status: "blocked", blockReason, needsYou: reason });
+    expect(line?.ask).toBe(false);
+    expect(line?.text).toBe(factoryBlockedAction(blockReason, undefined));
+    expect(line?.text).not.toContain(reason);
+    expect(line?.text.length).toBeLessThanOrEqual(60);
+    expect(line?.text).not.toContain("\n");
+    expect(line?.reason).toBe(`Factory stopped: ${reason}`);
+  });
+
+  it("says the action the item names for each kind of block", () => {
+    expect(factoryBlockedAction("owner_decision", undefined)).toBe("Reply to answer");
+    expect(factoryBlockedAction("merge_conflict", undefined)).toBe(
+      "Resolve the conflicts or Resume to let the author try",
+    );
+    expect(factoryBlockedAction("effect_failed", undefined)).toBe("Resume to try again");
+    expect(factoryBlockedAction("credential_scope", undefined)).toBe(
+      "Run the command it names, then Resume",
+    );
   });
 
   it("is undefined for a delivery that is not blocked", () => {

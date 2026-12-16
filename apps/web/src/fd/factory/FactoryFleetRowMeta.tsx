@@ -77,8 +77,9 @@ export function FactoryFleetRowLine({
 }
 
 /**
- * Why a fleet row's delivery waits, as one quiet line, whole on hover, and under it, for a row
- * whose move is Answer, that a reply in its thread answers it; nothing when it does not wait.
+ * Why a fleet row's delivery waits, as quiet lines (a block's action, then its reason), whole on
+ * hover, and under it, for a row whose move is Answer, that a reply in its thread answers it;
+ * nothing when it does not wait.
  */
 export function FactoryFleetRowReason({ parts }: { parts: ReadonlyArray<FactoryFleetMetaPart> }) {
   const reason = parts.find((part) => part.kind === "reason");
@@ -98,9 +99,14 @@ export function FactoryFleetRowReason({ parts }: { parts: ReadonlyArray<FactoryF
       {reason === undefined ? null : (
         <Tooltip>
           <TooltipTrigger
-            render={<span data-fd-row-reason="" className="min-w-0 truncate opacity-80" />}
+            render={<span data-fd-row-reason="" className="flex min-w-0 flex-col opacity-80" />}
           >
-            {reason.text}
+            {/* A blocked delivery's action, then why it stopped, each on a line of its own. */}
+            {reason.text.split("\n", 2).map((text) => (
+              <span key={text} className="truncate">
+                {text}
+              </span>
+            ))}
           </TooltipTrigger>
           <TooltipPopup>
             <span className="whitespace-pre-line">{reason.text}</span>

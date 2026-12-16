@@ -802,7 +802,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
     (params, started) =>
       Effect.gen(function* () {
         const { item, next, label, sourceId, projectId } = params;
-        if (!actorFromCaller(yield* loadCaller()).grants.includes(AuthOrchestrationOperateScope)) {
+        const caller = yield* loadCaller();
+        if (!actorFromCaller(caller).grants.includes(AuthOrchestrationOperateScope)) {
           return yield* new FactoryMcpFailure({
             code: "forbidden",
             message:
@@ -816,7 +817,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
         const service = yield* FactoryService.FactoryService;
         if (next === true) {
           if (item !== undefined) return yield* invalidRequest(exactlyOne);
-          if (projectId === undefined) {
+          const nextProjectId = projectId ?? caller.caller?.projectId;
+          if (nextProjectId === undefined) {
             return yield* invalidRequest("next needs projectId, the project to deliver from.");
           }
           if (sourceId !== undefined) {
@@ -826,7 +828,7 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
           }
           const result = yield* service
             .startNext({
-              projectId,
+              projectId: nextProjectId,
               ...(label === undefined ? {} : { label }),
               runtimeModeCeiling: started.runtimeMode,
             })
