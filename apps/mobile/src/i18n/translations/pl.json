@@ -5882,6 +5882,11 @@
   "acaf3d2a854437ca": "Nie udało się potwierdzić, czy to zapisano. Poproś asystenta o sprawdzenie.",
   "1445fc2b094a68da": "Albo przekaż to do Factory",
   "5e801e280704d1fa": "Factory samodzielnie pisze, weryfikuje i recenzuje zmianę na własnej gałęzi, a potem otwiera pull request.",
+  "3e4b023b08098717": "The reviewer needs your decision.",
+  "12d4b698ddaf9bfc": "The author needs your decision.",
+  "dff6014c7d243556": ["The reviewer asks: ", ["question"]],
+  "59c4cc6296a8d42f": ["The author asks: ", ["question"]],
+  "7a15222a3244efc8": "A reply in its thread answers it.",
   "8920a746c59b322a": "Needs you",
   "3b7ba027c166ba54": [["running"], " w toku"],
   "83395089806753db": [

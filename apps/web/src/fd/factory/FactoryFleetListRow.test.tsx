@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import { factoryFleet, type FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { AtomRegistry } from "effect/reactivity";
@@ -116,6 +116,20 @@ const blocked = fleetRow("aaaaaa", {
   ],
   updatedAt: "2026-12-11T06:00:00.000Z",
 });
+const question = "Which crash reporter should the app use: Sentry or Bugsnag?";
+const asksOwner = fleetRow("eeeeee", {
+  status: "blocked",
+  stage: { name: "author", kind: "agent" },
+  blockReason: "owner_decision",
+  askingThreadId: ThreadId.make("thread-author"),
+  needsYou: [
+    "The author needs your decision to go on:",
+    `- ${question}`,
+    "- Should the privacy declarations name it?",
+    "Reply in the author's thread to answer, or comment on the item and Resume.",
+  ].join("\n"),
+  updatedAt: "2026-12-11T06:00:00.000Z",
+});
 const readyToMerge = {
   ...fleetRow("bbbbbb", { stage: { name: "pr", kind: "pr" } }),
   action: "merge",
@@ -177,6 +191,18 @@ const asideOf = (row: ReactTestInstance) =>
   row.find((node) => node.type === "div" && node.props["data-fd-row-aside"] === "");
 const part = (aside: ReactTestInstance, name: string) =>
   aside.find((node) => node.props["data-fd-row-aside-part"] === name);
+
+describe("a fleet row blocked on its owner's decision", () => {
+  it("says who asks and what, then that a reply answers it, each on a line, beside Answer", async () => {
+    const root = await mountSections([asksOwner]);
+    const [row] = rows(root);
+    const lineOf = (attribute: string) =>
+      textOf(row!.find((node) => node.type === "span" && node.props[attribute] === ""));
+    expect(lineOf("data-fd-row-reason")).toBe(`The author asks: ${question}`);
+    expect(lineOf("data-fd-row-reply")).toBe("A reply in its thread answers it.");
+    expect(textOf(part(asideOf(row!), "move"))).toBe("Answer");
+  });
+});
 
 describe("a fleet row under Needs you", () => {
   it("shows no Blocked badge and says blocked once, in its meta", async () => {
