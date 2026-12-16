@@ -6,6 +6,7 @@ import {
   missingPullRequestCriteria,
   renderPullRequestBody,
   renderPullRequestTitle,
+  withLinkedPullRequests,
 } from "./prBody.ts";
 
 const commits = (...subjects: ReadonlyArray<string>) => subjects.map((subject) => ({ subject }));
@@ -261,5 +262,26 @@ describe("renderPullRequestBody", () => {
     // A body that lost the line, as one cut to the host's limit would, is caught.
     const cut = written.slice(0, written.indexOf("   - Checked in this pull request:"));
     expect(missingPullRequestCriteria(cut, [task])).toEqual([3]);
+  });
+});
+
+describe("withLinkedPullRequests", () => {
+  const web = { name: "web", url: "https://github.com/acme/web/pull/21" };
+  const docs = { name: "docs", url: "https://github.com/acme/docs/pull/4" };
+
+  it("adds the list after the body, and a repeat replaces only the list", () => {
+    const body = "Work item fd-1: Add subtract\n\nAccepted tasks:";
+    const linked = withLinkedPullRequests(body, [web]);
+    expect(linked.startsWith(`${body}\n\n<!-- factory:delivery-pull-requests -->`)).toBe(true);
+    expect(linked).toContain(`- web: ${web.url}`);
+    expect(withLinkedPullRequests(linked, [web])).toBe(linked);
+
+    // The owner's text around the list stays where it is.
+    const edited = `Owner note.\n\n${linked}\n\nMore from the owner.`;
+    const again = withLinkedPullRequests(edited, [web, docs]);
+    expect(again.startsWith(`Owner note.\n\n${body}\n\n`)).toBe(true);
+    expect(again.endsWith("\n\nMore from the owner.")).toBe(true);
+    expect(again).toContain(`- docs: ${docs.url}`);
+    expect(again.match(/factory:delivery-pull-requests/g)).toHaveLength(2);
   });
 });

@@ -11,6 +11,9 @@ import {
   type OrchestrationV2ThreadShell,
   ProjectId,
   type PullRequestDetail,
+  type PullRequestRef,
+  type PullRequestUpdateInput,
+  type TaskFolder,
   PullRequestOperationError,
   PullRequestUnavailableError,
   RunId,
@@ -18,7 +21,11 @@ import {
   SourceControlProviderKind,
   ThreadId,
 } from "@t3tools/contracts";
-import { FactoryDeliveryId, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import {
+  FactoryDeliveryId,
+  FactoryProjectSettings,
+  FactoryTaskId,
+} from "@t3tools/contracts/fd/factory";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
 import {
@@ -52,6 +59,7 @@ import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityRes
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { type WorkDomainError, WorkService, workBranchName } from "../work-management/index.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
@@ -70,6 +78,10 @@ import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import { type FactoryDeliveryState, queuedDeliveryState } from "./pipeline/state.ts";
 import { holdFirst, spawningThrough } from "./testkit/gitProcesses.ts";
+import { makeFakeHost } from "./testkit/fakeHost.ts";
+import { readDeliveryWorkspace } from "./git/deliveryWorkspace.ts";
+import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
+import { toFactoryDelivery } from "./snapshot.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
 import { requireRoleModel } from "./testkit/roleModel.ts";
@@ -140,6 +152,15 @@ interface World {
   ) => Effect.Effect<GitRunStackedActionResult, GitManagerServiceError>;
   /** What the host holds, given what the last `create_pr` sent; by default exactly that. */
   saved: (sent: Saved) => Effect.Effect<Saved, PullRequestService.PullRequestError>;
+  /** The task folder core finds for a workspace of several repositories; none by default. */
+  taskFolder: TaskFolder | null;
+  /** A host holding each repository's pull requests by `owner/name`, read and edited there. */
+  hosted: {
+    readonly detail: (
+      reference: PullRequestRef,
+    ) => Effect.Effect<Saved, PullRequestService.PullRequestError>;
+    readonly update: (input: PullRequestUpdateInput) => Effect.Effect<void>;
+  } | null;
   readonly calls: Array<GitRunStackedActionInput>;
   /** The remote branch each call's push was bound to, in call order. */
   readonly pushTargets: Array<GitVcsDriver.GitCheckedPushTarget | undefined>;
@@ -206,6 +227,7 @@ const fakes = (world: World) =>
       get: (id) =>
         Effect.succeedSome({
           projectId: id,
+          title: "Alpha",
           workspaceRoot: "/nowhere",
         } as unknown as ProjectStore.ProjectRow),
     }),
@@ -241,11 +263,23 @@ const fakes = (world: World) =>
         }),
     }),
     Layer.mock(ProjectService.ProjectService)({ getShell: () => Effect.succeedNone }),
+    // The project's own checkout is the repository; a workspace's task folder is found by path.
+    Layer.mock(TaskFolders.TaskFolders)({
+      plan: () => Effect.succeed({ projectIsRepository: true } as TaskFolders.TaskFolderPlan),
+      find: () => Effect.sync(() => world.taskFolder),
+    }),
     Layer.mock(PullRequestService.PullRequestService)({
       invalidate: () => Effect.sync(() => world.savedReads.push("invalidated")).pipe(Effect.asVoid),
-      detail: () =>
+      update: (input) => world.hosted?.update(input) ?? Effect.die("No host edits a body here."),
+      detail: (reference) =>
         Effect.suspend(() => {
           world.savedReads.push("read");
+          if (world.hosted !== null) {
+            return world.hosted.detail(reference) as Effect.Effect<
+              PullRequestDetail,
+              PullRequestService.PullRequestError
+            >;
+          }
           const sent = world.calls.findLast(({ action }) => action === "create_pr");
           return world.saved({
             title: sent?.prTitle ?? "",
@@ -307,6 +341,8 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     pushesThroughDriver: false,
     respond: () => Effect.succeed(created),
     saved: Effect.succeed,
+    taskFolder: null,
+    hosted: null,
     calls: [],
     pushTargets: [],
     savedReads: [],
@@ -3488,6 +3524,495 @@ describe("the PR stage", () => {
         // Swept again, a blocked delivery is left as it is.
         const again = yield* worker.failInterruptedEffect(deliveryId);
         assert.deepStrictEqual(again, swept);
+      }),
+    ),
+  );
+});
+
+describe("the PR stage of a workspace of several repositories", () => {
+  type Host = Effect.Success<ReturnType<typeof makeFakeHost>>;
+  interface Repository {
+    readonly name: string;
+    readonly cwd: string;
+    readonly baseline: string;
+    readonly head: string;
+    readonly host: Host;
+  }
+  const names = ["api", "web"] as const;
+  const recordEffect = 5;
+
+  /**
+   * `api` and `web` in a task folder, each with its own `origin` and fake host; `changed` ones hold
+   * a commit, and `web` merges into `develop`. The delivery waits at record with a passing receipt
+   * and review. `failCreate` fails `create_pr` once in each repository it names.
+   */
+  const workspaceRecorded = (
+    world: World,
+    options: {
+      readonly changed: ReadonlyArray<(typeof names)[number]>;
+      readonly failCreate?: Set<string>;
+    },
+  ) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const workspace = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-pr-ws-" });
+      const bodyFiles = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "fd-factory-pr-body-",
+      });
+      const repositories: Array<Repository> = [];
+      for (const name of names) {
+        const cwd = path.join(workspace, name);
+        yield* fileSystem.makeDirectory(cwd);
+        const remote = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "fd-factory-pr-origin-",
+        });
+        yield* git(remote, ["init", "--bare"]);
+        yield* git(cwd, ["init", "-b", "main"]);
+        yield* git(cwd, ["remote", "add", "origin", remote]);
+        yield* writeFile(cwd, "README.md", `${name}\n`);
+        yield* git(cwd, ["add", "-A"]);
+        yield* commit(cwd, ["-m", "chore: root"]);
+        if (name === "web") {
+          yield* git(cwd, ["branch", "develop"]);
+          yield* git(cwd, ["config", `branch.${branch}.t3-merge-base-ref`, "refs/heads/develop"]);
+        }
+        yield* git(cwd, ["switch", "-c", branch]);
+        const baseline = yield* git(cwd, ["rev-parse", "HEAD"]);
+        if (options.changed.includes(name)) {
+          yield* writeFile(cwd, "src/export.ts", `export const ${name} = 1;\n`);
+          yield* git(cwd, ["add", "-A"]);
+          yield* commit(cwd, ["-m", `feat: export the table from ${name}`]);
+        }
+        const host = yield* makeFakeHost([], Effect.void, {
+          repository: `acme/${name}`,
+          firstNumber: name === "api" ? 11 : 21,
+        });
+        repositories.push({
+          name,
+          cwd,
+          baseline,
+          head: yield* git(cwd, ["rev-parse", "HEAD"]),
+          host,
+        });
+      }
+      world.taskFolder = {
+        root: workspace,
+        projectId,
+        projectRoot: "/project",
+        anchor: "/project",
+        projectPath: workspace,
+        projectIsWorktree: false,
+        repositories: repositories.map(({ name, cwd }) => ({
+          repositoryPath: `/project/${name}`,
+          worktreePath: cwd,
+          name,
+        })),
+      };
+      const hostOf = (selector: string) =>
+        repositories.find(({ cwd, name }) => cwd === selector || `acme/${name}` === selector) ??
+        assert.fail(`No repository ${selector}.`);
+      const context = yield* Effect.context<
+        GitVcsDriver.GitVcsDriver | FileSystem.FileSystem | Path.Path
+      >();
+      // create_pr as core runs it on the repository's host: one already open for the branch is
+      // returned, else one is created against the branch base the checkout records.
+      world.respond = (input) =>
+        Effect.gen(function* () {
+          const { name, host } = hostOf(input.cwd);
+          if (options.failCreate?.delete(name) === true) {
+            return yield* new GitManagerError({
+              operation: "runPrStep",
+              cwd: input.cwd,
+              detail: "The host did not answer.",
+            });
+          }
+          const listed = (state: "open") =>
+            host.provider.listChangeRequests({ cwd: input.cwd, headSelector: branch, state });
+          const [existing] = yield* listed("open").pipe(Effect.orDie);
+          if (existing === undefined) {
+            const configured = yield* git(input.cwd, [
+              "config",
+              "--default",
+              "refs/heads/main",
+              `branch.${branch}.t3-merge-base-ref`,
+            ]);
+            const bodyFile = path.join(bodyFiles, `${name}.md`);
+            yield* fileSystem.writeFileString(bodyFile, input.prBody ?? "").pipe(Effect.orDie);
+            yield* host.provider
+              .createChangeRequest({
+                cwd: input.cwd,
+                baseRefName: configured.replace("refs/heads/", ""),
+                headSelector: branch,
+                title: input.prTitle ?? "",
+                bodyFile,
+              })
+              .pipe(Effect.orDie);
+          }
+          const [opened] = yield* listed("open").pipe(Effect.orDie);
+          if (opened === undefined) return assert.fail("The host opened nothing.");
+          return stackedResult({
+            status: existing === undefined ? "created" : "opened_existing",
+            url: opened.url,
+            number: opened.number,
+            baseBranch: opened.baseRefName,
+            headBranch: opened.headRefName,
+            title: opened.title,
+          });
+        }).pipe(Effect.provideContext(context), Effect.orDie);
+      world.hosted = {
+        detail: ({ repository, number }) =>
+          Effect.sync(() => {
+            const { host } = hostOf(repository);
+            const opened =
+              host.open.find((candidate) => candidate.number === number) ??
+              assert.fail(`No pull request #${number} in ${repository}.`);
+            return {
+              title: opened.title,
+              body: host.bodies.get(number) ?? "",
+              headBranch: opened.headRefName,
+            };
+          }),
+        update: ({ repository, number, body }) =>
+          Effect.sync(() => {
+            if (body !== undefined) hostOf(repository).host.bodies.set(number, body);
+          }),
+      };
+
+      // Verified and reviewed as a workspace: one identity over both, each repository's head.
+      const read = yield* readDeliveryWorkspace(
+        workspace,
+        repositories.map(({ name, cwd }) => ({ name, path: cwd })),
+      );
+      const receipt = {
+        version: 1,
+        headSha: read.headSha,
+        tree: read.tree,
+        startedAt: "2026-12-16T10:00:00.000Z",
+        finishedAt: "2026-12-16T10:00:10.000Z",
+        code: 0,
+        timedOut: false,
+        durationMs: 10_000,
+        command: { executable: process.execPath, args: ["-e", verifyScript] },
+        settingsHash: "settings-1",
+        platform: "darwin-arm64",
+        logPath: "/nowhere/verify-1.log",
+        outputHash: "output-1",
+        repositories: repositories.map(({ name, head }) => ({ path: name, headSha: head })),
+      } as const;
+      const deliveryId = FactoryDeliveryId.make("delivery-workspace");
+      const queued = queuedDeliveryState({
+        branch,
+        baseRef: "main",
+        worktreePath: workspace,
+        repositories: names.map((name) => ({ path: `/project/${name}`, baseRef: "main" })),
+      });
+      const recording: FactoryDeliveryState = {
+        ...queued,
+        repositories: repositories.map(({ name, baseline }) => ({
+          path: `/project/${name}`,
+          baseRef: "main",
+          baseline,
+        })),
+        status: "running",
+        stage: "record",
+        threads: { author, reviewer },
+        effectsIssued: recordEffect,
+        awaiting: { type: "effect", effect: { id: recordEffect, type: "record_approval" } },
+        reviewRound: 1,
+        receipts: [receipt],
+        reviews: [
+          {
+            round: 1,
+            source: "mcp",
+            evidencePath: "/nowhere/review-1.json",
+            summary: {
+              headSha: read.headSha,
+              verdict: "pass",
+              blocking: false,
+              findings: { high: 0, medium: 0, low: 0 },
+              reviewedAt: "2026-12-16T10:01:00.000Z",
+            },
+          },
+        ],
+      };
+      const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+      yield* deliveries.insert({ deliveryId, projectId, itemRef, state: recording });
+      const taskStore = yield* FactoryTaskStore.FactoryTaskStore;
+      const task = FactoryTaskId.make("item");
+      yield* taskStore.insert({ deliveryId, taskId: task });
+      yield* taskStore.setLastReviewedSha({ deliveryId, taskId: task, sha: read.headSha });
+      const [api, web] = repositories;
+      if (api === undefined || web === undefined) return assert.fail("Two repositories.");
+      return { deliveryId, api, web };
+    });
+
+  /** Record approves the workspace, which issues the PR stage; it runs to its end. */
+  const approve = (deliveryId: FactoryDeliveryId) =>
+    Effect.flatMap(FactoryWorker.FactoryWorker, (worker) =>
+      worker.step(deliveryId, {
+        type: "approval.recorded",
+        effectId: recordEffect,
+        outcome: { type: "approved", evidencePath: "/nowhere/approval.json" },
+      }),
+    ).pipe(Effect.andThen(drain));
+
+  const linkedRepositories = (world: World) =>
+    world.dispatched.flatMap((command) =>
+      command.type === "thread.pull-request.link"
+        ? [{ threadId: command.threadId, repository: command.repository, number: command.number }]
+        : [],
+    );
+
+  const snapshotOf = (deliveryId: FactoryDeliveryId) =>
+    Effect.flatMap(FactoryService.FactoryService, (service) => service.get(deliveryId)).pipe(
+      Effect.map((found) => toFactoryDelivery(Option.getOrThrow(found))),
+    );
+
+  it.effect("opens one pull request in each changed repository, each listing the other", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const { deliveryId, api, web } = yield* workspaceRecorded(world, {
+          changed: ["api", "web"],
+        });
+        yield* approve(deliveryId);
+
+        // One create_pr in each repository's worktree, each pushing its own head.
+        assert.deepStrictEqual(
+          world.calls.map(({ cwd, action, expectedHeadSha }) => ({ cwd, action, expectedHeadSha })),
+          [
+            { cwd: api.cwd, action: "create_pr", expectedHeadSha: api.head },
+            { cwd: web.cwd, action: "create_pr", expectedHeadSha: web.head },
+          ],
+        );
+        assert.strictEqual(
+          yield* git(api.cwd, ["ls-remote", "origin", `refs/heads/${branch}`]).pipe(
+            Effect.map((line) => line.split("\t")[0]),
+          ),
+          api.head,
+        );
+        assert.strictEqual(
+          yield* git(web.cwd, ["ls-remote", "origin", `refs/heads/${branch}`]).pipe(
+            Effect.map((line) => line.split("\t")[0]),
+          ),
+          web.head,
+        );
+        // Each against its own base.
+        assert.deepStrictEqual(
+          [...api.host.created, ...web.host.created].map(({ baseRefName }) => baseRefName),
+          ["main", "develop"],
+        );
+
+        // Each body keeps what was sent and lists the other, once.
+        const apiUrl = "https://github.com/acme/api/pull/11";
+        const webUrl = "https://github.com/acme/web/pull/21";
+        const apiBody = api.host.bodies.get(11) ?? "";
+        const webBody = web.host.bodies.get(21) ?? "";
+        assert.isTrue(apiBody.startsWith(api.host.created[0]?.body ?? "-"));
+        assert.isTrue(apiBody.startsWith("Work item fd-aaaaaa: Add the export button"));
+        assert.include(apiBody, `- web: ${webUrl}`);
+        assert.notInclude(apiBody, apiUrl);
+        assert.include(webBody, `- api: ${apiUrl}`);
+        assert.notInclude(webBody, webUrl);
+
+        // Recorded, each under its repository, and linked on the author's thread under it.
+        const state = yield* stateOf(deliveryId);
+        assert.strictEqual(state.status, "pr_open");
+        assert.deepStrictEqual(state.pullRequest, { number: 11, url: apiUrl, headBranch: branch });
+        assert.deepStrictEqual(
+          state.repositories?.map(({ name, pullRequest }) => ({ name, pullRequest })),
+          [
+            { name: "api", pullRequest: { number: 11, url: apiUrl, headBranch: branch } },
+            { name: "web", pullRequest: { number: 21, url: webUrl, headBranch: branch } },
+          ],
+        );
+        assert.deepStrictEqual(linkedRepositories(world), [
+          { threadId: author, repository: "acme/api", number: 11 },
+          { threadId: author, repository: "acme/web", number: 21 },
+        ]);
+
+        // The wire carries both.
+        const snapshot = yield* snapshotOf(deliveryId);
+        assert.deepStrictEqual(snapshot.pullRequest, { number: 11, url: apiUrl, threadId: author });
+        assert.deepStrictEqual(snapshot.repositories, [
+          {
+            path: "api",
+            name: "api",
+            submodule: false,
+            baseBranch: "main",
+            changed: true,
+            headSha: api.head,
+            pullRequest: { number: 11, url: apiUrl, threadId: author },
+          },
+          {
+            path: "web",
+            name: "web",
+            submodule: false,
+            baseBranch: "main",
+            changed: true,
+            headSha: web.head,
+            pullRequest: { number: 21, url: webUrl, threadId: author },
+          },
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("opens one pull request when only one repository changed", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const { deliveryId, api, web } = yield* workspaceRecorded(world, { changed: ["web"] });
+        yield* approve(deliveryId);
+
+        assert.deepStrictEqual(
+          world.calls.map(({ cwd }) => cwd),
+          [web.cwd],
+        );
+        assert.deepStrictEqual(api.host.created, []);
+        assert.strictEqual(yield* git(api.cwd, ["ls-remote", "origin"]), "");
+        // Nothing else of the delivery to list.
+        assert.strictEqual(web.host.bodies.get(21), web.host.created[0]?.body);
+        assert.notInclude(web.host.bodies.get(21) ?? "", "factory:delivery-pull-requests");
+
+        const state = yield* stateOf(deliveryId);
+        assert.strictEqual(state.status, "pr_open");
+        assert.deepStrictEqual(
+          state.repositories?.map(({ name, pullRequest }) => ({
+            name,
+            number: pullRequest?.number,
+          })),
+          [
+            { name: "api", number: undefined },
+            { name: "web", number: 21 },
+          ],
+        );
+        const snapshot = yield* snapshotOf(deliveryId);
+        assert.deepStrictEqual(
+          snapshot.repositories?.map(({ path, changed, pullRequest }) => ({
+            path,
+            changed,
+            number: pullRequest?.number,
+          })),
+          [
+            { path: "api", changed: false, number: undefined },
+            { path: "web", changed: true, number: 21 },
+          ],
+        );
+      }),
+    ),
+  );
+
+  it.effect(
+    "records the first when the second fails to open, and a resume opens only the second",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const { deliveryId, api, web } = yield* workspaceRecorded(world, {
+            changed: ["api", "web"],
+            failCreate: new Set(["web"]),
+          });
+          yield* approve(deliveryId);
+
+          const blocked = yield* stateOf(deliveryId);
+          assert.strictEqual(blocked.status, "blocked");
+          assert.strictEqual(blocked.block?.reason, "effect_failed");
+          assert.isNull(blocked.pullRequest);
+          assert.deepStrictEqual(
+            blocked.repositories?.map(({ name, pullRequest }) => ({
+              name,
+              number: pullRequest?.number,
+            })),
+            [
+              { name: "api", number: 11 },
+              { name: "web", number: undefined },
+            ],
+          );
+          // The wire shows the one open.
+          assert.strictEqual((yield* snapshotOf(deliveryId)).pullRequest?.number, 11);
+
+          const service = yield* FactoryService.FactoryService;
+          world.calls.length = 0;
+          yield* service.resume(deliveryId);
+          yield* drain;
+
+          // Only the second is asked for; neither host holds a second pull request.
+          assert.deepStrictEqual(
+            world.calls.map(({ cwd }) => cwd),
+            [web.cwd],
+          );
+          assert.strictEqual(api.host.created.length, 1);
+          assert.strictEqual(web.host.created.length, 1);
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.status, "pr_open");
+          assert.deepStrictEqual(
+            state.repositories?.map(({ pullRequest }) => pullRequest?.number),
+            [11, 21],
+          );
+          assert.include(
+            api.host.bodies.get(11) ?? "",
+            "- web: https://github.com/acme/web/pull/21",
+          );
+          assert.include(
+            web.host.bodies.get(21) ?? "",
+            "- api: https://github.com/acme/api/pull/11",
+          );
+        }),
+      ),
+  );
+
+  it.effect(
+    "publishes nothing when the second repository's worktree is not its approved commit",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const { deliveryId, api, web } = yield* workspaceRecorded(world, {
+            changed: ["api", "web"],
+          });
+          yield* writeFile(web.cwd, "src/export.ts", "export const web = 2;\n");
+          yield* approve(deliveryId);
+
+          assert.deepStrictEqual(world.calls, []);
+          assert.strictEqual(yield* git(api.cwd, ["ls-remote", "origin"]), "");
+          assert.strictEqual(yield* git(web.cwd, ["ls-remote", "origin"]), "");
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.status, "blocked");
+          assert.include(
+            state.block?.reason === "effect_failed" ? state.block.detail : "",
+            `its worktree of repository web holds ${web.head} with uncommitted changes`,
+          );
+        }),
+      ),
+  );
+
+  it.effect("publishes nothing when the second repository's push target is refused", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const { deliveryId, api, web } = yield* workspaceRecorded(world, {
+          changed: ["api", "web"],
+        });
+        // web's branch would land without its prefix on the upstream it aliases, which the gate
+        // refuses (see "the gate judges the remote branch a push lands on").
+        const fileSystem = yield* FileSystem.FileSystem;
+        const other = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-pr-other-" });
+        yield* git(other, ["init", "--bare"]);
+        const head = branch.slice("feature/".length);
+        yield* git(web.cwd, ["remote", "add", "my-org/feature", other]);
+        yield* git(web.cwd, ["push", "my-org/feature", `HEAD~1:refs/heads/${head}`]);
+        yield* git(web.cwd, ["fetch", "my-org/feature"]);
+        yield* git(web.cwd, ["branch", "--set-upstream-to", `my-org/feature/${head}`]);
+        yield* approve(deliveryId);
+
+        assert.deepStrictEqual(world.calls, []);
+        assert.strictEqual(yield* git(api.cwd, ["ls-remote", "origin"]), "");
+        assert.strictEqual(yield* git(web.cwd, ["ls-remote", "origin"]), "");
+        assert.deepStrictEqual([...api.host.created, ...web.host.created], []);
+        const state = yield* stateOf(deliveryId);
+        assert.strictEqual(state.status, "blocked");
+        assert.include(
+          state.block?.reason === "effect_failed" ? state.block.detail : "",
+          "Nothing was published: in repository web, ",
+        );
+        assert.isUndefined(state.repositories?.find(({ pullRequest }) => pullRequest));
       }),
     ),
   );

@@ -217,3 +217,28 @@ export const renderPullRequestBody = (input: {
         ];
   return cut(sections.join("\n\n"), BODY_MAX_CHARS);
 };
+
+const LINKED_START = "<!-- factory:delivery-pull-requests -->";
+const LINKED_END = "<!-- /factory:delivery-pull-requests -->";
+
+/**
+ * `body` listing the other pull requests of a delivery across several repositories, each by its
+ * repository's name and link, between markers: a list already there is replaced in place, and the
+ * rest of the body is kept as it is. Without markers the list is added at its end.
+ */
+export const withLinkedPullRequests = (
+  body: string,
+  others: ReadonlyArray<{ readonly name: string; readonly url: string }>,
+): string => {
+  const list = [
+    LINKED_START,
+    "Pull requests of this delivery in its other repositories:",
+    "",
+    ...others.map(({ name, url }) => `- ${name === "" ? "(project folder)" : name}: ${url}`),
+    LINKED_END,
+  ].join("\n");
+  const start = body.indexOf(LINKED_START);
+  const end = start === -1 ? -1 : body.indexOf(LINKED_END, start);
+  if (end === -1) return body.length === 0 ? list : `${body.trimEnd()}\n\n${list}`;
+  return `${body.slice(0, start)}${list}${body.slice(end + LINKED_END.length)}`;
+};

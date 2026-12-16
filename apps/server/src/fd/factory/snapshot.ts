@@ -5,6 +5,8 @@ import {
   FactoryCommand,
   type FactoryDelivery,
   type FactoryDeliveryAllowance,
+  type FactoryDeliveryRepository,
+  FACTORY_WORKSPACE_REPOSITORIES_MAX,
   type FactoryPlan,
   type FactoryReviewSummary,
   type FactoryStageKind,
@@ -411,8 +413,18 @@ const allowanceOf = ({
   };
 };
 
-/** The pull request as clients read it, on the thread whose checkout holds its changes. */
-const pullRequestOf = ({ pullRequest, pullRequestThread, threads }: FactoryDeliveryState) => {
+/**
+ * The pull request as clients read it, on the thread whose checkout holds its changes. For a
+ * workspace of several repositories whose stage has not yet opened them all, the first one open.
+ */
+const pullRequestOf = ({
+  pullRequest: recorded,
+  pullRequestThread,
+  threads,
+  repositories,
+}: FactoryDeliveryState) => {
+  const pullRequest =
+    recorded ?? repositories?.find((repository) => repository.pullRequest)?.pullRequest ?? null;
   if (pullRequest === null) return undefined;
   const threadId = pullRequestThread ?? threads.author;
   return {
@@ -423,6 +435,47 @@ const pullRequestOf = ({ pullRequest, pullRequestThread, threads }: FactoryDeliv
   };
 };
 
+const branchOf = (ref: string) => ref.replace(/^refs\/(remotes\/[^/]+|heads)\//, "");
+
+/**
+ * Each repository of a delivery across several as clients read it, once its PR stage named them:
+ * whether its commits changed it, its verified head, and the pull request opened in it, linked on
+ * the author's thread. Absent for a delivery of one repository and before any is named.
+ */
+const repositoriesOf = (
+  state: FactoryDeliveryState,
+): ReadonlyArray<FactoryDeliveryRepository> | undefined => {
+  const verified = state.receipts.at(-1)?.repositories;
+  const threadId = state.threads.author;
+  const listed = (state.repositories ?? [])
+    .slice(0, FACTORY_WORKSPACE_REPOSITORIES_MAX)
+    .flatMap(({ path, baseRef, baseline, name, pullRequest }): Array<FactoryDeliveryRepository> => {
+      if (name === undefined) return [];
+      const headSha = verified?.find((repository) => repository.path === name)?.headSha;
+      return [
+        {
+          path: name,
+          name: path.split(/[\\/]/).findLast((segment) => segment.length > 0) ?? (name || path),
+          submodule: false,
+          baseBranch: branchOf(baseRef),
+          changed: pullRequest !== undefined || (headSha !== undefined && headSha !== baseline),
+          ...(headSha === undefined ? {} : { headSha }),
+          ...(pullRequest === undefined
+            ? {}
+            : {
+                pullRequest: {
+                  number: pullRequest.number,
+                  url: pullRequest.url,
+                  ...(threadId === undefined ? {} : { threadId }),
+                  ...(pullRequest.outcome === undefined ? {} : { outcome: pullRequest.outcome }),
+                },
+              }),
+        },
+      ];
+    });
+  return listed.length === 0 ? undefined : listed;
+};
+
 /**
  * What a start tells its caller: the branch the work is on and the branch it started from, which
  * its pull request targets. An item with a parent starts from its parent's branch.
@@ -431,7 +484,7 @@ export const startedMessage = ({
   branch,
   baseRef,
 }: Pick<FactoryDeliveryState, "branch" | "baseRef">) => {
-  const base = baseRef.replace(/^refs\/(remotes\/[^/]+|heads)\//, "");
+  const base = branchOf(baseRef);
   return base === "HEAD"
     ? `Delivering on branch ${branch}, started from the project checkout's HEAD.`
     : `Delivering on branch ${branch}, started from ${base}; its pull request targets ${base}.`;
@@ -462,6 +515,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
   const code = blockCode(state);
   const plan = acceptedPlan(state);
   const pullRequest = pullRequestOf(state);
+  const repositories = repositoriesOf(state);
   const receipts = state.receipts.map(receiptSummary);
   const reviews = state.reviews.map(reviewSummary);
   const evidence = { receipts: numbersOf(receipts), reviews: numbersOf(reviews) };
@@ -514,6 +568,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
         }),
     allowance: allowanceOf(delivery),
     ...(pullRequest === undefined ? {} : { pullRequest }),
+    ...(repositories === undefined ? {} : { repositories }),
     proceeding: isAdvancing(state),
     ...(delivery.source === undefined ? {} : { source: delivery.source }),
     ...(delivery.item === undefined ? {} : { item: delivery.item }),
