@@ -1,4 +1,5 @@
 import {
+  type FactoryCommandDraft,
   type FactoryCommandName,
   type FactoryRoleName,
   type FactorySettingsDraft,
@@ -15,13 +16,14 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
-import type {
-  FactoryCommandDiscovery,
-  FactoryCommandProposal,
-  FactoryMainCheckResult,
-  FactoryMainCheckRunning,
-  FactoryProjectSettings,
-  FactorySettingsSetInput,
+import {
+  type FactoryCommandDiscovery,
+  type FactoryCommandProposal,
+  type FactoryMainCheckResult,
+  type FactoryMainCheckRunning,
+  type FactoryProjectSettings,
+  type FactorySettingsSetInput,
+  factoryMainCheckCommand,
 } from "@t3tools/contracts/fd/factory";
 import { mFallback, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -304,6 +306,20 @@ export const factorySetupPlaceholder = (
   );
 };
 
+/** What an empty main check field runs: the verify command as the form holds it, if any. */
+export const factoryMainCheckPlaceholder = (
+  verify: FactoryCommandDraft,
+  resolve: M = mFallback,
+): string | undefined => {
+  if (verify.executable.length === 0 && verify.args.length === 0) return undefined;
+  const command = factoryCommandLine(verify);
+  return resolve(
+    msg({
+      context: "a command, then the Factory setting it comes from",
+    })`${{ command }} · from Verify`,
+  );
+};
+
 /** The setup field's help: what it does, and what leaving it empty runs when that is something. */
 export const factorySetupHelp = (
   discovery: FactoryCommandDiscovery | null,
@@ -386,14 +402,14 @@ export const factoryMainCheckText = (
   return `${result} ${resolve(msg("Automatic and scheduled starts are on hold until a main check passes."))}`;
 };
 
-/** Whether automatic and scheduled starts are held: a main check command is saved and its last run failed. */
+/** Whether automatic and scheduled starts are held: main has a check to run and its last run failed. */
 export const factoryMainCheckOnHold = (
-  settings: Pick<FactoryProjectSettings, "mainCheckCommand"> | null | undefined,
+  settings: Pick<FactoryProjectSettings, "mainCheckCommand" | "verifyCommand"> | null | undefined,
   last: FactoryMainCheckResult | null | undefined,
 ): boolean =>
   settings !== null &&
   settings !== undefined &&
-  settings.mainCheckCommand !== null &&
+  factoryMainCheckCommand(settings) !== null &&
   last !== null &&
   last !== undefined &&
   !last.passed;

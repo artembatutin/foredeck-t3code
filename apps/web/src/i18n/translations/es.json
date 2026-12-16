@@ -5828,6 +5828,7 @@
   "3ee773fb0fc10131": "Predeterminado (modelo del revisor)",
   "2d40e763f16c867c": ["Eliminadas, porque el nuevo modelo no las ofrece: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · de ", ["lockfile"]],
+  "235e8df958317948": [["command"], " · from Verify"],
   "fa1ee63b19f0c51f": "Se ejecuta antes de que empiece cada autor.",
   "fa896de62a181e0c": "Se ejecuta antes de que empiece cada autor. Déjalo vacío para usar el comando de instalación del lockfile.",
   "59e98d7404e72dc5": "Factory no pudo leer el package.json de este proyecto, así que no lista ningún script.",

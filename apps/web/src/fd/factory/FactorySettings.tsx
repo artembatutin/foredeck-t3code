@@ -24,11 +24,12 @@ import {
   setFactoryRoleOption,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type {
-  FactoryCommandDiscovery,
-  FactoryCommandProposal,
-  FactoryCommandValidation,
-  FactoryProjectSettings,
+import {
+  type FactoryCommandDiscovery,
+  type FactoryCommandProposal,
+  type FactoryCommandValidation,
+  type FactoryProjectSettings,
+  factoryMainCheckCommand,
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -71,6 +72,7 @@ import {
   factoryDiscoveryNote,
   factoryFieldProposals,
   factoryMainCheckOnHold,
+  factoryMainCheckPlaceholder,
   factoryMainCheckText,
   factoryProjectProviders,
   factoryRoleChoice,
@@ -236,7 +238,7 @@ function MainCheckStatus({
   saved,
 }: {
   target: FactorySettingsTarget;
-  saved: Pick<FactoryProjectSettings, "mainCheckCommand">;
+  saved: Pick<FactoryProjectSettings, "mainCheckCommand" | "verifyCommand">;
 }) {
   const { environmentId, projectId } = target;
   const query = useEnvironmentQuery(
@@ -255,7 +257,7 @@ function MainCheckStatus({
       environmentId={environmentId}
       projectId={projectId}
       running={running !== null}
-      noCommand={saved.mainCheckCommand === null}
+      noCommand={factoryMainCheckCommand(saved) === null}
       className="text-xs"
     >
       <p
@@ -523,7 +525,12 @@ function SettingsEditor({
           factorySetupHelp(discovery, messages),
           factorySetupPlaceholder(discovery, messages),
         )}
-        {commandEditor("mainCheckCommand", gt`Main check`)}
+        {commandEditor(
+          "mainCheckCommand",
+          gt`Main check`,
+          undefined,
+          factoryMainCheckPlaceholder(draft.verifyCommand, messages),
+        )}
         <CommandRule />
       </div>
       <MainCheckStatus target={target} saved={draft.base} />

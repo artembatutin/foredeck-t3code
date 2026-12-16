@@ -21,6 +21,7 @@ import {
   factoryDiscoveryNote,
   factoryFieldProposals,
   factoryMainCheckOnHold,
+  factoryMainCheckPlaceholder,
   factoryMainCheckText,
   factoryOtherModelChoices,
   factoryRoleChoice,
@@ -478,16 +479,45 @@ describe("factoryMainCheckOnHold", () => {
     finishedAt: "2026-12-04T10:00:00.000Z",
   });
 
-  it("holds only while a saved main check command's last run failed", () => {
-    expect(factoryMainCheckOnHold({ mainCheckCommand: command }, result(false))).toBe(true);
-    expect(factoryMainCheckOnHold({ mainCheckCommand: command }, result(true))).toBe(false);
-    expect(factoryMainCheckOnHold({ mainCheckCommand: null }, result(false))).toBe(false);
-    expect(factoryMainCheckOnHold({ mainCheckCommand: null }, result(true))).toBe(false);
+  const saved = (
+    mainCheckCommand: typeof command | null,
+    verifyCommand: typeof command | null = command,
+  ) => ({
+    mainCheckCommand,
+    verifyCommand,
+  });
+
+  it("holds only while a main check's last run failed", () => {
+    expect(factoryMainCheckOnHold(saved(command), result(false))).toBe(true);
+    expect(factoryMainCheckOnHold(saved(command), result(true))).toBe(false);
+    expect(factoryMainCheckOnHold(saved(command, null), result(false))).toBe(true);
+  });
+
+  it("holds on a failed check of the verify command when no main check command is saved", () => {
+    expect(factoryMainCheckOnHold(saved(null), result(false))).toBe(true);
+    expect(factoryMainCheckOnHold(saved(null), result(true))).toBe(false);
+  });
+
+  it("holds nothing with neither command saved", () => {
+    expect(factoryMainCheckOnHold(saved(null, null), result(false))).toBe(false);
+    expect(factoryMainCheckOnHold(saved(null, null), result(true))).toBe(false);
   });
 
   it("holds nothing before the settings or a first check are read", () => {
     expect(factoryMainCheckOnHold(undefined, result(false))).toBe(false);
-    expect(factoryMainCheckOnHold({ mainCheckCommand: command }, null)).toBe(false);
-    expect(factoryMainCheckOnHold({ mainCheckCommand: command }, undefined)).toBe(false);
+    expect(factoryMainCheckOnHold(saved(command), null)).toBe(false);
+    expect(factoryMainCheckOnHold(saved(command), undefined)).toBe(false);
+  });
+});
+
+describe("factoryMainCheckPlaceholder", () => {
+  it("shows the verify command an empty main check field runs", () => {
+    expect(factoryMainCheckPlaceholder(factoryCommandFromLine("vp run fd:check"))).toBe(
+      "vp run fd:check · from Verify",
+    );
+  });
+
+  it("shows nothing while the verify field is empty too", () => {
+    expect(factoryMainCheckPlaceholder(factoryCommandFromLine(""))).toBeUndefined();
   });
 });

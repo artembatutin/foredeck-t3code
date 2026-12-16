@@ -5828,6 +5828,7 @@
   "3ee773fb0fc10131": "Padrão (modelo do revisor)",
   "2d40e763f16c867c": ["Removidas, pois o novo modelo não as oferece: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · de ", ["lockfile"]],
+  "235e8df958317948": [["command"], " · from Verify"],
   "fa1ee63b19f0c51f": "Executa antes de cada autor começar.",
   "fa896de62a181e0c": "Executa antes de cada autor começar. Deixe vazio para usar o comando de instalação do lockfile.",
   "59e98d7404e72dc5": "O Factory não conseguiu ler o package.json deste projeto, então não lista scripts.",

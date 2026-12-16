@@ -22,7 +22,7 @@ import {
   type WorkItemRef,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
-import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import { FACTORY_AUTOPILOT_LABEL, factoryMainCheckCommand } from "@t3tools/contracts/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
@@ -553,7 +553,7 @@ function MainCheckHoldNotice({
       environmentId={environmentId}
       projectId={projectId}
       running={isRunning}
-      noCommand={(settings.data?.mainCheckCommand ?? null) === null}
+      noCommand={(settings.data ? factoryMainCheckCommand(settings.data) : null) === null}
       className="px-3 text-sm"
     >
       {isRunning ? (
