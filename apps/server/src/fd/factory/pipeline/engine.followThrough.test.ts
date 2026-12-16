@@ -1440,4 +1440,77 @@ describe("Factory engine: the pull requests of a workspace of several repositori
     expect(resumed.delivery.block).toBeNull();
     expect(resumed.effects.map(({ type }) => type)).toEqual(["run_command"]);
   });
+
+  it("names the one still open as its pull request once the recorded one merges first", () => {
+    const one = advance(workspace, merged);
+    expect(one.effects).toEqual([]);
+    expect(one.delivery.status).toBe("pr_open");
+    expect(one.delivery.pullRequest).toEqual(web);
+    expect(one.delivery.repositories?.map((each) => each.pullRequest?.outcome)).toEqual([
+      "merged",
+      undefined,
+      undefined,
+    ]);
+    // The other's feedback still starts a round.
+    expect(advance(one.delivery, webWake).delivery.awaiting).toEqual({
+      type: "run",
+      threadId: author,
+      runId: secondRun,
+    });
+    const both = advance(one.delivery, webMerged);
+    expect(both.effects).toEqual([{ id: 7, type: "close_out" }]);
+    expect(both.delivery.pullRequest).toEqual({ ...web, outcome: "merged" });
+  });
+
+  describe("with a pipeline that merges by itself", () => {
+    const automatic = {
+      ...workspace,
+      pipeline: {
+        start: "owner",
+        codeReview: true,
+        planApproval: "owner",
+        reviewers: [],
+        merge: "automatic",
+      },
+    } as const satisfies FactoryDeliveryState;
+
+    it("merges none of a workspace's pull requests itself, so its owner merges each", () => {
+      const publishing: FactoryDeliveryState = {
+        ...automatic,
+        status: "approved",
+        stage: "pr",
+        effectsIssued: 7,
+        awaiting: { type: "effect", effect: { id: 7, type: "open_pr" } },
+      };
+      const opened = advance(publishing, {
+        type: "pr.opened",
+        effectId: 7,
+        pullRequest,
+        watch: watch(200),
+      });
+      expect(opened.effects).toEqual([]);
+      expect(opened.delivery.status).toBe("pr_open");
+      expect(opened.delivery.awaiting).toBeNull();
+      // Feedback on either starts a round at once.
+      expect(advance(opened.delivery, webWake).delivery.stage).toBe("follow_through");
+    });
+
+    it("awaits nothing once a merge it asked for resolves, with another still open", () => {
+      const merging: FactoryDeliveryState = {
+        ...automatic,
+        effectsIssued: 7,
+        awaiting: { type: "effect", effect: { id: 7, type: "merge_pr" } },
+      };
+      const step = advance(merging, { type: "pr.merge_requested", effectId: 7, merged: true });
+      expect(step.effects).toEqual([]);
+      expect(step.delivery.status).toBe("pr_open");
+      expect(step.delivery.awaiting).toBeNull();
+      expect(step.delivery.pullRequest).toEqual(web);
+      expect(advance(step.delivery, webWake).delivery.awaiting).toEqual({
+        type: "run",
+        threadId: author,
+        runId: secondRun,
+      });
+    });
+  });
 });

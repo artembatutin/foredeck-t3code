@@ -1039,6 +1039,9 @@ const leftOpenInWorkspace = (
       .map(({ repository, pullRequest }) => ({ repository, number: pullRequest.number }));
   const merged = named("merged");
   const closed = named("closed");
+  // The delivery's pull request names one still open while any is, so it never reads as finished.
+  const stillOpen = now.find(({ pullRequest }) => pullRequest.outcome === undefined)?.pullRequest;
+  const following = stillOpen === undefined ? recorded : { ...recorded, pullRequest: stillOpen };
   if (closed.length > 0 && merged.length === 0) {
     return step({
       ...releasingWatch({
@@ -1053,11 +1056,11 @@ const leftOpenInWorkspace = (
   }
   if (closed.length > 0) {
     return blocked(
-      { ...recorded, stage: standardStages.follow_through.name, checkpoint: null },
+      { ...following, stage: standardStages.follow_through.name, checkpoint: null },
       { reason: "pull_request_closed", merged, closed },
     );
   }
-  if (merged.length < now.length) return step(recorded);
+  if (merged.length < now.length) return step(following);
   // Every one merged: on to the close-out, with the one the delivery recorded merged too.
   const { pullRequest } = recorded;
   return issue(
@@ -1403,7 +1406,8 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       if (awaitedEffect(delivery, event.effectId, "merge_pr") === undefined) {
         return unchanged(delivery);
       }
-      if (event.merged) return leftOpen(delivery, "merged");
+      // The merge effect has resolved, whatever is left open.
+      if (event.merged) return leftOpen({ ...delivery, awaiting: null }, "merged");
       const queued = { ...delivery, awaiting: null };
       return adoptPending(queued) ?? step(queued);
     }
@@ -1940,7 +1944,14 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return blocked(next, { reason: "watch_ended" });
       }
       // Its reviews passed to get here, so a pipeline that merges by itself merges it now.
-      if (deliveryPipeline(next).merge === "automatic") return issue(next, { type: "merge_pr" });
+      // `merge_pr` merges one repository's approved commit: a workspace of several repositories
+      // waits for its owner to merge each pull request, whatever the pipeline says.
+      if (
+        deliveryPipeline(next).merge === "automatic" &&
+        workspacePullRequests(next).length === 0
+      ) {
+        return issue(next, { type: "merge_pr" });
+      }
       return adoptPending(next) ?? step(next);
     }
 

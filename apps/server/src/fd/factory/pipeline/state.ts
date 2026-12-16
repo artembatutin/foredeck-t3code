@@ -171,7 +171,7 @@ export type FactoryEffectRequest =
   | { readonly type: "open_pr" }
   /**
    * A pipeline that merges by itself: merge the delivery's open pull request at the commit its
-   * task was approved for.
+   * task was approved for. Never issued for a workspace of several repositories.
    */
   | { readonly type: "merge_pr" }
   /**

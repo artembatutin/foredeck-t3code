@@ -1460,6 +1460,33 @@ describe("Factory follow-through across several repositories", () => {
     );
   });
 
+  it.live("shows the one still open, not a finished delivery, once the first opened merges", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const { deliveryId, threadId: author, state, api, web } = yield* openWorkspace(world);
+        const factory = yield* service;
+        // `api` is the one the delivery recorded first.
+        assert.strictEqual(state.pullRequest?.number, api.number);
+        yield* syncPullRequest(author, yield* linkOf(author, api.number, api.url), "merged");
+
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "pr_open");
+        const shown = toFactoryDelivery(Option.getOrThrow(yield* factory.get(deliveryId)));
+        assert.strictEqual(shown.status, "pr_open");
+        assert.strictEqual(shown.pullRequest?.number, web.number);
+        assert.strictEqual(shown.pullRequest?.url, web.url);
+        assert.isUndefined(shown.pullRequest?.outcome);
+        assert.deepStrictEqual(
+          shown.repositories?.map(({ path, pullRequest }) => [path, pullRequest?.outcome ?? null]),
+          [
+            ["api", "merged"],
+            ["docs", null],
+            ["web", null],
+          ],
+        );
+      }),
+    ),
+  );
+
   it.live("cancels when one closes with none merged, and blocks naming both once one merged", () =>
     inWorkspace((world) =>
       Effect.gen(function* () {
