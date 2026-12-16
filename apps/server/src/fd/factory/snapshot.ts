@@ -1,6 +1,7 @@
 import type { ThreadId } from "@t3tools/contracts";
 import {
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
+  type FactoryBranchCleanup,
   FactoryCommand,
   type FactoryDelivery,
   type FactoryDeliveryAllowance,
@@ -16,6 +17,7 @@ import {
 import * as Schema from "effect/Schema";
 
 import type { FactoryDeliveryWithRuns } from "./FactoryService.ts";
+import type { StoredBranchCleanup } from "./persistence/FactoryBranchStore.ts";
 import type { StoredFactoryStageRun } from "./persistence/FactoryStageRunStore.ts";
 import { standardStages } from "./pipeline/definitions.ts";
 import {
@@ -26,6 +28,7 @@ import {
   isTerminal,
   waitsOnLimit,
 } from "./pipeline/state.ts";
+import { OWNER_QUESTION_MAX_LENGTH } from "./pipeline/disagreement.ts";
 import type {
   FactoryAcceptedPlan,
   FactoryAcceptedReview,
@@ -319,11 +322,11 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
 
 /** The questions an `owner_decision` block shows, at most this many, each cut to this length. */
 const OWNER_QUESTIONS_SHOWN = 5;
-const OWNER_QUESTION_MAX_LENGTH = 300;
 
 /**
  * An `owner_decision` block as a short list: who asked, each question on its own line, and how to
- * answer. The questions are the asker's own words, bounded.
+ * answer: a reply in the asker's thread resumes it (see `FactoryService.answerInThread`). The
+ * questions are the asker's own words, bounded.
  */
 const ownerQuestions = (role: "author" | "reviewer", questions: ReadonlyArray<string>) => {
   const shown = questions.slice(0, OWNER_QUESTIONS_SHOWN).map((question) => {
@@ -335,7 +338,7 @@ const ownerQuestions = (role: "author" | "reviewer", questions: ReadonlyArray<st
     `The ${role} needs your decision to go on:`,
     ...shown,
     ...(more > 0 ? [`- and ${more} more in the delivery's thread.`] : []),
-    "Answer in a comment on the item, then Resume.",
+    `Reply in the ${role}'s thread to answer, or comment on the item and Resume.`,
   ].join("\n");
 };
 
@@ -418,6 +421,33 @@ const pullRequestOf = ({ pullRequest, pullRequestThread, threads }: FactoryDeliv
 };
 
 /**
+ * What a start tells its caller: the branch the work is on and the branch it started from, which
+ * its pull request targets. An item with a parent starts from its parent's branch.
+ */
+export const startedMessage = ({
+  branch,
+  baseRef,
+}: Pick<FactoryDeliveryState, "branch" | "baseRef">) => {
+  const base = baseRef.replace(/^refs\/(remotes\/[^/]+|heads)\//, "");
+  return base === "HEAD"
+    ? `Delivering on branch ${branch}, started from the project checkout's HEAD.`
+    : `Delivering on branch ${branch}, started from ${base}; its pull request targets ${base}.`;
+};
+
+/** A delivery's cleanup as its snapshot shows it; undefined until its branch was looked at. */
+const cleanupSnapshot = (
+  cleanup: StoredBranchCleanup | undefined,
+): FactoryBranchCleanup | undefined =>
+  cleanup === undefined || cleanup.local === "waiting" || cleanup.remote === "waiting"
+    ? undefined
+    : {
+        local: cleanup.local,
+        remote: cleanup.remote,
+        ...(cleanup.sha === null ? {} : { sha: cleanup.sha }),
+        ...(cleanup.reason === null ? {} : { reason: cleanup.reason }),
+      };
+
+/**
  * A delivery as clients see it: summaries of receipts, reviews and newest stage attempts, never
  * evidence paths, and no log but the bounded end of a blocking verify's when `getForClient` read
  * one. The current plan round's plan rides along for the plan gate. `needsYou` is set only at the
@@ -434,6 +464,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
   const evidence = { receipts: numbersOf(receipts), reviews: numbersOf(reviews) };
   const verifyBlock = verifyBlockOf(delivery);
   const limitWait = waitsOnLimit(state);
+  const branchCleanup = cleanupSnapshot(delivery.branchCleanup);
   return {
     deliveryId: delivery.deliveryId,
     projectId: delivery.projectId,
@@ -456,6 +487,14 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(plan === undefined ? {} : { plan: planSnapshot(plan) }),
     ...(reason === undefined ? {} : { needsYou: reason }),
     ...(code === undefined ? {} : { blockReason: code }),
+    ...(state.status === "blocked" && state.block?.reason === "owner_decision"
+      ? { askingThreadId: state.block.threadId }
+      : {}),
+    ...(code === "credential_scope" &&
+    state.block?.reason === "effect_failed" &&
+    state.block.credentialScope !== undefined
+      ? { blockCommand: state.block.credentialScope.command }
+      : {}),
     ...(awaitsCapacity(state) ? { capacityWait: true } : {}),
     // Only until its pull request opens: then the push it warns of has passed.
     ...(state.note === undefined || isTerminal(state) || state.pullRequest !== null
@@ -480,6 +519,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(delivery.execution === undefined ? {} : { execution: delivery.execution }),
     ...(delivery.blockLog === undefined ? {} : { blockLog: delivery.blockLog }),
     ...(verifyBlock === undefined ? {} : { verifyBlock }),
+    ...(branchCleanup === undefined ? {} : { branchCleanup }),
     createdAt: delivery.createdAt,
     updatedAt: delivery.updatedAt,
   };

@@ -326,7 +326,9 @@ installs the attempt from above. In a project with a main check, `startNext` als
 check is queued or running, as [`FactoryMainCheck`](../../apps/server/src/fd/factory/FactoryMainCheck.ts)
 keeps in memory: the worker marks it before the step that stores a root delivery done, and the
 check ends it before the signal it gives, so the debounced Work signal cannot start an item on the
-result from before the merge. There is no timer: every hold `startNext` reports clears only
+result from before the merge. A failed check's one exception is the fix item it records with
+its result: that item alone may start under the failure, and a passing check closes it, if nothing
+started it, before its signal, or the lifted hold would start it like any other. There is no timer: every hold `startNext` reports clears only
 through one of those events, so polling would only repeat the same answer.
 
 ## Work never imports Factory
@@ -678,13 +680,17 @@ Neither more rounds nor a fix-commit turn for a missing commit can settle that, 
 and the delivery blocks once, `owner_decision`, with the questions. An author calls
 `factory_ask_owner` and ends its turn; its run's end blocks before the settle check. A reviewer
 marks each such criterion `owner_decision`, and a blocking review whose only blocking reasons are
-those criteria blocks instead of starting a repair round. The owner answers in a comment on the
-item and resumes. The resume reads the item's comments people left after the block (never Work's
-own posts) and keeps them with the questions as `ownerAnswer`, which leads every author and reviewer
-prompt until a review is accepted. The thread that asked gets the answer as a turn: the author goes
-on where it stopped; a reviewer judges again in a new round, without verify, when the worktree
-still holds the verified commit it judged. An owner who committed instead gets the ordinary resume,
-verify first.
+those criteria blocks instead of starting a repair round. The owner answers by replying in the
+thread that asked, or in a comment on the item and Resume. The answer is the owner's own client
+messages in that thread and the comments people left on the item after the block (never Work's or
+Factory's posts), oldest first, kept with the questions as `ownerAnswer`, which leads every author
+and reviewer prompt until a review is accepted. A reply in the thread resumes the delivery from the
+reactor's `run.created`, and the run it started is the answer's turn: Factory awaits that run and
+sends no turn of its own, so the asker never gets the answer twice. A Resume instead sends the
+answer to the thread that asked as a turn. Either way the author goes on where it stopped, and a
+reviewer judges again in a new round, without verify, when the worktree still holds the verified
+commit it judged. An owner who committed instead gets the ordinary resume, verify first. A reply
+Factory did not hear (its server was down) is still part of the answer at the next Resume.
 
 ## Record checks the worktree again
 

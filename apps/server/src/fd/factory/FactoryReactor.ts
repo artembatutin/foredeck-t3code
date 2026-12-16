@@ -30,6 +30,7 @@ import { forkParked } from "../../serverActivation.ts";
 import * as FactoryActivity from "./FactoryActivity.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryOwnership from "./FactoryOwnership.ts";
+import * as FactoryService from "./FactoryService.ts";
 import { isPendingApproval, launchDeliveryId } from "./FactoryThreadEffects.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import { type RunCreated, runCreated, wakeOf } from "./followThrough.ts";
@@ -46,10 +47,9 @@ import {
 } from "./pipeline/state.ts";
 
 /**
- * Feeds Factory thread events into deliveries: terminal runs, thread deletions, pull request links
- * synced merged or closed (nothing polls), and pull request watch wakes (see `takeWake`).
- * A boot sweep catches up what happened while no server ran; the tail starts at the event log
- * position read before the sweep, so no event falls between the two.
+ * Feeds Factory thread events into deliveries: run ends, thread deletions, pull request ends and
+ * wakes (see `takeWake`), and owner replies (see `FactoryService.answerInThread`). A boot sweep
+ * catches up what happened while no server ran; the tail starts at the log position read before it.
  */
 export class FactoryReactor extends Context.Service<
   FactoryReactor,
@@ -158,6 +158,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const worker = yield* FactoryWorker.FactoryWorker;
+  const factory = yield* FactoryService.FactoryService;
   const changes = yield* FactoryChanges.FactoryChanges;
   const activity = yield* FactoryActivity.FactoryActivity;
   const outbox = yield* EffectOutbox.EffectOutboxV2;
@@ -575,7 +576,15 @@ const make = Effect.gen(function* () {
       );
     }
     if (job.type === "run.created") {
-      return takeWake(job).pipe(Effect.catchCause(logSkipped("factory pull request wake skipped")));
+      // A run the owner's reply in a thread that asked them started answers its delivery.
+      return takeWake(job).pipe(
+        Effect.catchCause(logSkipped("factory pull request wake skipped")),
+        Effect.andThen(
+          factory
+            .answerInThread(job)
+            .pipe(Effect.catchCause(logSkipped("factory owner reply skipped"))),
+        ),
+      );
     }
     return worker
       .stepThread(job)

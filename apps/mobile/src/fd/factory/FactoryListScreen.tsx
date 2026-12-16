@@ -272,4 +272,5 @@ const sameRow = (left: MobileFleetRow, right: MobileFleetRow) =>
   left.fleet.pullRequest?.url === right.fleet.pullRequest?.url &&
   left.fleet.pullRequest?.threadId === right.fleet.pullRequest?.threadId &&
   left.fleet.authorThreadId === right.fleet.authorThreadId &&
-  left.fleet.waitsOnThreadId === right.fleet.waitsOnThreadId;
+  left.fleet.waitsOnThreadId === right.fleet.waitsOnThreadId &&
+  left.fleet.askingThreadId === right.fleet.askingThreadId;

@@ -38,6 +38,10 @@
     "./fd/agent-review": {
       "types": "./src/fd/agent-review/index.ts",
       "import": "./src/fd/agent-review/index.ts"
+    },
+    "./fd/branch-hygiene": {
+      "types": "./src/fd/branch-hygiene/index.ts",
+      "import": "./src/fd/branch-hygiene/index.ts"
     }
   },
   "scripts": {

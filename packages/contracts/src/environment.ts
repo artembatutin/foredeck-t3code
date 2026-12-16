@@ -244,6 +244,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   factory: ForwardCompatibleOptional(FactoryCapability),
   /** Foredeck Agent review: starts a pull request review and serves its proposal. */
   agentReview: Schema.optionalKey(Schema.Boolean),
+  /** Foredeck branch cleanup: lists, removes and restores branches and worktrees. */
+  branchHygiene: Schema.optionalKey(Schema.Boolean),
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 

@@ -401,11 +401,6 @@ describe("factory_deliver requests that name no single target", () => {
       message: exactlyOne,
     },
     {
-      name: "next without projectId",
-      params: () => ({ next: true }),
-      message: "next needs projectId, the project to deliver from.",
-    },
-    {
       name: "next with a source",
       params: (world) => ({
         next: true,
@@ -425,6 +420,37 @@ describe("factory_deliver requests that name no single target", () => {
       Effect.gen(function* () {
         const result = yield* deliver(threadIn(world.projectId), params(world));
         assertFailure(result, { _tag: "FactoryMcpFailure", code: "invalid_request", message });
+        yield* assertNothingStarted(world);
+      }),
+    ),
+  );
+});
+
+describe("factory_deliver next without projectId", () => {
+  it.live("starts the next Ready item of the calling thread's project", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const result = yield* deliver(threadIn(world.projectId), { next: true });
+        assert.isFalse(result.isFailure, JSON.stringify(result.result));
+        const { delivery } = result.result as {
+          readonly delivery: { readonly status: string; readonly itemRef: unknown };
+        };
+        assert.strictEqual(delivery.status, "running");
+        assert.deepStrictEqual(delivery.itemRef, world.itemRef);
+        assert.lengthOf(yield* deliveriesOf(world), 1);
+      }),
+    ),
+  );
+
+  it.live("is refused as before for a client outside a thread", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const result = yield* deliver({ client: "full-access" }, { next: true });
+        assertFailure(result, {
+          _tag: "FactoryMcpFailure",
+          code: "invalid_request",
+          message: "next needs projectId, the project to deliver from.",
+        });
         yield* assertNothingStarted(world);
       }),
     ),

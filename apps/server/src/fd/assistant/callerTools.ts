@@ -60,6 +60,8 @@ const ALLOWED: ReadonlySet<string> = new Set([
   "factory_submit_plan",
   "factory_submit_review",
   "factory_wait",
+  "branch_list",
+  "branch_cleanup_preview",
   "html_preview",
   "html_render",
   "link_pull_request",

@@ -12,6 +12,7 @@ import { WORK_WS_METHODS, WorkRpcs } from "./fd/work-management/index.ts";
 import { FACTORY_WS_METHODS, FactoryRpcs } from "./fd/factory/index.ts";
 import { CODE_QUALITY_WS_METHODS, CodeQualityRpcs } from "./fd/code-quality/index.ts";
 import { AGENT_REVIEW_WS_METHODS, AgentReviewRpcs } from "./fd/agent-review/index.ts";
+import { BRANCH_HYGIENE_WS_METHODS, BranchHygieneRpcs } from "./fd/branch-hygiene/index.ts";
 import { RepositoryTargetError } from "./project.ts";
 import {
   OrchestrationV2SearchThreadError,
@@ -756,6 +757,7 @@ export const WS_METHODS = {
   ...FACTORY_WS_METHODS,
   ...CODE_QUALITY_WS_METHODS,
   ...AGENT_REVIEW_WS_METHODS,
+  ...BRANCH_HYGIENE_WS_METHODS,
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -2850,4 +2852,5 @@ export const WsRpcGroup = RpcGroup.make(
   ...FactoryRpcs,
   ...CodeQualityRpcs,
   ...AgentReviewRpcs,
+  ...BranchHygieneRpcs,
 ).middleware(RpcScopeAuthorization);

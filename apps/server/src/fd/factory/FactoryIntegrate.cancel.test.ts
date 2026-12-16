@@ -263,79 +263,82 @@ const ownerTurn = (world: World, threadId: ThreadId) =>
 
 describe("cancelling a parent after a resume replaced its blocked integrate reviewer", () => {
   it.live("interrupts both reviewers' runs once each and keeps the branch and the approval", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const factory = yield* service;
-        const worker = yield* Factory.FactoryWorker.FactoryWorker;
-        const { parentId, childId, worktreePath, branch, reviewerA } =
-          yield* blockedIntegrate(world);
-        const reviewerB = yield* resumeToReviewerB(world, parentId, reviewerA);
-        // The parent no longer records reviewer A, whose turn still runs beside B's.
-        assert.strictEqual(yield* runStatus(reviewerA), "running");
-        const committed = yield* head(worktreePath);
-        const approvedChild = yield* stateOf(childId);
-        const tasks = yield* taskRows(parentId);
-        assert.strictEqual(tasks[0]?.lastReviewedSha, committed);
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const factory = yield* service;
+          const worker = yield* Factory.FactoryWorker.FactoryWorker;
+          const { parentId, childId, worktreePath, branch, reviewerA } =
+            yield* blockedIntegrate(world);
+          const reviewerB = yield* resumeToReviewerB(world, parentId, reviewerA);
+          // The parent no longer records reviewer A, whose turn still runs beside B's.
+          assert.strictEqual(yield* runStatus(reviewerA), "running");
+          const committed = yield* head(worktreePath);
+          const approvedChild = yield* stateOf(childId);
+          const tasks = yield* taskRows(parentId);
+          assert.strictEqual(tasks[0]?.lastReviewedSha, committed);
 
-        const cancelled = yield* factory.cancel(parentId);
-        assert.strictEqual(cancelled.state.status, "cancelled");
-        yield* drainFactory;
-        yield* drainOrchestration;
+          const cancelled = yield* factory.cancel(parentId);
+          assert.strictEqual(cancelled.state.status, "cancelled");
+          yield* drainFactory;
+          yield* drainOrchestration;
 
-        // Both reviewers' turns were asked to stop, each by one interrupt command of its thread.
-        const interrupted = [providerTurnOf(world, reviewerA), providerTurnOf(world, reviewerB)];
-        const commands = {
-          a: [`factory-cancel:${parentId}:${reviewerA.runId}`],
-          b: [`factory-cancel:${parentId}:${reviewerB.runId}`],
-        };
-        const sent = Effect.all({
-          a: cancelCommands(reviewerA.threadId),
-          b: cancelCommands(reviewerB.threadId),
-        });
-        assert.deepStrictEqual(interruptedTurns(world), interrupted.toSorted());
-        assert.deepStrictEqual(yield* sent, commands);
-        // The approved child ends with its parent, keeping its approval.
-        const cancelledChild = yield* stateOf(childId);
-        assert.deepStrictEqual(cancelledChild, { ...approvedChild, status: "cancelled" });
+          // Both reviewers' turns were asked to stop, each by one interrupt command of its thread.
+          const interrupted = [providerTurnOf(world, reviewerA), providerTurnOf(world, reviewerB)];
+          const commands = {
+            a: [`factory-cancel:${parentId}:${reviewerA.runId}`],
+            b: [`factory-cancel:${parentId}:${reviewerB.runId}`],
+          };
+          const sent = Effect.all({
+            a: cancelCommands(reviewerA.threadId),
+            b: cancelCommands(reviewerB.threadId),
+          });
+          assert.deepStrictEqual(interruptedTurns(world), interrupted.toSorted());
+          assert.deepStrictEqual(yield* sent, commands);
+          // The approved child ends with its parent, keeping its approval.
+          const cancelledChild = yield* stateOf(childId);
+          assert.deepStrictEqual(cancelledChild, { ...approvedChild, status: "cancelled" });
 
-        // A second cancel is refused, and the boot sweep's pass over the live runs of Factory's
-        // threads, both reviewers' still among them, sends no second interrupt either.
-        const again = yield* Effect.flip(factory.cancel(parentId));
-        assert.isTrue(isCancelRefused(again));
-        yield* worker.stopCancelledRuns;
-        yield* drainFactory;
-        yield* drainOrchestration;
-        assert.deepStrictEqual(interruptedTurns(world), interrupted.toSorted());
-        assert.deepStrictEqual(yield* sent, commands);
+          // A second cancel is refused, and the boot sweep's pass over the live runs of Factory's
+          // threads, both reviewers' still among them, sends no second interrupt either.
+          const again = yield* Effect.flip(factory.cancel(parentId));
+          assert.isTrue(isCancelRefused(again));
+          yield* worker.stopCancelledRuns;
+          yield* drainFactory;
+          yield* drainOrchestration;
+          assert.deepStrictEqual(interruptedTurns(world), interrupted.toSorted());
+          assert.deepStrictEqual(yield* sent, commands);
 
-        // Their providers stop the turns, so neither run is still active, and neither end, nor a
-        // completion reported late, changes the parent or its approved child.
-        for (const reviewer of [reviewerA, reviewerB]) {
-          assert.isTrue(isTerminalRunStatus(yield* world.endRun(reviewer.runId, "cancelled")));
-          assert.isTrue(isTerminalRunStatus(yield* runStatus(reviewer)));
-          yield* worker.stepThread({ type: "run.finished", ...reviewer, status: "completed" });
-        }
-        yield* drainFactory;
-        assert.deepStrictEqual(yield* stateOf(parentId), cancelled.state);
-        assert.deepStrictEqual(yield* stateOf(childId), cancelledChild);
-        assert.strictEqual(approvedChild.status, "approved");
-        assert.deepStrictEqual(yield* taskRows(parentId), tasks);
+          // Their providers stop the turns, so neither run is still active, and neither end, nor a
+          // completion reported late, changes the parent or its approved child.
+          for (const reviewer of [reviewerA, reviewerB]) {
+            assert.isTrue(isTerminalRunStatus(yield* world.endRun(reviewer.runId, "cancelled")));
+            assert.isTrue(isTerminalRunStatus(yield* runStatus(reviewer)));
+            yield* worker.stepThread({ type: "run.finished", ...reviewer, status: "completed" });
+          }
+          yield* drainFactory;
+          assert.deepStrictEqual(yield* stateOf(parentId), cancelled.state);
+          assert.deepStrictEqual(yield* stateOf(childId), cancelledChild);
+          assert.strictEqual(approvedChild.status, "approved");
+          assert.deepStrictEqual(yield* taskRows(parentId), tasks);
 
-        // Both reviewers stopped and its branch on origin, the clean worktree goes; the parent's
-        // branch keeps every commit, locally and on origin.
-        assert.isFalse(yield* fileSystem.exists(worktreePath));
-        assert.strictEqual(
-          yield* git(world.root, ["rev-parse", `refs/heads/${branch}`]).pipe(Effect.orDie),
-          committed,
-        );
-        assert.strictEqual(yield* remoteHead(world, branch), committed);
-        // No pull request: the cancel only pushed the branch.
-        assert.deepStrictEqual(
-          world.pullRequestCalls.map(({ input }) => [input.action, input.expectedHeadSha]),
-          [["push", committed]],
-        );
-      }),
+          // Both reviewers stopped and its branch on origin, the clean worktree goes; the parent's
+          // branch keeps every commit, locally and on origin.
+          assert.isFalse(yield* fileSystem.exists(worktreePath));
+          assert.strictEqual(
+            yield* git(world.root, ["rev-parse", `refs/heads/${branch}`]).pipe(Effect.orDie),
+            committed,
+          );
+          assert.strictEqual(yield* remoteHead(world, branch), committed);
+          // No pull request: the cancel only pushed the branch.
+          assert.deepStrictEqual(
+            world.pullRequestCalls.map(({ input }) => [input.action, input.expectedHeadSha]),
+            [["push", committed]],
+          );
+        }),
+      { cleanup: { onCancel: "push" } },
     ).pipe(Effect.orDie),
   );
 

@@ -55,6 +55,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -232,7 +233,10 @@ const openedPullRequest = Layer.mock(FactoryPullRequest.FactoryPullRequest)({
 const makeLayer = (world: World) =>
   FactoryService.layer.pipe(
     Layer.provideMerge(
-      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+      FactoryWorker.layer.pipe(
+        Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+        Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+      ),
     ),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
@@ -852,6 +856,65 @@ describe("FactoryService.submitReview accepted reviews", () => {
         const review = (yield* attempts).find((attempt) => attempt.stage === "review");
         assert.strictEqual(review?.outcome, "failed");
         assert.strictEqual(review?.evidencePath, accepted.review.evidencePath);
+      }),
+    ),
+  );
+});
+
+describe("FactoryService.submitReview after the author's repair", () => {
+  const fixRun = RunId.make("run-fix-review");
+  const reply = "empty-table: no change. An empty table has no rows to export, so no header.";
+
+  /**
+   * The delivery as the author's fix-review reply left it, answering a blocking review of
+   * `answeredHead` in round 1; this review is round 2.
+   */
+  const answered = (world: World, answeredHead: (headSha: string) => string) =>
+    Effect.gen(function* () {
+      const { receipt } = yield* startReview(world);
+      world.messages.set(fixRun, [reply]);
+      const state = yield* stored;
+      yield* Effect.flatMap(store, (deliveries) =>
+        deliveries.update(deliveryId, {
+          ...state,
+          reviewRound: 2,
+          reviews: [
+            {
+              round: 1,
+              source: "mcp",
+              summary: {
+                headSha: answeredHead(receipt.headSha),
+                verdict: "changes-required",
+                blocking: true,
+                findings: { high: 1, medium: 0, low: 0 },
+                reviewedAt: "2026-10-24T10:02:00.000Z",
+              },
+              evidencePath: "/t3/userdata/fd-factory/delivery-1/review-1.json",
+              threadId: reviewer,
+            },
+          ],
+          reviewResponse: { threadId: author, runId: fixRun, answers: 1 },
+        }),
+      );
+    });
+
+  it.effect("keeps the reply on a blocking review of the commit it left unchanged", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* answered(world, (headSha) => headSha);
+        const accepted = yield* submit(reviewer, blockingReview);
+        assert.strictEqual(accepted.review.authorReply, reply);
+        assert.strictEqual((yield* stored).reviews.at(-1)?.authorReply, reply);
+      }),
+    ),
+  );
+
+  it.effect("keeps no reply when the repair changed the commit", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* answered(world, () => "f".repeat(40));
+        const accepted = yield* submit(reviewer, blockingReview);
+        assert.isUndefined(accepted.review.authorReply);
       }),
     ),
   );

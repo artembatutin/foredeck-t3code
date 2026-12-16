@@ -40,7 +40,7 @@ import {
 } from "../../work-management/index.ts";
 import * as FactoryQuestions from "../FactoryQuestions.ts";
 import * as FactoryService from "../FactoryService.ts";
-import { toFactoryDelivery } from "../snapshot.ts";
+import { startedMessage, toFactoryDelivery } from "../snapshot.ts";
 import type { FactoryStoreError } from "../persistence/errors.ts";
 import { toFactoryError } from "../wireError.ts";
 import { factoryGuide } from "./guide.ts";
@@ -66,6 +66,12 @@ const storeUnavailable = () =>
     code: "unavailable",
     message: "Factory could not read its deliveries. Try again.",
   });
+
+/** A started delivery, with the sentence naming where its work starts and goes. */
+const startedAnswer = (delivery: Parameters<typeof toFactoryDelivery>[0]) => ({
+  delivery: toFactoryDelivery(delivery),
+  message: startedMessage(delivery.state),
+});
 
 /** Why `factory_deliver` started nothing: a start's refusal, or a thread read for a next call. */
 type DeliverError = FactoryService.FactoryStartError | ProjectionStoreV2Error;
@@ -796,7 +802,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
     (params, started) =>
       Effect.gen(function* () {
         const { item, next, label, sourceId, projectId } = params;
-        if (!actorFromCaller(yield* loadCaller()).grants.includes(AuthOrchestrationOperateScope)) {
+        const caller = yield* loadCaller();
+        if (!actorFromCaller(caller).grants.includes(AuthOrchestrationOperateScope)) {
           return yield* new FactoryMcpFailure({
             code: "forbidden",
             message:
@@ -810,7 +817,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
         const service = yield* FactoryService.FactoryService;
         if (next === true) {
           if (item !== undefined) return yield* invalidRequest(exactlyOne);
-          if (projectId === undefined) {
+          const nextProjectId = projectId ?? caller.caller?.projectId;
+          if (nextProjectId === undefined) {
             return yield* invalidRequest("next needs projectId, the project to deliver from.");
           }
           if (sourceId !== undefined) {
@@ -820,14 +828,14 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
           }
           const result = yield* service
             .startNext({
-              projectId,
+              projectId: nextProjectId,
               ...(label === undefined ? {} : { label }),
               runtimeModeCeiling: started.runtimeMode,
             })
             .pipe(Effect.mapError(nextFailure));
           switch (result.type) {
             case "started":
-              return { delivery: toFactoryDelivery(result.delivery) };
+              return startedAnswer(result.delivery);
             case "paused":
               return paused(result);
             case "main_failing":
@@ -852,7 +860,7 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
         const delivery = yield* service
           .start({ itemRef, runtimeModeCeiling: started.runtimeMode })
           .pipe(Effect.mapError(startFailure));
-        return { delivery: toFactoryDelivery(delivery) };
+        return startedAnswer(delivery);
       }),
     // Factory threads carry no link origin, so a linked caller cannot start a delivery.
     { refused: "start Factory deliveries in this environment" },

@@ -54,7 +54,7 @@ const SourceId = Schema.String.check(Schema.isBetweenLength(1, 256)).annotate({
 });
 const TargetProject = ProjectId.annotate({
   description:
-    "Project whose Work sources resolve the item, by default the calling thread's; with next, the project to start the next Ready item of, which next requires.",
+    "Project whose Work sources resolve the item, or whose next Ready item next starts; by default the calling thread's.",
 });
 const StatusProject = ProjectId.annotate({
   description:
@@ -280,7 +280,7 @@ export const FactoryToolkit = Toolkit.make(
   }),
   Tool.make("factory_control", {
     description:
-      "Stop, resume or cancel one Factory delivery. stop ends it after its current step. resume continues a stopped or blocked delivery from its checkpoint, with a fresh retry allowance. cancel ends it at once, interrupts its agents and keeps its branch; the item can be delivered again. Read needsYou with factory_status first. Resume a blocked delivery only after what blocked it has changed. Cancel only when the owner asked, or the item is no longer wanted. Answers the delivery as factory_status shows it afterwards.",
+      "Stop, resume or cancel one Factory delivery. stop ends it after its current step. resume continues a stopped or blocked delivery from its checkpoint, with a fresh retry allowance. cancel ends it at once, interrupts its agents and leaves its branch to the project's cleanup setting; the item can be delivered again. Read needsYou with factory_status first. Resume a blocked delivery only after what blocked it has changed. Cancel only when the owner asked, or the item is no longer wanted. Answers the delivery as factory_status shows it afterwards.",
     parameters: Schema.Struct({
       delivery: DeliveryReference,
       action: Schema.Literals(["stop", "resume", "cancel"]).annotate({

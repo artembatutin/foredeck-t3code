@@ -24,11 +24,12 @@ import {
   setFactoryRoleOption,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type {
-  FactoryCommandDiscovery,
-  FactoryCommandProposal,
-  FactoryCommandValidation,
-  FactoryProjectSettings,
+import {
+  type FactoryCommandDiscovery,
+  type FactoryCommandProposal,
+  type FactoryCommandValidation,
+  type FactoryProjectSettings,
+  factoryMainCheckCommand,
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -57,6 +58,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdFold } from "../list-rows";
 import { FdFailure, FdInlineError, FdNotice, FdSectionLoading } from "../states";
+import { BRANCHES_ID, BRANCHES_LABEL, BranchesEditor } from "./BranchesEditor";
+import { DELIVERY_END_ID, DELIVERY_END_LABEL, DeliveryEndEditor } from "./DeliveryEndEditor";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryErrorText } from "./deliver";
 import { FactorySettingsHeading } from "./FactorySettingsHeading";
@@ -70,6 +73,7 @@ import {
   factoryDiscoveryNote,
   factoryFieldProposals,
   factoryMainCheckOnHold,
+  factoryMainCheckPlaceholder,
   factoryMainCheckText,
   factoryProjectProviders,
   factoryRoleChoice,
@@ -129,10 +133,14 @@ const SECTION_LINKS: ReadonlyArray<{
   readonly label: string | Msg;
   /** Shown only when the server serves the pipeline. */
   readonly pipeline?: true;
+  /** Shown only when the server cleans up after a delivery. */
+  readonly cleanup?: true;
 }> = [
   { id: COMMANDS_ID, label: COMMANDS_LABEL },
   { id: "factory-models", label: MODELS_LABEL },
   { id: "factory-pipeline", label: PIPELINE_LABEL, pipeline: true },
+  { id: BRANCHES_ID, label: BRANCHES_LABEL },
+  { id: DELIVERY_END_ID, label: DELIVERY_END_LABEL, cleanup: true },
   { id: "factory-limits", label: LIMITS_LABEL },
   { id: ADVANCED_ID, label: ADVANCED_LABEL },
 ];
@@ -234,7 +242,7 @@ function MainCheckStatus({
   saved,
 }: {
   target: FactorySettingsTarget;
-  saved: Pick<FactoryProjectSettings, "mainCheckCommand">;
+  saved: Pick<FactoryProjectSettings, "mainCheckCommand" | "verifyCommand">;
 }) {
   const { environmentId, projectId } = target;
   const query = useEnvironmentQuery(
@@ -253,7 +261,7 @@ function MainCheckStatus({
       environmentId={environmentId}
       projectId={projectId}
       running={running !== null}
-      noCommand={saved.mainCheckCommand === null}
+      noCommand={factoryMainCheckCommand(saved) === null}
       className="text-xs"
     >
       <p
@@ -304,6 +312,8 @@ function SettingsEditor({
     factoryEnvironment.discoverCommands.permissionAtom(target.environmentId),
   );
   const pipelineServed = useAtomValue(factoryEnvironment.pipeline(target.environmentId));
+  const cleanupServed =
+    useServerConfigs().get(target.environmentId)?.environment.capabilities.branchHygiene === true;
   const [discovery, setDiscovery] = useState<FactoryCommandDiscovery | null>(null);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const commandSetup = commandSetupPermitted && factorySettingsMode(access) === "editable";
@@ -485,7 +495,10 @@ function SettingsEditor({
         aria-label={gt`Factory settings`}
         className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs"
       >
-        {SECTION_LINKS.filter((link) => pipelineServed || link.pipeline !== true).map((link) => (
+        {SECTION_LINKS.filter(
+          (link) =>
+            (pipelineServed || link.pipeline !== true) && (cleanupServed || link.cleanup !== true),
+        ).map((link) => (
           <a
             key={link.id}
             href={`#${link.id}`}
@@ -521,7 +534,12 @@ function SettingsEditor({
           factorySetupHelp(discovery, messages),
           factorySetupPlaceholder(discovery, messages),
         )}
-        {commandEditor("mainCheckCommand", gt`Main check`)}
+        {commandEditor(
+          "mainCheckCommand",
+          gt`Main check`,
+          undefined,
+          factoryMainCheckPlaceholder(draft.verifyCommand, messages),
+        )}
         <CommandRule />
       </div>
       <MainCheckStatus target={target} saved={draft.base} />
@@ -566,6 +584,10 @@ function SettingsEditor({
           }
           onDraft={setDraft}
         />
+      ) : null}
+      <BranchesEditor draft={draft} errors={errors} disabled={disabled} onDraft={setDraft} />
+      {cleanupServed ? (
+        <DeliveryEndEditor draft={draft} errors={errors} disabled={disabled} onDraft={setDraft} />
       ) : null}
       <div className="space-y-2">
         <FactorySettingsHeading id="factory-limits">

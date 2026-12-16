@@ -34,10 +34,15 @@ const workBranchKey = (item: Pick<WorkPromptItem, "kind" | "ref">): string =>
  * stored.
  */
 export const workBranchName = (item: Pick<WorkPromptItem, "kind" | "ref" | "title">): string => {
-  const slug = slugWithoutAiNames(item.title, BRANCH_SLUG_MAX_CHARS);
-  const key = workBranchKey(item);
+  const { key, slug } = workBranchParts(item);
   return slug.length === 0 ? `feature/${key}` : `feature/${key}-${slug}`;
 };
+
+/** The key and title slug `workBranchName` names a branch with, for other branch patterns. */
+export const workBranchParts = (item: Pick<WorkPromptItem, "kind" | "ref" | "title">) => ({
+  key: workBranchKey(item),
+  slug: slugWithoutAiNames(item.title, BRANCH_SLUG_MAX_CHARS),
+});
 
 /** `<key>: <title>`, cut to the thread title limit. */
 export const workThreadTitle = (item: Pick<WorkPromptItem, "key" | "title">): string =>

@@ -29,10 +29,16 @@ project's settings under **Factory**, and the defaults work:
 - **Setup command** runs once in a new delivery worktree before the author's first turn, for
   example to install dependencies. Left empty, a project with exactly one package manager's
   lockfile installs from it (such as `npm ci` or `pnpm install --frozen-lockfile`).
-- **Main check** is optional. After a pull request merges, it runs on the base branch's latest
-  commit in a fresh worktree. A failure other than a timeout runs once more on the same commit, and only the second
-  result counts. While the last main check failed, Factory starts nothing new by itself, so work
-  does not pile onto a broken base branch; fix the branch, then **Check main now**.
+- **Main check** runs after a pull request merges, on the base branch's latest commit in a fresh
+  worktree. Left empty, it runs the verify command; save a lighter command if that is too slow.
+  A failure other than a timeout runs once more on the same commit, and only the second result
+  counts. While the last main check failed, Factory starts nothing new by itself, so work
+  does not pile onto a broken base branch. Instead it writes one high-priority item to fix main
+  in the project's first source that can create items, naming the command and the commit and
+  quoting the end of its log, queued when items start by themselves. That item is the only one
+  that may start while main fails. When a later main check passes, the hold ends, and the fix
+  item is closed with a note if nothing started it. You can also fix the branch yourself, then
+  **Check main now**.
 - **Role models** pick the author's and the reviewer's model and options, such as reasoning effort.
   The reviewer defaults to the author's model. An option is a request: the provider decides what
   it runs and how it bills.
@@ -65,10 +71,45 @@ Choose **Start** on an item in Work, then **Deliver**, or **Deliver work item** 
 palette. Deliver is offered on a connection allowed to run agents, while the item has no delivery
 in progress.
 
-Each delivery fetches the branch your checkout tracks and, when your checkout is only behind it,
-starts from that remote branch, so it includes pull requests already merged on the host. A
-checkout with commits of its own, no upstream or a failed fetch starts from its current commit.
-Your checkout is never moved.
+Each delivery starts from your repository's default branch, freshly fetched, whatever branch your
+project folder has checked out, and its pull request targets that branch. The default branch is
+the one your host names, or else the one your remote's `HEAD` points at. If it cannot be found or
+fetched, the delivery does not start and says why. A Work item's **Implement** and **Plan**
+threads that work in their own worktree start from the same place. Your checkout is never moved.
+
+To start from your checkout instead, set **Top-level items start from** to **Checkout** under
+**Branches** in **Settings → Factory**. Then a delivery fetches the branch your checkout tracks and,
+when your checkout is only behind it, starts from that remote branch; a checkout with commits of
+its own, no upstream or a failed fetch starts from its current commit. A delivery or thread
+already started keeps the base it started from.
+
+An item with a parent, such as a Jira ticket under an epic or a GitHub sub-issue, works on its
+parent's branch instead, so an epic's tickets collect there rather than landing on the default
+branch one at a time. The branch is named by **Parent branch pattern** under **Branches** in
+**Settings → Factory**, `release/{key}` unless you change it: `{key}` is the parent's key and
+`{slug}` its title, as in the item's own `feature/` branch. When the parent's branch does not exist
+yet, Factory makes it from where an item with no parent starts and pushes it to your remote; when
+it does, Factory fetches it first. The item's pull request targets the parent's branch, and before
+it merges Factory brings in what merged into the parent's branch since. A sub-task under a story
+under an epic works on the story's branch, which is made from the epic's. When the parent cannot
+be read or its branch cannot be made or pushed, the delivery does not start and names the parent
+and the branch; it never falls back to the default branch. Factory's answer to a start names the
+branch the delivery started from.
+
+When Factory merges a child's pull request and sets the child done, it checks the parent. If every
+child of the parent is done and the parent's branch has commits its base lacks, Factory opens a
+pull request from the parent's branch into the branch it was made from. It is titled with the
+parent's key and title, and lists the children merged into it with their pull requests. Turn on
+**Parent pull request as draft** under **Branches** to open it as a draft. Factory writes a note on
+the parent linking the pull request. It never opens a second one while one is open, and it never
+sets the parent done: review and merge the pull request yourself. If the pull request cannot be
+opened, the reason is written as a note on the parent, and the child's delivery still finishes.
+
+Factory checks only when it closes out a merged child. If you close the last child by hand in your
+tracker, no pull request opens for the parent; open it yourself. The same applies one level up: a
+story's pull request into its epic's branch leads to the epic's pull request only when Factory
+closes the story out after a merge. If you merge the story's pull request by hand, open the epic's
+yourself when its children are done.
 
 An item does not need acceptance criteria: a title or one line is enough. When it lists none, the
 author and the reviewer each infer the few behaviors it asks for, and the pull request
@@ -195,8 +236,10 @@ Common reasons:
   links to the verify setting. **Resume** runs the verify command saved at that moment.
 - **Factory needs your decision.** The author or a reviewer found something only you can decide
   or supply, such as a choice the item leaves open or an asset only you have, and the section lists
-  their questions. Answer in a comment on the item, then **Resume**: the agent that asked reads your
-  answer and goes on from where it stopped. Committing what was missing yourself works too.
+  their questions. Press **Answer** to open the thread that asked and reply there: your reply is
+  the answer, and the delivery runs again at once, from where it stopped. You can also comment on
+  the item and **Resume**, or **Resume** without an answer. Committing what was missing yourself
+  works too.
 - **A review still requires changes** with no review round left, the same review came back on an
   unchanged commit, or the code changed during review.
 - **Setup failed.** Fix the setup command or what it needs, then **Resume**.
@@ -241,9 +284,8 @@ conflict sends the author a turn to resolve it. A project's deliveries merge one
 host refuses the merge, for example over a required check, the delivery blocks: merge it yourself
 or **Resume**.
 
-After the merge, Factory removes the delivery's worktree unless it holds uncommitted changes, a
-thread still works in it, or a commit is missing on the remote. The branch always stays. Factory
-settles the delivery's idle threads, except ones you wrote in since its last turn, and archives
+After the merge, Factory [cleans up](#what-a-delivery-leaves-behind) the delivery's worktree and
+branches. It settles the delivery's idle threads, except ones you wrote in since its last turn, and archives
 them a week later; **Settings → Archive** brings them back. A
 [SonarQube backlog](./work.md#sonarqube) item finishes only once an analysis of the main branch
 stops reporting its issues, within half an hour, or the delivery blocks.
@@ -260,13 +302,34 @@ the queue until you queue or deliver it again.
   unless you reviewed it before starting. A delivery blocked because its branch did not settle
   goes on by itself once a later turn in its author's thread commits the work.
 - **Cancel delivery** asks first, then interrupts the delivery's agents and ends it, and the item
-  leaves the queue. The branch and commits stay: Factory pushes a branch with commits the remote
-  lacks, after the same checks as a pull request, without opening one. It removes the worktree
-  once everything is on the remote, nothing is uncommitted and no thread is working in it. An open
-  pull request stays open.
+  leaves the queue. What becomes of its branch is
+  [the project's choice](#what-a-delivery-leaves-behind). An open pull request stays open, and so
+  does its branch.
 
 A done or cancelled delivery does not reopen. Deliver the item again instead; the new delivery
 gets a branch of its own, named like the first with `-2`, `-3` and so on added.
+
+## What a delivery leaves behind
+
+Each project decides under **After a delivery** in its Factory settings:
+
+- **Delete the remote branch after merge** and **Delete the local branch after merge** are on.
+  GitHub can delete merged branches by itself too, with **Automatically delete head branches** in
+  the repository's settings there. The two work together.
+- **Remove the worktree** is on.
+- **A cancelled delivery's branch** stays on the machine, unpushed. Once the item is done, Factory
+  deletes it if its commits are merged or on the remote; otherwise it stays until you delete it.
+  **Push** also pushes it when you cancel, after the same checks as a pull request. **Delete**
+  deletes it here and on the remote, merged or not.
+- **Propose old branches for deletion** lists unmerged leftovers under **Clean up merged…** once
+  they are that many days old. Leave it empty for never.
+
+Whatever the settings say, Factory keeps a worktree with uncommitted changes or a thread working in
+it, the branch checked out there, a branch with an open pull request, and commits that were never
+pushed. The delivery says what became of its branch. A branch Factory could not delete yet is tried
+again as later deliveries finish, which is also when a parent item's own branch goes once you have
+merged it. Branches from before you had these settings wait for you in
+[Branches and worktrees](./project-settings.md#branches-and-worktrees).
 
 ## Customize prompts
 

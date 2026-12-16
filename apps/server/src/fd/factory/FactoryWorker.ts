@@ -23,6 +23,7 @@ import * as TxRef from "effect/TxRef";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import type * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as FactoryAdmission from "./FactoryAdmission.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
@@ -498,6 +499,7 @@ const make = Effect.gen(function* () {
   const children = yield* FactoryChildren.FactoryChildren;
   const commentStore = yield* FactoryWorkCommentStore.FactoryWorkCommentStore;
   const poster = yield* FactoryWorkComments.FactoryWorkComments;
+  const branchCleanup = yield* FactoryBranchCleanup.FactoryBranchCleanup;
   const changes = yield* FactoryChanges.FactoryChanges;
   const admission = yield* FactoryAdmission.FactoryAdmission;
   const mainCheck = yield* FactoryMainCheck.FactoryMainCheck;
@@ -555,27 +557,60 @@ const make = Effect.gen(function* () {
   );
   const queueComment = (job: CommentJob) =>
     TxRef.update(outstanding, (count) => count + 1).pipe(Effect.andThen(commentLane.enqueue(job)));
-  // An ended delivery's branch is pushed, then its worktree removed and its idle threads settled,
-  // on a lane of its own, so a slow remote never holds up a cancel. Suspended: a port that has none
-  // never undoes a cancel. It runs again as each of a cancelled or done family's runs ends (see
-  // `removeAfterEndedRun`), so a thread, or a worktree it kept, is handled once it stopped.
+  // Pushing, removing and deleting what an ended delivery left runs on a lane of its own, so a slow
+  // remote never holds up a cancel or a close-out. Suspended: a port that has none never undoes a
+  // cancel. It runs again as each of a family's runs ends (see `removeAfterEndedRun`), so what a
+  // thread still held is handled once it stopped.
   const endPushLane = yield* makeDrainableWorker(
-    (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
-      Effect.suspend(() => pullRequests.pushEnded(delivery)).pipe(
-        Effect.andThen(Effect.suspend(() => pullRequests.removeEndedWorktree(delivery))),
+    ({
+      delivery,
+      push,
+    }: {
+      readonly delivery: FactoryDeliveryStore.StoredFactoryDelivery;
+      /** False right after a close-out, which pushed and removed under the delivery's lock. */
+      readonly push: boolean;
+    }) =>
+      (push
+        ? Effect.suspend(() => pullRequests.pushEnded(delivery)).pipe(
+            Effect.andThen(Effect.suspend(() => pullRequests.removeEndedWorktree(delivery))),
+          )
+        : Effect.void
+      ).pipe(
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.interrupt
             : Effect.logWarning("factory could not push an ended delivery's branch", cause),
         ),
         Effect.andThen(Effect.suspend(() => settleFamily(delivery))),
+        Effect.andThen(Effect.suspend(() => cleanUpBranches(delivery))),
         Effect.ensuring(TxRef.update(outstanding, (count) => count - 1)),
       ),
   );
-  const queueEndPush = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
+  const queueEndPush = (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    options: { readonly push: boolean } = { push: true },
+  ) =>
     TxRef.update(outstanding, (count) => count + 1).pipe(
-      Effect.andThen(endPushLane.enqueue(delivery)),
+      Effect.andThen(endPushLane.enqueue({ delivery, ...options })),
     );
+  /** The item's earlier worktrees go first: a branch checked out in one stays. Never fails. */
+  const cleanUpBranches = Effect.fn("FactoryWorker.cleanUpBranches")(
+    function* (delivery: FactoryDeliveryStore.StoredFactoryDelivery) {
+      const done = delivery.state.status === "done";
+      if (done) {
+        for (const earlier of yield* deliveries.listByItem(delivery.itemRef)) {
+          if (earlier.state.status !== "cancelled") continue;
+          yield* pullRequests.removeEndedWorktree(earlier);
+        }
+      }
+      yield* branchCleanup.ended(delivery, done ? yield* pullRequests.mergedHead(delivery) : null);
+    },
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("factory could not clean up an ended delivery's branches", cause),
+    ),
+  );
 
   // A merged delivery's main check runs on its own lane, so a slow check never holds up a delivery.
   // Suspended: a `run` that throws fails here, not the close-out. A recorded or skipped result
@@ -1510,7 +1545,9 @@ const make = Effect.gen(function* () {
     );
     return Effect.tap(fed, (stored) =>
       closed && Option.isSome(stored) && stored.value.state.status === "done"
-        ? settleFamily(stored.value)
+        ? settleFamily(stored.value).pipe(
+            Effect.andThen(queueEndPush(stored.value, { push: false })),
+          )
         : Effect.void,
     );
   };

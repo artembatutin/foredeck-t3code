@@ -14,18 +14,27 @@ import {
   workItemScopeChanged,
   type WorkSourceConfig,
 } from "@t3tools/contracts/fd/work-management";
+import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as ServerConfig from "../../config.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as OrchestrationEventStore from "../../persistence/OrchestrationEventStore.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as VcsProcess from "../../vcs/VcsProcess.ts";
+import * as Factory from "../factory/index.ts";
 import type { WorkActor } from "./authority.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
 import {
@@ -70,6 +79,9 @@ const setup = (
     readonly noProjectModel?: boolean;
     readonly kind?: "markdown" | "github" | "jira";
     readonly turnedOff?: ProviderInstanceId;
+    /** The project's checkout, and where new threads there start (Factory's branch settings). */
+    readonly workspaceRoot?: string;
+    readonly startBase?: Layer.Layer<never, never, SqlClient.SqlClient>;
   } = {},
 ) =>
   Effect.sync(() => {
@@ -80,7 +92,7 @@ const setup = (
     );
     const harness = makeHarness([markdown.adapter]);
     harness.projects.set(projectId, {
-      ...projectRow(projectId, "/projects/alpha"),
+      ...projectRow(projectId, options.workspaceRoot ?? "/projects/alpha"),
       defaultModelSelection: options.noProjectModel === true ? null : modelSelection,
       defaultThreadEnvMode: options.threadEnvMode ?? null,
     });
@@ -141,6 +153,7 @@ const setup = (
     );
     const layer = Layer.mergeAll(WorkThreads.layer, reactor).pipe(
       Layer.provide(launches),
+      Layer.provide(options.startBase ?? Layer.empty),
       Layer.provideMerge(harness.layer),
       Layer.provide(
         ServerSettings.layerTest(
@@ -698,5 +711,197 @@ describe("WorkThreads.start", () => {
         assert.isFalse(link?.snapshot.autoStarted);
       }).pipe(Effect.provide(layer));
     }),
+  );
+});
+
+const gitLayer = GitVcsDriver.layer.pipe(
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "fd-work-start-base-" })),
+  Layer.provideMerge(VcsProcess.layer),
+  Layer.provideMerge(NodeCrypto.layer),
+  Layer.provideMerge(NodeServices.layer),
+);
+
+const git = (cwd: string, args: ReadonlyArray<string>) =>
+  Effect.flatMap(GitVcsDriver.GitVcsDriver, (driver) =>
+    driver.execute({ operation: "test.git", cwd, args, timeoutMs: 10_000 }),
+  ).pipe(Effect.map((result) => result.stdout.trim()));
+
+const emptyCommit = (cwd: string, message: string) =>
+  git(cwd, [
+    "-c",
+    "user.name=Ada Lovelace",
+    "-c",
+    "user.email=ada@example.com",
+    "commit",
+    "--no-verify",
+    "--no-gpg-sign",
+    "--allow-empty",
+    "-m",
+    message,
+  ]);
+
+/**
+ * A remote whose `main` moved on after the project's checkout was cloned, and the checkout on a
+ * feature branch of its own: where a delivery of an item starts there depends on the setting.
+ */
+const checkoutOnFeatureBranch = Effect.gen(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-work-start-base-" });
+  const remote = path.join(root, "remote.git");
+  const host = path.join(root, "host");
+  const checkout = path.join(root, "checkout");
+  yield* git(root, ["init", "--bare", "-b", "main", remote]);
+  yield* git(root, ["clone", "--quiet", remote, host]);
+  yield* git(host, ["checkout", "-b", "main"]);
+  yield* emptyCommit(host, "chore: root");
+  yield* git(host, ["push", "--quiet", "origin", "main"]);
+  yield* git(root, ["clone", "--quiet", remote, checkout]);
+  yield* git(checkout, ["checkout", "--quiet", "--no-track", "-b", "feature/elsewhere"]);
+  yield* emptyCommit(checkout, "feat: work in progress");
+  yield* emptyCommit(host, "feat: merged on the host");
+  yield* git(host, ["push", "--quiet", "origin", "main"]);
+  return { checkout, merged: yield* git(host, ["rev-parse", "HEAD"]) };
+});
+
+/** Factory's branch settings as the server provides them to Work, over the same database. */
+const factoryStartBase = Factory.layerWorkStartBase.pipe(
+  Layer.provide(Factory.FactorySettings.layer),
+  Layer.provide(Factory.layerPersistence),
+  Layer.provide(gitLayer),
+  Layer.orDie,
+);
+
+const checkoutSettings = Schema.decodeSync(FactoryProjectSettings)({
+  branches: { topLevelStart: "checkout" },
+});
+
+/** Factory's branch settings for a project that starts new work from its checkout. */
+const checkoutStartBase = Factory.layerWorkStartBase.pipe(
+  Layer.provide(
+    Layer.mock(Factory.FactorySettings.FactorySettings)({
+      get: () => Effect.succeed(checkoutSettings),
+    }),
+  ),
+  Layer.provide(gitLayer),
+  Layer.orDie,
+);
+
+describe("WorkThreads.start with Factory's branch settings", () => {
+  const start = (mode: "implement" | "plan" | "scope") =>
+    Effect.gen(function* () {
+      const threads = yield* WorkThreads.WorkThreads;
+      const item = yield* createItem;
+      return yield* threads.start(starter, {
+        ref: item.ref,
+        creationSource: "web",
+        mode,
+        workspaceStrategy: { type: "worktree" },
+        force: true,
+      });
+    });
+
+  const launchedBases = (control: LaunchControl) =>
+    control.launched.map((launch) =>
+      launch.workspaceStrategy?.type === "worktree" ? launch.workspaceStrategy.baseRef : null,
+    );
+
+  it.effect.each(["implement", "plan"] as const)(
+    "starts a %s thread from the default branch a delivery starts from",
+    (mode) =>
+      Effect.gen(function* () {
+        const { checkout, merged } = yield* checkoutOnFeatureBranch;
+        const { control, layer } = yield* setup({
+          workspaceRoot: checkout,
+          startBase: factoryStartBase,
+        });
+        yield* start(mode).pipe(Effect.provide(layer));
+
+        assert.deepStrictEqual(launchedBases(control), ["refs/remotes/origin/main"]);
+        assert.strictEqual(yield* git(checkout, ["rev-parse", "refs/remotes/origin/main"]), merged);
+      }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.effect("starts a scope thread from HEAD as before", () =>
+    Effect.gen(function* () {
+      const { checkout } = yield* checkoutOnFeatureBranch;
+      const { control, layer } = yield* setup({
+        workspaceRoot: checkout,
+        startBase: factoryStartBase,
+      });
+      yield* start("scope").pipe(Effect.provide(layer));
+      assert.deepStrictEqual(launchedBases(control), ["HEAD"]);
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.effect("starts from the checkout when the project's settings say so", () =>
+    Effect.gen(function* () {
+      const { checkout } = yield* checkoutOnFeatureBranch;
+      const { control, layer } = yield* setup({
+        workspaceRoot: checkout,
+        startBase: checkoutStartBase,
+      });
+      yield* start("implement").pipe(Effect.provide(layer));
+      // The checkout's branch tracks no remote branch, so the checkout rule answers HEAD.
+      assert.deepStrictEqual(launchedBases(control), ["HEAD"]);
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.effect("starts a child's implement thread on its parent's branch, made from main", () =>
+    Effect.gen(function* () {
+      const { checkout, merged } = yield* checkoutOnFeatureBranch;
+      const { control, layer } = yield* setup({
+        workspaceRoot: checkout,
+        startBase: factoryStartBase,
+      });
+      const parent = yield* Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const threads = yield* WorkThreads.WorkThreads;
+        const source = yield* work.saveSource(owner, {
+          projectId,
+          label: "Tasks",
+          config: markdownConfig("tasks"),
+        });
+        const epic = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Epic" });
+        const child = yield* work.createItem(owner, {
+          sourceId: source.sourceId,
+          title: "Ticket",
+          parent: epic.ref.itemId,
+        });
+        yield* threads.start(starter, {
+          ref: child.ref,
+          creationSource: "web",
+          mode: "implement",
+          workspaceStrategy: { type: "worktree" },
+          force: true,
+        });
+        return epic;
+      }).pipe(Effect.provide(layer));
+
+      const branch = `release/${parent.ref.itemId}`;
+      assert.deepStrictEqual(launchedBases(control), [`refs/remotes/origin/${branch}`]);
+      assert.include(yield* git(checkout, ["ls-remote", "--heads", "origin", branch]), merged);
+      assert.strictEqual(
+        yield* git(checkout, ["config", `branch.${branch}.t3-merge-base`]),
+        "main",
+      );
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.effect(
+    "refuses an implement start, naming the setting, when the default branch cannot be fetched",
+    () =>
+      Effect.gen(function* () {
+        const { checkout } = yield* checkoutOnFeatureBranch;
+        yield* git(checkout, ["remote", "set-url", "origin", "/nonexistent/remote.git"]);
+        const { control, layer } = yield* setup({
+          workspaceRoot: checkout,
+          startBase: factoryStartBase,
+        });
+        const refused = yield* Effect.flip(start("implement").pipe(Effect.provide(layer)));
+        assert.strictEqual(refused._tag, "WorkInvalid");
+        assert.include(refused.message, '"Top-level items start from"');
+        assert.strictEqual(control.launched.length, 0);
+      }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
 });

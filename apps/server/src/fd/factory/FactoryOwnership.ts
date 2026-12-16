@@ -164,13 +164,18 @@ const taskOf = (thread: FamilyThread, run: OrchestrationV2Run) => {
   return spawned && thread.forkedFrom?.type === "node" ? thread.forkedFrom.nodeId : undefined;
 };
 
+/** A message the owner typed in a client of theirs; never Factory's, Work's or an agent's. */
+export const isOwnerClientMessage = (
+  message: Pick<OrchestrationV2ConversationMessage, "createdBy" | "creationSource">,
+) => message.createdBy === "user" && OWNER_SOURCES.has(message.creationSource);
+
 /**
  * What the owner started on purpose: an answer to an asynchronous question (governed callers
  * cannot send one), the owner's own message from a client, and a schedule's prompt.
  */
 const isOwnersOwn = (message: OrchestrationV2ConversationMessage) =>
   message.id.startsWith(ASYNC_ANSWER) ||
-  (message.createdBy === "user" && OWNER_SOURCES.has(message.creationSource)) ||
+  isOwnerClientMessage(message) ||
   message.scheduledTaskId !== undefined;
 
 /** Factory work for `root` stays itself; anything else on a family thread is unknown. */

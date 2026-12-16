@@ -50,6 +50,7 @@ import * as FactoryPullRequest from "../FactoryPullRequest.ts";
 import * as FactoryRecord from "../FactoryRecord.ts";
 import * as FactoryReview from "../FactoryReview.ts";
 import * as FactoryBuildBehind from "../FactoryBuildBehind.ts";
+import * as FactoryBranchCleanup from "../FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
@@ -132,6 +133,7 @@ describe("Factory plan RPC errors", () => {
     wsHandlers({
       factory: FactoryService.FactoryService.of({
         start: () => unexpected,
+        answerInThread: () => unexpected,
         startNext: () => unexpected,
         projectOverview: () => unexpected,
         queue: () => unexpected,
@@ -355,6 +357,7 @@ const plannerThreads = (calls: PlannerCalls, release: Deferred.Deferred<void>) =
       checkThreadHostPolicy: () => Effect.die("host policy not scripted"),
       checkReviewedThread: () => Effect.die("reviewed turn not scripted"),
       prepareReviewedTurn: () => Effect.die("reviewed turn not scripted"),
+      userMessages: () => Effect.die("not scripted"),
       interruptRun: (_delivery, { threadId }) =>
         Effect.sync(() => calls.interrupted.push(threadId)),
     }),
@@ -364,7 +367,10 @@ const plannerThreads = (calls: PlannerCalls, release: Deferred.Deferred<void>) =
 const makeLayer = (calls: PlannerCalls, release: Deferred.Deferred<void>) =>
   FactoryService.layer.pipe(
     Layer.provideMerge(
-      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+      FactoryWorker.layer.pipe(
+        Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+        Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+      ),
     ),
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provide(plannerThreads(calls, release)),
@@ -562,6 +568,7 @@ describe("Factory plan RPC authorization", () => {
       const handlers = wsHandlers({
         factory: FactoryService.FactoryService.of({
           start: () => unexpected,
+          answerInThread: () => unexpected,
           startNext: () => unexpected,
           projectOverview: () => unexpected,
           queue: () => unexpected,

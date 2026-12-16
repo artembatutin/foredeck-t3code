@@ -23,6 +23,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -115,6 +116,7 @@ const scriptedThreads = (world: World) =>
       checkReviewedThread: () => Effect.die("reviewed turn not scripted"),
       prepareReviewedTurn: () => Effect.die("reviewed turn not scripted"),
       interruptRun: () => Effect.die("interrupt not scripted"),
+      userMessages: () => Effect.die("not scripted"),
     }),
   );
 
@@ -122,7 +124,10 @@ const scriptedThreads = (world: World) =>
 const makeLayer = (world: World) =>
   FactoryService.layer.pipe(
     Layer.provideMerge(
-      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+      FactoryWorker.layer.pipe(
+        Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+        Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+      ),
     ),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),

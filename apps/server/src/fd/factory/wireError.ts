@@ -12,6 +12,7 @@ import type * as FactorySettings from "./FactorySettings.ts";
 import type * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import type { FactoryBranchUnavailableError } from "./git/freshBranch.ts";
 import type { FactoryRemoteMissingError } from "./git/remote.ts";
+import type { ParentBranchError, ProjectStartBaseError } from "./git/startBase.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import type { FactoryReviewedExecutionInvalidError } from "./reviewedExecution.ts";
 import type * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -22,6 +23,7 @@ export type FactoryServiceError =
   | FactorySettings.FactorySettingsStorageError
   | FactorySettings.FactoryUnknownPipelineError
   | FactorySettings.FactoryPipelineInvalidError
+  | FactorySettings.FactoryBranchPatternInvalidError
   | FactorySettings.FactoryVerifyCommandMissingError
   | FactoryService.FactoryParentRetiredError
   | FactoryService.FactoryDeliveryIdError
@@ -43,6 +45,8 @@ export type FactoryServiceError =
   | FactoryThreadEffects.FactoryModelMissingError
   | FactoryBranchUnavailableError
   | FactoryRemoteMissingError
+  | ProjectStartBaseError
+  | ParentBranchError
   | FactoryStoreError
   | ThreadLaunch.ThreadLaunchBaseRefError
   | ThreadLaunch.ThreadLaunchBranchExistsError
@@ -213,6 +217,11 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
         message:
           "Nothing started: this project's repository has no Git remote, and Factory needs one to open the delivery's pull request. Add one with `git remote add origin <url>`, push the main branch, then deliver again.",
       });
+    // Its message names the setting that chose the default branch, and none of Git's own text.
+    case "ProjectStartBaseError":
+    // Its message names the parent and its branch.
+    case "ParentBranchError":
+      return new FactoryError({ reason: "refused", message: error.message });
     case "ThreadLaunchBranchConflictError":
       return new FactoryError({
         reason: "refused",
@@ -240,6 +249,8 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
         reason: "invalid_request",
         message: "This server does not have the selected Factory pipeline.",
       });
+    case "FactoryBranchPatternInvalidError":
+      return new FactoryError({ reason: "invalid_request", message: error.message });
     case "FactoryPipelineInvalidError":
       return new FactoryError({
         reason: "invalid_request",

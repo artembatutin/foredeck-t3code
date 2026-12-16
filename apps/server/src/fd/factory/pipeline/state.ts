@@ -333,6 +333,11 @@ export interface FactoryAcceptedReview {
    * (see `owner_decision`): each such criterion and what the owner must decide or supply.
    */
   readonly ownerDecision?: ReadonlyArray<string>;
+  /**
+   * Set on a blocking review of the commit the author's fix-review reply left unchanged: that
+   * reply, bounded. When the review repeats findings, the owner settles them with it.
+   */
+  readonly authorReply?: string;
 }
 
 /**
@@ -634,10 +639,16 @@ export interface FactoryResumeCheck {
   /** Set when the forge still reports the token scope a blocked push was refused for missing. */
   readonly credentialScopeMissing?: true;
   /**
-   * For a delivery blocked `owner_decision`: the comments people left on its item since it blocked,
-   * as one text; absent when there are none or they could not be read.
+   * For a delivery blocked `owner_decision`: the owner's messages in the thread that asked and the
+   * comments people left on its item since it blocked, oldest first, as one text; absent when
+   * there are none or they could not be read.
    */
   readonly ownerAnswer?: string;
+  /**
+   * The run the owner's reply in the thread that asked started: it is the answer's turn, which the
+   * delivery awaits instead of sending one of its own. Absent for a Resume.
+   */
+  readonly answerRun?: RunId;
   /**
    * The worktree once the author has launched, or once a parent recorded the thread its pull
    * request is linked to; null before.
@@ -1070,15 +1081,17 @@ export type FactoryBlock =
    */
   | { readonly reason: "done_refused"; readonly summary: FactoryReviewSummary }
   /**
-   * Only the owner can take the delivery further: the author asked these questions, or the
-   * reviewer's only unmet criteria are the owner's to decide or supply. Resume sends the owner's
-   * comments on the item to `threadId`.
+   * Only the owner can go on: the author asked, the reviewer's unmet criteria are the owner's, or
+   * the reviewer and the author's unchanged repair disagree (`disagreement`). A reply in `threadId`
+   * answers and resumes it, as Resume does with the item's comments; a disagreement resumed with
+   * no answer resumes as `repeated_failure` does.
    */
   | {
       readonly reason: "owner_decision";
       readonly role: FactoryOwnerAsker;
       readonly threadId: ThreadId;
       readonly questions: ReadonlyArray<string>;
+      readonly disagreement?: true;
     }
   /** A review was submitted after HEAD moved from the verified receipt or the tree got dirty. */
   | { readonly reason: "code_changed"; readonly changes: ReadonlyArray<FactoryReceiptRefusal> }

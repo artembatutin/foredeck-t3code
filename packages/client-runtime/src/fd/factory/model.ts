@@ -248,27 +248,88 @@ export const factoryNeedsYou = (
 };
 
 /**
- * The one sentence a blocked delivery's Work row and card lead with. `ask` is set only when it
- * names what the owner must do; otherwise it says Factory stopped and why, never that the owner
- * is needed.
+ * What a blocked delivery's Work row, Factory row and card lead with. `text` is the owner's
+ * question when `ask` is set, otherwise the short action that clears the block; `reason` then
+ * follows it with why Factory stopped. `command` is a command the action names, whole, to copy.
  */
 export interface FactoryBlockedLine {
   readonly ask: boolean;
   readonly text: string;
+  readonly reason?: string;
+  readonly command?: string;
 }
 
 /** The prefix the server puts on a reviewer's owner question: `Criterion 2 (its requirement): `. */
 const CRITERION_PREFIX = /^Criterion \d+(?: \((?:[^()]|\([^()]*\))*\))?: /;
 
 /**
- * What a blocked delivery leads with: what only the owner can do, read from what its last review
- * left to them (`ownerDecision`) when its review blocked it, else from an owner decision's first
- * question; otherwise "Factory stopped" with the first line of its reason. Undefined unless it is
- * blocked.
+ * The one short line that says what clears a block, for each reason: what the owner runs or does,
+ * then what Resume does where it moves the delivery. A command the block names is shown whole.
+ */
+export const factoryBlockedAction = (
+  code: FactoryBlockReason | null | undefined,
+  command: string | undefined,
+  resolve: M = mFallback,
+): string => {
+  switch (code) {
+    case "credential_scope":
+      return command === undefined
+        ? resolve(msg("Run the command it names, then Resume"))
+        : resolve(msg`Run \`${{ command }}\`, then Resume`);
+    case "owner_decision":
+      return resolve(msg("Reply to answer"));
+    case "merge_conflict":
+      return resolve(msg("Resolve the conflicts or Resume to let the author try"));
+    case "effect_failed":
+      return resolve(msg("Resume to try again"));
+    case "run_ended":
+    case "unsettled":
+      return resolve(msg("Open its thread to see why, then Resume"));
+    case "thread_deleted":
+      return resolve(msg("Resume to go on without that thread"));
+    case "unsupported_stage":
+      return resolve(msg("Cancel it: this server cannot run that stage"));
+    case "verify_failed":
+      return resolve(msg("Fix what verify reports, then Resume"));
+    case "repeated_failure":
+      return resolve(msg("Resume to start again from verify"));
+    case "receipt_refused":
+    case "code_changed":
+    case "record_mismatch":
+      return resolve(msg("Commit or discard the worktree's changes, then Resume"));
+    case "review_changes_required":
+      return resolve(msg("Read the review, then Resume to verify and review again"));
+    case "done_refused":
+      return resolve(msg("Resume to review the author's report again"));
+    case "invalid_submission":
+      return resolve(msg("Resume to ask for a new submission"));
+    case "plan_empty":
+      return resolve(msg("Resume to plan again, or cancel it"));
+    case "follow_through_exhausted":
+      return resolve(msg("Resume to allow more follow-through rounds"));
+    case "allowance_exhausted":
+      return resolve(msg("Cancel it, or deliver the item again for more rounds"));
+    case "reviewed_refused":
+      return resolve(msg("Fix what it names, then Resume"));
+    case "watch_ended":
+      return resolve(msg("Resume to follow the pull request again"));
+    case "unknown":
+    case null:
+    case undefined:
+      return resolve(msg("Fix what it names, then Resume or cancel it"));
+  }
+};
+
+/**
+ * What a blocked delivery leads with: what only the owner can decide, read from what its last
+ * review left to them (`ownerDecision`) when its review blocked it, else from an owner decision's
+ * first question; otherwise the action that clears its block (see `factoryBlockedAction`), then
+ * the first line of its reason. Undefined unless it is blocked.
  */
 export const factoryBlockedLine = (
   delivery: Pick<FactoryDelivery, "status" | "needsYou" | "blockReason" | "stage"> & {
     readonly reviews?: FactoryDelivery["reviews"] | undefined;
+    readonly blockCommand?: string | undefined;
   },
   resolve: M = mFallback,
 ): FactoryBlockedLine | undefined => {
@@ -293,13 +354,16 @@ export const factoryBlockedLine = (
       .trim();
     if (question !== undefined && question !== "") return { ask: true, text: question };
   }
+  const command = delivery.blockCommand?.trim() || undefined;
   const reason = lines[0];
   return {
     ask: false,
-    text:
+    text: factoryBlockedAction(delivery.blockReason, command, resolve),
+    reason:
       reason === undefined
         ? resolve(msg("Factory stopped."))
         : resolve(msg`Factory stopped: ${{ reason }}`),
+    ...(command === undefined ? {} : { command }),
   };
 };
 
@@ -414,7 +478,8 @@ export const factoryBlockedNextStep = (
   resolve: M = mFallback,
 ): string | null => {
   switch (code) {
-    // The server's text ends in how to answer: a comment on the item, then Resume.
+    // The server's text ends in how to answer: a reply in the thread that asked, or a comment
+    // on the item and Resume.
     case "allowance_exhausted":
     case "owner_decision":
       return null;
@@ -773,12 +838,12 @@ const statusNextAction = (
         outcome === "closed"
           ? resolve(
               msg(
-                "Its pull request closed without merging; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.",
+                "Its pull request closed without merging. The project's Factory settings say whether its branch and worktree stay; commits that were never pushed always do.",
               ),
             )
           : resolve(
               msg(
-                "Its branch and commits stay. Its worktree is removed once its commits are on the remote and nothing is working in it.",
+                "The project's Factory settings say whether its branch and worktree stay; commits that were never pushed always do.",
               ),
             ),
       );

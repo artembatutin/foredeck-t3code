@@ -82,6 +82,36 @@ describe("mobileFleetRows", () => {
     expect(row).toMatchObject({ line: "PR #7", forYou: true });
   });
 
+  it("says who asks the owner and what, then that a reply answers it, on lines of their own", () => {
+    const question = "Which crash reporter should the app use: Sentry or Bugsnag?";
+    const [row] = mobileFleetRows(
+      [
+        env(envA, [
+          delivery("asks", "2026-10-26T08:00:00.000Z", {
+            status: "blocked",
+            blockReason: "owner_decision",
+            stage: { name: "author", kind: "agent" },
+            askingThreadId: ThreadId.make("thread-author"),
+            needsYou: [
+              "The author needs your decision to go on:",
+              `- ${question}`,
+              "- Should the privacy declarations name it?",
+              "Reply in the author's thread to answer, or comment on the item and Resume.",
+            ].join("\n"),
+          }),
+        ]),
+      ],
+      LABELS,
+    );
+    // The row clamps its line to two lines: the ask is all of it, and the reply line is its own.
+    expect(row).toMatchObject({
+      line: `The author asks: ${question}`,
+      nextStep: "A reply in its thread answers it.",
+      forYou: true,
+    });
+    expect(row?.fleet.action).toBe("answer");
+  });
+
   it("says the pull request's line before why it needs you, in the web row's order", () => {
     const threadId = ThreadId.make("thread-pr");
     const [row] = mobileFleetRows(
@@ -235,7 +265,7 @@ describe("mobileFleetRows", () => {
         expect.objectContaining({ label: "Verify", state: "failed" }),
       ]),
       elapsed: "blocked 3h",
-      line: "Verify failed twice with the same failure.",
+      line: "Resume to start again from verify\nVerify failed twice with the same failure.",
       forYou: true,
       nextStep:
         "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",

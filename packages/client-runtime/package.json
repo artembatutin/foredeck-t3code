@@ -671,6 +671,10 @@
       "types": "./src/fd/approvals/index.ts",
       "default": "./src/fd/approvals/index.ts"
     },
+    "./fd/branch-hygiene": {
+      "types": "./src/fd/branch-hygiene/index.ts",
+      "default": "./src/fd/branch-hygiene/index.ts"
+    },
     "./fd/multirepo": {
       "types": "./src/fd/multirepo/index.ts",
       "default": "./src/fd/multirepo/index.ts"

@@ -51,6 +51,15 @@ interface Read {
   readonly verifyCommand: FactoryCommand | null;
 }
 
+/** The stored delivery; what became of its branch is noted beside it, in the background. */
+const withoutCleanup = (
+  delivery: (StoredFactoryDelivery & { readonly branchCleanup?: unknown }) | undefined,
+) => {
+  if (delivery === undefined) return undefined;
+  const { branchCleanup: _, ...stored } = delivery;
+  return stored;
+};
+
 const awaitedRun = (delivery: StoredFactoryDelivery | undefined) => {
   const awaiting = delivery?.state.awaiting;
   return awaiting?.type === "run" ? awaiting : undefined;
@@ -171,7 +180,7 @@ describe("Factory delivery changes", () => {
             const stored = yield* run;
             assert.strictEqual(yield* current, before + 1);
             const [read] = yield* readsThrough(before + 1);
-            assert.deepStrictEqual(read?.delivery, stored);
+            assert.deepStrictEqual(withoutCleanup(read?.delivery), withoutCleanup(stored));
             return stored;
           });
 
@@ -217,10 +226,9 @@ describe("Factory delivery changes", () => {
           "FactoryCancelRefusedError",
         );
         assert.strictEqual(yield* current, settled);
-        assert.deepStrictEqual(
-          Option.getOrUndefined(yield* service.get(author.deliveryId)),
-          cancelled,
-        );
+        const kept = Option.getOrUndefined(yield* service.get(author.deliveryId));
+        assert.deepStrictEqual(withoutCleanup(kept), withoutCleanup(cancelled));
+        assert.strictEqual(kept?.branchCleanup?.local, "kept");
       }),
     ).pipe(Effect.orDie),
   );

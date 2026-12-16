@@ -39,6 +39,7 @@ import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { EllipsisIcon, FactoryIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { CommandBlock } from "../../components/CommandBlock";
 import { Button } from "../../components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
@@ -642,6 +643,9 @@ function ItemSection({
           {/* A card waiting on the owner says why and what to do before its buttons. */}
           {delivery.nextAction.forYou ? null : actions}
           {blockedLine === undefined ? null : <p className="font-medium">{blockedLine.text}</p>}
+          {blockedLine?.command === undefined ? null : (
+            <CommandBlock command={blockedLine.command} />
+          )}
           <FactoryStageStrip steps={stageStrip} />
           {delivery.nextAction.titleRestatesStatus || title === undefined ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
@@ -830,7 +834,14 @@ function ItemSection({
                     <dt className="text-muted-foreground">
                       <T context="git branch">Branch</T>
                     </dt>
-                    <dd className="break-all font-mono">{delivery.branch}</dd>
+                    <dd>
+                      <span className="break-all font-mono">{delivery.branch}</span>
+                      {delivery.branchCleanup === undefined ? null : (
+                        <span className="block text-muted-foreground">
+                          {delivery.branchCleanup}
+                        </span>
+                      )}
+                    </dd>
                   </div>
                 )}
               </dl>

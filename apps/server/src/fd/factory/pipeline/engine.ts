@@ -46,6 +46,7 @@ import type {
   FactorySettleResult,
   FactoryWatchState,
 } from "./state.ts";
+import { disagreementQuestions } from "./disagreement.ts";
 import { launchWorkspace } from "./stages/agent.ts";
 import { stageHandler } from "./stages/registry.ts";
 
@@ -381,9 +382,9 @@ const resume = (delivery: FactoryDeliveryState, check: FactoryResumeCheck): Fact
 };
 
 /**
- * Keeps the owner's answer as `ownerAnswer` and sends it to the thread that asked. A reviewer gets
- * it as a new round only while the worktree holds the commit it judged, verified; otherwise no
- * advance is returned and the caller resumes as usual, with the answer kept for the next reviewers.
+ * Keeps the owner's answer as `ownerAnswer` and sends it to the thread that asked, or awaits the
+ * run the owner's reply there started (`answerRun`). A reviewer gets a new round only while the
+ * worktree holds the verified commit it judged; otherwise the caller resumes as usual.
  */
 const answerOwner = (
   delivery: FactoryDeliveryState,
@@ -399,6 +400,10 @@ const answerOwner = (
     ownerAnswer: { questions: block.questions, answer: check.ownerAnswer ?? null },
   };
   const deleted = check.deletedThreads.includes(block.threadId);
+  const answerRun =
+    check.answerRun === undefined
+      ? undefined
+      : { threadId: block.threadId, runId: check.answerRun };
   if (block.role === "author") {
     if (deleted) {
       return {
@@ -408,12 +413,15 @@ const answerOwner = (
     }
     return {
       delivery: answered,
-      advance: issue(resumed(answered), {
-        type: "send_owner_answer_turn",
-        threadId: block.threadId,
-        role: "author",
-        round: 1,
-      }),
+      advance:
+        answerRun === undefined
+          ? issue(resumed(answered), {
+              type: "send_owner_answer_turn",
+              threadId: block.threadId,
+              role: "author",
+              round: 1,
+            })
+          : step({ ...resumed(answered), awaiting: { type: "run", ...answerRun } }),
     };
   }
   const { worktree } = check;
@@ -429,18 +437,24 @@ const answerOwner = (
     receipt.tree === worktree.commit.tree;
   if (!judged) return { delivery: answered };
   const round = delivery.reviewRound + 1;
+  const again: FactoryDeliveryState = {
+    ...resumed(answered),
+    reviewRound: round,
+    invalidSubmissions: 0,
+    // The thread a submission must come from is the role's latest.
+    threads: { ...delivery.threads, reviewer: block.threadId },
+  };
   return {
     delivery: answered,
-    advance: issue(
-      {
-        ...resumed(answered),
-        reviewRound: round,
-        invalidSubmissions: 0,
-        // The thread a submission must come from is the role's latest.
-        threads: { ...delivery.threads, reviewer: block.threadId },
-      },
-      { type: "send_owner_answer_turn", threadId: block.threadId, role: "reviewer", round },
-    ),
+    advance:
+      answerRun === undefined
+        ? issue(again, {
+            type: "send_owner_answer_turn",
+            threadId: block.threadId,
+            role: "reviewer",
+            round,
+          })
+        : step({ ...again, awaiting: { type: "run", ...answerRun } }),
   };
 };
 
@@ -469,6 +483,34 @@ const repeatsPreviousReview = (delivery: FactoryDeliveryState, review: FactoryAc
       omitted.criteria,
     ].join(",");
   return unmet(previous.details) === unmet(review.details);
+};
+
+/**
+ * The owner's questions when a blocking review repeats, on the commit the author's fix-review
+ * reply left unchanged, findings of the review that reply answered, by the same reviewer: the
+ * author and reviewer disagree, so another round could only repeat it. None after an owner's
+ * answer, which already settled it, and for an already-done report, which no repair answered.
+ */
+const disagreement = (reviewing: FactoryDeliveryState, review: FactoryAcceptedReview) => {
+  const answered = answeredReview(reviewing);
+  if (
+    reviewing.ownerAnswer !== undefined ||
+    reviewing.doneClaim !== undefined ||
+    review.authorReply === undefined ||
+    review.details === undefined ||
+    answered === undefined ||
+    answered.details === undefined ||
+    !answered.summary.blocking ||
+    answered.summary.headSha !== review.summary.headSha ||
+    (answered.summary.reviewer?.id ?? null) !== (review.summary.reviewer?.id ?? null)
+  ) {
+    return [];
+  }
+  return disagreementQuestions(
+    answered.details,
+    { summary: review.summary, details: review.details },
+    review.authorReply,
+  );
 };
 
 /**
@@ -808,6 +850,16 @@ const concludeReview = (reviewing: FactoryDeliveryState, review: FactoryAccepted
   if (delivery.stage === standardStages.integrate.name) {
     return blocked(delivery, { reason: "review_changes_required", summary: review.summary });
   }
+  const disputed = disagreement(reviewing, review);
+  if (disputed.length > 0 && review.threadId !== undefined) {
+    return blocked(delivery, {
+      reason: "owner_decision",
+      role: "reviewer",
+      threadId: review.threadId,
+      questions: disputed,
+      disagreement: true,
+    });
+  }
   // A refused report goes back to the author as a round, once; the same report on the same
   // tree would only be refused again.
   const doneRefusals = (delivery.doneRefusals ?? 0) + 1;
@@ -817,9 +869,11 @@ const concludeReview = (reviewing: FactoryDeliveryState, review: FactoryAccepted
       { reason: "done_refused", summary: review.summary },
     );
   }
-  // Only a round that would run: with none left, repair says the rounds are spent.
+  // Only a round that would run: with none left, repair says the rounds are spent. After the
+  // owner's answer the repeat is the reviewer holding to it, which the author's round meets.
   if (
     delivery.doneClaim === undefined &&
+    reviewing.ownerAnswer === undefined &&
     delivery.rounds.review < delivery.limits.maxReviewRounds &&
     repeatsPreviousReview(delivery, review)
   ) {
@@ -1126,7 +1180,13 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       // Whatever this one finds, it is the resume a fresh review owed.
       const { reviewResumeOwed: _taken, ...owed } = delivery;
       let resuming: FactoryDeliveryState = owed;
-      if (owed.block?.reason === "owner_decision") {
+      // A disagreement resumed with no answer resumes as a `repeated_failure` block does.
+      if (
+        owed.block?.reason === "owner_decision" &&
+        (owed.block.disagreement !== true ||
+          event.check.ownerAnswer !== undefined ||
+          event.check.answerRun !== undefined)
+      ) {
         const answered = answerOwner(owed, owed.block, event.check);
         if (answered.advance !== undefined) return answered.advance;
         resuming = answered.delivery;
@@ -1522,7 +1582,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return unchanged(delivery);
       }
       const run = { threadId: event.threadId, runId: event.runId };
-      const { reviewResponse } = delivery;
+      const { reviewResponse, ownerQuestions } = delivery;
       return step({
         ...delivery,
         // The follow-up review reads the author's reply by its run.
@@ -1530,6 +1590,10 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
           reviewResponse?.threadId === event.threadId && reviewResponse.runId === event.continues
             ? { ...reviewResponse, runId: event.runId }
             : reviewResponse,
+        // The continuation's finish blocks with the questions its run asked.
+        ...(ownerQuestions?.threadId === event.threadId && ownerQuestions.runId === event.continues
+          ? { ownerQuestions: { ...ownerQuestions, runId: event.runId } }
+          : {}),
         awaiting: { type: "run", ...run },
       });
     }

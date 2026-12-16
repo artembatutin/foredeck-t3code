@@ -40,7 +40,7 @@ export function FactoryFleetRowLine({
   stages: ReadonlyArray<FactoryStageStep>;
   sinceTitle: string;
 }) {
-  const line = parts.filter((part) => part.kind !== "reason");
+  const line = parts.filter((part) => part.kind !== "reason" && part.kind !== "reply");
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       {line.map((part, index) => {
@@ -76,17 +76,37 @@ export function FactoryFleetRowLine({
   );
 }
 
-/** Why a fleet row's delivery waits, as one quiet line, whole on hover; nothing when it does not. */
+/**
+ * Why a fleet row's delivery waits, as quiet lines (a block's action, then its reason), whole on
+ * hover, and under it, for a row whose move is Answer, that a reply in its thread answers it;
+ * nothing when it does not wait.
+ */
 export function FactoryFleetRowReason({ parts }: { parts: ReadonlyArray<FactoryFleetMetaPart> }) {
   const reason = parts.find((part) => part.kind === "reason");
+  const reply = parts.find((part) => part.kind === "reply");
+  if (reply !== undefined) {
+    return (
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <FactoryFleetRowReason parts={parts.filter((part) => part.kind !== "reply")} />
+        <span data-fd-row-reply="" className="min-w-0 truncate opacity-80">
+          {reply.text}
+        </span>
+      </span>
+    );
+  }
   return (
     <>
       {reason === undefined ? null : (
         <Tooltip>
           <TooltipTrigger
-            render={<span data-fd-row-reason="" className="min-w-0 truncate opacity-80" />}
+            render={<span data-fd-row-reason="" className="flex min-w-0 flex-col opacity-80" />}
           >
-            {reason.text}
+            {/* A blocked delivery's action, then why it stopped, each on a line of its own. */}
+            {reason.text.split("\n", 2).map((text) => (
+              <span key={text} className="truncate">
+                {text}
+              </span>
+            ))}
           </TooltipTrigger>
           <TooltipPopup>
             <span className="whitespace-pre-line">{reason.text}</span>

@@ -37,6 +37,7 @@ import * as FactoryPullRequest from "./FactoryPullRequest.ts";
 import * as FactoryRecord from "./FactoryRecord.ts";
 import * as FactoryReview from "./FactoryReview.ts";
 import * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as FactoryService from "./FactoryService.ts";
 import * as FactorySettings from "./FactorySettings.ts";
@@ -326,7 +327,10 @@ const recordedStageRuns = Layer.effect(
  */
 const layer = FactoryService.layer.pipe(
   Layer.provideMerge(
-    FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+    FactoryWorker.layer.pipe(
+      Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+      Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+    ),
   ),
   Layer.provide(
     Layer.mergeAll(

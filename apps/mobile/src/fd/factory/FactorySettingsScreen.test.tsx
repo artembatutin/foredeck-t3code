@@ -15,6 +15,24 @@ const MENUS = vi.hoisted(
       onPressAction: (event: { nativeEvent: { event: string } }) => void;
     }>,
 );
+/** Each text input, toggle row and button as last rendered, so a test can drive it. */
+const CONTROLS = vi.hoisted(() => ({
+  inputs: [] as Array<{
+    accessibilityLabel?: string;
+    value?: string;
+    onChangeText?: (text: string) => void;
+  }>,
+  toggles: [] as Array<{
+    label?: unknown;
+    value?: boolean;
+    onValueChange?: (value: boolean) => void;
+  }>,
+  buttons: [] as Array<{ label?: unknown; disabled?: boolean; onPress?: () => void }>,
+}));
+/** What the settings write was asked to save. */
+const SAVE = vi.hoisted(() => ({
+  calls: [] as Array<{ input: { settings: unknown } }>,
+}));
 /** Whether this connection may run command discovery, and what it answers. */
 const DISCOVER = vi.hoisted(() => ({ permitted: false, run: (() => undefined) as () => unknown }));
 
@@ -61,15 +79,31 @@ vi.mock("@effect/atom-react", () => ({
 }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: echo }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
-vi.mock("../../components/ui/AppText", () => ({ AppText: echo, AppTextInput: () => null }));
-vi.mock("../../components/ui/Button", () => ({ Button: echo }));
+vi.mock("../../components/ui/AppText", () => ({
+  AppText: echo,
+  AppTextInput: (props: (typeof CONTROLS.inputs)[number]) => {
+    CONTROLS.inputs.push(props);
+    return null;
+  },
+}));
+vi.mock("../../components/ui/Button", () => ({
+  Button: (props: (typeof CONTROLS.buttons)[number]) => {
+    CONTROLS.buttons.push(props);
+    return echo(props);
+  },
+}));
 vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: echo }));
 vi.mock("../../components/ui/ErrorBanner", () => ({ ErrorBanner: echo }));
 vi.mock("../../components/ui/IconButton", () => ({ IconButton: () => null }));
 vi.mock("../../components/ui/ListActionRow", () => ({ ListActionRow: echo }));
 vi.mock("../../components/ui/ListRowLayout", () => ({ ListRowLayout: echo }));
 vi.mock("../../components/ui/ListSection", () => ({ ListSection: echo }));
-vi.mock("../../components/ui/ListToggleRow", () => ({ ListToggleRow: echo }));
+vi.mock("../../components/ui/ListToggleRow", () => ({
+  ListToggleRow: (props: (typeof CONTROLS.toggles)[number]) => {
+    CONTROLS.toggles.push(props);
+    return echo(props);
+  },
+}));
 vi.mock("../../components/ui/Menu", () => ({
   Menu: (props: (typeof MENUS)[number] & { children?: ReactNode }) => {
     MENUS.push(props);
@@ -105,7 +139,12 @@ vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command?: { permissionAtom?: () => string }) =>
     command?.permissionAtom?.() === "discoverCommands:permission"
       ? () => Promise.resolve(DISCOVER.run())
-      : vi.fn(),
+      : command?.permissionAtom?.() === "setSettings:permission"
+        ? (request: (typeof SAVE.calls)[number]) => {
+            SAVE.calls.push(request);
+            return Promise.resolve({ _tag: "Success", value: request.input.settings });
+          }
+        : vi.fn(),
 }));
 vi.mock("../../state/workspace", () => ({
   useWorkspaceEnvironments: () => [{ environmentId: "env-a", connectionState: "connected" }],
@@ -345,5 +384,71 @@ describe("FactorySettingsScreen", () => {
       PROVIDERS.value = [];
       SETTINGS.value = SAVED;
     }
+  });
+
+  it("shows the three branch settings, each with its line, and saves what the owner sets", async () => {
+    SAVE.calls.length = 0;
+    act(() => root.render(screen));
+    const text = container.textContent ?? "";
+    expect(text).toContain("Branches");
+    expect(text).toContain("Top-level items start from");
+    expect(text).toContain(
+      "An item with no parent starts from the remote's default branch, freshly fetched.",
+    );
+    expect(text).toContain("Parent pull request as draft");
+    expect(text).toContain(
+      "Opens a parent branch's pull request as a draft once all its children are done.",
+    );
+    expect(text).toContain("Parent branch pattern");
+    expect(text).toContain("is its key,");
+
+    const startMenu = () => {
+      const menu = MENUS.findLast((entry) =>
+        entry.actions.some((action) => action.id === "checkout"),
+      );
+      if (menu === undefined) throw new Error("No Top-level items start from menu.");
+      return menu;
+    };
+    expect(startMenu().actions.find((action) => action.state === "on")?.id).toBe("default");
+    act(() => startMenu().onPressAction({ nativeEvent: { event: "checkout" } }));
+    expect(container.textContent).toContain(
+      "An item with no parent starts from what the project folder has checked out.",
+    );
+    const pattern = () => {
+      const input = CONTROLS.inputs.findLast(
+        (entry) => entry.accessibilityLabel === "Parent branch pattern",
+      );
+      if (input === undefined) throw new Error("No Parent branch pattern field.");
+      return input;
+    };
+    expect(pattern().value).toBe("release/{key}");
+    act(() => pattern().onChangeText?.("epic/{key}-{slug}"));
+    const draftToggle = CONTROLS.toggles.findLast(
+      (entry) => entry.label === "Parent pull request as draft",
+    );
+    expect(draftToggle?.value).toBe(false);
+    act(() => draftToggle?.onValueChange?.(true));
+
+    const saveButton = CONTROLS.buttons.findLast((entry) => entry.label === "Save");
+    await act(async () => saveButton?.onPress?.());
+    expect(SAVE.calls).toHaveLength(1);
+    const saved = SAVE.calls[0]!.input.settings as FactoryProjectSettings;
+    expect(saved.branches).toEqual({
+      topLevelStart: "checkout",
+      parentBranchPattern: "epic/{key}-{slug}",
+      parentPullRequestDraft: true,
+    });
+  });
+
+  it("refuses to save a parent branch pattern without {key} and says why", () => {
+    act(() => root.render(screen));
+    const input = CONTROLS.inputs.findLast(
+      (entry) => entry.accessibilityLabel === "Parent branch pattern",
+    );
+    act(() => input?.onChangeText?.("release/{slug}"));
+    expect(container.textContent).toContain(
+      "Include {key}, so each parent gets a branch of its own.",
+    );
+    expect(CONTROLS.buttons.findLast((entry) => entry.label === "Save")?.disabled).toBe(true);
   });
 });

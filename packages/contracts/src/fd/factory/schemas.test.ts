@@ -203,8 +203,46 @@ describe("FactoryProjectSettings", () => {
         reviewers: [],
         merge: "owner",
       },
+      branches: {
+        topLevelStart: "default",
+        parentBranchPattern: "release/{key}",
+        parentPullRequestDraft: false,
+      },
+      cleanup: {
+        deleteRemoteAfterMerge: true,
+        deleteLocalAfterMerge: true,
+        removeWorktree: true,
+        onCancel: "keep_local",
+        proposeAfterDays: null,
+      },
       intake: "owner",
     });
+  });
+
+  it("decodes stored settings saved before branches existed to the branch defaults", () => {
+    const stored = { verifyCommand, pipeline: { merge: "automatic" } };
+    expect(decode(stored).branches).toEqual({
+      topLevelStart: "default",
+      parentBranchPattern: "release/{key}",
+      parentPullRequestDraft: false,
+    });
+    expect(decode({ branches: { topLevelStart: "checkout" } }).branches).toEqual({
+      topLevelStart: "checkout",
+      parentBranchPattern: "release/{key}",
+      parentPullRequestDraft: false,
+    });
+  });
+
+  it("keeps a parent branch pattern with {key} and refuses one without it", () => {
+    const pattern = "epic/{key}-{slug}";
+    expect(
+      decode({ branches: { parentBranchPattern: pattern } }).branches.parentBranchPattern,
+    ).toBe(pattern);
+    expect(() => decode({ branches: { parentBranchPattern: "release/{slug}" } })).toThrow(
+      /needs \{key\}/,
+    );
+    expect(() => decode({ branches: { parentBranchPattern: "   " } })).toThrow();
+    expect(() => decode({ branches: { topLevelStart: "upstream" } })).toThrow();
   });
 
   it("starts queued items automatically unless a stored start says otherwise", () => {

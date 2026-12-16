@@ -5,10 +5,13 @@ import * as Layer from "effect/Layer";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import { forkParked } from "../../serverActivation.ts";
+import * as BranchHygiene from "../branch-hygiene/index.ts";
 import { RepositorySet } from "../multirepo/index.ts";
-import { WorkOwnedLabels } from "../work-management/index.ts";
+import { WorkOwnedLabels, WorkThreads } from "../work-management/index.ts";
 import * as FactoryAutoStart from "./FactoryAutoStart.ts";
 import * as FactoryAutomaticTurns from "./FactoryAutomaticTurns.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
+import * as FactoryBranchClaims from "./FactoryBranchClaims.ts";
 import * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryCommandSetup from "./FactoryCommandSetup.ts";
@@ -25,7 +28,9 @@ import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import * as FactoryForgeScopes from "./git/credentialScope.ts";
+import { makeItemWorkBaseRef } from "./git/startBase.ts";
 import * as FactoryAutomaticTurnStore from "./persistence/FactoryAutomaticTurnStore.ts";
+import * as FactoryBranchStore from "./persistence/FactoryBranchStore.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryMigrations from "./persistence/FactoryMigrations.ts";
 import * as FactorySettingsStore from "./persistence/FactorySettingsStore.ts";
@@ -65,6 +70,7 @@ export { FactoryToolkit } from "./mcp/tools.ts";
 export const layerPersistence = Layer.mergeAll(
   FactorySettingsStore.layer,
   FactoryDeliveryStore.layer,
+  FactoryBranchStore.layer,
   FactoryTaskStore.layer,
   FactoryTurnSelectionStore.layer,
   FactoryStageRunStore.layer,
@@ -83,6 +89,28 @@ export const layerPersistence = Layer.mergeAll(
  * it from its parent would start a delivery as soon as it was created.
  */
 export const layerWorkOwnedLabels = Layer.succeed(WorkOwnedLabels, [FACTORY_AUTOPILOT_LABEL]);
+
+/**
+ * Where Work's implement and plan threads start: the project's Factory branch settings, read by
+ * the same function a delivery's start uses, so a thread and a delivery of an item agree, its
+ * parent's branch included. Needs
+ * `FactorySettings.layer`, the instance `layerLive` builds.
+ */
+export const layerWorkStartBase = Layer.effect(
+  WorkThreads.WorkStartBase,
+  Effect.gen(function* () {
+    const settings = yield* FactorySettings.FactorySettings;
+    const itemWorkBase = yield* makeItemWorkBaseRef;
+    return ({ projectId, workspaceRoot, item, read }) =>
+      settings
+        .get(projectId)
+        .pipe(
+          Effect.flatMap(({ branches }) =>
+            itemWorkBase({ cwd: workspaceRoot, branches, item, read }),
+          ),
+        );
+  }),
+);
 
 export const layerLive = FactoryAutoStart.layer.pipe(
   Layer.provideMerge(FactoryService.layer),
@@ -106,10 +134,13 @@ export const layerLive = FactoryAutoStart.layer.pipe(
       FactoryRecord.layer,
       FactoryPullRequest.layer,
       FactoryChildren.layer,
+      FactoryBranchCleanup.layer,
       FactoryWorkComments.layer,
     ),
   ),
   Layer.provide(FactoryEvidence.layer),
+  // Merged out for its own RPC handlers; it asks here which branches Factory's deliveries use.
+  Layer.provideMerge(BranchHygiene.layerLive.pipe(Layer.provide(FactoryBranchClaims.layer))),
   // Read when the service and thread effects are built, so both ask the GitHub CLI.
   Layer.provide(FactoryForgeScopes.layerGitHubCli),
   Layer.provideMerge(FactoryCommandSetup.layer),

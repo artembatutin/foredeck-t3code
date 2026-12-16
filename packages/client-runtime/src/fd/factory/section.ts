@@ -24,6 +24,7 @@ import { formatDuration } from "@t3tools/shared/orchestrationTiming";
 import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+import { factoryBranchCleanupLine } from "./branchCleanup.ts";
 import {
   currentDelivery,
   factoryAgoLabel,
@@ -188,13 +189,13 @@ export const factoryDeliveryFamily = (
  */
 export const FACTORY_CANCEL_TEXT: Record<FactoryDeliveryFamily, string> = {
   single: msg(
-    "It stops now and the item leaves the queue. Its branch stays, pushed to the remote.",
+    "It stops now and the item leaves the queue. The project's Factory settings say whether its branch stays; commits that were never pushed always do.",
   ),
   parent: msg(
-    "It stops now and the item leaves the queue, and so does each of its child deliveries not yet approved. Approved children keep their approval. Its branch stays, pushed to the remote.",
+    "It stops now and the item leaves the queue, and so does each of its child deliveries not yet approved. Approved children keep their approval. The project's Factory settings say whether its branch stays; commits that were never pushed always do.",
   ),
   child: msg(
-    "This delivery is one child of a parent's plan. Cancelling it ends it, its parent and each of the parent's other child deliveries not yet approved: they stop now and their items leave the queue. Approved children keep their approval. The shared branch stays, pushed to the remote.",
+    "This delivery is one child of a parent's plan. Cancelling it ends it, its parent and each of the parent's other child deliveries not yet approved: they stop now and their items leave the queue. Approved children keep their approval. The project's Factory settings say whether the shared branch stays; commits that were never pushed always do.",
   ),
 };
 
@@ -515,6 +516,8 @@ export interface FactoryDeliveryView {
   readonly stage: string | undefined;
   readonly rounds: FactoryDelivery["rounds"];
   readonly branch: string | undefined;
+  /** What became of its branch once it ended; undefined until then. */
+  readonly branchCleanup: string | undefined;
   readonly controls: FactoryControls;
   readonly timeline: ReadonlyArray<FactoryTimelineRow>;
   /** The timeline as its Stage history lists it; see `FactoryHistoryRow`. */
@@ -909,6 +912,7 @@ export function factoryDeliveryView(
     stage: ended ? undefined : factoryStageStepLabel(factoryStepInput(current), resolve),
     rounds: current.rounds,
     branch: current.branch,
+    branchCleanup: factoryBranchCleanupLine(current.branchCleanup, resolve),
     controls: {
       stop: connected && controls.stop && permitted.stop,
       resume: connected && controls.resume && permitted.resume,

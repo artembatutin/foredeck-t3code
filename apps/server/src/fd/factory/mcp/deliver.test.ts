@@ -40,6 +40,7 @@ import * as FactoryPullRequest from "../FactoryPullRequest.ts";
 import * as FactoryRecord from "../FactoryRecord.ts";
 import * as FactoryReview from "../FactoryReview.ts";
 import * as FactoryBuildBehind from "../FactoryBuildBehind.ts";
+import * as FactoryBranchCleanup from "../FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
@@ -196,10 +197,17 @@ describe("factory_deliver from a live thread", () => {
       Effect.gen(function* () {
         const caller = threadIn(world.projectId, { runtimeMode: "auto-accept-edits" });
 
-        const deliveryId = deliveredId(yield* deliver(caller, { item: world.itemKey }));
+        const answer = yield* deliver(caller, { item: world.itemKey });
+        const deliveryId = deliveredId(answer);
         const author = yield* world.launched(deliveryId);
 
         const state = yield* stateOf(deliveryId);
+        // The answer names where the work starts: the harness's project starts from its checkout.
+        assert.strictEqual(state.baseRef, "HEAD");
+        assert.strictEqual(
+          (answer.result as { readonly message: string }).message,
+          `Delivering on branch ${state.branch}, started from the project checkout's HEAD.`,
+        );
         assert.strictEqual(state.status, "running");
         assert.strictEqual(state.stage, "author");
         assert.strictEqual(state.runtimeModeCeiling, "auto-accept-edits");
@@ -389,7 +397,10 @@ const missingProject = (() => {
   const itemRef = { sourceId, itemId: WorkItemId.make("fd-aaaaaa") };
   const layer = FactoryService.layer.pipe(
     Layer.provideMerge(
-      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+      FactoryWorker.layer.pipe(
+        Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+        Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+      ),
     ),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),

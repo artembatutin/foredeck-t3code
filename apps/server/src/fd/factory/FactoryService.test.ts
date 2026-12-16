@@ -48,6 +48,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -74,6 +75,15 @@ const item = {
   kind: "markdown",
   key: "fd-aaaaaa",
   title: "Add the export button",
+} as unknown as WorkItemDetail;
+
+/** The item's parent, read when the item names it. */
+const parentItem = {
+  ref: { sourceId, itemId: WorkItemId.make("fd-pppppp") },
+  kind: "markdown",
+  key: "fd-pppppp",
+  title: "Ship the export menu",
+  parent: null,
 } as unknown as WorkItemDetail;
 
 /** Stands in for a Work error, which only Work's own modules may construct. */
@@ -107,6 +117,16 @@ interface World {
   hasRemote: boolean;
   /** Whether the checkout's branch tracks `origin/main` and is behind it after the fetch. */
   behindUpstream: boolean;
+  /** The item's parent, `fd-pppppp`, or none. */
+  itemParent: WorkItemId | null;
+  /** Whether the remote refuses a push. */
+  pushRefused: boolean;
+  /** The arguments of each push. */
+  readonly pushes: Array<ReadonlyArray<string>>;
+  /** Whether the remote cannot be reached, so neither `ls-remote` nor a fetch answers. */
+  remoteUnreachable: boolean;
+  /** The arguments of each fetch. */
+  readonly fetches: Array<ReadonlyArray<string>>;
   /** Runs inside each base check, before its answer. */
   onCheck: Effect.Effect<void> | null;
   /** What each `currentSummaries` asked for, by source. */
@@ -175,9 +195,12 @@ const fakes = (world: World) =>
       getItem: (_actor, { ref }) =>
         Effect.suspend(() => {
           world.reads.push(ref);
+          if (world.itemReadable && ref.itemId === parentItem.ref.itemId) {
+            return Effect.succeed(parentItem);
+          }
           return world.itemReadable &&
             (ref.itemId === canonicalRef.itemId || ref.itemId === otherItem.itemId)
-            ? Effect.succeed(item)
+            ? Effect.succeed({ ...item, parent: world.itemParent })
             : Effect.fail(
                 new FakeItemNotFound({ itemId: ref.itemId }) as unknown as WorkDomainError,
               );
@@ -251,13 +274,32 @@ const fakes = (world: World) =>
             stderrTruncated: false,
           });
           if (args[0] === "symbolic-ref") return answer(0, "refs/heads/main\n");
+          // No parent branch exists here or on the remote until a push makes it.
+          if (args[0] === "rev-parse" && args[3]?.startsWith("refs/heads/release/")) {
+            return answer(1, "");
+          }
+          if (args[0] === "branch") return answer(0, "");
+          if (args[0] === "config") return answer(0, "");
+          if (args[0] === "push") {
+            world.pushes.push(args);
+            return answer(world.pushRefused ? 1 : 0, "");
+          }
+          // The remote's HEAD names its default branch, `main`.
+          if (args[0] === "ls-remote") {
+            if (world.remoteUnreachable) return answer(128, "");
+            return answer(0, `ref: refs/heads/main\tHEAD\n${"d".repeat(40)}\tHEAD\n`);
+          }
           if (args[0] === "for-each-ref" && args[1]?.startsWith("--format=%(upstream)")) {
             return answer(
               0,
               world.behindUpstream ? "refs/remotes/origin/main\0origin\0refs/heads/main\n" : "\n",
             );
           }
-          if (args[0] === "fetch" || args[0] === "merge-base" || args[0] === "ls-tree") {
+          if (args[0] === "fetch") {
+            world.fetches.push(args);
+            return answer(world.remoteUnreachable ? 128 : 0, "");
+          }
+          if (args[0] === "merge-base" || args[0] === "ls-tree" || args[0] === "check-ref-format") {
             return answer(0, "");
           }
           if (args[0] === "rev-parse" && args.length === 3) {
@@ -300,7 +342,10 @@ const fakes = (world: World) =>
 const makeLayer = (world: World) =>
   FactoryService.layer.pipe(
     Layer.provideMerge(
-      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+      FactoryWorker.layer.pipe(
+        Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+        Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+      ),
     ),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
@@ -327,6 +372,11 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     committed: true,
     hasRemote: true,
     behindUpstream: false,
+    itemParent: null,
+    pushRefused: false,
+    pushes: [],
+    remoteUnreachable: false,
+    fetches: [],
     onCheck: null,
     summaryReads: [],
     summaries: null,
@@ -338,10 +388,14 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
 };
 
 const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
+/** A verify command, with new work starting from the checkout as before the branch settings. */
 const useVerify = Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
   settings.set(
     projectId,
-    decodeSettings({ verifyCommand: { executable: "vp", args: ["test", "run"] } }),
+    decodeSettings({
+      verifyCommand: { executable: "vp", args: ["test", "run"] },
+      branches: { topLevelStart: "checkout" },
+    }),
   ),
 );
 
@@ -756,6 +810,101 @@ describe("FactoryService.start", () => {
         world.baseRefused = true;
         const error = yield* Effect.flip(start(canonicalRef));
         assert.strictEqual(error._tag, "ThreadLaunchBaseRefError");
+        yield* assertNothingStarted(world);
+      }),
+    ),
+  );
+
+  it.effect("starts from the fetched default branch whatever the checkout has, by default", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
+          settings.set(
+            projectId,
+            decodeSettings({ verifyCommand: { executable: "vp", args: ["test", "run"] } }),
+          ),
+        );
+        // The checkout is not behind its remote branch: today's rule would start from HEAD.
+        world.behindUpstream = false;
+        const started = yield* start(canonicalRef);
+        yield* drain;
+        assert.strictEqual(started.state.baseRef, "refs/remotes/origin/main");
+        assert.deepStrictEqual(world.checks, [
+          { type: "worktree", baseRef: "refs/remotes/origin/main", branch },
+        ]);
+        assert.deepStrictEqual(world.fetches, [
+          [
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+          ],
+        ]);
+      }),
+    ),
+  );
+
+  it.effect(
+    "refuses the start, naming the setting, when the default branch cannot be fetched",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          yield* Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
+            settings.set(
+              projectId,
+              decodeSettings({ verifyCommand: { executable: "vp", args: ["test", "run"] } }),
+            ),
+          );
+          world.remoteUnreachable = true;
+          const error = yield* Effect.flip(start(canonicalRef));
+          assert.strictEqual(error._tag, "ProjectStartBaseError");
+          assert.include(error.message, '"Top-level items start from"');
+          assert.deepStrictEqual(world.checks, []);
+          yield* assertNothingStarted(world);
+        }),
+      ),
+  );
+
+  it.effect("starts an item with a parent on its parent's branch, made and pushed", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* useVerify;
+        world.itemParent = parentItem.ref.itemId;
+        const started = yield* start(canonicalRef);
+        yield* drain;
+        assert.strictEqual(started.state.baseRef, "refs/remotes/origin/release/fd-pppppp");
+        // The item's own branch keeps its name.
+        assert.strictEqual(started.state.branch, branch);
+        assert.deepStrictEqual(world.checks, [
+          { type: "worktree", baseRef: "refs/remotes/origin/release/fd-pppppp", branch },
+        ]);
+        assert.deepStrictEqual(world.pushes, [
+          [
+            "push",
+            "--quiet",
+            "--set-upstream",
+            "--",
+            "origin",
+            "refs/heads/release/fd-pppppp:refs/heads/release/fd-pppppp",
+          ],
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("refuses an item with a parent when the parent's branch cannot be pushed", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* useVerify;
+        world.itemParent = parentItem.ref.itemId;
+        world.pushRefused = true;
+        const error = yield* Effect.flip(start(canonicalRef));
+        assert.strictEqual(error._tag, "ParentBranchError");
+        assert.include(error.message, "fd-pppppp");
+        assert.include(error.message, "release/fd-pppppp");
+        assert.deepStrictEqual(world.checks, []);
         yield* assertNothingStarted(world);
       }),
     ),

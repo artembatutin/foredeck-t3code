@@ -16,7 +16,7 @@ import {
   type FactoryDeliveryState,
   queuedDeliveryState,
 } from "./pipeline/state.ts";
-import { toFactoryDelivery } from "./snapshot.ts";
+import { startedMessage, toFactoryDelivery } from "./snapshot.ts";
 
 const deliveryId = FactoryDeliveryId.make("delivery-1");
 const projectId = ProjectId.make("project-alpha");
@@ -625,18 +625,41 @@ describe("toFactoryDelivery", () => {
         }),
       );
     expect(blocked(questions.slice(0, 2)).needsYou).toBe(
-      "The reviewer needs your decision to go on:\n- Question 1?\n- Question 2?\nAnswer in a comment on the item, then Resume.",
+      "The reviewer needs your decision to go on:\n- Question 1?\n- Question 2?\nReply in the reviewer's thread to answer, or comment on the item and Resume.",
     );
     const many = blocked(questions);
     expect(many.blockReason).toBe("owner_decision");
+    // The row's Answer opens the thread that asked, where a reply resumes the delivery.
+    expect(many.askingThreadId).toBe(reviewer);
+    expect(roundTrip(many)).toStrictEqual(many);
     expect(many.needsYou).toBe(
       [
         "The reviewer needs your decision to go on:",
         ...questions.slice(0, 5).map((question) => `- ${question}`),
         "- and 2 more in the delivery's thread.",
-        "Answer in a comment on the item, then Resume.",
+        "Reply in the reviewer's thread to answer, or comment on the item and Resume.",
       ].join("\n"),
     );
+  });
+
+  it("carries the command a credential's missing scope needs, whole", () => {
+    const command = "gh auth refresh -h github.com -s workflow";
+    const snapshot = toFactoryDelivery(
+      stored({
+        ...running,
+        threads: { author, reviewer },
+        status: "blocked",
+        block: {
+          reason: "effect_failed",
+          effect: { id: 9, type: "open_pr" },
+          detail: `Factory could not open the pull request: github.com refused the push. Run \`${command}\` on the machine that runs this project, then Resume.`,
+          credentialScope: { host: "github.com", scope: "workflow", command },
+        },
+      }),
+    );
+    expect(snapshot.blockReason).toBe("credential_scope");
+    expect(snapshot.blockCommand).toBe(command);
+    expect(roundTrip(snapshot)).toStrictEqual(snapshot);
   });
 
   it.each(blockCases)("tells the owner why it blocked: $block.reason", ({ block, needsYou }) => {
@@ -645,6 +668,8 @@ describe("toFactoryDelivery", () => {
     );
     expect(snapshot.needsYou).toBe(needsYou);
     expect(snapshot.blockReason).toBe(block.reason);
+    expect(snapshot.askingThreadId).toBeUndefined();
+    expect(snapshot.blockCommand).toBeUndefined();
     expect(roundTrip(snapshot)).toStrictEqual(snapshot);
   });
 
@@ -767,5 +792,26 @@ describe("toFactoryDelivery", () => {
     expect(decoded.stage).toEqual({ name: "unknown", kind: "unknown" });
     expect(decoded).not.toHaveProperty("mergeQueue");
     expect(decoded.threads).toEqual({ author });
+  });
+});
+
+describe("startedMessage", () => {
+  const branch = "feature/KEY-6-export-menu";
+  it("names the parent's branch a child starts from and its pull request targets", () => {
+    expect(startedMessage({ branch, baseRef: "refs/remotes/origin/release/KEY-5" })).toBe(
+      "Delivering on branch feature/KEY-6-export-menu, started from release/KEY-5; its pull request targets release/KEY-5.",
+    );
+    expect(startedMessage({ branch, baseRef: "refs/heads/release/KEY-5" })).toBe(
+      "Delivering on branch feature/KEY-6-export-menu, started from release/KEY-5; its pull request targets release/KEY-5.",
+    );
+  });
+
+  it("names the default branch, or the checkout's HEAD", () => {
+    expect(startedMessage({ branch, baseRef: "refs/remotes/origin/main" })).toBe(
+      "Delivering on branch feature/KEY-6-export-menu, started from main; its pull request targets main.",
+    );
+    expect(startedMessage({ branch, baseRef: "HEAD" })).toBe(
+      "Delivering on branch feature/KEY-6-export-menu, started from the project checkout's HEAD.",
+    );
   });
 });

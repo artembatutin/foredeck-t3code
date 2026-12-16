@@ -60,6 +60,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import { needsYou } from "./snapshot.ts";
 import * as DeliveryHarness from "./testkit/deliveryHarness.ts";
@@ -284,7 +285,10 @@ const gatedRecord = (world: World) =>
 const makeLayer = (world: World) =>
   FactoryService.layer.pipe(
     Layer.provideMerge(
-      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+      FactoryWorker.layer.pipe(
+        Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+        Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+      ),
     ),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
@@ -353,6 +357,8 @@ const useVerify = Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
     projectId,
     decodeSettings({
       verifyCommand: { executable: process.execPath, args: ["-e", 'console.log("checks pass")'] },
+      // The test repository starts deliveries from its checkout, as before the branch settings.
+      branches: { topLevelStart: "checkout" },
     }),
   ),
 );

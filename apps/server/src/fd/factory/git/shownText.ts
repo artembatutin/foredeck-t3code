@@ -11,12 +11,18 @@ const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:gh[pousr]_|github_pat_|glpat-|xox[abpr]-)[A-Za-z0-9_-]{8,}/g, "[redacted]"],
 ];
 
+/** The text with credentials and URLs' user-info removed, its lines kept. */
+export const withoutSecrets = (text: string): string => {
+  let shown = text;
+  for (const [pattern, replacement] of SECRET_PATTERNS) shown = shown.replace(pattern, replacement);
+  return shown;
+};
+
 /**
  * Text from git, a host or a source, made fit for a block's detail: one line, credentials and
  * URLs' user-info removed, cut to a sentence's length.
  */
 export const shownText = (text: string): string => {
-  let line = text.replace(/\s+/g, " ").trim();
-  for (const [pattern, replacement] of SECRET_PATTERNS) line = line.replace(pattern, replacement);
+  const line = withoutSecrets(text.replace(/\s+/g, " ").trim());
   return line.length > SHOWN_TEXT_LIMIT ? `${line.slice(0, SHOWN_TEXT_LIMIT - 1)}…` : line;
 };

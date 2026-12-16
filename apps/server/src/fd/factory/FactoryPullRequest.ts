@@ -34,7 +34,10 @@ import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
+import * as SourceControlProviderRegistry from "../../sourceControl/SourceControlProviderRegistry.ts";
+import { sourceControlDefinitions } from "../../sourceControl/sourceControlDefinitions.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import { readCheckoutThreads, resolvedPath, runsIn } from "../branch-hygiene/index.ts";
 import { type WorkActor, type WorkDomainError, WorkService } from "../work-management/index.ts";
 import { taskOfChild } from "./FactoryChildren.ts";
 import {
@@ -46,6 +49,7 @@ import {
   watchStartedBy,
 } from "./followThrough.ts";
 import { readBranchApproval } from "./FactoryRecord.ts";
+import * as FactorySettings from "./FactorySettings.ts";
 import { launchThreadId } from "./FactoryThreadEffects.ts";
 import {
   FactoryBranchReadError,
@@ -67,6 +71,7 @@ import {
   retryingHostRequest,
 } from "./git/hostRetry.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
+import { openParentPullRequest } from "./parentPullRequest.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
@@ -603,31 +608,36 @@ export class FactoryPullRequest extends Context.Service<
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
     /**
-     * Pushes an ended delivery's branch to its remote under the same name when it holds commits
-     * beyond its baseline that the remote lacks, through the PR stage's gate and push: never forced,
-     * no pull request. None for a child, whose parent's branch it is. Never fails: a push the gate
-     * refuses, or one that fails, is logged with its reason.
+     * Pushes the commits of an ended delivery's branch that its remote lacks, through the PR stage's
+     * gate, never forced and without a pull request. Not for a child, whose branch is its parent's,
+     * nor a cancelled delivery unless the settings push one. Never fails: a refusal is logged.
      */
     readonly pushEnded: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
     /**
-     * Removes an ended delivery's worktree, never forced, when it is clean, no thread works in it,
-     * it is not the project's own checkout, and every commit up to its head is on its branch on
-     * the remote; the local branch stays. None for a child, whose parent's worktree it shares.
-     * Never fails: a worktree it keeps, or cannot remove, is logged with the reason.
+     * Removes an ended delivery's worktree, never forced, when the project's cleanup settings say
+     * so, it is clean, no thread works in it, it is not the project's own checkout, and every commit
+     * up to its head is on a branch, which this leaves. None for a child, whose parent's worktree it
+     * shares. Never fails: a worktree it keeps, or cannot remove, is logged with the reason.
      */
     readonly removeEndedWorktree: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
     /**
      * After the merge, ends the PR stage's watch (it counts as background work that keeps the
-     * worktree), pushes the branch (see `pushEnded`), then removes the worktree by
-     * `removeEndedWorktree`'s rule. Never fails.
+     * worktree), pushes the branch (see `pushEnded`) when it holds more than what merged, then
+     * removes the worktree by `removeEndedWorktree`'s rule. Never fails.
      */
     readonly closeOutWorktree: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
+    /**
+     * The head its host merged; null when its pull request did not merge, or that cannot be read.
+     */
+    readonly mergedHead: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    ) => Effect.Effect<string | null>;
   }
 >()("t3/fd/factory/FactoryPullRequest") {}
 
@@ -727,21 +737,27 @@ const make = Effect.gen(function* () {
   const identities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const pullRequestDetails = yield* PullRequestService.PullRequestService;
   const work = yield* WorkService.WorkService;
+  const settings = yield* FactorySettings.FactorySettings;
   const patience = yield* FactoryCloseOutPatience;
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
   const projects = yield* ProjectStore.ProjectStoreV2;
-  const projections = yield* ProjectionStore.ProjectionStoreV2;
-  const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const context = yield* Effect.context<
     | FileSystem.FileSystem
+    | Path.Path
+    | ProjectionStore.ProjectionStoreV2
+    | ProjectStore.ProjectStoreV2
     | GitVcsDriver.GitVcsDriver
     | Orchestrator.OrchestratorV2
     | ProjectService.ProjectService
     | RepositoryIdentityResolver.RepositoryIdentityResolver
     | FactoryEvidence.FactoryEvidence
   >();
+  // Where a parent's pull request opens: the host the project's checkout names, if any is set up.
+  const hosts = yield* Effect.serviceOption(
+    SourceControlProviderRegistry.SourceControlProviderRegistry,
+  );
 
   /** A single item's approved task and what its approval rests on. */
   const basisOf = Effect.fn("FactoryPullRequest.basis")(function* (
@@ -1687,58 +1703,22 @@ const make = Effect.gen(function* () {
       ),
     ).pipe(Effect.map((children) => [...children, delivery.itemRef]));
 
-  /** The path with its links resolved; as given when it cannot be resolved. */
-  const resolved = (target: string) =>
-    fileSystem.realPath(target).pipe(Effect.orElseSucceed(() => path.resolve(target)));
-
   /**
-   * Whether a thread has a run, run activity or background tasks in the checkout at `root`
-   * (resolved) or inside it. Core checks this only for shared checkouts, so Factory checks its own
-   * worktree here, settled threads included: a background command can outlive the settle.
+   * Whether a thread works in the checkout at `root` (resolved) or inside it. Core checks this only
+   * for shared checkouts, so Factory checks its own worktree here.
    */
   const inUse = Effect.fn("FactoryPullRequest.inUse")(function* (root: string) {
-    const snapshot = yield* projections.getShellSnapshot();
-    const projectRoots = new Map(
-      (yield* projects.list({ includeDeleted: true })).map(
-        (project) => [project.projectId, project.workspaceRoot] as const,
-      ),
-    );
-    for (const thread of [...snapshot.threads, ...snapshot.archivedThreads]) {
-      if (
-        thread.activeRunId === null &&
-        thread.activityRunStatus == null &&
-        (thread.pendingBackgroundTasks?.length ?? 0) === 0
-      ) {
-        continue;
-      }
-      const projectRoot = projectRoots.get(thread.projectId);
-      const checkouts =
-        thread.worktreePath !== null
-          ? [thread.worktreePath]
-          : thread.workspaceBinding !== undefined
-            ? thread.workspaceBinding.repositories.map(({ rootPath }) => rootPath)
-            : projectRoot === undefined
-              ? []
-              : [projectRoot];
-      for (const checkout of checkouts) {
-        const relative = path.relative(root, yield* resolved(checkout));
-        if (
-          relative === "" ||
-          (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
-        ) {
-          return true;
-        }
-      }
-    }
-    return false;
+    const threads = yield* readCheckoutThreads().pipe(Effect.provideContext(context));
+    return threads.some((thread) => thread.working && runsIn(path, thread, root));
   });
 
   const removeEndedWorktree: FactoryPullRequest["Service"]["removeEndedWorktree"] = Effect.fn(
     "FactoryPullRequest.removeEndedWorktree",
   )(
     function* (delivery) {
-      const { worktreePath, branch } = delivery.state;
+      const { worktreePath } = delivery.state;
       if (delivery.parentId !== null || worktreePath === null) return;
+      if (!(yield* settings.get(delivery.projectId)).cleanup.removeWorktree) return;
       const kept = (reason: string) =>
         Effect.logInfo(`factory kept an ended delivery's worktree: ${reason}`);
       const project = Option.getOrUndefined(
@@ -1751,8 +1731,11 @@ const make = Effect.gen(function* () {
         Effect.provideContext(context),
       );
       if (Option.isNone(current)) return;
-      const root = yield* resolved(worktreePath);
-      if (root === (yield* resolved(project.workspaceRoot))) return;
+      const root = yield* resolvedPath(worktreePath).pipe(Effect.provideContext(context));
+      const projectRoot = yield* resolvedPath(project.workspaceRoot).pipe(
+        Effect.provideContext(context),
+      );
+      if (root === projectRoot) return;
       if (!current.value.clean) return yield* kept("it has changes");
       // A thread that has not written anything yet still works there: its run is left alone.
       if (yield* inUse(root)) return yield* kept("a thread is working in it");
@@ -1763,20 +1746,19 @@ const make = Effect.gen(function* () {
           "factory removed an ended delivery's worktree: nothing was committed in it",
         );
       }
-      const target = yield* readPushTarget({ worktreePath, branch }).pipe(
-        Effect.provideContext(context),
-      );
-      const unpushed =
-        target === null
-          ? null
-          : yield* readOutgoingCommits({
-              worktreePath,
-              target,
-              headSha: current.value.headSha,
-              branchOnly: true,
-            }).pipe(Effect.provideContext(context));
-      if (unpushed === null) return yield* kept("whether its branch is on the remote is unknown");
-      if (unpushed.length > 0) return yield* kept("its head is not on its branch on the remote");
+      const holders = yield* git.execute({
+        operation: "FactoryPullRequest.branchesHolding",
+        cwd: worktreePath,
+        args: [
+          "for-each-ref",
+          "--count=1",
+          `--contains=${current.value.headSha}`,
+          "refs/heads/",
+          "refs/remotes/",
+        ],
+        timeoutMs: 30_000,
+      });
+      if (holders.stdout.trim() === "") return yield* kept("no branch holds its head");
       // Not forced: Git refuses a worktree that changed since it was read.
       yield* gitWorkflow.removeWorktree({ cwd: project.workspaceRoot, path: worktreePath });
       yield* Effect.logInfo("factory removed an ended delivery's worktree");
@@ -1792,12 +1774,33 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const mergedHead: FactoryPullRequest["Service"]["mergedHead"] = Effect.fn(
+    "FactoryPullRequest.mergedHead",
+  )(function* (delivery) {
+    const { pullRequest } = delivery.state;
+    const threadId = followedThread(delivery.state);
+    if (pullRequest === null || threadId === undefined) return null;
+    const saved = yield* readSavedOnce(delivery, pullRequest, threadId);
+    return saved?.state === "merged" ? (saved.headSha ?? null) : null;
+  }, Effect.catchCause(unreadAsNull));
+
   const closeOutWorktree: FactoryPullRequest["Service"]["closeOutWorktree"] = Effect.fn(
     "FactoryPullRequest.closeOutWorktree",
   )(function* (delivery) {
     yield* endMergedWatch(delivery);
-    // Before the worktree goes: a commit made since the merge reaches the remote.
-    yield* pushEnded(delivery);
+    // Before the worktree goes: a commit made since the merge reaches the remote. With none, a push
+    // would only bring back a branch the host deleted as it merged.
+    const merged = yield* mergedHead(delivery);
+    const { worktreePath } = delivery.state;
+    const head =
+      merged === null || worktreePath === null
+        ? null
+        : yield* readWorktreeState(worktreePath).pipe(
+            Effect.map(({ headSha }) => headSha),
+            Effect.orElseSucceed(() => null),
+            Effect.provideContext(context),
+          );
+    if (merged === null || head !== merged) yield* pushEnded(delivery);
     yield* removeEndedWorktree(delivery);
   });
 
@@ -1874,7 +1877,62 @@ const make = Effect.gen(function* () {
         yield* work.setStatus(writer, { ref, status: "done" });
       }
     }
+    yield* closeOutParent(delivery);
   });
+
+  /**
+   * The parent's pull request, once the delivery's item was its last child to be done (see
+   * `openParentPullRequest`). Never fails: the child's own close-out has already merged.
+   */
+  const closeOutParent = Effect.fn("FactoryPullRequest.closeOutParent")(
+    function* (delivery: FactoryDeliveryStore.StoredFactoryDelivery) {
+      const project = Option.getOrUndefined(yield* projectService.getShell(delivery.projectId));
+      if (project === undefined) return;
+      const { branches } = yield* settings.get(delivery.projectId);
+      const identity = yield* identities.resolve(project.workspaceRoot);
+      const outcome = yield* openParentPullRequest({
+        cwd: project.workspaceRoot,
+        child: delivery.itemRef,
+        childPullRequestUrl: delivery.state.pullRequest?.url ?? null,
+        projectRepository: sourceControlDefinitions.repositorySelector(
+          identity ?? project.repositoryIdentity,
+        ),
+        branches,
+        work,
+        actor: itemWriter(delivery.deliveryId),
+        noteKey: `factory:${delivery.deliveryId}`,
+        pullRequestOf: (ref) =>
+          deliveries.listByItem(ref).pipe(
+            Effect.map((stored) => {
+              const merged = stored.findLast(
+                ({ state }) => state.status === "done" && state.pullRequest !== null,
+              )?.state.pullRequest;
+              return merged == null ? undefined : { number: merged.number, url: merged.url };
+            }),
+            Effect.orElseSucceed(() => undefined),
+          ),
+      });
+      yield* Effect.logDebug("factory looked at a closed-out item's parent", outcome);
+    },
+    (effect, delivery) =>
+      effect.pipe(
+        (inner) =>
+          Option.isSome(hosts)
+            ? Effect.provideService(
+                inner,
+                SourceControlProviderRegistry.SourceControlProviderRegistry,
+                hosts.value,
+              )
+            : inner,
+        Effect.provideContext(context),
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("factory could not look at a closed-out item's parent", cause),
+        ),
+        Effect.annotateLogs({ deliveryId: delivery.deliveryId }),
+      ),
+  );
 
   const holdCancelledItem: FactoryPullRequest["Service"]["holdCancelledItem"] = Effect.fn(
     "FactoryPullRequest.holdCancelledItem",
@@ -1919,6 +1977,12 @@ const make = Effect.gen(function* () {
       const { deliveryId, projectId, state } = delivery;
       const { worktreePath } = state;
       if (delivery.parentId !== null || worktreePath === null || state.baseline === null) return;
+      if (
+        state.status === "cancelled" &&
+        (yield* settings.get(projectId)).cleanup.onCancel !== "push"
+      ) {
+        return;
+      }
       const { headSha } = yield* readWorktreeState(worktreePath).pipe(
         Effect.provideContext(context),
       );
@@ -2212,6 +2276,7 @@ const make = Effect.gen(function* () {
     pushEnded,
     removeEndedWorktree,
     closeOutWorktree,
+    mergedHead,
   });
 });
 

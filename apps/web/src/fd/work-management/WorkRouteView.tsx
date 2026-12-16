@@ -2178,8 +2178,13 @@ export const WorkItemRow = memo(function WorkItemRow({
         deliveryText
         deliveryBelow={
           line === undefined || line === "" ? undefined : (
-            <span data-row-delivery-line="" className="min-w-0 truncate opacity-80">
-              {line}
+            <span data-row-delivery-line="" className="flex min-w-0 flex-col opacity-80">
+              {/* A blocked delivery's action, then why it stopped, each on a line of its own. */}
+              {line.split("\n", 2).map((text) => (
+                <span key={text} className="truncate">
+                  {text}
+                </span>
+              ))}
             </span>
           )
         }

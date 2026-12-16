@@ -424,6 +424,11 @@ item, its recent comments and instructions in the first message. It works in one
 - **Scope** investigates and replies with a plan without changing files. Start no longer offers
   it; an agent can still start it with `work_start_thread`.
 
+An **Implement** or **Plan** thread in its own worktree starts where a Factory delivery of the
+item would: see [Start a delivery](./factory.md#start-a-delivery). An item with a parent starts
+on its parent's branch, named by the project's **Parent branch pattern** setting, and its pull
+request goes there.
+
 The thread is linked to the item. Starting again while that thread is still open
 returns the same thread; choose to start another one only when you want a second
 attempt. Settling the thread hides the link, and un-settling it brings the link

@@ -1324,6 +1324,26 @@ export const SETTINGS_SEARCH_ITEMS = [
     environmentOnly: true,
     scope: "project-defaults",
   },
+  {
+    id: "worktree-protected-branches",
+    title: msg("Protected branches"),
+    to: "/settings/worktrees",
+    searchTerms: [msg("never delete branch pattern main master release cleanup")],
+    environmentOnly: true,
+    scope: "project-defaults",
+  },
+  {
+    id: "worktree-branch-list",
+    title: msg("Branches and worktrees"),
+    to: "/settings/worktrees",
+    searchTerms: [
+      msg(
+        "list delete local remote branch worktree merged stale clean up prune fetch restore ahead behind",
+      ),
+    ],
+    environmentOnly: true,
+    scope: "project-defaults",
+  },
   ...sourceControlHostSearchItems(sourceControlClients.definitions),
   {
     id: "source-control-writing-style",

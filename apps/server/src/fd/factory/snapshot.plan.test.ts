@@ -143,7 +143,7 @@ describe("the Work comment on an empty plan", () => {
     ).toEqual({ status: "blocked", body: blockedText(`${PREFIX}Already shipped.`) });
   });
 
-  it.each(["Claude already did this.", "Co-authored-by: an AI assistant", "Ask @octocat first."])(
+  it.each(["Claude already did this.", "Co-authored-by: an AI assistant"])(
     "drops a note that cannot be published, keeping the fixed text: %s",
     (note) => {
       expect(transitionComment(planning, blocked({ reason: "plan_empty", note }))).toEqual({
@@ -152,6 +152,12 @@ describe("the Work comment on an empty plan", () => {
       });
     },
   );
+
+  it("keeps a note that mentions someone, with the mention inert", () => {
+    expect(
+      transitionComment(planning, blocked({ reason: "plan_empty", note: "Ask @octocat first." })),
+    ).toEqual({ status: "blocked", body: blockedText(`${PREFIX}Ask @\u200boctocat first.`) });
+  });
 
   it("announces the plan gate once, on entering it", () => {
     const gate = withPlan([task("a")]);

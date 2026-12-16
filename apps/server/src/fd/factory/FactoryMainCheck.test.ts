@@ -3,6 +3,15 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import {
+  type WorkCommentResult,
+  type WorkItemCreateInput,
+  type WorkItemDetail,
+  WorkItemId,
+  type WorkItemSummary,
+  type WorkSource,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -16,6 +25,7 @@ import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
+import { WorkService } from "../work-management/index.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import { alreadyPassed, runsAgain } from "./FactoryMainCheck.ts";
 import * as FactorySettings from "./FactorySettings.ts";
@@ -29,12 +39,68 @@ const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
 /** A command that runs `script` with the current Node executable. */
 const node = (script: string) => ({ executable: process.execPath, args: ["-e", script] });
 
+const fixSource = WorkSourceId.make("6f1c2e3a-0b1d-4c5e-8f9a-0123456789ab");
+
+/** What the fake Work saw: the items created, each item's status and the comments posted. */
+interface FakeWork {
+  /** Whether the project's one source creates items. */
+  creates: boolean;
+  readonly created: Array<WorkItemCreateInput>;
+  readonly statuses: Map<string, string>;
+  readonly comments: Array<{ readonly itemId: string; readonly body: string }>;
+}
+
+const fakeWork = (): FakeWork => ({
+  creates: true,
+  created: [],
+  statuses: new Map(),
+  comments: [],
+});
+
+/** Work with one source of the project, holding its items in `state`. */
+const workLayer = (state: FakeWork) =>
+  Layer.mock(WorkService.WorkService)({
+    listSources: () =>
+      Effect.sync(() => ({
+        sources: [
+          {
+            sourceId: fixSource,
+            capabilities: {
+              create: state.creates,
+              statuses: ["todo", "in_progress", "done", "cancelled"],
+            },
+          } as unknown as WorkSource,
+        ],
+      })),
+    createItem: (_actor, input) =>
+      Effect.sync(() => {
+        state.created.push(input);
+        const itemId = WorkItemId.make(`fix-${state.created.length}`);
+        state.statuses.set(itemId, "todo");
+        return { ref: { sourceId: input.sourceId, itemId } } as WorkItemSummary;
+      }),
+    getItem: (_actor, { ref }) =>
+      Effect.sync(() => ({ ref, status: state.statuses.get(ref.itemId) }) as WorkItemDetail),
+    setStatus: (_actor, { ref, status }) =>
+      Effect.sync(() => {
+        if (status !== undefined) state.statuses.set(ref.itemId, status);
+        return { ref } as WorkItemSummary;
+      }),
+    addComment: (_actor, { ref, body }) =>
+      Effect.sync(() => {
+        state.comments.push({ itemId: ref.itemId, body });
+        return {} as WorkCommentResult;
+      }),
+  });
+
 /** The main check over real git and processes, for a project rooted at `workspaceRoot`. */
 const layerFor = (
   workspaceRoot: string,
   runner: Layer.Layer<FactoryVerifyRunner.FactoryVerifyRunner, never, never> | null = null,
+  work: FakeWork = fakeWork(),
 ) =>
   FactoryMainCheck.layer.pipe(
+    Layer.provide(workLayer(work)),
     Layer.provide(
       runner ??
         FactoryVerifyRunner.layer.pipe(
@@ -292,18 +358,55 @@ describe("FactoryMainCheck.run", () => {
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
 
-  it.live("runs and records nothing for a project without a main check", () =>
+  it.live(
+    "runs and records nothing for a project with neither a main check nor a verify command",
+    () =>
+      Effect.gen(function* () {
+        const { root } = yield* checkoutBehindOrigin;
+        yield* Effect.gen(function* () {
+          yield* setMainCheck({ verifyCommand: null });
+          assert.isTrue(Option.isNone(yield* run));
+          assert.isTrue(Option.isNone(yield* recorded));
+          const { stateDir } = yield* ServerConfig.ServerConfig;
+          const path = yield* Path.Path;
+          const fileSystem = yield* FileSystem.FileSystem;
+          assert.isFalse(yield* fileSystem.exists(path.join(stateDir, "fd-factory", "main-check")));
+          assert.lengthOf(yield* worktrees(root), 1);
+        }).pipe(Effect.provide(layerFor(root)));
+      }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("runs the verify command when no main check command is saved", () =>
+    Effect.gen(function* () {
+      const { root, merged } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ verifyCommand: countingCheck(folder, "0") });
+        const result = Option.getOrThrow(yield* run);
+        assert.deepInclude(result, { commit: merged, passed: true, code: 0 });
+        assert.strictEqual(yield* runCount(folder), 1);
+        assert.include(yield* readLog(result.logPath), "main check run 1");
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("runs a saved main check command instead of the verify command", () =>
     Effect.gen(function* () {
       const { root } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const verified = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-verify-" });
+      const checked = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "fd-factory-main-runs-",
+      });
       yield* Effect.gen(function* () {
-        yield* setMainCheck({});
-        assert.isTrue(Option.isNone(yield* run));
-        assert.isTrue(Option.isNone(yield* recorded));
-        const { stateDir } = yield* ServerConfig.ServerConfig;
-        const path = yield* Path.Path;
-        const fileSystem = yield* FileSystem.FileSystem;
-        assert.isFalse(yield* fileSystem.exists(path.join(stateDir, "fd-factory", "main-check")));
-        assert.lengthOf(yield* worktrees(root), 1);
+        yield* setMainCheck({
+          verifyCommand: countingCheck(verified, "0"),
+          mainCheckCommand: countingCheck(checked, "0"),
+        });
+        assert.isTrue(Option.getOrThrow(yield* run).passed);
+        assert.strictEqual(yield* runCount(checked), 1);
+        assert.isFalse(yield* fileSystem.exists(`${verified}/runs`));
       }).pipe(Effect.provide(layerFor(root)));
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
@@ -431,6 +534,133 @@ describe("FactoryMainCheck.run", () => {
         assert.strictEqual(again.commit, first.commit);
         assert.deepStrictEqual(yield* recorded, Option.some(again));
       }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("writes one fix item for a failing commit, and none when it fails there again", () =>
+    Effect.gen(function* () {
+      const { root, merged } = yield* checkoutBehindOrigin;
+      const work = fakeWork();
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({
+          mainCheckCommand: node(
+            `console.error("FAIL src/sum.test.ts token=abcdef123456"); process.exit(1);`,
+          ),
+          pipeline: { start: "automatic" },
+        });
+        const failed = Option.getOrThrow(yield* run);
+        assert.isFalse(failed.passed);
+        assert.lengthOf(work.created, 1);
+        const [input] = work.created;
+        assert.strictEqual(input?.sourceId, fixSource);
+        assert.strictEqual(input?.priority, "high");
+        assert.deepStrictEqual(input?.labels, ["autopilot"]);
+        assert.include(input?.title, process.execPath);
+        assert.include(input?.title, merged.slice(0, 12));
+        assert.include(input?.body, merged);
+        assert.include(input?.body, "FAIL src/sum.test.ts");
+        assert.notInclude(input?.body, "abcdef123456");
+        const fixItem = { sourceId: fixSource, itemId: WorkItemId.make("fix-1") };
+        assert.deepStrictEqual(failed.fixItem, fixItem);
+        assert.deepStrictEqual(Option.getOrThrow(yield* recorded).fixItem, fixItem);
+
+        const again = Option.getOrThrow(yield* run);
+        assert.isFalse(again.passed);
+        assert.lengthOf(work.created, 1);
+        assert.deepStrictEqual(again.fixItem, fixItem);
+      }).pipe(Effect.provide(layerFor(root, null, work)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("keeps an open fix item when main fails on a later commit", () =>
+    Effect.gen(function* () {
+      const { root, other } = yield* checkoutBehindOrigin;
+      const work = fakeWork();
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({
+          mainCheckCommand: node("process.exit(1)"),
+          pipeline: { start: "owner" },
+        });
+        const first = Option.getOrThrow(yield* run);
+        // Labeled only where the project starts items by itself.
+        assert.isUndefined(work.created[0]?.labels);
+        yield* pushAnother(other);
+        const later = Option.getOrThrow(yield* run);
+        assert.notStrictEqual(later.commit, first.commit);
+        assert.lengthOf(work.created, 1);
+        assert.deepStrictEqual(later.fixItem, first.fixItem);
+
+        // Once that item is done, a commit that still fails gets one of its own.
+        work.statuses.set("fix-1", "done");
+        yield* gitIn(other, [
+          ...ada,
+          "commit",
+          "--no-verify",
+          "--no-gpg-sign",
+          "--allow-empty",
+          "-m",
+          "chore: again",
+        ]);
+        yield* gitIn(other, ["push", "origin", "main"]);
+        const third = Option.getOrThrow(yield* run);
+        assert.lengthOf(work.created, 2);
+        assert.strictEqual(third.fixItem?.itemId, "fix-2");
+      }).pipe(Effect.provide(layerFor(root, null, work)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("records a failure with no fix item when no source of the project creates items", () =>
+    Effect.gen(function* () {
+      const { root } = yield* checkoutBehindOrigin;
+      const work = fakeWork();
+      work.creates = false;
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: node("process.exit(1)") });
+        const failed = Option.getOrThrow(yield* run);
+        assert.isFalse(failed.passed);
+        assert.isUndefined(failed.fixItem);
+        assert.lengthOf(work.created, 0);
+      }).pipe(Effect.provide(layerFor(root, null, work)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("closes an unstarted fix item with a note once a check passes", () =>
+    Effect.gen(function* () {
+      const { root, merged } = yield* checkoutBehindOrigin;
+      const work = fakeWork();
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        // Fails on its first run and the run after it, then passes.
+        yield* setMainCheck({ mainCheckCommand: countingCheck(folder, "n <= 2 ? 1 : 0") });
+        assert.isDefined(Option.getOrThrow(yield* run).fixItem);
+
+        const passed = Option.getOrThrow(yield* run);
+        assert.isTrue(passed.passed);
+        assert.isUndefined(passed.fixItem);
+        assert.strictEqual(work.statuses.get("fix-1"), "cancelled");
+        assert.lengthOf(work.comments, 1);
+        assert.strictEqual(work.comments[0]?.itemId, "fix-1");
+        assert.include(work.comments[0]?.body, merged);
+      }).pipe(Effect.provide(layerFor(root, null, work)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("leaves a fix item that was started when a check passes", () =>
+    Effect.gen(function* () {
+      const { root } = yield* checkoutBehindOrigin;
+      const work = fakeWork();
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        // Fails on its first run and the run after it, then passes.
+        yield* setMainCheck({ mainCheckCommand: countingCheck(folder, "n <= 2 ? 1 : 0") });
+        yield* run;
+        work.statuses.set("fix-1", "in_progress");
+        assert.isTrue(Option.getOrThrow(yield* run).passed);
+        assert.strictEqual(work.statuses.get("fix-1"), "in_progress");
+        assert.lengthOf(work.comments, 0);
+      }).pipe(Effect.provide(layerFor(root, null, work)));
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
 });

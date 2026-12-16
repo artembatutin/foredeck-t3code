@@ -1,4 +1,6 @@
-import { ProjectId } from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope, ProjectId } from "@t3tools/contracts";
+import { type FactoryCommand, factoryMainCheckCommand } from "@t3tools/contracts/fd/factory";
+import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -15,13 +17,17 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import { fetchedUpstream } from "./git/startBase.ts";
 import { resolveSetupCommand } from "./lockfileSetup.ts";
+import { mainFixClosedNote, mainFixInput } from "./mainFix.ts";
+import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import type * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { boundBlockLog, readLogTail } from "./verify/logTail.ts";
 
 /**
  * The main check could not run: the project is not stored, its base branch's commit could not be
@@ -69,6 +75,16 @@ export const runsAgain = (ended: { readonly code: number | null; readonly timedO
 export const alreadyPassed = (stored: Option.Option<StoredMainCheck>, tip: string) =>
   Option.isSome(stored) && stored.value.passed && stored.value.commit === tip;
 
+/** Factory writes and closes a project's main fix items under this actor, which is not an agent's. */
+const fixWriter = (projectId: ProjectId): WorkActor => ({
+  id: `factory:main-check:${projectId}`,
+  grants: [AuthWorkReadScope, AuthWorkWriteScope],
+  label: "Factory",
+});
+
+/** Work statuses an item no longer needs doing in. */
+const closed = (status: string) => status === "done" || status === "cancelled";
+
 /**
  * A project's main checks asked for and not yet ended, the commit the running one checks, and when
  * the first of them was asked for.
@@ -84,10 +100,10 @@ const visible = (entry: Pending | undefined) =>
   entry === undefined ? undefined : `${entry.commit ?? ""}@${entry.startedAt}`;
 
 /**
- * Runs a project's main check: its Main check command on the base branch's latest commit, in a
- * fresh detached worktree removed afterwards, once more when it fails (see `runsAgain`). While the
- * last one recorded failed, or while one is asked for and not yet ended, a scheduled next starts
- * nothing (see `FactoryService.startNext`). What is pending is held in memory only.
+ * Runs a project's main check on the base branch's latest commit in a fresh worktree, once more
+ * when it fails. A failure holds scheduled starts (see `FactoryService.startNext`) except the one
+ * fix item it writes per failing commit, closed once a check passes if nothing started it. What is
+ * pending is held in memory only.
  */
 export class FactoryMainCheck extends Context.Service<
   FactoryMainCheck,
@@ -137,6 +153,8 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectStore.ProjectStoreV2;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const signals = yield* FactoryStartSignals.FactoryStartSignals;
+  const work = yield* WorkService.WorkService;
+  const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const fileSystem = yield* FileSystem.FileSystem;
   const fileContext = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
   const locks = yield* KeyedLock.make<ProjectId>();
@@ -223,12 +241,95 @@ const make = Effect.gen(function* () {
         ),
     );
 
+  /** Logs what a fix item's write or close could not do; the check's result stands without it. */
+  const logged =
+    (what: string) =>
+    <A, E, R>(effect: Effect.Effect<A | undefined, E, R>) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning(`factory could not ${what}`, cause).pipe(Effect.as(undefined)),
+        ),
+      );
+
+  /**
+   * The fix item of a check that failed on `commit`: the last check's when it failed on the same
+   * commit, or is still open or unreadable, so main's one failure never gets two; else a new one.
+   * None when the project has no source that creates items or the write failed.
+   */
+  const fixItemOf = Effect.fn("FactoryMainCheck.fixItemOf")(function* (input: {
+    readonly projectId: ProjectId;
+    readonly previous: StoredMainCheck | undefined;
+    readonly command: FactoryCommand;
+    readonly automatic: boolean;
+    readonly failed: StoredMainCheck;
+  }) {
+    const { projectId, previous, failed } = input;
+    const actor = fixWriter(projectId);
+    const kept = previous?.passed === false ? previous.fixItem : undefined;
+    if (kept !== undefined) {
+      if (previous?.commit === failed.commit) return kept;
+      const item = yield* Effect.option(work.getItem(actor, { ref: kept }));
+      if (Option.isNone(item) || !closed(item.value.status)) return kept;
+    }
+    const { sources } = yield* work.listSources(actor, { projectId, includeDisconnected: false });
+    const source = sources.find(({ capabilities }) => capabilities.create);
+    if (source === undefined) {
+      yield* Effect.logWarning("factory wrote no main fix item: no Work source creates items");
+      return undefined;
+    }
+    const tail = yield* readLogTail(failed.logPath).pipe(
+      Effect.provideContext(fileContext),
+      Effect.map(boundBlockLog),
+      Effect.orElseSucceed(() => undefined),
+    );
+    const created = yield* work.createItem(
+      actor,
+      mainFixInput({
+        sourceId: source.sourceId,
+        command: input.command,
+        commit: failed.commit,
+        code: failed.code,
+        timedOut: failed.timedOut,
+        tail,
+        automatic: input.automatic,
+        clientRequestId: `factory:main-fix:${projectId}:${failed.commit}`,
+      }),
+    );
+    yield* Effect.logInfo("factory wrote a main fix item", { item: created.ref.itemId });
+    return created.ref;
+  }, logged("write a main fix item"));
+
+  /** Closes the fix item with a note when it is still to do and no delivery ever started it. */
+  const closeFixItem = Effect.fn("FactoryMainCheck.closeFixItem")(function* (
+    projectId: ProjectId,
+    ref: WorkItemRef,
+    passedOn: string,
+  ) {
+    const actor = fixWriter(projectId);
+    if ((yield* deliveries.listByItem(ref)).length > 0) return undefined;
+    const item = yield* work.getItem(actor, { ref });
+    if (item.status !== "todo") return undefined;
+    const { sources } = yield* work.listSources(actor, { projectId, includeDisconnected: true });
+    const statuses = sources.find(({ sourceId }) => sourceId === ref.sourceId)?.capabilities
+      .statuses;
+    yield* work.setStatus(actor, {
+      ref,
+      status: statuses?.includes("cancelled") === true ? "cancelled" : "done",
+    });
+    yield* work.addComment(actor, { ref, body: mainFixClosedNote(passedOn) });
+    return undefined;
+  }, logged("close a main fix item"));
+
   const runLocked = Effect.fn("FactoryMainCheck.runLocked")(function* (
     projectId: ProjectId,
     skipPassed: boolean,
     end: Effect.Effect<void>,
   ) {
-    const { mainCheckCommand, setupCommand, limits } = yield* settings.get(projectId);
+    const saved = yield* settings.get(projectId);
+    const { setupCommand, limits } = saved;
+    const mainCheckCommand = factoryMainCheckCommand(saved);
     if (mainCheckCommand === null) return Option.none<StoredMainCheck>();
     const project = Option.getOrUndefined(yield* projects.get(projectId));
     if (project === undefined) {
@@ -295,7 +396,7 @@ const make = Effect.gen(function* () {
         });
       }
     }
-    const result: StoredMainCheck = {
+    const checked: StoredMainCheck = {
       commit,
       passed: !ended.timedOut && ended.code === 0,
       code: ended.code,
@@ -303,7 +404,22 @@ const make = Effect.gen(function* () {
       finishedAt: DateTime.formatIso(yield* DateTime.now),
       logPath: ended.logPath,
     };
+    const previous = Option.getOrUndefined(yield* settings.mainCheck(projectId));
+    const fixItem = checked.passed
+      ? undefined
+      : yield* fixItemOf({
+          projectId,
+          previous,
+          command: mainCheckCommand,
+          automatic: saved.pipeline.start === "automatic",
+          failed: checked,
+        });
+    const result: StoredMainCheck = fixItem === undefined ? checked : { ...checked, fixItem };
     yield* settings.recordMainCheck(projectId, result);
+    // Before the signal, which would otherwise start the item as any other once the hold ends.
+    if (checked.passed && previous?.fixItem !== undefined) {
+      yield* closeFixItem(projectId, previous.fixItem, commit);
+    }
     // Ended after the result is stored and before the signal, so the attempt it makes neither
     // reads the older result nor finds this check pending.
     yield* end;
@@ -330,8 +446,7 @@ const make = Effect.gen(function* () {
   return FactoryMainCheck.of({
     run,
     start: Effect.fn("FactoryMainCheck.start")(function* (projectId) {
-      const { mainCheckCommand } = yield* settings.get(projectId);
-      if (mainCheckCommand === null) return;
+      if (factoryMainCheckCommand(yield* settings.get(projectId)) === null) return;
       const marked = yield* updateEntry(projectId, (entry, now) =>
         entry === undefined ? { count: 1, commit: null, startedAt: now } : entry,
       );

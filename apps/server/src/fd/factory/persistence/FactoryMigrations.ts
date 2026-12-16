@@ -188,6 +188,29 @@ const FactoryMainChecks = Effect.gen(function* () {
   )`;
 });
 
+const FactoryBranchCleanups = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  // One row per branch an ended delivery left, apart from the delivery's state: a cleanup is tried
+  // again long after the delivery's last step, and must not read as a change of it.
+  yield* sql`CREATE TABLE fd_factory_branch_cleanups (
+    project_id TEXT NOT NULL,
+    branch TEXT NOT NULL,
+    delivery_id TEXT,
+    source_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    ended TEXT NOT NULL,
+    merged_head TEXT,
+    local_state TEXT NOT NULL,
+    remote_state TEXT NOT NULL,
+    sha TEXT,
+    reason TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, branch)
+  )`;
+  yield* sql`CREATE INDEX fd_factory_branch_cleanups_delivery
+    ON fd_factory_branch_cleanups (delivery_id)`;
+});
+
 export const factoryMigrationEntries = [
   [1, "FactorySettings", FactorySettings],
   [2, "FactoryDeliveries", FactoryDeliveries],
@@ -202,6 +225,7 @@ export const factoryMigrationEntries = [
   [11, "FactoryRetireSelectionHistoryTrigger", FactoryRetireSelectionHistoryTrigger],
   [12, "FactoryAutomaticTurns", FactoryAutomaticTurns],
   [13, "FactoryMainChecks", FactoryMainChecks],
+  [14, "FactoryBranchCleanups", FactoryBranchCleanups],
 ] as const;
 
 const run = Migrator.make({});

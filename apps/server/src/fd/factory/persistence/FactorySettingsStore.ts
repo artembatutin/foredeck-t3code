@@ -1,5 +1,6 @@
 import { ProjectId } from "@t3tools/contracts";
 import { FactoryMainCheckResult, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -12,10 +13,14 @@ import * as SqlSchema from "effect/sql/SqlSchema";
 import { FactoryStoreError } from "./errors.ts";
 
 const SettingsJson = Schema.fromJsonString(FactoryProjectSettings);
-/** A main check as stored: the result clients see, with its log's path on this server. */
+/**
+ * A main check as stored: the result clients see, with its log's path on this server and, while
+ * main fails, the Work item Factory wrote to fix it.
+ */
 export const StoredMainCheck = Schema.Struct({
   ...FactoryMainCheckResult.fields,
   logPath: Schema.String,
+  fixItem: Schema.optionalKey(WorkItemRef),
 });
 export type StoredMainCheck = typeof StoredMainCheck.Type;
 const MainCheckJson = Schema.fromJsonString(StoredMainCheck);

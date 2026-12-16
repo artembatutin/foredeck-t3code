@@ -631,7 +631,10 @@ describe("one item on the Work and Factory lists", () => {
       // Why it waits sits under the meta, as the Factory row's reason does.
       const priority = rowOf(screen).querySelector("[data-row-control='priority']")!;
       const line = rowOf(screen).querySelector("[data-row-delivery-line]");
-      expect(line?.textContent, screen).toContain("Factory stopped");
+      // It leads with what clears the block, and why it stopped follows.
+      expect(line?.textContent, screen).toMatch(
+        /^Resume to start again from verify.*Factory stopped/,
+      );
       expect(line!.getBoundingClientRect().top, screen).toBeGreaterThan(
         priority.getBoundingClientRect().bottom - 1,
       );

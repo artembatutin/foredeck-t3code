@@ -430,6 +430,55 @@ export const FactoryPipelineSettings = Schema.Struct({
 });
 export type FactoryPipelineSettings = typeof FactoryPipelineSettings.Type;
 
+/** The parent branch pattern before a project changes it. */
+export const FACTORY_PARENT_BRANCH_PATTERN_DEFAULT = "release/{key}";
+
+export const FACTORY_PROPOSE_AFTER_DAYS_MAX = 3650;
+
+/** Where new work branches start and how a parent's own branch is named. */
+export const FactoryBranchSettings = Schema.Struct({
+  /**
+   * Where an item with no parent starts: `default`, the remote's default branch, freshly
+   * fetched; `checkout`, what the project folder has checked out (its remote branch when only
+   * behind it).
+   */
+  topLevelStart: Schema.Literals(["default", "checkout"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("default" as const)),
+  ),
+  /** A parent item's branch name: `{key}` is the item's key, `{slug}` its title. */
+  parentBranchPattern: TrimmedNonEmptyString.check(
+    Schema.isMaxLength(200),
+    Schema.makeFilter(
+      (pattern) =>
+        pattern.includes("{key}") ||
+        "The parent branch pattern needs {key}, so each parent gets a branch of its own.",
+    ),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(FACTORY_PARENT_BRANCH_PATTERN_DEFAULT))),
+  /** Whether a parent branch's pull request opens as a draft. */
+  parentPullRequestDraft: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+});
+export type FactoryBranchSettings = typeof FactoryBranchSettings.Type;
+
+/** What becomes of a delivery's branch and worktree once it ends. */
+export const FactoryCleanupSettings = Schema.Struct({
+  deleteRemoteAfterMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  deleteLocalAfterMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Only a clean one no thread works in; the branch it holds stays while it does. */
+  removeWorktree: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /**
+   * What a cancel leaves: `keep_local`, the branch here and nothing pushed; `push`, the branch
+   * pushed too; `delete`, nothing, except commits no remote has.
+   */
+  onCancel: Schema.Literals(["keep_local", "push", "delete"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("keep_local" as const)),
+  ),
+  /** Days after which an ended delivery's unmerged branch is proposed for deletion; null never. */
+  proposeAfterDays: Schema.NullOr(
+    PositiveInt.check(Schema.isLessThanOrEqualTo(FACTORY_PROPOSE_AFTER_DAYS_MAX)),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+});
+export type FactoryCleanupSettings = typeof FactoryCleanupSettings.Type;
+
 /**
  * A project's Factory settings, stored in Factory's own table. Absent keys decode to the
  * defaults, so a row saved by an older server keeps loading. A delivery refuses to start while
@@ -448,7 +497,8 @@ export const FactoryProjectSettings = Schema.Struct({
   ),
   /**
    * When set, runs on the base branch's merged commit after each merged delivery closes out, under
-   * the verify timeout. While its last run failed, a scheduled `next` starts nothing.
+   * the verify timeout; null runs `verifyCommand` there instead. While its last run failed, a
+   * scheduled `next` starts nothing.
    */
   mainCheckCommand: Schema.NullOr(FactoryCommand).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -488,6 +538,8 @@ export const FactoryProjectSettings = Schema.Struct({
   ),
   pipelineId: FactorySlug.pipe(Schema.withDecodingDefault(Effect.succeed("standard"))),
   pipeline: FactoryPipelineSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  branches: FactoryBranchSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  cleanup: FactoryCleanupSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /**
    * `automatic` lets the project assistant authorize a brief the rater (a scheduled task's run)
    * proposed, within the project's caps and unless it changes Factory's own checks. Every other
@@ -498,6 +550,11 @@ export const FactoryProjectSettings = Schema.Struct({
   ),
 });
 export type FactoryProjectSettings = typeof FactoryProjectSettings.Type;
+
+/** What a main check runs: the saved main check command, else the verify command; null runs none. */
+export const factoryMainCheckCommand = (
+  settings: Pick<FactoryProjectSettings, "mainCheckCommand" | "verifyCommand">,
+): FactoryCommand | null => settings.mainCheckCommand ?? settings.verifyCommand;
 
 /** The rule files a project can override under `.foredeck/factory/prompts`. */
 export const FactoryPromptName = Schema.Literals([
@@ -1018,6 +1075,20 @@ export const boundedPendingActions = (
   complete,
 });
 
+/** What became of an ended delivery's branch, here and on the project's remote. */
+export const FactoryBranchCleanup = Schema.Struct({
+  local: literalsOr(["deleted", "kept", "absent", "unknown"], "unknown"),
+  remote: literalsOr(["deleted", "kept", "absent", "unknown"], "unknown"),
+  /** The deleted branch's last commit, to bring it back from. */
+  sha: Schema.optionalKey(Schema.String),
+  /**
+   * Why a kept one stays: `setting`, `failed`, or branch cleanup's `BranchKeepReason`, as text so
+   * this module does not import that one. A client shows a reason it does not know as none.
+   */
+  reason: Schema.optionalKey(Schema.String),
+});
+export type FactoryBranchCleanup = typeof FactoryBranchCleanup.Type;
+
 export const FactoryDelivery = Schema.Struct({
   deliveryId: FactoryDeliveryId,
   projectId: ProjectId,
@@ -1062,6 +1133,17 @@ export const FactoryDelivery = Schema.Struct({
    * recorded none, and from older servers; a newer server's reason reads as unknown.
    */
   blockReason: Schema.optionalKey(literalsOr([...FACTORY_BLOCK_REASONS, "unknown"], "unknown")),
+  /**
+   * For a delivery blocked `owner_decision`: the thread that asked, where the owner's reply answers
+   * and resumes it. Absent otherwise and from older servers.
+   */
+  askingThreadId: Schema.optionalKey(ThreadId),
+  /**
+   * For a blocked delivery whose block names a command the owner runs to clear it, such as the one
+   * that adds a credential's missing scope: that command, whole. Absent otherwise and from older
+   * servers.
+   */
+  blockCommand: Schema.optionalKey(Schema.String),
   /**
    * Set while the effect the delivery awaits is marked as waiting for a project assistant slot.
    * It never means the owner has anything to do. Absent otherwise and from older servers.
@@ -1126,6 +1208,8 @@ export const FactoryDelivery = Schema.Struct({
    * Absent otherwise and from older servers.
    */
   verifyBlock: ForwardCompatibleOptional(FactoryVerifyBlockFacts),
+  /** Set once it ended and its branch was looked at; absent before, and from older servers. */
+  branchCleanup: ForwardCompatibleOptional(FactoryBranchCleanup),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

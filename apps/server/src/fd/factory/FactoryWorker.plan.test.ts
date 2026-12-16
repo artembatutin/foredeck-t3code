@@ -21,6 +21,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -138,6 +139,7 @@ const plannerThreads = (calls: PlannerCalls) =>
       checkThreadHostPolicy: () => Effect.die("host policy not scripted"),
       checkReviewedThread: () => Effect.die("reviewed turn not scripted"),
       prepareReviewedTurn: () => Effect.die("reviewed turn not scripted"),
+      userMessages: () => Effect.die("not scripted"),
       interruptRun: (_delivery, { threadId }) =>
         Effect.sync(() => calls.interrupted.push(threadId)),
     }),
@@ -156,6 +158,7 @@ const fallbackPlanning = (fallback: FactoryPlanJudgment) =>
 const makeLayer = (calls: PlannerCalls, fallback: FactoryPlanJudgment) =>
   FactoryWorker.layer.pipe(
     Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+    Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provide(plannerThreads(calls)),
     Layer.provide(Layer.mock(FactoryReview.FactoryReview)({})),

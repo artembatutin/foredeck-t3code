@@ -1,6 +1,7 @@
 import {
   AuthWorkReadScope,
   AuthWorkWriteScope,
+  type MessageId,
   type ModelSelection,
   type ProjectId,
   type RuntimeMode,
@@ -10,6 +11,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import {
+  factoryMainCheckCommand,
   FACTORY_REPLAN_NOTE_MAX_LENGTH,
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
   boundedPendingActions,
@@ -92,13 +94,18 @@ import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
 import * as FactoryReview from "./FactoryReview.ts";
 import * as FactorySettings from "./FactorySettings.ts";
+import { isOwnerClientMessage } from "./FactoryOwnership.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import { type FactoryBranchUnavailableError, freshBranchName } from "./git/freshBranch.ts";
 import { FactoryForgeScopes } from "./git/credentialScope.ts";
 import { hasNoCommit } from "./git/headCommit.ts";
 import { FactoryRemoteMissingError, hasNoRemote } from "./git/remote.ts";
-import { deliveryBaseRef } from "./git/startBase.ts";
+import {
+  makeItemWorkBaseRef,
+  type ParentBranchError,
+  type ProjectStartBaseError,
+} from "./git/startBase.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import { readChangedPaths } from "./git/changedPaths.ts";
@@ -109,6 +116,7 @@ import { FactoryStoreError } from "./persistence/errors.ts";
 import { limitWaitOverdue } from "./usageLimit.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
+import * as FactoryBranchStore from "./persistence/FactoryBranchStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import {
@@ -524,6 +532,8 @@ export type FactoryStartError =
   | TaskFolderError
   | FactoryBranchUnavailableError
   | FactoryRemoteMissingError
+  | ProjectStartBaseError
+  | ParentBranchError
   | FactoryDeliveryIdError
   | FactoryDeliveryIdConflictError
   | FactoryReviewedExecutionInvalidError
@@ -544,6 +554,8 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
   readonly stageRuns: ReadonlyArray<FactoryStageRunStore.StoredFactoryStageRun>;
   /** Its attempts per stage over its whole history, which that window cannot count. */
   readonly stageAttempts: FactoryStageRunStore.FactoryStageAttempts;
+  /** What became of its branch; absent until it ended. */
+  readonly branchCleanup?: FactoryBranchStore.StoredBranchCleanup;
   /** What `listForClients` read of its Work item; absent elsewhere, or when it could not. */
   readonly source?: FactoryDeliverySource;
   /** What `listForClients` read of its Work item for its row; absent as `source` is. */
@@ -836,6 +848,20 @@ export class FactoryService extends Context.Service<
       | ProjectionStore.ProjectionStoreV2Error
     >;
     /**
+     * The owner's message that started `runId` on `threadId`, for a delivery blocked
+     * `owner_decision` by a question asked there: the answer, which resumes the delivery as
+     * Resume would, with that run as the answer's turn. Nothing for any other thread, delivery,
+     * block or message; none when nothing was resumed.
+     */
+    readonly answerInThread: (run: {
+      readonly threadId: ThreadId;
+      readonly runId: RunId;
+      readonly userMessageId: MessageId;
+    }) => Effect.Effect<
+      FactoryDeliveryWithRuns | undefined,
+      FactoryStoreError | ProjectionStore.ProjectionStoreV2Error
+    >;
+    /**
      * `resume`, as the one resume a fresh review's receipt owes the delivery (see `rebindReviewed`):
      * whether it still does is judged in the very step that resumes it and clears it, so a resume
      * that anyone else took first leaves none to take. None when it is not owed, changing nothing.
@@ -852,9 +878,9 @@ export class FactoryService extends Context.Service<
       | ProjectionStore.ProjectionStoreV2Error
     >;
     /**
-     * Cancels a delivery at once and interrupts its threads' runs; its branch and commits stay, and
-     * its worktree is removed once the branch is pushed. A parent cancels its unapproved children and a child its parent. Nothing later changes
-     * it, and its item can be delivered again. Refused once done or cancelled.
+     * Cancels a delivery at once and interrupts its threads' runs; the project's cleanup
+     * settings say what becomes of its branch and worktree. A parent cancels its unapproved
+     * children and a child its parent. Nothing later changes it, and its item can be delivered again. Refused once done or cancelled.
      */
     readonly cancel: (
       deliveryId: FactoryDeliveryId,
@@ -1142,6 +1168,7 @@ const make = Effect.gen(function* () {
   const settings = yield* FactorySettings.FactorySettings;
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const stageRuns = yield* FactoryStageRunStore.FactoryStageRunStore;
+  const branchStore = yield* FactoryBranchStore.FactoryBranchStore;
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
   const worker = yield* FactoryWorker.FactoryWorker;
   const buildBehind = yield* FactoryBuildBehind.FactoryBuildBehind;
@@ -1155,6 +1182,7 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const crypto = yield* SecureRandom.SecureRandom;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
+  const itemWorkBase = yield* makeItemWorkBaseRef;
   // Starts of one item, by its canonical spelling. One server owns a T3 home, so an in-process
   // lock is enough, as for Work's thread starts.
   const itemLocks = yield* KeyedLock.make<string>();
@@ -1452,13 +1480,18 @@ const make = Effect.gen(function* () {
     return Effect.all([
       stageRuns.listNewestByDeliveries({ deliveryIds, limit: FACTORY_SNAPSHOT_STAGE_RUNS_MAX }),
       stageRuns.attemptTotals(deliveryIds),
+      branchStore.listByDeliveries(deliveryIds),
     ]).pipe(
-      Effect.map(([runs, totals]) =>
-        stored.map((delivery) => ({
-          ...delivery,
-          stageRuns: runs.get(delivery.deliveryId) ?? [],
-          stageAttempts: totals.get(delivery.deliveryId) ?? {},
-        })),
+      Effect.map(([runs, totals, cleanups]) =>
+        stored.map((delivery): FactoryDeliveryWithRuns => {
+          const branchCleanup = cleanups.get(delivery.deliveryId);
+          return {
+            ...delivery,
+            stageRuns: runs.get(delivery.deliveryId) ?? [],
+            stageAttempts: totals.get(delivery.deliveryId) ?? {},
+            ...(branchCleanup === undefined ? {} : { branchCleanup }),
+          };
+        }),
       ),
     );
   };
@@ -1620,9 +1653,14 @@ const make = Effect.gen(function* () {
         if (yield* hasNoRemote(project.workspaceRoot).pipe(Effect.provideContext(gitContext))) {
           return yield* new FactoryRemoteMissingError({ workspaceRoot: project.workspaceRoot });
         }
-        const baseRef = yield* deliveryBaseRef(project.workspaceRoot).pipe(
-          Effect.provideContext(gitContext),
-        );
+        // An item with a parent starts on its parent's branch, made and pushed if it is new.
+        const { branches } = yield* settings.get(projectId);
+        const baseRef = yield* itemWorkBase({
+          cwd: project.workspaceRoot,
+          branches,
+          item,
+          read: (ref) => work.getItem(itemReader, { ref }),
+        });
         const workspace = { type: "worktree", baseRef, branch } as const;
         yield* launches.checkWorktreeBase({ projectId, workspaceStrategy: workspace });
 
@@ -2026,12 +2064,16 @@ const make = Effect.gen(function* () {
   /** What holds the project's next start, given its settings and every active delivery. */
   const holdOf = Effect.fn("FactoryService.holdOf")(function* (
     projectId: ProjectId,
-    { limits, mainCheckCommand }: Pick<FactoryProjectSettings, "limits" | "mainCheckCommand">,
+    {
+      limits,
+      ...commands
+    }: Pick<FactoryProjectSettings, "limits" | "mainCheckCommand" | "verifyCommand">,
     inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
     authorModel: ModelSelection | undefined,
+    mainFailing: "holds" | "ignored" = "holds",
   ) {
-    // A failing main fails every new item's verify too. An unset main check holds nothing.
-    if (mainCheckCommand !== null) {
+    // A failing main fails every new item's verify too. No command to check main holds nothing.
+    if (mainFailing === "holds" && factoryMainCheckCommand(commands) !== null) {
       // Held from a merge's close-out until its check ends, so Work's debounced signal cannot
       // start an item on the result before it.
       const checking = Option.getOrUndefined(yield* worker.mainCheckPending(projectId));
@@ -2089,13 +2131,28 @@ const make = Effect.gen(function* () {
       const authorModel = yield* threads.requireRoleModel(project, "author");
       const inProgress = yield* deliveries.listActive();
       const held = yield* holdOf(projectId, deliverySettings, inProgress, authorModel);
-      if (held !== undefined) return held;
+      // A failed main check lets its fix item start, under every other hold, and nothing else.
+      const fixOnly =
+        held?.type === "main_failing"
+          ? Option.getOrUndefined(yield* settings.mainCheck(projectId))?.fixItem
+          : undefined;
+      if (held !== undefined) {
+        if (fixOnly === undefined) return held;
+        const other = yield* holdOf(
+          projectId,
+          deliverySettings,
+          inProgress,
+          authorModel,
+          "ignored",
+        );
+        if (other !== undefined) return held;
+      }
       const listed = yield* orderedQueue(project.workspaceRoot, projectId, label, inProgress);
       lastOverlapping.set(
         projectId,
         listed.overlapping.map(({ ref }) => ref),
       );
-      if (listed.incomplete) return { type: "nothing_ready", incomplete: true } as const;
+      if (listed.incomplete) return held ?? ({ type: "nothing_ready", incomplete: true } as const);
       // An item that left the queue starts over when it is queued again.
       const queued = new Set(listed.candidates.map(({ ref }) => workItemRefString(ref)));
       for (const [ref, failed] of startFailures) {
@@ -2103,6 +2160,9 @@ const make = Effect.gen(function* () {
       }
       const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
       for (const item of listed.candidates) {
+        if (fixOnly !== undefined && workItemRefString(item.ref) !== workItemRefString(fixOnly)) {
+          continue;
+        }
         // Checked in pick order, so only the items tried read their links.
         if (failureHolding(item, nowMillis) !== undefined) continue;
         if (Option.isSome(yield* openThreadOf(item.ref))) continue;
@@ -2141,7 +2201,7 @@ const make = Effect.gen(function* () {
           return { type: "started", delivery: started.value } as const;
         }
       }
-      return { type: "nothing_ready", incomplete: false } as const;
+      return held ?? ({ type: "nothing_ready", incomplete: false } as const);
     },
     (effect, { projectId }) => nextLocks.withLock(projectId, effect),
   );
@@ -2377,15 +2437,46 @@ const make = Effect.gen(function* () {
   );
 
   /**
-   * The owner's answer to a delivery blocked `owner_decision`: the comments people left on its item
-   * since it blocked, oldest first, as one text. Work's own posts, Factory's updates among them,
-   * are not answers. None when there are none, or the item cannot be read: the asker then goes on
-   * without one.
+   * The owner's own messages in the thread that asked, since the delivery blocked `owner_decision`,
+   * oldest first. Factory's turns and agents' messages are not theirs. None when the thread cannot
+   * be read.
+   */
+  const ownerRepliesOf = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => {
+    const { block } = delivery.state;
+    if (block?.reason !== "owner_decision") return Effect.succeed([]);
+    const blockedAt = Date.parse(delivery.updatedAt);
+    return threads.userMessages(block.threadId).pipe(
+      Effect.map((messages) =>
+        messages
+          .filter(
+            (message) =>
+              isOwnerClientMessage(message) &&
+              message.text.trim().length > 0 &&
+              DateTime.toEpochMillis(message.createdAt) >= blockedAt,
+          )
+          .map((message) => ({
+            id: message.id,
+            at: DateTime.toEpochMillis(message.createdAt),
+            text: message.text.trim(),
+          })),
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("factory could not read the owner's replies", cause).pipe(Effect.as([])),
+      ),
+    );
+  };
+
+  /**
+   * The owner's answer to a delivery blocked `owner_decision`: their messages in the thread that
+   * asked and the comments people left on its item since it blocked, oldest first, as one text.
+   * Work's own posts, Factory's updates among them, are not answers. None when there are none, or
+   * neither can be read: the asker then goes on without one.
    */
   const ownerAnswerOf = Effect.fn("FactoryService.ownerAnswerOf")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
   ) {
     const blockedAt = Date.parse(delivery.updatedAt);
+    const replies = yield* ownerRepliesOf(delivery);
     const comments = yield* work.getItem(itemReader, { ref: delivery.itemRef }).pipe(
       Effect.map((item) => item.comments),
       Effect.catchCause((cause) =>
@@ -2394,18 +2485,25 @@ const make = Effect.gen(function* () {
         ),
       ),
     );
-    const answers = comments
-      .filter(
-        (comment) =>
-          comment.postedByWork !== true &&
-          comment.body.trim().length > 0 &&
-          Date.parse(comment.createdAt) >= blockedAt,
-      )
-      .map((comment) =>
-        comment.author === null
-          ? comment.body.trim()
-          : `${comment.author.label}: ${comment.body.trim()}`,
-      );
+    const answers = [
+      ...replies,
+      ...comments
+        .filter(
+          (comment) =>
+            comment.postedByWork !== true &&
+            comment.body.trim().length > 0 &&
+            Date.parse(comment.createdAt) >= blockedAt,
+        )
+        .map((comment) => ({
+          at: Date.parse(comment.createdAt),
+          text:
+            comment.author === null
+              ? comment.body.trim()
+              : `${comment.author.label}: ${comment.body.trim()}`,
+        })),
+    ]
+      .toSorted((left, right) => left.at - right.at)
+      .map(({ text }) => text);
     return answers.length === 0 ? undefined : answers.join("\n\n");
   });
 
@@ -2555,6 +2653,52 @@ const make = Effect.gen(function* () {
     );
     if (Option.isNone(stepped)) return yield* new FactoryDeliveryNotFoundError({ deliveryId });
     return steppedWithRuns(stepped.value);
+  });
+
+  /** The delivery blocked `owner_decision` by a question asked on the thread, if any. */
+  const askedOn = (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery | undefined,
+    threadId: ThreadId,
+  ) =>
+    delivery !== undefined &&
+    delivery.state.status === "blocked" &&
+    delivery.state.block?.reason === "owner_decision" &&
+    delivery.state.block.threadId === threadId;
+
+  const answerInThread: FactoryService["Service"]["answerInThread"] = Effect.fn(
+    "FactoryService.answerInThread",
+  )(function* ({ threadId, runId, userMessageId }) {
+    const deliveryId = FactoryThreadEffects.launchDeliveryId(threadId);
+    if (deliveryId === undefined) return undefined;
+    if (!askedOn(Option.getOrUndefined(yield* deliveries.get(deliveryId)), threadId)) {
+      return undefined;
+    }
+    // Decided again under the delivery's lock, as Resume is: nothing lands in between.
+    const stepped = yield* worker
+      .stepWith(deliveryId, (current) =>
+        Effect.gen(function* () {
+          if (!askedOn(current, threadId)) {
+            return yield* new FactoryResumeRefusedError({
+              deliveryId,
+              status: current.state.status,
+            });
+          }
+          const replies = yield* ownerRepliesOf(current);
+          if (!replies.some((reply) => reply.id === userMessageId)) {
+            return yield* new FactoryResumeRefusedError({
+              deliveryId,
+              status: current.state.status,
+            });
+          }
+          const check = yield* resumeCheck(current);
+          return {
+            event: { type: "resume", check: { ...check, answerRun: runId } } as const,
+            value: undefined,
+          };
+        }),
+      )
+      .pipe(Effect.catchTags({ FactoryResumeRefusedError: () => Effect.succeedNone }));
+    return Option.isNone(stepped) ? undefined : steppedWithRuns(stepped.value);
   });
 
   const resume: FactoryService["Service"]["resume"] = (deliveryId) =>
@@ -2979,6 +3123,7 @@ const make = Effect.gen(function* () {
     }),
     stop,
     resume,
+    answerInThread,
     cancel,
     closeItemOnMerge,
     runOnModel,

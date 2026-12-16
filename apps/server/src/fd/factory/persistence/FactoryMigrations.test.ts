@@ -67,12 +67,14 @@ describe("runFactoryMigrations", () => {
       assert.deepStrictEqual(yield* FactoryMigrations.runFactoryMigrations(), factoryManifest);
       assert.deepStrictEqual(yield* factoryLedger, factoryManifest);
       assert.deepStrictEqual(yield* factoryObjects, [
+        ["index", "fd_factory_branch_cleanups_delivery"],
         ["index", "fd_factory_deliveries_active_item"],
         ["index", "fd_factory_selection_history_thread"],
         ["index", "fd_factory_stage_runs_active_thread"],
         ["index", "fd_factory_stage_runs_thread"],
         ["index", "fd_factory_turn_selections_thread"],
         ["table", "fd_factory_automatic_turns"],
+        ["table", "fd_factory_branch_cleanups"],
         ["table", "fd_factory_deliveries"],
         ["table", "fd_factory_main_checks"],
         ["table", "fd_factory_migrations"],
@@ -138,10 +140,14 @@ describe("runFactoryMigrations", () => {
         [11, "FactoryRetireSelectionHistoryTrigger"],
         [12, "FactoryAutomaticTurns"],
         [13, "FactoryMainChecks"],
+        [14, "FactoryBranchCleanups"],
       ]);
       assert.deepStrictEqual(
         (yield* schemaObjects).filter(
-          ({ name }) => name !== "fd_factory_automatic_turns" && name !== "fd_factory_main_checks",
+          ({ name }) =>
+            name !== "fd_factory_automatic_turns" &&
+            name !== "fd_factory_main_checks" &&
+            !name.startsWith("fd_factory_branch_cleanups"),
         ),
         schema.filter(({ name }) => name !== "fd_factory_preserve_selection_history"),
       );
@@ -202,6 +208,7 @@ describe("runFactoryMigrations", () => {
           [11, "FactoryRetireSelectionHistoryTrigger"],
           [12, "FactoryAutomaticTurns"],
           [13, "FactoryMainChecks"],
+          [14, "FactoryBranchCleanups"],
         ]);
         assert.deepStrictEqual(yield* sql`SELECT * FROM fd_factory_turn_selections`, saved);
         assert.deepStrictEqual(yield* coreLedger, core);
@@ -253,11 +260,13 @@ describe("Factory migration 12, automatic turns", () => {
       assert.deepStrictEqual(yield* FactoryMigrations.runFactoryMigrations(), [
         [12, "FactoryAutomaticTurns"],
         [13, "FactoryMainChecks"],
+        [14, "FactoryBranchCleanups"],
       ]);
       assert.deepStrictEqual(yield* factoryLedger, [
         ...before,
         [12, "FactoryAutomaticTurns"],
         [13, "FactoryMainChecks"],
+        [14, "FactoryBranchCleanups"],
       ]);
       assert.deepStrictEqual(yield* factoryLedger, factoryManifest);
       assert.deepStrictEqual(yield* sql`SELECT * FROM fd_factory_deliveries`, deliveries);

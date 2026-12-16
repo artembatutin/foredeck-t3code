@@ -40,6 +40,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -289,6 +290,7 @@ const setup = Effect.gen(function* () {
   };
   const worker = FactoryWorker.layer.pipe(
     Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+    Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provide(fakeThreads(world)),
@@ -302,6 +304,12 @@ const setup = Effect.gen(function* () {
   );
   const layer = FactoryReactor.layer.pipe(
     Layer.provideMerge(worker),
+    // No owner replies in a thread that asked them here (see FactoryDelivery.ownerReply).
+    Layer.provide(
+      Layer.mock(Factory.FactoryService.FactoryService)({
+        answerInThread: () => Effect.undefined,
+      }),
+    ),
     Layer.provide(fakeEventSink(world, live, tailSubscribed)),
     Layer.provide(fakeProjections(world)),
     // No run here is cut by a restart.
@@ -407,6 +415,8 @@ const settledWorktree = Effect.gen(function* () {
   yield* git(cwd, ["add", "README.md"]);
   yield* commit(cwd, "chore: root");
   const baseline = yield* git(cwd, ["rev-parse", "HEAD"]);
+  yield* fileSystem.writeFileString(path.join(cwd, "export.ts"), "export const exported = true;\n");
+  yield* git(cwd, ["add", "export.ts"]);
   yield* commit(cwd, "feat: add the export button");
   return { cwd, baseline };
 });
