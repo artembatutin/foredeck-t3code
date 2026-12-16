@@ -55,6 +55,8 @@ export {
   FactoryStageRunUsage,
   FactoryDelivery,
   FactoryDeliveryAllowance,
+  FactoryDeliveryRepository,
+  FACTORY_WORKSPACE_REPOSITORIES_MAX,
   FactoryDeliverySource,
   FactoryDeliveryItem,
   factoryDeliveryItem,

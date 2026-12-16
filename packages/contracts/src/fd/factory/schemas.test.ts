@@ -216,6 +216,7 @@ describe("FactoryProjectSettings", () => {
         proposeAfterDays: null,
       },
       intake: "owner",
+      repositoryMergeOrder: [],
     });
   });
 
@@ -472,12 +473,14 @@ describe("FactoryVerifyReceiptSummary", () => {
     timedOut: true,
     durationMs: true,
     number: true,
+    repositories: true,
   };
 
   it("keeps a receipt's outcome and drops its log path and command", () => {
-    const summary = decode({ ...receipt, number: 4 });
+    const repositories = [{ path: "", headSha }];
+    const summary = decode({ ...receipt, number: 4, repositories });
     expect(Object.keys(summary).sort()).toEqual(Object.keys(summaryKeys).sort());
-    expect(summary).toEqual({ ...receiptSummary, number: 4 });
+    expect(summary).toEqual({ ...receiptSummary, number: 4, repositories });
   });
 });
 

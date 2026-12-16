@@ -73,6 +73,8 @@ const RECEIPT_KEYS: Record<keyof FactoryVerifyReceiptSummary, true> = {
   timedOut: true,
   durationMs: true,
   number: true,
+  // Each repository's path relative to the project folder and its head commit.
+  repositories: true,
 };
 const REVIEW_KEYS: Record<keyof FactoryReviewSummary, true> = {
   headSha: true,
