@@ -73,6 +73,8 @@ const FINDING_KEYS: Keys<FindingDetail> = {
   severity: true,
   required: true,
   blocking: true,
+  // The repository `file` is in, relative to the project folder.
+  repository: true,
   file: true,
   line: true,
   detail: true,
