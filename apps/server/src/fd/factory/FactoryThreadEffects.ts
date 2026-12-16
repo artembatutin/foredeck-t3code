@@ -27,6 +27,7 @@ import {
   FactoryRole,
   type FactoryRoleExecution,
   type FactoryStageRunUsage,
+  type FactoryVerifyReceipt,
 } from "@t3tools/contracts/fd/factory";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
@@ -94,6 +95,7 @@ import {
   adoptedRuns,
   answeredReview,
   deliveryPipeline,
+  type FactoryDeliveryState,
   type FactoryEffect,
   type FactoryEvent,
   type FactoryLaunchEffect,
@@ -110,6 +112,11 @@ import { childItemFingerprint } from "./plan/childItem.ts";
 import { readStageUsage } from "./stageUsage.ts";
 import { armLimitResume as armLimitResumeCommand, usageLimitOf } from "./usageLimit.ts";
 import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
+import {
+  makeDeliveryCheckouts,
+  reviewedRepositories,
+  workspaceRepositoryName,
+} from "./git/deliveryWorkspace.ts";
 import { classifyOnce } from "./review/criteriaClasses.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import { renderConflictPrompt } from "./prompts/conflict.ts";
@@ -899,6 +906,56 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
+  const checkoutsOf = yield* makeDeliveryCheckouts;
+  /** Where a path is from the project folder, `/`-separated, as the author's list shows it. */
+  const fromProject = (projectPath: string, target: string) =>
+    path.relative(projectPath, target).split(path.sep).join("/");
+  /**
+   * The author's list for a first launch, before the workspace exists: each repository by the
+   * name its checkout will have, from the task folder plan's anchor that the workspace mirrors.
+   * Undefined for a project of one repository.
+   */
+  const openingRepositories = Effect.fn("FactoryThreadEffects.openingRepositories")(function* (
+    state: FactoryDeliveryState,
+    project: { readonly projectId: ProjectId; readonly workspaceRoot: string },
+  ) {
+    const { repositories } = state;
+    if (repositories === undefined) return undefined;
+    const plan =
+      taskFolders === undefined
+        ? null
+        : yield* taskFolders
+            .plan({ projectId: project.projectId })
+            .pipe(Effect.orElseSucceed(() => null));
+    const layout = {
+      projectPath: project.workspaceRoot,
+      root: plan?.anchor ?? project.workspaceRoot,
+    };
+    return repositories.map((repository) => ({
+      name: workspaceRepositoryName(path, layout, repository.path, path.basename(repository.path)),
+      path: fromProject(project.workspaceRoot, repository.path),
+    }));
+  });
+  /** The author's list for a turn in a workspace that exists: each checkout by its name there. */
+  const turnRepositories = Effect.fn("FactoryThreadEffects.turnRepositories")(function* (
+    delivery: StoredFactoryDelivery,
+  ) {
+    const { worktreePath } = delivery.state;
+    const checkouts = yield* checkoutsOf(delivery.state);
+    if (checkouts === null || worktreePath === null) return undefined;
+    return checkouts.map(({ name, path: checkout }) => ({
+      name,
+      path: fromProject(worktreePath, checkout),
+    }));
+  });
+  /** Each repository a review of a workspace judges; undefined for a single repository. */
+  const reviewedRepositoriesOf = Effect.fn("FactoryThreadEffects.reviewedRepositories")(function* (
+    state: FactoryDeliveryState,
+    receipt: FactoryVerifyReceipt,
+  ) {
+    const checkouts = yield* checkoutsOf(state);
+    return checkouts === null ? undefined : reviewedRepositories(checkouts, receipt);
+  });
   const evidenceFiles = yield* FactoryEvidence.FactoryEvidence;
   /** The item's criteria as classed when its delivery started: its first author launch. */
   const classedCriteria = (deliveryId: FactoryDeliveryId, description: string) =>
@@ -1939,6 +1996,8 @@ const make = Effect.gen(function* () {
     // A task's reviewer judges its commits; a parent's integrate reviewer its whole branch, by
     // every approved task's criteria.
     const evidence = role === "reviewer" ? yield* pullRequestEvidence(delivery) : undefined;
+    const reviewedRepositoryList =
+      basis === null ? undefined : yield* reviewedRepositoriesOf(state, basis.receipt);
     const reviewOpening = ({ baseline, receipt, tasks }: NonNullable<typeof basis>) =>
       tasks === null
         ? {
@@ -1953,6 +2012,7 @@ const make = Effect.gen(function* () {
                 pullRequestEvidence: evidence,
                 doneReport: state.doneClaim?.report,
                 criteria,
+                repositories: reviewedRepositoryList,
               },
               rulesOverride,
             ),
@@ -1970,6 +2030,13 @@ const make = Effect.gen(function* () {
               pullRequestEvidence: evidence,
             }),
           };
+    // A later author launch works in the workspace the first one made, so its checkouts name them.
+    const authorRepositories =
+      role !== "author"
+        ? undefined
+        : workspace.type === "existing_worktree"
+          ? yield* turnRepositories(delivery)
+          : yield* openingRepositories(state, project);
     // What the verify stage will run: a reviewed delivery's command, else the project's.
     const verifyCommand =
       role !== "author"
@@ -2001,6 +2068,7 @@ const make = Effect.gen(function* () {
                 rulesOverride,
                 offerAlreadyDone: state.kind === "single",
                 criteria,
+                repositories: authorRepositories,
               }),
               interactionMode: "default" as const,
             };
@@ -2312,6 +2380,7 @@ const make = Effect.gen(function* () {
         branch: state.branch,
         round: effect.round,
         rulesOverride,
+        repositories: yield* turnRepositories(delivery),
       });
     }
     const accepted = state.reviews.at(-1);
@@ -2326,6 +2395,7 @@ const make = Effect.gen(function* () {
       branch: state.branch,
       round: effect.round,
       rulesOverride,
+      repositories: yield* turnRepositories(delivery),
     });
   }, Effect.provideContext(intakeContext));
 
@@ -2350,6 +2420,7 @@ const make = Effect.gen(function* () {
       authorResponse:
         response === null ? null : yield* lastAssistantText(response.threadId, response.runId),
       pullRequestEvidence: yield* pullRequestEvidence(delivery),
+      repositories: yield* reviewedRepositoriesOf(state, basis.receipt),
     });
   }, Effect.provideContext(intakeContext));
 
@@ -3345,6 +3416,7 @@ const make = Effect.gen(function* () {
             baseline: delivery.state.baseline,
             checkpoint: effect.checkpoint ?? null,
             rulesOverride,
+            repositories: yield* turnRepositories(delivery),
           }),
           selection,
           threadRead,

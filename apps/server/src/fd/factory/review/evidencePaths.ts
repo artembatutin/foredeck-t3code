@@ -41,24 +41,50 @@ const isUnresolvable = ({ reason }: PlatformError.PlatformError) =>
     "code" in reason.cause &&
     reason.cause.code === "ENAMETOOLONG");
 
+/** A repository of a workspace: its name there, which starts its files' evidence paths, and its worktree. */
+export interface FactoryEvidenceRepository {
+  readonly name: string;
+  readonly path: string;
+}
+
 /**
- * Problems with the evidence paths of verified criteria: each must exist and its realpath must
- * lie inside the worktree's realpath, so a symlink cannot point a reviewer's evidence outside it.
- * Paths of failed or untested criteria are claims of absence and are not resolved.
+ * Problems with verified criteria's evidence paths: each must exist, its realpath inside its root.
+ * In a workspace a path that starts with a repository's name resolves in that worktree, the
+ * deepest match; others in the project folder. Failed or untested criteria's paths are not read.
  */
 export const checkEvidencePaths = Effect.fn("checkEvidencePaths")(function* (
   worktreePath: string,
   review: FactoryReview,
+  repositories: ReadonlyArray<FactoryEvidenceRepository> = [],
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const root = yield* fileSystem.realPath(worktreePath).pipe(
-    Effect.catchTags({
-      PlatformError: (cause) =>
-        Effect.fail(new FactoryEvidencePathError({ path: worktreePath, cause })),
-    }),
-  );
-  const isInside = (resolved: string) => {
+  const realRoot = (folder: string) =>
+    fileSystem.realPath(folder).pipe(
+      Effect.catchTags({
+        PlatformError: (cause) =>
+          Effect.fail(new FactoryEvidencePathError({ path: folder, cause })),
+      }),
+    );
+  const projectRoot = yield* realRoot(worktreePath);
+  const byDepth = [...repositories].sort((left, right) => right.name.length - left.name.length);
+  const locate = (evidencePath: string) => {
+    const repository = byDepth.find(
+      ({ name }) => name === "" || evidencePath.startsWith(`${name}/`),
+    );
+    return repository === undefined
+      ? Effect.succeed({ root: projectRoot, relative: evidencePath })
+      : realRoot(repository.path).pipe(
+          Effect.map((root) => ({
+            root,
+            relative:
+              repository.name === ""
+                ? evidencePath
+                : evidencePath.slice(repository.name.length + 1),
+          })),
+        );
+  };
+  const isInside = (root: string, resolved: string) => {
     const relative = path.relative(root, resolved);
     return !(
       relative === ".." ||
@@ -68,12 +94,14 @@ export const checkEvidencePaths = Effect.fn("checkEvidencePaths")(function* (
   };
   const problemsOf = (
     evidencePath: string,
+    root: string,
+    relative: string,
   ): Effect.Effect<ReadonlyArray<FactoryReviewProblem>, FactoryEvidencePathError> => {
-    const target = path.join(root, evidencePath);
+    const target = path.join(root, relative);
     const quoted = JSON.stringify(evidencePath);
     return fileSystem.realPath(target).pipe(
       Effect.map((resolved): ReadonlyArray<FactoryReviewProblem> =>
-        isInside(resolved)
+        isInside(root, resolved)
           ? []
           : [
               {
@@ -100,7 +128,14 @@ export const checkEvidencePaths = Effect.fn("checkEvidencePaths")(function* (
       .filter((check) => check.status === "verified")
       .flatMap((check) => check.paths),
   );
-  const problems = yield* Effect.forEach(paths, problemsOf, { concurrency: 8 });
+  const problems = yield* Effect.forEach(
+    paths,
+    (evidencePath) =>
+      locate(evidencePath).pipe(
+        Effect.flatMap(({ root, relative }) => problemsOf(evidencePath, root, relative)),
+      ),
+    { concurrency: 8 },
+  );
   return problems.flat();
 });
 
@@ -137,9 +172,10 @@ export const validateReviewInWorktree = Effect.fn("validateReviewInWorktree")(fu
   review: FactoryReview,
   context: FactoryReviewContext,
   changedPaths: ReadonlyArray<string> | null,
+  repositories?: ReadonlyArray<FactoryEvidenceRepository>,
 ) {
   const pathProblems = [
-    ...(yield* checkEvidencePaths(worktreePath, review)),
+    ...(yield* checkEvidencePaths(worktreePath, review, repositories)),
     ...(changedPaths === null ? [] : checkChangedEvidence(review, changedPaths)),
   ];
   const validation = validateReview(review, context);

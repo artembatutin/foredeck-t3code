@@ -1,6 +1,7 @@
+import type { FactoryListedRepository } from "./repositories.ts";
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
-import { fence, repairRules } from "./repair.ts";
+import { fence, repairRepositoriesSections, repairRules } from "./repair.ts";
 import { commandLine, describeResult } from "./review.ts";
 
 /**
@@ -18,6 +19,8 @@ export const renderFixVerifyPrompt = (input: {
   readonly branch: string;
   /** This fix-verify round, from 1. */
   readonly round: number;
+  /** A project of several repositories: each one, as the author's list names it. */
+  readonly repositories?: ReadonlyArray<FactoryListedRepository> | undefined;
 }): string => {
   const { receipt } = input;
   return [
@@ -34,6 +37,7 @@ export const renderFixVerifyPrompt = (input: {
         ]
       : []),
     "Your task: find why this check fails and fix it in this worktree, then stop.",
+    ...repairRepositoriesSections(input.branch, input.repositories),
     input.rulesOverride ?? repairRules({ branch: input.branch, round: input.round }),
     "Reply with the cause you found, what you changed and the committed tests that cover it.",
   ].join("\n\n");

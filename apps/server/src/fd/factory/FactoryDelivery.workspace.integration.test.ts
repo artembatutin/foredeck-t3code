@@ -20,8 +20,8 @@ import {
 } from "./testkit/deliveryHarness.ts";
 
 /**
- * Settle, verify and their repairs of a delivery in a project folder that holds two repositories,
- * on the server's real stack with core's real task folders. Such a start is refused outside
+ * Settle, verify, review and their repairs of a delivery in a project folder that holds two
+ * repositories, on the server's real stack with core's real task folders. Such a start is refused outside
  * tests, so each case turns it on.
  */
 
@@ -55,7 +55,7 @@ const awaitedRun = (world: World, deliveryId: Parameters<typeof stateOf>[0]) =>
     const turn =
       world.provider.started.find(({ runId }) => runId === awaiting.runId) ??
       assert.fail("The awaited run's turn did not start.");
-    return { runId: awaiting.runId, threadId: awaiting.threadId, text: turn.message.text };
+    return { runId: awaiting.runId, threadId: awaiting.threadId, text: turn.message.text, turn };
   });
 
 describe("Factory delivery in a workspace of several repositories", () => {
@@ -70,8 +70,7 @@ describe("Factory delivery in a workspace of several repositories", () => {
         yield* world.endRun(author.runId, "completed");
 
         const state = yield* stateOf(author.deliveryId);
-        // Settled and verified, so it went on to review, whose reading of a workspace is not
-        // this file's.
+        // Settled and verified, so it went on to review.
         assert.strictEqual(state.stage, "review");
         assert.strictEqual(state.fixCommitTurns, 0);
         assert.strictEqual(state.receipts.length, 1);
@@ -236,5 +235,203 @@ describe("Factory delivery in a workspace of several repositories", () => {
         }),
       { maxFixRounds: 3 },
     ),
+  );
+
+  it.live(
+    "reviews the repositories together, repairs the second one the review names, and passes the fixed workspace",
+    () =>
+      inWorkspace(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const author = yield* world.start;
+          const api = path.join(author.worktreePath, "api");
+          const web = path.join(author.worktreePath, "web");
+          const opening = world.provider.started.find(({ runId }) => runId === author.runId);
+          assert.include(
+            opening?.message.text ?? "",
+            "- `api`\n- `web`\nCommit in each repository",
+          );
+
+          yield* authorCommits(api, "feat: add the export endpoint");
+          yield* world.endRun(author.runId, "completed");
+
+          // The review lists the changed repository with the commit it began at and its head.
+          const started = yield* stateOf(author.deliveryId);
+          assert.strictEqual(started.stage, "review");
+          const began = (name: string) =>
+            started.repositories?.find(({ path: repository }) => repository.endsWith(name))
+              ?.baseline ?? assert.fail(`No baseline for ${name}.`);
+          const firstReview = yield* awaitedRun(world, author.deliveryId);
+          assert.include(
+            firstReview.text,
+            `- \`api\` at \`${api}\`: began at ${began("api")}, head ${yield* head(api)}`,
+          );
+          assert.include(firstReview.text, "Unchanged: `web`.");
+          assert.include(firstReview.text, "whether they fit each other");
+
+          // The review asks for a change in the second repository.
+          yield* world.provider.say(
+            firstReview.turn,
+            `Changes needed.\n\n\`\`\`json\n${JSON.stringify({
+              verdict: "changes-required",
+              findings: [
+                {
+                  id: "page-calls-endpoint",
+                  severity: "high",
+                  required: true,
+                  repository: "web",
+                  file: "export.ts",
+                  line: null,
+                  detail:
+                    "The page never calls the new endpoint, so the export button does nothing.",
+                },
+              ],
+              acceptance: [
+                {
+                  criterion: 1,
+                  requirement: "The endpoint is committed.",
+                  status: "verified",
+                  evidence: "The endpoint module is committed.",
+                  paths: ["api/export.ts"],
+                },
+              ],
+              missing_evidence: [],
+            })}\n\`\`\``,
+          );
+          yield* world.endRun(firstReview.runId, "completed");
+
+          // The repair on the author's thread names the repository and carries the list.
+          const repair = yield* awaitedRun(world, author.deliveryId);
+          assert.strictEqual(repair.threadId, author.threadId);
+          assert.strictEqual((yield* stateOf(author.deliveryId)).stage, "repair");
+          assert.include(
+            repair.text,
+            "- `page-calls-endpoint` (high, required) at export.ts in repository web: The page never calls the new endpoint",
+          );
+          assert.include(repair.text, "- `api`\n- `web`\nCommit in each repository");
+
+          yield* authorCommits(web, "fix: call the export endpoint", "export const call = 1;\n");
+          yield* world.endRun(repair.runId, "completed");
+
+          // A later round on the reviewer's thread, which passes the fixed workspace.
+          const secondReview = yield* awaitedRun(world, author.deliveryId);
+          assert.strictEqual(secondReview.threadId, firstReview.threadId);
+          assert.include(
+            secondReview.text,
+            `- \`web\` at \`${web}\`: began at ${began("web")}, head ${yield* head(web)}`,
+          );
+          yield* world.provider.say(
+            secondReview.turn,
+            `Passes.\n\n\`\`\`json\n${JSON.stringify({
+              verdict: "pass",
+              findings: [],
+              acceptance: [
+                {
+                  criterion: 1,
+                  requirement: "The page calls the endpoint.",
+                  status: "verified",
+                  evidence: "The page module calls it.",
+                  paths: ["web/export.ts"],
+                },
+              ],
+              missing_evidence: [],
+            })}\n\`\`\``,
+          );
+          yield* world.endRun(secondReview.runId, "completed");
+          yield* drainFactory;
+
+          const reviewed = yield* stateOf(author.deliveryId);
+          assert.deepStrictEqual(
+            reviewed.reviews.map(({ round, summary }) => ({ round, blocking: summary.blocking })),
+            [
+              { round: 1, blocking: true },
+              { round: 2, blocking: false },
+            ],
+          );
+          assert.strictEqual(reviewed.receipts.length, 2);
+          assert.notStrictEqual(reviewed.stage, "review");
+          assert.notStrictEqual(reviewed.stage, "repair");
+        }),
+      ),
+  );
+
+  it.live(
+    "names a repository beside the project folder the same way in every turn, and takes its evidence",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const path = yield* Path.Path;
+            const author = yield* world.start;
+            const api = path.join(author.worktreePath, "api");
+            const shared = path.join(author.worktreePath, "..", "shared");
+            const opening = world.provider.started.find(({ runId }) => runId === author.runId);
+            assert.include(opening?.message.text ?? "", "- `api`\n- `shared` at `../shared`\n");
+
+            yield* authorCommits(api, "feat: add the export endpoint");
+            yield* authorCommits(shared, "feat: share the export format");
+            yield* world.endRun(author.runId, "completed");
+
+            const firstReview = yield* awaitedRun(world, author.deliveryId);
+            assert.match(
+              firstReview.text,
+              /\n- `shared` at `[^`]+\/shared`: began at [0-9a-f]{40}/,
+            );
+            const review = (verdict: string, findings: ReadonlyArray<unknown>) =>
+              `Reviewed.\n\n\`\`\`json\n${JSON.stringify({
+                verdict,
+                findings,
+                acceptance: [
+                  {
+                    criterion: 1,
+                    requirement: "The shared format is committed.",
+                    status: "verified",
+                    evidence: "The shared module is committed.",
+                    paths: ["shared/export.ts"],
+                  },
+                ],
+                missing_evidence: [],
+              })}\n\`\`\``;
+            yield* world.provider.say(
+              firstReview.turn,
+              review("changes-required", [
+                {
+                  id: "format-version",
+                  severity: "high",
+                  required: true,
+                  repository: "shared",
+                  file: "export.ts",
+                  line: null,
+                  detail: "The format has no version, so the endpoint cannot tell old rows apart.",
+                },
+              ]),
+            );
+            yield* world.endRun(firstReview.runId, "completed");
+
+            // Accepted, its evidence found in the repository beside the project folder.
+            const repair = yield* awaitedRun(world, author.deliveryId);
+            assert.strictEqual(repair.threadId, author.threadId);
+            assert.include(repair.text, "at export.ts in repository shared:");
+            assert.include(repair.text, "- `shared` at `../shared`\n");
+
+            yield* authorCommits(shared, "fix: version the format", "export const version = 1;\n");
+            yield* world.endRun(repair.runId, "completed");
+            const secondReview = yield* awaitedRun(world, author.deliveryId);
+            yield* world.provider.say(secondReview.turn, review("pass", []));
+            yield* world.endRun(secondReview.runId, "completed");
+            yield* drainFactory;
+
+            const reviewed = yield* stateOf(author.deliveryId);
+            assert.deepStrictEqual(
+              reviewed.reviews.map(({ round, summary }) => ({ round, blocking: summary.blocking })),
+              [
+                { round: 1, blocking: true },
+                { round: 2, blocking: false },
+              ],
+            );
+          }),
+        { repositories: { names: ["api"], beside: ["shared"] } },
+      ).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true)),
   );
 });

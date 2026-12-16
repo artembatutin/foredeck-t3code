@@ -3,10 +3,14 @@ import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
+import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
+
 import type * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
 import type { FactoryDeliveryState } from "../pipeline/state.ts";
+import type { FactoryReviewedRepository } from "../prompts/repositories.ts";
 import { FactoryBranchReadError, type FactoryWorktreeMissingError } from "./branchFacts.ts";
+import { readChangedPaths } from "./changedPaths.ts";
 import { type FactoryRepositoryState, readWorkspaceState } from "./workspaceState.ts";
 import { type FactoryWorktreeState, readWorktreeState } from "./worktreeState.ts";
 
@@ -21,6 +25,26 @@ export interface FactoryWorkspaceCheckout {
 }
 
 /**
+ * A repository's name in a workspace, `/`-separated: its path from the project folder when it is
+ * inside it, else from the folder the workspace mirrors. `layout` is the task folder's
+ * `projectPath` and `root`, or before one exists the project's own folder and the plan's anchor,
+ * which the task folder mirrors, so both give the same name. `fallback` when it is in neither.
+ */
+export const workspaceRepositoryName = (
+  path: Path.Path,
+  layout: { readonly projectPath: string; readonly root: string },
+  target: string,
+  fallback: string,
+): string => {
+  const inside = (from: string) => {
+    const relative = path.relative(from, target);
+    return relative.startsWith("..") || path.isAbsolute(relative) ? null : relative;
+  };
+  const relative = inside(layout.projectPath) ?? inside(layout.root) ?? fallback;
+  return relative.split(path.sep).join("/");
+};
+
+/**
  * Built with a layer: each repository's worktree in the workspace of a delivery in a project of
  * several, in the delivery's order, found through core's task folders. Null for a delivery of a
  * single repository. A workspace or worktree core cannot find fails with its path.
@@ -28,10 +52,6 @@ export interface FactoryWorkspaceCheckout {
 export const makeDeliveryCheckouts = Effect.gen(function* () {
   const taskFolders = Option.getOrUndefined(yield* Effect.serviceOption(TaskFolders.TaskFolders));
   const path = yield* Path.Path;
-  const inside = (from: string, to: string) => {
-    const relative = path.relative(from, to);
-    return relative.startsWith("..") || path.isAbsolute(relative) ? null : relative;
-  };
   return Effect.fn("FactoryDeliveryWorkspace.checkouts")(function* (state: FactoryDeliveryState) {
     const { repositories, worktreePath } = state;
     if (repositories === undefined) return null;
@@ -54,13 +74,8 @@ export const makeDeliveryCheckouts = Effect.gen(function* () {
         ({ repositoryPath }) => repositoryPath === repository.path,
       );
       if (checkout === undefined) return Effect.fail(unreadable(repository.path));
-      // A repository beside the project folder is named from the workspace's root instead.
-      const relative =
-        inside(folder.projectPath, checkout.worktreePath) ??
-        inside(folder.root, checkout.worktreePath) ??
-        checkout.name;
       return Effect.succeed({
-        name: relative.split(path.sep).join("/"),
+        name: workspaceRepositoryName(path, folder, checkout.worktreePath, checkout.name),
         path: checkout.worktreePath,
         baseline: repository.baseline ?? null,
       } satisfies FactoryWorkspaceCheckout);
@@ -102,3 +117,29 @@ export const readDeliveryWorkspace = Effect.fn("FactoryDeliveryWorkspace.state")
     }),
   };
 });
+
+/**
+ * Each repository of a workspace with the commit it began at and the head `receipt` verified, as
+ * its review judges them. One the receipt or the delivery has no commit for is left out.
+ */
+export const reviewedRepositories = (
+  checkouts: ReadonlyArray<FactoryWorkspaceCheckout>,
+  receipt: Pick<FactoryVerifyReceipt, "repositories">,
+): ReadonlyArray<FactoryReviewedRepository> =>
+  checkouts.flatMap(({ name, path, baseline }) => {
+    const headSha = receipt.repositories?.find((verified) => verified.path === name)?.headSha;
+    return baseline === null || headSha === undefined ? [] : [{ name, path, baseline, headSha }];
+  });
+
+/**
+ * The files the repositories' commits changed, each by its path from the workspace's project
+ * folder, as a review's evidence paths name them.
+ */
+export const readWorkspaceChangedPaths = (repositories: ReadonlyArray<FactoryReviewedRepository>) =>
+  Effect.forEach(
+    repositories.filter(({ baseline, headSha }) => baseline !== headSha),
+    ({ name, path, baseline, headSha }) =>
+      readChangedPaths(path, baseline, headSha).pipe(
+        Effect.map((files) => (name === "" ? files : files.map((file) => `${name}/${file}`))),
+      ),
+  ).pipe(Effect.map((changed) => changed.flat()));

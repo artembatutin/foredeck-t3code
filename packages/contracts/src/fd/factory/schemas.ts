@@ -244,6 +244,11 @@ const FactoryReviewFinding = Schema.Struct({
   id: FactorySlug,
   severity: FactoryFindingSeverity,
   required: Schema.Boolean,
+  /**
+   * In a workspace of several repositories, the one `file` is in, by its path in the workspace,
+   * and `file` is relative to it. Left out for a project of one repository.
+   */
+  repository: Schema.optionalKey(FactoryWorkspaceRepositoryPath),
   file: FactoryRepoPath,
   /** Null when the finding concerns the whole file. */
   line: Schema.NullOr(PositiveInt),
