@@ -162,13 +162,16 @@ describe("a delivery across repositories", () => {
     branch: "feature/export",
     verifyCommand: "vp run check:changed",
     offerAlreadyDone: true,
-    repositories: ["api", "web"],
+    repositories: [
+      { name: "api", path: "api" },
+      { name: "web", path: "web" },
+    ],
   });
 
   it("lists the repositories by their paths and how to commit across them", () => {
     expect(workspace).toContain(
       [
-        "This delivery spans 2 repositories, each a worktree in this workspace with branch `feature/export` already checked out. Their paths, relative to the project folder:",
+        "This delivery spans 2 repositories, each a worktree in this workspace with branch `feature/export` already checked out. Each by its name, with its path from the project folder where that differs:",
         "- `api`",
         "- `web`",
         "Commit in each repository you change, on the branch already checked out there, and switch no branch. Leave the repositories you do not need to change alone. Change no file outside them: those are links to the owner's own files, and no commit holds them.",
@@ -176,14 +179,20 @@ describe("a delivery across repositories", () => {
     );
   });
 
-  it("names the project folder when it is one of the repositories", () => {
+  it("names the project folder, and shows where a repository beside it is", () => {
     const prompt = renderAuthorPrompt({
       item,
       branch: "feature/export",
       verifyCommand: null,
-      repositories: ["", "packages/sdk"],
+      repositories: [
+        { name: "", path: "" },
+        { name: "packages/sdk", path: "packages/sdk" },
+        { name: "shared", path: "../shared" },
+      ],
     });
-    expect(prompt).toContain("- `.` (the project folder)\n- `packages/sdk`");
+    expect(prompt).toContain(
+      "- `.` (the project folder)\n- `packages/sdk`\n- `shared` at `../shared`",
+    );
   });
 
   it("keeps the list under project rules", () => {
@@ -192,7 +201,10 @@ describe("a delivery across repositories", () => {
       branch: "feature/export",
       verifyCommand: null,
       rulesOverride: "Project rules.",
-      repositories: ["api", "web"],
+      repositories: [
+        { name: "api", path: "api" },
+        { name: "web", path: "web" },
+      ],
     });
     expect(prompt).toContain("- `api`\n- `web`");
   });

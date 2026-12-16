@@ -534,9 +534,12 @@ describe("renderReviewFollowUpPrompt", () => {
 });
 
 describe("repair turns across repositories", () => {
-  const repositories = ["api", "web"];
+  const repositories = [
+    { name: "api", path: "api" },
+    { name: "web", path: "web" },
+  ];
   const list = [
-    `This delivery spans 2 repositories, each a worktree in this workspace with branch \`${branch}\` already checked out. Their paths, relative to the project folder:`,
+    `This delivery spans 2 repositories, each a worktree in this workspace with branch \`${branch}\` already checked out. Each by its name, with its path from the project folder where that differs:`,
     "- `api`",
     "- `web`",
     "Commit in each repository you change, on the branch already checked out there, and switch no branch. Leave the repositories you do not need to change alone. Change no file outside them: those are links to the owner's own files, and no commit holds them.",

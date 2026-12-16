@@ -25,6 +25,26 @@ export interface FactoryWorkspaceCheckout {
 }
 
 /**
+ * A repository's name in a workspace, `/`-separated: its path from the project folder when it is
+ * inside it, else from the folder the workspace mirrors. `layout` is the task folder's
+ * `projectPath` and `root`, or before one exists the project's own folder and the plan's anchor,
+ * which the task folder mirrors, so both give the same name. `fallback` when it is in neither.
+ */
+export const workspaceRepositoryName = (
+  path: Path.Path,
+  layout: { readonly projectPath: string; readonly root: string },
+  target: string,
+  fallback: string,
+): string => {
+  const inside = (from: string) => {
+    const relative = path.relative(from, target);
+    return relative.startsWith("..") || path.isAbsolute(relative) ? null : relative;
+  };
+  const relative = inside(layout.projectPath) ?? inside(layout.root) ?? fallback;
+  return relative.split(path.sep).join("/");
+};
+
+/**
  * Built with a layer: each repository's worktree in the workspace of a delivery in a project of
  * several, in the delivery's order, found through core's task folders. Null for a delivery of a
  * single repository. A workspace or worktree core cannot find fails with its path.
@@ -32,10 +52,6 @@ export interface FactoryWorkspaceCheckout {
 export const makeDeliveryCheckouts = Effect.gen(function* () {
   const taskFolders = Option.getOrUndefined(yield* Effect.serviceOption(TaskFolders.TaskFolders));
   const path = yield* Path.Path;
-  const inside = (from: string, to: string) => {
-    const relative = path.relative(from, to);
-    return relative.startsWith("..") || path.isAbsolute(relative) ? null : relative;
-  };
   return Effect.fn("FactoryDeliveryWorkspace.checkouts")(function* (state: FactoryDeliveryState) {
     const { repositories, worktreePath } = state;
     if (repositories === undefined) return null;
@@ -58,13 +74,8 @@ export const makeDeliveryCheckouts = Effect.gen(function* () {
         ({ repositoryPath }) => repositoryPath === repository.path,
       );
       if (checkout === undefined) return Effect.fail(unreadable(repository.path));
-      // A repository beside the project folder is named from the workspace's root instead.
-      const relative =
-        inside(folder.projectPath, checkout.worktreePath) ??
-        inside(folder.root, checkout.worktreePath) ??
-        checkout.name;
       return Effect.succeed({
-        name: relative.split(path.sep).join("/"),
+        name: workspaceRepositoryName(path, folder, checkout.worktreePath, checkout.name),
         path: checkout.worktreePath,
         baseline: repository.baseline ?? null,
       } satisfies FactoryWorkspaceCheckout);

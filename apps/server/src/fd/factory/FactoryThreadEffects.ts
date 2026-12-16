@@ -112,7 +112,11 @@ import { childItemFingerprint } from "./plan/childItem.ts";
 import { readStageUsage } from "./stageUsage.ts";
 import { armLimitResume as armLimitResumeCommand, usageLimitOf } from "./usageLimit.ts";
 import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
-import { makeDeliveryCheckouts, reviewedRepositories } from "./git/deliveryWorkspace.ts";
+import {
+  makeDeliveryCheckouts,
+  reviewedRepositories,
+  workspaceRepositoryName,
+} from "./git/deliveryWorkspace.ts";
 import { classifyOnce } from "./review/criteriaClasses.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import { renderConflictPrompt } from "./prompts/conflict.ts";
@@ -903,23 +907,46 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const checkoutsOf = yield* makeDeliveryCheckouts;
+  /** Where a path is from the project folder, `/`-separated, as the author's list shows it. */
+  const fromProject = (projectPath: string, target: string) =>
+    path.relative(projectPath, target).split(path.sep).join("/");
   /**
-   * The author's list in a project of several repositories: each one's path relative to the
-   * project folder, which the workspace mirrors. Undefined for a project of one repository.
+   * The author's list for a first launch, before the workspace exists: each repository by the
+   * name its checkout will have, from the task folder plan's anchor that the workspace mirrors.
+   * Undefined for a project of one repository.
    */
-  const repositoryPaths = (state: FactoryDeliveryState, projectRoot: string) =>
-    state.repositories?.map((repository) =>
-      path.relative(projectRoot, repository.path).split(path.sep).join("/"),
-    );
-  /** `repositoryPaths` for a turn, which reads its delivery's project. */
-  const turnRepositoryPaths = Effect.fn("FactoryThreadEffects.turnRepositoryPaths")(function* (
+  const openingRepositories = Effect.fn("FactoryThreadEffects.openingRepositories")(function* (
+    state: FactoryDeliveryState,
+    project: { readonly projectId: ProjectId; readonly workspaceRoot: string },
+  ) {
+    const { repositories } = state;
+    if (repositories === undefined) return undefined;
+    const plan =
+      taskFolders === undefined
+        ? null
+        : yield* taskFolders
+            .plan({ projectId: project.projectId })
+            .pipe(Effect.orElseSucceed(() => null));
+    const layout = {
+      projectPath: project.workspaceRoot,
+      root: plan?.anchor ?? project.workspaceRoot,
+    };
+    return repositories.map((repository) => ({
+      name: workspaceRepositoryName(path, layout, repository.path, path.basename(repository.path)),
+      path: fromProject(project.workspaceRoot, repository.path),
+    }));
+  });
+  /** The author's list for a turn in a workspace that exists: each checkout by its name there. */
+  const turnRepositories = Effect.fn("FactoryThreadEffects.turnRepositories")(function* (
     delivery: StoredFactoryDelivery,
   ) {
-    if (delivery.state.repositories === undefined) return undefined;
-    const { projectId } = delivery;
-    const project = Option.getOrUndefined(yield* projects.get(projectId));
-    if (project === undefined) return yield* new FactoryProjectMissingError({ projectId });
-    return repositoryPaths(delivery.state, project.workspaceRoot);
+    const { worktreePath } = delivery.state;
+    const checkouts = yield* checkoutsOf(delivery.state);
+    if (checkouts === null || worktreePath === null) return undefined;
+    return checkouts.map(({ name, path: checkout }) => ({
+      name,
+      path: fromProject(worktreePath, checkout),
+    }));
   });
   /** Each repository a review of a workspace judges; undefined for a single repository. */
   const reviewedRepositoriesOf = Effect.fn("FactoryThreadEffects.reviewedRepositories")(function* (
@@ -2003,6 +2030,13 @@ const make = Effect.gen(function* () {
               pullRequestEvidence: evidence,
             }),
           };
+    // A later author launch works in the workspace the first one made, so its checkouts name them.
+    const authorRepositories =
+      role !== "author"
+        ? undefined
+        : workspace.type === "existing_worktree"
+          ? yield* turnRepositories(delivery)
+          : yield* openingRepositories(state, project);
     // What the verify stage will run: a reviewed delivery's command, else the project's.
     const verifyCommand =
       role !== "author"
@@ -2034,7 +2068,7 @@ const make = Effect.gen(function* () {
                 rulesOverride,
                 offerAlreadyDone: state.kind === "single",
                 criteria,
-                repositories: repositoryPaths(state, project.workspaceRoot),
+                repositories: authorRepositories,
               }),
               interactionMode: "default" as const,
             };
@@ -2346,7 +2380,7 @@ const make = Effect.gen(function* () {
         branch: state.branch,
         round: effect.round,
         rulesOverride,
-        repositories: yield* turnRepositoryPaths(delivery),
+        repositories: yield* turnRepositories(delivery),
       });
     }
     const accepted = state.reviews.at(-1);
@@ -2361,7 +2395,7 @@ const make = Effect.gen(function* () {
       branch: state.branch,
       round: effect.round,
       rulesOverride,
-      repositories: yield* turnRepositoryPaths(delivery),
+      repositories: yield* turnRepositories(delivery),
     });
   }, Effect.provideContext(intakeContext));
 
@@ -3382,7 +3416,7 @@ const make = Effect.gen(function* () {
             baseline: delivery.state.baseline,
             checkpoint: effect.checkpoint ?? null,
             rulesOverride,
-            repositories: yield* turnRepositoryPaths(delivery),
+            repositories: yield* turnRepositories(delivery),
           }),
           selection,
           threadRead,

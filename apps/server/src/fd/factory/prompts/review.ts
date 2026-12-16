@@ -69,7 +69,7 @@ const WORKSPACE_FINDING_FILE =
 const EVIDENCE_PATHS =
   "repository-relative files in this worktree that prove it, such as its tests";
 const WORKSPACE_EVIDENCE_PATHS =
-  "files of this workspace that prove it, such as its tests, each by its path from the project folder, such as `api/src/module.test.ts`";
+  "files of this workspace that prove it, such as its tests, each as its repository's name as listed above, a `/` and its path in that repository, such as `api/src/module.test.ts`; a file of the project folder's own repository is its path alone";
 
 /**
  * The review's fields, its `acceptance` covering `criteria`; a workspace's findings name their

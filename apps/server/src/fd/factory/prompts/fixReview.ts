@@ -1,3 +1,4 @@
+import type { FactoryListedRepository } from "./repositories.ts";
 import type { FactoryReview } from "@t3tools/contracts/fd/factory";
 
 import type { FactoryReviewBlockingRule } from "../review/validate.ts";
@@ -79,8 +80,8 @@ export const renderFixReviewPrompt = (input: {
   readonly branch: string;
   /** This fix-review round, from 1. */
   readonly round: number;
-  /** A project of several repositories: each one's path relative to the project folder. */
-  readonly repositories?: ReadonlyArray<string> | undefined;
+  /** A project of several repositories: each one, as the author's list names it. */
+  readonly repositories?: ReadonlyArray<FactoryListedRepository> | undefined;
 }): string => {
   const blocking = [
     ...(input.findings.length === 0

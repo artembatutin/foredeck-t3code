@@ -1,3 +1,4 @@
+import type { FactoryListedRepository } from "./repositories.ts";
 import type { FactoryStageName } from "@t3tools/contracts/fd/factory";
 
 import { repairRepositoriesSections } from "./repair.ts";
@@ -15,8 +16,8 @@ export const renderFixCommitPrompt = (input: {
   readonly baseline: string | null;
   /** Set on a resume: the checkpoint the delivery resumes from. */
   readonly checkpoint: FactoryStageName | null;
-  /** A project of several repositories: each one's path relative to the project folder. */
-  readonly repositories?: ReadonlyArray<string> | undefined;
+  /** A project of several repositories: each one, as the author's list names it. */
+  readonly repositories?: ReadonlyArray<FactoryListedRepository> | undefined;
 }): string => {
   const own =
     input.baseline === null ? "your own commits for this task" : `commits after ${input.baseline}`;

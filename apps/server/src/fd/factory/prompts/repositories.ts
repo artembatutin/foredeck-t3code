@@ -3,26 +3,36 @@
  * them. Pure, like every prompt; a project of one repository renders none of it.
  */
 
-/** A repository's path in the workspace, relative to its project folder; empty for that folder. */
+/** A repository by its name in the workspace; empty for the project folder. */
 const shownPath = (path: string) => (path === "" ? "`.` (the project folder)" : `\`${path}\``);
 
+/** One repository on the author's list: its name in the workspace and where it is from the project folder. */
+export interface FactoryListedRepository {
+  /** As the review and its findings name it (see `workspaceRepositoryName`); empty for the project folder. */
+  readonly name: string;
+  /** Its path from the project folder, `/`-separated, such as `../shared` beside it. */
+  readonly path: string;
+}
+
 /**
- * The author's list: each repository by its path relative to the project folder, and how to work
- * across them. Every author turn of the delivery, first and repair alike, carries it.
+ * The author's list: each repository by its name, with its path from the project folder where
+ * that differs, and how to work across them. Every author turn, first and repair alike, carries it.
  */
 export const workspaceRepositoriesSection = (
   branch: string,
-  paths: ReadonlyArray<string>,
+  repositories: ReadonlyArray<FactoryListedRepository>,
 ): string =>
   [
-    `This delivery spans ${paths.length} repositories, each a worktree in this workspace with branch \`${branch}\` already checked out. Their paths, relative to the project folder:`,
-    ...paths.map((path) => `- ${shownPath(path)}`),
+    `This delivery spans ${repositories.length} repositories, each a worktree in this workspace with branch \`${branch}\` already checked out. Each by its name, with its path from the project folder where that differs:`,
+    ...repositories.map(({ name, path }) =>
+      path === name ? `- ${shownPath(name)}` : `- ${shownPath(name)} at \`${path}\``,
+    ),
     "Commit in each repository you change, on the branch already checked out there, and switch no branch. Leave the repositories you do not need to change alone. Change no file outside them: those are links to the owner's own files, and no commit holds them.",
   ].join("\n");
 
 /** One repository a review judges: its name in the workspace, worktree and commit range. */
 export interface FactoryReviewedRepository {
-  /** Its path relative to the project folder of the workspace, empty for that folder. */
+  /** Its name in the workspace (see `workspaceRepositoryName`), empty for the project folder. */
   readonly name: string;
   /** Its worktree. */
   readonly path: string;

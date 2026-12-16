@@ -8,7 +8,7 @@ import {
   TEST_FAILS_WITHOUT_CHANGE,
 } from "./author.ts";
 import { findingLocation } from "../review/location.ts";
-import { workspaceRepositoriesSection } from "./repositories.ts";
+import { type FactoryListedRepository, workspaceRepositoriesSection } from "./repositories.ts";
 
 /** What the repair and later review prompts share. Pure, like every prompt. */
 
@@ -58,6 +58,6 @@ export const repairRules = (input: { readonly branch: string; readonly round: nu
  */
 export const repairRepositoriesSections = (
   branch: string,
-  repositories: ReadonlyArray<string> | undefined,
+  repositories: ReadonlyArray<FactoryListedRepository> | undefined,
 ): ReadonlyArray<string> =>
   repositories === undefined ? [] : [workspaceRepositoriesSection(branch, repositories)];

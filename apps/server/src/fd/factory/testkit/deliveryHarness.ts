@@ -1932,13 +1932,13 @@ export const withProject = <A, E>(
     /** What core's task folders tell Factory of the project; Factory has none when absent. */
     readonly projectPlan?: ProjectPlan;
     /**
-     * Makes the project a plain folder holding these repositories, each on `main` with one commit
-     * and its own bare `origin` that holds it, laid out by core's real task folders. A name listed
-     * under `bare` has no commit, and one under `local` no remote. The project folder keeps the
-     * Work source and is no repository itself.
+     * Makes the project a plain folder of these repositories, each on `main` with a commit and its
+     * own bare `origin`, laid out by core's task folders. `bare` ones have no commit, `local` ones
+     * no remote, and `beside` ones sit next to the project folder, which tracks them.
      */
     readonly repositories?: {
       readonly names: ReadonlyArray<string>;
+      readonly beside?: ReadonlyArray<string>;
       readonly bare?: ReadonlyArray<string>;
       readonly local?: ReadonlyArray<string>;
     };
@@ -2019,8 +2019,10 @@ export const withProject = <A, E>(
         yield* git(root, ["add", "-A"]);
         yield* git(root, [...identity, "commit", "--no-verify", "-m", "chore: initial commit"]);
       } else {
-        for (const name of several.names) {
-          const repository = path.join(root, name);
+        for (const name of [...several.names, ...(several.beside ?? [])]) {
+          const repository = several.beside?.includes(name)
+            ? path.join(parent, name)
+            : path.join(root, name);
           yield* fileSystem.makeDirectory(repository);
           yield* git(repository, ["init", "-b", "main"]);
           if (several.bare?.includes(name) === true) continue;
@@ -2047,6 +2049,14 @@ export const withProject = <A, E>(
         projectId,
         title: "Alpha",
         workspaceRoot: root,
+        ...(options.repositories?.beside === undefined
+          ? {}
+          : {
+              trackedFolders: options.repositories.beside.map((name) => ({
+                name,
+                path: path.join(parent, name),
+              })),
+            }),
       });
       const workService = yield* WorkManagement.WorkService.WorkService;
       const source = yield* workService.saveSource(owner, {

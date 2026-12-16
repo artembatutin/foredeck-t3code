@@ -333,6 +333,7 @@ const make = Effect.gen(function* () {
         ...(checkouts === null ? {} : { repositories: checkouts.map(({ name }) => name) }),
       },
       changedPaths,
+      checkouts ?? undefined,
     ).pipe(Effect.provideContext(context));
     if (validation.status === "invalid") {
       return {

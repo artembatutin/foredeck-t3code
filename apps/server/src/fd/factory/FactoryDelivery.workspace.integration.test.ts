@@ -354,4 +354,84 @@ describe("Factory delivery in a workspace of several repositories", () => {
         }),
       ),
   );
+
+  it.live(
+    "names a repository beside the project folder the same way in every turn, and takes its evidence",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const path = yield* Path.Path;
+            const author = yield* world.start;
+            const api = path.join(author.worktreePath, "api");
+            const shared = path.join(author.worktreePath, "..", "shared");
+            const opening = world.provider.started.find(({ runId }) => runId === author.runId);
+            assert.include(opening?.message.text ?? "", "- `api`\n- `shared` at `../shared`\n");
+
+            yield* authorCommits(api, "feat: add the export endpoint");
+            yield* authorCommits(shared, "feat: share the export format");
+            yield* world.endRun(author.runId, "completed");
+
+            const firstReview = yield* awaitedRun(world, author.deliveryId);
+            assert.match(
+              firstReview.text,
+              /\n- `shared` at `[^`]+\/shared`: began at [0-9a-f]{40}/,
+            );
+            const review = (verdict: string, findings: ReadonlyArray<unknown>) =>
+              `Reviewed.\n\n\`\`\`json\n${JSON.stringify({
+                verdict,
+                findings,
+                acceptance: [
+                  {
+                    criterion: 1,
+                    requirement: "The shared format is committed.",
+                    status: "verified",
+                    evidence: "The shared module is committed.",
+                    paths: ["shared/export.ts"],
+                  },
+                ],
+                missing_evidence: [],
+              })}\n\`\`\``;
+            yield* world.provider.say(
+              firstReview.turn,
+              review("changes-required", [
+                {
+                  id: "format-version",
+                  severity: "high",
+                  required: true,
+                  repository: "shared",
+                  file: "export.ts",
+                  line: null,
+                  detail: "The format has no version, so the endpoint cannot tell old rows apart.",
+                },
+              ]),
+            );
+            yield* world.endRun(firstReview.runId, "completed");
+
+            // Accepted, its evidence found in the repository beside the project folder.
+            const repair = yield* awaitedRun(world, author.deliveryId);
+            assert.strictEqual(repair.threadId, author.threadId);
+            assert.include(repair.text, "at export.ts in repository shared:");
+            assert.include(repair.text, "- `shared` at `../shared`\n");
+
+            yield* authorCommits(shared, "fix: version the format", "export const version = 1;\n");
+            yield* world.endRun(repair.runId, "completed");
+            const secondReview = yield* awaitedRun(world, author.deliveryId);
+            yield* world.provider.say(secondReview.turn, review("pass", []));
+            yield* world.endRun(secondReview.runId, "completed");
+            yield* drainFactory;
+
+            const reviewed = yield* stateOf(author.deliveryId);
+            assert.deepStrictEqual(
+              reviewed.reviews.map(({ round, summary }) => ({ round, blocking: summary.blocking })),
+              [
+                { round: 1, blocking: true },
+                { round: 2, blocking: false },
+              ],
+            );
+          }),
+        { repositories: { names: ["api"], beside: ["shared"] } },
+      ).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true)),
+  );
 });

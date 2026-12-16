@@ -1,7 +1,7 @@
 import { type WorkItemDetail, workItemRefString } from "@t3tools/contracts/fd/work-management";
 
 import { classedCriteriaLines, type FactoryClassedCriterion } from "../review/criteriaClasses.ts";
-import { workspaceRepositoriesSection } from "./repositories.ts";
+import { type FactoryListedRepository, workspaceRepositoriesSection } from "./repositories.ts";
 
 /**
  * The first message of an author thread: the Work item it implements and Looper's author rules,
@@ -162,10 +162,10 @@ export const renderAuthorPrompt = (input: {
   /** The item's criteria as classed when the delivery started. */
   readonly criteria?: ReadonlyArray<FactoryClassedCriterion> | undefined;
   /**
-   * A project of several repositories: each one's path relative to the project folder. Absent for
-   * a project of one repository.
+   * A project of several repositories: each one, as the author's list names it. Absent for a
+   * project of one repository.
    */
-  readonly repositories?: ReadonlyArray<string> | undefined;
+  readonly repositories?: ReadonlyArray<FactoryListedRepository> | undefined;
 }): string => {
   const { item, verifyCommand } = input;
   const sections = itemSections(

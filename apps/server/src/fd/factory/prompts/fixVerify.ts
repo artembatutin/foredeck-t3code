@@ -1,3 +1,4 @@
+import type { FactoryListedRepository } from "./repositories.ts";
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
 import { fence, repairRepositoriesSections, repairRules } from "./repair.ts";
@@ -18,8 +19,8 @@ export const renderFixVerifyPrompt = (input: {
   readonly branch: string;
   /** This fix-verify round, from 1. */
   readonly round: number;
-  /** A project of several repositories: each one's path relative to the project folder. */
-  readonly repositories?: ReadonlyArray<string> | undefined;
+  /** A project of several repositories: each one, as the author's list names it. */
+  readonly repositories?: ReadonlyArray<FactoryListedRepository> | undefined;
 }): string => {
   const { receipt } = input;
   return [
