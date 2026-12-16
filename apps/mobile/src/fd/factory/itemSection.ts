@@ -1,6 +1,7 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
   cancelConfirmationTarget,
+  factoryBlockedLine,
   type FactoryControlPermissions,
   type FactoryDeliveryFamily,
   factoryDeliveryView,
@@ -149,6 +150,29 @@ export const mobileNextActionLead = (input: {
   return controls.resume && nextAction.forYou && factoryResumeMoves(input.delivery?.blockReason)
     ? "resume"
     : null;
+};
+
+/**
+ * What a blocked delivery's card leads with, above its stage strip: the line its Work row shows
+ * (see `factoryBlockedLine`), and the card's `detail` under it, without the owner's text when the
+ * lead already says all of it. Null unless it is blocked.
+ */
+export const mobileBlockedLead = (
+  delivery: FactoryDelivery | undefined,
+  detail: string | undefined,
+  resolve: MessageResolver = m,
+): { readonly text: string; readonly detail: string | undefined } | null => {
+  const line = delivery === undefined ? undefined : factoryBlockedLine(delivery, resolve);
+  if (line === undefined) return null;
+  const lines = (delivery?.needsYou ?? "")
+    .split("\n")
+    .map((text) => text.trim())
+    .filter((text) => text !== "");
+  const only = lines.length === 1 ? lines[0] : undefined;
+  if (only === undefined || detail === undefined || !line.text.includes(only)) {
+    return { text: line.text, detail };
+  }
+  return { text: line.text, detail: detail.replace(only, "").trim() || undefined };
 };
 
 /** What an open cancel confirmation was opened for: a delivery, and what it said cancelling ends. */
