@@ -1,6 +1,7 @@
 import { type WorkItemDetail, workItemRefString } from "@t3tools/contracts/fd/work-management";
 
 import { classedCriteriaLines, type FactoryClassedCriterion } from "../review/criteriaClasses.ts";
+import { type FactoryListedRepository, workspaceRepositoriesSection } from "./repositories.ts";
 
 /**
  * The first message of an author thread: the Work item it implements and Looper's author rules,
@@ -160,6 +161,11 @@ export const renderAuthorPrompt = (input: {
   readonly offerAlreadyDone?: boolean;
   /** The item's criteria as classed when the delivery started. */
   readonly criteria?: ReadonlyArray<FactoryClassedCriterion> | undefined;
+  /**
+   * A project of several repositories: each one, as the author's list names it. Absent for a
+   * project of one repository.
+   */
+  readonly repositories?: ReadonlyArray<FactoryListedRepository> | undefined;
 }): string => {
   const { item, verifyCommand } = input;
   const sections = itemSections(
@@ -168,6 +174,9 @@ export const renderAuthorPrompt = (input: {
   );
   sections.push(
     `Your task: implement this Work item on branch \`${input.branch}\` in this worktree.`,
+    ...(input.repositories === undefined
+      ? []
+      : [workspaceRepositoriesSection(input.branch, input.repositories)]),
     ...classedCriteriaSection(input.criteria ?? []),
     "Optional: if you have the `factory_ask` tool, you may ask this delivery's planner or reviewers what a task, criterion or finding means. Do not ask what you can read yourself.",
     ...(input.offerAlreadyDone === true ? [ALREADY_DONE] : []),

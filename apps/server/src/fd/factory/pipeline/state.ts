@@ -444,6 +444,8 @@ export type FactoryRecordOutcome =
       readonly expected: FactoryCommit;
       readonly actual: FactoryCommit & { readonly clean: boolean };
       readonly differences: ReadonlyArray<FactoryRecordDifference>;
+      /** In a workspace of several repositories, each one no longer as the receipt says. */
+      readonly repositories?: ReadonlyArray<string>;
     };
 
 /** The delivery's pull request: the one the PR stage opened, or found already open. */
@@ -715,6 +717,14 @@ export type FactoryEvent =
       readonly runId: RunId;
       readonly worktreePath: string | null;
       readonly baseline: string;
+      /**
+       * In a project of several repositories, the commit each repository's worktree began at, by
+       * its path. Such a delivery records these, and not `baseline`, which is then the first's.
+       */
+      readonly repositoryBaselines?: ReadonlyArray<{
+        readonly path: string;
+        readonly baseline: string;
+      }>;
       /** An author launch's note for the owner, such as a push its credential will be refused. */
       readonly note?: string;
     }
@@ -1138,6 +1148,8 @@ export type FactoryBlock =
       readonly expected: FactoryCommit;
       readonly actual: FactoryCommit & { readonly clean: boolean };
       readonly differences: ReadonlyArray<FactoryRecordDifference>;
+      /** In a workspace of several repositories, each one that moved, by its name there. */
+      readonly repositories?: ReadonlyArray<string>;
     };
 
 /** How many repair rounds of each kind a task may spend. */
@@ -1208,6 +1220,11 @@ export interface FactoryDeliveryState {
    * (older parents: the start of a child it takes), or a child's, assigned by its parent.
    */
   readonly baseline: string | null;
+  /**
+   * A delivery in a project of several repositories: each repository its one workspace holds, in
+   * the order core plans them. Absent for a delivery of a single repository.
+   */
+  readonly repositories?: ReadonlyArray<FactoryDeliveryRepository>;
   /** The latest thread of each role. */
   readonly threads: Partial<Readonly<Record<FactoryRole, ThreadId>>>;
   /**
@@ -1443,12 +1460,24 @@ export const blocked = (delivery: FactoryDeliveryState, block: FactoryBlock): Fa
   effects: [],
 });
 
+/** One repository of a delivery in a project of several (see `FactoryDeliveryState.repositories`). */
+export interface FactoryDeliveryRepository {
+  /** The repository's own checkout, which the workspace holds a worktree of. */
+  readonly path: string;
+  /** Where its branch starts, by the rule a single repository's `baseRef` follows. */
+  readonly baseRef: string;
+  /** The commit its worktree's branch started at; absent until that worktree exists. */
+  readonly baseline?: string;
+}
+
 export const queuedDeliveryState = (input: {
   /** Single when absent. */
   readonly kind?: FactoryDeliveryKind;
   readonly branch: string;
   readonly baseRef: string;
   readonly worktreePath?: string;
+  /** Each repository of a project of several, with its base; absent for a single repository. */
+  readonly repositories?: ReadonlyArray<{ readonly path: string; readonly baseRef: string }>;
   /** The project's limits; the settings defaults when absent. */
   readonly limits?: FactoryRoundLimits;
   readonly risk?: FactoryTaskRisk;
@@ -1463,6 +1492,9 @@ export const queuedDeliveryState = (input: {
   baseRef: input.baseRef,
   worktreePath: input.worktreePath ?? null,
   baseline: null,
+  ...(input.repositories === undefined
+    ? {}
+    : { repositories: input.repositories.map(({ path, baseRef }) => ({ path, baseRef })) }),
   threads: {},
   authorLaunch: null,
   plannerLaunch: null,

@@ -89,7 +89,13 @@ export type ThreadLaunchWorkspaceStrategy =
       readonly baseRef: string;
       readonly branch?: string | undefined;
       readonly startFromOrigin?: boolean | undefined;
-      readonly repositories?: ReadonlyArray<{ readonly path: string }> | undefined;
+      /**
+       * `baseRef` starts that repository's branch in place of `baseBranch`'s rule; server callers
+       * only, kept in memory, so a preparation retried from the stored run uses the rule.
+       */
+      readonly repositories?:
+        | ReadonlyArray<{ readonly path: string; readonly baseRef?: string | undefined }>
+        | undefined;
     };
 
 export interface ThreadLaunchInitialMessage {
@@ -993,6 +999,7 @@ const make = Effect.gen(function* () {
                   branch: branch!,
                   projectStart: { refName: startRef, baseRefName },
                   baseBranch: input.workspaceStrategy.baseRef,
+                  repositoryStarts: input.workspaceStrategy.repositories,
                   startFromOrigin: input.workspaceStrategy.startFromOrigin === true,
                   projectCommands: projectCommandsNow,
                   projectProgress: progress,

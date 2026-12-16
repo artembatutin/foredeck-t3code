@@ -3,10 +3,12 @@ import {
   AuthWorkWriteScope,
   type MessageId,
   type ModelSelection,
-  type ProjectId,
+  ProjectId,
   type RuntimeMode,
   type RuntimeRequestId,
   type RunId,
+  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
+  T3_PROJECT_FILE_NAME,
   type TaskFolderError,
   ThreadId,
 } from "@t3tools/contracts";
@@ -66,6 +68,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -75,6 +78,7 @@ import type * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import type * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import {
   type WorkActor,
   type WorkDomainError,
@@ -106,6 +110,7 @@ import {
   type ParentBranchError,
   type ProjectStartBaseError,
 } from "./git/startBase.ts";
+import { makeDeliveryCheckouts, readDeliveryWorkspace } from "./git/deliveryWorkspace.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import { readChangedPaths } from "./git/changedPaths.ts";
@@ -348,6 +353,57 @@ export const ParentStartsForTests = Context.Reference<boolean>(
   { defaultValue: () => false },
 );
 
+/**
+ * A project folder that is no repository but tracks repositories: Factory cannot deliver one yet.
+ * Nothing was written.
+ */
+export class FactorySeveralRepositoriesError extends Schema.TaggedError<FactorySeveralRepositoriesError>()(
+  "FactorySeveralRepositoriesError",
+  { projectId: ProjectId },
+) {
+  override get message(): string {
+    return "Factory cannot yet deliver a project of several repositories.";
+  }
+}
+
+/**
+ * A project of several repositories tracks more than a workspace holds by default, so its
+ * delivery's workspace would hold none of them. Nothing was written.
+ */
+export class FactoryTooManyRepositoriesError extends Schema.TaggedError<FactoryTooManyRepositoriesError>()(
+  "FactoryTooManyRepositoriesError",
+  { count: Schema.Number, max: Schema.Number },
+) {
+  override get message(): string {
+    return `Nothing started: the project holds ${this.count} repositories, more than the ${this.max} one delivery's workspace holds by default. List those to leave out under "ignoreRepositories" in the project's ${T3_PROJECT_FILE_NAME}.`;
+  }
+}
+
+/**
+ * A repository of a project of several cannot start a delivery: it has no commit to branch from,
+ * or no remote for its pull request. `repository` is its folder, from the project's. Nothing was
+ * written.
+ */
+export class FactoryRepositoryUnreadyError extends Schema.TaggedError<FactoryRepositoryUnreadyError>()(
+  "FactoryRepositoryUnreadyError",
+  { repository: Schema.String, reason: Schema.Literals(["no_commit", "no_remote"]) },
+) {
+  override get message(): string {
+    return this.reason === "no_commit"
+      ? `Nothing started: the project's repository ${this.repository} has no commit yet, so a delivery has nothing to start it from. Commit to it, then deliver again.`
+      : `Nothing started: the project's repository ${this.repository} has no Git remote, and Factory needs one to open its pull request. Add one with \`git remote add origin <url>\`, push its main branch, then deliver again.`;
+  }
+}
+
+/**
+ * Off in the server, which refuses a project of several repositories until its delivery is
+ * built. Tests of that delivery's steps turn it on.
+ */
+export const SeveralRepositoryStartsForTests = Context.Reference<boolean>(
+  "t3/fd/factory/SeveralRepositoryStartsForTests",
+  { defaultValue: () => false },
+);
+
 /** No delivery id could be minted; nothing was written. */
 export class FactoryDeliveryIdError extends Schema.TaggedError<FactoryDeliveryIdError>()(
   "FactoryDeliveryIdError",
@@ -520,6 +576,9 @@ export class FactoryReplanNoteInvalidError extends Schema.TaggedError<FactoryRep
 export type FactoryStartError =
   | WorkDomainError
   | FactoryParentRetiredError
+  | FactorySeveralRepositoriesError
+  | FactoryTooManyRepositoriesError
+  | FactoryRepositoryUnreadyError
   | FactorySettings.FactorySettingsStorageError
   | FactorySettings.FactoryVerifyCommandMissingError
   | ProjectStore.ProjectStoreV2Error
@@ -618,6 +677,11 @@ export type FactoryQueueSkip = { readonly item: WorkItemSummary } & (
   | { readonly reason: "delivering"; readonly deliveryId: FactoryDeliveryId }
   | { readonly reason: "open_thread"; readonly threadId: ThreadId }
   | { readonly reason: "start_failed"; readonly failure: FactoryNotStarted }
+  /** The project itself refuses every start; see `FactoryService.start`. */
+  | {
+      readonly reason: "project_refused";
+      readonly error: FactorySeveralRepositoriesError | ThreadLaunch.ThreadLaunchNotRepositoryError;
+    }
 );
 
 /** The queue a next start with a label would walk, as `startNext` lists it, starting nothing. */
@@ -1182,6 +1246,11 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const crypto = yield* SecureRandom.SecureRandom;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
+  const path = yield* Path.Path;
+  const checkoutsOf = yield* makeDeliveryCheckouts;
+  // Always in a server. Tests that fake the project's checkout leave it out, and their projects
+  // start as a single repository.
+  const taskFolders = Option.getOrUndefined(yield* Effect.serviceOption(TaskFolders.TaskFolders));
   const itemWorkBase = yield* makeItemWorkBaseRef;
   // Starts of one item, by its canonical spelling. One server owns a T3 home, so an in-process
   // lock is enough, as for Work's thread starts.
@@ -1193,6 +1262,42 @@ const make = Effect.gen(function* () {
   const startFailures = new Map<string, StartFailure>();
   // By project, what its last next start that read the queue put last for overlapping files.
   const lastOverlapping = new Map<ProjectId, ReadonlyArray<WorkItemRef>>();
+
+  /**
+   * Refuses a project no delivery can work in, before anything reads Git in its folder: a folder
+   * that is no repository but tracks repositories, as core lays one out (see `TaskFolders.plan`),
+   * and one that is no repository at all. A folder that is a repository passes, whatever it tracks.
+   * Where a test lets such a project start, its tracked repositories, which one delivery spans.
+   */
+  const requireDeliverableProject = Effect.fn("FactoryService.requireDeliverableProject")(
+    function* (project: Pick<ProjectStore.ProjectRow, "projectId" | "title" | "workspaceRoot">) {
+      if (taskFolders === undefined) return;
+      const plan = yield* taskFolders.plan({ projectId: project.projectId });
+      const notRepository = new ThreadLaunch.ThreadLaunchNotRepositoryError({
+        projectId: project.projectId,
+        projectTitle: project.title,
+        workspaceRoot: project.workspaceRoot,
+      });
+      if (plan === null) {
+        // Tracking nothing, a folder inside a repository delivers as that repository, as before.
+        const fileSystem = Context.get(gitContext, FileSystem.FileSystem);
+        let folder = path.resolve(project.workspaceRoot);
+        while (true) {
+          const found = yield* fileSystem
+            .exists(path.join(folder, ".git"))
+            .pipe(Effect.orElseSucceed(() => false));
+          if (found) return;
+          const parent = path.dirname(folder);
+          if (parent === folder) return yield* notRepository;
+          folder = parent;
+        }
+      }
+      if (plan.projectIsRepository) return;
+      if (plan.trackedRepositories.length === 0) return yield* notRepository;
+      if (yield* SeveralRepositoryStartsForTests) return plan.trackedRepositories;
+      return yield* new FactorySeveralRepositoriesError({ projectId: project.projectId });
+    },
+  );
 
   /** The item's remembered failure while it still holds: the item is unchanged and its wait on. */
   const failureHolding = (item: WorkItemSummary, nowMillis: number) => {
@@ -1609,6 +1714,13 @@ const make = Effect.gen(function* () {
       if (project === undefined) {
         return yield* new FactoryThreadEffects.FactoryProjectMissingError({ projectId });
       }
+      const several = yield* requireDeliverableProject(project);
+      if (several !== undefined && several.length > TASK_FOLDER_DEFAULT_REPOSITORIES_MAX) {
+        return yield* new FactoryTooManyRepositoriesError({
+          count: several.length,
+          max: TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
+        });
+      }
       if (reviewed !== undefined) {
         if (reviewed.repository.projectId !== projectId) {
           return yield* new FactoryReviewedExecutionInvalidError({ reason: "project" });
@@ -1634,15 +1746,38 @@ const make = Effect.gen(function* () {
         // A new delivery starts over: a cancelled or finished one keeps its branch and worktree.
         const earlier = yield* deliveries.listByItem(itemRef);
         const branch = yield* freshBranchName({
-          cwd: project.workspaceRoot,
+          cwd: several ?? project.workspaceRoot,
           base: workBranchName(item),
           taken: earlier.map(({ state }) => state.branch),
         }).pipe(Effect.provideContext(gitContext));
+        const { branches } = yield* settings.get(projectId);
+        const workBase = (cwd: string) =>
+          itemWorkBase({ cwd, branches, item, read: (ref) => work.getItem(itemReader, { ref }) });
+        // One workspace holds every repository, each on the branch from its own base, as a
+        // single repository's (see `TaskFolders.create`).
+        const repositories =
+          several === undefined
+            ? undefined
+            : yield* Effect.forEach(several, (repositoryPath) =>
+                Effect.gen(function* () {
+                  const unready = (reason: FactoryRepositoryUnreadyError["reason"]) =>
+                    new FactoryRepositoryUnreadyError({
+                      repository: path.relative(project.workspaceRoot, repositoryPath),
+                      reason,
+                    });
+                  if (yield* hasNoCommit(repositoryPath)) return yield* unready("no_commit");
+                  if (yield* hasNoRemote(repositoryPath)) return yield* unready("no_remote");
+                  return { path: repositoryPath, baseRef: yield* workBase(repositoryPath) };
+                }).pipe(Effect.provideContext(gitContext)),
+              );
         // The workspace the first launch asks for (see `agentStage`), checked before any row
         // exists: the launch itself would accept a base with no commit and fail inside the
         // thread. Core's check lets HEAD through in a repository with no commits yet, so Factory
         // looks for one itself.
-        if (yield* hasNoCommit(project.workspaceRoot).pipe(Effect.provideContext(gitContext))) {
+        if (
+          repositories === undefined &&
+          (yield* hasNoCommit(project.workspaceRoot).pipe(Effect.provideContext(gitContext)))
+        ) {
           return yield* new ThreadLaunch.ThreadLaunchBaseRefError({
             projectId,
             projectTitle: project.title,
@@ -1650,17 +1785,16 @@ const make = Effect.gen(function* () {
             baseRef: "HEAD",
           });
         }
-        if (yield* hasNoRemote(project.workspaceRoot).pipe(Effect.provideContext(gitContext))) {
+        if (
+          repositories === undefined &&
+          (yield* hasNoRemote(project.workspaceRoot).pipe(Effect.provideContext(gitContext)))
+        ) {
           return yield* new FactoryRemoteMissingError({ workspaceRoot: project.workspaceRoot });
         }
-        // An item with a parent starts on its parent's branch, made and pushed if it is new.
-        const { branches } = yield* settings.get(projectId);
-        const baseRef = yield* itemWorkBase({
-          cwd: project.workspaceRoot,
-          branches,
-          item,
-          read: (ref) => work.getItem(itemReader, { ref }),
-        });
+        // An item with a parent starts on its parent's branch, made and pushed if it is new. The
+        // workspace of several has no base of its own: each repository keeps its own.
+        const baseRef =
+          repositories === undefined ? yield* workBase(project.workspaceRoot) : "HEAD";
         const workspace = { type: "worktree", baseRef, branch } as const;
         yield* launches.checkWorktreeBase({ projectId, workspaceStrategy: workspace });
 
@@ -1684,6 +1818,7 @@ const make = Effect.gen(function* () {
                       kind,
                       branch: workspace.branch,
                       baseRef: workspace.baseRef,
+                      ...(repositories === undefined ? {} : { repositories }),
                       limits: {
                         maxFixRounds: limits.maxFixRounds,
                         maxReviewRounds: limits.maxReviewRounds,
@@ -2014,10 +2149,35 @@ const make = Effect.gen(function* () {
     const project = Option.getOrUndefined(
       yield* projects.get(projectId).pipe(Effect.orElseSucceed(() => Option.none())),
     );
-    const listed =
+    // A start would refuse every item for the project, so each is listed with that reason. A
+    // plan that cannot be read leaves the queue as it is: a start would say why.
+    const refused =
       project === undefined
+        ? undefined
+        : yield* requireDeliverableProject(project).pipe(
+            Effect.flip,
+            Effect.map((error) =>
+              error._tag === "TaskFolderError"
+                ? undefined
+                : { reason: "project_refused" as const, error },
+            ),
+            Effect.orElseSucceed(() => undefined),
+          );
+    const listed =
+      project === undefined || refused !== undefined
         ? yield* listQueue(projectId, label, inProgress)
         : yield* orderedQueue(project.workspaceRoot, projectId, label, inProgress);
+    if (refused !== undefined) {
+      return {
+        queue: [],
+        truncated: listed.candidates.length > limit,
+        notStarting: [
+          ...listed.skipped,
+          ...listed.candidates.slice(0, limit).map((item) => ({ item, ...refused })),
+        ],
+        incomplete: listed.incomplete,
+      };
+    }
     const ready: Array<WorkItemSummary> = [];
     const open: Array<FactoryQueueSkip> = [];
     const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
@@ -2125,6 +2285,8 @@ const make = Effect.gen(function* () {
       if (project === undefined) {
         return yield* new FactoryThreadEffects.FactoryProjectMissingError({ projectId });
       }
+      // Every item would be refused for this, so none is read or tried.
+      yield* requireDeliverableProject(project);
       // Every start would be refused without these, so a scheduled run hears it even with nothing
       // Ready.
       const deliverySettings = yield* settings.requireDeliverySettings(projectId);
@@ -2559,12 +2721,15 @@ const make = Effect.gen(function* () {
         ...answered,
       } satisfies FactoryResumeCheck;
     }
-    const settle = yield* readSettle(state).pipe(Effect.provideContext(gitContext));
-    // A worktree that cannot be read does not settle, and is never the approved commit.
+    const settle = yield* readSettle(state, checkoutsOf).pipe(Effect.provideContext(gitContext));
+    // A worktree that cannot be read does not settle, and is never the approved commit. A
+    // workspace of several repositories is read as one, as its receipts record it.
+    const { worktreePath } = state;
     const commit =
-      state.worktreePath === null
+      worktreePath === null
         ? null
-        : yield* readWorktreeState(state.worktreePath).pipe(
+        : yield* checkoutsOf(state).pipe(
+            Effect.flatMap((checkouts) => readDeliveryWorkspace(worktreePath, checkouts)),
             Effect.map(({ headSha, tree }) => ({ headSha, tree })),
             Effect.catchTags({
               FactoryWorktreeMissingError: () => Effect.succeed(null),

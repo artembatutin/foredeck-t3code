@@ -35,6 +35,8 @@ export class FactoryMcpFailure extends Schema.TaggedError<FactoryMcpFailure>()(
       "no_free_branch",
       "no_remote",
       "unsupported_source",
+      "several_repositories",
+      "not_repository",
       "not_asker",
       "no_target",
       "target_busy",

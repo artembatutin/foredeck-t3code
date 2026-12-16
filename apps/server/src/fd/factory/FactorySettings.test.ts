@@ -121,6 +121,7 @@ describe("FactorySettings", () => {
           proposeAfterDays: null,
         },
         intake: "owner",
+        repositoryMergeOrder: [],
       });
       assert.strictEqual(yield* settingsRows, 0);
 

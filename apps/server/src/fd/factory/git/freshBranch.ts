@@ -39,22 +39,26 @@ const refNamed = (git: GitVcsDriver.GitVcsDriver["Service"], cwd: string, name: 
 
 /**
  * The first of `base`, `base-2`, … that no earlier delivery of the item recorded (`taken`) and no
- * ref at `cwd` carries. A new delivery never takes over a branch, so earlier deliveries and threads
- * started outside Factory keep theirs. An unreadable repository hides nothing; the launch reports
- * it.
+ * ref at `cwd` carries; with several repositories, at none of them, since one branch name spans
+ * them all. A new delivery never takes over a branch, so earlier deliveries and threads started
+ * outside Factory keep theirs. An unreadable repository hides nothing; the launch reports it.
  */
 export const freshBranchName = Effect.fn("FactoryFreshBranch.name")(function* (input: {
-  readonly cwd: string;
+  readonly cwd: string | ReadonlyArray<string>;
   readonly base: string;
   readonly taken: ReadonlyArray<string>;
 }) {
   const git = yield* GitVcsDriver.GitVcsDriver;
   const taken = new Set(input.taken);
-  for (let suffix = 1; suffix <= MAX_SUFFIX; suffix += 1) {
+  const cwds = typeof input.cwd === "string" ? [input.cwd] : input.cwd;
+  candidates: for (let suffix = 1; suffix <= MAX_SUFFIX; suffix += 1) {
     const candidate = suffix === 1 ? input.base : `${input.base}-${suffix}`;
     if (taken.has(candidate)) continue;
     // Free, or unreadable (null): the launch has the last word either way.
-    if ((yield* refNamed(git, input.cwd, candidate)) !== true) return candidate;
+    for (const cwd of cwds) {
+      if ((yield* refNamed(git, cwd, candidate)) === true) continue candidates;
+    }
+    return candidate;
   }
   return yield* new FactoryBranchUnavailableError({ base: input.base });
 });

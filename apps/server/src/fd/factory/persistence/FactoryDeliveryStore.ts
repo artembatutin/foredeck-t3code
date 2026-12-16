@@ -249,6 +249,8 @@ const StoredBlock = Schema.Union([
     differences: Schema.Array(
       Schema.Literals(["head_changed", "tree_changed", "not_reviewed", "tree_dirty"]),
     ),
+    // Added with deliveries of several repositories.
+    repositories: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   // Added with conflict rounds.
   Schema.Struct({ reason: Schema.Literal("merge_conflict"), files: Schema.Array(Schema.String) }),
@@ -303,6 +305,16 @@ const StoredDeliveryState = Schema.Struct({
   baseRef: Schema.String,
   worktreePath: Schema.NullOr(Schema.String),
   baseline: Schema.NullOr(Schema.String),
+  // Added with deliveries of several repositories: absent from a single repository's.
+  repositories: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        path: Schema.String,
+        baseRef: Schema.String,
+        baseline: Schema.optionalKey(Schema.String),
+      }),
+    ),
+  ),
   threads: Schema.Struct({
     planner: Schema.optionalKey(ThreadId),
     author: Schema.optionalKey(ThreadId),

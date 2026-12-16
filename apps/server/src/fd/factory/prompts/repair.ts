@@ -7,6 +7,8 @@ import {
   STATEMENT_IN_A_FILE,
   TEST_FAILS_WITHOUT_CHANGE,
 } from "./author.ts";
+import { findingLocation } from "../review/location.ts";
+import { type FactoryListedRepository, workspaceRepositoriesSection } from "./repositories.ts";
 
 /** What the repair and later review prompts share. Pure, like every prompt. */
 
@@ -21,7 +23,7 @@ export const fence = (text: string, info = ""): string => {
 
 /** One finding as a list item: id, severity, location and detail. */
 export const describeFinding = (finding: FactoryReviewFinding): string => {
-  const location = finding.line === null ? finding.file : `${finding.file}:${finding.line}`;
+  const location = findingLocation(finding);
   const flags = finding.required ? `${finding.severity}, required` : finding.severity;
   return `- \`${finding.id}\` (${flags}) at ${location}: ${finding.detail}`;
 };
@@ -49,3 +51,13 @@ export const repairRules = (input: { readonly branch: string; readonly round: nu
   ];
   return `Rules:\n${rules.map((rule) => `- ${rule}`).join("\n")}`;
 };
+
+/**
+ * A repair turn's sections in a project of several repositories: the author's list of them,
+ * outside the rules a project may replace. None for a project of one repository.
+ */
+export const repairRepositoriesSections = (
+  branch: string,
+  repositories: ReadonlyArray<FactoryListedRepository> | undefined,
+): ReadonlyArray<string> =>
+  repositories === undefined ? [] : [workspaceRepositoriesSection(branch, repositories)];

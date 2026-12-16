@@ -239,3 +239,43 @@ describe("checkChangedEvidence", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
+
+describe("checkEvidencePaths in a workspace of several repositories", () => {
+  it.effect(
+    "resolves a path in the worktree of the repository it names, even one beside the project folder",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { worktree: project, outside: shared } = yield* makeDirectories;
+        yield* fileSystem.writeFileString(path.join(shared, "format.ts"), "export {};\n");
+        const repositories = [
+          { name: "", path: project },
+          { name: "shared", path: shared },
+        ];
+
+        assert.deepStrictEqual(
+          yield* checkEvidencePaths(
+            project,
+            reviewWith([{ paths: ["shared/format.ts", "src/a.ts"] }]),
+            repositories,
+          ),
+          [],
+        );
+        // Inside the named repository only: another one's file is not there.
+        assert.deepStrictEqual(
+          yield* checkEvidencePaths(
+            project,
+            reviewWith([{ paths: ["shared/a.ts"] }]),
+            repositories,
+          ),
+          [
+            {
+              rule: "evidence_path_missing",
+              description: 'Evidence path "shared/a.ts" does not exist in the worktree.',
+            },
+          ],
+        );
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
