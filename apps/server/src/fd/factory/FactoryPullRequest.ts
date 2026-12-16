@@ -37,6 +37,7 @@ import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as SourceControlProviderRegistry from "../../sourceControl/SourceControlProviderRegistry.ts";
 import { sourceControlDefinitions } from "../../sourceControl/sourceControlDefinitions.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import { readCheckoutThreads, resolvedPath, runsIn } from "../branch-hygiene/index.ts";
 import { type WorkActor, type WorkDomainError, WorkService } from "../work-management/index.ts";
 import { taskOfChild } from "./FactoryChildren.ts";
 import {
@@ -736,11 +737,12 @@ const make = Effect.gen(function* () {
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
   const projects = yield* ProjectStore.ProjectStoreV2;
-  const projections = yield* ProjectionStore.ProjectionStoreV2;
-  const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const context = yield* Effect.context<
     | FileSystem.FileSystem
+    | Path.Path
+    | ProjectionStore.ProjectionStoreV2
+    | ProjectStore.ProjectStoreV2
     | GitVcsDriver.GitVcsDriver
     | Orchestrator.OrchestratorV2
     | ProjectService.ProjectService
@@ -1696,50 +1698,13 @@ const make = Effect.gen(function* () {
       ),
     ).pipe(Effect.map((children) => [...children, delivery.itemRef]));
 
-  /** The path with its links resolved; as given when it cannot be resolved. */
-  const resolved = (target: string) =>
-    fileSystem.realPath(target).pipe(Effect.orElseSucceed(() => path.resolve(target)));
-
   /**
-   * Whether a thread has a run, run activity or background tasks in the checkout at `root`
-   * (resolved) or inside it. Core checks this only for shared checkouts, so Factory checks its own
-   * worktree here, settled threads included: a background command can outlive the settle.
+   * Whether a thread works in the checkout at `root` (resolved) or inside it. Core checks this only
+   * for shared checkouts, so Factory checks its own worktree here.
    */
   const inUse = Effect.fn("FactoryPullRequest.inUse")(function* (root: string) {
-    const snapshot = yield* projections.getShellSnapshot();
-    const projectRoots = new Map(
-      (yield* projects.list({ includeDeleted: true })).map(
-        (project) => [project.projectId, project.workspaceRoot] as const,
-      ),
-    );
-    for (const thread of [...snapshot.threads, ...snapshot.archivedThreads]) {
-      if (
-        thread.activeRunId === null &&
-        thread.activityRunStatus == null &&
-        (thread.pendingBackgroundTasks?.length ?? 0) === 0
-      ) {
-        continue;
-      }
-      const projectRoot = projectRoots.get(thread.projectId);
-      const checkouts =
-        thread.worktreePath !== null
-          ? [thread.worktreePath]
-          : thread.workspaceBinding !== undefined
-            ? thread.workspaceBinding.repositories.map(({ rootPath }) => rootPath)
-            : projectRoot === undefined
-              ? []
-              : [projectRoot];
-      for (const checkout of checkouts) {
-        const relative = path.relative(root, yield* resolved(checkout));
-        if (
-          relative === "" ||
-          (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
-        ) {
-          return true;
-        }
-      }
-    }
-    return false;
+    const threads = yield* readCheckoutThreads().pipe(Effect.provideContext(context));
+    return threads.some((thread) => thread.working && runsIn(path, thread, root));
   });
 
   const removeEndedWorktree: FactoryPullRequest["Service"]["removeEndedWorktree"] = Effect.fn(
@@ -1760,8 +1725,11 @@ const make = Effect.gen(function* () {
         Effect.provideContext(context),
       );
       if (Option.isNone(current)) return;
-      const root = yield* resolved(worktreePath);
-      if (root === (yield* resolved(project.workspaceRoot))) return;
+      const root = yield* resolvedPath(worktreePath).pipe(Effect.provideContext(context));
+      const projectRoot = yield* resolvedPath(project.workspaceRoot).pipe(
+        Effect.provideContext(context),
+      );
+      if (root === projectRoot) return;
       if (!current.value.clean) return yield* kept("it has changes");
       // A thread that has not written anything yet still works there: its run is left alone.
       if (yield* inUse(root)) return yield* kept("a thread is working in it");

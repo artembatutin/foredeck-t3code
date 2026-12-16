@@ -3,6 +3,7 @@ import * as AssistantHandoff from "./fd/assistant-handoff/index.ts";
 import * as WorkManagement from "./fd/work-management/index.ts";
 import * as CodeQuality from "./fd/code-quality/index.ts";
 import * as PullRequestReview from "./fd/pull-request-review/index.ts";
+import * as BranchHygiene from "./fd/branch-hygiene/index.ts";
 import * as Factory from "./fd/factory/index.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
@@ -722,6 +723,13 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         Layer.provide(layerPullRequestService),
         // A reviewer of an open pull request sees what SonarQube still flags on it.
         Layer.provide(CodeQuality.layerReviewEvidence.pipe(Layer.provide(layerCodeQuality))),
+      ),
+    ),
+    // Branches and worktrees of a project: what is there, what may go, and its removal.
+    Layer.provideMerge(
+      BranchHygiene.layerLive.pipe(
+        Layer.provide(Factory.layerBranchClaims),
+        Layer.provide(layerPullRequestService),
       ),
     ),
     // Agent reviews of pull requests: thread starts, proposals and posting through the host.

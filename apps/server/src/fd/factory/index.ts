@@ -9,6 +9,7 @@ import { RepositorySet } from "../multirepo/index.ts";
 import { WorkOwnedLabels, WorkThreads } from "../work-management/index.ts";
 import * as FactoryAutoStart from "./FactoryAutoStart.ts";
 import * as FactoryAutomaticTurns from "./FactoryAutomaticTurns.ts";
+import * as FactoryBranchClaims from "./FactoryBranchClaims.ts";
 import * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryCommandSetup from "./FactoryCommandSetup.ts";
@@ -27,6 +28,7 @@ import * as FactoryWorker from "./FactoryWorker.ts";
 import * as FactoryForgeScopes from "./git/credentialScope.ts";
 import { makeItemWorkBaseRef } from "./git/startBase.ts";
 import * as FactoryAutomaticTurnStore from "./persistence/FactoryAutomaticTurnStore.ts";
+import * as FactoryBranchStore from "./persistence/FactoryBranchStore.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryMigrations from "./persistence/FactoryMigrations.ts";
 import * as FactorySettingsStore from "./persistence/FactorySettingsStore.ts";
@@ -66,12 +68,16 @@ export { FactoryToolkit } from "./mcp/tools.ts";
 export const layerPersistence = Layer.mergeAll(
   FactorySettingsStore.layer,
   FactoryDeliveryStore.layer,
+  FactoryBranchStore.layer,
   FactoryTaskStore.layer,
   FactoryTurnSelectionStore.layer,
   FactoryStageRunStore.layer,
   FactoryWorkCommentStore.layer,
   FactoryAutomaticTurnStore.layer,
 ).pipe(Layer.provide(FactoryMigrations.layer));
+
+/** Which branches Factory made, declared to branch cleanup where the layers are composed. */
+export const layerBranchClaims = FactoryBranchClaims.layer;
 
 /**
  * The Factory service, settings and worker over Factory persistence, for transports and the

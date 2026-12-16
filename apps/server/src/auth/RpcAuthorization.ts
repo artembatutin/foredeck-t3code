@@ -36,6 +36,7 @@ import {
 } from "@t3tools/contracts";
 import { CODE_QUALITY_RPC_READ_SCOPES } from "@t3tools/contracts/fd/code-quality";
 import { AGENT_REVIEW_RPC_READ_SCOPES } from "@t3tools/contracts/fd/agent-review";
+import { BRANCH_HYGIENE_RPC_READ_SCOPES } from "@t3tools/contracts/fd/branch-hygiene";
 import { FACTORY_RPC_READ_SCOPES } from "@t3tools/contracts/fd/factory";
 import { WORK_RPC_READ_SCOPES } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
@@ -260,6 +261,7 @@ export const RPC_REQUIRED_SCOPES = {
   ...FACTORY_RPC_READ_SCOPES,
   ...CODE_QUALITY_RPC_READ_SCOPES,
   ...AGENT_REVIEW_RPC_READ_SCOPES,
+  ...BRANCH_HYGIENE_RPC_READ_SCOPES,
 } as const satisfies Readonly<Record<WsRpcMethod, AuthEnvironmentScope>>;
 
 export function requiredScopeForRpcMethod(method: string): AuthEnvironmentScope {
