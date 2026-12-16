@@ -87,6 +87,7 @@ import * as ProviderReplayHarness from "../../../orchestration-v2/testkit/Provid
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
+import * as ManagedPolicy from "../../../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../../../processRunner.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
@@ -110,6 +111,7 @@ import * as TextGeneration from "../../../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../../../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../../../vcs/VcsProcess.ts";
+import * as LayoutCommandApprovals from "../../../workspace/LayoutCommandApprovals.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
 import * as TaskFolderStore from "../../../workspace/TaskFolderStore.ts";
 import * as WorkspaceFolders from "../../../workspace/WorkspaceFolders.ts";
@@ -873,6 +875,17 @@ const gitWorkflow = GitWorkflow.layer.pipe(
 );
 
 /**
+ * Core's task folders as the server builds them, over real Git: for a project folder that holds
+ * several repositories (see `withProject`'s `repositories`).
+ */
+export const realTaskFolders = TaskFolders.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(TaskFolderStore.layer, LayoutCommandApprovals.layer, ManagedPolicy.layerTest()),
+  ),
+  Layer.provide(gitWorkflow),
+);
+
+/**
  * The fake PR service: its stacked action records the call with HEAD and branch, pushes to the bare
  * `origin` like `create_pr` (expected commit as upstream, else HEAD) and reports the PR open. With
  * `publishing.throughDriver` it pushes via the driver bound to the checked target: a push elsewhere
@@ -1040,8 +1053,11 @@ const hookedSetupScripts = (hooks: World["setupScripts"]) =>
       ),
   });
 
-/** Thread launches as the server runs them, with no terminals, clones or Scratch folders. */
-const threadLaunch = (setupScripts: World["setupScripts"]) =>
+/**
+ * Thread launches as the server runs them, with no terminals, clones or Scratch folders, and core's
+ * real task folders when `taskFolders` is set.
+ */
+const threadLaunch = (setupScripts: World["setupScripts"], taskFolders = false) =>
   ThreadLaunch.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -1058,7 +1074,7 @@ const threadLaunch = (setupScripts: World["setupScripts"]) =>
         Layer.mock(CheckpointStore.CheckpointStore)({
           isGitRepository: () => Effect.succeed(true),
         }),
-        noTaskFolders,
+        taskFolders ? realTaskFolders : noTaskFolders,
         gitWorkflow,
         hookedSetupScripts(setupScripts),
         noTextGeneration,
@@ -1226,6 +1242,8 @@ interface ServerInput {
   readonly automaticTurnGate: boolean;
   readonly gateConsults: GateConsults | undefined;
   readonly projectPlan: ProjectPlan | undefined;
+  /** Core's real task folders, for core's launches and Factory alike, in place of none. */
+  readonly taskFolders: boolean;
   readonly hostEnvironment: World["hostEnvironment"];
   readonly root: string;
   readonly t3Home: string;
@@ -1365,7 +1383,7 @@ const coreLayer = (input: ServerInput) => {
     },
   );
   return recordingWork(input.commentCalls, input.wrapWork, input.githubApi, input.workHost).pipe(
-    Layer.provideMerge(threadLaunch(input.setupScripts)),
+    Layer.provideMerge(threadLaunch(input.setupScripts, input.taskFolders)),
     Layer.provideMerge(projectService),
     Layer.provideMerge(ThreadManagement.layer),
     Layer.provideMerge(orchestration),
@@ -1454,12 +1472,14 @@ const factoryLayer = (input: ServerInput, handoff: ReturnType<typeof handoffLaye
     Layer.provideMerge(
       Factory.layerLive.pipe(
         Layer.provide(
-          input.projectPlan === undefined
-            ? Layer.empty
-            : Layer.mock(TaskFolders.TaskFolders)({
-                plan: ({ projectId }) =>
-                  Effect.sync(() => input.projectPlan!(input.root, projectId)),
-              }),
+          input.taskFolders
+            ? realTaskFolders
+            : input.projectPlan === undefined
+              ? Layer.empty
+              : Layer.mock(TaskFolders.TaskFolders)({
+                  plan: ({ projectId }) =>
+                    Effect.sync(() => input.projectPlan!(input.root, projectId)),
+                }),
         ),
         Layer.provide(
           Layer.succeed(
@@ -1911,6 +1931,19 @@ export const withProject = <A, E>(
     readonly gateConsults?: GateConsults;
     /** What core's task folders tell Factory of the project; Factory has none when absent. */
     readonly projectPlan?: ProjectPlan;
+    /**
+     * Makes the project a plain folder holding these repositories, each on `main` with one commit
+     * and its own bare `origin` that holds it, laid out by core's real task folders. A name listed
+     * under `bare` has no commit, and one under `local` no remote. The project folder keeps the
+     * Work source and is no repository itself.
+     */
+    readonly repositories?: {
+      readonly names: ReadonlyArray<string>;
+      readonly bare?: ReadonlyArray<string>;
+      readonly local?: ReadonlyArray<string>;
+    };
+    /** Where top-level items start; the project's checkout by default. */
+    readonly topLevelStart?: "default" | "checkout";
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -1963,6 +1996,7 @@ export const withProject = <A, E>(
         automaticTurnGate: options.automaticTurnGate === true,
         gateConsults: options.gateConsults,
         projectPlan: options.projectPlan,
+        taskFolders: options.repositories !== undefined,
         hostEnvironment,
         root,
         t3Home,
@@ -1974,14 +2008,38 @@ export const withProject = <A, E>(
     );
 
     return yield* Effect.gen(function* () {
-      // The project's remote: a bare repository the fake PR service pushes to.
-      const origin = path.join(parent, "origin.git");
-      yield* git(parent, ["init", "--bare", origin]);
-      yield* git(root, ["init", "-b", "main"]);
-      yield* git(root, ["remote", "add", "origin", origin]);
-      yield* fileSystem.writeFileString(path.join(root, "README.md"), "# Alpha\n");
-      yield* git(root, ["add", "-A"]);
-      yield* git(root, [...identity, "commit", "--no-verify", "-m", "chore: initial commit"]);
+      const several = options.repositories;
+      if (several === undefined) {
+        // The project's remote: a bare repository the fake PR service pushes to.
+        const origin = path.join(parent, "origin.git");
+        yield* git(parent, ["init", "--bare", origin]);
+        yield* git(root, ["init", "-b", "main"]);
+        yield* git(root, ["remote", "add", "origin", origin]);
+        yield* fileSystem.writeFileString(path.join(root, "README.md"), "# Alpha\n");
+        yield* git(root, ["add", "-A"]);
+        yield* git(root, [...identity, "commit", "--no-verify", "-m", "chore: initial commit"]);
+      } else {
+        for (const name of several.names) {
+          const repository = path.join(root, name);
+          yield* fileSystem.makeDirectory(repository);
+          yield* git(repository, ["init", "-b", "main"]);
+          if (several.bare?.includes(name) === true) continue;
+          yield* fileSystem.writeFileString(path.join(repository, "README.md"), `# ${name}\n`);
+          yield* git(repository, ["add", "-A"]);
+          yield* git(repository, [
+            ...identity,
+            "commit",
+            "--no-verify",
+            "-m",
+            "chore: initial commit",
+          ]);
+          if (several.local?.includes(name) === true) continue;
+          const origin = path.join(parent, `${name}.git`);
+          yield* git(parent, ["init", "--bare", "-b", "main", origin]);
+          yield* git(repository, ["remote", "add", "origin", origin]);
+          yield* git(repository, ["push", "--quiet", "origin", "main"]);
+        }
+      }
 
       const projects = yield* ProjectService.ProjectService;
       yield* projects.create({
@@ -2006,8 +2064,10 @@ export const withProject = <A, E>(
         title: options.itemTitle ?? "Add the export button",
         ...(options.itemBody === undefined ? {} : { body: options.itemBody }),
       });
-      yield* git(root, ["add", "-A"]);
-      yield* git(root, [...identity, "commit", "--no-verify", "-m", "docs: add the export task"]);
+      if (several === undefined) {
+        yield* git(root, ["add", "-A"]);
+        yield* git(root, [...identity, "commit", "--no-verify", "-m", "docs: add the export task"]);
+      }
       // A project that merges by itself verifies each delivery on its base, which its remote holds.
       if (options.merge === "automatic") yield* git(root, ["push", "origin", "main"]);
 
@@ -2022,7 +2082,7 @@ export const withProject = <A, E>(
           pipeline: { start: "owner", merge: options.merge ?? "owner" },
           cleanup: options.cleanup ?? {},
           // The task is committed in the checkout only, so deliveries start from it.
-          branches: { topLevelStart: "checkout" },
+          branches: { topLevelStart: options.topLevelStart ?? "checkout" },
         }),
       );
 
@@ -2136,7 +2196,10 @@ export const withProject = <A, E>(
             Effect.andThen(Effect.suspend(() => Effect.provideContext(after, server.context()))),
           );
 
-      const rootStatus = yield* git(root, ["status", "--porcelain=v1", "--untracked-files=all"]);
+      const rootStatus =
+        several === undefined
+          ? yield* git(root, ["status", "--porcelain=v1", "--untracked-files=all"])
+          : "";
       return yield* body({
         provider,
         projectId,

@@ -27,6 +27,8 @@ export type FactoryServiceError =
   | FactorySettings.FactoryVerifyCommandMissingError
   | FactoryService.FactoryParentRetiredError
   | FactoryService.FactorySeveralRepositoriesError
+  | FactoryService.FactoryTooManyRepositoriesError
+  | FactoryService.FactoryRepositoryUnreadyError
   | FactoryService.FactoryDeliveryIdError
   | FactoryService.FactoryDeliveryIdConflictError
   | FactoryReviewedExecutionInvalidError
@@ -203,6 +205,9 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
       });
     // An existing reason, so a client that predates it shows the sentence.
     case "FactorySeveralRepositoriesError":
+    // Each names the setting or the repository, from the project's folder, and no Git text.
+    case "FactoryTooManyRepositoriesError":
+    case "FactoryRepositoryUnreadyError":
       return new FactoryError({ reason: "refused", message: error.message });
     case "ThreadLaunchBaseRefError":
       return new FactoryError({
