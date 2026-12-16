@@ -94,6 +94,10 @@ const startCode = (error: DeliverError, reason: FactoryErrorReason): FactoryMcpF
       return "no_remote";
     case "FactoryParentRetiredError":
       return "unsupported_source";
+    case "FactorySeveralRepositoriesError":
+      return "several_repositories";
+    case "ThreadLaunchNotRepositoryError":
+      return "not_repository";
     default:
       return reason === "not_found" || reason === "invalid_request" ? reason : "unavailable";
   }
@@ -257,6 +261,11 @@ const skipReasonOf = (skip: FactoryService.FactoryQueueSkip) => {
         failures: skip.failure.failures,
         retryAt: skip.failure.retryAt,
       };
+    // Named as a start of the item would be refused.
+    case "project_refused": {
+      const { code, message } = startFailure(skip.error);
+      return { reason: code, message };
+    }
   }
 };
 

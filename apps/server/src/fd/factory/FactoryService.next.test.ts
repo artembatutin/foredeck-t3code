@@ -39,6 +39,7 @@ import { queuedDeliveryState } from "./pipeline/state.ts";
 import {
   drainFactory,
   git,
+  plainFolderPlan,
   stateOf,
   verifyCommands,
   type World,
@@ -1587,6 +1588,38 @@ const mainChecked = (
       ...(fixItem === undefined ? {} : { fixItem }),
     }),
   ).pipe(Effect.orDie);
+
+describe("FactoryService.startNext in a project of several repositories", () => {
+  it.live("holds once with the reason before reading any item", () => {
+    let listings = 0;
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          yield* writeTasks(world, "tasks", [
+            { id: "fd-r00001", title: "First", status: "todo", day: 2, created: 1 },
+            { id: "fd-r00002", title: "Second", status: "todo", day: 1, created: 1 },
+          ]);
+          listings = 0;
+          const error = yield* Effect.flip(startNext({ projectId: world.projectId }));
+          assert.instanceOf(error, FactoryService.FactorySeveralRepositoriesError);
+          assert.strictEqual(listings, 0);
+          assert.deepStrictEqual(yield* deliveredItems(world), []);
+        }),
+      {
+        projectPlan: plainFolderPlan(["api", "web"]),
+        work: (service) => ({
+          ...service,
+          listItems: (actor, query) =>
+            Effect.suspend(() => {
+              listings += 1;
+              return service.listItems(actor, query);
+            }),
+        }),
+      },
+    );
+  });
+});
 
 describe("FactoryService.startNext with a main check", () => {
   it.live("starts only the failed main check's fix item while that check holds the queue", () =>

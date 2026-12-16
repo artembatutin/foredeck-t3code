@@ -17,7 +17,13 @@ import * as McpInvocationContext from "../../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../../mcp/McpToolAccess.ts";
 import { type WorkActor, WorkService } from "../../work-management/index.ts";
 import * as FactoryService from "../FactoryService.ts";
-import { git, verifyCommands, type World, withProject } from "../testkit/deliveryHarness.ts";
+import {
+  git,
+  plainFolderPlan,
+  verifyCommands,
+  type World,
+  withProject,
+} from "../testkit/deliveryHarness.ts";
 import { toolLayer } from "./handlers.ts";
 import { FactoryToolkit } from "./tools.ts";
 
@@ -131,6 +137,36 @@ const refIn = (world: World, itemId: string): WorkItemRef => ({
 });
 
 describe("factory_status for a project's queue", () => {
+  it.live("names why no queued item of a project of several repositories starts", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          yield* writeTasks(world, [
+            { id: "fd-s00001", title: "First", labels: "autopilot", priority: "high" },
+            { id: "fd-s00002", title: "Second", labels: "autopilot" },
+          ]);
+
+          assert.deepStrictEqual(yield* queueStatus(world), {
+            queue: [],
+            queueTruncated: false,
+            notStarting: [
+              ["fd-s00001", "First"],
+              ["fd-s00002", "Second"],
+            ].map(([itemId, title]) => ({
+              item: workItemRefString(refIn(world, itemId!)),
+              key: itemId,
+              title,
+              reason: "several_repositories",
+              message: "Factory cannot yet deliver a project of several repositories.",
+            })),
+            queueIncomplete: false,
+          });
+        }),
+      { projectPlan: plainFolderPlan(["api", "web"]) },
+    ),
+  );
+
   it.live(
     "lists the labeled todo items in the order next starts them, and next starts the first",
     () =>

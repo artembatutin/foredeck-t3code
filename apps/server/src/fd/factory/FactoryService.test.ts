@@ -36,6 +36,7 @@ import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { type WorkDomainError, WorkService } from "../work-management/index.ts";
 import * as FactoryAdmission from "./FactoryAdmission.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
@@ -338,9 +339,17 @@ const fakes = (world: World) =>
     }),
   );
 
-/** The service and the real worker on in-memory SQLite, with everything outside Factory faked. */
-const makeLayer = (world: World) =>
+/**
+ * The service and the real worker on in-memory SQLite, with everything outside Factory faked.
+ * `plan` is what core's task folders say of the project; without it the service has none.
+ */
+const makeLayer = (world: World, plan?: TaskFolders.TaskFolderPlan | null) =>
   FactoryService.layer.pipe(
+    Layer.provide(
+      plan === undefined
+        ? Layer.empty
+        : Layer.mock(TaskFolders.TaskFolders)({ plan: () => Effect.succeed(plan) }),
+    ),
     Layer.provideMerge(
       FactoryWorker.layer.pipe(
         Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
@@ -358,7 +367,10 @@ const makeLayer = (world: World) =>
     Layer.provideMerge(NodeServices.layer),
   );
 
-const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
+const withWorld = <A, E, R>(
+  body: (world: World) => Effect.Effect<A, E, R>,
+  plan?: TaskFolders.TaskFolderPlan | null,
+) => {
   const world: World = {
     reads: [],
     checks: [],
@@ -384,7 +396,7 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     workEpoch: null,
     queueEpoch: null,
   };
-  return body(world).pipe(Effect.provide(makeLayer(world)), Effect.scoped);
+  return body(world).pipe(Effect.provide(makeLayer(world, plan)), Effect.scoped);
 };
 
 const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
@@ -801,6 +813,105 @@ describe("FactoryService.start", () => {
         yield* assertNothingStarted(world);
       }),
     ),
+  );
+
+  /** What core plans for a project folder that tracks `tracked`, each a repository. */
+  const plannedFolder = (projectIsRepository: boolean, tracked: ReadonlyArray<string>) => ({
+    projectId,
+    projectRoot: workspaceRoot,
+    projectIsRepository,
+    anchor: workspaceRoot,
+    repositories: tracked.map((path) => ({ name: path.split("/").at(-1)!, path })),
+    trackedRepositories: tracked,
+    laysOutFolder: false,
+  });
+  const twoRepositories = [`${workspaceRoot}/api`, `${workspaceRoot}/web`];
+
+  it.effect("refuses a plain folder with two repositories before reading the item or Git", () =>
+    withWorld(
+      (world) =>
+        Effect.gen(function* () {
+          yield* useVerify;
+          const error = yield* Effect.flip(start(canonicalRef));
+          assert.instanceOf(error, FactoryService.FactorySeveralRepositoriesError);
+          assert.strictEqual(
+            error.message,
+            "Factory cannot yet deliver a project of several repositories.",
+          );
+          assert.deepStrictEqual(world.reads, []);
+          assert.deepStrictEqual(world.refReads, []);
+          assert.deepStrictEqual(world.checks, []);
+          yield* assertNothingStarted(world);
+        }),
+      plannedFolder(false, twoRepositories),
+    ),
+  );
+
+  it.effect("starts a plain folder with two repositories when a test turns that on", () =>
+    withWorld(
+      () =>
+        Effect.gen(function* () {
+          yield* useVerify;
+          const started = yield* start(canonicalRef).pipe(
+            Effect.provideService(FactoryService.SeveralRepositoryStartsForTests, true),
+          );
+          assert.strictEqual(started.state.status, "running");
+        }),
+      plannedFolder(false, twoRepositories),
+    ),
+  );
+
+  it.effect("starts a project folder that is a repository, whatever else it tracks", () =>
+    withWorld(
+      (world) =>
+        Effect.gen(function* () {
+          yield* useVerify;
+          const started = yield* start(canonicalRef);
+          assert.strictEqual(started.state.branch, branch);
+          yield* drain;
+          assert.lengthOf(world.launches, 1);
+        }),
+      plannedFolder(true, twoRepositories),
+    ),
+  );
+
+  it.effect("refuses a plain folder that tracks no repository as not a Git repository", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const plain = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-plain-" });
+      return yield* withWorld(
+        (world) =>
+          Effect.gen(function* () {
+            world.checkoutRoot = plain;
+            yield* useVerify;
+            const error = yield* Effect.flip(start(canonicalRef));
+            assert.strictEqual(error._tag, "ThreadLaunchNotRepositoryError");
+            assert.deepStrictEqual(world.reads, []);
+            assert.deepStrictEqual(world.refReads, []);
+            yield* assertNothingStarted(world);
+          }),
+        null,
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("starts a folder inside a repository that tracks no other one, as before", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const repository = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-repo-" });
+      yield* fileSystem.makeDirectory(`${repository}/.git`);
+      yield* fileSystem.makeDirectory(`${repository}/app`);
+      return yield* withWorld(
+        (world) =>
+          Effect.gen(function* () {
+            world.checkoutRoot = `${repository}/app`;
+            yield* useVerify;
+            const started = yield* start(canonicalRef);
+            assert.strictEqual(started.state.status, "running");
+          }),
+        null,
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 
   it.effect("refuses a base the worktree cannot start from", () =>
