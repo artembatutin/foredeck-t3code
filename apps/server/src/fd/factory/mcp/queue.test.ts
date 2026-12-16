@@ -27,7 +27,13 @@ import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import { type WorkActor, WorkService } from "../../work-management/index.ts";
 import * as FactoryService from "../FactoryService.ts";
-import { git, verifyCommands, type World, withProject } from "../testkit/deliveryHarness.ts";
+import {
+  git,
+  plainFolderPlan,
+  verifyCommands,
+  type World,
+  withProject,
+} from "../testkit/deliveryHarness.ts";
 import { toolLayer } from "./handlers.ts";
 import { FactoryToolkit } from "./tools.ts";
 
@@ -169,7 +175,41 @@ const queuedKeys = (world: World) =>
 const OWNER_STARTS =
   "Queued. Nothing starts until the owner starts one, or factory_deliver is called with next.";
 
+const SEVERAL_REPOSITORIES = {
+  reason: "several_repositories",
+  message: "Factory cannot yet deliver a project of several repositories.",
+} as const;
+
 describe("factory_queue", () => {
+  it.live("answers each item queued in a project of several repositories with the reason", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          yield* writeTasks(world, [
+            { id: "fd-s00001", title: "First" },
+            { id: "fd-s00002", title: "Second" },
+          ]);
+
+          const answer = yield* queueAs(threadIn(world.projectId), {
+            items: ["fd-s00001", "fd-s00002"],
+            action: "add",
+          });
+
+          assert.deepStrictEqual(answer, {
+            items: ["fd-s00001", "fd-s00002"].map((itemId) => ({
+              item: workItemRefString(refIn(world, itemId)),
+              key: itemId,
+              queued: true,
+              ...SEVERAL_REPOSITORIES,
+            })),
+            message: OWNER_STARTS,
+          });
+        }),
+      { projectPlan: plainFolderPlan(["api", "web"]) },
+    ),
+  );
+
   it.live("queues two todo items in pick order, and a next start starts the first", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {

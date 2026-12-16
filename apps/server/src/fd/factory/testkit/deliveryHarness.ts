@@ -1225,6 +1225,7 @@ interface ServerInput {
   readonly assistantFactory: FactoryPortWrapper | undefined;
   readonly automaticTurnGate: boolean;
   readonly gateConsults: GateConsults | undefined;
+  readonly projectPlan: ProjectPlan | undefined;
   readonly hostEnvironment: World["hostEnvironment"];
   readonly root: string;
   readonly t3Home: string;
@@ -1233,6 +1234,28 @@ interface ServerInput {
   /** The harness's one database, already built: every build of the server shares it. */
   readonly database: Layer.Layer<Layer.Success<typeof SqlitePersistence.layerMemory>>;
 }
+
+/** What core's task folders plan for the project at `root`. */
+type ProjectPlan = (root: string, projectId: ProjectId) => TaskFolders.TaskFolderPlan | null;
+
+/**
+ * The plan of a plain project folder at `root` holding `names`, each a repository, as core
+ * reads one.
+ */
+export const plainFolderPlan =
+  (names: ReadonlyArray<string>): ProjectPlan =>
+  (root, projectId) => {
+    const repositories = names.map((name) => ({ name, path: `${root}/${name}` }));
+    return {
+      projectId,
+      projectRoot: root,
+      projectIsRepository: false,
+      anchor: root,
+      repositories,
+      trackedRepositories: repositories.map(({ path }) => path),
+      laysOutFolder: false,
+    };
+  };
 
 /** Takes Factory's gate and installs it nowhere: core's producers keep the default inline gate. */
 const inertGateInstaller = Layer.succeed(
@@ -1430,6 +1453,14 @@ const factoryLayer = (input: ServerInput, handoff: ReturnType<typeof handoffLaye
   (input.manualReactor ? downReactor : factoryReactor).pipe(
     Layer.provideMerge(
       Factory.layerLive.pipe(
+        Layer.provide(
+          input.projectPlan === undefined
+            ? Layer.empty
+            : Layer.mock(TaskFolders.TaskFolders)({
+                plan: ({ projectId }) =>
+                  Effect.sync(() => input.projectPlan!(input.root, projectId)),
+              }),
+        ),
         Layer.provide(
           Layer.succeed(
             PullRequestReviewEvidence,
@@ -1878,6 +1909,8 @@ export const withProject = <A, E>(
     readonly automaticTurnGate?: boolean;
     /** Told how each consult of that gate ended, a decision it could not make included. */
     readonly gateConsults?: GateConsults;
+    /** What core's task folders tell Factory of the project; Factory has none when absent. */
+    readonly projectPlan?: ProjectPlan;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -1929,6 +1962,7 @@ export const withProject = <A, E>(
         assistantFactory: options.assistantFactory,
         automaticTurnGate: options.automaticTurnGate === true,
         gateConsults: options.gateConsults,
+        projectPlan: options.projectPlan,
         hostEnvironment,
         root,
         t3Home,

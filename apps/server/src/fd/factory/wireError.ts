@@ -26,6 +26,7 @@ export type FactoryServiceError =
   | FactorySettings.FactoryBranchPatternInvalidError
   | FactorySettings.FactoryVerifyCommandMissingError
   | FactoryService.FactoryParentRetiredError
+  | FactoryService.FactorySeveralRepositoriesError
   | FactoryService.FactoryDeliveryIdError
   | FactoryService.FactoryDeliveryIdConflictError
   | FactoryReviewedExecutionInvalidError
@@ -200,6 +201,9 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
         reason: "not_found",
         message: "The item's project is not on this environment.",
       });
+    // An existing reason, so a client that predates it shows the sentence.
+    case "FactorySeveralRepositoriesError":
+      return new FactoryError({ reason: "refused", message: error.message });
     case "ThreadLaunchBaseRefError":
       return new FactoryError({
         reason: "refused",
