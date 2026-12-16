@@ -260,6 +260,8 @@ const StoredBlock = Schema.Union([
     role: OwnerAsker,
     threadId: ThreadId,
     questions: Problems,
+    // Added with author-reviewer disagreements.
+    disagreement: Schema.optionalKey(Schema.Literal(true)),
   }),
 ]);
 
@@ -275,6 +277,8 @@ const StoredAcceptedReview = Schema.Struct({
   threadId: Schema.optionalKey(ThreadId),
   // Added with owner decisions.
   ownerDecision: Schema.optionalKey(Problems),
+  // Added with author-reviewer disagreements.
+  authorReply: Schema.optionalKey(Schema.String),
 });
 
 const StoredAcceptedPlan = Schema.Struct({
