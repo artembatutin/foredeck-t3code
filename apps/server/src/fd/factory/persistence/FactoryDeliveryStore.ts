@@ -303,6 +303,16 @@ const StoredDeliveryState = Schema.Struct({
   baseRef: Schema.String,
   worktreePath: Schema.NullOr(Schema.String),
   baseline: Schema.NullOr(Schema.String),
+  // Added with deliveries of several repositories: absent from a single repository's.
+  repositories: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        path: Schema.String,
+        baseRef: Schema.String,
+        baseline: Schema.optionalKey(Schema.String),
+      }),
+    ),
+  ),
   threads: Schema.Struct({
     planner: Schema.optionalKey(ThreadId),
     author: Schema.optionalKey(ThreadId),

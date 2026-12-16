@@ -68,6 +68,7 @@ import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as SourceControlProviderRegistry from "../../sourceControl/SourceControlProviderRegistry.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { type WorkActor, WorkService, workItemScopeFingerprint } from "../work-management/index.ts";
 import * as FactoryAdmission from "./FactoryAdmission.ts";
 import { taskOfChild } from "./FactoryChildren.ts";
@@ -892,6 +893,9 @@ const make = Effect.gen(function* () {
   // Where core reports a launch's workspace preparation when it has no run to report it on. The
   // server always provides it; without it a launch waits on the recorded worktree alone.
   const setupTracker = yield* Effect.serviceOption(WorktreeSetupTracker.WorktreeSetupTracker);
+  // Lays out a project of several repositories; always in a server, and absent from tests whose
+  // projects are a single repository.
+  const taskFolders = Option.getOrUndefined(yield* Effect.serviceOption(TaskFolders.TaskFolders));
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
@@ -1795,6 +1799,28 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /**
+   * Each of `repositories`' worktrees in the workspace of a project of several, as core laid it
+   * out, in their order. One without its worktree there leaves no baseline to read.
+   */
+  const workspaceCheckouts = Effect.fn("FactoryThreadEffects.workspaceCheckouts")(function* (
+    worktreePath: string,
+    repositories: ReadonlyArray<{ readonly path: string }>,
+  ) {
+    const folder =
+      taskFolders === undefined
+        ? null
+        : yield* taskFolders.find(worktreePath).pipe(Effect.orElseSucceed(() => null));
+    return yield* Effect.forEach(repositories, (repository) => {
+      const checkout = folder?.repositories.find(
+        ({ repositoryPath }) => repositoryPath === repository.path,
+      );
+      return checkout === undefined
+        ? Effect.fail(new FactoryBaselineError({ path: repository.path, ref: "HEAD" }))
+        : Effect.succeed(checkout);
+    });
+  });
+
   const launchThread: FactoryThreadEffects["Service"]["launchThread"] = Effect.fn(
     "FactoryThreadEffects.launchThread",
   )(function* (delivery, effect, beforeOpening) {
@@ -1861,12 +1887,33 @@ const make = Effect.gen(function* () {
         : basis;
 
     const { workspace } = effect;
+    // A project of several repositories: one workspace, each repository from its own base.
+    const several = state.repositories;
     // Read before anything is dispatched, so a base ref that names no commit launches nothing.
     // A later thread's baseline is its worktree's HEAD now, before its first turn.
+    const repositoriesBefore =
+      several === undefined
+        ? undefined
+        : workspace.type === "worktree"
+          ? yield* Effect.forEach(several, (repository) =>
+              resolveCommit(repository.path, repository.baseRef).pipe(
+                Effect.map((baseline) => ({ path: repository.path, baseline })),
+              ),
+            )
+          : yield* Effect.forEach(
+              yield* workspaceCheckouts(workspace.worktreePath, several),
+              ({ repositoryPath, worktreePath }) =>
+                resolveCommit(worktreePath, "HEAD").pipe(
+                  Effect.map((baseline) => ({ path: repositoryPath, baseline })),
+                ),
+            );
     const before =
-      workspace.type === "worktree"
-        ? yield* resolveCommit(project.workspaceRoot, workspace.baseRef)
-        : yield* resolveCommit(workspace.worktreePath, "HEAD");
+      repositoriesBefore !== undefined
+        ? (repositoriesBefore[0]?.baseline ??
+          (yield* new FactoryBaselineError({ path: project.workspaceRoot, ref: "HEAD" })))
+        : workspace.type === "worktree"
+          ? yield* resolveCommit(project.workspaceRoot, workspace.baseRef)
+          : yield* resolveCommit(workspace.worktreePath, "HEAD");
 
     const modelSelection = yield* launchSelection(delivery, role, resolved, pass?.model);
     const runtimeMode = yield* launchRuntimeMode(
@@ -1978,9 +2025,19 @@ const make = Effect.gen(function* () {
       runtimeMode,
       interactionMode: opening.interactionMode,
       workspaceStrategy:
-        workspace.type === "worktree"
-          ? { type: "worktree", baseRef: workspace.baseRef, branch: workspace.branch }
-          : { type: "existing_worktree", worktreePath: workspace.worktreePath },
+        workspace.type === "existing_worktree"
+          ? { type: "existing_worktree", worktreePath: workspace.worktreePath }
+          : several === undefined
+            ? { type: "worktree", baseRef: workspace.baseRef, branch: workspace.branch }
+            : {
+                type: "worktree",
+                baseRef: workspace.baseRef,
+                branch: workspace.branch,
+                // Each repository from the base its start chose; one retried from the stored
+                // run, without them, from its own default branch freshly fetched.
+                startFromOrigin: true,
+                repositories: several.map(({ path, baseRef }) => ({ path, baseRef })),
+              },
       createdBy: "system",
       creationSource: "server",
     } satisfies ThreadLaunch.ThreadLaunchInput;
@@ -2116,10 +2173,22 @@ const make = Effect.gen(function* () {
     }
     const worktreePath = yield* awaitWorkspace(threadId, run.id);
     // A launch that recorded no new worktree ended its run before anything ran.
+    const repositoryBaselines =
+      repositoriesBefore === undefined || workspace.type !== "worktree" || worktreePath === null
+        ? repositoriesBefore
+        : yield* Effect.forEach(
+            yield* workspaceCheckouts(worktreePath, repositoriesBefore),
+            ({ repositoryPath, worktreePath: checkout }, index) =>
+              branchStart(checkout, workspace.branch, repositoriesBefore[index]!.baseline).pipe(
+                Effect.map((baseline) => ({ path: repositoryPath, baseline })),
+              ),
+          );
     const baseline =
-      workspace.type === "worktree" && worktreePath !== null
-        ? yield* branchStart(worktreePath, workspace.branch, before)
-        : before;
+      repositoryBaselines !== undefined
+        ? (repositoryBaselines[0]?.baseline ?? before)
+        : workspace.type === "worktree" && worktreePath !== null
+          ? yield* branchStart(worktreePath, workspace.branch, before)
+          : before;
     const note =
       role === "author"
         ? yield* workflowScopeNoteOf(forgeScopes, [
@@ -2138,6 +2207,7 @@ const make = Effect.gen(function* () {
       runId: run.id,
       worktreePath,
       baseline,
+      ...(repositoryBaselines === undefined ? {} : { repositoryBaselines }),
       ...(note === undefined ? {} : { note }),
     };
   });

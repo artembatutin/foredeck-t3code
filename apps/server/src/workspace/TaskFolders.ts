@@ -144,6 +144,10 @@ export class TaskFolders extends Context.Service<
        * not starts from its own default branch.
        */
       readonly baseBranch?: string | undefined;
+      /** A repository listed with a `baseRef` starts there instead, as it names it. */
+      readonly repositoryStarts?:
+        | ReadonlyArray<{ readonly path: string; readonly baseRef?: string | undefined }>
+        | undefined;
       readonly startFromOrigin: boolean;
       /**
        * Whether the project's own layout command may run for whoever asks. A project that
@@ -1113,6 +1117,7 @@ const make = Effect.gen(function* () {
     startFromOrigin: boolean,
     baseBranch: string | undefined,
     recordBranch: <A, E>(exit: Exit.Exit<A, E>) => Effect.Effect<void>,
+    startRef?: string,
   ) {
     const worktreePath = mapped(taskFolder, repository.path);
     // The project's own checkout (a post-checkout hook, say) already provided this repository.
@@ -1123,7 +1128,10 @@ const make = Effect.gen(function* () {
     )
       return null;
     yield* fileSystem.makeDirectory(path.dirname(worktreePath), { recursive: true });
-    const start = yield* repositoryStart(repository.path, startFromOrigin, baseBranch);
+    const start =
+      startRef === undefined
+        ? yield* repositoryStart(repository.path, startFromOrigin, baseBranch)
+        : { refName: startRef, baseRefName: startRef };
     yield* git
       .createWorktree({
         cwd: repository.path,
@@ -1350,6 +1358,9 @@ const make = Effect.gen(function* () {
                     input.startFromOrigin,
                     input.baseBranch,
                     recordBranch(repository.path),
+                    input.repositoryStarts?.find(
+                      (start) => path.resolve(start.path) === repository.path,
+                    )?.baseRef,
                   )
               ).pipe(
                 Effect.tap((worktree) =>

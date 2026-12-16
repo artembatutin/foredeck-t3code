@@ -1447,7 +1447,25 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         // The task baseline is set once, by the first author or planner launch (a parent's is
         // where its branch started) unless a child's parent assigned it; a reviewer starts at the
         // commit it reviews.
-        baseline: delivery.baseline ?? (launch.role === "reviewer" ? null : event.baseline),
+        baseline:
+          delivery.baseline ??
+          (launch.role === "reviewer" || delivery.repositories !== undefined
+            ? null
+            : event.baseline),
+        ...(delivery.repositories === undefined
+          ? {}
+          : {
+              repositories: delivery.repositories.map((repository) => {
+                const began = event.repositoryBaselines?.find(
+                  ({ path }) => path === repository.path,
+                )?.baseline;
+                return repository.baseline !== undefined ||
+                  began === undefined ||
+                  launch.role === "reviewer"
+                  ? repository
+                  : { ...repository, baseline: began };
+              }),
+            }),
         threads: { ...delivery.threads, [launch.role]: event.threadId },
       };
       const run = { threadId: event.threadId, runId: event.runId };

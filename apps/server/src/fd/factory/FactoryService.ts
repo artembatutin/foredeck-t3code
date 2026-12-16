@@ -7,6 +7,8 @@ import {
   type RuntimeMode,
   type RuntimeRequestId,
   type RunId,
+  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
+  T3_PROJECT_FILE_NAME,
   type TaskFolderError,
   ThreadId,
 } from "@t3tools/contracts";
@@ -364,6 +366,35 @@ export class FactorySeveralRepositoriesError extends Schema.TaggedError<FactoryS
 }
 
 /**
+ * A project of several repositories tracks more than a workspace holds by default, so its
+ * delivery's workspace would hold none of them. Nothing was written.
+ */
+export class FactoryTooManyRepositoriesError extends Schema.TaggedError<FactoryTooManyRepositoriesError>()(
+  "FactoryTooManyRepositoriesError",
+  { count: Schema.Number, max: Schema.Number },
+) {
+  override get message(): string {
+    return `Nothing started: the project holds ${this.count} repositories, more than the ${this.max} one delivery's workspace holds by default. List those to leave out under "ignoreRepositories" in the project's ${T3_PROJECT_FILE_NAME}.`;
+  }
+}
+
+/**
+ * A repository of a project of several cannot start a delivery: it has no commit to branch from,
+ * or no remote for its pull request. `repository` is its folder, from the project's. Nothing was
+ * written.
+ */
+export class FactoryRepositoryUnreadyError extends Schema.TaggedError<FactoryRepositoryUnreadyError>()(
+  "FactoryRepositoryUnreadyError",
+  { repository: Schema.String, reason: Schema.Literals(["no_commit", "no_remote"]) },
+) {
+  override get message(): string {
+    return this.reason === "no_commit"
+      ? `Nothing started: the project's repository ${this.repository} has no commit yet, so a delivery has nothing to start it from. Commit to it, then deliver again.`
+      : `Nothing started: the project's repository ${this.repository} has no Git remote, and Factory needs one to open its pull request. Add one with \`git remote add origin <url>\`, push its main branch, then deliver again.`;
+  }
+}
+
+/**
  * Off in the server, which refuses a project of several repositories until its delivery is
  * built. Tests of that delivery's steps turn it on.
  */
@@ -545,6 +576,8 @@ export type FactoryStartError =
   | WorkDomainError
   | FactoryParentRetiredError
   | FactorySeveralRepositoriesError
+  | FactoryTooManyRepositoriesError
+  | FactoryRepositoryUnreadyError
   | FactorySettings.FactorySettingsStorageError
   | FactorySettings.FactoryVerifyCommandMissingError
   | ProjectStore.ProjectStoreV2Error
@@ -1232,6 +1265,7 @@ const make = Effect.gen(function* () {
    * Refuses a project no delivery can work in, before anything reads Git in its folder: a folder
    * that is no repository but tracks repositories, as core lays one out (see `TaskFolders.plan`),
    * and one that is no repository at all. A folder that is a repository passes, whatever it tracks.
+   * Where a test lets such a project start, its tracked repositories, which one delivery spans.
    */
   const requireDeliverableProject = Effect.fn("FactoryService.requireDeliverableProject")(
     function* (project: Pick<ProjectStore.ProjectRow, "projectId" | "title" | "workspaceRoot">) {
@@ -1258,7 +1292,7 @@ const make = Effect.gen(function* () {
       }
       if (plan.projectIsRepository) return;
       if (plan.trackedRepositories.length === 0) return yield* notRepository;
-      if (yield* SeveralRepositoryStartsForTests) return;
+      if (yield* SeveralRepositoryStartsForTests) return plan.trackedRepositories;
       return yield* new FactorySeveralRepositoriesError({ projectId: project.projectId });
     },
   );
@@ -1678,7 +1712,13 @@ const make = Effect.gen(function* () {
       if (project === undefined) {
         return yield* new FactoryThreadEffects.FactoryProjectMissingError({ projectId });
       }
-      yield* requireDeliverableProject(project);
+      const several = yield* requireDeliverableProject(project);
+      if (several !== undefined && several.length > TASK_FOLDER_DEFAULT_REPOSITORIES_MAX) {
+        return yield* new FactoryTooManyRepositoriesError({
+          count: several.length,
+          max: TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
+        });
+      }
       if (reviewed !== undefined) {
         if (reviewed.repository.projectId !== projectId) {
           return yield* new FactoryReviewedExecutionInvalidError({ reason: "project" });
@@ -1704,15 +1744,38 @@ const make = Effect.gen(function* () {
         // A new delivery starts over: a cancelled or finished one keeps its branch and worktree.
         const earlier = yield* deliveries.listByItem(itemRef);
         const branch = yield* freshBranchName({
-          cwd: project.workspaceRoot,
+          cwd: several ?? project.workspaceRoot,
           base: workBranchName(item),
           taken: earlier.map(({ state }) => state.branch),
         }).pipe(Effect.provideContext(gitContext));
+        const { branches } = yield* settings.get(projectId);
+        const workBase = (cwd: string) =>
+          itemWorkBase({ cwd, branches, item, read: (ref) => work.getItem(itemReader, { ref }) });
+        // One workspace holds every repository, each on the branch from its own base, as a
+        // single repository's (see `TaskFolders.create`).
+        const repositories =
+          several === undefined
+            ? undefined
+            : yield* Effect.forEach(several, (repositoryPath) =>
+                Effect.gen(function* () {
+                  const unready = (reason: FactoryRepositoryUnreadyError["reason"]) =>
+                    new FactoryRepositoryUnreadyError({
+                      repository: path.relative(project.workspaceRoot, repositoryPath),
+                      reason,
+                    });
+                  if (yield* hasNoCommit(repositoryPath)) return yield* unready("no_commit");
+                  if (yield* hasNoRemote(repositoryPath)) return yield* unready("no_remote");
+                  return { path: repositoryPath, baseRef: yield* workBase(repositoryPath) };
+                }).pipe(Effect.provideContext(gitContext)),
+              );
         // The workspace the first launch asks for (see `agentStage`), checked before any row
         // exists: the launch itself would accept a base with no commit and fail inside the
         // thread. Core's check lets HEAD through in a repository with no commits yet, so Factory
         // looks for one itself.
-        if (yield* hasNoCommit(project.workspaceRoot).pipe(Effect.provideContext(gitContext))) {
+        if (
+          repositories === undefined &&
+          (yield* hasNoCommit(project.workspaceRoot).pipe(Effect.provideContext(gitContext)))
+        ) {
           return yield* new ThreadLaunch.ThreadLaunchBaseRefError({
             projectId,
             projectTitle: project.title,
@@ -1720,17 +1783,16 @@ const make = Effect.gen(function* () {
             baseRef: "HEAD",
           });
         }
-        if (yield* hasNoRemote(project.workspaceRoot).pipe(Effect.provideContext(gitContext))) {
+        if (
+          repositories === undefined &&
+          (yield* hasNoRemote(project.workspaceRoot).pipe(Effect.provideContext(gitContext)))
+        ) {
           return yield* new FactoryRemoteMissingError({ workspaceRoot: project.workspaceRoot });
         }
-        // An item with a parent starts on its parent's branch, made and pushed if it is new.
-        const { branches } = yield* settings.get(projectId);
-        const baseRef = yield* itemWorkBase({
-          cwd: project.workspaceRoot,
-          branches,
-          item,
-          read: (ref) => work.getItem(itemReader, { ref }),
-        });
+        // An item with a parent starts on its parent's branch, made and pushed if it is new. The
+        // workspace of several has no base of its own: each repository keeps its own.
+        const baseRef =
+          repositories === undefined ? yield* workBase(project.workspaceRoot) : "HEAD";
         const workspace = { type: "worktree", baseRef, branch } as const;
         yield* launches.checkWorktreeBase({ projectId, workspaceStrategy: workspace });
 
@@ -1754,6 +1816,7 @@ const make = Effect.gen(function* () {
                       kind,
                       branch: workspace.branch,
                       baseRef: workspace.baseRef,
+                      ...(repositories === undefined ? {} : { repositories }),
                       limits: {
                         maxFixRounds: limits.maxFixRounds,
                         maxReviewRounds: limits.maxReviewRounds,

@@ -95,7 +95,10 @@ const startCode = (error: DeliverError, reason: FactoryErrorReason): FactoryMcpF
     case "FactoryParentRetiredError":
       return "unsupported_source";
     case "FactorySeveralRepositoriesError":
+    case "FactoryTooManyRepositoriesError":
       return "several_repositories";
+    case "FactoryRepositoryUnreadyError":
+      return error.reason === "no_commit" ? "no_base_commit" : "no_remote";
     case "ThreadLaunchNotRepositoryError":
       return "not_repository";
     default:
