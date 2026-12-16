@@ -27,19 +27,24 @@ export interface FactoryTransitionComment {
 }
 
 /** A mention, which would notify someone on GitHub or Jira under the owner's credentials. */
-const MENTION = /(?<![\w@])@[A-Za-z0-9]/;
-
-const publishable = (text: string) =>
-  !namesAiTool(text) && !carriesAiAttribution(text) && !MENTION.test(text);
+const MENTION = /(?<![\w@])@(?=[A-Za-z0-9])/g;
 
 /**
- * The first of the texts that names no AI agent, model or provider, carries no attribution and
- * mentions no one, else `fixed`, which never does. Each text drops more of the facts that can
- * bring those in: a quoted commit subject or branch, a review problem, an error tag, a repository
- * name in a URL.
+ * The text with each mention made inert by a zero-width space after its `@`, so a scoped package,
+ * a decorator or an address stays readable and notifies no one.
+ */
+const inert = (text: string) => text.replace(MENTION, "@\u200b");
+
+const publishable = (text: string) => !namesAiTool(text) && !carriesAiAttribution(text);
+
+/**
+ * The first of the texts that names no AI agent, model or provider and carries no attribution, else
+ * `fixed`, which never does, with its mentions made inert. Each text drops more of the facts that
+ * can bring those in: a quoted commit subject or branch, a review problem, an error tag, a
+ * repository name in a URL.
  */
 const firstPublishable = (texts: ReadonlyArray<string>, fixed: string) =>
-  texts.find(publishable) ?? fixed;
+  inert(texts.find(publishable) ?? fixed);
 
 /**
  * The block with none of the free text its problems, failure detail or planner's note quote, so
@@ -65,6 +70,57 @@ const withoutFreeText = (block: FactoryBlock): FactoryBlock => {
       return { ...block, files: [] };
     default:
       return block;
+  }
+};
+
+/**
+ * The publishable entries of a list and, when some were dropped, a sentence saying how many. The
+ * owner's questions always say it, as they are what the comment asks; other entries only when some
+ * stay, as a reason's fixed text stands on its own.
+ */
+const keptEntries = (values: ReadonlyArray<string>, noun: string, always = false) => {
+  const kept = values.filter(publishable);
+  const omitted = values.length - kept.length;
+  const note =
+    omitted > 0 && (always || kept.length > 0)
+      ? `${omitted} ${noun}${omitted === 1 ? " was" : "s were"} left out here; the full list is in the delivery's thread.`
+      : "";
+  return { kept, note };
+};
+
+/**
+ * The block with each free-text entry that cannot be published dropped on its own, each such
+ * single fact replaced by the reason's fixed text, and the note saying what it left out.
+ */
+const withPublishableFreeText = (
+  block: FactoryBlock,
+): { readonly block: FactoryBlock; readonly note: string } => {
+  const single = (text: string | null) =>
+    text === null || publishable(text) ? block : withoutFreeText(block);
+  switch (block.reason) {
+    case "unsettled":
+    case "invalid_submission":
+    case "allowance_exhausted": {
+      const { kept, note } = keptEntries(block.problems, "problem");
+      return { block: { ...block, problems: kept }, note };
+    }
+    case "owner_decision": {
+      const { kept, note } = keptEntries(block.questions, "question", true);
+      return { block: { ...block, questions: kept }, note };
+    }
+    case "merge_conflict": {
+      const { kept, note } = keptEntries(block.files, "file");
+      return { block: { ...block, files: kept }, note };
+    }
+    case "effect_failed":
+    case "reviewed_refused":
+      return { block: single(block.detail), note: "" };
+    case "plan_empty":
+      return { block: single(block.note), note: "" };
+    case "follow_through_exhausted":
+      return { block: single(block.report), note: "" };
+    default:
+      return { block, note: "" };
   }
 };
 
@@ -122,8 +178,23 @@ const withLeftForOwner = (body: string, after: FactoryDeliveryState) => {
 
 const BLOCKED = "Factory is blocked on this item and needs you.";
 const BLOCKED_ACTION = "Resume or cancel the delivery in Foredeck.";
-const blockedBody = (reason: string | undefined) =>
-  reason === undefined ? `${BLOCKED} ${BLOCKED_ACTION}` : `${BLOCKED} ${reason} ${BLOCKED_ACTION}`;
+const blockedBody = (reason: string | undefined, note = "") =>
+  reason === undefined
+    ? `${BLOCKED} ${BLOCKED_ACTION}`
+    : `${BLOCKED} ${reason}${note === "" ? "" : ` ${note}`} ${BLOCKED_ACTION}`;
+
+/**
+ * The blocked comment's candidates, most facts first: the block with only its unpublishable
+ * entries dropped, then with none of its free text.
+ */
+const blockedBodies = (after: FactoryDeliveryState, block: FactoryBlock | null) => {
+  if (block === null) return [blockedBody(needsYou(after))];
+  const kept = withPublishableFreeText(block);
+  return [
+    blockedBody(needsYou({ ...after, block: kept.block }), kept.note),
+    blockedBody(needsYou({ ...after, block: withoutFreeText(block) })),
+  ];
+};
 
 /**
  * The comment for moving from `before` to `after`: one for entering a commented status from another,
@@ -140,15 +211,7 @@ export const transitionComment = (
       const { block } = after;
       return {
         status: "blocked",
-        body: firstPublishable(
-          [
-            blockedBody(needsYou(after)),
-            ...(block === null
-              ? []
-              : [blockedBody(needsYou({ ...after, block: withoutFreeText(block) }))]),
-          ],
-          blockedBody(undefined),
-        ),
+        body: firstPublishable(blockedBodies(after, block), blockedBody(undefined)),
       };
     }
     case "waiting":
