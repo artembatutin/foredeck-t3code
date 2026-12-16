@@ -64,6 +64,7 @@ import { FactoryStageStrip } from "./FactoryStageStrip";
 import {
   factoryCommandError,
   type MobileCancelConfirmation,
+  mobileBlockedLead,
   mobileCancelTarget,
   mobileFactoryItemSection,
   mobileNextActionLead,
@@ -279,6 +280,14 @@ function ItemSection({
     listed === undefined || view?.ended !== false
       ? []
       : factoryStageStrip(pipeline === undefined ? listed : { ...listed, pipeline }, messages);
+  const blockedLead =
+    view === null || view.ended
+      ? null
+      : mobileBlockedLead(
+          listed,
+          verifyCard === null ? view.nextAction.detail : (view.needsYou ?? view.nextAction.detail),
+          messages,
+        );
   const openSettings = () => navigation.navigate("FactorySettings", { environmentId, projectId });
   const fold = view === null ? null : factoryDetailsFold(view, detailsFold);
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
@@ -448,6 +457,11 @@ function ItemSection({
         </Text>
       ) : null}
       {view?.ended === true ? <DeliverySummary line={view.summary} /> : null}
+      {blockedLead === null ? null : (
+        <Text selectable className="text-sm font-t3-medium text-foreground">
+          {blockedLead.text}
+        </Text>
+      )}
       <FactoryStageStrip steps={stageStrip} />
       {deliveriesQuery.error !== null ? (
         <ErrorBanner
@@ -460,6 +474,7 @@ function ItemSection({
           cancelOffered={factoryCancelOffered(view.controls, gate)}
           verifyCard={verifyCard}
           delivery={listed}
+          blockedDetail={blockedLead === null ? null : { text: blockedLead.detail }}
           onOpenSettings={openSettings}
           pending={pending}
           merge={merge}
@@ -599,6 +614,7 @@ function NextAction({
   cancelOffered,
   verifyCard,
   delivery,
+  blockedDetail,
   onOpenSettings,
   pending,
   merge,
@@ -614,6 +630,8 @@ function NextAction({
   readonly verifyCard: FactoryVerifyBlockCard | null;
   /** Its row in the project's deliveries, which holds its reviews; undefined until listed. */
   readonly delivery: FactoryDelivery | undefined;
+  /** Set while it is blocked: what the card says under the lead above its stage strip. */
+  readonly blockedDetail: { readonly text: string | undefined } | null;
   readonly onOpenSettings: () => void;
   readonly pending: Action | null;
   readonly merge: FactoryMerge;
@@ -674,7 +692,13 @@ function NextAction({
         ]
       : []),
   ];
-  const { title, detail } = nextAction;
+  const { title } = nextAction;
+  const detail =
+    blockedDetail === null
+      ? verifyCard === null
+        ? nextAction.detail
+        : (view.needsYou ?? nextAction.detail)
+      : blockedDetail.text;
   const said =
     (!nextAction.titleRestatesStatus && title !== undefined) ||
     detail !== undefined ||
@@ -704,17 +728,9 @@ function NextAction({
               {title}
             </Text>
           )}
-          {verifyCard === null ? (
-            detail === undefined ? null : (
-              <Text className={detailClassName}>{detail}</Text>
-            )
-          ) : (
-            <>
-              <Text className={detailClassName}>{view.needsYou ?? detail}</Text>
-              {verifyCard.line === null ? null : (
-                <Text className={detailClassName}>{verifyCard.line}</Text>
-              )}
-            </>
+          {detail === undefined ? null : <Text className={detailClassName}>{detail}</Text>}
+          {verifyCard === null || verifyCard.line === null ? null : (
+            <Text className={detailClassName}>{verifyCard.line}</Text>
           )}
           <FactoryReviewBlockNotes delivery={delivery} />
           <DeliverySummary line={view.summary} className={detailClassName} />

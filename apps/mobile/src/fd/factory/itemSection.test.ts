@@ -1,5 +1,6 @@
 import {
   FACTORY_CANCEL_TEXT,
+  factoryBlockedLine,
   type FactoryDeliveryView,
   type FactoryVerifyBlockCard,
 } from "@t3tools/client-runtime/fd/factory";
@@ -18,6 +19,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   factoryCommandError,
+  mobileBlockedLead,
   type MobileFactoryDestination,
   mobileCancelTarget,
   mobileFactorySection,
@@ -60,6 +62,48 @@ const section = (overrides: Partial<MobileFactoryDestination> = {}) =>
     permitted: ALLOWED,
     ...overrides,
   });
+
+describe("mobileBlockedLead", () => {
+  const ownerDecision = delivery("d1", {
+    status: "blocked",
+    blockReason: "owner_decision",
+    needsYou:
+      "The author asked:\n- Keep the old endpoint for a release?\n- Which region should it default to?",
+  });
+
+  it("leads a card blocked on an owner decision with the Work row's line, the questions under it", () => {
+    const detail = "The author asked: … Answer in its thread.";
+    expect(mobileBlockedLead(ownerDecision, detail)).toEqual({
+      text: factoryBlockedLine(ownerDecision)?.text,
+      detail,
+    });
+    expect(mobileBlockedLead(ownerDecision, detail)?.text).toBe(
+      "Keep the old endpoint for a release?",
+    );
+  });
+
+  it("gives a delivery that is not blocked no lead", () => {
+    expect(mobileBlockedLead(delivery("d1"), "Working on it.")).toBeNull();
+    expect(mobileBlockedLead(undefined, undefined)).toBeNull();
+  });
+
+  it("does not repeat a one-line reason the lead already says", () => {
+    const stopped = delivery("d1", {
+      status: "blocked",
+      blockReason: "effect_failed",
+      needsYou: "The worktree could not be created.",
+    });
+    expect(
+      mobileBlockedLead(stopped, "The worktree could not be created. Resume to retry."),
+    ).toEqual({
+      text: "Factory stopped: The worktree could not be created.",
+      detail: "Resume to retry.",
+    });
+    expect(
+      mobileBlockedLead(stopped, "The worktree could not be created.")?.detail,
+    ).toBeUndefined();
+  });
+});
 
 describe("mobileFactorySection", () => {
   it("shows the shared slot wait, which is not a reason the delivery needs you", () => {
