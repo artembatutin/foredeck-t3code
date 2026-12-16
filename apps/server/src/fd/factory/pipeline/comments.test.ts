@@ -148,6 +148,9 @@ const everyBlock = {
   readonly [Reason in FactoryBlock["reason"]]: Extract<FactoryBlock, { reason: Reason }>;
 };
 
+/** The `MENTION` check the comments make, which a published body must never match. */
+const MENTION = /(?<![\w@])@[A-Za-z0-9]/;
+
 const blockedText = (reason: string) =>
   `Factory is blocked on this item and needs you. ${reason} Resume or cancel the delivery in Foredeck.`;
 
@@ -264,7 +267,7 @@ describe("transitionComment", () => {
     }
   });
 
-  it("drops only the facts that would name an AI tool, carry attribution or mention someone", () => {
+  it("drops only the facts that would name an AI tool or carry attribution", () => {
     const blockedBy = (block: FactoryBlock) =>
       transitionComment(inStatus("running"), inStatus("blocked", block))?.body;
     // Each unsafe fact goes, and the reason's fixed text stays.
@@ -272,7 +275,6 @@ describe("transitionComment", () => {
       'Commit 0123456789ab subject is not a Conventional Commit: "Update readme with Claude".',
       'Commit 0123456789ab subject is not a Conventional Commit: "Add export Generated-by: bot".',
       'Worktree is on branch "copilot/fix"; expected "work/fd-aaaaaa".',
-      'Commit 0123456789ab subject is not a Conventional Commit: "Thanks @octocat".',
     ]) {
       expect(blockedBy({ reason: "unsettled", problems: [problem] }), problem).toBe(
         blockedText("The branch does not settle."),
@@ -319,5 +321,97 @@ describe("transitionComment", () => {
       status: "done",
       body: "Pull request #7 for this item was merged, and Factory is done with it.",
     });
+  });
+
+  it("keeps the owner's questions that quote a scoped package, with their mentions inert", () => {
+    const questions = [
+      "Should the app keep @posthog/react-native-plugin for crash reports?",
+      "Can @posthog/react-native-plugin be pinned to 4.x?",
+    ];
+    const body = transitionComment(
+      inStatus("running"),
+      inStatus("blocked", { ...everyBlock.owner_decision, questions }),
+    )?.body;
+    expect(body).toBe(
+      blockedText(
+        [
+          "The author needs your decision to go on:",
+          "- Should the app keep @\u200bposthog/react-native-plugin for crash reports?",
+          "- Can @\u200bposthog/react-native-plugin be pinned to 4.x?",
+          "Reply in the author's thread to answer, or comment on the item and Resume.",
+        ].join("\n"),
+      ),
+    );
+    expect(body).not.toMatch(MENTION);
+  });
+
+  it("makes a mention inert in any block's free text instead of dropping it", () => {
+    const body = transitionComment(
+      inStatus("running"),
+      inStatus("blocked", {
+        reason: "unsettled",
+        problems: ['Commit 0123456789ab subject is not a Conventional Commit: "Thanks @octocat".'],
+      }),
+    )?.body;
+    expect(body).toBe(
+      blockedText(
+        'The branch does not settle: Commit 0123456789ab subject is not a Conventional Commit: "Thanks @\u200boctocat".',
+      ),
+    );
+    expect(body).not.toMatch(MENTION);
+  });
+
+  it("drops only the owner's question that names an AI tool and says one was left out", () => {
+    const body = transitionComment(
+      inStatus("running"),
+      inStatus("blocked", {
+        ...everyBlock.owner_decision,
+        questions: [
+          "Should the review use Claude for the second pass?",
+          "Which crash reporter should the app use?",
+        ],
+      }),
+    )?.body;
+    expect(body).toBe(
+      blockedText(
+        [
+          "The author needs your decision to go on:",
+          "- Which crash reporter should the app use?",
+          "Reply in the author's thread to answer, or comment on the item and Resume. 1 question was left out here; the full list is in the delivery's thread.",
+        ].join("\n"),
+      ),
+    );
+  });
+
+  it("says the owner's questions were left out when none can be published", () => {
+    const body = transitionComment(
+      inStatus("running"),
+      inStatus("blocked", {
+        ...everyBlock.owner_decision,
+        questions: ["Should Copilot review it?", "Should Gemini review it?"],
+      }),
+    )?.body;
+    expect(body).toContain(
+      "2 questions were left out here; the full list is in the delivery's thread.",
+    );
+    expect(namesAiTool(body ?? "")).toBe(false);
+  });
+
+  it("drops only the unpublishable problems of any other block and says how many", () => {
+    const body = transitionComment(
+      inStatus("running"),
+      inStatus("blocked", {
+        reason: "unsettled",
+        problems: [
+          'Worktree is on branch "copilot/fix"; expected "work/fd-aaaaaa".',
+          "No commit was added since the baseline.",
+        ],
+      }),
+    )?.body;
+    expect(body).toBe(
+      blockedText(
+        "The branch does not settle: No commit was added since the baseline. 1 problem was left out here; the full list is in the delivery's thread.",
+      ),
+    );
   });
 });
