@@ -113,6 +113,8 @@ export interface FactoryFleetRow {
   readonly threadIds: ReadonlyArray<ThreadId>;
   /** Its author's thread, once one started. */
   readonly authorThreadId: ThreadId | undefined;
+  /** For a delivery blocked on its owner's decision, the thread that asked; see `answer`. */
+  readonly askingThreadId: ThreadId | undefined;
   /** When the delivery started, as the server reports it. */
   readonly startedAt: string;
   /** When the delivery last changed, as the server reports it. */
@@ -128,10 +130,11 @@ export interface FactoryFleetRow {
 }
 
 /**
- * The owner's move a fleet row carries: resume it, review its plan, merge its pull request, or
- * decide what one of its threads asks.
+ * The owner's move a fleet row carries: resume it, answer the thread that asked its owner (a reply
+ * there resumes it), review its plan, merge its pull request, or decide what one of its threads
+ * asks.
  */
-export type FactoryFleetRowAction = "resume" | "review_plan" | "merge" | "decide";
+export type FactoryFleetRowAction = "resume" | "answer" | "review_plan" | "merge" | "decide";
 
 const deliveryState = (delivery: FactoryDelivery) => ({
   status: delivery.status,
@@ -151,9 +154,10 @@ const readOnly = (delivery: Pick<FactoryDelivery, "status" | "stage">) =>
   delivery.stage?.kind === "unknown";
 
 /**
- * The owner's move a fleet row offers, when this build can read it: resume a blocked or stopped
- * one that Resume can move, review a plan at its gate, merge a pull request ready for review, or
- * open the thread where a decision is asked. Null otherwise, a stopping delivery included.
+ * The owner's move a fleet row offers, when this build can read it: answer the thread that asked
+ * its owner, resume a blocked or stopped one that Resume can move, review a plan at its gate, merge
+ * a pull request ready for review, or open the thread where a decision is asked. Null otherwise, a
+ * stopping delivery included. An older server names no asking thread, and Resume stays the move.
  */
 export const factoryFleetRowAction = (
   delivery: FactoryDelivery,
@@ -162,6 +166,13 @@ export const factoryFleetRowAction = (
   if (readOnly(delivery)) return null;
   const nextAction = factoryNextAction(deliveryState(delivery), resolve);
   if (!nextAction.forYou) return null;
+  if (
+    delivery.status === "blocked" &&
+    delivery.blockReason === "owner_decision" &&
+    delivery.askingThreadId !== undefined
+  ) {
+    return "answer";
+  }
   if (
     (delivery.status === "blocked" || delivery.status === "stopped") &&
     factoryControls(delivery).resume
@@ -250,6 +261,7 @@ const row =
         delivery.pullRequest?.threadId,
       ].filter((threadId) => threadId !== undefined),
       authorThreadId: delivery.threads.author,
+      askingThreadId: delivery.askingThreadId,
       startedAt: delivery.createdAt,
       updatedAt: delivery.updatedAt,
       readOnly: readOnly(delivery),

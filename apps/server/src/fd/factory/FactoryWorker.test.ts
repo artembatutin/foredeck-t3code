@@ -118,6 +118,7 @@ const scriptedThreads = (script: ThreadScript) =>
         checkReviewedThread: () => Effect.die("reviewed turn not scripted"),
         prepareReviewedTurn: () => Effect.die("reviewed turn not scripted"),
         interruptRun: () => Effect.die("interrupt not scripted"),
+        userMessages: () => Effect.die("not scripted"),
       });
     }),
   );

@@ -138,6 +138,7 @@ const plannerThreads = (calls: PlannerCalls) =>
       checkThreadHostPolicy: () => Effect.die("host policy not scripted"),
       checkReviewedThread: () => Effect.die("reviewed turn not scripted"),
       prepareReviewedTurn: () => Effect.die("reviewed turn not scripted"),
+      userMessages: () => Effect.die("not scripted"),
       interruptRun: (_delivery, { threadId }) =>
         Effect.sync(() => calls.interrupted.push(threadId)),
     }),

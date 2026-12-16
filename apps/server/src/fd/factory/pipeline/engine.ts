@@ -381,9 +381,9 @@ const resume = (delivery: FactoryDeliveryState, check: FactoryResumeCheck): Fact
 };
 
 /**
- * Keeps the owner's answer as `ownerAnswer` and sends it to the thread that asked. A reviewer gets
- * it as a new round only while the worktree holds the commit it judged, verified; otherwise no
- * advance is returned and the caller resumes as usual, with the answer kept for the next reviewers.
+ * Keeps the owner's answer as `ownerAnswer` and sends it to the thread that asked, or awaits the
+ * run the owner's reply there started (`answerRun`). A reviewer gets a new round only while the
+ * worktree holds the verified commit it judged; otherwise the caller resumes as usual.
  */
 const answerOwner = (
   delivery: FactoryDeliveryState,
@@ -399,6 +399,10 @@ const answerOwner = (
     ownerAnswer: { questions: block.questions, answer: check.ownerAnswer ?? null },
   };
   const deleted = check.deletedThreads.includes(block.threadId);
+  const answerRun =
+    check.answerRun === undefined
+      ? undefined
+      : { threadId: block.threadId, runId: check.answerRun };
   if (block.role === "author") {
     if (deleted) {
       return {
@@ -408,12 +412,15 @@ const answerOwner = (
     }
     return {
       delivery: answered,
-      advance: issue(resumed(answered), {
-        type: "send_owner_answer_turn",
-        threadId: block.threadId,
-        role: "author",
-        round: 1,
-      }),
+      advance:
+        answerRun === undefined
+          ? issue(resumed(answered), {
+              type: "send_owner_answer_turn",
+              threadId: block.threadId,
+              role: "author",
+              round: 1,
+            })
+          : step({ ...resumed(answered), awaiting: { type: "run", ...answerRun } }),
     };
   }
   const { worktree } = check;
@@ -429,18 +436,24 @@ const answerOwner = (
     receipt.tree === worktree.commit.tree;
   if (!judged) return { delivery: answered };
   const round = delivery.reviewRound + 1;
+  const again: FactoryDeliveryState = {
+    ...resumed(answered),
+    reviewRound: round,
+    invalidSubmissions: 0,
+    // The thread a submission must come from is the role's latest.
+    threads: { ...delivery.threads, reviewer: block.threadId },
+  };
   return {
     delivery: answered,
-    advance: issue(
-      {
-        ...resumed(answered),
-        reviewRound: round,
-        invalidSubmissions: 0,
-        // The thread a submission must come from is the role's latest.
-        threads: { ...delivery.threads, reviewer: block.threadId },
-      },
-      { type: "send_owner_answer_turn", threadId: block.threadId, role: "reviewer", round },
-    ),
+    advance:
+      answerRun === undefined
+        ? issue(again, {
+            type: "send_owner_answer_turn",
+            threadId: block.threadId,
+            role: "reviewer",
+            round,
+          })
+        : step({ ...again, awaiting: { type: "run", ...answerRun } }),
   };
 };
 

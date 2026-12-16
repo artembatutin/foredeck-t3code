@@ -7352,6 +7352,8 @@
   "108445da994290ce": "Resuming…",
   "0371bd156c22882c": "Resume",
   "e430a4cc46d258ed": ["Resume ", ["item"]],
+  "0c74d1bfbb308dbd": "Answer",
+  "47798411012f1839": ["Answer the question for ", ["item"]],
   "c473aaf93dfb864c": "Review plan",
   "b4eeb6b039923f69": ["Review the plan for ", ["item"]],
   "0fa747c08bb719b3": "Open thread to decide",

@@ -323,7 +323,8 @@ const OWNER_QUESTION_MAX_LENGTH = 300;
 
 /**
  * An `owner_decision` block as a short list: who asked, each question on its own line, and how to
- * answer. The questions are the asker's own words, bounded.
+ * answer: a reply in the asker's thread resumes it (see `FactoryService.answerInThread`). The
+ * questions are the asker's own words, bounded.
  */
 const ownerQuestions = (role: "author" | "reviewer", questions: ReadonlyArray<string>) => {
   const shown = questions.slice(0, OWNER_QUESTIONS_SHOWN).map((question) => {
@@ -335,7 +336,7 @@ const ownerQuestions = (role: "author" | "reviewer", questions: ReadonlyArray<st
     `The ${role} needs your decision to go on:`,
     ...shown,
     ...(more > 0 ? [`- and ${more} more in the delivery's thread.`] : []),
-    "Answer in a comment on the item, then Resume.",
+    `Reply in the ${role}'s thread to answer, or comment on the item and Resume.`,
   ].join("\n");
 };
 
@@ -470,6 +471,9 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(plan === undefined ? {} : { plan: planSnapshot(plan) }),
     ...(reason === undefined ? {} : { needsYou: reason }),
     ...(code === undefined ? {} : { blockReason: code }),
+    ...(state.status === "blocked" && state.block?.reason === "owner_decision"
+      ? { askingThreadId: state.block.threadId }
+      : {}),
     ...(awaitsCapacity(state) ? { capacityWait: true } : {}),
     // Only until its pull request opens: then the push it warns of has passed.
     ...(state.note === undefined || isTerminal(state) || state.pullRequest !== null

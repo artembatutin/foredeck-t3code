@@ -762,6 +762,37 @@ describe("factoryFleetRowAction", () => {
     },
   );
 
+  it("offers answer, on the thread that asked, for a delivery blocked on its owner's decision", () => {
+    const asking = ThreadId.make("thread-reviewer");
+    const blocked = delivery("d", at, {
+      status: "blocked",
+      blockReason: "owner_decision",
+      stage: { name: "review", kind: "agent" },
+      askingThreadId: asking,
+    });
+    expect(factoryFleetRowAction(blocked)).toBe("answer");
+    const [row] = factoryFleet([env(envA, [blocked])]);
+    expect(row?.action).toBe("answer");
+    expect(row?.askingThreadId).toBe(asking);
+    // Resume stays offered, for going on without an answer.
+    expect(row?.controls.resume).toBe(true);
+  });
+
+  it("keeps resume for an owner decision from a server that names no asking thread", () => {
+    expect(action({ status: "blocked", blockReason: "owner_decision" })).toBe("resume");
+  });
+
+  it.each(["repeated_failure", "run_ended", "review_changes_required"] as const)(
+    "keeps resume, with no asking thread, for a delivery blocked by %s",
+    (blockReason) => {
+      const [row] = factoryFleet([
+        env(envA, [delivery("d", at, { status: "blocked", blockReason })]),
+      ]);
+      expect(row?.action).toBe("resume");
+      expect(row?.askingThreadId).toBeUndefined();
+    },
+  );
+
   it("offers resume for a delivery blocked by run_ended", () => {
     expect(action({ status: "blocked", blockReason: "run_ended" })).toBe("resume");
   });

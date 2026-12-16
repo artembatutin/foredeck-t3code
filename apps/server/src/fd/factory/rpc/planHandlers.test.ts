@@ -132,6 +132,7 @@ describe("Factory plan RPC errors", () => {
     wsHandlers({
       factory: FactoryService.FactoryService.of({
         start: () => unexpected,
+        answerInThread: () => unexpected,
         startNext: () => unexpected,
         projectOverview: () => unexpected,
         queue: () => unexpected,
@@ -355,6 +356,7 @@ const plannerThreads = (calls: PlannerCalls, release: Deferred.Deferred<void>) =
       checkThreadHostPolicy: () => Effect.die("host policy not scripted"),
       checkReviewedThread: () => Effect.die("reviewed turn not scripted"),
       prepareReviewedTurn: () => Effect.die("reviewed turn not scripted"),
+      userMessages: () => Effect.die("not scripted"),
       interruptRun: (_delivery, { threadId }) =>
         Effect.sync(() => calls.interrupted.push(threadId)),
     }),
@@ -562,6 +564,7 @@ describe("Factory plan RPC authorization", () => {
       const handlers = wsHandlers({
         factory: FactoryService.FactoryService.of({
           start: () => unexpected,
+          answerInThread: () => unexpected,
           startNext: () => unexpected,
           projectOverview: () => unexpected,
           queue: () => unexpected,
