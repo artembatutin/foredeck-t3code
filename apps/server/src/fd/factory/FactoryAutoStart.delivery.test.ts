@@ -154,6 +154,28 @@ const mergeFirst = (first: {
   });
 
 /**
+ * The fix item the failed main check wrote, started by itself while the check holds every other
+ * item; then the owner closes it and cancels its delivery, so only the waiting item is left.
+ */
+const fixStartedThenClosed = (world: World, waiting: WorkItemRef) =>
+  Effect.gen(function* () {
+    yield* drainFactory;
+    const settings = yield* Factory.FactorySettings.FactorySettings;
+    const failed = Option.getOrThrow(yield* settings.mainCheck(world.projectId).pipe(Effect.orDie));
+    assert.isFalse(failed.passed);
+    const fixItem = failed.fixItem;
+    if (fixItem === undefined) return assert.fail("the failed check wrote no fix item");
+    const fixing = yield* startedOne(world, fixItem);
+    assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+    const work = yield* WorkService.WorkService;
+    yield* work.setStatus(owner, { ref: fixItem, status: "done" }).pipe(Effect.orDie);
+    const factory = yield* Factory.FactoryService.FactoryService;
+    yield* factory.cancel(fixing.deliveryId).pipe(Effect.orDie);
+    yield* drainFactory;
+    assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+  });
+
+/**
  * Before the first run of the project's main check command, makes an automatic start attempt for
  * the project, as Work's debounced signal does, and records what it left: the waiting item's
  * deliveries and the attempt's answer.
@@ -271,12 +293,9 @@ describe("FactoryAutoStart on a delivery's events", () => {
         const waiting = yield* writeWaiting(world, autopilot);
         yield* editSettings(world, startAutomatically);
 
-        // Done, main is checked and fails: the next start holds.
+        // Done, main is checked and fails: the next start holds for all but the fix item.
         yield* mergeFirst(first);
-        const settings = yield* Factory.FactorySettings.FactorySettings;
-        const failed = yield* settings.mainCheck(world.projectId).pipe(Effect.orDie);
-        assert.isTrue(failed._tag === "Some" && !failed.value.passed);
-        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+        yield* fixStartedThenClosed(world, waiting);
 
         // Check main now, fixed: its passing result starts the item.
         yield* fileSystem.writeFileString(flag, "").pipe(Effect.orDie);
@@ -298,11 +317,8 @@ describe("FactoryAutoStart on a delivery's events", () => {
         const waiting = yield* writeWaiting(world, autopilot);
         yield* editSettings(world, startAutomatically);
         yield* mergeFirst(first);
-        yield* drainFactory;
+        yield* fixStartedThenClosed(world, waiting);
         const settings = yield* Factory.FactorySettings.FactorySettings;
-        const failed = yield* settings.mainCheck(world.projectId).pipe(Effect.orDie);
-        assert.isTrue(failed._tag === "Some" && !failed.value.passed);
-        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
 
         const changed = mainCheck(true)(yield* settings.get(world.projectId).pipe(Effect.orDie));
         let runs = 0;

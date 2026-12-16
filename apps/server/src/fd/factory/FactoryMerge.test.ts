@@ -224,11 +224,20 @@ describe("Factory follow-through of a single item's pull request", () => {
             .filter((line) => line.startsWith("worktree ")),
           1,
         );
-        const next = yield* service.pipe(
+        // The fix item the failed check wrote starts; nothing after it does.
+        const fixItem = checked.fixItem;
+        assert.isDefined(fixItem);
+        const startNext = service.pipe(
           Effect.flatMap((factory) => factory.startNext({ projectId: world.projectId })),
           Effect.orDie,
         );
-        assert.deepStrictEqual(next, {
+        const fixing = yield* startNext;
+        assert.strictEqual(fixing.type, "started");
+        if (fixing.type === "started") {
+          assert.deepStrictEqual(fixing.delivery.itemRef, fixItem);
+          yield* world.launched(fixing.delivery.deliveryId);
+        }
+        assert.deepStrictEqual(yield* startNext, {
           type: "main_failing",
           commit: checked.commit,
           logPath: checked.logPath,
@@ -259,11 +268,20 @@ describe("Factory follow-through of a single item's pull request", () => {
         });
         const fileSystem = yield* FileSystem.FileSystem;
         assert.include(yield* fileSystem.readFileString(checked.logPath), "one check failed");
-        const next = yield* service.pipe(
+        // The fix item the failed check wrote starts; nothing after it does.
+        const fixItem = checked.fixItem;
+        assert.isDefined(fixItem);
+        const startNext = service.pipe(
           Effect.flatMap((factory) => factory.startNext({ projectId: world.projectId })),
           Effect.orDie,
         );
-        assert.deepStrictEqual(next, {
+        const fixing = yield* startNext;
+        assert.strictEqual(fixing.type, "started");
+        if (fixing.type === "started") {
+          assert.deepStrictEqual(fixing.delivery.itemRef, fixItem);
+          yield* world.launched(fixing.delivery.deliveryId);
+        }
+        assert.deepStrictEqual(yield* startNext, {
           type: "main_failing",
           commit: checked.commit,
           logPath: checked.logPath,
