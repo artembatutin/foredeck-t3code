@@ -94,6 +94,52 @@ export const workReplyQuoted = <C extends Pick<WorkComment, "body" | "author">>(
   return reply(undefined);
 };
 
+/** The earlier comment this one opens by addressing, `@Ann …`, as a tracker's own Reply writes it. */
+const addressed = <C extends Pick<WorkComment, "id" | "body" | "author">>(
+  comment: C,
+  earlier: ReadonlyArray<C>,
+): C | undefined => {
+  const opening = comparable(workCommentDisplayText(comment.body));
+  if (!opening.startsWith("@")) return undefined;
+  return earlier.findLast(({ author }) => {
+    if (author === null || author.id === comment.author?.id) return false;
+    const mention = `@${comparable(author.label)}`;
+    return opening.startsWith(mention) && !/^[\p{L}\p{N}]/u.test(opening.slice(mention.length));
+  });
+};
+
+export interface WorkCommentThread<C> {
+  readonly root: C;
+  /** Every reply under it, replies to replies included, in the order they were written. */
+  readonly replies: ReadonlyArray<C>;
+}
+
+/**
+ * The comments with each reply under the comment its conversation starts at. Trackers hold no reply
+ * links, so a reply is one that quotes an earlier comment or opens by mentioning its author.
+ */
+export const workCommentThreads = <C extends Pick<WorkComment, "id" | "body" | "author">>(
+  comments: ReadonlyArray<C>,
+): ReadonlyArray<WorkCommentThread<C>> => {
+  const threads: Array<{ readonly root: C; readonly replies: Array<C> }> = [];
+  const threadOf = new Map<string, (typeof threads)[number]>();
+  comments.forEach((comment, index) => {
+    const earlier = comments.slice(0, index);
+    const quote = workReplyQuoted(comment.body, earlier);
+    const answered = quote === undefined ? addressed(comment, earlier) : quote.quoted;
+    const thread = answered === undefined ? undefined : threadOf.get(answered.id);
+    if (thread !== undefined) {
+      thread.replies.push(comment);
+      threadOf.set(comment.id, thread);
+      return;
+    }
+    const started = { root: comment, replies: [] };
+    threads.push(started);
+    threadOf.set(comment.id, started);
+  });
+  return threads;
+};
+
 /** The comment a reply sends: its quote, once, then what was typed under it. */
 export const workReplyBody = (quote: string, typed: string): string =>
   `${quote.trimEnd()}\n\n${typed.trimStart()}`;

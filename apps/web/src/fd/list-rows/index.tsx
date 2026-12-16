@@ -306,6 +306,7 @@ export {
   FdCard,
   FdDisclosureChevron,
   FdExternalLinkIcon,
+  FdIconAction,
   FdToneBadge,
   type FdTone,
 } from "./kit";

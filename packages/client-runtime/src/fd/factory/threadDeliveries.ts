@@ -14,6 +14,8 @@ export interface FactoryThreadDelivery {
   readonly name?: string;
   /** Whether the delivery is the item's current one. */
   readonly latest: boolean;
+  /** Whether the delivery's stage list shows the thread, under a stage it worked on. */
+  readonly listed: boolean;
   /** Delivered once done, else cancelled; null while it has not ended. */
   readonly ended: { readonly outcome: "delivered" | "cancelled"; readonly at: string } | null;
 }
@@ -66,6 +68,9 @@ export const factoryThreadDeliveries = (
             ),
           }),
       latest: delivery === latest,
+      listed:
+        delivery === latest &&
+        delivery.stageRuns.some((run) => run.threadId === threadId && run.stage !== "record"),
       ended: endOf(delivery),
     });
   };

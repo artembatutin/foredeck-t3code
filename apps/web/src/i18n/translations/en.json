@@ -22042,22 +22042,7 @@
   "309b41cb75948fe6": "Delivering…",
   "aa9bd35439d94b81": "What this delivery needs next",
   "80bf071a846679dd": "Delivery counts",
-  "2ca32e16a77907b8": "Token usage",
   "7432e8cf2bf1ca82": "Receipts and reviews",
-  "99f6def5e6d8778e": "Delivery timeline",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " note"],
-        "other": [["count"], " notes"]
-      }
-    ]
-  ],
-  "4dae7e054f5e2965": "Review findings",
-  "eb16915627bfa756": "Required",
-  "1d86a07235bad377": "Blocking",
   "92a3f5b9f07b7d82": [
     [
       "count",
@@ -22075,7 +22060,6 @@
   "d2676480cdc88d77": "Details",
   "dfa95006a455f527": "Rounds used",
   "6ad719120eba2be9": "Attempts run",
-  "7e15913025e8d6ea": "Tokens used",
   "6ffd34a4137e615d": "Highest context",
   "8d2f2d71aef75160": "Receipts and reviews",
   "db33a69663bfb3bf": [
@@ -22090,30 +22074,6 @@
   "50fe0c663fac729a": "What each role runs on",
   "2959a8e15e4e825b": "Requested",
   "8c21124fbc061f4b": "Provider reported",
-  "6ebeb52ef415e320": "Stage history",
-  "219d024b68f9ae77": [
-    "Attempt ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d25bb6870d32fe56": [
-    "Started",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "78fb115ca42339b5": [
-    "Review: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "74c16bf49674bb64": "more",
   "39c0bc4b0e137bc0": [["key"], " will not be marked done on merge"],
   "75085049da5ef929": ["Merge pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
@@ -22289,6 +22249,17 @@
   "da71c5d7f336c657": "Pass",
   "270f17cdcab2a354": "Changes required",
   "9b9821869a1432e6": "Acceptance",
+  "4dae7e054f5e2965": "Review findings",
+  "eb16915627bfa756": "Required",
+  "1d86a07235bad377": "Blocking",
+  "78fb115ca42339b5": [
+    "Review: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "74c16bf49674bb64": "more",
   "8ef0fae8e374c375": "Loading deliveries…",
   "1b351acea405d1d5": "Factory breadcrumb",
   "8700463ce147b077": "Refresh deliveries",
@@ -22380,6 +22351,47 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Delivery stages",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
+  "45cb05a4deb4a1e9": "Stages",
+  "a9dd8ed01f50b901": "Time",
+  "97c7874488956687": "In",
+  "d9ef306b5a44e12a": "Cached",
+  "1d1c974ee429cf5e": "Out",
+  "387a0f9273714dcb": "Total",
+  "219d024b68f9ae77": [
+    "Attempt ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7f939b7ddc154c4b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " in · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " cached ·",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " out"
+  ],
   "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "Deliver",
   "f4028f46efa140eb": [
@@ -22836,20 +22848,15 @@
   "f04888aec7922205": "Unknown",
   "fb76e91f79908d64": [["author"], " wrote:"],
   "99336c2af1808c7a": "edited",
+  "cb90e44c94aa8590": "Reply",
+  "b037bd289147470f": "Edit",
+  "224b939fc16839d8": ["Edit in ", ["source"]],
+  "6e71ab593c8b6929": ["Replies to ", ["author"]],
   "9fee73fef652b246": "Comments",
   "24858da624453b7a": "You",
   "cd6c4a3969c5e33a": "Sending…",
   "c6647b252e11c842": "New comment",
   "687d9e0b04e5d23e": "Add a comment",
-  "21df4b50a569f459": "Reply",
-  "4006d85a53a0dde6": "Edit",
-  "c7d1f2ef4dd27760": [
-    "Edit in ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "01999400f587414b": "Save",
   "d31dc412ebd02566": "Comments",
   "8c6f3d00a8ff614f": "Older comments are not shown.",
@@ -22989,6 +22996,7 @@
   "8341428fe131d0d8": "Thread",
   "08ba96589368cf87": "Start",
   "48d13bc9ce37be5e": "Thread actions",
+  "c4dbb6883ec24931": "Other threads",
   "50d3203aa7b9d6fb": ["Earlier deliveries (", ["count"], ")"],
   "34bcf7f14b4ea5a8": [["key"], " details"],
   "6cf2f95db0ac7fd8": "Refresh item",
@@ -23327,6 +23335,7 @@
   "cf8255ceae97f664": "Remove token",
   "84f2b5312966e3a2": "Changing Work sources needs a live connection with the settings permission.",
   "15ad1f7a4b465921": [["spent"], " logged of ", ["estimate"], ", ", ["remaining"], " left"],
+  "104c494ee7e141d8": [["spent"], " logged of ", ["estimate"]],
   "67745c9d462b4b87": [["spent"], " logged, ", ["remaining"], " left"],
   "608618cd36e1bf36": [["spent"], " logged"],
   "e82c6d36c1be00ef": [["duration"], " logged on ", ["key"]],
@@ -23338,6 +23347,7 @@
   "c5fd241e2f903e5d": ["Undone. The work log on ", ["key"], " is back to ", ["duration"]],
   "9af30506fb3e6f7c": "Time",
   "2b3a9cc471cab582": ["Log ", ["duration"], " for today"],
+  "76a77b6adffdc139": "Change estimate",
   "c8b22b121609b702": "Time logged",
   "a232a5c9bff77b5c": "Original estimate",
   "0f1ed9e5a9a90380": "Remaining estimate",
@@ -23350,9 +23360,7 @@
   "a30bcf7211c51dec": ["Edit ", ["duration"], " work log"],
   "b9882f22a24d0292": ["Delete ", ["duration"], " work log"],
   "cb665894d6e12505": "Log time",
-  "834d8a7a9736c552": "No estimate",
   "b8a0fc592b4b869f": "Add estimate",
-  "c30398059dff80ce": "Change",
   "23e91a5cee395469": "Estimate",
   "55ec1179e7147648": "Remaining",
   "96f3483609aad37c": "Saving…",

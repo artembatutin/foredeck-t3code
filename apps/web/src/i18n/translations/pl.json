@@ -23993,24 +23993,7 @@
   "309b41cb75948fe6": "Dostarczanie…",
   "aa9bd35439d94b81": "Czego to dostarczenie potrzebuje dalej",
   "80bf071a846679dd": "Liczniki dostarczenia",
-  "2ca32e16a77907b8": "Użycie tokenów",
   "7432e8cf2bf1ca82": "Potwierdzenia i recenzje",
-  "99f6def5e6d8778e": "Oś czasu dostarczenia",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " notatki"],
-        "many": [["count"], " notatek"],
-        "one": [["count"], " notatka"],
-        "other": [["count"], " notatek"]
-      }
-    ]
-  ],
-  "4dae7e054f5e2965": "Ustalenia recenzji",
-  "eb16915627bfa756": "Wymagane",
-  "1d86a07235bad377": "Blokujące",
   "92a3f5b9f07b7d82": [
     [
       "count",
@@ -24030,7 +24013,6 @@
   "d2676480cdc88d77": "Szczegóły",
   "dfa95006a455f527": "Wykorzystane rundy",
   "6ad719120eba2be9": "Wykonane próby",
-  "7e15913025e8d6ea": "Użyte tokeny",
   "6ffd34a4137e615d": "Największy kontekst",
   "8d2f2d71aef75160": "Potwierdzenia i recenzje",
   "db33a69663bfb3bf": [
@@ -24045,30 +24027,6 @@
   "50fe0c663fac729a": "Na czym działa każda rola",
   "2959a8e15e4e825b": "Żądane",
   "8c21124fbc061f4b": "Zgłoszone przez dostawcę",
-  "6ebeb52ef415e320": "Historia etapów",
-  "219d024b68f9ae77": [
-    "Próba ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d25bb6870d32fe56": [
-    "Rozpoczęto",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "78fb115ca42339b5": [
-    "Recenzja: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "74c16bf49674bb64": "więcej",
   "39c0bc4b0e137bc0": [["key"], " nie zostanie oznaczony jako ukończony po scaleniu"],
   "75085049da5ef929": ["Scalić pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
@@ -24252,6 +24210,17 @@
   "da71c5d7f336c657": "Zaliczone",
   "270f17cdcab2a354": "Wymagane zmiany",
   "9b9821869a1432e6": "Akceptacja",
+  "4dae7e054f5e2965": "Ustalenia recenzji",
+  "eb16915627bfa756": "Wymagane",
+  "1d86a07235bad377": "Blokujące",
+  "78fb115ca42339b5": [
+    "Recenzja: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "74c16bf49674bb64": "więcej",
   "8ef0fae8e374c375": "Ładowanie dostaw…",
   "1b351acea405d1d5": "Ścieżka nawigacji Factory",
   "8700463ce147b077": "Odśwież dostawy",
@@ -24345,6 +24314,49 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Etapy dostarczenia",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " notatki"],
+        "many": [["count"], " notatek"],
+        "one": [["count"], " notatka"],
+        "other": [["count"], " notatek"]
+      }
+    ]
+  ],
+  "45cb05a4deb4a1e9": "Stages",
+  "a9dd8ed01f50b901": "Time",
+  "97c7874488956687": "In",
+  "d9ef306b5a44e12a": "Cached",
+  "1d1c974ee429cf5e": "Out",
+  "387a0f9273714dcb": "Total",
+  "219d024b68f9ae77": [
+    "Próba ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7f939b7ddc154c4b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " in · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " cached ·",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " out"
+  ],
   "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "Dostarcz",
   "f4028f46efa140eb": [
@@ -24808,20 +24820,15 @@
   "f04888aec7922205": "Nieznane",
   "fb76e91f79908d64": [["author"], " napisał(a):"],
   "99336c2af1808c7a": "edytowano",
+  "cb90e44c94aa8590": "Reply",
+  "b037bd289147470f": "Edit",
+  "224b939fc16839d8": ["Edit in ", ["source"]],
+  "6e71ab593c8b6929": ["Replies to ", ["author"]],
   "9fee73fef652b246": "Komentarze",
   "24858da624453b7a": "Ty",
   "cd6c4a3969c5e33a": "Wysyłanie…",
   "c6647b252e11c842": "Nowy komentarz",
   "687d9e0b04e5d23e": "Dodaj komentarz",
-  "21df4b50a569f459": "Odpowiedz",
-  "4006d85a53a0dde6": "Edytuj",
-  "c7d1f2ef4dd27760": [
-    "Edytuj w ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "01999400f587414b": "Zapisz",
   "d31dc412ebd02566": "Komentarze",
   "8c6f3d00a8ff614f": "Starsze komentarze nie są pokazywane.",
@@ -24969,6 +24976,7 @@
   "8341428fe131d0d8": "Wątek",
   "08ba96589368cf87": "Rozpocznij",
   "48d13bc9ce37be5e": "Thread actions",
+  "c4dbb6883ec24931": "Other threads",
   "50d3203aa7b9d6fb": ["Wcześniejsze dostarczenia (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Szczegóły ", ["key"]],
   "6cf2f95db0ac7fd8": "Odśwież element",
@@ -25315,6 +25323,7 @@
     ", pozostało ",
     ["remaining"]
   ],
+  "104c494ee7e141d8": [["spent"], " logged of ", ["estimate"]],
   "67745c9d462b4b87": ["Zalogowano ", ["spent"], ", pozostało ", ["remaining"]],
   "608618cd36e1bf36": ["Zalogowano ", ["spent"]],
   "e82c6d36c1be00ef": ["Zalogowano ", ["duration"], " w ", ["key"]],
@@ -25326,6 +25335,7 @@
   "c5fd241e2f903e5d": ["Cofnięto. Wpis pracy w ", ["key"], " wrócił do ", ["duration"]],
   "9af30506fb3e6f7c": "Czas",
   "2b3a9cc471cab582": ["Zaloguj ", ["duration"], " na dziś"],
+  "76a77b6adffdc139": "Change estimate",
   "c8b22b121609b702": "Zalogowany czas",
   "a232a5c9bff77b5c": "Pierwotne oszacowanie",
   "0f1ed9e5a9a90380": "Pozostałe oszacowanie",
@@ -25338,9 +25348,7 @@
   "a30bcf7211c51dec": ["Edytuj wpis pracy ", ["duration"]],
   "b9882f22a24d0292": ["Usuń wpis pracy ", ["duration"]],
   "cb665894d6e12505": "Zaloguj czas",
-  "834d8a7a9736c552": "Brak oszacowania",
   "b8a0fc592b4b869f": "Dodaj oszacowanie",
-  "c30398059dff80ce": "Zmień",
   "23e91a5cee395469": "Oszacowanie",
   "55ec1179e7147648": "Pozostało",
   "96f3483609aad37c": "Zapisywanie…",
