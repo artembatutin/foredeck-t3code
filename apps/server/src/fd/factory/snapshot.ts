@@ -26,6 +26,7 @@ import {
   isTerminal,
   waitsOnLimit,
 } from "./pipeline/state.ts";
+import { OWNER_QUESTION_MAX_LENGTH } from "./pipeline/disagreement.ts";
 import type {
   FactoryAcceptedPlan,
   FactoryAcceptedReview,
@@ -319,7 +320,6 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
 
 /** The questions an `owner_decision` block shows, at most this many, each cut to this length. */
 const OWNER_QUESTIONS_SHOWN = 5;
-const OWNER_QUESTION_MAX_LENGTH = 300;
 
 /**
  * An `owner_decision` block as a short list: who asked, each question on its own line, and how to
@@ -473,6 +473,11 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(code === undefined ? {} : { blockReason: code }),
     ...(state.status === "blocked" && state.block?.reason === "owner_decision"
       ? { askingThreadId: state.block.threadId }
+      : {}),
+    ...(code === "credential_scope" &&
+    state.block?.reason === "effect_failed" &&
+    state.block.credentialScope !== undefined
+      ? { blockCommand: state.block.credentialScope.command }
       : {}),
     ...(awaitsCapacity(state) ? { capacityWait: true } : {}),
     // Only until its pull request opens: then the push it warns of has passed.

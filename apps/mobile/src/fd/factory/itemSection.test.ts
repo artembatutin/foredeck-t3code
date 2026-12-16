@@ -87,7 +87,7 @@ describe("mobileBlockedLead", () => {
     expect(mobileBlockedLead(undefined, undefined)).toBeNull();
   });
 
-  it("does not repeat a one-line reason the lead already says", () => {
+  it("leads a stopped card with the action that clears it, the reason whole under it", () => {
     const stopped = delivery("d1", {
       status: "blocked",
       blockReason: "effect_failed",
@@ -96,12 +96,9 @@ describe("mobileBlockedLead", () => {
     expect(
       mobileBlockedLead(stopped, "The worktree could not be created. Resume to retry."),
     ).toEqual({
-      text: "Factory stopped: The worktree could not be created.",
-      detail: "Resume to retry.",
+      text: "Resume to try again",
+      detail: "The worktree could not be created. Resume to retry.",
     });
-    expect(
-      mobileBlockedLead(stopped, "The worktree could not be created.")?.detail,
-    ).toBeUndefined();
   });
 });
 

@@ -475,7 +475,8 @@ export const FactoryProjectSettings = Schema.Struct({
   ),
   /**
    * When set, runs on the base branch's merged commit after each merged delivery closes out, under
-   * the verify timeout. While its last run failed, a scheduled `next` starts nothing.
+   * the verify timeout; null runs `verifyCommand` there instead. While its last run failed, a
+   * scheduled `next` starts nothing.
    */
   mainCheckCommand: Schema.NullOr(FactoryCommand).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -526,6 +527,11 @@ export const FactoryProjectSettings = Schema.Struct({
   ),
 });
 export type FactoryProjectSettings = typeof FactoryProjectSettings.Type;
+
+/** What a main check runs: the saved main check command, else the verify command; null runs none. */
+export const factoryMainCheckCommand = (
+  settings: Pick<FactoryProjectSettings, "mainCheckCommand" | "verifyCommand">,
+): FactoryCommand | null => settings.mainCheckCommand ?? settings.verifyCommand;
 
 /** The rule files a project can override under `.foredeck/factory/prompts`. */
 export const FactoryPromptName = Schema.Literals([
@@ -1095,6 +1101,12 @@ export const FactoryDelivery = Schema.Struct({
    * and resumes it. Absent otherwise and from older servers.
    */
   askingThreadId: Schema.optionalKey(ThreadId),
+  /**
+   * For a blocked delivery whose block names a command the owner runs to clear it, such as the one
+   * that adds a credential's missing scope: that command, whole. Absent otherwise and from older
+   * servers.
+   */
+  blockCommand: Schema.optionalKey(Schema.String),
   /**
    * Set while the effect the delivery awaits is marked as waiting for a project assistant slot.
    * It never means the owner has anything to do. Absent otherwise and from older servers.

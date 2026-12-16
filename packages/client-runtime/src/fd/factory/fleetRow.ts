@@ -20,7 +20,7 @@ type FleetRowFacts = Pick<
   | "needsYou"
   | "capacityNote"
 > &
-  Partial<Pick<FactoryFleetRow, "pullRequestLine" | "answer">>;
+  Partial<Pick<FactoryFleetRow, "pullRequestLine" | "answer" | "blockedLine">>;
 
 /** The step of its pipeline a delivery is at, or blocked at; undefined before one starts. */
 const atStep = (row: Pick<FactoryFleetRow, "stages">) =>
@@ -66,20 +66,24 @@ export const factoryFleetRowReason = (
 };
 
 /**
- * The line a row says under its title, read by both clients in one order: a pull request waiting
- * for its owner as its item's card says it, else who asks its owner and what (see `answer`), else
- * why it waits on its owner, else its slot wait; cleaned as `factoryFleetRowReason` says it.
- * Undefined when none applies.
+ * A row's line under its title, for both clients: a pull request waiting for its owner, else who
+ * asks and what (`answer`), else why it waits on its owner, else its slot wait, cleaned as
+ * `factoryFleetRowReason` says. A block that asks nothing puts its action on the line before.
  */
 export const factoryFleetRowLine = (
   row: Pick<FactoryFleetRow, "stage" | "stages" | "needsYou" | "capacityNote"> &
-    Partial<Pick<FactoryFleetRow, "pullRequestLine" | "answer">>,
+    Partial<Pick<FactoryFleetRow, "pullRequestLine" | "answer" | "blockedLine">>,
   resolve: M = mFallback,
 ): string | undefined => {
-  const line = row.pullRequestLine ?? row.answer?.asks ?? row.needsYou ?? row.capacityNote;
-  return line === undefined
-    ? undefined
-    : factoryFleetRowReason(line, factoryFleetRowStage(row), resolve);
+  const lead = row.pullRequestLine ?? row.answer?.asks;
+  const line = lead ?? row.needsYou ?? row.capacityNote;
+  const said =
+    line === undefined
+      ? undefined
+      : factoryFleetRowReason(line, factoryFleetRowStage(row), resolve);
+  const blocked = row.blockedLine;
+  if (lead !== undefined || blocked === undefined || blocked.ask) return said;
+  return said === undefined ? blocked.text : `${blocked.text}\n${said.replace(/\s*\n\s*/g, " ")}`;
 };
 
 /** What a row's time counts from: when it blocked, else when its newest stage attempt started. */

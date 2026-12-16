@@ -11,6 +11,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import {
+  factoryMainCheckCommand,
   FACTORY_REPLAN_NOTE_MAX_LENGTH,
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
   boundedPendingActions,
@@ -2051,12 +2052,15 @@ const make = Effect.gen(function* () {
   /** What holds the project's next start, given its settings and every active delivery. */
   const holdOf = Effect.fn("FactoryService.holdOf")(function* (
     projectId: ProjectId,
-    { limits, mainCheckCommand }: Pick<FactoryProjectSettings, "limits" | "mainCheckCommand">,
+    {
+      limits,
+      ...commands
+    }: Pick<FactoryProjectSettings, "limits" | "mainCheckCommand" | "verifyCommand">,
     inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
     authorModel: ModelSelection | undefined,
   ) {
-    // A failing main fails every new item's verify too. An unset main check holds nothing.
-    if (mainCheckCommand !== null) {
+    // A failing main fails every new item's verify too. No command to check main holds nothing.
+    if (factoryMainCheckCommand(commands) !== null) {
       // Held from a merge's close-out until its check ends, so Work's debounced signal cannot
       // start an item on the result before it.
       const checking = Option.getOrUndefined(yield* worker.mainCheckPending(projectId));

@@ -307,6 +307,39 @@ describe("an author run that ends with questions for the owner", () => {
   });
 });
 
+describe("an author run that asked the owner and is continued", () => {
+  it("blocks owner_decision with the questions when the continuation finishes", () => {
+    const { asking, runId } = authorAsks(QUESTIONS);
+    const continuation = nextRun();
+    const step = feed(
+      asking,
+      { type: "run.continued", threadId: author, runId: continuation, continues: runId },
+      { type: "run.finished", threadId: author, runId: continuation, status: "completed" },
+    );
+    expect(step.effects).toEqual([]);
+    expect(step.delivery.status).toBe("blocked");
+    expect(step.delivery.block).toEqual({
+      reason: "owner_decision",
+      role: "author",
+      threadId: author,
+      questions: QUESTIONS,
+    });
+  });
+
+  it("keeps the run id of questions asked from another run", () => {
+    const { asking, runId } = authorAsks(QUESTIONS);
+    const earlier = RunId.make("run-earlier");
+    const askedEarlier = { threadId: author, runId: earlier, questions: QUESTIONS };
+    const continuation = nextRun();
+    const step = advance(
+      { ...asking.delivery, ownerQuestions: askedEarlier },
+      { type: "run.continued", threadId: author, runId: continuation, continues: runId },
+    );
+    expect(step.delivery.awaiting).toMatchObject({ type: "run", runId: continuation });
+    expect(step.delivery.ownerQuestions).toEqual(askedEarlier);
+  });
+});
+
 describe("resume after the owner answers in a comment", () => {
   const blockedOnAuthor = () => {
     const { asking, runId } = authorAsks(QUESTIONS);

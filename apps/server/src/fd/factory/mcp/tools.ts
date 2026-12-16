@@ -54,7 +54,7 @@ const SourceId = Schema.String.check(Schema.isBetweenLength(1, 256)).annotate({
 });
 const TargetProject = ProjectId.annotate({
   description:
-    "Project whose Work sources resolve the item, by default the calling thread's; with next, the project to start the next Ready item of, which next requires.",
+    "Project whose Work sources resolve the item, or whose next Ready item next starts; by default the calling thread's.",
 });
 const StatusProject = ProjectId.annotate({
   description:

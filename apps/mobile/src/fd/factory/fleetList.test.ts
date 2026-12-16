@@ -265,7 +265,7 @@ describe("mobileFleetRows", () => {
         expect.objectContaining({ label: "Verify", state: "failed" }),
       ]),
       elapsed: "blocked 3h",
-      line: "Verify failed twice with the same failure.",
+      line: "Resume to start again from verify\nVerify failed twice with the same failure.",
       forYou: true,
       nextStep:
         "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
