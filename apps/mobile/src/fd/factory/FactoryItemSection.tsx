@@ -966,6 +966,12 @@ function DeliveryRecord({
               mono
             />
           )}
+          {view.branchCleanup === undefined ? null : (
+            <FactLine
+              label={gt({ context: "what became of a delivery's git branch" })`Branch cleanup`}
+              value={view.branchCleanup}
+            />
+          )}
         </View>
       </ListSection>
       {view.counters === null ? null : (

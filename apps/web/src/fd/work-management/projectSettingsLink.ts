@@ -22,6 +22,7 @@ export type ProjectSettingsSection =
   | "factory-models"
   | "factory-pipeline"
   | "factory-branches"
+  | "factory-after-delivery"
   | "factory-limits";
 
 /**

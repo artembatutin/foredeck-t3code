@@ -682,7 +682,7 @@ describe("queued after an ended delivery", () => {
       destination.get().deliveries,
       AsyncResult.success({ deliveries: [delivery("delivery-a", { status: "cancelled" })] }),
     );
-  const sentence = "Its branch and commits stay.";
+  const sentence = "whether its branch and worktree stay";
   const status = () =>
     textOf(
       root().find((node) => node.type === "section" && node.props["aria-label"] === "Factory")

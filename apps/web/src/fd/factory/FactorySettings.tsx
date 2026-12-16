@@ -59,6 +59,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdFold } from "../list-rows";
 import { FdFailure, FdInlineError, FdNotice, FdSectionLoading } from "../states";
 import { BRANCHES_ID, BRANCHES_LABEL, BranchesEditor } from "./BranchesEditor";
+import { DELIVERY_END_ID, DELIVERY_END_LABEL, DeliveryEndEditor } from "./DeliveryEndEditor";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryErrorText } from "./deliver";
 import { FactorySettingsHeading } from "./FactorySettingsHeading";
@@ -132,11 +133,14 @@ const SECTION_LINKS: ReadonlyArray<{
   readonly label: string | Msg;
   /** Shown only when the server serves the pipeline. */
   readonly pipeline?: true;
+  /** Shown only when the server cleans up after a delivery. */
+  readonly cleanup?: true;
 }> = [
   { id: COMMANDS_ID, label: COMMANDS_LABEL },
   { id: "factory-models", label: MODELS_LABEL },
   { id: "factory-pipeline", label: PIPELINE_LABEL, pipeline: true },
   { id: BRANCHES_ID, label: BRANCHES_LABEL },
+  { id: DELIVERY_END_ID, label: DELIVERY_END_LABEL, cleanup: true },
   { id: "factory-limits", label: LIMITS_LABEL },
   { id: ADVANCED_ID, label: ADVANCED_LABEL },
 ];
@@ -308,6 +312,8 @@ function SettingsEditor({
     factoryEnvironment.discoverCommands.permissionAtom(target.environmentId),
   );
   const pipelineServed = useAtomValue(factoryEnvironment.pipeline(target.environmentId));
+  const cleanupServed =
+    useServerConfigs().get(target.environmentId)?.environment.capabilities.branchHygiene === true;
   const [discovery, setDiscovery] = useState<FactoryCommandDiscovery | null>(null);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const commandSetup = commandSetupPermitted && factorySettingsMode(access) === "editable";
@@ -489,7 +495,10 @@ function SettingsEditor({
         aria-label={gt`Factory settings`}
         className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs"
       >
-        {SECTION_LINKS.filter((link) => pipelineServed || link.pipeline !== true).map((link) => (
+        {SECTION_LINKS.filter(
+          (link) =>
+            (pipelineServed || link.pipeline !== true) && (cleanupServed || link.cleanup !== true),
+        ).map((link) => (
           <a
             key={link.id}
             href={`#${link.id}`}
@@ -577,6 +586,9 @@ function SettingsEditor({
         />
       ) : null}
       <BranchesEditor draft={draft} errors={errors} disabled={disabled} onDraft={setDraft} />
+      {cleanupServed ? (
+        <DeliveryEndEditor draft={draft} errors={errors} disabled={disabled} onDraft={setDraft} />
+      ) : null}
       <div className="space-y-2">
         <FactorySettingsHeading id="factory-limits">
           {messages(LIMITS_LABEL)}

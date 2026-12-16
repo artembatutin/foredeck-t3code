@@ -293,6 +293,34 @@ describe("factorySettingsFromDraft validation", () => {
       "verifyCommand.executable",
     ]);
   });
+
+  it("saves what an ended delivery leaves, and refuses days it cannot count", () => {
+    const draft = factorySettingsDraft(DEFAULTS);
+    const edited = (cleanup: Partial<FactorySettingsDraft["cleanup"]>): FactorySettingsDraft => ({
+      ...draft,
+      cleanup: { ...draft.cleanup, ...cleanup },
+    });
+    const changed = edited({
+      deleteRemoteAfterMerge: false,
+      onCancel: "push",
+      proposeAfterDays: "30",
+    });
+    expect(factorySettingsDraftChanged(changed)).toBe(true);
+    expect(factorySettingsDraftChangeKeys(changed)).toEqual([
+      "deleteRemoteAfterMerge",
+      "onCancel",
+      "proposeAfterDays",
+    ]);
+    expect(valid(changed).cleanup).toEqual({
+      deleteRemoteAfterMerge: false,
+      deleteLocalAfterMerge: true,
+      removeWorktree: true,
+      onCancel: "push",
+      proposeAfterDays: 30,
+    });
+    rejects(edited({ proposeAfterDays: "0" }), "cleanup.proposeAfterDays");
+    rejects(edited({ proposeAfterDays: "soon" }), "cleanup.proposeAfterDays");
+  });
 });
 
 describe("rebaseFactorySettingsDraft", () => {

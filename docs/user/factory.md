@@ -277,9 +277,8 @@ conflict sends the author a turn to resolve it. A project's deliveries merge one
 host refuses the merge, for example over a required check, the delivery blocks: merge it yourself
 or **Resume**.
 
-After the merge, Factory removes the delivery's worktree unless it holds uncommitted changes, a
-thread still works in it, or a commit is missing on the remote. The branch always stays. Factory
-settles the delivery's idle threads, except ones you wrote in since its last turn, and archives
+After the merge, Factory [cleans up](#what-a-delivery-leaves-behind) the delivery's worktree and
+branches. It settles the delivery's idle threads, except ones you wrote in since its last turn, and archives
 them a week later; **Settings → Archive** brings them back. A
 [SonarQube backlog](./work.md#sonarqube) item finishes only once an analysis of the main branch
 stops reporting its issues, within half an hour, or the delivery blocks.
@@ -296,13 +295,34 @@ the queue until you queue or deliver it again.
   unless you reviewed it before starting. A delivery blocked because its branch did not settle
   goes on by itself once a later turn in its author's thread commits the work.
 - **Cancel delivery** asks first, then interrupts the delivery's agents and ends it, and the item
-  leaves the queue. The branch and commits stay: Factory pushes a branch with commits the remote
-  lacks, after the same checks as a pull request, without opening one. It removes the worktree
-  once everything is on the remote, nothing is uncommitted and no thread is working in it. An open
-  pull request stays open.
+  leaves the queue. What becomes of its branch is
+  [the project's choice](#what-a-delivery-leaves-behind). An open pull request stays open, and so
+  does its branch.
 
 A done or cancelled delivery does not reopen. Deliver the item again instead; the new delivery
 gets a branch of its own, named like the first with `-2`, `-3` and so on added.
+
+## What a delivery leaves behind
+
+Each project decides under **After a delivery** in its Factory settings:
+
+- **Delete the remote branch after merge** and **Delete the local branch after merge** are on.
+  GitHub can delete merged branches by itself too, with **Automatically delete head branches** in
+  the repository's settings there. The two work together.
+- **Remove the worktree** is on.
+- **A cancelled delivery's branch** stays on the machine, unpushed. Once the item is done, Factory
+  deletes it if its commits are merged or on the remote; otherwise it stays until you delete it.
+  **Push** also pushes it when you cancel, after the same checks as a pull request. **Delete**
+  deletes it here and on the remote, merged or not.
+- **Propose old branches for deletion** lists unmerged leftovers under **Clean up merged…** once
+  they are that many days old. Leave it empty for never.
+
+Whatever the settings say, Factory keeps a worktree with uncommitted changes or a thread working in
+it, the branch checked out there, a branch with an open pull request, and commits that were never
+pushed. The delivery says what became of its branch. A branch Factory could not delete yet is tried
+again as later deliveries finish, which is also when a parent item's own branch goes once you have
+merged it. Branches from before you had these settings wait for you in
+[Branches and worktrees](./project-settings.md#branches-and-worktrees).
 
 ## Customize prompts
 

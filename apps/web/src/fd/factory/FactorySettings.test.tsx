@@ -86,7 +86,8 @@ vi.mock("@effect/atom-react", () => ({
     atom === "providers" ? world.providers : atom === "discover" ? world.discover : true,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
-vi.mock("../../state/entities", () => ({ useServerConfigs: () => new Map() }));
+const serverConfigs = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("../../state/entities", () => ({ useServerConfigs: () => serverConfigs }));
 vi.mock("../../state/environments", () => ({
   useConnectedEnvironmentIds: () => ["env-a"],
 }));
@@ -346,6 +347,36 @@ describe("FactorySettings", () => {
       parentBranchPattern: "epic/{key}-{slug}",
       parentPullRequestDraft: true,
     });
+  });
+
+  it("edits what an ended delivery leaves only where the server cleans up", async () => {
+    expect(textOf(render())).not.toContain("After a delivery");
+
+    serverConfigs.set(project.environmentId, {
+      environment: { capabilities: { branchHygiene: true } },
+    });
+    const renderer = render();
+    expect(textOf(renderer)).toContain("Automatically delete head branches");
+    const onCancel = renderer.root.find(
+      (node) =>
+        node.props["aria-label"] === "A cancelled delivery's branch" &&
+        node.props.onValueChange !== undefined,
+    );
+    expect(onCancel.props.value).toEqual(["keep_local"]);
+    act(() => onCancel.props.onValueChange(["delete"]));
+    const saveButton = renderer.root.find(
+      (node) => node.type === "button" && node.props.children === "Save",
+    );
+    await act(async () => saveButton.props.onClick());
+    const saved = save.mock.calls.at(-1)![0].input.settings as FactoryProjectSettings;
+    expect(saved.cleanup).toEqual({
+      deleteRemoteAfterMerge: true,
+      deleteLocalAfterMerge: true,
+      removeWorktree: true,
+      onCancel: "delete",
+      proposeAfterDays: null,
+    });
+    serverConfigs.clear();
   });
 
   it("refuses to save a parent branch pattern without {key} and says why", () => {

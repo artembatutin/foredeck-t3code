@@ -834,7 +834,14 @@ function ItemSection({
                     <dt className="text-muted-foreground">
                       <T context="git branch">Branch</T>
                     </dt>
-                    <dd className="break-all font-mono">{delivery.branch}</dd>
+                    <dd>
+                      <span className="break-all font-mono">{delivery.branch}</span>
+                      {delivery.branchCleanup === undefined ? null : (
+                        <span className="block text-muted-foreground">
+                          {delivery.branchCleanup}
+                        </span>
+                      )}
+                    </dd>
                   </div>
                 )}
               </dl>

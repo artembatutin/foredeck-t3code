@@ -18,6 +18,7 @@ import {
   type FactoryLimitName,
   factoryProjectProviders,
   type FactoryBranchesDraft,
+  type FactoryCleanupDraft,
   type FactoryPipelineDraft,
   type FactoryReviewerDraft,
   factoryReviewerModelChoice,
@@ -366,6 +367,8 @@ function SettingsEditor({
     factoryEnvironment.discoverCommands.permissionAtom(target.environmentId),
   );
   const pipelineServed = useAtomValue(factoryEnvironment.pipeline(target.environmentId));
+  const cleanupServed =
+    useServerConfigs().get(target.environmentId)?.environment.capabilities.branchHygiene === true;
   const navigation = useNavigation();
   const locale = useLocale();
   const scheduledTasks = useEnvironmentQuery(
@@ -556,6 +559,9 @@ function SettingsEditor({
         />
       ) : null}
       <BranchesSection draft={draft} errors={errors} disabled={disabled} onDraft={setDraft} />
+      {cleanupServed ? (
+        <DeliveryEndSection draft={draft} errors={errors} disabled={disabled} onDraft={setDraft} />
+      ) : null}
       <View className="gap-3">
         <Text textRole="footnote" className="px-2 font-t3-medium text-foreground-muted">
           <T>Limits</T>
@@ -754,7 +760,6 @@ export function RoleEditor({
   );
 }
 
-/** The queue's choice, then each stage-strip step under the strip's name; only the steps a project decides hold a control. */
 /** Where new work branches start, how a parent's branch is named and how its pull request opens. */
 function BranchesSection({
   draft,
@@ -830,6 +835,103 @@ function BranchesSection({
   );
 }
 
+/** What becomes of a delivery's branch and worktree once it merged or was cancelled. */
+function DeliveryEndSection({
+  draft,
+  errors,
+  disabled,
+  onDraft,
+}: {
+  readonly draft: FactorySettingsDraft;
+  readonly errors: FactorySettingsErrors;
+  readonly disabled: boolean;
+  readonly onDraft: (draft: FactorySettingsDraft) => void;
+}) {
+  const gt = useGT();
+  const { cleanup } = draft;
+  const set = (change: Partial<FactoryCleanupDraft>) =>
+    onDraft({ ...draft, cleanup: { ...cleanup, ...change } });
+  const choices = [
+    {
+      id: "keep_local",
+      title: gt({ context: "a cancelled delivery's branch" })`Keep here`,
+      description: gt`Stays here and is not pushed. It goes once the item is done and its commits are merged or on the remote.`,
+    },
+    {
+      id: "push",
+      title: gt({ context: "a cancelled delivery's branch" })`Push`,
+      description: gt`Is pushed and stays. It goes here once the item is done, and on the remote once merged.`,
+    },
+    {
+      id: "delete",
+      title: gt({ context: "a cancelled delivery's branch" })`Delete`,
+      description: gt`Goes here and on the remote, merged or not. One with commits that were never pushed stays until you delete it.`,
+    },
+  ] as const;
+  const choice = choices.find((entry) => entry.id === cleanup.onCancel) ?? choices[0];
+  return (
+    <View className="gap-3">
+      <ListSection title={gt({ context: "Factory settings block" })`After a delivery`}>
+        <ListToggleRow
+          label={gt`Delete the remote branch after merge`}
+          description={gt`GitHub can do this for every pull request instead: "Automatically delete head branches" in the repository's settings there.`}
+          disabled={disabled}
+          value={cleanup.deleteRemoteAfterMerge}
+          onValueChange={(deleteRemoteAfterMerge) => set({ deleteRemoteAfterMerge })}
+        />
+        <View className="border-t border-border-subtle">
+          <ListToggleRow
+            label={gt`Delete the local branch after merge`}
+            disabled={disabled}
+            value={cleanup.deleteLocalAfterMerge}
+            onValueChange={(deleteLocalAfterMerge) => set({ deleteLocalAfterMerge })}
+          />
+        </View>
+        <View className="border-t border-border-subtle">
+          <ListToggleRow
+            label={gt`Remove the worktree`}
+            description={gt`One with uncommitted changes, or with a thread working in it, always stays, and so does its branch.`}
+            disabled={disabled}
+            value={cleanup.removeWorktree}
+            onValueChange={(removeWorktree) => set({ removeWorktree })}
+          />
+        </View>
+        <View className="border-t border-border-subtle">
+          <ChoiceRow
+            label={gt`A cancelled delivery's branch`}
+            value={choice.title}
+            description={choice.description}
+            disabled={disabled}
+            choices={choices.map((entry) => ({
+              id: entry.id,
+              title: entry.title,
+              selected: entry.id === cleanup.onCancel,
+            }))}
+            onChoose={(id) => {
+              const chosen = choices.find((entry) => entry.id === id);
+              if (chosen !== undefined) set({ onCancel: chosen.id });
+            }}
+          />
+        </View>
+      </ListSection>
+      <Field
+        label={gt`Propose old branches for deletion`}
+        hint={gt`Days after which an ended delivery's unmerged branch is listed for cleanup in the web and desktop apps. Nothing is deleted until you confirm. Empty for never.`}
+        error={errors["cleanup.proposeAfterDays"]}
+      >
+        <AppTextInput
+          accessibilityLabel={gt`Propose old branches for deletion`}
+          keyboardType="number-pad"
+          editable={!disabled}
+          value={cleanup.proposeAfterDays}
+          onChangeText={(proposeAfterDays) => set({ proposeAfterDays })}
+        />
+      </Field>
+    </View>
+  );
+}
+
+/** The queue's choice, then each stage-strip step under the strip's name; only the steps a project decides hold a control. */
 function PipelineSection({
   draft,
   errors,
