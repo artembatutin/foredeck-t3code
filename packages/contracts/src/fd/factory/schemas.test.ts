@@ -208,6 +208,13 @@ describe("FactoryProjectSettings", () => {
         parentBranchPattern: "release/{key}",
         parentPullRequestDraft: false,
       },
+      cleanup: {
+        deleteRemoteAfterMerge: true,
+        deleteLocalAfterMerge: true,
+        removeWorktree: true,
+        onCancel: "keep_local",
+        proposeAfterDays: null,
+      },
       intake: "owner",
     });
   });
