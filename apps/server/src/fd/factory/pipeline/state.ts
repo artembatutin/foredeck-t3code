@@ -861,6 +861,20 @@ export type FactoryEvent =
       readonly publicationFailure?: string;
     }
   /**
+   * The PR stage of a delivery in a project of several repositories, part way: each repository's
+   * name, and the pull request it opened there, recorded as each opens, so a stage that fails or
+   * is cut short after it goes on with the others and opens none twice.
+   */
+  | {
+      readonly type: "pr.repositories";
+      readonly effectId: number;
+      readonly repositories: ReadonlyArray<{
+        readonly path: string;
+        readonly name: string;
+        readonly pullRequest?: FactoryOpenedPullRequest;
+      }>;
+    }
+  /**
    * An `open_pr` result a restart lost after the stage's watch command, recovered by the boot sweep
    * from that command's records. Taken only while the delivery is blocked on that very effect with
    * no pull request recorded; it stays blocked for its owner.
@@ -1468,6 +1482,10 @@ export interface FactoryDeliveryRepository {
   readonly baseRef: string;
   /** The commit its worktree's branch started at; absent until that worktree exists. */
   readonly baseline?: string;
+  /** Its name in the workspace, `/`-separated (see `workspaceRepositoryName`); set by the PR stage. */
+  readonly name?: string;
+  /** The pull request the PR stage opened in it, recorded as it opens; absent for one unchanged. */
+  readonly pullRequest?: FactoryOpenedPullRequest;
 }
 
 export const queuedDeliveryState = (input: {

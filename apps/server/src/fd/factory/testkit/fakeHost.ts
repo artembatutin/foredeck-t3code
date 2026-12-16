@@ -34,14 +34,22 @@ export const generated = {
   body: "## Summary\n- Generated description",
 };
 
-/** A change request the fake host reports for a branch. */
-export const changeRequest = (number: number, title: string): ChangeRequest => ({
+/** A change request the fake host reports for a branch, in `repository` (`owner/name`). */
+export const changeRequest = (
+  number: number,
+  title: string,
+  options: {
+    readonly repository?: string;
+    readonly baseRefName?: string;
+    readonly headRefName?: string;
+  } = {},
+): ChangeRequest => ({
   provider: SourceControlProviderKind.make("github"),
   number,
   title,
-  url: `https://github.com/acme/widgets/pull/${number}`,
-  baseRefName: "main",
-  headRefName: branch,
+  url: `https://github.com/${options.repository ?? "acme/widgets"}/pull/${number}`,
+  baseRefName: options.baseRefName ?? "main",
+  headRefName: options.headRefName ?? branch,
   state: "open",
   updatedAt: Option.none(),
 });
@@ -59,13 +67,16 @@ interface CreatedChangeRequest {
  * afterwards, as on a real host. `answerCreate` then answers the request, as a host that saved it
  * can still fail to say so.
  */
-const makeFakeHost = (
+export const makeFakeHost = (
   open: Array<ChangeRequest>,
   answerCreate: Effect.Effect<void, SourceControlProviderError>,
+  options: { readonly repository?: string; readonly firstNumber?: number } = {},
 ) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const created: Array<CreatedChangeRequest> = [];
+    /** Each change request's body by number, as the host holds it now; a test can edit it. */
+    const bodies = new Map<number, string>();
     const provider: SourceControlProvider.SourceControlProvider["Service"] = {
       kind: SourceControlProviderKind.make("github"),
       listChangeRequests: (input) =>
@@ -80,13 +91,23 @@ const makeFakeHost = (
         fileSystem.readFileString(input.bodyFile).pipe(
           Effect.orDie,
           Effect.map((body) => {
+            const opened = changeRequest(
+              (options.firstNumber ?? 101) + created.length,
+              input.title,
+              {
+                ...(options.repository === undefined ? {} : { repository: options.repository }),
+                baseRefName: input.baseRefName,
+                headRefName: input.headSelector,
+              },
+            );
+            bodies.set(opened.number, body);
             created.push({
               baseRefName: input.baseRefName,
               headSelector: input.headSelector,
               title: input.title,
               body,
             });
-            open.push(changeRequest(100 + created.length, input.title));
+            open.push(opened);
           }),
           Effect.andThen(answerCreate),
         ),
@@ -96,7 +117,7 @@ const makeFakeHost = (
       createRepository: () => Effect.die("unused"),
       checkoutChangeRequest: () => Effect.die("unused"),
     };
-    return { provider, created };
+    return { provider, created, open, bodies };
   });
 
 /** Text generation that counts PR content requests; `refuse` fails the action when asked. */

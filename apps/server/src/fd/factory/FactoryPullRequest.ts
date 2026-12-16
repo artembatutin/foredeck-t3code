@@ -71,6 +71,7 @@ import {
   retryingHostRequest,
 } from "./git/hostRetry.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
+import { makeDeliveryCheckouts } from "./git/deliveryWorkspace.ts";
 import { openParentPullRequest } from "./parentPullRequest.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -85,6 +86,7 @@ import {
 import type {
   FactoryDeliveryState,
   FactoryEffect,
+  FactoryEvent,
   FactoryOpenedPullRequest,
   FactoryPullRequestOutcome,
   FactoryWatchState,
@@ -93,6 +95,7 @@ import {
   type FactoryPullRequestEvidence,
   missingPullRequestCriteria,
   renderPullRequestBody,
+  withLinkedPullRequests,
   renderPullRequestTitle,
 } from "./prompts/prBody.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
@@ -263,13 +266,16 @@ export class FactoryPublicationRefusedError extends Schema.TaggedError<FactoryPu
     deliveryId: FactoryDeliveryId,
     branch: Schema.String,
     problems: Schema.Array(FactoryPublicationProblem),
+    /** In a workspace of several repositories, the one by its name there that broke them. */
+    repository: Schema.optionalKey(Schema.String),
   },
 ) {
   override get message(): string {
     const published = this.problems.some(isChangedDestination)
       ? "Nothing was published beyond what was judged"
       : "Nothing was published";
-    return `${published}: ${describeProblems(this.problems, this.branch)}. ${nextAction(this.problems)}`;
+    const where = this.repository === undefined ? "" : `in repository ${this.repository}, `;
+    return `${published}: ${where}${describeProblems(this.problems, this.branch)}. ${nextAction(this.problems)}`;
   }
 }
 
@@ -393,6 +399,23 @@ export class FactoryPullRequestBaseMergeError extends Schema.TaggedError<Factory
   }
 }
 
+/**
+ * Every pull request of a delivery across several repositories is open, but Factory could not read
+ * or rewrite the list of the others in one of them. Nothing else was changed.
+ */
+export class FactoryPullRequestCrossLinkError extends Schema.TaggedError<FactoryPullRequestCrossLinkError>()(
+  "FactoryPullRequestCrossLinkError",
+  {
+    deliveryId: FactoryDeliveryId,
+    number: Schema.Number,
+    cause: Schema.optionalKey(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return `Factory opened every pull request of delivery ${this.deliveryId}, but could not list the others in pull request #${this.number}. Resume to try again.`;
+  }
+}
+
 /** A parent's child delivery is not stored, so its Work item is unknown; no item was set done. */
 export class FactoryCloseOutChildMissingError extends Schema.TaggedError<FactoryCloseOutChildMissingError>()(
   "FactoryCloseOutChildMissingError",
@@ -469,6 +492,7 @@ export type FactoryPullRequestError =
   | FactoryPullRequestUnwatchableError
   | FactoryPullRequestUnapprovedError
   | FactoryPullRequestNotOpenedError
+  | FactoryPullRequestCrossLinkError
   | FactoryPublicationRefusedError
   | FactoryPullRequestPublishedUnapprovedError
   | FactoryWorktreeMissingError
@@ -511,6 +535,13 @@ export class FactoryPullRequest extends Context.Service<
     readonly open: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
       effect: Extract<FactoryEffect, { readonly type: "open_pr" }>,
+      /**
+       * Stores what a workspace of several repositories' stage has done so far (see the
+       * `pr.repositories` event) before it goes on; none for one repository.
+       */
+      record?: (
+        repositories: FactoryRepositoryProgress,
+      ) => Effect.Effect<unknown, FactoryStoreError>,
     ) => Effect.Effect<FactoryPublishedPullRequest, FactoryPullRequestError>;
     /**
      * Has core watch the pull request on `threadId` and reports the watch with the wakes since the
@@ -641,6 +672,12 @@ export class FactoryPullRequest extends Context.Service<
   }
 >()("t3/fd/factory/FactoryPullRequest") {}
 
+/** What a workspace's PR stage reports of its repositories as it goes. */
+export type FactoryRepositoryProgress = Extract<
+  FactoryEvent,
+  { readonly type: "pr.repositories" }
+>["repositories"];
+
 /** Factory reads its delivery's item and writes nothing to Work under this actor. */
 const itemReader = (deliveryId: FactoryDeliveryId): WorkActor => ({
   id: `factory:${deliveryId}`,
@@ -758,6 +795,7 @@ const make = Effect.gen(function* () {
   const hosts = yield* Effect.serviceOption(
     SourceControlProviderRegistry.SourceControlProviderRegistry,
   );
+  const checkoutsOf = yield* makeDeliveryCheckouts;
 
   /** A single item's approved task and what its approval rests on. */
   const basisOf = Effect.fn("FactoryPullRequest.basis")(function* (
@@ -906,10 +944,16 @@ const make = Effect.gen(function* () {
    */
   const publicationFacts = Effect.fn("FactoryPullRequest.publicationFacts")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
-    basis: { readonly worktreePath: string; readonly approvedSha: string },
+    basis: {
+      readonly worktreePath: string;
+      readonly approvedSha: string;
+      /** A workspace repository's own; the delivery's when absent. */
+      readonly baseline?: string | null;
+    },
   ) {
     const { deliveryId, state } = delivery;
-    if (state.baseline === null) {
+    const baseline = basis.baseline === undefined ? state.baseline : basis.baseline;
+    if (baseline === null) {
       return yield* new FactoryPublicationRefusedError({
         deliveryId,
         branch: state.branch,
@@ -918,7 +962,7 @@ const make = Effect.gen(function* () {
     }
     const facts = yield* readBranchFacts({
       worktreePath: basis.worktreePath,
-      baselineSha: state.baseline,
+      baselineSha: baseline,
       headSha: basis.approvedSha,
     }).pipe(Effect.provideContext(context));
     const target = yield* readPushTarget({
@@ -1019,8 +1063,9 @@ const make = Effect.gen(function* () {
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     pullRequest: FactoryOpenedPullRequest,
     threadId: ThreadId,
+    cwd?: string,
   ) {
-    const key = yield* pullRequestKey(threadId, pullRequest);
+    const key = yield* pullRequestKey(threadId, pullRequest, cwd);
     if (key === null) return null;
     const reference = {
       projectId: delivery.projectId,
@@ -1042,16 +1087,264 @@ const make = Effect.gen(function* () {
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
       pullRequest: FactoryOpenedPullRequest,
       threadId: ThreadId,
-    ) => retryingHostRequest(readSavedOnce(delivery, pullRequest, threadId)),
+      cwd?: string,
+    ) => retryingHostRequest(readSavedOnce(delivery, pullRequest, threadId, cwd)),
     Effect.catchCause(unreadAsNull),
   );
 
+  /**
+   * Runs `createPr` and reports the pull request it opened, and whether Factory sent it rather than
+   * found it open. When the host created it but core's lookup of its number failed or found nothing
+   * yet, it is asked again, and `create_pr` returns the pull request now open on the branch; a
+   * second ask that fails leaves the first answer, which fails as not opened.
+   */
+  const createdBy = Effect.fn("FactoryPullRequest.createdBy")(function* <E>(
+    deliveryId: FactoryDeliveryId,
+    createPr: Effect.Effect<GitRunStackedActionResult, E>,
+  ) {
+    const first = yield* createPr;
+    const sentByFactory = first.pr.status === "created";
+    const result =
+      sentByFactory && openedPullRequest(first) === undefined
+        ? yield* createPr.pipe(
+            Effect.catchCause((cause) =>
+              Cause.hasInterruptsOnly(cause)
+                ? Effect.interrupt
+                : Effect.logWarning(
+                    "factory could not look up the pull request it created",
+                    cause,
+                  ).pipe(Effect.as(first)),
+            ),
+          )
+        : first;
+    const opened = openedPullRequest(result);
+    if (opened === undefined) {
+      return yield* new FactoryPullRequestNotOpenedError({ deliveryId, status: result.pr.status });
+    }
+    return { result, opened, sentByFactory };
+  });
+
+  /**
+   * One pull request in each repository a workspace's commits changed, none in the others. All
+   * still to publish pass the gate before the first push; each is recorded as it opens, so a run
+   * again opens only the missing ones. Once all comply on their hosts, each body lists the others.
+   */
+  const openWorkspace = Effect.fn("FactoryPullRequest.openWorkspace")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    effect: Extract<FactoryEffect, { readonly type: "open_pr" }>,
+    basis: Effect.Success<ReturnType<typeof basisOf>>,
+    record:
+      | ((repositories: FactoryRepositoryProgress) => Effect.Effect<unknown, FactoryStoreError>)
+      | undefined,
+  ) {
+    const { deliveryId, projectId, state } = delivery;
+    const missing = new FactoryPullRequestBasisMissingError({ deliveryId });
+    const checkouts = yield* checkoutsOf(state);
+    const stored = state.repositories ?? [];
+    if (checkouts === null) return yield* missing;
+    const { receipt } = basis.task;
+    const repositories = yield* Effect.forEach(checkouts, (checkout, position) => {
+      const repository = stored[position];
+      const approvedSha = receipt.repositories?.find(({ path }) => path === checkout.name)?.headSha;
+      return repository === undefined || approvedSha === undefined
+        ? Effect.fail(missing)
+        : Effect.succeed({
+            ...checkout,
+            position,
+            repository: repository.path,
+            recorded: repository.pullRequest,
+            approvedSha,
+          });
+    });
+    const report = (progress: FactoryRepositoryProgress) =>
+      record === undefined ? Effect.void : Effect.asVoid(record(progress));
+    yield* report(repositories.map(({ repository, name }) => ({ path: repository, name })));
+    const changed = repositories.filter(({ baseline, approvedSha }) => baseline !== approvedSha);
+    if (changed.length === 0) return yield* missing;
+    const named =
+      (name: string) =>
+      <A, E, R>(action: Effect.Effect<A, E | FactoryPublicationRefusedError, R>) =>
+        action.pipe(
+          Effect.catchIf(isFactoryPublicationRefusedError, (refused) =>
+            Effect.fail(
+              new FactoryPublicationRefusedError({
+                deliveryId: refused.deliveryId,
+                branch: refused.branch,
+                problems: refused.problems,
+                repository: name,
+              }),
+            ),
+          ),
+        );
+
+    const item = yield* work.getItem(itemReader(deliveryId), { ref: delivery.itemRef });
+    const expectedBranch = state.branch;
+    const prBody = renderPullRequestBody({
+      item,
+      tasks: [{ ...basis.task, title: basis.task.title ?? item.title }],
+    });
+    const missingCriteria = missingPullRequestCriteria(prBody, [basis.task]);
+    // Every one still to publish is judged before any is pushed.
+    const pending = yield* Effect.forEach(
+      changed.filter(({ recorded }) => recorded === undefined),
+      (repository) =>
+        Effect.gen(function* () {
+          const facts = yield* publicationFacts(delivery, {
+            worktreePath: repository.path,
+            approvedSha: repository.approvedSha,
+            baseline: repository.baseline,
+          });
+          const prTitle = renderPullRequestTitle(item, facts.commits);
+          yield* requirePublishable(delivery, [
+            ...evaluatePublication({
+              facts,
+              expectedBranch,
+              text: { title: prTitle, body: prBody, key: item.key },
+            }),
+            ...missingCriteria.map((criterion) => ({
+              target: "body" as const,
+              rule: "criterion_missing" as const,
+              criterion,
+            })),
+          ]);
+          return { ...repository, prTitle, target: yield* checkedTarget(delivery, facts) };
+        }).pipe(named(repository.name)),
+    );
+    yield* Effect.forEach(
+      pending,
+      ({ path, approvedSha }) => requireApproved(deliveryId, { worktreePath: path, approvedSha }),
+      { discard: true },
+    );
+
+    const sent = new Map<number, { readonly title: string; readonly body: string }>();
+    const opened = new Map<number, FactoryOpenedPullRequest>();
+    for (const repository of pending) {
+      const actionId = `factory-pr:${deliveryId}:${effect.id}:${repository.position}`;
+      const createPr = retryingHostFailures(
+        refusedOffTarget(
+          delivery,
+          gitWorkflow.runStackedAction(
+            {
+              actionId,
+              cwd: repository.path,
+              action: "create_pr",
+              threadId: basis.author,
+              projectId,
+              prTitle: repository.prTitle,
+              prBody,
+              expectedHeadSha: repository.approvedSha,
+            },
+            { actionId, expectedPushTarget: repository.target },
+          ),
+        ),
+      ).pipe(named(repository.name));
+      const created = yield* createdBy(deliveryId, createPr);
+      yield* linkCreatedPullRequest({
+        threadId: basis.author,
+        cwd: repository.path,
+        result: created.result,
+        commandId: Effect.succeed(
+          CommandId.make(`${linkCommandId(deliveryId, effect.id)}:${repository.position}`),
+        ),
+      }).pipe(Effect.provideContext(context));
+      yield* requirePublished(deliveryId, {
+        worktreePath: repository.path,
+        approvedSha: repository.approvedSha,
+      });
+      yield* report([
+        { path: repository.repository, name: repository.name, pullRequest: created.opened },
+      ]);
+      opened.set(repository.position, created.opened);
+      if (created.sentByFactory) {
+        sent.set(repository.position, { title: repository.prTitle, body: prBody });
+      }
+    }
+
+    // What each host saved, as for one repository; a problem blocks before any body is rewritten.
+    const published = yield* Effect.forEach(changed, (repository) =>
+      Effect.gen(function* () {
+        const pullRequest = repository.recorded ?? opened.get(repository.position);
+        if (pullRequest === undefined) return yield* missing;
+        const target = yield* readPushTarget({
+          worktreePath: repository.path,
+          branch: expectedBranch,
+        }).pipe(Effect.provideContext(context));
+        const saved = yield* readSaved(delivery, pullRequest, basis.author, repository.path);
+        const written = sent.get(repository.position);
+        const problems: ReadonlyArray<FactoryPublicationProblem> =
+          saved === null
+            ? [{ target: "saved_pull_request", rule: "unreadable" }]
+            : evaluateSavedPullRequest({
+                saved,
+                expectedHead: target?.branch ?? expectedBranch,
+                key: item.key,
+                ...(written === undefined ? {} : { sent: written }),
+              });
+        return { ...repository, pullRequest, saved, problems };
+      }),
+    );
+    const [first] = published;
+    if (first === undefined) return yield* missing;
+    const failing = published.filter(({ problems }) => problems.length > 0);
+    if (failing.length > 0) {
+      const each = failing.map(
+        ({ name, pullRequest, problems }) =>
+          `Factory opened pull request #${pullRequest.number} in repository ${name}, but ${describeProblems(problems, expectedBranch)}.`,
+      );
+      return {
+        pullRequest: first.pullRequest,
+        threadId: basis.author,
+        publicationFailure: `${each.join(" ")} ${nextAction(failing.flatMap(({ problems }) => problems))}`,
+      };
+    }
+
+    if (published.length > 1) {
+      for (const repository of published) {
+        const { number } = repository.pullRequest;
+        const body = repository.saved?.body ?? "";
+        const linked = withLinkedPullRequests(
+          body,
+          published
+            .filter((other) => other !== repository)
+            .map(({ name, pullRequest }) => ({ name, url: pullRequest.url })),
+        );
+        if (linked === body) continue;
+        yield* Effect.gen(function* () {
+          const key = yield* pullRequestKey(basis.author, repository.pullRequest, repository.path);
+          if (key === null) return yield* Effect.fail(null);
+          yield* retryingHostRequest(
+            pullRequestDetails.update({
+              projectId,
+              host: key.host,
+              repository: key.repository,
+              number,
+              body: linked,
+            }),
+          );
+        }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new FactoryPullRequestCrossLinkError({
+                deliveryId,
+                number,
+                ...(cause === null ? {} : { cause }),
+              }),
+          ),
+        );
+      }
+    }
+    return { pullRequest: first.pullRequest, threadId: basis.author };
+  });
+
   const open: FactoryPullRequest["Service"]["open"] = Effect.fn("FactoryPullRequest.open")(
-    function* (delivery, effect) {
+    function* (delivery, effect, record) {
       const { deliveryId, projectId, state } = delivery;
       const reader = itemReader(deliveryId);
       const basis =
         state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
+      if (basis.type === "single" && state.repositories !== undefined) {
+        return yield* openWorkspace(delivery, effect, basis, record);
+      }
       // Derived from the effect, so progress and the thread link name this attempt.
       const actionId = `factory-pr:${deliveryId}:${effect.id}`;
       const expectedBranch = state.branch;
@@ -1172,31 +1465,7 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
-      const first = yield* createPr;
-      const sentByFactory = first.pr.status === "created";
-      // The host created it, but core's lookup of its number failed or found nothing yet. Asked
-      // again, `create_pr` returns the pull request now open on the branch; a second ask that
-      // fails leaves the first answer, which blocks below.
-      const result =
-        sentByFactory && openedPullRequest(first) === undefined
-          ? yield* createPr.pipe(
-              Effect.catchCause((cause) =>
-                Cause.hasInterruptsOnly(cause)
-                  ? Effect.interrupt
-                  : Effect.logWarning(
-                      "factory could not look up the pull request it created",
-                      cause,
-                    ).pipe(Effect.as(first)),
-              ),
-            )
-          : first;
-      const opened = openedPullRequest(result);
-      if (opened === undefined) {
-        return yield* new FactoryPullRequestNotOpenedError({
-          deliveryId,
-          status: result.pr.status,
-        });
-      }
+      const { result, opened, sentByFactory } = yield* createdBy(deliveryId, createPr);
       // As the stacked action's RPC does for its caller's thread; a link that cannot be made is
       // logged and dropped. The pull request is open either way, and linked even if it were to
       // hold another commit, so the owner finds it.
@@ -1244,13 +1513,15 @@ const make = Effect.gen(function* () {
   const pullRequestKey = Effect.fn("FactoryPullRequest.pullRequestKey")(function* (
     threadId: ThreadId,
     pullRequest: FactoryOpenedPullRequest,
+    /** The checkout it was opened from, in a workspace of several repositories. */
+    checkout?: string,
   ) {
     const thread = yield* orchestrator.getThreadShell(threadId);
     const project =
       thread === null
         ? undefined
         : Option.getOrUndefined(yield* projectService.getShell(thread.projectId));
-    const cwd = thread?.worktreePath ?? project?.workspaceRoot;
+    const cwd = checkout ?? thread?.worktreePath ?? project?.workspaceRoot;
     const resolved = cwd === undefined ? null : yield* identities.resolve(cwd);
     // As core links it: the primary of several repositories cannot stand in for the checkout's.
     const fallback =
