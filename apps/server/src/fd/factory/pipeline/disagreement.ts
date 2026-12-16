@@ -1,5 +1,6 @@
 import type { FactoryReviewDetails } from "@t3tools/contracts/fd/factory";
 
+import { findingLocation } from "../review/location.ts";
 import type { FactoryAcceptedReview } from "./state.ts";
 
 /** An author's reply is kept to this length on the review that repeats what it answered. */
@@ -63,11 +64,13 @@ export const disagreementQuestions = (
       earlier.some(
         (before) =>
           before.id === finding.id ||
-          (before.file === finding.file && before.line === finding.line),
+          (before.repository === finding.repository &&
+            before.file === finding.file &&
+            before.line === finding.line),
       ),
     )
     .map((finding) => {
-      const where = finding.line === null ? finding.file : `${finding.file}:${finding.line}`;
+      const where = findingLocation(finding);
       return question(
         `Finding \`${finding.id}\` (${where}).`,
         oneLine(finding.detail),

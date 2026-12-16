@@ -449,3 +449,130 @@ describe("ownerDecisions", () => {
     expect(ownerDecisions(judged, blockingReasons(judged))).toBeUndefined();
   });
 });
+
+describe("findings in a workspace of several repositories", () => {
+  const workspace: FactoryReviewContext = {
+    criteriaCount: null,
+    blockingSeverities: ["high"],
+    repositories: ["", "api", "web"],
+  };
+
+  it("keeps the same relative path in two repositories as two findings, each named by its repository", () => {
+    const twoPlaces = review({
+      verdict: "changes-required",
+      findings: [
+        finding({ id: "api-guard", severity: "high", repository: "api", file: "src/a.ts" }),
+        finding({ id: "web-guard", severity: "high", repository: "web", file: "src/a.ts" }),
+      ],
+      acceptance: [check(1)],
+    });
+    expect(validateReview(twoPlaces, workspace)).toEqual({
+      status: "blocking",
+      reasons: [
+        { rule: "changes_required", description: "The verdict is changes-required." },
+        {
+          rule: "blocking_finding",
+          description: 'Finding "api-guard" is high severity at src/a.ts:12 in repository api.',
+        },
+        {
+          rule: "blocking_finding",
+          description: 'Finding "web-guard" is high severity at src/a.ts:12 in repository web.',
+        },
+      ],
+      findings: { high: 2, medium: 0, low: 0 },
+    });
+  });
+
+  it("names the project folder when it is one of the repositories", () => {
+    const inProject = review({
+      findings: [finding({ severity: "high", repository: "", file: "README.md", line: null })],
+      acceptance: [check(1)],
+    });
+    expect(validateReview(inProject, workspace)).toMatchObject({
+      status: "blocking",
+      reasons: [
+        {
+          rule: "blocking_finding",
+          description: 'Finding "f1" is high severity at README.md in the project folder.',
+        },
+      ],
+    });
+  });
+
+  it("refuses a finding that names a repository the delivery does not have", () => {
+    const unknown = review({
+      findings: [finding({ repository: "mobile", file: "src/a.ts" })],
+      acceptance: [check(1)],
+    });
+    expect(validateReview(unknown, workspace)).toEqual({
+      status: "invalid",
+      problems: [
+        {
+          rule: "finding_repository_unknown",
+          description:
+            'Finding "f1" names repository "mobile", which this delivery does not have; name one of "", "api", "web".',
+        },
+      ],
+    });
+  });
+
+  it("refuses a finding that names no repository", () => {
+    const unnamed = review({ findings: [finding()], acceptance: [check(1)] });
+    expect(validateReview(unnamed, workspace)).toEqual({
+      status: "invalid",
+      problems: [
+        {
+          rule: "finding_repository_missing",
+          description:
+            'Finding "f1" names no repository; set its repository to the one its file is in: "", "api", "web".',
+        },
+      ],
+    });
+  });
+
+  it("refuses a path that is inside another repository nested in the one it names", () => {
+    const nested = review({
+      findings: [finding({ repository: "", file: "web/src/a.ts" })],
+      acceptance: [check(1)],
+    });
+    expect(validateReview(nested, workspace)).toEqual({
+      status: "invalid",
+      problems: [
+        {
+          rule: "finding_path_outside_repository",
+          description:
+            'Finding "f1" puts "web/src/a.ts" in repository "", but that path is inside repository "web"; name that repository and the path relative to it.',
+        },
+      ],
+    });
+    // A name that only starts like a nested repository's is the project folder's own.
+    const sibling = review({
+      findings: [finding({ repository: "", file: "website/a.ts" })],
+      acceptance: [check(1)],
+    });
+    expect(validateReview(sibling, workspace).status).toBe("passing");
+  });
+
+  it("refuses a repository path the schema refuses as an invalid path", () => {
+    expect(() =>
+      review({ findings: [finding({ repository: "../outside" })], acceptance: [check(1)] }),
+    ).toThrow();
+  });
+
+  it("refuses a finding that names a repository in a project of one", () => {
+    const named = review({
+      findings: [finding({ repository: "api" })],
+      acceptance: [check(1)],
+    });
+    expect(validateReview(named, singleItem)).toEqual({
+      status: "invalid",
+      problems: [
+        {
+          rule: "finding_repository_unknown",
+          description:
+            'Finding "f1" names repository "api", but this delivery is one repository; leave its repository out.',
+        },
+      ],
+    });
+  });
+});

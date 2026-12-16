@@ -51,6 +51,7 @@ export const reviewDetails = (
         severity: finding.severity,
         required: finding.required,
         blocking: blockingSeverities.includes(finding.severity),
+        ...(finding.repository === undefined ? {} : { repository: finding.repository }),
         file: finding.file,
         line: finding.line,
         detail: truncated(finding.detail),

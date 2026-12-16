@@ -1,7 +1,12 @@
 import type { FactoryReview } from "@t3tools/contracts/fd/factory";
 
 import type { FactoryReviewBlockingRule } from "../review/validate.ts";
-import { describeFinding, type FactoryReviewFinding, repairRules } from "./repair.ts";
+import {
+  describeFinding,
+  type FactoryReviewFinding,
+  repairRepositoriesSections,
+  repairRules,
+} from "./repair.ts";
 
 type Evidence = {
   readonly blockingReasons: ReadonlyArray<{ readonly rule: string; readonly description: string }>;
@@ -74,6 +79,8 @@ export const renderFixReviewPrompt = (input: {
   readonly branch: string;
   /** This fix-review round, from 1. */
   readonly round: number;
+  /** A project of several repositories: each one's path relative to the project folder. */
+  readonly repositories?: ReadonlyArray<string> | undefined;
 }): string => {
   const blocking = [
     ...(input.findings.length === 0
@@ -87,6 +94,7 @@ export const renderFixReviewPrompt = (input: {
     `An independent review of commit ${input.headSha} on branch \`${input.branch}\` requires changes before it can be accepted.`,
     ...blocking,
     "Your task: address each of these in this worktree, then stop. If you are sure a finding is wrong, leave that code as it is and say why, with evidence.",
+    ...repairRepositoriesSections(input.branch, input.repositories),
     input.rulesOverride ?? repairRules({ branch: input.branch, round: input.round }),
     "Finish with a reply that goes through the findings by id: what you changed for each and the committed tests that cover it, or why it needs no change. The reviewer checks your reply against the code.",
   ].join("\n\n");

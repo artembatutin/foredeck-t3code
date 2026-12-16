@@ -4,6 +4,7 @@ import type { FactoryDoneReport } from "../pipeline/state.ts";
 import { classedCriteriaLines, type FactoryClassedCriterion } from "../review/criteriaClasses.ts";
 
 import { type FactoryAuthorItem, factoryThreadTitle, itemSections } from "./author.ts";
+import { type FactoryReviewedRepository, reviewWorkspaceTask } from "./repositories.ts";
 
 /**
  * The reviewer's messages: the first turn of a review, and the one retry after an invalid
@@ -33,6 +34,11 @@ export interface FactoryReviewPromptInput {
   readonly doneReport?: FactoryDoneReport | undefined;
   /** The item's criteria as classed when the delivery started; none when it has none. */
   readonly criteria?: ReadonlyArray<FactoryClassedCriterion> | undefined;
+  /**
+   * A project of several repositories: each one, in the delivery's order. Absent for a project of
+   * one repository, whose review covers `baseline..receipt.headSha`.
+   */
+  readonly repositories?: ReadonlyArray<FactoryReviewedRepository> | undefined;
 }
 
 /** `Review: <title> · <key>`, or `<reviewer> review: <title> · <key>`, cut to the title limit. */
@@ -54,25 +60,40 @@ const RULES = [
 const ITEM_CRITERIA =
   "one entry per acceptance criterion of the item, numbered from 1 in the order its description gives them. When it lists none, infer them yourself: the few observable behaviors it asks for, at most five, each one a test can check";
 
-/** The review's fields, its `acceptance` covering `criteria`. */
-const shape = (criteria: string) =>
+/** Where a finding is, in one repository or in a workspace of several. */
+const FINDING_FILE = "the repository-relative `file`";
+const WORKSPACE_FINDING_FILE =
+  'the `repository` it is in, by its path as listed above ("" for the project folder), the `file` relative to that repository';
+
+/** The files that prove a criterion, in one repository or in a workspace of several. */
+const EVIDENCE_PATHS =
+  "repository-relative files in this worktree that prove it, such as its tests";
+const WORKSPACE_EVIDENCE_PATHS =
+  "files of this workspace that prove it, such as its tests, each by its path from the project folder, such as `api/src/module.test.ts`";
+
+/**
+ * The review's fields, its `acceptance` covering `criteria`; a workspace's findings name their
+ * repository.
+ */
+const shape = (criteria: string, workspace: boolean) =>
   [
     "The review's fields:",
     '- `verdict`: "pass" only when nothing should block this commit, otherwise "changes-required".',
-    '- `findings`: each with a short stable `id` (letters, digits, `.`, `_`, `-`), a `severity` of "high", "medium" or "low", `required` (whether the commit must change for it), the repository-relative `file`, the `line` or null, and the causal `detail`.',
-    `- \`acceptance\`: ${criteria}. Each has the \`requirement\`, the criterion in one sentence, a \`status\` of "verified", "failed" or "untested", the \`evidence\` you checked, and \`paths\`: repository-relative files in this worktree that prove it, such as its tests. Mark a criterion verified only with such evidence, at least one of its paths a file this branch changed. The owner reads each \`requirement\` in the pull request to see how the item was understood. A \`requirement\` names no AI agent, model or provider, not even inside a file name, scope value or domain. Only on a criterion no change to this branch can meet, because only the owner can decide or supply what it needs (a choice the item leaves to them, an approval, an asset), add \`owner_decision\`: what the owner must decide or supply, with the options you see. When those criteria are all that block the commit, Factory asks the owner instead of sending the author another round.`,
+    `- \`findings\`: each with a short stable \`id\` (letters, digits, \`.\`, \`_\`, \`-\`), a \`severity\` of "high", "medium" or "low", \`required\` (whether the commit must change for it), ${workspace ? WORKSPACE_FINDING_FILE : FINDING_FILE}, the \`line\` or null, and the causal \`detail\`.`,
+    `- \`acceptance\`: ${criteria}. Each has the \`requirement\`, the criterion in one sentence, a \`status\` of "verified", "failed" or "untested", the \`evidence\` you checked, and \`paths\`: ${workspace ? WORKSPACE_EVIDENCE_PATHS : EVIDENCE_PATHS}. Mark a criterion verified only with such evidence, at least one of its paths a file this branch changed. The owner reads each \`requirement\` in the pull request to see how the item was understood. A \`requirement\` names no AI agent, model or provider, not even inside a file name, scope value or domain. Only on a criterion no change to this branch can meet, because only the owner can decide or supply what it needs (a choice the item leaves to them, an approval, an asset), add \`owner_decision\`: what the owner must decide or supply, with the options you see. When those criteria are all that block the commit, Factory asks the owner instead of sending the author another round.`,
     '- `checked_at` on each acceptance entry: the class Factory gave the criterion when the delivery started, as the first message of this review lists them: "review", "pull_request" or "owner". A criterion it gave no class is "review". A review that gives a criterion another class is refused. Only "review" criteria block the commit; leave the others at the status you found, usually untested, and pass when nothing else blocks. On a "pull_request" criterion put in `evidence` the note the pull request must carry, in the author\'s words where it gave one, and Factory writes it into the body and checks it there; on an "owner" criterion put in `evidence` what the author reported for it, such as its real-client pass, and Factory leaves it for the owner. Their `evidence` is published, so it names no AI agent, model or provider.',
     "- `missing_evidence`: what you needed to judge the work and could not find; empty when nothing is missing. Every entry blocks the commit. The requirement text above is complete, so a task file absent from this worktree is not missing evidence. The server's verify result above is established, so not running the command again yourself is not missing evidence either.",
   ].join("\n");
 
-const EXAMPLE = `\`\`\`json
+/** The example review; a workspace's finding names its repository, `repository`. */
+const example = (repository: string | undefined) => `\`\`\`json
 {
   "verdict": "changes-required",
   "findings": [
     {
       "id": "empty-input-crash",
       "severity": "high",
-      "required": true,
+      "required": true,${repository === undefined ? "" : `\n      "repository": ${JSON.stringify(repository)},`}
       "file": "src/module.ts",
       "line": 42,
       "detail": "The cause, and the consequence it has."
@@ -84,7 +105,7 @@ const EXAMPLE = `\`\`\`json
       "requirement": "The criterion in one sentence.",
       "status": "verified",
       "evidence": "What shows the criterion is met.",
-      "paths": ["src/module.test.ts"]
+      "paths": [${JSON.stringify(repository === undefined || repository === "" ? "src/module.test.ts" : `${repository}/src/module.test.ts`)}]
     }
   ],
   "missing_evidence": []
@@ -129,15 +150,17 @@ export const pullRequestEvidenceSections = (evidence: string | undefined): Reado
 
 /**
  * Every review round's rules, review fields and way to submit. `criteria` says which criteria the
- * review's `acceptance` covers, and how they are numbered; an item's by default.
+ * review's `acceptance` covers, and how they are numbered; an item's by default. A workspace of
+ * several repositories passes them, and its findings name theirs.
  */
 export const reviewInstructionSections = (
   criteria = ITEM_CRITERIA,
   rulesOverride?: string,
+  repositories?: ReadonlyArray<Pick<FactoryReviewedRepository, "name">>,
 ): ReadonlyArray<string> => [
   rulesOverride ?? `Rules:\n${RULES.map((rule) => `- ${rule}`).join("\n")}`,
-  shape(criteria),
-  `${SUBMIT}\n\n${EXAMPLE}`,
+  shape(criteria, repositories !== undefined),
+  `${SUBMIT}\n\n${example(repositories === undefined ? undefined : (repositories[0]?.name ?? ""))}`,
 ];
 
 const list = (values: ReadonlyArray<string>) =>
@@ -182,9 +205,11 @@ export const renderReviewPrompt = (
   const range = `${input.baseline}..${receipt.headSha}`;
   const sections = itemSections(item, `Factory review of Work item ${item.key}: ${item.title}`);
   sections.push(
-    input.doneReport === undefined
-      ? `Your task: review the work for this item on branch \`${input.branch}\` in this worktree, the commits in \`${range}\` (for example \`git log ${range}\` and \`git diff ${range}\`).`
-      : doneReportSection(input.branch, input.doneReport),
+    input.doneReport !== undefined
+      ? doneReportSection(input.branch, input.doneReport)
+      : input.repositories !== undefined
+        ? reviewWorkspaceTask(input.branch, input.repositories)
+        : `Your task: review the work for this item on branch \`${input.branch}\` in this worktree, the commits in \`${range}\` (for example \`git log ${range}\` and \`git diff ${range}\`).`,
     verifiedCommitSection(receipt),
     ...pullRequestEvidenceSections(input.pullRequestEvidence),
     ...(input.reviewer === undefined
@@ -204,6 +229,7 @@ export const renderReviewPrompt = (
     ...reviewInstructionSections(
       classed.length === 0 ? undefined : CLASSED_CRITERIA,
       rulesOverride,
+      input.repositories,
     ),
   );
   return sections.join("\n\n");

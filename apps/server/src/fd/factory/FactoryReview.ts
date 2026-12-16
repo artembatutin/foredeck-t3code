@@ -22,7 +22,13 @@ import type * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import type { FactoryBranchReadError, FactoryWorktreeMissingError } from "./git/branchFacts.ts";
 import { readChangedPaths } from "./git/changedPaths.ts";
-import { readWorktreeState } from "./git/worktreeState.ts";
+import {
+  type FactoryWorkspaceCheckout,
+  makeDeliveryCheckouts,
+  readDeliveryWorkspace,
+  readWorkspaceChangedPaths,
+  reviewedRepositories,
+} from "./git/deliveryWorkspace.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
 import { AUTHOR_REPLY_MAX_LENGTH } from "./pipeline/disagreement.ts";
 import { failureFingerprint } from "./pipeline/fingerprint.ts";
@@ -83,12 +89,19 @@ export const reviewBasis = (
   const {
     reviewRound: round,
     worktreePath,
-    baseline,
     receipts,
     stage,
     planApproved,
     plan,
+    repositories,
   } = delivery.state;
+  // A workspace records each repository's baseline, not its own; its first stands for the task's.
+  const baseline =
+    repositories === undefined
+      ? delivery.state.baseline
+      : repositories.every((repository) => repository.baseline !== undefined)
+        ? (repositories[0]?.baseline ?? null)
+        : null;
   const receipt = receipts.at(-1);
   // Approval froze the plan's tasks: they are the parent's tasks, its children's to deliver.
   const tasks = stage !== "integrate" ? null : planApproved ? (plan?.tasks ?? []) : [];
@@ -197,10 +210,17 @@ const make = Effect.gen(function* () {
   const context = yield* Effect.context<
     FileSystem.FileSystem | Path.Path | GitVcsDriver.GitVcsDriver
   >();
+  const checkoutsOf = yield* makeDeliveryCheckouts.pipe(Effect.provideContext(context));
 
-  /** How the worktree differs from the verified commit, clean; empty when it does not. */
-  const codeChanges = Effect.fn("FactoryReview.codeChanges")(function* (basis: FactoryReviewBasis) {
-    const current = yield* readWorktreeState(basis.worktreePath);
+  /**
+   * How the worktree, or every repository of a workspace, differs from the verified commit,
+   * clean; empty when it does not.
+   */
+  const codeChanges = Effect.fn("FactoryReview.codeChanges")(function* (
+    basis: FactoryReviewBasis,
+    checkouts: ReadonlyArray<FactoryWorkspaceCheckout> | null,
+  ) {
+    const current = yield* readDeliveryWorkspace(basis.worktreePath, checkouts);
     const changes: Array<FactoryReceiptRefusal> = [];
     if (current.headSha !== basis.receipt.headSha || current.tree !== basis.receipt.tree) {
       changes.push("head_changed");
@@ -270,8 +290,9 @@ const make = Effect.gen(function* () {
     threadId: ThreadId,
     candidate: FactoryReviewCandidate,
   ) {
+    const checkouts = yield* checkoutsOf(delivery.state);
     // First: no review of a commit other than the verified one counts, however well formed.
-    const changes = yield* codeChanges(basis).pipe(Effect.provideContext(context));
+    const changes = yield* codeChanges(basis, checkouts).pipe(Effect.provideContext(context));
     if (changes.length > 0) {
       return { type: "code_changed", changes } satisfies FactoryReviewJudgment;
     }
@@ -283,12 +304,17 @@ const make = Effect.gen(function* () {
     const criteria = basis.tasks === null ? null : integrateCriteria(basis.tasks);
     // A single item has no planned criteria; a planned child's count arrives with planning.
     // An already-done report changes nothing: its evidence is files the branch already held.
+    // A workspace's paths are each from its project folder, across every repository it changed.
     const changedPaths =
-      delivery.state.doneClaim === undefined
-        ? yield* readChangedPaths(basis.worktreePath, basis.baseline, basis.receipt.headSha).pipe(
-            Effect.provideContext(context),
-          )
-        : null;
+      delivery.state.doneClaim !== undefined
+        ? null
+        : checkouts === null
+          ? yield* readChangedPaths(basis.worktreePath, basis.baseline, basis.receipt.headSha).pipe(
+              Effect.provideContext(context),
+            )
+          : yield* readWorkspaceChangedPaths(reviewedRepositories(checkouts, basis.receipt)).pipe(
+              Effect.provideContext(context),
+            );
     // A task's review is held to the classes its criteria got when the delivery started.
     const criterionClasses =
       basis.tasks === null
@@ -300,7 +326,12 @@ const make = Effect.gen(function* () {
     const validation = yield* validateReviewInWorktree(
       basis.worktreePath,
       review,
-      { criteriaCount: criteria?.length ?? null, blockingSeverities, criterionClasses },
+      {
+        criteriaCount: criteria?.length ?? null,
+        blockingSeverities,
+        criterionClasses,
+        ...(checkouts === null ? {} : { repositories: checkouts.map(({ name }) => name) }),
+      },
       changedPaths,
     ).pipe(Effect.provideContext(context));
     if (validation.status === "invalid") {

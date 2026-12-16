@@ -6,6 +6,7 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 
 import { namesAiTool } from "../git/publishedText.ts";
+import { findingLocation } from "./location.ts";
 
 /** What a review is judged against. */
 export interface FactoryReviewContext {
@@ -21,10 +22,18 @@ export interface FactoryReviewContext {
     readonly criterion: number;
     readonly check: FactoryCriterionCheck;
   }>;
+  /**
+   * A workspace of several repositories: each one's path in it, which a finding's `repository`
+   * names. Absent for a project of one repository, whose findings name none.
+   */
+  readonly repositories?: ReadonlyArray<string>;
 }
 
 export type FactoryReviewProblemRule =
   | "duplicate_finding_id"
+  | "finding_repository_missing"
+  | "finding_repository_unknown"
+  | "finding_path_outside_repository"
   | "repeated_criterion"
   | "criterion_out_of_range"
   | "requirement_missing"
@@ -90,11 +99,70 @@ const repeats = <T>(values: ReadonlyArray<T>) => {
   return [...counts].filter(([, count]) => count > 1);
 };
 
+const listed = (repositories: ReadonlyArray<string>) =>
+  repositories.map((repository) => JSON.stringify(repository)).join(", ");
+
+/**
+ * Problems with where a finding is: in a workspace it names one of its repositories and a path
+ * no other repository nested in that one holds; in a single repository it names none.
+ */
+const findingPlaceProblems = (
+  finding: FactoryReview["findings"][number],
+  repositories: ReadonlyArray<string> | undefined,
+): FactoryReviewProblem[] => {
+  const id = quote(finding.id);
+  const { repository } = finding;
+  if (repositories === undefined) {
+    return repository === undefined
+      ? []
+      : [
+          {
+            rule: "finding_repository_unknown",
+            description: `Finding ${id} names repository ${quote(repository)}, but this delivery is one repository; leave its repository out.`,
+          },
+        ];
+  }
+  if (repository === undefined) {
+    return [
+      {
+        rule: "finding_repository_missing",
+        description: `Finding ${id} names no repository; set its repository to the one its file is in: ${listed(repositories)}.`,
+      },
+    ];
+  }
+  if (!repositories.includes(repository)) {
+    return [
+      {
+        rule: "finding_repository_unknown",
+        description: `Finding ${id} names repository ${quote(repository)}, which this delivery does not have; name one of ${listed(repositories)}.`,
+      },
+    ];
+  }
+  // A repository nested in this one holds the path, so this one's commits cannot change it.
+  const prefix = repository === "" ? "" : `${repository}/`;
+  const inWorkspace = `${prefix}${finding.file}`;
+  const nested = repositories.find(
+    (other) =>
+      other !== repository && other.startsWith(prefix) && inWorkspace.startsWith(`${other}/`),
+  );
+  return nested === undefined
+    ? []
+    : [
+        {
+          rule: "finding_path_outside_repository",
+          description: `Finding ${id} puts ${quote(finding.file)} in repository ${quote(repository)}, but that path is inside repository ${quote(nested)}; name that repository and the path relative to it.`,
+        },
+      ];
+};
+
 const structuralProblems = (
   review: FactoryReview,
-  { criteriaCount, criterionClasses = [] }: FactoryReviewContext,
+  { criteriaCount, criterionClasses = [], repositories }: FactoryReviewContext,
 ): FactoryReviewProblem[] => {
   const problems: FactoryReviewProblem[] = [];
+  for (const finding of review.findings) {
+    problems.push(...findingPlaceProblems(finding, repositories));
+  }
   // A reviewer never reclasses a criterion: the delivery's classes decide which ones block.
   for (const check of review.acceptance) {
     const classed =
@@ -168,7 +236,7 @@ const blockingReasons = (
   }
   for (const finding of review.findings) {
     if (context.blockingSeverities.includes(finding.severity)) {
-      const location = finding.line === null ? finding.file : `${finding.file}:${finding.line}`;
+      const location = findingLocation(finding);
       reasons.push({
         rule: "blocking_finding",
         description: `Finding ${quote(finding.id)} is ${finding.severity} severity at ${location}.`,

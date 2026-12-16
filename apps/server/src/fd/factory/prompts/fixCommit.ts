@@ -1,5 +1,7 @@
 import type { FactoryStageName } from "@t3tools/contracts/fd/factory";
 
+import { repairRepositoriesSections } from "./repair.ts";
+
 /**
  * The one mechanical follow-up an author gets when its branch does not settle: each problem the
  * settle check found, and how to repair it without touching history before the task baseline. A
@@ -13,6 +15,8 @@ export const renderFixCommitPrompt = (input: {
   readonly baseline: string | null;
   /** Set on a resume: the checkpoint the delivery resumes from. */
   readonly checkpoint: FactoryStageName | null;
+  /** A project of several repositories: each one's path relative to the project folder. */
+  readonly repositories?: ReadonlyArray<string> | undefined;
 }): string => {
   const own =
     input.baseline === null ? "your own commits for this task" : `commits after ${input.baseline}`;
@@ -24,6 +28,7 @@ export const renderFixCommitPrompt = (input: {
           `Factory is resuming this delivery from its \`${input.checkpoint}\` checkpoint and checked branch \`${input.branch}\` first. It found these problems:\n${problems}`,
           "Your work so far stays: once the branch settles, Factory verifies and reviews it again, so do not start the task over.",
         ].join("\n\n"),
+    ...repairRepositoriesSections(input.branch, input.repositories),
     [
       ...(input.rulesOverride === undefined
         ? [

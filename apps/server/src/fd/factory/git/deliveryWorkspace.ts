@@ -3,10 +3,14 @@ import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
+import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
+
 import type * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
 import type { FactoryDeliveryState } from "../pipeline/state.ts";
+import type { FactoryReviewedRepository } from "../prompts/repositories.ts";
 import { FactoryBranchReadError, type FactoryWorktreeMissingError } from "./branchFacts.ts";
+import { readChangedPaths } from "./changedPaths.ts";
 import { type FactoryRepositoryState, readWorkspaceState } from "./workspaceState.ts";
 import { type FactoryWorktreeState, readWorktreeState } from "./worktreeState.ts";
 
@@ -102,3 +106,29 @@ export const readDeliveryWorkspace = Effect.fn("FactoryDeliveryWorkspace.state")
     }),
   };
 });
+
+/**
+ * Each repository of a workspace with the commit it began at and the head `receipt` verified, as
+ * its review judges them. One the receipt or the delivery has no commit for is left out.
+ */
+export const reviewedRepositories = (
+  checkouts: ReadonlyArray<FactoryWorkspaceCheckout>,
+  receipt: Pick<FactoryVerifyReceipt, "repositories">,
+): ReadonlyArray<FactoryReviewedRepository> =>
+  checkouts.flatMap(({ name, path, baseline }) => {
+    const headSha = receipt.repositories?.find((verified) => verified.path === name)?.headSha;
+    return baseline === null || headSha === undefined ? [] : [{ name, path, baseline, headSha }];
+  });
+
+/**
+ * The files the repositories' commits changed, each by its path from the workspace's project
+ * folder, as a review's evidence paths name them.
+ */
+export const readWorkspaceChangedPaths = (repositories: ReadonlyArray<FactoryReviewedRepository>) =>
+  Effect.forEach(
+    repositories.filter(({ baseline, headSha }) => baseline !== headSha),
+    ({ name, path, baseline, headSha }) =>
+      readChangedPaths(path, baseline, headSha).pipe(
+        Effect.map((files) => (name === "" ? files : files.map((file) => `${name}/${file}`))),
+      ),
+  ).pipe(Effect.map((changed) => changed.flat()));

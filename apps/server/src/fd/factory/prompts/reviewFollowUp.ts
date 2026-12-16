@@ -1,6 +1,7 @@
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
 import { describeFinding, type FactoryReviewFinding, fence } from "./repair.ts";
+import { type FactoryReviewedRepository, reviewWorkspaceAgainTask } from "./repositories.ts";
 import {
   pullRequestEvidenceSections,
   reviewInstructionSections,
@@ -31,6 +32,8 @@ export const renderReviewFollowUpPrompt = (input: {
   readonly authorResponse: string | null;
   /** What the open pull request's own checks say of the work; absent before it exists. */
   readonly pullRequestEvidence?: string | undefined;
+  /** A project of several repositories: each one, in the delivery's order. */
+  readonly repositories?: ReadonlyArray<FactoryReviewedRepository> | undefined;
 }): string => {
   const { receipt, previous } = input;
   const range = `${input.baseline}..${receipt.headSha}`;
@@ -41,7 +44,9 @@ export const renderReviewFollowUpPrompt = (input: {
       : response;
   return [
     `Factory review round ${input.round}. The author worked on your previous review on branch \`${input.branch}\`, and the server verified the branch again.`,
-    `Your task: review the work again, the commits in \`${range}\`, and check what changed since the commit you last reviewed in \`${previous.headSha}..${receipt.headSha}\`.`,
+    input.repositories === undefined
+      ? `Your task: review the work again, the commits in \`${range}\`, and check what changed since the commit you last reviewed in \`${previous.headSha}..${receipt.headSha}\`.`
+      : reviewWorkspaceAgainTask(input.repositories),
     verifiedCommitSection(receipt),
     ...pullRequestEvidenceSections(input.pullRequestEvidence),
     previous.findings.length === 0
@@ -51,6 +56,6 @@ export const renderReviewFollowUpPrompt = (input: {
       ? "The author sent no reply to your findings."
       : `The author's reply to your findings. These are claims to check against the code, not evidence:\n${fence(bounded, "text")}`,
     "Recheck every previous finding: keep its id while it still applies, and leave it out once the code fixes it. Report new problems as new findings with new ids.",
-    ...reviewInstructionSections(undefined, input.rulesOverride),
+    ...reviewInstructionSections(undefined, input.rulesOverride, input.repositories),
   ].join("\n\n");
 };

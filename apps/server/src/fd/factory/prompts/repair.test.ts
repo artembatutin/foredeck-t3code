@@ -12,6 +12,7 @@ import {
   STATEMENT_IN_A_FILE,
   TEST_FAILS_WITHOUT_CHANGE,
 } from "./author.ts";
+import { renderFixCommitPrompt } from "./fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./fixReview.ts";
 import { renderFixVerifyPrompt } from "./fixVerify.ts";
 import { type FactoryCurrentItem, withCurrentItem } from "./itemUpdate.ts";
@@ -529,5 +530,248 @@ describe("renderReviewFollowUpPrompt", () => {
         authorResponse: reply,
       }),
     ).toContain(`Your previous review of ${"a".repeat(40)} had no findings.`);
+  });
+});
+
+describe("repair turns across repositories", () => {
+  const repositories = ["api", "web"];
+  const list = [
+    `This delivery spans 2 repositories, each a worktree in this workspace with branch \`${branch}\` already checked out. Their paths, relative to the project folder:`,
+    "- `api`",
+    "- `web`",
+    "Commit in each repository you change, on the branch already checked out there, and switch no branch. Leave the repositories you do not need to change alone. Change no file outside them: those are links to the owner's own files, and no commit holds them.",
+  ].join("\n");
+  const inWeb: FactoryReviewFinding = { ...emptyTable, repository: "web" };
+  const inProject: FactoryReviewFinding = { ...naming, repository: "" };
+
+  it("carries the author's list in a fix-verify turn, also under project rules", () => {
+    for (const rulesOverride of [undefined, "Project rules."]) {
+      const prompt = renderFixVerifyPrompt({
+        receipt: receipt(),
+        tail,
+        branch,
+        round: 1,
+        rulesOverride,
+        repositories,
+      });
+      expect(prompt).toContain(list);
+    }
+  });
+
+  it("carries the list in a fix-review turn, and each finding names its repository", () => {
+    const prompt = renderFixReviewPrompt({
+      headSha: "a".repeat(40),
+      findings: [inWeb, inProject],
+      otherReasons: [],
+      branch,
+      round: 1,
+      repositories,
+    });
+    expect(prompt).toContain(list);
+    expect(prompt).toContain(
+      [
+        "Findings to fix:",
+        "- `empty-table` (high, required) at src/export.ts:12 in repository web: An empty table exports no header row, so the CSV cannot be re-imported.",
+        "- `export-name` (low) at src/export.ts in the project folder: The export is named for its format only.",
+      ].join("\n"),
+    );
+  });
+
+  it("carries the list in a fix-commit turn, also under project rules", () => {
+    for (const rulesOverride of [undefined, "Project rules."]) {
+      const prompt = renderFixCommitPrompt({
+        problems: ["In repository web: Worktree has uncommitted or untracked changes."],
+        branch,
+        baseline,
+        checkpoint: null,
+        rulesOverride,
+        repositories,
+      });
+      expect(prompt).toContain(list);
+    }
+  });
+
+  it("names each changed repository again in a later review round, and its findings' repositories", () => {
+    const prompt = renderReviewFollowUpPrompt({
+      round: 2,
+      branch,
+      baseline,
+      receipt: receipt({ headSha: "d".repeat(40), code: 0 }),
+      previous: { headSha: "a".repeat(40), findings: [inWeb] },
+      authorResponse: null,
+      repositories: [
+        { name: "api", path: "/t3/worktrees/alpha/api", baseline, headSha: baseline },
+        { name: "web", path: "/t3/worktrees/alpha/web", baseline, headSha: "f".repeat(40) },
+      ],
+    });
+    expect(prompt).toContain(
+      `- \`web\` at \`/t3/worktrees/alpha/web\`: began at ${baseline}, head ${"f".repeat(40)}, so its commits are \`${baseline}..${"f".repeat(40)}\`\nUnchanged: \`api\`.`,
+    );
+    expect(prompt).toContain("at src/export.ts:12 in repository web:");
+    expect(prompt).toContain('"repository": "api",');
+    expect(prompt).not.toContain(`\`${baseline}..${"d".repeat(40)}\``);
+  });
+
+  it("renders every repair turn of a project of one repository as it always has", () => {
+    const fixVerify = renderFixVerifyPrompt({ receipt: receipt(), tail, branch, round: 2 });
+    const fixReview = renderFixReviewPrompt({
+      headSha: "a".repeat(40),
+      findings: [emptyTable, naming],
+      otherReasons: ["Criterion 2 is untested."],
+      branch,
+      round: 1,
+    });
+    const fixCommit = renderFixCommitPrompt({
+      problems: ["No commit was added since the baseline."],
+      branch,
+      baseline,
+      checkpoint: null,
+    });
+    const followUp = renderReviewFollowUpPrompt({
+      round: 2,
+      branch,
+      baseline,
+      receipt: receipt({ headSha: "d".repeat(40), code: 0 }),
+      previous: { headSha: "a".repeat(40), findings: [emptyTable] },
+      authorResponse: "Fixed it.",
+    });
+    for (const prompt of [fixVerify, fixReview, fixCommit, followUp]) {
+      expect(prompt).not.toContain("This delivery spans");
+      expect(prompt).not.toContain("across the repositories");
+    }
+    expect(fixVerify).toMatchInlineSnapshot(`
+      "Factory verified commit aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on branch \`work/fd-aaaaaa\` and the check failed: exit code 1 after 123 s.
+      Command: \`vp test run\`
+
+      The end of its output:
+      \`\`\`text
+      FAIL src/export.test.ts > exports a header row
+      AssertionError: expected 1 to be 2
+      \`\`\`
+
+      Your task: find why this check fails and fix it in this worktree, then stop.
+
+      Rules:
+      - This is repair round 2: the earlier round did not fix it. Reassess the root cause before you change code again, and do not repeat a fix that did not work.
+      - Fix the cause, not the symptom. Never weaken, skip or delete checks or tests, and never adjust expected results to hide a bug.
+      - Add or update durable regression tests for what you fix.
+      - Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.
+      - When the item asks you to say or state something, such as whether another client is affected, check it in the code first, then put the answer in a file this branch changes: a test that proves it where one can, otherwise the doc that owns the subject. A commit message or your summary alone does not count, and never add an empty commit.
+      - Run focused checks while you work. The server verifies the commit again after your turn.
+      - Before you commit, find the test files that import or mock what you changed (search for the changed module, service or method name) and run them in the foreground too; the project's verification runs only the tests beside the files you changed. When you add a method to a service, update every test mock of that service that reaches it. Fix a test your change broke: change the test only where this task asks for the new behavior, otherwise fix the code.
+      - Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.
+      - Commit your work before you end your turn; work left uncommitted is not delivered.
+      - Work on \`work/fd-aaaaaa\`: never push, merge, switch branches, edit outside this worktree or rewrite existing commits.
+      - Commit with Conventional Commits (\`type(scope): summary\`) and leave the worktree clean: nothing staged, modified or untracked.
+      - Never name an AI agent, model or provider in commits, and add no AI attribution (Generated-by, Assisted-by, generated with, AI co-authors).
+      - Stop and say so when you need credentials you do not have or a decision only the owner can make.
+
+      Reply with the cause you found, what you changed and the committed tests that cover it."
+    `);
+    expect(fixReview).toMatchInlineSnapshot(`
+      "An independent review of commit aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on branch \`work/fd-aaaaaa\` requires changes before it can be accepted.
+
+      Findings to fix:
+      - \`empty-table\` (high, required) at src/export.ts:12: An empty table exports no header row, so the CSV cannot be re-imported.
+      - \`export-name\` (low) at src/export.ts: The export is named for its format only.
+
+      Also blocking:
+      - Criterion 2 is untested.
+
+      Your task: address each of these in this worktree, then stop. If you are sure a finding is wrong, leave that code as it is and say why, with evidence.
+
+      Rules:
+      - Fix the cause, not the symptom. Never weaken, skip or delete checks or tests, and never adjust expected results to hide a bug.
+      - Add or update durable regression tests for what you fix.
+      - Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.
+      - When the item asks you to say or state something, such as whether another client is affected, check it in the code first, then put the answer in a file this branch changes: a test that proves it where one can, otherwise the doc that owns the subject. A commit message or your summary alone does not count, and never add an empty commit.
+      - Run focused checks while you work. The server verifies the commit again after your turn.
+      - Before you commit, find the test files that import or mock what you changed (search for the changed module, service or method name) and run them in the foreground too; the project's verification runs only the tests beside the files you changed. When you add a method to a service, update every test mock of that service that reaches it. Fix a test your change broke: change the test only where this task asks for the new behavior, otherwise fix the code.
+      - Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.
+      - Commit your work before you end your turn; work left uncommitted is not delivered.
+      - Work on \`work/fd-aaaaaa\`: never push, merge, switch branches, edit outside this worktree or rewrite existing commits.
+      - Commit with Conventional Commits (\`type(scope): summary\`) and leave the worktree clean: nothing staged, modified or untracked.
+      - Never name an AI agent, model or provider in commits, and add no AI attribution (Generated-by, Assisted-by, generated with, AI co-authors).
+      - Stop and say so when you need credentials you do not have or a decision only the owner can make.
+
+      Finish with a reply that goes through the findings by id: what you changed for each and the committed tests that cover it, or why it needs no change. The reviewer checks your reply against the code."
+    `);
+    expect(fixCommit).toMatchInlineSnapshot(`
+      "Factory checked branch \`work/fd-aaaaaa\` after your turn and found these problems:
+      - No commit was added since the baseline.
+
+      Fix only these problems, then stop:
+      - Work on \`work/fd-aaaaaa\`: check it out again if the worktree left it, switch to no other branch, and never push or merge.
+      - Commit any remaining changes with a Conventional Commit subject (\`type(scope): summary\`) and leave the worktree clean.
+      - To repair a commit message or identity, amend or reword only commits after bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; never rewrite earlier commits.
+      - Never name an AI agent, model or provider in commits, and add no AI attribution.
+
+      Reply with what you changed."
+    `);
+    expect(followUp).toMatchInlineSnapshot(`
+      "Factory review round 2. The author worked on your previous review on branch \`work/fd-aaaaaa\`, and the server verified the branch again.
+
+      Your task: review the work again, the commits in \`bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..dddddddddddddddddddddddddddddddddddddddd\`, and check what changed since the commit you last reviewed in \`aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..dddddddddddddddddddddddddddddddddddddddd\`.
+
+      The server verified this commit:
+      - Command: \`vp test run\`
+      - Commit: dddddddddddddddddddddddddddddddddddddddd (tree cccccccccccccccccccccccccccccccccccccccc)
+      - Result: exit code 0 after 123 s, from 2026-10-24T10:00:00.000Z to 2026-10-24T10:02:03.000Z
+
+      Your previous findings, on aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:
+      - \`empty-table\` (high, required) at src/export.ts:12: An empty table exports no header row, so the CSV cannot be re-imported.
+
+      The author's reply to your findings. These are claims to check against the code, not evidence:
+      \`\`\`text
+      Fixed it.
+      \`\`\`
+
+      Recheck every previous finding: keep its id while it still applies, and leave it out once the code fixes it. Report new problems as new findings with new ids.
+
+      Rules:
+      - Review independently and read-only: change no file, stage or commit nothing, and switch no branch. The server refuses a review once the code under review changes.
+      - Judge the code and the evidence, not claims in commit messages, comments or summaries.
+      - A passing command alone does not prove a behavior: check that tests exercise each criterion.
+      - Make every finding actionable and causal: name the cause and its consequence, with the file and line.
+      - Do not invent findings, requirements or evidence; report only what you can point to.
+      - Leave the Work item's status alone; Factory updates it.
+
+      The review's fields:
+      - \`verdict\`: "pass" only when nothing should block this commit, otherwise "changes-required".
+      - \`findings\`: each with a short stable \`id\` (letters, digits, \`.\`, \`_\`, \`-\`), a \`severity\` of "high", "medium" or "low", \`required\` (whether the commit must change for it), the repository-relative \`file\`, the \`line\` or null, and the causal \`detail\`.
+      - \`acceptance\`: one entry per acceptance criterion of the item, numbered from 1 in the order its description gives them. When it lists none, infer them yourself: the few observable behaviors it asks for, at most five, each one a test can check. Each has the \`requirement\`, the criterion in one sentence, a \`status\` of "verified", "failed" or "untested", the \`evidence\` you checked, and \`paths\`: repository-relative files in this worktree that prove it, such as its tests. Mark a criterion verified only with such evidence, at least one of its paths a file this branch changed. The owner reads each \`requirement\` in the pull request to see how the item was understood. A \`requirement\` names no AI agent, model or provider, not even inside a file name, scope value or domain. Only on a criterion no change to this branch can meet, because only the owner can decide or supply what it needs (a choice the item leaves to them, an approval, an asset), add \`owner_decision\`: what the owner must decide or supply, with the options you see. When those criteria are all that block the commit, Factory asks the owner instead of sending the author another round.
+      - \`checked_at\` on each acceptance entry: the class Factory gave the criterion when the delivery started, as the first message of this review lists them: "review", "pull_request" or "owner". A criterion it gave no class is "review". A review that gives a criterion another class is refused. Only "review" criteria block the commit; leave the others at the status you found, usually untested, and pass when nothing else blocks. On a "pull_request" criterion put in \`evidence\` the note the pull request must carry, in the author's words where it gave one, and Factory writes it into the body and checks it there; on an "owner" criterion put in \`evidence\` what the author reported for it, such as its real-client pass, and Factory leaves it for the owner. Their \`evidence\` is published, so it names no AI agent, model or provider.
+      - \`missing_evidence\`: what you needed to judge the work and could not find; empty when nothing is missing. Every entry blocks the commit. The requirement text above is complete, so a task file absent from this worktree is not missing evidence. The server's verify result above is established, so not running the command again yourself is not missing evidence either.
+
+      Submit your review. Plan mode allows the \`factory_submit_review\` tool, and calling it is how this review ends. Write no plan file and do not call ExitPlanMode.
+      1. Call the \`factory_submit_review\` tool once with the review as its \`review\` argument. If it reports problems, correct them and call it again.
+      2. End your final message with the same review as JSON in one fenced \`\`\`json block, shaped like this:
+
+      \`\`\`json
+      {
+        "verdict": "changes-required",
+        "findings": [
+          {
+            "id": "empty-input-crash",
+            "severity": "high",
+            "required": true,
+            "file": "src/module.ts",
+            "line": 42,
+            "detail": "The cause, and the consequence it has."
+          }
+        ],
+        "acceptance": [
+          {
+            "criterion": 1,
+            "requirement": "The criterion in one sentence.",
+            "status": "verified",
+            "evidence": "What shows the criterion is met.",
+            "paths": ["src/module.test.ts"]
+          }
+        ],
+        "missing_evidence": []
+      }
+      \`\`\`"
+    `);
   });
 });
