@@ -2,6 +2,7 @@ import { RunId, ThreadId } from "@t3tools/contracts";
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 import { describe, expect, it } from "vite-plus/test";
 
+import { needsYou } from "../snapshot.ts";
 import { advance } from "./engine.ts";
 import { queuedDeliveryState } from "./state.ts";
 import type { FactoryAdvance, FactoryEffect, FactoryEvent, FactoryResumeCheck } from "./state.ts";
@@ -82,6 +83,7 @@ const reviewed = (
     readonly tree: string;
     readonly blocking: boolean;
     readonly authorReply?: string;
+    readonly detail?: string;
   },
 ) => {
   const effect = effectOf(step);
@@ -128,7 +130,7 @@ const reviewed = (
                     blocking: true,
                     file: "src/export.ts",
                     line: 12,
-                    detail: EMPTY_TABLE,
+                    detail: facts.detail ?? EMPTY_TABLE,
                   },
                 ]
               : [],
@@ -179,11 +181,12 @@ const REPLY = [
 ].join("\n\n");
 
 /** The first review blocks, the author's repair leaves the commit as it was, and verify passes it. */
-const afterUnchangedRepair = (repairedHead = head(1), repairedTree = tree(1)) => {
+const afterUnchangedRepair = (repairedHead = head(1), repairedTree = tree(1), detail?: string) => {
   const first = reviewed(verified(atVerify(), head(1), tree(1)), {
     headSha: head(1),
     tree: tree(1),
     blocking: true,
+    ...(detail === undefined ? {} : { detail }),
   });
   return verified(repaired(first), repairedHead, repairedTree);
 };
@@ -282,6 +285,29 @@ describe("a review that repeats on the commit the author's repair left unchanged
     expect(step).toEqual(asRepeated);
     expect(effectOf(step)).toMatchObject({ type: "run_command", stage: "verify" });
     expect(step.delivery.ownerAnswer).toBeUndefined();
+  });
+});
+
+describe("a disagreement on a long finding, as the owner sees it", () => {
+  // A causal finding as reviewers write them, near the 500-character detail bound.
+  const LONG =
+    `${EMPTY_TABLE} ${"The importer in src/import.ts reads the first row as the header and rejects a file without one, so a round trip of an empty export fails with a missing-columns error. ".repeat(3)}`.trim();
+
+  it("shows the author's reason and the question's end in needsYou", () => {
+    const step = reviewed(afterUnchangedRepair(head(1), tree(1), LONG), {
+      headSha: head(1),
+      tree: tree(1),
+      blocking: true,
+      authorReply: REPLY,
+      detail: LONG,
+    });
+    expect(step.delivery.block?.reason).toBe("owner_decision");
+    const shown = needsYou(step.delivery) ?? "";
+    const [line = ""] = shown.split("\n").filter((candidate) => candidate.startsWith("- "));
+    expect(line).toContain("`empty-table` (src/export.ts:12)");
+    expect(line).toContain("The reviewer requires: An empty table exports no header row");
+    expect(line).toContain("The author left it unchanged: empty-table: no change.");
+    expect(line.endsWith("Which stands?")).toBe(true);
   });
 });
 

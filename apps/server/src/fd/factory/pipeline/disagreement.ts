@@ -4,14 +4,16 @@ import type { FactoryAcceptedReview } from "./state.ts";
 
 /** An author's reply is kept to this length on the review that repeats what it answered. */
 export const AUTHOR_REPLY_MAX_LENGTH = 4_000;
+/**
+ * The length a client shows of each `owner_decision` question; a disagreement question is built
+ * to fit it whole, so the owner reads both sides.
+ */
+export const OWNER_QUESTION_MAX_LENGTH = 300;
 const QUESTIONS_MAX = 10;
-const REQUIREMENT_MAX_LENGTH = 300;
-const REASON_MAX_LENGTH = 500;
 
-const oneLine = (text: string, max: number) => {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
-};
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+const cut = (line: string, max: number) =>
+  line.length <= max ? line : max <= 1 ? "…" : `${line.slice(0, max - 1)}…`;
 
 /**
  * The author's reason about one item, as the author put it: the paragraphs of the reply that name
@@ -19,10 +21,28 @@ const oneLine = (text: string, max: number) => {
  */
 const reasonFor = (reply: string, mentions: RegExp) => {
   const paragraphs = reply.split(/\n\s*\n/).filter((paragraph) => mentions.test(paragraph));
-  return oneLine(paragraphs.length === 0 ? reply : paragraphs.join(" "), REASON_MAX_LENGTH);
+  return oneLine(paragraphs.length === 0 ? reply : paragraphs.join(" "));
 };
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * One question within `OWNER_QUESTION_MAX_LENGTH`: what it is about, then the reviewer's
+ * requirement and the author's reason sharing the room left, the author's at least half of it.
+ */
+const question = (subject: string, requirement: string, reason: string) => {
+  const parts = {
+    requires: " The reviewer requires: ",
+    reason: " The author left it unchanged: ",
+    end: " Which stands?",
+  };
+  const fixed = parts.requires.length + parts.reason.length + parts.end.length;
+  const head = cut(subject, Math.floor((OWNER_QUESTION_MAX_LENGTH - fixed) / 3));
+  const room = OWNER_QUESTION_MAX_LENGTH - fixed - head.length;
+  const requirementRoom = Math.min(requirement.length, Math.floor(room / 2));
+  const said = cut(requirement, requirementRoom);
+  return `${head}${parts.requires}${said}${parts.reason}${cut(reason, room - said.length)}${parts.end}`;
+};
 
 /**
  * The owner's questions when a review blocks again, on an unchanged commit, on what the review the
@@ -48,7 +68,11 @@ export const disagreementQuestions = (
     )
     .map((finding) => {
       const where = finding.line === null ? finding.file : `${finding.file}:${finding.line}`;
-      return `Finding \`${finding.id}\` (${where}). The reviewer requires: ${oneLine(finding.detail, REQUIREMENT_MAX_LENGTH)} The author left it unchanged: ${reasonFor(authorReply, new RegExp(escaped(finding.id)))} Which stands?`;
+      return question(
+        `Finding \`${finding.id}\` (${where}).`,
+        oneLine(finding.detail),
+        reasonFor(authorReply, new RegExp(escaped(finding.id))),
+      );
     });
   const unmet = (details: FactoryReviewDetails) =>
     details.criteria.filter((criterion) => criterion.leftFor === undefined);
@@ -58,7 +82,11 @@ export const disagreementQuestions = (
       const requirement = review.summary.criteria?.find(
         (stated) => stated.criterion === criterion,
       )?.requirement;
-      return `Criterion ${criterion}${requirement === undefined ? "" : ` (${oneLine(requirement, REQUIREMENT_MAX_LENGTH)})`}. The reviewer requires: ${oneLine(detail, REQUIREMENT_MAX_LENGTH)} The author left it unchanged: ${reasonFor(authorReply, new RegExp(`criterion\\s*#?${criterion}\\b`, "i"))} Which stands?`;
+      return question(
+        `Criterion ${criterion}${requirement === undefined ? "" : ` (${oneLine(requirement)})`}.`,
+        oneLine(detail),
+        reasonFor(authorReply, new RegExp(`criterion\\s*#?${criterion}\\b`, "i")),
+      );
     });
   return [...findings, ...criteria].slice(0, QUESTIONS_MAX);
 };
