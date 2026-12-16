@@ -77,6 +77,7 @@ const FACTORY_BLOCK_REASONS = [
   "reviewed_refused",
   "record_mismatch",
   "merge_conflict",
+  "pull_request_closed",
   "done_refused",
   "credential_scope",
   "owner_decision",

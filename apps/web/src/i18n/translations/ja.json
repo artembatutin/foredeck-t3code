@@ -5119,6 +5119,7 @@
   "6b6a0549b743d37b": "Cancel it, or deliver the item again for more rounds",
   "5dda257f83af5d76": "Fix what it names, then Resume",
   "c3614318ae4f5ee6": "Resume to follow the pull request again",
+  "151bb11cd1ccc902": "Resume to open the closed pull request again",
   "17faffa6719cc147": "Fix what it names, then Resume or cancel it",
   "d050990b81ab2b1f": "Factory stopped.",
   "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
@@ -5144,6 +5145,7 @@
   "ce00be29f1db55de": "再開すると同じ回数のフォロースルーラウンドが再び許可されます。プルリクエストのスレッドがベースをマージしてコンフリクトを解消し、Factory はマージする前にブランチを検証してレビューします。または自分でマージするか、キャンセルしてください。",
   "7331c7a419ad9013": "Run the command it names to add the scope, then Resume. Resume checks the scope first and pushes only once it is there; while it is still missing, the delivery stays blocked. Or cancel it.",
   "60c1191444486f4b": "再開すると、必要に応じて先にブランチを検証・レビューしたうえで、Factory が再びプルリクエストを追跡します。またはキャンセルしてください。",
+  "412d8899fa4b37b7": "Resume verifies and reviews the workspace again, then opens a pull request again in each repository whose pull request closed. Or finish the rest yourself and cancel it.",
   "a2bd0aca6c38aab7": "必要に応じて示された問題を修正してから、再開またはキャンセルしてください。",
   "293f1af684b5212f": [
     [

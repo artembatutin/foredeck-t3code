@@ -313,6 +313,8 @@ export const factoryBlockedAction = (
       return resolve(msg("Fix what it names, then Resume"));
     case "watch_ended":
       return resolve(msg("Resume to follow the pull request again"));
+    case "pull_request_closed":
+      return resolve(msg("Resume to open the closed pull request again"));
     case "unknown":
     case null:
     case undefined:
@@ -588,6 +590,12 @@ export const factoryBlockedNextStep = (
       return resolve(
         msg(
           "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
+        ),
+      );
+    case "pull_request_closed":
+      return resolve(
+        msg(
+          "Resume verifies and reviews the workspace again, then opens a pull request again in each repository whose pull request closed. Or finish the rest yourself and cancel it.",
         ),
       );
     case "unknown":

@@ -78,6 +78,7 @@ import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import {
   acceptedReview,
+  deliveryPullRequests,
   leftCriteria,
   followedThread,
   MERGE_CONFLICT_TEXT,
@@ -591,6 +592,8 @@ export class FactoryPullRequest extends Context.Service<
     readonly readOutcome: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
       threadId: ThreadId,
+      /** One of a workspace's pull requests; the delivery's recorded one when absent. */
+      pullRequest?: FactoryOpenedPullRequest,
     ) => Effect.Effect<FactoryPullRequestOutcome | undefined>;
     /**
      * Merges the open pull request only at the approved commit; `merged` is false when a merge
@@ -758,8 +761,10 @@ const isFactorys = (
     ));
 
 /** The watch command a PR stage's effect sends; derived, so its record can be found again. */
-const watchCommandId = (deliveryId: FactoryDeliveryId, effectId: number) =>
-  CommandId.make(`factory-pr-watch:${deliveryId}:${effectId}`);
+const watchCommandId = (deliveryId: FactoryDeliveryId, effectId: number, position?: number) =>
+  CommandId.make(
+    `factory-pr-watch:${deliveryId}:${effectId}${position === undefined ? "" : `:${position}`}`,
+  );
 
 /** The command a PR stage's effect reopens a settled thread with; derived, like `watchCommandId`. */
 const unsettleCommandId = (deliveryId: FactoryDeliveryId, effectId: number) =>
@@ -1132,10 +1137,25 @@ const make = Effect.gen(function* () {
     return { result, opened, sentByFactory };
   });
 
+  /** The commit the checkout's upstream names now; null when it has none or it cannot be read. */
+  const upstreamOf = (worktreePath: string) =>
+    git
+      .execute({
+        operation: "FactoryPullRequest.upstream",
+        cwd: worktreePath,
+        args: ["rev-parse", "--verify", "--quiet", "@{upstream}"],
+        allowNonZeroExit: true,
+        timeoutMs: 30_000,
+      })
+      .pipe(
+        Effect.map(({ exitCode, stdout }) => (exitCode === 0 ? stdout.trim() : null)),
+        Effect.catchTags({ GitCommandError: () => Effect.succeed(null) }),
+      );
+
   /**
-   * One pull request in each repository a workspace's commits changed, none in the others. All
-   * still to publish pass the gate before the first push; each is recorded as it opens, so a run
-   * again opens only the missing ones. Once all comply on their hosts, each body lists the others.
+   * One open pull request in each repository a workspace's commits changed, gated before any push
+   * and recorded as each opens; a round pushes those whose branch lacks the approved commit, and
+   * opens one where none is open yet. A merged one is left alone. Each body lists the others.
    */
   const openWorkspace = Effect.fn("FactoryPullRequest.openWorkspace")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
@@ -1160,14 +1180,18 @@ const make = Effect.gen(function* () {
             ...checkout,
             position,
             repository: repository.path,
-            recorded: repository.pullRequest,
+            recorded:
+              repository.pullRequest?.outcome === "closed" ? undefined : repository.pullRequest,
             approvedSha,
           });
     });
     const report = (progress: FactoryRepositoryProgress) =>
       record === undefined ? Effect.void : Effect.asVoid(record(progress));
     yield* report(repositories.map(({ repository, name }) => ({ path: repository, name })));
-    const changed = repositories.filter(({ baseline, approvedSha }) => baseline !== approvedSha);
+    const changed = repositories.filter(
+      ({ baseline, approvedSha, recorded }) =>
+        baseline !== approvedSha && recorded?.outcome !== "merged",
+    );
     if (changed.length === 0) return yield* missing;
     const named =
       (name: string) =>
@@ -1218,12 +1242,49 @@ const make = Effect.gen(function* () {
           return { ...repository, prTitle, target: yield* checkedTarget(delivery, facts) };
         }).pipe(named(repository.name)),
     );
+    // Those already open whose branch lacks the approved commit, judged as a single item's round
+    // judges its push, before any push.
+    const moved = yield* Effect.forEach(
+      changed.filter(({ recorded }) => recorded !== undefined),
+      (repository) =>
+        Effect.gen(function* () {
+          if ((yield* upstreamOf(repository.path)) === repository.approvedSha) return [];
+          const facts = yield* publicationFacts(delivery, {
+            worktreePath: repository.path,
+            approvedSha: repository.approvedSha,
+            baseline: repository.baseline,
+          });
+          yield* requirePublishable(delivery, evaluatePublication({ facts, expectedBranch }));
+          return [{ ...repository, target: yield* checkedTarget(delivery, facts) }];
+        }).pipe(named(repository.name)),
+    ).pipe(Effect.map((each) => each.flat()));
     yield* Effect.forEach(
-      pending,
+      [...pending, ...moved],
       ({ path, approvedSha, name }) =>
         requireApproved(deliveryId, { worktreePath: path, approvedSha }, name),
       { discard: true },
     );
+    for (const repository of moved) {
+      const actionId = `factory-pr:${deliveryId}:${effect.id}:${repository.position}`;
+      yield* refusedOffTarget(
+        delivery,
+        gitWorkflow.runStackedAction(
+          {
+            actionId,
+            cwd: repository.path,
+            action: "push",
+            threadId: basis.author,
+            projectId,
+            expectedHeadSha: repository.approvedSha,
+          },
+          { actionId, expectedPushTarget: repository.target },
+        ),
+      ).pipe(named(repository.name));
+      yield* requirePublished(deliveryId, {
+        worktreePath: repository.path,
+        approvedSha: repository.approvedSha,
+      });
+    }
 
     const sent = new Map<number, { readonly title: string; readonly body: string }>();
     const opened = new Map<number, FactoryOpenedPullRequest>();
@@ -1601,11 +1662,13 @@ const make = Effect.gen(function* () {
   const watchCommands = Effect.fn("FactoryPullRequest.watchCommands")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     threadId: ThreadId,
+    /** The workspace repository whose own watch commands to read; the delivery's first's when none. */
+    position?: number,
   ) {
     const positions: Array<number> = [];
     for (let effectId = 1; effectId <= delivery.state.effectsIssued; effectId += 1) {
       const receipt = Option.getOrUndefined(
-        yield* receipts.getByCommandId(watchCommandId(delivery.deliveryId, effectId)),
+        yield* receipts.getByCommandId(watchCommandId(delivery.deliveryId, effectId, position)),
       );
       if (receipt?.status === "accepted" && receipt.threadId === threadId) {
         positions.push(receipt.resultSequence);
@@ -1663,13 +1726,14 @@ const make = Effect.gen(function* () {
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     pullRequest: FactoryPullRequestKey,
     threadId: ThreadId,
+    position?: number,
   ) {
     const { state } = delivery;
     const { followThrough } = state;
     // The watch on the pull request first: core can only end one that is on.
     const link = yield* linkOf(threadId, pullRequest);
     const current = link?.watch?.startedAt ?? null;
-    const commands = yield* watchCommands(delivery, threadId);
+    const commands = yield* watchCommands(delivery, threadId, position);
     const from = followThrough?.watchedAfter ?? commands.positions[0];
     const latest = yield* events.latestSequence({ threadId });
     const wakes =
@@ -1682,86 +1746,132 @@ const make = Effect.gen(function* () {
     return { link, current, from, latest, wakes, ended, held };
   });
 
+  /**
+   * `watch` for one pull request. A workspace repository's other than the delivery's first is
+   * watched by commands of its own, under its `position`.
+   */
+  const watchOne = Effect.fn("FactoryPullRequest.watchOne")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    effect: Extract<FactoryEffect, { readonly type: "open_pr" }>,
+    pullRequest: FactoryOpenedPullRequest,
+    threadId: ThreadId,
+    position?: number,
+  ) {
+    const { deliveryId, state } = delivery;
+    const key = yield* pullRequestKey(threadId, pullRequest);
+    if (key === null) return yield* new FactoryPullRequestUnwatchableError({ deliveryId });
+    const { current, from, latest, wakes, ended, held } = yield* readWatch(
+      delivery,
+      pullRequest,
+      threadId,
+      position,
+    );
+    if (ended || current !== null) {
+      return Option.some({
+        watch: { firstAt: from ?? latest, at: latest, armed: false, held },
+        wakes,
+      });
+    }
+    const closed = (closedState: "settled" | "archived") =>
+      new FactoryPullRequestThreadClosedError({
+        deliveryId,
+        state: closedState,
+        author: state.threads.author === threadId,
+      });
+    // Core refuses a watch on a settled thread: the delivery's own thread is reopened for it,
+    // and one archived is left for the owner to bring back.
+    const shell = yield* orchestrator.getThreadShell(threadId);
+    if (shell != null && shell.deletedAt == null) {
+      if (shell.archivedAt != null) return yield* closed("archived");
+      if (shell.settledAt != null || shell.settledOverride === "settled") {
+        yield* orchestrator.dispatch({
+          type: "thread.unsettle",
+          commandId: unsettleCommandId(deliveryId, effect.id),
+          threadId,
+          reason: "user",
+        });
+      }
+    }
+    const { url, ...identity } = key;
+    const armed = yield* orchestrator
+      .dispatch({
+        type: "thread.pull-request.watch",
+        commandId: watchCommandId(deliveryId, effect.id, position),
+        threadId,
+        ...identity,
+        watching: true,
+        link: { url, source: "created" },
+      })
+      .pipe(
+        Effect.catchTags({
+          OrchestratorDispatchError: Effect.fn("FactoryPullRequest.watchRefused")(
+            function* (error) {
+              // Closed again between the read and the watch: say so in words, not the tag.
+              const now = yield* orchestrator.getThreadShell(threadId);
+              if (now != null && now.deletedAt == null) {
+                if (now.archivedAt != null) return yield* closed("archived");
+                if (now.settledAt != null || now.settledOverride === "settled") {
+                  return yield* closed("settled");
+                }
+              }
+              return yield* error;
+            },
+          ),
+        }),
+      );
+    const now = (yield* linkOf(threadId, pullRequest))?.watch?.startedAt ?? null;
+    return Option.some({
+      watch: {
+        firstAt: from ?? armed.sequence,
+        at: armed.sequence,
+        armed: true,
+        held: isFactorys(
+          state,
+          (yield* watchCommands(delivery, threadId, position)).started,
+          pullRequest,
+          now,
+        )
+          ? now
+          : null,
+      },
+      wakes,
+    });
+  });
+
   const watch: FactoryPullRequest["Service"]["watch"] = Effect.fn("FactoryPullRequest.watch")(
     function* (delivery, effect, pullRequest, threadId) {
-      const { deliveryId, state } = delivery;
-      if (state.kind === "child") return Option.none();
-      const key = yield* pullRequestKey(threadId, pullRequest);
-      if (key === null) return yield* new FactoryPullRequestUnwatchableError({ deliveryId });
-      const { current, from, latest, wakes, ended, held } = yield* readWatch(
-        delivery,
-        pullRequest,
-        threadId,
-      );
-      if (ended || current !== null) {
-        return Option.some({
-          watch: { firstAt: from ?? latest, at: latest, armed: false, held },
-          wakes,
-        });
-      }
-      const closed = (closedState: "settled" | "archived") =>
-        new FactoryPullRequestThreadClosedError({
-          deliveryId,
-          state: closedState,
-          author: state.threads.author === threadId,
-        });
-      // Core refuses a watch on a settled thread: the delivery's own thread is reopened for it,
-      // and one archived is left for the owner to bring back.
-      const shell = yield* orchestrator.getThreadShell(threadId);
-      if (shell != null && shell.deletedAt == null) {
-        if (shell.archivedAt != null) return yield* closed("archived");
-        if (shell.settledAt != null || shell.settledOverride === "settled") {
-          yield* orchestrator.dispatch({
-            type: "thread.unsettle",
-            commandId: unsettleCommandId(deliveryId, effect.id),
-            threadId,
-            reason: "user",
-          });
+      if (delivery.state.kind === "child") return Option.none();
+      const first = yield* watchOne(delivery, effect, pullRequest, threadId);
+      if (Option.isNone(first)) return first;
+      // In a workspace of several repositories, every other pull request still open too: the
+      // stage reports the first's watch, from the earliest command to the latest, and every wake.
+      const watches = [first.value.watch];
+      const wakes = [...first.value.wakes];
+      for (const [position, repository] of (delivery.state.repositories ?? []).entries()) {
+        const other = repository.pullRequest;
+        if (
+          other === undefined ||
+          other.outcome !== undefined ||
+          (other.number === pullRequest.number && other.url === pullRequest.url)
+        ) {
+          continue;
+        }
+        const each = yield* watchOne(delivery, effect, other, threadId, position);
+        if (Option.isNone(each)) continue;
+        watches.push(each.value.watch);
+        for (const wake of each.value.wakes) {
+          if (!wakes.some(({ runId }) => runId === wake.runId)) wakes.push(wake);
         }
       }
-      const { url, ...identity } = key;
-      const armed = yield* orchestrator
-        .dispatch({
-          type: "thread.pull-request.watch",
-          commandId: watchCommandId(deliveryId, effect.id),
-          threadId,
-          ...identity,
-          watching: true,
-          link: { url, source: "created" },
-        })
-        .pipe(
-          Effect.catchTags({
-            OrchestratorDispatchError: Effect.fn("FactoryPullRequest.watchRefused")(
-              function* (error) {
-                // Closed again between the read and the watch: say so in words, not the tag.
-                const now = yield* orchestrator.getThreadShell(threadId);
-                if (now != null && now.deletedAt == null) {
-                  if (now.archivedAt != null) return yield* closed("archived");
-                  if (now.settledAt != null || now.settledOverride === "settled") {
-                    return yield* closed("settled");
-                  }
-                }
-                return yield* error;
-              },
-            ),
-          }),
-        );
-      const now = (yield* linkOf(threadId, pullRequest))?.watch?.startedAt ?? null;
+      const watched = {
+        ...first.value.watch,
+        firstAt: Math.min(...watches.map(({ firstAt }) => firstAt)),
+        at: Math.max(...watches.map(({ at }) => at)),
+        armed: watches.some(({ armed }) => armed),
+      };
       return Option.some({
-        watch: {
-          firstAt: from ?? armed.sequence,
-          at: armed.sequence,
-          armed: true,
-          held: isFactorys(
-            state,
-            (yield* watchCommands(delivery, threadId)).started,
-            pullRequest,
-            now,
-          )
-            ? now
-            : null,
-        },
-        wakes,
+        watch: watched,
+        wakes: wakes.sort((left, right) => left.sequence - right.sequence),
       });
     },
   );
@@ -1893,11 +2003,37 @@ const make = Effect.gen(function* () {
     return still ? yield* Effect.failCause(ended.cause) : null;
   });
 
+  /**
+   * Ends the watches Factory started on a workspace's other pull requests (see `watchOne`), each
+   * only while core still sees that very watch on it.
+   */
+  const releaseOthers = Effect.fn("FactoryPullRequest.releaseOthers")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    threadId: ThreadId,
+  ) {
+    for (const [position, { pullRequest }] of (delivery.state.repositories ?? []).entries()) {
+      if (pullRequest === undefined) continue;
+      const { started } = yield* watchCommands(delivery, threadId, position);
+      const link = yield* linkOf(threadId, pullRequest);
+      const current = link?.watch?.startedAt;
+      const ours = started.some(
+        (watch) =>
+          watch.startedAt === current &&
+          watch.link.number === pullRequest.number &&
+          watch.link.url === pullRequest.url,
+      );
+      if (link !== undefined && current !== undefined && ours) {
+        yield* endWatchStartedAt(threadId, link, current);
+      }
+    }
+  });
+
   const release: FactoryPullRequest["Service"]["release"] = Effect.fn("FactoryPullRequest.release")(
     function* (delivery) {
       const { state } = delivery;
       const threadId = followedThread(state) ?? (yield* watchedThread(delivery));
       if (threadId === undefined) return Option.none();
+      yield* releaseOthers(delivery, threadId);
       const { followThrough } = state;
       const { positions, started } = yield* watchCommands(delivery, threadId);
       const latest = started.at(-1);
@@ -1951,11 +2087,14 @@ const make = Effect.gen(function* () {
   const endMergedWatch = Effect.fn("FactoryPullRequest.endMergedWatch")(
     function* (delivery: FactoryDeliveryStore.StoredFactoryDelivery) {
       const threadId = followedThread(delivery.state);
-      const { pullRequest, followThrough } = delivery.state;
-      if (followThrough === undefined || threadId === undefined || pullRequest === null) return;
-      const link = yield* linkOf(threadId, pullRequest);
-      if (link?.watch === undefined) return;
-      yield* endWatchStartedAt(threadId, link, link.watch.startedAt);
+      const { followThrough } = delivery.state;
+      if (followThrough === undefined || threadId === undefined) return;
+      // Every one a workspace of several repositories opened, each merged by now.
+      for (const pullRequest of deliveryPullRequests(delivery.state)) {
+        const link = yield* linkOf(threadId, pullRequest);
+        if (link?.watch === undefined) continue;
+        yield* endWatchStartedAt(threadId, link, link.watch.startedAt);
+      }
     },
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
@@ -2305,8 +2444,8 @@ const make = Effect.gen(function* () {
 
   const readOutcome: FactoryPullRequest["Service"]["readOutcome"] = Effect.fn(
     "FactoryPullRequest.readOutcome",
-  )(function* (delivery, threadId) {
-    const { pullRequest } = delivery.state;
+  )(function* (delivery, threadId, which) {
+    const pullRequest = which ?? delivery.state.pullRequest;
     if (pullRequest === null || pullRequest.outcome !== undefined) return undefined;
     // One attempt: the reactor's serial sweep runs this and is its retry, so a pause here would
     // hold every other Factory job behind it.

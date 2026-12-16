@@ -53,6 +53,7 @@ import {
   acceptedPlan,
   acceptedReview,
   adoptedRuns,
+  deliveryPullRequests,
   followedThread,
   followUpReviewerThread,
   isProceeding,
@@ -1897,15 +1898,18 @@ const make = Effect.gen(function* () {
     "FactoryWorker.refreshPullRequest",
   )(function* (deliveryId, threadId) {
     const delivery = Option.getOrUndefined(yield* deliveries.get(deliveryId));
-    const pullRequest = delivery?.state.pullRequest;
-    if (delivery === undefined || isTerminal(delivery.state) || pullRequest == null) return;
-    const outcome = yield* pullRequests.readOutcome(delivery, threadId);
-    if (outcome === undefined) return;
-    yield* step(deliveryId, {
-      type: outcome === "merged" ? "pr.merged" : "pr.closed",
-      number: pullRequest.number,
-      url: pullRequest.url,
-    });
+    if (delivery === undefined || isTerminal(delivery.state)) return;
+    // Each of a workspace's pull requests still open, else the delivery's one.
+    for (const pullRequest of deliveryPullRequests(delivery.state)) {
+      if (pullRequest.outcome !== undefined) continue;
+      const outcome = yield* pullRequests.readOutcome(delivery, threadId, pullRequest);
+      if (outcome === undefined) continue;
+      yield* step(deliveryId, {
+        type: outcome === "merged" ? "pr.merged" : "pr.closed",
+        number: pullRequest.number,
+        url: pullRequest.url,
+      });
+    }
   });
 
   const recoverPullRequest: FactoryWorker["Service"]["recoverPullRequest"] = (deliveryId) =>

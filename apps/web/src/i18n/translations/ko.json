@@ -5011,6 +5011,7 @@
   "6b6a0549b743d37b": "Cancel it, or deliver the item again for more rounds",
   "5dda257f83af5d76": "Fix what it names, then Resume",
   "c3614318ae4f5ee6": "Resume to follow the pull request again",
+  "151bb11cd1ccc902": "Resume to open the closed pull request again",
   "17faffa6719cc147": "Fix what it names, then Resume or cancel it",
   "d050990b81ab2b1f": "Factory stopped.",
   "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
@@ -5036,6 +5037,7 @@
   "ce00be29f1db55de": "재개하면 같은 횟수의 후속 처리 라운드가 다시 허용됩니다. 풀 리퀘스트의 스레드가 베이스를 병합하고 충돌을 해결하며, Factory는 병합하기 전에 브랜치를 검증하고 리뷰합니다. 또는 직접 병합하거나 취소하세요.",
   "7331c7a419ad9013": "Run the command it names to add the scope, then Resume. Resume checks the scope first and pushes only once it is there; while it is still missing, the delivery stays blocked. Or cancel it.",
   "60c1191444486f4b": "재개하면 필요한 경우 먼저 브랜치를 검증하고 검토한 다음 Factory가 풀 리퀘스트를 다시 추적합니다. 취소할 수도 있습니다.",
+  "412d8899fa4b37b7": "Resume verifies and reviews the workspace again, then opens a pull request again in each repository whose pull request closed. Or finish the rest yourself and cancel it.",
   "a2bd0aca6c38aab7": "필요하면 지적된 내용을 수정한 다음 재개하거나 취소하세요.",
   "293f1af684b5212f": [
     [

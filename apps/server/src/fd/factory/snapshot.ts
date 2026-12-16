@@ -312,6 +312,18 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
       return block.repositories === undefined
         ? `The worktree no longer holds the verified, reviewed commit: ${listed(block.differences.map((difference) => RECORD_DIFFERENCES[difference]))}.`
         : `The workspace no longer holds the verified, reviewed commits: ${listed(block.differences.map((difference) => RECORD_DIFFERENCES[difference]))}. Moved: ${listed(block.repositories.map(repositoryLabel))}.`;
+    case "pull_request_closed": {
+      const each = (pullRequests: ReadonlyArray<{ repository: string; number: number }>) =>
+        listed(
+          pullRequests.map(({ repository, number }) =>
+            repository === ""
+              ? `#${number} in the project folder`
+              : `#${number} in repository ${repository}`,
+          ),
+        );
+      const plural = block.closed.length === 1 ? "was" : "were";
+      return `Pull request ${each(block.closed)} ${plural} closed without merging, but ${each(block.merged)} merged, so the work is only part landed.`;
+    }
     case "watch_ended":
       return "The pull request's watch ended, so Factory no longer follows its feedback.";
     case "follow_through_exhausted":

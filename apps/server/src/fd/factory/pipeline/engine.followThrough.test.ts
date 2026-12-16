@@ -1309,3 +1309,135 @@ describe("Factory engine: the follow-through limit", () => {
     );
   });
 });
+
+describe("Factory engine: the pull requests of a workspace of several repositories", () => {
+  const web: FactoryOpenedPullRequest = {
+    number: 43,
+    url: "https://github.com/acme/web/pull/43",
+    headBranch: "fd/item-7",
+  };
+  /** `prOpen` as a workspace whose `api` and `web` each have a pull request, and `docs` none. */
+  const workspace: FactoryDeliveryState = {
+    ...prOpen,
+    repositories: [
+      { path: "/repos/api", baseRef: "main", baseline: "1".repeat(40), name: "api", pullRequest },
+      { path: "/repos/docs", baseRef: "main", baseline: "2".repeat(40), name: "docs" },
+      {
+        path: "/repos/web",
+        baseRef: "main",
+        baseline: "3".repeat(40),
+        name: "web",
+        pullRequest: web,
+      },
+    ],
+  };
+  const secondRun = RunId.make("run-wake-web");
+  const webWake = wake({ runId: secondRun, number: web.number, url: web.url });
+  const webMerged: FactoryEvent = { type: "pr.merged", number: web.number, url: web.url };
+  const webClosed: FactoryEvent = { type: "pr.closed", number: web.number, url: web.url };
+
+  it("adopts a wake of the second pull request as a round", () => {
+    expect(advance(workspace, webWake).delivery).toEqual({
+      ...workspace,
+      status: "running",
+      stage: "follow_through",
+      awaiting: { type: "run", threadId: author, runId: secondRun },
+      followThrough: { ...watched([secondRun]), rounds: 1 },
+    });
+    // Not one of a pull request it did not open, nor of one already merged.
+    expect(
+      advance(workspace, wake({ number: 44, url: "https://github.com/acme/docs/pull/44" }))
+        .delivery,
+    ).toBe(workspace);
+    const webDone = advance(workspace, webMerged).delivery;
+    expect(advance(webDone, webWake).delivery).toBe(webDone);
+  });
+
+  it("takes wakes on two that come together into the one round's run, judging the branch once", () => {
+    const both = run(workspace, wake(), webWake);
+    expect(both.delivery.awaiting).toEqual({ type: "run", threadId: author, runId: wakeRun });
+    expect(both.delivery.followThrough?.pending).toEqual([secondRun]);
+    const second = advance(both.delivery, wakeEnded("completed"));
+    expect(second.effects).toEqual([]);
+    expect(second.delivery.awaiting).toEqual({ type: "run", threadId: author, runId: secondRun });
+    const judged = advance(second.delivery, {
+      type: "run.finished",
+      threadId: author,
+      runId: secondRun,
+      status: "completed",
+    });
+    expect(judged.effects).toEqual([
+      { id: 7, type: "check_settle", threadId: author, runId: secondRun },
+    ]);
+  });
+
+  it("stays open with one of two merged, and closes out once both are", () => {
+    const one = advance(workspace, webMerged);
+    expect(one.effects).toEqual([]);
+    expect(one.delivery.status).toBe("pr_open");
+    expect(one.delivery.repositories?.map((each) => each.pullRequest?.outcome)).toEqual([
+      undefined,
+      undefined,
+      "merged",
+    ]);
+    // Reported again, it changes nothing.
+    expect(advance(one.delivery, webMerged).delivery).toBe(one.delivery);
+
+    const both = advance(one.delivery, merged);
+    expect(both.effects).toEqual([{ id: 7, type: "close_out" }]);
+    expect(both.delivery.status).toBe("pr_open");
+    expect(both.delivery.pullRequest?.outcome).toBe("merged");
+    expect(both.delivery.repositories?.map((each) => each.pullRequest?.outcome)).toEqual([
+      "merged",
+      undefined,
+      "merged",
+    ]);
+    const done = advance(both.delivery, { type: "closed_out", effectId: 7 });
+    expect(done.delivery.status).toBe("done");
+    // A later report of either issues no second close-out.
+    for (const event of [merged, webMerged]) {
+      expect(advance(both.delivery, event).delivery).toBe(both.delivery);
+      expect(advance(done.delivery, event).delivery).toBe(done.delivery);
+    }
+  });
+
+  it("cancels when one closes with none merged, as a single item's close does", () => {
+    const step = advance(workspace, webClosed);
+    expect(step.effects).toEqual([]);
+    expect(step.delivery.status).toBe("cancelled");
+    expect(step.delivery.releaseWatch).toBe(true);
+    expect(step.delivery.repositories?.[2]?.pullRequest?.outcome).toBe("closed");
+  });
+
+  it("blocks naming both when one closes after the other merged, either way round", () => {
+    const apiNamed = { repository: "api", number: pullRequest.number };
+    const webNamed = { repository: "web", number: web.number };
+    for (const [events, block] of [
+      [[merged, webClosed], { merged: [apiNamed], closed: [webNamed] }],
+      [[webMerged, closed], { merged: [webNamed], closed: [apiNamed] }],
+    ] as const) {
+      const step = run(workspace, ...events);
+      expect(step.effects).toEqual([]);
+      expect(step.delivery.status).toBe("blocked");
+      expect(step.delivery.block).toEqual({ reason: "pull_request_closed", ...block });
+      expect(step.delivery.releaseWatch).toBeUndefined();
+    }
+  });
+
+  it("resumes such a block from verify, so the PR stage opens the closed one again", () => {
+    const resumed = advance(
+      run(workspace, merged, webClosed).delivery,
+      resume({
+        worktree: {
+          settle: { status: "settled" },
+          commit: { headSha: approved, tree: `a${"c".repeat(39)}` },
+          approvedSha: approved,
+        },
+      }),
+    );
+    expect(resumed.delivery.status).toBe("running");
+    expect(resumed.delivery.stage).toBe("verify");
+    expect(resumed.delivery.block).toBeNull();
+    expect(resumed.effects.map(({ type }) => type)).toEqual(["run_command"]);
+  });
+});

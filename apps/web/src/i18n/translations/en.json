@@ -5298,6 +5298,7 @@
   "6b6a0549b743d37b": "Cancel it, or deliver the item again for more rounds",
   "5dda257f83af5d76": "Fix what it names, then Resume",
   "c3614318ae4f5ee6": "Resume to follow the pull request again",
+  "151bb11cd1ccc902": "Resume to open the closed pull request again",
   "17faffa6719cc147": "Fix what it names, then Resume or cancel it",
   "d050990b81ab2b1f": "Factory stopped.",
   "8eefe1dde0117952": ["Factory stopped: ", ["reason"]],
@@ -5323,6 +5324,7 @@
   "ce00be29f1db55de": "Resume allows as many follow-through rounds again: the pull request's thread merges its base and resolves the conflicts, and Factory verifies and reviews the branch before it merges. Or merge it yourself, or cancel it.",
   "7331c7a419ad9013": "Run the command it names to add the scope, then Resume. Resume checks the scope first and pushes only once it is there; while it is still missing, the delivery stays blocked. Or cancel it.",
   "60c1191444486f4b": "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
+  "412d8899fa4b37b7": "Resume verifies and reviews the workspace again, then opens a pull request again in each repository whose pull request closed. Or finish the rest yourself and cancel it.",
   "a2bd0aca6c38aab7": "Fix what it names if needed, then resume or cancel it.",
   "293f1af684b5212f": [
     [
