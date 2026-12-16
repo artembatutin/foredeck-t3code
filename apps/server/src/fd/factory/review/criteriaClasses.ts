@@ -7,9 +7,9 @@ import * as Schema from "effect/Schema";
 import * as FactoryEvidence from "../verify/FactoryEvidence.ts";
 
 /**
- * An item's "Done when" criteria, each classed once, when its delivery starts, by where it can be
- * checked. The class is stored with the delivery's evidence and never changes, so a criterion
- * blocks the same way in every round and for every reviewer.
+ * An item's criteria, each classed once, when its delivery starts, by where it can be checked.
+ * The class is stored with the delivery's evidence and never changes, so a criterion blocks the
+ * same way in every round and for every reviewer.
  */
 export const FactoryClassedCriterion = Schema.Struct({
   criterion: PositiveInt,
@@ -19,27 +19,104 @@ export const FactoryClassedCriterion = Schema.Struct({
 export type FactoryClassedCriterion = typeof FactoryClassedCriterion.Type;
 
 const HEADING = /^\s{0,3}(?:#{1,6}\s*|\*\*)/;
-const DONE_WHEN = /^\s{0,3}(?:#{1,6}\s*|\*\*)\s*done when\b/i;
+/** A section's lead: a heading, a bold lead, or the plain label followed by "." or ":". */
+const label = (words: string) =>
+  new RegExp(
+    `^\\s{0,3}(?:(?:#{1,6}\\s*(?:\\*\\*)?|\\*\\*)\\s*(?:${words})\\b|(?:${words})\\s*[.:])`,
+    "i",
+  );
+const DONE_WHEN = label("done when");
+const WANTED = label("behaviou?r wanted|prove it(?:\\s+with)?");
+const EXCLUDED = label("what not to require|after it ships(?:,?\\s*look at)?");
+const SECTION = label("done when|behaviou?r wanted|prove it|what not to require|after it ships");
 const BULLET = /^\s{0,3}(?:[-*+]|\d+[.)])\s+(.*)$/;
 
-/**
- * The bullets of the description's "Done when" section, in order, each with its wrapped lines;
- * none when it has no such section.
- */
-export const doneWhenCriteria = (description: string): ReadonlyArray<string> => {
-  const lines = description.split(/\r?\n/);
-  const start = lines.findIndex((line) => DONE_WHEN.test(line));
-  if (start === -1) return [];
-  const criteria: Array<string> = [];
-  for (const line of lines.slice(start + 1)) {
-    if (HEADING.test(line)) break;
-    const bullet = BULLET.exec(line);
-    if (bullet !== null) criteria.push(bullet[1]?.trim() ?? "");
-    else if (line.trim() !== "" && criteria.length > 0) {
-      criteria[criteria.length - 1] = `${criteria.at(-1)} ${line.trim()}`;
-    }
+/** The lines of every section the lead matches, each section with its lead line first. */
+const sections = (description: string, lead: RegExp): ReadonlyArray<ReadonlyArray<string>> => {
+  const found: Array<Array<string>> = [];
+  let current: Array<string> | undefined;
+  for (const line of description.split(/\r?\n/)) {
+    if (lead.test(line)) {
+      current = [line];
+      found.push(current);
+    } else if (HEADING.test(line) || SECTION.test(line)) current = undefined;
+    else current?.push(line);
   }
-  return criteria.filter((text) => text !== "");
+  return found;
+};
+
+/**
+ * A section's bullets, each with its wrapped lines. A paragraph after the list, set off by a
+ * blank line, closes it.
+ */
+const bullets = (lines: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const items: Array<string> = [];
+  let open = false;
+  let previousBlank = false;
+  for (const line of lines) {
+    const bullet = BULLET.exec(line);
+    const blank = line.trim() === "";
+    if (bullet !== null) {
+      items.push(bullet[1]?.trim() ?? "");
+      open = true;
+    } else if (!blank) {
+      if (open && (!previousBlank || /^\s/.test(line))) {
+        items[items.length - 1] = `${items.at(-1)} ${line.trim()}`;
+      } else open = false;
+    }
+    previousBlank = blank;
+  }
+  return items.filter((text) => text !== "");
+};
+
+/**
+ * The item's criteria: the bullets of its "Done when" section when it has one, otherwise those of
+ * its "Behavior wanted" and "Prove it" sections, headed or led in bold, in order, each with its
+ * wrapped lines.
+ */
+export const itemCriteria = (description: string): ReadonlyArray<string> => {
+  const doneWhen = sections(description, DONE_WHEN);
+  return (doneWhen.length > 0 ? doneWhen.slice(0, 1) : sections(description, WANTED)).flatMap(
+    (lines) => bullets(lines.slice(1)),
+  );
+};
+
+const STOP_WORDS = new Set(
+  "the and for with its not any are but nor this that from into onto than then when where which who whom whose what how why one all each every can may must should will was were been has have had does did done".split(
+    " ",
+  ),
+);
+const contentWords = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/[\s-]+/)
+    .filter((word) => word.length > 2 && !STOP_WORDS.has(word))
+    .map((word) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word));
+
+/**
+ * What the item says its delivery must not be blocked on: each bullet and line of its "What not
+ * to require" and "After it ships, look at" sections, lead lines included.
+ */
+const exclusions = (description: string): ReadonlyArray<ReadonlySet<string>> =>
+  sections(description, EXCLUDED).flatMap((lines) =>
+    lines
+      .map((line) => BULLET.exec(line)?.[1] ?? line)
+      .filter((line) => line.trim() !== "")
+      .map((line) => new Set(contentWords(line))),
+  );
+
+/**
+ * Whether a criterion only repeats an exclusion: at least two content words, all found in one
+ * excluded entry. A criterion that names tests stays a code criterion.
+ */
+const repeatsExclusion = (text: string, excluded: ReadonlyArray<ReadonlySet<string>>) => {
+  const words = contentWords(text);
+  return (
+    words.length >= 2 &&
+    !TESTS.test(text) &&
+    excluded.some((entry) => words.every((word) => entry.has(word)))
+  );
 };
 
 /*
@@ -100,13 +177,18 @@ export const criterionCheck = (text: string): FactoryCriterionCheck => {
   return PULL_REQUEST_SAYS.some((pattern) => pattern.test(text)) ? "pull_request" : "review";
 };
 
-/** The description's "Done when" criteria, numbered from 1, each with its class. */
-export const classifyCriteria = (description: string): ReadonlyArray<FactoryClassedCriterion> =>
-  doneWhenCriteria(description).map((text, index) => ({
+/**
+ * The item's criteria, numbered from 1, each with its class; one that only repeats what the item
+ * excludes is the owner's.
+ */
+export const classifyCriteria = (description: string): ReadonlyArray<FactoryClassedCriterion> => {
+  const excluded = exclusions(description);
+  return itemCriteria(description).map((text, index) => ({
     criterion: index + 1,
     text,
-    check: criterionCheck(text),
+    check: repeatsExclusion(text, excluded) ? "owner" : criterionCheck(text),
   }));
+};
 
 /** The criteria by class, each class under its heading, as the author and review prompts list them. */
 export const classedCriteriaLines = (

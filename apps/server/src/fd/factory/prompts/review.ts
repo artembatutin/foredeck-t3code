@@ -31,7 +31,7 @@ export interface FactoryReviewPromptInput {
   readonly pullRequestEvidence?: string | undefined;
   /** The author's report that the item is already done, with no commit of its own. */
   readonly doneReport?: FactoryDoneReport | undefined;
-  /** The item's "Done when" criteria as classed when the delivery started; none when it has none. */
+  /** The item's criteria as classed when the delivery started; none when it has none. */
   readonly criteria?: ReadonlyArray<FactoryClassedCriterion> | undefined;
 }
 
@@ -196,7 +196,7 @@ export const renderReviewPrompt = (
       ? []
       : [
           [
-            `Factory classed this item's "Done when" criteria when the delivery started. Those classes are fixed: give each acceptance entry the \`checked_at\` of its class.`,
+            `Factory classed this item's criteria when the delivery started. Those classes are fixed: give each acceptance entry the \`checked_at\` of its class.`,
             ...classedCriteriaLines(classed, CLASS_HEADINGS),
           ].join("\n"),
         ]),
