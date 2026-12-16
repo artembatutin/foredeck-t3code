@@ -19,6 +19,7 @@ import {
   readOutgoingCommits,
   readPushTarget,
 } from "./branchFacts.ts";
+import { evaluateSettle } from "./settle.ts";
 import { holdFirst, ignoringConfigEnvironment, spawningThrough } from "../testkit/gitProcesses.ts";
 
 const layer = GitVcsDriver.layer.pipe(
@@ -99,6 +100,7 @@ it.layer(layer)("readBranchFacts", (it) => {
         branch,
         clean: true,
         baselineIsAncestor: true,
+        changesFiles: false,
         commits: [
           {
             sha: first,
@@ -129,6 +131,53 @@ it.layer(layer)("readBranchFacts", (it) => {
       const facts = yield* readBranchFacts({ worktreePath: cwd, baselineSha });
       assert.strictEqual(facts.baselineIsAncestor, true);
       assert.deepStrictEqual(facts.commits, []);
+    }),
+  );
+
+  it.effect("does not settle a branch whose only commit after the baseline is empty", () =>
+    Effect.gen(function* () {
+      const { cwd, baselineSha } = yield* makeRepository;
+      yield* commit(cwd, "feat: nothing at all");
+      const facts = yield* readBranchFacts({ worktreePath: cwd, baselineSha });
+      assert.strictEqual(facts.commits.length, 1);
+      assert.strictEqual(facts.changesFiles, false);
+      const settle = evaluateSettle(facts, branch);
+      assert.strictEqual(settle.status, "repairable");
+      assert.deepStrictEqual(
+        settle.status === "settled" ? [] : settle.problems.map(({ rule }) => rule),
+        ["no_file_change"],
+      );
+    }),
+  );
+
+  it.effect("does not settle a branch whose commits change a file and then revert it", () =>
+    Effect.gen(function* () {
+      const { cwd, baselineSha, path, fileSystem } = yield* makeRepository;
+      yield* fileSystem.writeFileString(path.join(cwd, "README.md"), "changed\n");
+      yield* commit(cwd, "feat: change the readme", ["-a"]);
+      const changed = yield* readBranchFacts({ worktreePath: cwd, baselineSha });
+      assert.strictEqual(changed.changesFiles, true);
+      assert.deepStrictEqual(evaluateSettle(changed, branch), { status: "settled" });
+
+      yield* fileSystem.writeFileString(path.join(cwd, "README.md"), "root\n");
+      yield* commit(cwd, "revert: restore the readme", ["-a"]);
+      const reverted = yield* readBranchFacts({ worktreePath: cwd, baselineSha });
+      assert.strictEqual(reverted.commits.length, 2);
+      assert.strictEqual(reverted.changesFiles, false);
+      const settle = evaluateSettle(reverted, branch);
+      assert.deepStrictEqual(
+        settle.status === "settled" ? [] : settle.problems.map(({ rule }) => rule),
+        ["no_file_change"],
+      );
+    }),
+  );
+
+  it.effect("settles an already-done report on a branch with no commits", () =>
+    Effect.gen(function* () {
+      const { cwd, baselineSha } = yield* makeRepository;
+      const facts = yield* readBranchFacts({ worktreePath: cwd, baselineSha });
+      assert.strictEqual(facts.changesFiles, false);
+      assert.deepStrictEqual(evaluateSettle(facts, branch, true), { status: "settled" });
     }),
   );
 

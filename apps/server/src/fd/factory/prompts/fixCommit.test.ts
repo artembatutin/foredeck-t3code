@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { evaluateSettle } from "../git/settle.ts";
 import { renderFixCommitPrompt } from "./fixCommit.ts";
 
 const branch = "work/fd-aaaaaa";
@@ -32,5 +33,37 @@ describe("renderFixCommitPrompt", () => {
     expect(prompt.startsWith(`Factory checked branch \`${branch}\` after your turn`)).toBe(true);
     expect(prompt).not.toContain("checkpoint");
     expect(prompt).not.toContain("resuming");
+  });
+
+  it("tells an author whose commits change no file to change one or report the item done", () => {
+    const settle = evaluateSettle(
+      {
+        branch,
+        clean: true,
+        baselineIsAncestor: true,
+        changesFiles: false,
+        commits: [
+          {
+            sha: "a".repeat(40),
+            subject: "feat: nothing at all",
+            body: "",
+            authorName: "Ada Lovelace",
+            authorEmail: "ada@example.com",
+            committerName: "Ada Lovelace",
+            committerEmail: "ada@example.com",
+          },
+        ],
+      },
+      branch,
+    );
+    const prompt = renderFixCommitPrompt({
+      problems: settle.status === "settled" ? [] : settle.problems.map((p) => p.description),
+      branch,
+      baseline,
+      checkpoint: null,
+    });
+    expect(prompt).toContain("- The branch changes no file: its files match the baseline");
+    expect(prompt).toContain("Change a file the task needs");
+    expect(prompt).toContain("report the item already done");
   });
 });
