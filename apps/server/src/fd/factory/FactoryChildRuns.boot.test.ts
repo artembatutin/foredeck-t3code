@@ -34,6 +34,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -210,7 +211,10 @@ const baseLayer = (world: World) =>
 const serverLayer = FactoryReactor.layer.pipe(
   Layer.provideMerge(FactoryService.layer),
   Layer.provideMerge(
-    FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+    FactoryWorker.layer.pipe(
+      Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+      Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+    ),
   ),
   Layer.provideMerge(FactorySettings.layer),
 );

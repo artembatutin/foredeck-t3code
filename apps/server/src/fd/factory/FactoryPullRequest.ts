@@ -608,31 +608,36 @@ export class FactoryPullRequest extends Context.Service<
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
     /**
-     * Pushes an ended delivery's branch to its remote under the same name when it holds commits
-     * beyond its baseline that the remote lacks, through the PR stage's gate and push: never forced,
-     * no pull request. None for a child, whose parent's branch it is. Never fails: a push the gate
-     * refuses, or one that fails, is logged with its reason.
+     * Pushes the commits of an ended delivery's branch that its remote lacks, through the PR stage's
+     * gate, never forced and without a pull request. Not for a child, whose branch is its parent's,
+     * nor a cancelled delivery unless the settings push one. Never fails: a refusal is logged.
      */
     readonly pushEnded: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
     /**
-     * Removes an ended delivery's worktree, never forced, when it is clean, no thread works in it,
-     * it is not the project's own checkout, and every commit up to its head is on its branch on
-     * the remote; the local branch stays. None for a child, whose parent's worktree it shares.
-     * Never fails: a worktree it keeps, or cannot remove, is logged with the reason.
+     * Removes an ended delivery's worktree, never forced, when the project's cleanup settings say
+     * so, it is clean, no thread works in it, it is not the project's own checkout, and every commit
+     * up to its head is on a branch, which this leaves. None for a child, whose parent's worktree it
+     * shares. Never fails: a worktree it keeps, or cannot remove, is logged with the reason.
      */
     readonly removeEndedWorktree: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
     /**
      * After the merge, ends the PR stage's watch (it counts as background work that keeps the
-     * worktree), pushes the branch (see `pushEnded`), then removes the worktree by
-     * `removeEndedWorktree`'s rule. Never fails.
+     * worktree), pushes the branch (see `pushEnded`) when it holds more than what merged, then
+     * removes the worktree by `removeEndedWorktree`'s rule. Never fails.
      */
     readonly closeOutWorktree: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
+    /**
+     * The head its host merged; null when its pull request did not merge, or that cannot be read.
+     */
+    readonly mergedHead: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    ) => Effect.Effect<string | null>;
   }
 >()("t3/fd/factory/FactoryPullRequest") {}
 
@@ -1711,8 +1716,9 @@ const make = Effect.gen(function* () {
     "FactoryPullRequest.removeEndedWorktree",
   )(
     function* (delivery) {
-      const { worktreePath, branch } = delivery.state;
+      const { worktreePath } = delivery.state;
       if (delivery.parentId !== null || worktreePath === null) return;
+      if (!(yield* settings.get(delivery.projectId)).cleanup.removeWorktree) return;
       const kept = (reason: string) =>
         Effect.logInfo(`factory kept an ended delivery's worktree: ${reason}`);
       const project = Option.getOrUndefined(
@@ -1740,20 +1746,19 @@ const make = Effect.gen(function* () {
           "factory removed an ended delivery's worktree: nothing was committed in it",
         );
       }
-      const target = yield* readPushTarget({ worktreePath, branch }).pipe(
-        Effect.provideContext(context),
-      );
-      const unpushed =
-        target === null
-          ? null
-          : yield* readOutgoingCommits({
-              worktreePath,
-              target,
-              headSha: current.value.headSha,
-              branchOnly: true,
-            }).pipe(Effect.provideContext(context));
-      if (unpushed === null) return yield* kept("whether its branch is on the remote is unknown");
-      if (unpushed.length > 0) return yield* kept("its head is not on its branch on the remote");
+      const holders = yield* git.execute({
+        operation: "FactoryPullRequest.branchesHolding",
+        cwd: worktreePath,
+        args: [
+          "for-each-ref",
+          "--count=1",
+          `--contains=${current.value.headSha}`,
+          "refs/heads/",
+          "refs/remotes/",
+        ],
+        timeoutMs: 30_000,
+      });
+      if (holders.stdout.trim() === "") return yield* kept("no branch holds its head");
       // Not forced: Git refuses a worktree that changed since it was read.
       yield* gitWorkflow.removeWorktree({ cwd: project.workspaceRoot, path: worktreePath });
       yield* Effect.logInfo("factory removed an ended delivery's worktree");
@@ -1769,12 +1774,33 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const mergedHead: FactoryPullRequest["Service"]["mergedHead"] = Effect.fn(
+    "FactoryPullRequest.mergedHead",
+  )(function* (delivery) {
+    const { pullRequest } = delivery.state;
+    const threadId = followedThread(delivery.state);
+    if (pullRequest === null || threadId === undefined) return null;
+    const saved = yield* readSavedOnce(delivery, pullRequest, threadId);
+    return saved?.state === "merged" ? (saved.headSha ?? null) : null;
+  }, Effect.catchCause(unreadAsNull));
+
   const closeOutWorktree: FactoryPullRequest["Service"]["closeOutWorktree"] = Effect.fn(
     "FactoryPullRequest.closeOutWorktree",
   )(function* (delivery) {
     yield* endMergedWatch(delivery);
-    // Before the worktree goes: a commit made since the merge reaches the remote.
-    yield* pushEnded(delivery);
+    // Before the worktree goes: a commit made since the merge reaches the remote. With none, a push
+    // would only bring back a branch the host deleted as it merged.
+    const merged = yield* mergedHead(delivery);
+    const { worktreePath } = delivery.state;
+    const head =
+      merged === null || worktreePath === null
+        ? null
+        : yield* readWorktreeState(worktreePath).pipe(
+            Effect.map(({ headSha }) => headSha),
+            Effect.orElseSucceed(() => null),
+            Effect.provideContext(context),
+          );
+    if (merged === null || head !== merged) yield* pushEnded(delivery);
     yield* removeEndedWorktree(delivery);
   });
 
@@ -1951,6 +1977,12 @@ const make = Effect.gen(function* () {
       const { deliveryId, projectId, state } = delivery;
       const { worktreePath } = state;
       if (delivery.parentId !== null || worktreePath === null || state.baseline === null) return;
+      if (
+        state.status === "cancelled" &&
+        (yield* settings.get(projectId)).cleanup.onCancel !== "push"
+      ) {
+        return;
+      }
       const { headSha } = yield* readWorktreeState(worktreePath).pipe(
         Effect.provideContext(context),
       );
@@ -2244,6 +2276,7 @@ const make = Effect.gen(function* () {
     pushEnded,
     removeEndedWorktree,
     closeOutWorktree,
+    mergedHead,
   });
 });
 

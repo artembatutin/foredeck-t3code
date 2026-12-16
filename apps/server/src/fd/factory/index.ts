@@ -5,10 +5,12 @@ import * as Layer from "effect/Layer";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import { forkParked } from "../../serverActivation.ts";
+import * as BranchHygiene from "../branch-hygiene/index.ts";
 import { RepositorySet } from "../multirepo/index.ts";
 import { WorkOwnedLabels, WorkThreads } from "../work-management/index.ts";
 import * as FactoryAutoStart from "./FactoryAutoStart.ts";
 import * as FactoryAutomaticTurns from "./FactoryAutomaticTurns.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryBranchClaims from "./FactoryBranchClaims.ts";
 import * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
@@ -76,9 +78,6 @@ export const layerPersistence = Layer.mergeAll(
   FactoryAutomaticTurnStore.layer,
 ).pipe(Layer.provide(FactoryMigrations.layer));
 
-/** Which branches Factory made, declared to branch cleanup where the layers are composed. */
-export const layerBranchClaims = FactoryBranchClaims.layer;
-
 /**
  * The Factory service, settings and worker over Factory persistence, for transports and the
  * reactor; its effects stay private. server.ts also mounts `layerPersistence` with core and Work
@@ -135,10 +134,13 @@ export const layerLive = FactoryAutoStart.layer.pipe(
       FactoryRecord.layer,
       FactoryPullRequest.layer,
       FactoryChildren.layer,
+      FactoryBranchCleanup.layer,
       FactoryWorkComments.layer,
     ),
   ),
   Layer.provide(FactoryEvidence.layer),
+  // Merged out for its own RPC handlers; it asks here which branches Factory's deliveries use.
+  Layer.provideMerge(BranchHygiene.layerLive.pipe(Layer.provide(FactoryBranchClaims.layer))),
   // Read when the service and thread effects are built, so both ask the GitHub CLI.
   Layer.provide(FactoryForgeScopes.layerGitHubCli),
   Layer.provideMerge(FactoryCommandSetup.layer),

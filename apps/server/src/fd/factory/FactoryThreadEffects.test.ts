@@ -61,6 +61,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -274,6 +275,7 @@ const fakes = (world: World) =>
 const makeLayer = (world: World) =>
   FactoryWorker.layer.pipe(
     Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+    Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provideMerge(

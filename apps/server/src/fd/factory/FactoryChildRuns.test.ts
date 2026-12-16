@@ -490,55 +490,58 @@ describe("an approved parent's children", () => {
   );
 
   it.live("are cancelled with their parent, and the running one's author is interrupted", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const factory = yield* service;
-        const parent = yield* approvedParent(world);
-        const [first, second] = parent.children;
-        const author = yield* world.launched(first);
-        yield* authorCommits(parent.worktreePath, "feat: export the table as CSV", "csv\n");
-        const committed = yield* head(parent.worktreePath);
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const factory = yield* service;
+          const parent = yield* approvedParent(world);
+          const [first, second] = parent.children;
+          const author = yield* world.launched(first);
+          yield* authorCommits(parent.worktreePath, "feat: export the table as CSV", "csv\n");
+          const committed = yield* head(parent.worktreePath);
 
-        const cancelled = yield* factory.cancel(parent.parentId).pipe(Effect.orDie);
-        assert.strictEqual(cancelled.state.status, "cancelled");
-        yield* drainFactory;
-        yield* drainOrchestration;
-        const firstCancelled = yield* stateOf(first);
-        const secondCancelled = yield* stateOf(second);
-        assert.strictEqual(firstCancelled.status, "cancelled");
-        assert.isNull(firstCancelled.awaiting);
-        // The child it never started goes with it, so its item can be delivered again.
-        assert.strictEqual(secondCancelled.status, "cancelled");
-        // The running author's turn was asked to stop, through the thread's own interrupt.
-        const turn = world.provider.started.find(({ runId }) => runId === author.runId);
-        assert.deepStrictEqual(
-          world.provider.interrupted.map(({ providerTurnId }) => providerTurnId),
-          [`provider-turn:${turn?.attemptId}`],
-        );
-        assert.deepStrictEqual((yield* attemptsOf(first)).at(-1), ["author", "cancelled"]);
+          const cancelled = yield* factory.cancel(parent.parentId).pipe(Effect.orDie);
+          assert.strictEqual(cancelled.state.status, "cancelled");
+          yield* drainFactory;
+          yield* drainOrchestration;
+          const firstCancelled = yield* stateOf(first);
+          const secondCancelled = yield* stateOf(second);
+          assert.strictEqual(firstCancelled.status, "cancelled");
+          assert.isNull(firstCancelled.awaiting);
+          // The child it never started goes with it, so its item can be delivered again.
+          assert.strictEqual(secondCancelled.status, "cancelled");
+          // The running author's turn was asked to stop, through the thread's own interrupt.
+          const turn = world.provider.started.find(({ runId }) => runId === author.runId);
+          assert.deepStrictEqual(
+            world.provider.interrupted.map(({ providerTurnId }) => providerTurnId),
+            [`provider-turn:${turn?.attemptId}`],
+          );
+          assert.deepStrictEqual((yield* attemptsOf(first)).at(-1), ["author", "cancelled"]);
 
-        // Its run then completes anyway: neither delivery takes it.
-        yield* world.endRun(author.runId, "completed");
-        assert.deepStrictEqual(yield* stateOf(parent.parentId), cancelled.state);
-        assert.deepStrictEqual(yield* stateOf(first), firstCancelled);
-        assert.deepStrictEqual(yield* stateOf(second), secondCancelled);
-        assert.strictEqual(turnsOf(world, author.threadId).length, 1);
+          // Its run then completes anyway: neither delivery takes it.
+          yield* world.endRun(author.runId, "completed");
+          assert.deepStrictEqual(yield* stateOf(parent.parentId), cancelled.state);
+          assert.deepStrictEqual(yield* stateOf(first), firstCancelled);
+          assert.deepStrictEqual(yield* stateOf(second), secondCancelled);
+          assert.strictEqual(turnsOf(world, author.threadId).length, 1);
 
-        // Its threads stopped and its branch on origin, the clean worktree goes; the branch keeps
-        // the child's commit, locally and on origin.
-        assert.isFalse(yield* fileSystem.exists(parent.worktreePath));
-        assert.strictEqual(
-          yield* git(world.root, ["rev-parse", `refs/heads/${parent.branch}`]),
-          committed,
-        );
-        assert.strictEqual(yield* remoteHead(world, parent.branch), committed);
-      }),
+          // Its threads stopped and its branch on origin, the clean worktree goes; the branch keeps
+          // the child's commit, locally and on origin.
+          assert.isFalse(yield* fileSystem.exists(parent.worktreePath));
+          assert.strictEqual(
+            yield* git(world.root, ["rev-parse", `refs/heads/${parent.branch}`]),
+            committed,
+          );
+          assert.strictEqual(yield* remoteHead(world, parent.branch), committed);
+        }),
+      { cleanup: { onCancel: "push" } },
     ),
   );
 
   it.live(
-    "keep a cancelled parent's worktree that holds a child's commit missing from origin",
+    "keep a child's commit on the cancelled parent's local branch when nothing is pushed",
     () =>
       withProject(verifyCommands.passes, (world) =>
         Effect.gen(function* () {
@@ -547,12 +550,7 @@ describe("an approved parent's children", () => {
           const parent = yield* approvedParent(world);
           const [first] = parent.children;
           const author = yield* world.launched(first);
-          // The publication checks refuse this commit, so the branch never reaches origin.
-          yield* authorCommits(
-            parent.worktreePath,
-            "feat: export the table as CSV with Claude",
-            "csv\n",
-          );
+          yield* authorCommits(parent.worktreePath, "feat: export the table as CSV", "csv\n");
           const committed = yield* head(parent.worktreePath);
           assert.notStrictEqual(committed, parent.branchStart);
 
@@ -563,10 +561,13 @@ describe("an approved parent's children", () => {
           yield* drainFactory;
           yield* drainOrchestration;
 
-          // Its head is past the baseline and not on origin, so the worktree stays at the commit.
+          // A cancel pushes nothing by default; the clean worktree goes, as its branch holds its head.
           assert.strictEqual(yield* remoteHead(world, parent.branch), "");
-          assert.isTrue(yield* fileSystem.exists(parent.worktreePath));
-          assert.strictEqual(yield* head(parent.worktreePath), committed);
+          assert.isFalse(yield* fileSystem.exists(parent.worktreePath));
+          assert.strictEqual(
+            yield* git(world.root, ["rev-parse", `refs/heads/${parent.branch}`]),
+            committed,
+          );
         }),
       ),
   );
@@ -647,72 +648,75 @@ describe("an approved parent's children", () => {
   it.live(
     "are cancelled with their parent when the owner cancels one, approved ones keeping approvals",
     () =>
-      withProject(verifyCommands.passes, (world) =>
-        Effect.gen(function* () {
-          const fileSystem = yield* FileSystem.FileSystem;
-          const factory = yield* service;
-          const parent = yield* approvedParent(world, { plan: threeTaskPlan });
-          const [first, second] = parent.children;
-          const third = parent.all[2] ?? assert.fail("Three children exist.");
-          yield* authorDone(world, first, "feat: export the table as CSV", "csv\n");
-          yield* passReview(world, first);
-          const approved = yield* head(parent.worktreePath);
-          const author = yield* world.launched(second);
-          yield* authorCommits(parent.worktreePath, "fix: write a header row first", "h\ncsv\n");
-          const committed = yield* head(parent.worktreePath);
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const fileSystem = yield* FileSystem.FileSystem;
+            const factory = yield* service;
+            const parent = yield* approvedParent(world, { plan: threeTaskPlan });
+            const [first, second] = parent.children;
+            const third = parent.all[2] ?? assert.fail("Three children exist.");
+            yield* authorDone(world, first, "feat: export the table as CSV", "csv\n");
+            yield* passReview(world, first);
+            const approved = yield* head(parent.worktreePath);
+            const author = yield* world.launched(second);
+            yield* authorCommits(parent.worktreePath, "fix: write a header row first", "h\ncsv\n");
+            const committed = yield* head(parent.worktreePath);
 
-          // Owner decision: cancelling a child cancels its parent and its unfinished siblings.
-          const cancelled = yield* factory.cancel(second).pipe(Effect.orDie);
-          assert.strictEqual(cancelled.state.status, "cancelled");
-          yield* drainFactory;
-          yield* drainOrchestration;
-          const ended = {
-            parent: yield* stateOf(parent.parentId),
-            first: yield* stateOf(first),
-            second: yield* stateOf(second),
-            third: yield* stateOf(third),
-          };
-          assert.strictEqual(ended.parent.status, "cancelled");
-          assert.isNull(ended.parent.awaiting);
-          assert.strictEqual(ended.second.status, "cancelled");
-          assert.strictEqual(ended.third.status, "cancelled");
-          // The approved child ends too, freeing its item, and keeps its approval, as the parent's
-          // task does.
-          assert.strictEqual(ended.first.status, "cancelled");
-          assert.strictEqual((yield* taskRows(parent.parentId))[0]?.lastReviewedSha, approved);
-          const { evidence } = yield* approvalEvidence(world, first, "export-csv");
-          assert.strictEqual(evidence.headSha, approved);
-          // The cancelled child's author was asked to stop its run, through the thread's interrupt.
-          const turn = world.provider.started.find(({ runId }) => runId === author.runId);
-          assert.deepStrictEqual(
-            world.provider.interrupted.map(({ providerTurnId }) => providerTurnId),
-            [`provider-turn:${turn?.attemptId}`],
-          );
-
-          // It cannot resume, and its run's late end changes no delivery.
-          const refused = yield* Effect.flip(factory.resume(second));
-          assert.strictEqual(refused._tag, "FactoryResumeRefusedError");
-          yield* world.endRun(author.runId, "completed");
-          assert.deepStrictEqual(
-            {
+            // Owner decision: cancelling a child cancels its parent and its unfinished siblings.
+            const cancelled = yield* factory.cancel(second).pipe(Effect.orDie);
+            assert.strictEqual(cancelled.state.status, "cancelled");
+            yield* drainFactory;
+            yield* drainOrchestration;
+            const ended = {
               parent: yield* stateOf(parent.parentId),
               first: yield* stateOf(first),
               second: yield* stateOf(second),
               third: yield* stateOf(third),
-            },
-            ended,
-          );
-          assert.strictEqual(turnsOf(world, author.threadId).length, 1);
+            };
+            assert.strictEqual(ended.parent.status, "cancelled");
+            assert.isNull(ended.parent.awaiting);
+            assert.strictEqual(ended.second.status, "cancelled");
+            assert.strictEqual(ended.third.status, "cancelled");
+            // The approved child ends too, freeing its item, and keeps its approval, as the parent's
+            // task does.
+            assert.strictEqual(ended.first.status, "cancelled");
+            assert.strictEqual((yield* taskRows(parent.parentId))[0]?.lastReviewedSha, approved);
+            const { evidence } = yield* approvalEvidence(world, first, "export-csv");
+            assert.strictEqual(evidence.headSha, approved);
+            // The cancelled child's author was asked to stop its run, through the thread's interrupt.
+            const turn = world.provider.started.find(({ runId }) => runId === author.runId);
+            assert.deepStrictEqual(
+              world.provider.interrupted.map(({ providerTurnId }) => providerTurnId),
+              [`provider-turn:${turn?.attemptId}`],
+            );
 
-          // Its threads stopped and its branch on origin, the clean worktree goes; the branch keeps
-          // every commit, locally and on origin.
-          assert.isFalse(yield* fileSystem.exists(parent.worktreePath));
-          assert.strictEqual(
-            yield* git(world.root, ["rev-parse", `refs/heads/${parent.branch}`]),
-            committed,
-          );
-          assert.strictEqual(yield* remoteHead(world, parent.branch), committed);
-        }),
+            // It cannot resume, and its run's late end changes no delivery.
+            const refused = yield* Effect.flip(factory.resume(second));
+            assert.strictEqual(refused._tag, "FactoryResumeRefusedError");
+            yield* world.endRun(author.runId, "completed");
+            assert.deepStrictEqual(
+              {
+                parent: yield* stateOf(parent.parentId),
+                first: yield* stateOf(first),
+                second: yield* stateOf(second),
+                third: yield* stateOf(third),
+              },
+              ended,
+            );
+            assert.strictEqual(turnsOf(world, author.threadId).length, 1);
+
+            // Its threads stopped and its branch on origin, the clean worktree goes; the branch keeps
+            // every commit, locally and on origin.
+            assert.isFalse(yield* fileSystem.exists(parent.worktreePath));
+            assert.strictEqual(
+              yield* git(world.root, ["rev-parse", `refs/heads/${parent.branch}`]),
+              committed,
+            );
+            assert.strictEqual(yield* remoteHead(world, parent.branch), committed);
+          }),
+        { cleanup: { onCancel: "push" } },
       ),
   );
 
@@ -930,7 +934,7 @@ describe("an approved parent's children", () => {
               committed,
             );
           }),
-        { manualReactor: true },
+        { manualReactor: true, cleanup: { onCancel: "push" } },
       ).pipe(Effect.orDie),
   );
 });

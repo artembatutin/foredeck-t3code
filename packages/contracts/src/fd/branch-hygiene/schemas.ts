@@ -11,7 +11,7 @@ import {
 
 /** The most rows one listing page holds, and the most targets one removal takes. */
 const BRANCH_LIST_PAGE_MAX = 200;
-const BRANCH_REMOVE_MAX = 100;
+export const BRANCH_REMOVE_MAX = 100;
 
 /** Branches no cleanup or action deletes. `*` matches within one path segment, `**` across them. */
 export const BranchProtectionSettings = Schema.Struct({

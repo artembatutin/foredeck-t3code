@@ -61,6 +61,8 @@ const REF_CACHE_MAX = 8;
 const USES_MAX = 6;
 const DAY_MS = 24 * 60 * 60_000;
 
+export type BranchTarget = Extract<CleanupTarget, { readonly kind: "branch" }>;
+
 export interface RemoveOptions {
   /**
    * Tips a host merged by squash or rebase, whose commits the base never holds as such. A branch
@@ -84,6 +86,11 @@ export class BranchHygiene extends Context.Service<
     readonly preview: (
       input: BranchProjectInput,
     ) => Effect.Effect<CleanupPreview, BranchHygieneError>;
+    /** Where the named branches point, here and on the project's own remote as last fetched. */
+    readonly tips: (input: {
+      readonly projectId: ProjectId;
+      readonly names: ReadonlyArray<string>;
+    }) => Effect.Effect<ReadonlyArray<BranchTarget>, BranchHygieneError>;
     readonly fetch: (input: BranchFetchInput) => Effect.Effect<void, BranchHygieneError>;
     readonly remove: (
       input: CleanupRemoveInput,
@@ -130,7 +137,7 @@ const candidatesOf = (
   return rows.map((row) => ({ scope, remote, name: row.ref.slice(prefix.length), row }));
 };
 
-const targetOf = ({ scope, remote, name, row }: Candidate): CleanupTarget => ({
+const targetOf = ({ scope, remote, name, row }: Candidate): BranchTarget => ({
   kind: "branch",
   scope,
   remote,
@@ -546,6 +553,32 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const tips: BranchHygiene["Service"]["tips"] = Effect.fn("BranchHygiene.tips")(function* ({
+    projectId,
+    names,
+  }) {
+    const { root, own } = yield* open(projectId);
+    const wanted = new Map<string, Pick<BranchTarget, "scope" | "remote" | "name">>(
+      names.flatMap((name) => [
+        [`refs/heads/${name}`, { scope: "local", remote: null, name }] as const,
+        ...(own === null
+          ? []
+          : [[`refs/remotes/${own}/${name}`, { scope: "remote", remote: own, name }] as const]),
+      ]),
+    );
+    const listed = yield* readGit(git, root, [
+      "for-each-ref",
+      "--format=%(refname) %(objectname)",
+      "refs/heads/",
+      ...(own === null ? [] : [`refs/remotes/${own}/`]),
+    ]);
+    return listed.split("\n").flatMap((line): ReadonlyArray<BranchTarget> => {
+      const [ref = "", sha = ""] = line.split(" ");
+      const branch = wanted.get(ref);
+      return branch === undefined ? [] : [{ kind: "branch", ...branch, sha }];
+    });
+  });
+
   const fetch: BranchHygiene["Service"]["fetch"] = Effect.fn("BranchHygiene.fetch")(
     function* (input) {
       const repository = yield* open(input.projectId);
@@ -841,7 +874,7 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return BranchHygiene.of({ list, worktrees, preview, fetch, remove, restore });
+  return BranchHygiene.of({ list, worktrees, preview, tips, fetch, remove, restore });
 });
 
 export const layer = Layer.effect(BranchHygiene, make);

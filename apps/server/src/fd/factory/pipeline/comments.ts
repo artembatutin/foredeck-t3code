@@ -276,7 +276,7 @@ export const transitionComment = (
         return { status: "cancelled", body: "The delivery was cancelled." };
       }
       const closed = (url: string) =>
-        `Pull request #${pullRequest.number}${url} for this item was closed without merging, so Factory cancelled the delivery; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.`;
+        `Pull request #${pullRequest.number}${url} for this item was closed without merging, so Factory cancelled the delivery; its branch and worktree follow the project's cleanup settings.`;
       return {
         status: "cancelled",
         body: firstPublishable([closed(` ${pullRequest.url}`)], closed("")),

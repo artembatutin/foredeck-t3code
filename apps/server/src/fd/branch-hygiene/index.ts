@@ -4,7 +4,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as BranchHygieneModule from "./BranchHygiene.ts";
 import * as OpenPullRequestsModule from "./OpenPullRequests.ts";
 
-export { BranchHygiene, type RemoveOptions } from "./BranchHygiene.ts";
+export { BranchHygiene, type BranchTarget } from "./BranchHygiene.ts";
 export { BranchClaims, type BranchClaim, BranchClaimsError } from "./BranchClaims.ts";
 export { readCheckoutThreads, resolvedPath, runsIn } from "./checkoutUse.ts";
 export { layerWsRpc, WS_METHOD_TAGS } from "./rpc.ts";

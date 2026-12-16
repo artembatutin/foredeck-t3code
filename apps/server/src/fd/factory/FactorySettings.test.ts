@@ -113,6 +113,13 @@ describe("FactorySettings", () => {
           parentBranchPattern: "release/{key}",
           parentPullRequestDraft: false,
         },
+        cleanup: {
+          deleteRemoteAfterMerge: true,
+          deleteLocalAfterMerge: true,
+          removeWorktree: true,
+          onCancel: "keep_local",
+          proposeAfterDays: null,
+        },
         intake: "owner",
       });
       assert.strictEqual(yield* settingsRows, 0);

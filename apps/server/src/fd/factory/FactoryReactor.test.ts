@@ -42,6 +42,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -357,6 +358,7 @@ const setup = Effect.gen(function* () {
   });
   const worker = FactoryWorker.layer.pipe(
     Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+    Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provide(failingStore(world)),

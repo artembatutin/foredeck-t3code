@@ -49,6 +49,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -222,7 +223,10 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
   };
   const layer = FactoryService.layer.pipe(
     Layer.provideMerge(
-      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+      FactoryWorker.layer.pipe(
+        Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+        Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+      ),
     ),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
@@ -767,6 +771,9 @@ const remoteHead = (world: { readonly root: string }, branch: string) =>
  * Starts a delivery of the item, has its author commit `subject`, runs `beforeCancel` in its
  * worktree, cancels it and lets it settle.
  */
+/** A project whose cancelled deliveries push their branch. */
+const pushesOnCancel = { cleanup: { onCancel: "push" } } as const;
+
 const cancelledWithCommit = <E = never, R = never>(
   world: HarnessWorld,
   subject: string,
@@ -982,95 +989,99 @@ describe("stop and cancel on the server's real stack", () => {
   );
 
   it.live("cancels mid-review: the reviewer stops, its run and review change nothing", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const factory = yield* Factory.FactoryService.FactoryService;
-        const author = yield* world.start;
-        yield* authorCommits(author.worktreePath, "feat: add the export button");
-        yield* world.endRun(author.runId, "completed");
-        const reviewing = yield* harnessStateOf(author.deliveryId);
-        assert.strictEqual(reviewing.stage, "review");
-        if (reviewing.awaiting?.type !== "run") return assert.fail("The reviewer is not running.");
-        const reviewer = reviewing.awaiting;
-        assert.strictEqual(yield* runReached(reviewer.runId, ["starting", ...ended]), "starting");
-        yield* drainOrchestration;
-        const authored = yield* git(author.worktreePath, ["rev-parse", "HEAD"]);
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const factory = yield* Factory.FactoryService.FactoryService;
+          const author = yield* world.start;
+          yield* authorCommits(author.worktreePath, "feat: add the export button");
+          yield* world.endRun(author.runId, "completed");
+          const reviewing = yield* harnessStateOf(author.deliveryId);
+          assert.strictEqual(reviewing.stage, "review");
+          if (reviewing.awaiting?.type !== "run")
+            return assert.fail("The reviewer is not running.");
+          const reviewer = reviewing.awaiting;
+          assert.strictEqual(yield* runReached(reviewer.runId, ["starting", ...ended]), "starting");
+          yield* drainOrchestration;
+          const authored = yield* git(author.worktreePath, ["rev-parse", "HEAD"]);
 
-        const cancelled = yield* factory.cancel(author.deliveryId);
-        assert.strictEqual(cancelled.state.status, "cancelled");
-        yield* drainOrchestration;
-        // The reviewer's turn was asked to stop, through the thread's own interrupt.
-        const reviewTurn = world.provider.started.find((turn) => turn.runId === reviewer.runId);
-        assert.deepStrictEqual(
-          world.provider.interrupted.map(({ providerTurnId }) => providerTurnId),
-          [`provider-turn:${reviewTurn?.attemptId}`],
-        );
+          const cancelled = yield* factory.cancel(author.deliveryId);
+          assert.strictEqual(cancelled.state.status, "cancelled");
+          yield* drainOrchestration;
+          // The reviewer's turn was asked to stop, through the thread's own interrupt.
+          const reviewTurn = world.provider.started.find((turn) => turn.runId === reviewer.runId);
+          assert.deepStrictEqual(
+            world.provider.interrupted.map(({ providerTurnId }) => providerTurnId),
+            [`provider-turn:${reviewTurn?.attemptId}`],
+          );
 
-        // The worktree stays while the reviewer still works in it.
-        assert.isTrue(yield* fileSystem.exists(author.worktreePath));
-        assert.deepStrictEqual(world.worktreeRemovals, []);
+          // The worktree stays while the reviewer still works in it.
+          assert.isTrue(yield* fileSystem.exists(author.worktreePath));
+          assert.deepStrictEqual(world.worktreeRemovals, []);
 
-        // Its run then completes anyway, and its review arrives: neither changes the delivery.
-        yield* world.endRun(reviewer.runId, "completed");
-        const refused = yield* Effect.flip(
-          factory.submitReview({ threadId: reviewer.threadId, review: passingReview }),
-        );
-        if (!isReviewRefused(refused)) {
-          return assert.fail(`Expected a refused review, got ${refused._tag}.`);
-        }
-        assert.strictEqual(refused.reason, "not_reviewer");
-        yield* drainFactory;
-        assert.deepStrictEqual(yield* harnessStateOf(author.deliveryId), cancelled.state);
-        // No pull request: the cancel only pushed the branch.
-        assert.deepStrictEqual(
-          world.pullRequestCalls.map(({ input }) => [input.action, input.expectedHeadSha]),
-          [["push", authored]],
-        );
+          // Its run then completes anyway, and its review arrives: neither changes the delivery.
+          yield* world.endRun(reviewer.runId, "completed");
+          const refused = yield* Effect.flip(
+            factory.submitReview({ threadId: reviewer.threadId, review: passingReview }),
+          );
+          if (!isReviewRefused(refused)) {
+            return assert.fail(`Expected a refused review, got ${refused._tag}.`);
+          }
+          assert.strictEqual(refused.reason, "not_reviewer");
+          yield* drainFactory;
+          assert.deepStrictEqual(yield* harnessStateOf(author.deliveryId), cancelled.state);
+          // No pull request: the cancel only pushed the branch.
+          assert.deepStrictEqual(
+            world.pullRequestCalls.map(({ input }) => [input.action, input.expectedHeadSha]),
+            [["push", authored]],
+          );
 
-        // Its threads stopped and its branch on origin, the clean worktree goes, once; the branch
-        // and the author's commit stay.
-        assert.isFalse(yield* fileSystem.exists(author.worktreePath));
-        assert.deepStrictEqual(world.worktreeRemovals, [
-          { cwd: world.root, path: author.worktreePath },
-        ]);
-        assert.strictEqual(
-          yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.state.branch}`]),
-          authored,
-        );
+          // Its threads stopped and its branch on origin, the clean worktree goes, once; the branch
+          // and the author's commit stay.
+          assert.isFalse(yield* fileSystem.exists(author.worktreePath));
+          assert.deepStrictEqual(world.worktreeRemovals, [
+            { cwd: world.root, path: author.worktreePath },
+          ]);
+          assert.strictEqual(
+            yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.state.branch}`]),
+            authored,
+          );
 
-        // Cancelled once, the delivery refuses another cancel.
-        const again = yield* Effect.flip(factory.cancel(author.deliveryId));
-        assert.isTrue(isCancelRefused(again));
+          // Cancelled once, the delivery refuses another cancel.
+          const again = yield* Effect.flip(factory.cancel(author.deliveryId));
+          assert.isTrue(isCancelRefused(again));
 
-        // A new delivery of the item starts over: its author launches on a branch and worktree
-        // of its own, from the project's HEAD, and the cancelled delivery's work stays as it was.
-        const restart = yield* world.start;
-        assert.notStrictEqual(restart.deliveryId, author.deliveryId);
-        const restarted = yield* harnessStateOf(restart.deliveryId);
-        assert.strictEqual(restarted.status, "running");
-        assert.strictEqual(restarted.stage, "author");
-        assert.strictEqual(restarted.branch, `${cancelled.state.branch}-2`);
-        assert.notStrictEqual(restart.worktreePath, author.worktreePath);
-        assert.strictEqual(
-          yield* git(restart.worktreePath, ["branch", "--show-current"]),
-          restarted.branch,
-        );
-        assert.strictEqual(
-          yield* git(restart.worktreePath, ["rev-parse", "HEAD"]),
-          yield* git(world.root, ["rev-parse", "main"]),
-        );
-        assert.notStrictEqual(restarted.baseline, authored);
-        assert.strictEqual(
-          world.provider.started.filter((turn) => turn.threadId === restart.threadId).length,
-          1,
-        );
-        assert.strictEqual(
-          yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.state.branch}`]),
-          authored,
-        );
-        assert.deepStrictEqual(yield* harnessStateOf(author.deliveryId), cancelled.state);
-      }),
+          // A new delivery of the item starts over: its author launches on a branch and worktree
+          // of its own, from the project's HEAD, and the cancelled delivery's work stays as it was.
+          const restart = yield* world.start;
+          assert.notStrictEqual(restart.deliveryId, author.deliveryId);
+          const restarted = yield* harnessStateOf(restart.deliveryId);
+          assert.strictEqual(restarted.status, "running");
+          assert.strictEqual(restarted.stage, "author");
+          assert.strictEqual(restarted.branch, `${cancelled.state.branch}-2`);
+          assert.notStrictEqual(restart.worktreePath, author.worktreePath);
+          assert.strictEqual(
+            yield* git(restart.worktreePath, ["branch", "--show-current"]),
+            restarted.branch,
+          );
+          assert.strictEqual(
+            yield* git(restart.worktreePath, ["rev-parse", "HEAD"]),
+            yield* git(world.root, ["rev-parse", "main"]),
+          );
+          assert.notStrictEqual(restarted.baseline, authored);
+          assert.strictEqual(
+            world.provider.started.filter((turn) => turn.threadId === restart.threadId).length,
+            1,
+          );
+          assert.strictEqual(
+            yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.state.branch}`]),
+            authored,
+          );
+          assert.deepStrictEqual(yield* harnessStateOf(author.deliveryId), cancelled.state);
+        }),
+      pushesOnCancel,
     ).pipe(Effect.orDie),
   );
 
@@ -1266,95 +1277,107 @@ describe("stop and cancel on the server's real stack", () => {
     ).pipe(Effect.orDie),
   );
   it.live("pushes a cancelled delivery's unpushed commit to its branch on origin, once", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const factory = yield* Factory.FactoryService.FactoryService;
-        const author = yield* world.start;
-        yield* authorCommits(author.worktreePath, "feat: add the export button");
-        const authored = yield* git(author.worktreePath, ["rev-parse", "HEAD"]);
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const factory = yield* Factory.FactoryService.FactoryService;
+          const author = yield* world.start;
+          yield* authorCommits(author.worktreePath, "feat: add the export button");
+          const authored = yield* git(author.worktreePath, ["rev-parse", "HEAD"]);
 
-        const cancelled = yield* factory.cancel(author.deliveryId);
-        assert.strictEqual(cancelled.state.status, "cancelled");
-        yield* drainFactory;
-        yield* world.endRun(author.runId, "cancelled");
-        yield* drainFactory;
+          const cancelled = yield* factory.cancel(author.deliveryId);
+          assert.strictEqual(cancelled.state.status, "cancelled");
+          yield* drainFactory;
+          yield* world.endRun(author.runId, "cancelled");
+          yield* drainFactory;
 
-        const branch = cancelled.state.branch;
-        assert.deepStrictEqual(
-          world.pullRequestCalls.map(({ input, branch }) => [
-            input.action,
-            input.expectedHeadSha,
-            branch,
-          ]),
-          [["push", authored, branch]],
-        );
-        assert.strictEqual(yield* remoteHead(world, branch), authored);
-        assert.deepStrictEqual(yield* harnessStateOf(author.deliveryId), cancelled.state);
-      }),
+          const branch = cancelled.state.branch;
+          assert.deepStrictEqual(
+            world.pullRequestCalls.map(({ input, branch }) => [
+              input.action,
+              input.expectedHeadSha,
+              branch,
+            ]),
+            [["push", authored, branch]],
+          );
+          assert.strictEqual(yield* remoteHead(world, branch), authored);
+          assert.deepStrictEqual(yield* harnessStateOf(author.deliveryId), cancelled.state);
+        }),
+      pushesOnCancel,
     ).pipe(Effect.orDie),
   );
 
   it.live("pushes nothing for a cancelled delivery whose branch has no commit of its own", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const factory = yield* Factory.FactoryService.FactoryService;
-        const empty = yield* world.start;
-        const cancelled = yield* factory.cancel(empty.deliveryId);
-        yield* drainFactory;
-        yield* world.endRun(empty.runId, "cancelled");
-        assert.strictEqual(yield* remoteHead(world, cancelled.state.branch), "");
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const factory = yield* Factory.FactoryService.FactoryService;
+          const empty = yield* world.start;
+          const cancelled = yield* factory.cancel(empty.deliveryId);
+          yield* drainFactory;
+          yield* world.endRun(empty.runId, "cancelled");
+          assert.strictEqual(yield* remoteHead(world, cancelled.state.branch), "");
 
-        // The item's next delivery, cancelled with a commit, pushes its own branch and no other.
-        const next = yield* cancelledWithCommit(world, "feat: add the export button");
-        assert.deepStrictEqual(
-          world.pullRequestCalls.map(({ input, branch }) => [input.action, branch]),
-          [["push", next.branch]],
-        );
-        assert.strictEqual(yield* remoteHead(world, next.branch), next.head);
-        assert.strictEqual(yield* remoteHead(world, cancelled.state.branch), "");
-      }),
+          // The item's next delivery, cancelled with a commit, pushes its own branch and no other.
+          const next = yield* cancelledWithCommit(world, "feat: add the export button");
+          assert.deepStrictEqual(
+            world.pullRequestCalls.map(({ input, branch }) => [input.action, branch]),
+            [["push", next.branch]],
+          );
+          assert.strictEqual(yield* remoteHead(world, next.branch), next.head);
+          assert.strictEqual(yield* remoteHead(world, cancelled.state.branch), "");
+        }),
+      pushesOnCancel,
     ).pipe(Effect.orDie),
   );
 
   it.live("pushes nothing the publication checks refuse, and the delivery stays cancelled", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const refused = yield* cancelledWithCommit(
-          world,
-          "feat: add the export button with Claude",
-        );
-        assert.strictEqual(yield* remoteHead(world, refused.branch), "");
-        assert.strictEqual((yield* harnessStateOf(refused.deliveryId)).status, "cancelled");
-        assert.deepStrictEqual(yield* harnessStateOf(refused.deliveryId), refused.state);
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const refused = yield* cancelledWithCommit(
+            world,
+            "feat: add the export button with Claude",
+          );
+          assert.strictEqual(yield* remoteHead(world, refused.branch), "");
+          assert.strictEqual((yield* harnessStateOf(refused.deliveryId)).status, "cancelled");
+          assert.deepStrictEqual(yield* harnessStateOf(refused.deliveryId), refused.state);
 
-        // The item's next delivery, whose commit complies, pushes its own branch and no other.
-        const next = yield* cancelledWithCommit(world, "feat: add the export button");
-        assert.deepStrictEqual(
-          world.pullRequestCalls.map(({ input, branch }) => [input.action, branch]),
-          [["push", next.branch]],
-        );
-        assert.strictEqual(yield* remoteHead(world, next.branch), next.head);
-        assert.strictEqual(yield* remoteHead(world, refused.branch), "");
-      }),
+          // The item's next delivery, whose commit complies, pushes its own branch and no other.
+          const next = yield* cancelledWithCommit(world, "feat: add the export button");
+          assert.deepStrictEqual(
+            world.pullRequestCalls.map(({ input, branch }) => [input.action, branch]),
+            [["push", next.branch]],
+          );
+          assert.strictEqual(yield* remoteHead(world, next.branch), next.head);
+          assert.strictEqual(yield* remoteHead(world, refused.branch), "");
+        }),
+      pushesOnCancel,
     ).pipe(Effect.orDie),
   );
 
   it.live("removes a cancelled delivery's clean worktree once its branch is on origin", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const cancelled = yield* cancelledWithCommit(world, "feat: add the export button");
-        assert.strictEqual(yield* remoteHead(world, cancelled.branch), cancelled.head);
-        assert.deepStrictEqual(world.worktreeRemovals, [
-          { cwd: world.root, path: cancelled.worktreePath },
-        ]);
-        assert.isFalse(yield* world.exists(cancelled.worktreePath));
-        // The local branch stays, at the author's commit, and the delivery stays cancelled.
-        assert.strictEqual(
-          yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.branch}`]),
-          cancelled.head,
-        );
-        assert.deepStrictEqual(yield* harnessStateOf(cancelled.deliveryId), cancelled.state);
-      }),
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const cancelled = yield* cancelledWithCommit(world, "feat: add the export button");
+          assert.strictEqual(yield* remoteHead(world, cancelled.branch), cancelled.head);
+          assert.deepStrictEqual(world.worktreeRemovals, [
+            { cwd: world.root, path: cancelled.worktreePath },
+          ]);
+          assert.isFalse(yield* world.exists(cancelled.worktreePath));
+          // The local branch stays, at the author's commit, and the delivery stays cancelled.
+          assert.strictEqual(
+            yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.branch}`]),
+            cancelled.head,
+          );
+          assert.deepStrictEqual(yield* harnessStateOf(cancelled.deliveryId), cancelled.state);
+        }),
+      pushesOnCancel,
     ).pipe(Effect.orDie),
   );
 
@@ -1407,46 +1430,45 @@ describe("stop and cancel on the server's real stack", () => {
     ).pipe(Effect.orDie),
   );
 
-  it.live("keeps a cancelled delivery's worktree whose head is not on origin", () =>
+  it.live("removes a cancelled delivery's worktree whose head only its local branch holds", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
-        // The publication checks refuse its commit, so its branch never reaches origin.
-        const unpushed = yield* cancelledWithCommit(
-          world,
-          "feat: add the export button with Claude",
-        );
-        assert.strictEqual(yield* remoteHead(world, unpushed.branch), "");
-        // The item's next delivery, whose branch reaches origin, has its worktree removed.
-        const next = yield* cancelledWithCommit(world, "feat: add the export button");
-
-        assert.isTrue(yield* world.exists(unpushed.worktreePath));
-        assert.strictEqual(yield* git(unpushed.worktreePath, ["rev-parse", "HEAD"]), unpushed.head);
+        const cancelled = yield* cancelledWithCommit(world, "feat: add the export button");
+        assert.deepStrictEqual(world.pullRequestCalls, []);
+        assert.strictEqual(yield* remoteHead(world, cancelled.branch), "");
         assert.deepStrictEqual(world.worktreeRemovals, [
-          { cwd: world.root, path: next.worktreePath },
+          { cwd: world.root, path: cancelled.worktreePath },
         ]);
-        assert.deepStrictEqual(yield* harnessStateOf(unpushed.deliveryId), unpushed.state);
+        assert.strictEqual(
+          yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.branch}`]),
+          cancelled.head,
+        );
+        assert.deepStrictEqual(yield* harnessStateOf(cancelled.deliveryId), cancelled.state);
       }),
     ).pipe(Effect.orDie),
   );
 
   it.live("keeps a cancelled delivery's worktree with an uncommitted change", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const dirty = yield* cancelledWithCommit(world, "feat: add the export button", (cwd) =>
-          fileSystem.writeFileString(path.join(cwd, "notes.txt"), "not committed\n"),
-        );
-        // Its branch reached origin; only the change keeps it.
-        assert.strictEqual(yield* remoteHead(world, dirty.branch), dirty.head);
-        const next = yield* cancelledWithCommit(world, "feat: add the export button");
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const dirty = yield* cancelledWithCommit(world, "feat: add the export button", (cwd) =>
+            fileSystem.writeFileString(path.join(cwd, "notes.txt"), "not committed\n"),
+          );
+          // Its branch reached origin; only the change keeps it.
+          assert.strictEqual(yield* remoteHead(world, dirty.branch), dirty.head);
+          const next = yield* cancelledWithCommit(world, "feat: add the export button");
 
-        assert.isTrue(yield* world.exists(path.join(dirty.worktreePath, "notes.txt")));
-        assert.deepStrictEqual(world.worktreeRemovals, [
-          { cwd: world.root, path: next.worktreePath },
-        ]);
-        assert.deepStrictEqual(yield* harnessStateOf(dirty.deliveryId), dirty.state);
-      }),
+          assert.isTrue(yield* world.exists(path.join(dirty.worktreePath, "notes.txt")));
+          assert.deepStrictEqual(world.worktreeRemovals, [
+            { cwd: world.root, path: next.worktreePath },
+          ]);
+          assert.deepStrictEqual(yield* harnessStateOf(dirty.deliveryId), dirty.state);
+        }),
+      pushesOnCancel,
     ).pipe(Effect.orDie),
   );
 
@@ -1473,28 +1495,37 @@ describe("stop and cancel on the server's real stack", () => {
     ).pipe(Effect.orDie),
   );
 
-  it.live("keeps a closed-out delivery's worktree whose head is not on origin", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const { deliveryId, threadId, worktreePath, state } = yield* openSingle(world);
-        const approved = state.receipts.at(-1)?.headSha ?? assert.fail("No receipt.");
-        // A commit after the merge that the publication checks refuse: the close-out cannot
-        // push it, so the branch on origin lacks the clean worktree's head.
-        yield* authorCommits(
-          worktreePath,
-          "fix: keep the export button enabled with Claude",
-          "export const x = 2;\n",
-        );
-        const later = yield* git(worktreePath, ["rev-parse", "HEAD"]);
+  it.live(
+    "keeps the local branch of a closed-out delivery whose later commit could not be pushed",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId, worktreePath, state } = yield* openSingle(world);
+          const approved = state.receipts.at(-1)?.headSha ?? assert.fail("No receipt.");
+          // A commit after the merge that the publication checks refuse: the close-out cannot
+          // push it, so only the local branch holds the clean worktree's head.
+          yield* authorCommits(
+            worktreePath,
+            "fix: keep the export button enabled with Claude",
+            "export const x = 2;\n",
+          );
+          const later = yield* git(worktreePath, ["rev-parse", "HEAD"]);
 
-        yield* syncPullRequest(threadId, yield* linkOf(threadId, fakePullRequest.number), "merged");
+          yield* syncPullRequest(
+            threadId,
+            yield* linkOf(threadId, fakePullRequest.number),
+            "merged",
+          );
 
-        assert.strictEqual((yield* harnessStateOf(deliveryId)).status, "done");
-        assert.strictEqual(yield* remoteHead(world, state.branch), approved);
-        assert.deepStrictEqual(world.worktreeRemovals, []);
-        assert.strictEqual(yield* git(worktreePath, ["rev-parse", "HEAD"]), later);
-      }),
-    ).pipe(Effect.orDie),
+          assert.strictEqual((yield* harnessStateOf(deliveryId)).status, "done");
+          assert.strictEqual(yield* remoteHead(world, state.branch), approved);
+          assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
+          assert.strictEqual(
+            yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
+            later,
+          );
+        }),
+      ).pipe(Effect.orDie),
   );
 
   it.live("pushes a commit made after the merge when the delivery closes out", () =>
