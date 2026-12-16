@@ -302,6 +302,12 @@ const setup = Effect.gen(function* () {
   );
   const layer = FactoryReactor.layer.pipe(
     Layer.provideMerge(worker),
+    // No owner replies in a thread that asked them here (see FactoryDelivery.ownerReply).
+    Layer.provide(
+      Layer.mock(Factory.FactoryService.FactoryService)({
+        answerInThread: () => Effect.undefined,
+      }),
+    ),
     Layer.provide(fakeEventSink(world, live, tailSubscribed)),
     Layer.provide(fakeProjections(world)),
     // No run here is cut by a restart.

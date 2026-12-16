@@ -228,8 +228,10 @@ Common reasons:
   links to the verify setting. **Resume** runs the verify command saved at that moment.
 - **Factory needs your decision.** The author or a reviewer found something only you can decide
   or supply, such as a choice the item leaves open or an asset only you have, and the section lists
-  their questions. Answer in a comment on the item, then **Resume**: the agent that asked reads your
-  answer and goes on from where it stopped. Committing what was missing yourself works too.
+  their questions. Press **Answer** to open the thread that asked and reply there: your reply is
+  the answer, and the delivery runs again at once, from where it stopped. You can also comment on
+  the item and **Resume**, or **Resume** without an answer. Committing what was missing yourself
+  works too.
 - **A review still requires changes** with no review round left, the same review came back on an
   unchanged commit, or the code changed during review.
 - **Setup failed.** Fix the setup command or what it needs, then **Resume**.

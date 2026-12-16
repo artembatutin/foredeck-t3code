@@ -36,11 +36,13 @@ export function useFactoryFleetRowActions({
     cancel: useAtomValue(factoryEnvironment.cancel.permissionAtom(environmentId)),
     reject: useAtomValue(factoryEnvironment.rejectPlan.permissionAtom(environmentId)),
     runOnModel: useAtomValue(factoryEnvironment.runOnModel.permissionAtom(environmentId)),
+    resume: useAtomValue(factoryEnvironment.resume.permissionAtom(environmentId)),
   };
   const [choosingModel, setChoosingModel] = useState(false);
   const stop = useAtomCommand(factoryEnvironment.stop);
   const cancel = useAtomCommand(factoryEnvironment.cancel);
-  const [pending, setPending] = useState<"stop" | "cancel" | null>(null);
+  const resume = useAtomCommand(factoryEnvironment.resume);
+  const [pending, setPending] = useState<"stop" | "cancel" | "resume" | null>(null);
   // What the open confirmation said cancelling ends; it closes once that is no longer so.
   const [confirming, setConfirming] = useState<FactoryDeliveryFamily | null>(null);
   const cancelling = confirming !== null && confirming === row.family && controls.cancel;
@@ -54,11 +56,11 @@ export function useFactoryFleetRowActions({
     !row.readOnly &&
     controls.cancel &&
     !(row.deliveryStatus === "waiting" && permitted.reject);
-  const run = async (action: "stop" | "cancel") => {
+  const run = async (action: "stop" | "cancel" | "resume") => {
     setPending(action);
     onError(null);
     const input = { environmentId, input: { deliveryId } };
-    const result = await (action === "stop" ? stop : cancel)(input);
+    const result = await { stop, cancel, resume }[action](input);
     setPending(null);
     if (result._tag === "Failure") onError(factoryErrorText(result.cause));
   };
@@ -68,6 +70,12 @@ export function useFactoryFleetRowActions({
   return {
     items: (
       <>
+        {/* Its button is Answer, so going on without an answer is here. */}
+        {row.action === "answer" && controls.resume && permitted.resume ? (
+          <MenuItem disabled={busy} onClick={() => void run("resume")}>
+            {pending === "resume" ? gt`Resuming…` : gt`Resume without an answer`}
+          </MenuItem>
+        ) : null}
         {controls.stop && permitted.stop && !row.readOnly ? (
           <MenuItem disabled={busy} onClick={() => void run("stop")}>
             {pending === "stop" ? gt`Stopping…` : gt`Stop after this stage`}

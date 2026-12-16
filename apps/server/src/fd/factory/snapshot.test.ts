@@ -625,16 +625,19 @@ describe("toFactoryDelivery", () => {
         }),
       );
     expect(blocked(questions.slice(0, 2)).needsYou).toBe(
-      "The reviewer needs your decision to go on:\n- Question 1?\n- Question 2?\nAnswer in a comment on the item, then Resume.",
+      "The reviewer needs your decision to go on:\n- Question 1?\n- Question 2?\nReply in the reviewer's thread to answer, or comment on the item and Resume.",
     );
     const many = blocked(questions);
     expect(many.blockReason).toBe("owner_decision");
+    // The row's Answer opens the thread that asked, where a reply resumes the delivery.
+    expect(many.askingThreadId).toBe(reviewer);
+    expect(roundTrip(many)).toStrictEqual(many);
     expect(many.needsYou).toBe(
       [
         "The reviewer needs your decision to go on:",
         ...questions.slice(0, 5).map((question) => `- ${question}`),
         "- and 2 more in the delivery's thread.",
-        "Answer in a comment on the item, then Resume.",
+        "Reply in the reviewer's thread to answer, or comment on the item and Resume.",
       ].join("\n"),
     );
   });
@@ -645,6 +648,7 @@ describe("toFactoryDelivery", () => {
     );
     expect(snapshot.needsYou).toBe(needsYou);
     expect(snapshot.blockReason).toBe(block.reason);
+    expect(snapshot.askingThreadId).toBeUndefined();
     expect(roundTrip(snapshot)).toStrictEqual(snapshot);
   });
 

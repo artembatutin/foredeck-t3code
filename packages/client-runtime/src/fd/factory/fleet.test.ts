@@ -28,7 +28,8 @@ import {
   factoryWorkRowSignal,
   factoryWorkRowStatus,
 } from "./fleet.ts";
-import { factoryFleetRowStage } from "./fleetRow.ts";
+import { factoryFleetRowLine, factoryFleetRowMeta, factoryFleetRowStage } from "./fleetRow.ts";
+import { mFallback } from "gt-i18n";
 
 const decodeSettings = Schema.decodeSync(FactoryProjectSettings);
 const envA = EnvironmentId.make("env-a");
@@ -759,6 +760,93 @@ describe("factoryFleetRowAction", () => {
     "offers nothing for a delivery blocked by %s, which Resume cannot move",
     (blockReason) => {
       expect(action({ status: "blocked", blockReason })).toBeNull();
+    },
+  );
+
+  it("offers answer, on the thread that asked, for a delivery blocked on its owner's decision", () => {
+    const asking = ThreadId.make("thread-reviewer");
+    const blocked = delivery("d", at, {
+      status: "blocked",
+      blockReason: "owner_decision",
+      stage: { name: "review", kind: "agent" },
+      askingThreadId: asking,
+    });
+    expect(factoryFleetRowAction(blocked)).toBe("answer");
+    const [row] = factoryFleet([env(envA, [blocked])]);
+    expect(row?.action).toBe("answer");
+    expect(row?.askingThreadId).toBe(asking);
+    // Resume stays offered, for going on without an answer.
+    expect(row?.controls.resume).toBe(true);
+  });
+
+  it("says who asks and what, then that a reply answers it, each on its own line", () => {
+    const questions = Array.from(
+      { length: 6 },
+      (_, index) => `Which crash reporter should release ${index + 1} use: Sentry or Bugsnag?`,
+    );
+    const [row] = factoryFleet([
+      env(envA, [
+        delivery("d", at, {
+          status: "blocked",
+          blockReason: "owner_decision",
+          stage: { name: "author", kind: "agent" },
+          askingThreadId: ThreadId.make("thread-author"),
+          needsYou: [
+            "The author needs your decision to go on:",
+            ...questions.slice(0, 5).map((question) => `- ${question}`),
+            "- and 1 more in the delivery's thread.",
+            "Reply in the author's thread to answer, or comment on the item and Resume.",
+          ].join("\n"),
+        }),
+      ]),
+    ]);
+    expect(row?.answer).toEqual({
+      asks: `The author asks: ${questions[0]}`,
+      reply: "A reply in its thread answers it.",
+    });
+    // The row's line is the ask alone, so a clamped row never cuts the reply line off.
+    expect(factoryFleetRowLine(row!)).toBe(`The author asks: ${questions[0]}`);
+    const parts = factoryFleetRowMeta(row!, {
+      project: "Alpha",
+      environment: undefined,
+      nowMs: Date.parse(at),
+      resolve: mFallback,
+    });
+    expect(parts.slice(-2)).toEqual([
+      { kind: "reason", text: `The author asks: ${questions[0]}` },
+      { kind: "reply", text: "A reply in its thread answers it." },
+    ]);
+  });
+
+  it("names the reviewer as the asker of a review's owner decision", () => {
+    const [row] = factoryFleet([
+      env(envA, [
+        delivery("d", at, {
+          status: "blocked",
+          blockReason: "owner_decision",
+          stage: { name: "review", kind: "agent" },
+          askingThreadId: ThreadId.make("thread-reviewer"),
+          needsYou:
+            "The reviewer needs your decision to go on:\n- Criterion 1 (Screenshots exist): Add approved PNGs\nReply in the reviewer's thread to answer, or comment on the item and Resume.",
+        }),
+      ]),
+    ]);
+    expect(row?.answer?.asks).toBe("The reviewer asks: Add approved PNGs");
+  });
+
+  it("keeps resume for an owner decision from a server that names no asking thread", () => {
+    expect(action({ status: "blocked", blockReason: "owner_decision" })).toBe("resume");
+  });
+
+  it.each(["repeated_failure", "run_ended", "review_changes_required"] as const)(
+    "keeps resume, with no asking thread, for a delivery blocked by %s",
+    (blockReason) => {
+      const [row] = factoryFleet([
+        env(envA, [delivery("d", at, { status: "blocked", blockReason })]),
+      ]);
+      expect(row?.action).toBe("resume");
+      expect(row?.askingThreadId).toBeUndefined();
+      expect(row?.answer).toBeUndefined();
     },
   );
 

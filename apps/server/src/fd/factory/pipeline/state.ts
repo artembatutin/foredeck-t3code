@@ -634,10 +634,16 @@ export interface FactoryResumeCheck {
   /** Set when the forge still reports the token scope a blocked push was refused for missing. */
   readonly credentialScopeMissing?: true;
   /**
-   * For a delivery blocked `owner_decision`: the comments people left on its item since it blocked,
-   * as one text; absent when there are none or they could not be read.
+   * For a delivery blocked `owner_decision`: the owner's messages in the thread that asked and the
+   * comments people left on its item since it blocked, oldest first, as one text; absent when
+   * there are none or they could not be read.
    */
   readonly ownerAnswer?: string;
+  /**
+   * The run the owner's reply in the thread that asked started: it is the answer's turn, which the
+   * delivery awaits instead of sending one of its own. Absent for a Resume.
+   */
+  readonly answerRun?: RunId;
   /**
    * The worktree once the author has launched, or once a parent recorded the thread its pull
    * request is linked to; null before.
@@ -1071,8 +1077,8 @@ export type FactoryBlock =
   | { readonly reason: "done_refused"; readonly summary: FactoryReviewSummary }
   /**
    * Only the owner can take the delivery further: the author asked these questions, or the
-   * reviewer's only unmet criteria are the owner's to decide or supply. Resume sends the owner's
-   * comments on the item to `threadId`.
+   * reviewer's only unmet criteria are the owner's to decide or supply. The owner's reply in
+   * `threadId` answers and resumes it; Resume sends their replies and comments on the item there.
    */
   | {
       readonly reason: "owner_decision";

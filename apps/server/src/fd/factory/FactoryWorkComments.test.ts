@@ -224,6 +224,12 @@ const serverLayer = (world: World, poster = FactoryWorkComments.layer) =>
       FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
     ),
     Layer.provide(poster),
+    // No owner replies in a thread that asked them here (see FactoryDelivery.ownerReply).
+    Layer.provide(
+      Layer.mock(Factory.FactoryService.FactoryService)({
+        answerInThread: () => Effect.undefined,
+      }),
+    ),
     Layer.provide(
       Logger.layer(
         [

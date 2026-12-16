@@ -109,7 +109,7 @@ describe("a delivery only its owner can take further", () => {
             [
               "The author needs your decision to go on:",
               ...QUESTIONS.map((question) => `- ${question}`),
-              "Answer in a comment on the item, then Resume.",
+              "Reply in the author's thread to answer, or comment on the item and Resume.",
             ].join("\n"),
           );
           // The item's blocked comment carries the questions, so the owner sees them there.

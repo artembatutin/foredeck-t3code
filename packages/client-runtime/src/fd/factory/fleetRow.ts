@@ -7,7 +7,7 @@ import type { FactoryFleetRow } from "./fleet.ts";
 export type FactoryFleetMetaPart =
   | { readonly kind: "project" | "environment" | "stage"; readonly text: string }
   | { readonly kind: "elapsed"; readonly text: string; readonly since: string }
-  | { readonly kind: "reason"; readonly text: string };
+  | { readonly kind: "reason" | "reply"; readonly text: string };
 
 type FleetRowFacts = Pick<
   FactoryFleetRow,
@@ -20,7 +20,7 @@ type FleetRowFacts = Pick<
   | "needsYou"
   | "capacityNote"
 > &
-  Partial<Pick<FactoryFleetRow, "pullRequestLine">>;
+  Partial<Pick<FactoryFleetRow, "pullRequestLine" | "answer">>;
 
 /** The step of its pipeline a delivery is at, or blocked at; undefined before one starts. */
 const atStep = (row: Pick<FactoryFleetRow, "stages">) =>
@@ -67,15 +67,16 @@ export const factoryFleetRowReason = (
 
 /**
  * The line a row says under its title, read by both clients in one order: a pull request waiting
- * for its owner as its item's card says it, else why it waits on its owner, else its slot wait;
- * cleaned as `factoryFleetRowReason` says it. Undefined when none applies.
+ * for its owner as its item's card says it, else who asks its owner and what (see `answer`), else
+ * why it waits on its owner, else its slot wait; cleaned as `factoryFleetRowReason` says it.
+ * Undefined when none applies.
  */
 export const factoryFleetRowLine = (
   row: Pick<FactoryFleetRow, "stage" | "stages" | "needsYou" | "capacityNote"> &
-    Partial<Pick<FactoryFleetRow, "pullRequestLine">>,
+    Partial<Pick<FactoryFleetRow, "pullRequestLine" | "answer">>,
   resolve: M = mFallback,
 ): string | undefined => {
-  const line = row.pullRequestLine ?? row.needsYou ?? row.capacityNote;
+  const line = row.pullRequestLine ?? row.answer?.asks ?? row.needsYou ?? row.capacityNote;
   return line === undefined
     ? undefined
     : factoryFleetRowReason(line, factoryFleetRowStage(row), resolve);
@@ -126,8 +127,8 @@ export const factoryFleetRowElapsed = (
 
 /**
  * A fleet row's meta line, in order: its project, the server's label when given, its current stage
- * by its strip's name, its elapsed time as `factoryFleetRowElapsed` says it, and its line as
- * `factoryFleetRowLine` reads it.
+ * by its strip's name, its elapsed time as `factoryFleetRowElapsed` says it, its line as
+ * `factoryFleetRowLine` reads it, and for a row whose move is Answer, its reply line.
  */
 export const factoryFleetRowMeta = (
   row: FleetRowFacts,
@@ -148,5 +149,6 @@ export const factoryFleetRowMeta = (
   parts.push({ kind: "elapsed", ...factoryFleetRowElapsed(row, context.nowMs, resolve) });
   const line = factoryFleetRowLine(row, resolve);
   if (line !== undefined) parts.push({ kind: "reason", text: line });
+  if (row.answer !== undefined) parts.push({ kind: "reply", text: row.answer.reply });
   return parts;
 };

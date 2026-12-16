@@ -47,7 +47,7 @@ export interface MobileFleetRow {
   readonly line: string | undefined;
   /** Whether that line waits on its owner, not on a slot. */
   readonly forYou: boolean;
-  /** A blocked delivery's step for its reason, under that reason. */
+  /** A blocked delivery's step for its reason, under that reason; for Answer, the reply line. */
   readonly nextStep: string | undefined;
   /** The item's Work status, queue priority and assignee on one line. */
   readonly facts: string;
@@ -183,7 +183,8 @@ const mobileFleetRowNamer = (
       elapsed: factoryFleetRowElapsed(row, nowMs, resolve).text,
       line: factoryFleetRowLine(row, resolve),
       forYou: row.needsYou !== undefined || row.pullRequestLine !== undefined,
-      nextStep: row.nextAction.step,
+      // A row whose move is Answer says that a reply answers it, on a line of its own.
+      nextStep: row.answer?.reply ?? row.nextAction.step,
       facts: mobileFleetFacts(row.facts),
       target: mobileFleetRowTarget(row),
       fleet: row,

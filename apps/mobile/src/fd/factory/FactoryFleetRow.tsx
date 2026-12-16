@@ -201,6 +201,15 @@ export function FactoryFleetRow({
         disabled={busy || !permitted.resume}
         onPress={() => void run("resume", () => resume(control))}
       />
+    ) : fleet.action === "answer" && fleet.askingThreadId !== undefined ? (
+      <Button
+        tone="primary"
+        label={gt`Answer`}
+        accessibilityLabel={gt`Answer the question for ${{ item: itemName }}`}
+        onPress={() => {
+          if (fleet.askingThreadId !== undefined) openThread(fleet.askingThreadId);
+        }}
+      />
     ) : fleet.action === "review_plan" ? (
       <Button
         tone="primary"

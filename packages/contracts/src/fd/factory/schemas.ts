@@ -1091,6 +1091,11 @@ export const FactoryDelivery = Schema.Struct({
    */
   blockReason: Schema.optionalKey(literalsOr([...FACTORY_BLOCK_REASONS, "unknown"], "unknown")),
   /**
+   * For a delivery blocked `owner_decision`: the thread that asked, where the owner's reply answers
+   * and resumes it. Absent otherwise and from older servers.
+   */
+  askingThreadId: Schema.optionalKey(ThreadId),
+  /**
    * Set while the effect the delivery awaits is marked as waiting for a project assistant slot.
    * It never means the owner has anything to do. Absent otherwise and from older servers.
    */

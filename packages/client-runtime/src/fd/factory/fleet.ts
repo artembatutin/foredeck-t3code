@@ -13,6 +13,7 @@ import type { M } from "gt-i18n";
 
 import {
   factoryAgoLabel,
+  factoryBlockedByReview,
   factoryBlockedLine,
   type FactoryBlockedLine,
   factoryStageStepLabel,
@@ -113,6 +114,10 @@ export interface FactoryFleetRow {
   readonly threadIds: ReadonlyArray<ThreadId>;
   /** Its author's thread, once one started. */
   readonly authorThreadId: ThreadId | undefined;
+  /** For a delivery blocked on its owner's decision, the thread that asked; see `answer`. */
+  readonly askingThreadId: ThreadId | undefined;
+  /** For a row whose move is Answer, its two short lines; see `factoryFleetRowAnswer`. */
+  readonly answer: FactoryFleetRowAnswer | undefined;
   /** When the delivery started, as the server reports it. */
   readonly startedAt: string;
   /** When the delivery last changed, as the server reports it. */
@@ -128,10 +133,11 @@ export interface FactoryFleetRow {
 }
 
 /**
- * The owner's move a fleet row carries: resume it, review its plan, merge its pull request, or
- * decide what one of its threads asks.
+ * The owner's move a fleet row carries: resume it, answer the thread that asked its owner (a reply
+ * there resumes it), review its plan, merge its pull request, or decide what one of its threads
+ * asks.
  */
-export type FactoryFleetRowAction = "resume" | "review_plan" | "merge" | "decide";
+export type FactoryFleetRowAction = "resume" | "answer" | "review_plan" | "merge" | "decide";
 
 const deliveryState = (delivery: FactoryDelivery) => ({
   status: delivery.status,
@@ -151,9 +157,10 @@ const readOnly = (delivery: Pick<FactoryDelivery, "status" | "stage">) =>
   delivery.stage?.kind === "unknown";
 
 /**
- * The owner's move a fleet row offers, when this build can read it: resume a blocked or stopped
- * one that Resume can move, review a plan at its gate, merge a pull request ready for review, or
- * open the thread where a decision is asked. Null otherwise, a stopping delivery included.
+ * The owner's move a fleet row offers, when this build can read it: answer the thread that asked
+ * its owner, resume a blocked or stopped one that Resume can move, review a plan at its gate, merge
+ * a pull request ready for review, or open the thread where a decision is asked. Null otherwise, a
+ * stopping delivery included. An older server names no asking thread, and Resume stays the move.
  */
 export const factoryFleetRowAction = (
   delivery: FactoryDelivery,
@@ -162,6 +169,13 @@ export const factoryFleetRowAction = (
   if (readOnly(delivery)) return null;
   const nextAction = factoryNextAction(deliveryState(delivery), resolve);
   if (!nextAction.forYou) return null;
+  if (
+    delivery.status === "blocked" &&
+    delivery.blockReason === "owner_decision" &&
+    delivery.askingThreadId !== undefined
+  ) {
+    return "answer";
+  }
   if (
     (delivery.status === "blocked" || delivery.status === "stopped") &&
     factoryControls(delivery).resume
@@ -172,6 +186,39 @@ export const factoryFleetRowAction = (
   if (nextAction.readyForReview) return "merge";
   if (factoryThreadWait(delivery) !== undefined) return "decide";
   return null;
+};
+
+/** What a row whose move is Answer says, each a line of its own so neither is cut off. */
+export interface FactoryFleetRowAnswer {
+  /** Who asks and what: its first question. */
+  readonly asks: string;
+  /** That a reply in the asking thread answers it. */
+  readonly reply: string;
+}
+
+/**
+ * The lines of a row whose move is Answer: who asks and its first question, then that a reply in
+ * the asking thread answers it. The server's `needsYou` lists every question before that, so a
+ * row clamped to a line or two would never show the reply line. Undefined for any other row.
+ */
+const factoryFleetRowAnswer = (
+  delivery: FactoryDelivery,
+  action: FactoryFleetRowAction | null,
+  resolve: M = mFallback,
+): FactoryFleetRowAnswer | undefined => {
+  if (action !== "answer") return undefined;
+  const asked = factoryBlockedLine(delivery, resolve);
+  const question = asked?.ask === true ? asked.text : undefined;
+  const reviewer = factoryBlockedByReview(delivery);
+  const asks =
+    question === undefined
+      ? reviewer
+        ? resolve(msg("The reviewer needs your decision."))
+        : resolve(msg("The author needs your decision."))
+      : reviewer
+        ? resolve(msg`The reviewer asks: ${{ question }}`)
+        : resolve(msg`The author asks: ${{ question }}`);
+  return { asks, reply: resolve(msg("A reply in its thread answers it.")) };
 };
 
 interface Listed {
@@ -250,6 +297,8 @@ const row =
         delivery.pullRequest?.threadId,
       ].filter((threadId) => threadId !== undefined),
       authorThreadId: delivery.threads.author,
+      askingThreadId: delivery.askingThreadId,
+      answer: factoryFleetRowAnswer(delivery, factoryFleetRowAction(delivery, resolve), resolve),
       startedAt: delivery.createdAt,
       updatedAt: delivery.updatedAt,
       readOnly: readOnly(delivery),

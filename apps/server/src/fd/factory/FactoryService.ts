@@ -1,6 +1,7 @@
 import {
   AuthWorkReadScope,
   AuthWorkWriteScope,
+  type MessageId,
   type ModelSelection,
   type ProjectId,
   type RuntimeMode,
@@ -91,6 +92,7 @@ import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
 import * as FactoryReview from "./FactoryReview.ts";
 import * as FactorySettings from "./FactorySettings.ts";
+import { isOwnerClientMessage } from "./FactoryOwnership.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import { type FactoryBranchUnavailableError, freshBranchName } from "./git/freshBranch.ts";
@@ -839,6 +841,20 @@ export class FactoryService extends Context.Service<
       | FactoryDeliveryNotFoundError
       | FactoryStoreError
       | ProjectionStore.ProjectionStoreV2Error
+    >;
+    /**
+     * The owner's message that started `runId` on `threadId`, for a delivery blocked
+     * `owner_decision` by a question asked there: the answer, which resumes the delivery as
+     * Resume would, with that run as the answer's turn. Nothing for any other thread, delivery,
+     * block or message; none when nothing was resumed.
+     */
+    readonly answerInThread: (run: {
+      readonly threadId: ThreadId;
+      readonly runId: RunId;
+      readonly userMessageId: MessageId;
+    }) => Effect.Effect<
+      FactoryDeliveryWithRuns | undefined,
+      FactoryStoreError | ProjectionStore.ProjectionStoreV2Error
     >;
     /**
      * `resume`, as the one resume a fresh review's receipt owes the delivery (see `rebindReviewed`):
@@ -2386,15 +2402,46 @@ const make = Effect.gen(function* () {
   );
 
   /**
-   * The owner's answer to a delivery blocked `owner_decision`: the comments people left on its item
-   * since it blocked, oldest first, as one text. Work's own posts, Factory's updates among them,
-   * are not answers. None when there are none, or the item cannot be read: the asker then goes on
-   * without one.
+   * The owner's own messages in the thread that asked, since the delivery blocked `owner_decision`,
+   * oldest first. Factory's turns and agents' messages are not theirs. None when the thread cannot
+   * be read.
+   */
+  const ownerRepliesOf = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => {
+    const { block } = delivery.state;
+    if (block?.reason !== "owner_decision") return Effect.succeed([]);
+    const blockedAt = Date.parse(delivery.updatedAt);
+    return threads.userMessages(block.threadId).pipe(
+      Effect.map((messages) =>
+        messages
+          .filter(
+            (message) =>
+              isOwnerClientMessage(message) &&
+              message.text.trim().length > 0 &&
+              DateTime.toEpochMillis(message.createdAt) >= blockedAt,
+          )
+          .map((message) => ({
+            id: message.id,
+            at: DateTime.toEpochMillis(message.createdAt),
+            text: message.text.trim(),
+          })),
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("factory could not read the owner's replies", cause).pipe(Effect.as([])),
+      ),
+    );
+  };
+
+  /**
+   * The owner's answer to a delivery blocked `owner_decision`: their messages in the thread that
+   * asked and the comments people left on its item since it blocked, oldest first, as one text.
+   * Work's own posts, Factory's updates among them, are not answers. None when there are none, or
+   * neither can be read: the asker then goes on without one.
    */
   const ownerAnswerOf = Effect.fn("FactoryService.ownerAnswerOf")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
   ) {
     const blockedAt = Date.parse(delivery.updatedAt);
+    const replies = yield* ownerRepliesOf(delivery);
     const comments = yield* work.getItem(itemReader, { ref: delivery.itemRef }).pipe(
       Effect.map((item) => item.comments),
       Effect.catchCause((cause) =>
@@ -2403,18 +2450,25 @@ const make = Effect.gen(function* () {
         ),
       ),
     );
-    const answers = comments
-      .filter(
-        (comment) =>
-          comment.postedByWork !== true &&
-          comment.body.trim().length > 0 &&
-          Date.parse(comment.createdAt) >= blockedAt,
-      )
-      .map((comment) =>
-        comment.author === null
-          ? comment.body.trim()
-          : `${comment.author.label}: ${comment.body.trim()}`,
-      );
+    const answers = [
+      ...replies,
+      ...comments
+        .filter(
+          (comment) =>
+            comment.postedByWork !== true &&
+            comment.body.trim().length > 0 &&
+            Date.parse(comment.createdAt) >= blockedAt,
+        )
+        .map((comment) => ({
+          at: Date.parse(comment.createdAt),
+          text:
+            comment.author === null
+              ? comment.body.trim()
+              : `${comment.author.label}: ${comment.body.trim()}`,
+        })),
+    ]
+      .toSorted((left, right) => left.at - right.at)
+      .map(({ text }) => text);
     return answers.length === 0 ? undefined : answers.join("\n\n");
   });
 
@@ -2564,6 +2618,52 @@ const make = Effect.gen(function* () {
     );
     if (Option.isNone(stepped)) return yield* new FactoryDeliveryNotFoundError({ deliveryId });
     return steppedWithRuns(stepped.value);
+  });
+
+  /** The delivery blocked `owner_decision` by a question asked on the thread, if any. */
+  const askedOn = (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery | undefined,
+    threadId: ThreadId,
+  ) =>
+    delivery !== undefined &&
+    delivery.state.status === "blocked" &&
+    delivery.state.block?.reason === "owner_decision" &&
+    delivery.state.block.threadId === threadId;
+
+  const answerInThread: FactoryService["Service"]["answerInThread"] = Effect.fn(
+    "FactoryService.answerInThread",
+  )(function* ({ threadId, runId, userMessageId }) {
+    const deliveryId = FactoryThreadEffects.launchDeliveryId(threadId);
+    if (deliveryId === undefined) return undefined;
+    if (!askedOn(Option.getOrUndefined(yield* deliveries.get(deliveryId)), threadId)) {
+      return undefined;
+    }
+    // Decided again under the delivery's lock, as Resume is: nothing lands in between.
+    const stepped = yield* worker
+      .stepWith(deliveryId, (current) =>
+        Effect.gen(function* () {
+          if (!askedOn(current, threadId)) {
+            return yield* new FactoryResumeRefusedError({
+              deliveryId,
+              status: current.state.status,
+            });
+          }
+          const replies = yield* ownerRepliesOf(current);
+          if (!replies.some((reply) => reply.id === userMessageId)) {
+            return yield* new FactoryResumeRefusedError({
+              deliveryId,
+              status: current.state.status,
+            });
+          }
+          const check = yield* resumeCheck(current);
+          return {
+            event: { type: "resume", check: { ...check, answerRun: runId } } as const,
+            value: undefined,
+          };
+        }),
+      )
+      .pipe(Effect.catchTags({ FactoryResumeRefusedError: () => Effect.succeedNone }));
+    return Option.isNone(stepped) ? undefined : steppedWithRuns(stepped.value);
   });
 
   const resume: FactoryService["Service"]["resume"] = (deliveryId) =>
@@ -2988,6 +3088,7 @@ const make = Effect.gen(function* () {
     }),
     stop,
     resume,
+    answerInThread,
     cancel,
     closeItemOnMerge,
     runOnModel,

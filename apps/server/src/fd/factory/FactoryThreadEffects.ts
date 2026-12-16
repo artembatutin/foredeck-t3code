@@ -3,6 +3,7 @@ import {
   CommandId,
   MessageId,
   type ModelSelection,
+  type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
@@ -621,6 +622,13 @@ export class FactoryThreadEffects extends Context.Service<
     readonly liveRun: (
       threadId: ThreadId,
     ) => Effect.Effect<RunId | null, ProjectionStore.ProjectionStoreV2Error>;
+    /** The thread's user-role messages, oldest first; none for a thread with no record. */
+    readonly userMessages: (
+      threadId: ThreadId,
+    ) => Effect.Effect<
+      ReadonlyArray<OrchestrationV2ConversationMessage>,
+      ProjectionStore.ProjectionStoreV2Error
+    >;
     /**
      * Whether the thread is open as Work counts a linked thread: it exists and is not deleted,
      * settled or archived, whether it works, waits for input or is idle.
@@ -3424,6 +3432,12 @@ const make = Effect.gen(function* () {
               : shell.activeRunId,
           ),
         ),
+    ),
+    userMessages: Effect.fn("FactoryThreadEffects.userMessages")((threadId) =>
+      projections.getThreadRecords(threadId, ["messages"], { messageRoles: ["user"] }).pipe(
+        Effect.map(({ messages }) => messages),
+        Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.succeed([]) }),
+      ),
     ),
     openThread: Effect.fn("FactoryThreadEffects.openThread")((threadId) =>
       projections

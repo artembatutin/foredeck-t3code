@@ -50,7 +50,7 @@ export function FactoryFleetListRow({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { environmentId, waitsOnThreadId } = row;
+  const { environmentId, waitsOnThreadId, askingThreadId } = row;
   const connected = useConnectedEnvironmentIds().includes(environmentId);
   const resumePermitted = useAtomValue(factoryEnvironment.resume.permissionAtom(environmentId));
   const resume = useAtomCommand(factoryEnvironment.resume);
@@ -93,6 +93,19 @@ export function FactoryFleetListRow({
         onClick={() => void runResume()}
       >
         {resuming ? gt`Resuming…` : gt({ context: "verb" })`Resume`}
+      </Button>
+    ) : row.action === "answer" && askingThreadId !== undefined ? (
+      // Opening the thread focuses its composer; the reply there resumes the delivery.
+      <Button
+        size="xs"
+        onClick={() =>
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: { environmentId, threadId: askingThreadId },
+          })
+        }
+      >
+        <T>Answer</T>
       </Button>
     ) : row.action === "review_plan" ? (
       <Button size="xs" onClick={onOpen}>
