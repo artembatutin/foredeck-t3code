@@ -1535,7 +1535,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return unchanged(delivery);
       }
       const run = { threadId: event.threadId, runId: event.runId };
-      const { reviewResponse } = delivery;
+      const { reviewResponse, ownerQuestions } = delivery;
       return step({
         ...delivery,
         // The follow-up review reads the author's reply by its run.
@@ -1543,6 +1543,10 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
           reviewResponse?.threadId === event.threadId && reviewResponse.runId === event.continues
             ? { ...reviewResponse, runId: event.runId }
             : reviewResponse,
+        // The continuation's finish blocks with the questions its run asked.
+        ...(ownerQuestions?.threadId === event.threadId && ownerQuestions.runId === event.continues
+          ? { ownerQuestions: { ...ownerQuestions, runId: event.runId } }
+          : {}),
         awaiting: { type: "run", ...run },
       });
     }
