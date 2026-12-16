@@ -85,7 +85,8 @@ const WsFactoryMainCheckGetRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckGet
 /**
  * Starts the project's main check and answers null at once; its result arrives through
  * `factory.mainCheck.get` once recorded. Starts nothing while one is queued or running for the
- * project, or when no main check is set. The success schema stays as older servers answered it.
+ * project, or when it has neither a main check nor a verify command. The success schema stays as
+ * older servers answered it.
  */
 const WsFactoryMainCheckRunRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckRun, {
   payload: FactorySettingsGetInput,

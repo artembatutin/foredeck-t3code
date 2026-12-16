@@ -5790,6 +5790,7 @@
     "."
   ],
   "0a9cdf03f263d364": [["command"], " · från ", ["lockfile"]],
+  "235e8df958317948": [["command"], " · from Verify"],
   "fa1ee63b19f0c51f": "Körs innan varje författare startar.",
   "fa896de62a181e0c": "Körs innan varje författare startar. Lämna tomt för att använda lockfilens installationskommando.",
   "59e98d7404e72dc5": "Factory kunde inte läsa projektets package.json, så inga skript visas.",

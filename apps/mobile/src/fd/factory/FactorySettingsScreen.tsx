@@ -13,6 +13,7 @@ import {
   factoryErrorText,
   factoryFieldProposals,
   factoryMainCheckOnHold,
+  factoryMainCheckPlaceholder,
   factoryMainCheckText,
   type FactoryLimitName,
   factoryProjectProviders,
@@ -46,11 +47,12 @@ import {
   updateFactoryReviewer,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId, ServerProvider } from "@t3tools/contracts";
-import type {
-  FactoryCommandDiscovery,
-  FactoryCommandProposal,
-  FactoryCommandValidation,
-  FactoryProjectSettings,
+import {
+  type FactoryCommandDiscovery,
+  type FactoryCommandProposal,
+  type FactoryCommandValidation,
+  type FactoryProjectSettings,
+  factoryMainCheckCommand,
 } from "@t3tools/contracts/fd/factory";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { msg, T, useGT, useLocale, useMessages, type Msg } from "gt-react-native";
@@ -292,7 +294,7 @@ function MainCheckStatus({
   saved,
 }: {
   readonly target: FactorySettingsTarget;
-  readonly saved: Pick<FactoryProjectSettings, "mainCheckCommand">;
+  readonly saved: Pick<FactoryProjectSettings, "mainCheckCommand" | "verifyCommand">;
 }) {
   const gt = useGT();
   const { environmentId, projectId } = target;
@@ -330,7 +332,7 @@ function MainCheckStatus({
           icon="checkmark.circle"
           label={running !== null ? gt`Checking main…` : gt`Check main now`}
           loading={running !== null}
-          disabled={saved.mainCheckCommand === null || !permitted}
+          disabled={factoryMainCheckCommand(saved) === null || !permitted}
           onPress={() => void check()}
         />
       </ListSection>
@@ -512,7 +514,12 @@ function SettingsEditor({
           factorySetupHelp(discovery, messages),
           factorySetupPlaceholder(discovery, messages),
         )}
-        {commandEditor("mainCheckCommand", gt`Main check`)}
+        {commandEditor(
+          "mainCheckCommand",
+          gt`Main check`,
+          undefined,
+          factoryMainCheckPlaceholder(draft.verifyCommand, messages),
+        )}
         <CommandRule />
       </View>
       <MainCheckStatus target={target} saved={draft.base} />

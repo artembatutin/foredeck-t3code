@@ -240,6 +240,7 @@ export {
   factoryDiscoveryNote,
   factoryFieldProposals,
   factoryMainCheckOnHold,
+  factoryMainCheckPlaceholder,
   factoryMainCheckText,
   factoryRoleDroppedOptionsText,
   factoryProjectProviders,

@@ -292,18 +292,55 @@ describe("FactoryMainCheck.run", () => {
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
 
-  it.live("runs and records nothing for a project without a main check", () =>
+  it.live(
+    "runs and records nothing for a project with neither a main check nor a verify command",
+    () =>
+      Effect.gen(function* () {
+        const { root } = yield* checkoutBehindOrigin;
+        yield* Effect.gen(function* () {
+          yield* setMainCheck({ verifyCommand: null });
+          assert.isTrue(Option.isNone(yield* run));
+          assert.isTrue(Option.isNone(yield* recorded));
+          const { stateDir } = yield* ServerConfig.ServerConfig;
+          const path = yield* Path.Path;
+          const fileSystem = yield* FileSystem.FileSystem;
+          assert.isFalse(yield* fileSystem.exists(path.join(stateDir, "fd-factory", "main-check")));
+          assert.lengthOf(yield* worktrees(root), 1);
+        }).pipe(Effect.provide(layerFor(root)));
+      }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("runs the verify command when no main check command is saved", () =>
+    Effect.gen(function* () {
+      const { root, merged } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ verifyCommand: countingCheck(folder, "0") });
+        const result = Option.getOrThrow(yield* run);
+        assert.deepInclude(result, { commit: merged, passed: true, code: 0 });
+        assert.strictEqual(yield* runCount(folder), 1);
+        assert.include(yield* readLog(result.logPath), "main check run 1");
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("runs a saved main check command instead of the verify command", () =>
     Effect.gen(function* () {
       const { root } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const verified = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-verify-" });
+      const checked = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "fd-factory-main-runs-",
+      });
       yield* Effect.gen(function* () {
-        yield* setMainCheck({});
-        assert.isTrue(Option.isNone(yield* run));
-        assert.isTrue(Option.isNone(yield* recorded));
-        const { stateDir } = yield* ServerConfig.ServerConfig;
-        const path = yield* Path.Path;
-        const fileSystem = yield* FileSystem.FileSystem;
-        assert.isFalse(yield* fileSystem.exists(path.join(stateDir, "fd-factory", "main-check")));
-        assert.lengthOf(yield* worktrees(root), 1);
+        yield* setMainCheck({
+          verifyCommand: countingCheck(verified, "0"),
+          mainCheckCommand: countingCheck(checked, "0"),
+        });
+        assert.isTrue(Option.getOrThrow(yield* run).passed);
+        assert.strictEqual(yield* runCount(checked), 1);
+        assert.isFalse(yield* fileSystem.exists(`${verified}/runs`));
       }).pipe(Effect.provide(layerFor(root)));
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
