@@ -1490,7 +1490,12 @@ const mainCheckCommand = (projectId: ProjectId, command: FactoryCommand | null) 
   }).pipe(Effect.orDie);
 
 /** Records the project's last main check as passed or failed on `commit`. */
-const mainChecked = (projectId: ProjectId, commit: string, passed: boolean) =>
+const mainChecked = (
+  projectId: ProjectId,
+  commit: string,
+  passed: boolean,
+  fixItem?: WorkItemRef,
+) =>
   Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
     settings.recordMainCheck(projectId, {
       commit,
@@ -1499,10 +1504,40 @@ const mainChecked = (projectId: ProjectId, commit: string, passed: boolean) =>
       timedOut: false,
       finishedAt: "2026-12-01T00:00:00.000Z",
       logPath: `/state/fd-factory/main-check/${projectId}/main-check-${commit}.log`,
+      ...(fixItem === undefined ? {} : { fixItem }),
     }),
   ).pipe(Effect.orDie);
 
 describe("FactoryService.startNext with a main check", () => {
+  it.live("starts only the failed main check's fix item while that check holds the queue", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-x00001", title: "Other", status: "todo", day: 3, created: 1 },
+          { id: "fd-x00002", title: "Fix main", status: "todo", day: 1, created: 1 },
+        ]);
+        const fix = refOf(tasks, "fd-x00002");
+        yield* mainCheckCommand(world.projectId, { executable: "vp", args: ["test", "run"] });
+        yield* mainChecked(world.projectId, "c0ffee1", false, fix);
+
+        const fixing = started(yield* startNext({ projectId: world.projectId }));
+        assert.strictEqual(key(fixing.itemRef), key(fix));
+        yield* world.launched(fixing.deliveryId);
+
+        // The other item still waits for a check that passes.
+        const delivered = yield* deliveredItems(world);
+        assert.strictEqual((yield* startNext({ projectId: world.projectId })).type, "main_failing");
+        assert.deepStrictEqual(yield* deliveredItems(world), delivered);
+
+        yield* mainChecked(world.projectId, "c0ffee2", true);
+        const next = started(yield* startNext({ projectId: world.projectId }));
+        assert.strictEqual(key(next.itemRef), key(refOf(tasks, "fd-x00001")));
+        yield* world.launched(next.deliveryId);
+      }),
+    ),
+  );
+
   it.live("starts nothing while the last main check failed, until one passes", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {

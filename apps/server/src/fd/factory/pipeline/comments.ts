@@ -43,7 +43,7 @@ const publishable = (text: string) => !namesAiTool(text) && !carriesAiAttributio
  * can bring those in: a quoted commit subject or branch, a review problem, an error tag, a
  * repository name in a URL.
  */
-const firstPublishable = (texts: ReadonlyArray<string>, fixed: string) =>
+export const firstPublishable = (texts: ReadonlyArray<string>, fixed: string) =>
   inert(texts.find(publishable) ?? fixed);
 
 /**

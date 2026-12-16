@@ -326,7 +326,9 @@ installs the attempt from above. In a project with a main check, `startNext` als
 check is queued or running, as [`FactoryMainCheck`](../../apps/server/src/fd/factory/FactoryMainCheck.ts)
 keeps in memory: the worker marks it before the step that stores a root delivery done, and the
 check ends it before the signal it gives, so the debounced Work signal cannot start an item on the
-result from before the merge. There is no timer: every hold `startNext` reports clears only
+result from before the merge. A failed check's one exception is the fix item it records with
+its result: that item alone may start under the failure, and a passing check closes it, if nothing
+started it, before its signal, or the lifted hold would start it like any other. There is no timer: every hold `startNext` reports clears only
 through one of those events, so polling would only repeat the same answer.
 
 ## Work never imports Factory

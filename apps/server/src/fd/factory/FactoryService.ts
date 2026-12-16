@@ -2058,9 +2058,10 @@ const make = Effect.gen(function* () {
     }: Pick<FactoryProjectSettings, "limits" | "mainCheckCommand" | "verifyCommand">,
     inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
     authorModel: ModelSelection | undefined,
+    mainFailing: "holds" | "ignored" = "holds",
   ) {
     // A failing main fails every new item's verify too. No command to check main holds nothing.
-    if (factoryMainCheckCommand(commands) !== null) {
+    if (mainFailing === "holds" && factoryMainCheckCommand(commands) !== null) {
       // Held from a merge's close-out until its check ends, so Work's debounced signal cannot
       // start an item on the result before it.
       const checking = Option.getOrUndefined(yield* worker.mainCheckPending(projectId));
@@ -2118,13 +2119,28 @@ const make = Effect.gen(function* () {
       const authorModel = yield* threads.requireRoleModel(project, "author");
       const inProgress = yield* deliveries.listActive();
       const held = yield* holdOf(projectId, deliverySettings, inProgress, authorModel);
-      if (held !== undefined) return held;
+      // A failed main check lets its fix item start, under every other hold, and nothing else.
+      const fixOnly =
+        held?.type === "main_failing"
+          ? Option.getOrUndefined(yield* settings.mainCheck(projectId))?.fixItem
+          : undefined;
+      if (held !== undefined) {
+        if (fixOnly === undefined) return held;
+        const other = yield* holdOf(
+          projectId,
+          deliverySettings,
+          inProgress,
+          authorModel,
+          "ignored",
+        );
+        if (other !== undefined) return held;
+      }
       const listed = yield* orderedQueue(project.workspaceRoot, projectId, label, inProgress);
       lastOverlapping.set(
         projectId,
         listed.overlapping.map(({ ref }) => ref),
       );
-      if (listed.incomplete) return { type: "nothing_ready", incomplete: true } as const;
+      if (listed.incomplete) return held ?? ({ type: "nothing_ready", incomplete: true } as const);
       // An item that left the queue starts over when it is queued again.
       const queued = new Set(listed.candidates.map(({ ref }) => workItemRefString(ref)));
       for (const [ref, failed] of startFailures) {
@@ -2132,6 +2148,9 @@ const make = Effect.gen(function* () {
       }
       const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
       for (const item of listed.candidates) {
+        if (fixOnly !== undefined && workItemRefString(item.ref) !== workItemRefString(fixOnly)) {
+          continue;
+        }
         // Checked in pick order, so only the items tried read their links.
         if (failureHolding(item, nowMillis) !== undefined) continue;
         if (Option.isSome(yield* openThreadOf(item.ref))) continue;
@@ -2170,7 +2189,7 @@ const make = Effect.gen(function* () {
           return { type: "started", delivery: started.value } as const;
         }
       }
-      return { type: "nothing_ready", incomplete: false } as const;
+      return held ?? ({ type: "nothing_ready", incomplete: false } as const);
     },
     (effect, { projectId }) => nextLocks.withLock(projectId, effect),
   );

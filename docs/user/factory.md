@@ -33,7 +33,12 @@ project's settings under **Factory**, and the defaults work:
   worktree. Left empty, it runs the verify command; save a lighter command if that is too slow.
   A failure other than a timeout runs once more on the same commit, and only the second result
   counts. While the last main check failed, Factory starts nothing new by itself, so work
-  does not pile onto a broken base branch; fix the branch, then **Check main now**.
+  does not pile onto a broken base branch. Instead it writes one high-priority item to fix main
+  in the project's first source that can create items, naming the command and the commit and
+  quoting the end of its log, queued when items start by themselves. That item is the only one
+  that may start while main fails. When a later main check passes, the hold ends, and the fix
+  item is closed with a note if nothing started it. You can also fix the branch yourself, then
+  **Check main now**.
 - **Role models** pick the author's and the reviewer's model and options, such as reasoning effort.
   The reviewer defaults to the author's model. An option is a request: the provider decides what
   it runs and how it bills.
