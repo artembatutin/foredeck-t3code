@@ -642,6 +642,26 @@ describe("toFactoryDelivery", () => {
     );
   });
 
+  it("carries the command a credential's missing scope needs, whole", () => {
+    const command = "gh auth refresh -h github.com -s workflow";
+    const snapshot = toFactoryDelivery(
+      stored({
+        ...running,
+        threads: { author, reviewer },
+        status: "blocked",
+        block: {
+          reason: "effect_failed",
+          effect: { id: 9, type: "open_pr" },
+          detail: `Factory could not open the pull request: github.com refused the push. Run \`${command}\` on the machine that runs this project, then Resume.`,
+          credentialScope: { host: "github.com", scope: "workflow", command },
+        },
+      }),
+    );
+    expect(snapshot.blockReason).toBe("credential_scope");
+    expect(snapshot.blockCommand).toBe(command);
+    expect(roundTrip(snapshot)).toStrictEqual(snapshot);
+  });
+
   it.each(blockCases)("tells the owner why it blocked: $block.reason", ({ block, needsYou }) => {
     const snapshot = toFactoryDelivery(
       stored({ ...running, threads: { author, reviewer }, status: "blocked", block }),
@@ -649,6 +669,7 @@ describe("toFactoryDelivery", () => {
     expect(snapshot.needsYou).toBe(needsYou);
     expect(snapshot.blockReason).toBe(block.reason);
     expect(snapshot.askingThreadId).toBeUndefined();
+    expect(snapshot.blockCommand).toBeUndefined();
     expect(roundTrip(snapshot)).toStrictEqual(snapshot);
   });
 

@@ -451,14 +451,17 @@ export const factoryWorkRowStatus = (
 
 /**
  * What a Work row's meta line leads with while its item's delivery waits on the owner: a blocked
- * one's ask or that Factory stopped (see `factoryBlockedLine`), else its pull request's line, else
- * the first line of why it waits.
+ * one's ask, or the action that clears its block with why it stopped on the next line (see
+ * `factoryBlockedLine`), else its pull request's line, else the first line of why it waits.
  */
 export const factoryWorkRowLine = (
   row: Pick<FactoryFleetRow, "presentation" | "pullRequestLine" | "needsYou" | "blockedLine">,
 ): string | undefined => {
   if (!row.presentation.yours) return undefined;
-  if (row.blockedLine !== undefined) return row.blockedLine.text;
+  const blocked = row.blockedLine;
+  if (blocked !== undefined) {
+    return blocked.reason === undefined ? blocked.text : `${blocked.text}\n${blocked.reason}`;
+  }
   if (row.pullRequestLine !== undefined) return row.pullRequestLine;
   return row.needsYou
     ?.split("\n")

@@ -1102,6 +1102,12 @@ export const FactoryDelivery = Schema.Struct({
    */
   askingThreadId: Schema.optionalKey(ThreadId),
   /**
+   * For a blocked delivery whose block names a command the owner runs to clear it, such as the one
+   * that adds a credential's missing scope: that command, whole. Absent otherwise and from older
+   * servers.
+   */
+  blockCommand: Schema.optionalKey(Schema.String),
+  /**
    * Set while the effect the delivery awaits is marked as waiting for a project assistant slot.
    * It never means the owner has anything to do. Absent otherwise and from older servers.
    */
