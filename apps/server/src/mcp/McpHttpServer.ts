@@ -4,6 +4,7 @@ import {
   assistantToolRefusal,
 } from "../fd/assistant/index.ts";
 import { WorkToolkit, workToolLayer } from "../fd/work-management/index.ts";
+import { BranchHygieneToolkit, branchHygieneToolLayer } from "../fd/branch-hygiene/index.ts";
 import { FactoryToolkit, factoryToolLayer } from "../fd/factory/index.ts";
 import * as Cache from "effect/Cache";
 import { CodeQualityToolkit, codeQualityToolLayer } from "../fd/code-quality/index.ts";
@@ -1690,6 +1691,7 @@ export const layerTools = Layer.mergeAll(
   toolkitRegistration(AssistantToolkit, assistantToolLayer),
   toolkitRegistration(WorkToolkit, workToolLayer),
   toolkitRegistration(FactoryToolkit, factoryToolLayer),
+  toolkitRegistration(BranchHygieneToolkit, branchHygieneToolLayer),
   toolkitRegistration(CodeQualityToolkit, codeQualityToolLayer),
   toolkitRegistration(PullRequestReviewToolkit, pullRequestReviewToolLayer),
   layerEnvironmentToolkit,

@@ -49,6 +49,7 @@ import { GitVcsDriver } from "../../vcs/GitVcsDriver.ts";
 import { GitManager } from "../../git/GitManager.ts";
 import { VcsStatusBroadcaster } from "../../vcs/VcsStatusBroadcaster.ts";
 import { ProjectAssistant, WorkCapture } from "../assistant/index.ts";
+import { BranchHygiene } from "../branch-hygiene/index.ts";
 import { FactoryQuestions, FactoryService } from "../factory/index.ts";
 import { WorkService, WorkThreads } from "../work-management/index.ts";
 import * as AssistantHandoff from "./index.ts";
@@ -59,6 +60,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(WorkCapture.WorkCapture)({}),
   Layer.mock(WorkService.WorkService)({}),
   Layer.mock(WorkThreads.WorkThreads)({}),
+  Layer.mock(BranchHygiene)({}),
   Layer.mock(FactoryService.FactoryService)({}),
   Layer.mock(FactoryQuestions.FactoryQuestions)({}),
   Layer.mock(AssetSigner)({}),
@@ -138,6 +140,8 @@ const fdTools = [
   "factory_queue",
   "factory_control",
   "factory_wait",
+  "branch_list",
+  "branch_cleanup_preview",
 ];
 
 it.effect("the production MCP tool set publishes every fd tool, each with a caller class", () =>
