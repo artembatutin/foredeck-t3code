@@ -333,6 +333,11 @@ export interface FactoryAcceptedReview {
    * (see `owner_decision`): each such criterion and what the owner must decide or supply.
    */
   readonly ownerDecision?: ReadonlyArray<string>;
+  /**
+   * Set on a blocking review of the commit the author's fix-review reply left unchanged: that
+   * reply, bounded. When the review repeats findings, the owner settles them with it.
+   */
+  readonly authorReply?: string;
 }
 
 /**
@@ -1076,15 +1081,17 @@ export type FactoryBlock =
    */
   | { readonly reason: "done_refused"; readonly summary: FactoryReviewSummary }
   /**
-   * Only the owner can take the delivery further: the author asked these questions, or the
-   * reviewer's only unmet criteria are the owner's to decide or supply. The owner's reply in
-   * `threadId` answers and resumes it; Resume sends their replies and comments on the item there.
+   * Only the owner can go on: the author asked, the reviewer's unmet criteria are the owner's, or
+   * the reviewer and the author's unchanged repair disagree (`disagreement`). A reply in `threadId`
+   * answers and resumes it, as Resume does with the item's comments; a disagreement resumed with
+   * no answer resumes as `repeated_failure` does.
    */
   | {
       readonly reason: "owner_decision";
       readonly role: FactoryOwnerAsker;
       readonly threadId: ThreadId;
       readonly questions: ReadonlyArray<string>;
+      readonly disagreement?: true;
     }
   /** A review was submitted after HEAD moved from the verified receipt or the tree got dirty. */
   | { readonly reason: "code_changed"; readonly changes: ReadonlyArray<FactoryReceiptRefusal> }
