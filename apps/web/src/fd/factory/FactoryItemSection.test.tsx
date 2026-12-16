@@ -1431,12 +1431,34 @@ describe("reviewer notes on a card ready for review", () => {
     expect(textOf(fold)).toContain("The reviewer left 1 note for you.");
   });
 
-  it("leads a card blocked with no ask with Factory stopped and its reason", async () => {
+  it("leads a card blocked with no ask with its action, then its reason", async () => {
     await mountCard([passed(1)], blockedBy({ blockReason: "review_changes_required" }));
     const text = textOf(
       root().find((node) => node.props["aria-label"] === "What this delivery needs next"),
     );
-    expect(text.startsWith("Factory stopped: The review required changes.")).toBe(true);
+    const action = "Read the review, then Resume to verify and review again";
+    expect(text.startsWith(action)).toBe(true);
+    expect(text.indexOf("The review required changes.")).toBeGreaterThan(action.length - 1);
+  });
+
+  it("shows a token-scope block's command whole, with a button that copies it", async () => {
+    const command = "gh auth refresh -h github.com -s workflow";
+    await mountCard(
+      [passed(1)],
+      blockedBy({
+        blockReason: "credential_scope",
+        blockCommand: command,
+        needsYou: `github.com refused the push. Run \`${command}\` on the machine that runs this project, then Resume.`,
+      }),
+    );
+    const card = root().find(
+      (node) => node.props["aria-label"] === "What this delivery needs next",
+    );
+    expect(textOf(card).startsWith(`Run \`${command}\`, then Resume`)).toBe(true);
+    const copy = card.findAll(
+      (node) => typeof node.type === "string" && node.props["aria-label"] === "Copy command",
+    );
+    expect(copy.length).toBe(1);
   });
 
   it.each<[string, Partial<FactoryDelivery>]>([
