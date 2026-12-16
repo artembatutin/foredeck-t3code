@@ -608,13 +608,7 @@ describe("running delivery's stages", () => {
     const [list] = stages();
     if (list === undefined) throw new Error("No stage list.");
     const steps = list.findAll((node) => node.type === "li");
-    expect(steps.map(textOf)).toEqual([
-      "Author· 2m 0s",
-      "Verify",
-      "Review",
-      "Pull request",
-      "Merge",
-    ]);
+    expect(steps.map(textOf)).toEqual(["Author2m 0s", "Verify", "Review", "Pull request", "Merge"]);
     expect(steps.map((step) => step.props["aria-current"])).toEqual([
       undefined,
       "step",
@@ -1521,7 +1515,7 @@ describe("the card says each thing once", () => {
     const steps = root()
       .find((node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages")
       .findAll((node) => node.type === "li");
-    expect(textOf(steps.at(-1)!)).toBe("Merge· automatic");
+    expect(textOf(steps.at(-1)!)).toBe("Mergeautomatic");
     expect(steps.at(-1)!.props["aria-current"]).toBe("step");
     expect(textOf(card())).toContain("Merges by itself once the host allows it.");
     expect(textOf(card())).not.toContain("feedback");

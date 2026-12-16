@@ -1,3 +1,4 @@
+import { T, Var } from "gt-react";
 import { Fragment, type ReactNode, useId, useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -15,7 +16,9 @@ export function FdListSection({
   of,
   mark,
   secondary = [],
-  fold,
+  fold: controlled,
+  defaultOpen,
+  action,
   children,
 }: {
   label: ReactNode;
@@ -29,11 +32,19 @@ export function FdListSection({
   mark?: ReactNode;
   /** Quiet text after the count, each part after a "·". */
   secondary?: ReadonlyArray<string>;
-  fold?: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void };
+  fold?: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void } | undefined;
+  /** Without `fold`: the section folds and holds its own state, starting from this. */
+  defaultOpen?: boolean;
+  /** At the heading's right end, outside its fold's button. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const headingId = useId();
   const bodyId = useId();
+  const [ownOpen, setOwnOpen] = useState(defaultOpen ?? true);
+  const fold =
+    controlled ??
+    (defaultOpen === undefined ? undefined : { open: ownOpen, onOpenChange: setOwnOpen });
   const open = fold?.open ?? true;
   const heading = (
     <>
@@ -58,30 +69,78 @@ export function FdListSection({
       ))}
     </>
   );
+  const title = (
+    <h2
+      id={headingId}
+      className="flex min-w-0 flex-wrap items-center gap-x-1.5 px-3 font-medium text-foreground text-sm"
+    >
+      {fold === undefined ? (
+        heading
+      ) : (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? bodyId : undefined}
+          onClick={() => fold.onOpenChange(!open)}
+          className="group/fd-section flex min-w-0 cursor-pointer flex-wrap items-center gap-x-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          {heading}
+          <FdDisclosureChevron open={open} />
+        </button>
+      )}
+    </h2>
+  );
   return (
     <section className="space-y-1" aria-labelledby={headingId}>
-      <h2
-        id={headingId}
-        className="flex min-w-0 flex-wrap items-center gap-x-1.5 px-3 font-medium text-foreground text-sm"
-      >
-        {fold === undefined ? (
-          heading
-        ) : (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={open ? bodyId : undefined}
-            onClick={() => fold.onOpenChange(!open)}
-            className="group/fd-section flex min-w-0 cursor-pointer flex-wrap items-center gap-x-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            {heading}
-            <FdDisclosureChevron open={open} />
-          </button>
-        )}
-      </h2>
+      {action == null ? (
+        title
+      ) : (
+        <div className="flex min-w-0 items-center gap-2">
+          {title}
+          <div className="ml-auto shrink-0 pr-3">{action}</div>
+        </div>
+      )}
       {open ? <div id={bodyId}>{children}</div> : null}
     </section>
   );
+}
+
+/**
+ * A long list cut at its first rows: the rows to draw, and the line under them that shows the rest
+ * and takes them away again. Every fd list that is cut ends with this line; a group of its own kind
+ * folds under its heading instead, with `FdListSection`'s `fold`.
+ */
+export function useFdListCut<Row>(
+  rows: ReadonlyArray<Row>,
+  limit: number,
+): { readonly shown: ReadonlyArray<Row>; readonly cut: boolean; readonly more: ReactNode } {
+  const [all, setAll] = useState(false);
+  const hidden = rows.length - limit;
+  if (hidden <= 0) return { shown: rows, cut: false, more: null };
+  return {
+    shown: all ? rows : rows.slice(0, limit),
+    cut: !all,
+    more: (
+      <button
+        type="button"
+        data-fd-list-more=""
+        aria-expanded={all}
+        onClick={() => setAll(!all)}
+        className="flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-left text-muted-foreground text-xs tabular-nums outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <span className="flex w-4 shrink-0 justify-center">
+          <FdDisclosureChevron open={all} className="text-current" />
+        </span>
+        {all ? (
+          <T context="takes the rest of a long list away again">Show fewer</T>
+        ) : (
+          <T context="shows the rest of a long list">
+            Show <Var>{hidden}</Var> more
+          </T>
+        )}
+      </button>
+    ),
+  };
 }
 
 /**

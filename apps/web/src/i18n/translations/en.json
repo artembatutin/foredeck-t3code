@@ -22305,8 +22305,6 @@
     },
     ": automatic and scheduled starts are on hold because the last main check failed. Fix the base branch, then check main again."
   ],
-  "a6e1d478878588a5": "Up next",
-  "91335fa292c762a8": "More items are queued.",
   "ec8f247bfb866ccd": "Run on this model",
   "130615d244375440": [
     "Run ",
@@ -22382,6 +22380,7 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Delivery stages",
+  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "Deliver",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -22407,20 +22406,9 @@
   "d30b3f20bc399347": ["Undone. ", ["key"], " is queued again"],
   "537d2001dca6b769": "Letting Factory start it…",
   "fa289d0943696417": "Let Factory start it",
-  "bd3386b20bcef1b8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " more"
-  ],
-  "fb6385f868e7fcc5": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " waiting on other items"
-  ],
+  "91335fa292c762a8": "More items are queued.",
+  "a6e1d478878588a5": "Up next",
+  "e89d61e474d27c04": "Waiting on other items",
   "1cdbdb6e059110f2": "Waits on you",
   "69961bb44d534f58": [
     "after ",
@@ -22496,6 +22484,15 @@
   "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
+  "dfd70c724f680ab4": "Show fewer",
+  "9eaf3353e8670bc0": [
+    "Show ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more"
+  ],
   "7c277a8e814ddfc6": "Conversation snapshots · select a repository to read its diff",
   "86f77ff50bf1662e": ["Turn ", ["turn"], " snapshots · select a repository to read its diff"],
   "41b709f1c3eb106c": "Historical repository groups",

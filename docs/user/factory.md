@@ -254,7 +254,8 @@ Common reasons:
 
 **Factory** in the sidebar, the command palette, or the threads header on mobile opens a view of
 every active delivery across projects and connected servers, with those that need you first.
-Opening one takes you to its item; on web and desktop you can also resume or merge from the row.
+Opening one takes you to its item; on web and desktop you can also resume, merge or change the
+item's Work status from the row.
 The view also lists what finished in the last 24 hours and names a project whose failed main
 check holds its queue.
 

@@ -646,7 +646,7 @@ function ItemSection({
           {blockedLine?.command === undefined ? null : (
             <CommandBlock command={blockedLine.command} />
           )}
-          <FactoryStageStrip steps={stageStrip} />
+          <FactoryStageStrip steps={stageStrip} waitsOnOwner={delivery.nextAction.forYou} />
           {delivery.nextAction.titleRestatesStatus || title === undefined ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
               {title}

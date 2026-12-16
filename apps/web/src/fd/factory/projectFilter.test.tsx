@@ -181,10 +181,10 @@ describe("FactoryProjectChips", () => {
       false,
       true,
     ]);
-    // All leaves the totals to the summary line; a project chip shows one number, marked in the
-    // warning tone when an item there needs the owner.
+    // All counts every project's; a project's number is in the warning tone when an item there
+    // needs the owner.
     expect(buttons.map((button) => [...button.matchAll(/>(\d+)</g)].map(([, n]) => n))).toEqual([
-      [],
+      ["2"],
       ["1"],
       ["1"],
     ]);

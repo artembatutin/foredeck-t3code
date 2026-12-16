@@ -4,9 +4,9 @@ import {
   type FactoryFinishedOutcome,
   type FactoryFinishedRow,
 } from "@t3tools/client-runtime/fd/factory";
-import { T, Var } from "gt-react";
+import { T } from "gt-react";
 import { CircleSlashIcon, HandIcon } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 
 import { PullRequestGlyph } from "../../components/pullRequest/pullRequestIcons";
 import { cn } from "../../lib/utils";
@@ -18,19 +18,17 @@ import {
   FdListRowGrid,
   FdListSection,
   type FdTone,
+  useFdListCut,
 } from "../list-rows";
 import { FactoryItemRow, useFactoryOpenItem } from "./FactoryItemRow";
 
 /**
- * What ended in the last day, newest first, cut at a few rows with "Show all". The heading names
- * the newest merged pull request only while its row is folded behind "Show all", so it never
- * repeats the row under it.
+ * What ended in the last day, newest first, cut at a few rows. The heading names the newest merged
+ * pull request only while its row is cut off, so it never repeats the row under it.
  */
 export function FinishedRecently({ finished }: { finished: FactoryFinished }) {
-  const [all, setAll] = useState(false);
-  const rows = all ? finished.rows : finished.rows.slice(0, FACTORY_FINISHED_SHOWN);
-  const hidden = finished.rows.length - rows.length;
-  const newestShown = rows.some(
+  const { shown, cut, more } = useFdListCut(finished.rows, FACTORY_FINISHED_SHOWN);
+  const newestShown = shown.some(
     (row) => row.outcome !== "cancelled" && row.pullRequest !== undefined,
   );
   return (
@@ -39,20 +37,12 @@ export function FinishedRecently({ finished }: { finished: FactoryFinished }) {
       secondary={[finished.counts, newestShown ? "" : (finished.newestMerged ?? "")].filter(
         (part) => part !== "",
       )}
+      defaultOpen
     >
       <div className="space-y-1">
-        <FinishedRows rows={rows} />
-        {hidden > 0 ? (
-          <button
-            type="button"
-            className="w-full cursor-pointer rounded-md px-3 py-1.5 text-left text-muted-foreground text-xs transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            onClick={() => setAll(true)}
-          >
-            <T>
-              Show all <Var>{finished.rows.length}</Var>
-            </T>
-          </button>
-        ) : finished.truncated === null ? null : (
+        <FinishedRows rows={shown} />
+        {more}
+        {cut || finished.truncated === null ? null : (
           <p className="px-3 text-muted-foreground text-xs">{finished.truncated}</p>
         )}
       </div>
@@ -86,7 +76,6 @@ function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
               environmentId={row.environmentId}
               projectId={row.projectId}
               item={row.item}
-              tone={tone}
               listItem={{ "data-outcome": row.outcome }}
               delivery={
                 <>

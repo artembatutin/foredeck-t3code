@@ -22698,8 +22698,6 @@
     },
     ": automatische und geplante Starts sind angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist. Repariere den Basis-Branch und prüfe Main dann erneut."
   ],
-  "a6e1d478878588a5": "Als Nächstes",
-  "91335fa292c762a8": "Weitere Elemente stehen in der Warteschlange.",
   "ec8f247bfb866ccd": "Auf diesem Modell ausführen",
   "130615d244375440": [
     {
@@ -22774,6 +22772,7 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Lieferphasen",
+  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "Liefern",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -22799,20 +22798,9 @@
   "d30b3f20bc399347": ["Rückgängig gemacht. ", ["key"], " ist wieder eingereiht"],
   "537d2001dca6b769": "Letting Factory start it…",
   "fa289d0943696417": "Let Factory start it",
-  "bd3386b20bcef1b8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " weitere"
-  ],
-  "fb6385f868e7fcc5": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " warten auf andere Elemente"
-  ],
+  "91335fa292c762a8": "Weitere Elemente stehen in der Warteschlange.",
+  "a6e1d478878588a5": "Als Nächstes",
+  "e89d61e474d27c04": "Waiting on other items",
   "1cdbdb6e059110f2": "Waits on you",
   "69961bb44d534f58": [
     "nach ",
@@ -22888,6 +22876,15 @@
   "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
+  "dfd70c724f680ab4": "Show fewer",
+  "9eaf3353e8670bc0": [
+    "Show ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more"
+  ],
   "7c277a8e814ddfc6": "Gesprächs-Snapshots · wähle ein Repository, um seinen Diff zu lesen",
   "86f77ff50bf1662e": [
     "Snapshots von Runde ",

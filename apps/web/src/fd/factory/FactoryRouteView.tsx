@@ -6,7 +6,6 @@ import {
   factoryFleetGroups,
   factoryIdleReason,
   factoryQueueHeldText,
-  factorySummaryParts,
   factoryUpNextReason,
 } from "@t3tools/client-runtime/fd/factory";
 import {
@@ -40,7 +39,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
 import { isEditableFocused } from "../../lib/editableFocus";
 import { cn } from "../../lib/utils";
-import { FdListColumnsMenu, FdListSection, FdListTable } from "../list-rows";
+import { FdListColumnsMenu, FdListTable } from "../list-rows";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
 import { FdPageHeader, FdPageRefreshButton } from "../page-header";
 import {
@@ -91,8 +90,10 @@ import { factoryEnvironment } from "./state";
  * is named instead. Each row opens its item in a panel beside the rows, as Work's rows do. Its
  * project chips narrow every section to one project.
  */
-// A delivery says how far its item is; the item's own status beside it would say it twice.
-const NO_STATUS_COLUMN = ["status"] as const;
+// The delivery column says when a delivery moved, so the item's own last change beside it would be
+// the same time twice; and a column nobody is assigned in would stand blank down the page.
+const WITHOUT_UPDATED = ["updated"] as const;
+const WITHOUT_ASSIGNEE = ["updated", "assignee"] as const;
 
 export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const navigate = useNavigate();
@@ -170,9 +171,6 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       : {},
   );
   const anyFinished = finished.rows.length > 0;
-  // The section headings count what needs you, what runs and what merged, so the summary line
-  // leaves those out.
-  const summary = factorySummaryParts({ rows: [], upNext, merged: 0 }, messages);
   const projectDeliveries = (list: FactoryUpNextList) =>
     fleet.environments
       .find((entry) => entry.environmentId === list.environmentId)
@@ -343,6 +341,9 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   };
 
   const items = screenItems();
+  const without = items.some(({ assignee }) => assignee !== null)
+    ? WITHOUT_UPDATED
+    : WITHOUT_ASSIGNEE;
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="@container/work flex min-h-0 flex-1">
@@ -354,7 +355,9 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           )}
         >
           <FdPageHeader
-            primary={notices.available ? <FdListColumnsMenu variant="ghost" /> : null}
+            primary={
+              notices.available ? <FdListColumnsMenu variant="ghost" without={without} /> : null
+            }
             title={
               <WorkspaceBreadcrumb ariaLabel={gt`Factory breadcrumb`}>
                 <WorkspaceBreadcrumbItem current>
@@ -384,7 +387,9 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           />
           <div ref={restoreScroll} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
             <WorkspacePageContainer width="expanded" className="gap-4">
-              {notices.available && summary.length > 0 ? <FactorySummary parts={summary} /> : null}
+              {notices.available ? (
+                <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />
+              ) : null}
               {notices.available
                 ? narrowed.projects.map((project) => (
                     <MainCheckHoldNotice
@@ -405,17 +410,14 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
                     />
                   ))
                 : null}
-              {notices.available ? (
-                <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />
-              ) : null}
               <FactoryRowEditingProvider
                 people={screenItems}
                 onStale={refreshFleet}
                 openItem={openItem}
                 open={open}
               >
-                <FdListTable wideDelivery without={NO_STATUS_COLUMN}>
-                  {body}
+                <FdListTable wideDelivery without={without}>
+                  <div className="space-y-6">{body}</div>
                 </FdListTable>
               </FactoryRowEditingProvider>
             </WorkspacePageContainer>
@@ -450,25 +452,10 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
 /** The labels Factory shows as its own state, which the item panel leaves out of its chips. */
 const OWNED_LABELS: ReadonlyArray<string> = [FACTORY_AUTOPILOT_LABEL];
 
-/** How things stand on the screen as it is narrowed: one line, what needs you in the warning tone. */
-function FactorySummary({ parts }: { parts: ReturnType<typeof factorySummaryParts> }) {
-  return (
-    <p className="px-3 text-muted-foreground text-sm tabular-nums">
-      {parts.map((part, index) => (
-        <span key={part.kind}>
-          {index === 0 ? null : " · "}
-          <span className={part.kind === "needsYou" ? "text-warning-foreground" : undefined}>
-            {part.text}
-          </span>
-        </span>
-      ))}
-    </p>
-  );
-}
-
 /**
  * Why a project's queued items do not start by themselves, with a link to the setting it names;
- * nothing while they do. A failed main check is left to `MainCheckHoldNotice`.
+ * nothing while they do. A failed main check is left to `MainCheckHoldNotice`, and a full limit,
+ * which is Factory at work rather than held, to Up next's heading.
  */
 function QueueHeldNotice({
   list,
@@ -485,29 +472,24 @@ function QueueHeldNotice({
   const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
   if (factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
+  if (list.start !== "owner" && nextStatus.data?.attempt?.type === "at_limit") return null;
   const text = factoryQueueHeldText(
     { title, start: list.start, status: nextStatus.data, deliveries },
     messages,
   );
   if (text === null) return null;
-  // The header holds the page's settings; a sentence links them only when it names one.
-  const named =
-    list.start === "owner"
-      ? "factory"
-      : nextStatus.data?.attempt?.type === "at_limit"
-        ? "factory-limits"
-        : null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 text-sm">
       <p className="min-w-0 flex-1 text-warning-foreground">{text}</p>
-      {named === null ? null : (
+      {/* The header holds the page's settings; a sentence links them only when it names one. */}
+      {list.start === "owner" ? (
         <FactorySettingsLink
           environmentId={list.environmentId}
           projectId={list.projectId}
-          section={named}
+          section="factory"
           text
         />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -605,27 +587,28 @@ function UpNextList({
       : factoryUpNextReason(nextStatus.data, deliveries, messages);
   const writable = useWorkWritable(list.environmentId, workCommands.updateItem, "items.write");
   return (
-    <FdListSection
-      label={<T>Up next</T>}
-      secondary={[title, reason].filter((part) => part !== undefined && part !== null)}
-    >
-      <div className="space-y-1">
-        <FactoryUpNextRows
-          rows={list.rows}
-          waitingOpen={waitingOpen}
-          onWaitingOpenChange={onWaitingOpenChange}
-          environmentId={list.environmentId}
-          projectId={list.projectId}
-          removable={(source) => writable && source.capabilities.fields.includes("labels")}
-          toasts={toasts}
-          onOpen={(ref) => openItem(list.environmentId, list.projectId, { ref })}
-        />
-        {list.more ? (
-          <p className="px-3 text-muted-foreground text-xs">
-            <T>More items are queued.</T>
-          </p>
-        ) : null}
-      </div>
-    </FdListSection>
+    <FactoryUpNextRows
+      rows={list.rows}
+      title={title}
+      reason={reason}
+      settings={
+        reason !== null && nextStatus.data?.attempt.type === "at_limit" ? (
+          <FactorySettingsLink
+            environmentId={list.environmentId}
+            projectId={list.projectId}
+            section="factory-limits"
+            text
+          />
+        ) : undefined
+      }
+      more={list.more}
+      waitingOpen={waitingOpen}
+      onWaitingOpenChange={onWaitingOpenChange}
+      environmentId={list.environmentId}
+      projectId={list.projectId}
+      removable={(source) => writable && source.capabilities.fields.includes("labels")}
+      toasts={toasts}
+      onOpen={(ref) => openItem(list.environmentId, list.projectId, { ref })}
+    />
   );
 }
