@@ -1926,6 +1926,7 @@ describe("the Work Filter menu", () => {
             capabilities: {
               create: false,
               people: true,
+              statuses: [],
               filters: ["assignee", "type", "status", "version"],
             },
           },
@@ -1935,7 +1936,7 @@ describe("the Work Filter menu", () => {
             config: { kind: "markdown" },
             label: "Tasks",
             health: { status: "ok" },
-            capabilities: { create: false, people: false, filters: ["assignee"] },
+            capabilities: { create: false, people: false, statuses: [], filters: ["assignee"] },
           },
         ],
       }));

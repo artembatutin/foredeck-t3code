@@ -502,7 +502,7 @@ describe("FactoryService.startNext picks", () => {
           .pipe(Effect.orDie);
         assert.deepStrictEqual(
           listed.items
-            .map((item) => [item.ref.itemId, item.outsidePickup === true] as const)
+            .map((item) => [String(item.ref.itemId), item.outsidePickup === true] as const)
             .toSorted(),
           [
             ["fd-p00001", false],
