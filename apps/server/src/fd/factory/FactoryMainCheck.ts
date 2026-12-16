@@ -1,4 +1,5 @@
 import { ProjectId } from "@t3tools/contracts";
+import { factoryMainCheckCommand } from "@t3tools/contracts/fd/factory";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -228,7 +229,9 @@ const make = Effect.gen(function* () {
     skipPassed: boolean,
     end: Effect.Effect<void>,
   ) {
-    const { mainCheckCommand, setupCommand, limits } = yield* settings.get(projectId);
+    const saved = yield* settings.get(projectId);
+    const { setupCommand, limits } = saved;
+    const mainCheckCommand = factoryMainCheckCommand(saved);
     if (mainCheckCommand === null) return Option.none<StoredMainCheck>();
     const project = Option.getOrUndefined(yield* projects.get(projectId));
     if (project === undefined) {
@@ -330,8 +333,7 @@ const make = Effect.gen(function* () {
   return FactoryMainCheck.of({
     run,
     start: Effect.fn("FactoryMainCheck.start")(function* (projectId) {
-      const { mainCheckCommand } = yield* settings.get(projectId);
-      if (mainCheckCommand === null) return;
+      if (factoryMainCheckCommand(yield* settings.get(projectId)) === null) return;
       const marked = yield* updateEntry(projectId, (entry, now) =>
         entry === undefined ? { count: 1, commit: null, startedAt: now } : entry,
       );

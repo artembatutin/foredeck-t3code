@@ -5894,6 +5894,7 @@
   "3ee773fb0fc10131": "Standard (Modell des Reviewers)",
   "2d40e763f16c867c": ["Entfernt, da das neue Modell sie nicht anbietet: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · aus ", ["lockfile"]],
+  "235e8df958317948": [["command"], " · from Verify"],
   "fa1ee63b19f0c51f": "Läuft, bevor jeder Autor beginnt.",
   "fa896de62a181e0c": "Läuft, bevor jeder Autor beginnt. Leer lassen, um den Installationsbefehl der Lockfile zu verwenden.",
   "59e98d7404e72dc5": "Factory konnte die package.json dieses Projekts nicht lesen und listet daher keine Skripte auf.",

@@ -3,6 +3,7 @@ export {
   factoryDiscoveryNote,
   factoryFieldProposals,
   factoryMainCheckOnHold,
+  factoryMainCheckPlaceholder,
   factoryMainCheckText,
   factoryProjectProviders,
   factoryReviewerModelChoice,

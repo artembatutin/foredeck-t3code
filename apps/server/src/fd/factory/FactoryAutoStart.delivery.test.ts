@@ -384,9 +384,10 @@ describe("FactoryAutoStart on a delivery's events", () => {
       ),
   );
 
-  it.live("starts nothing on Check main now when no main check is set", () =>
+  it.live("starts nothing on Check main now when neither command is set", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
+        yield* editSettings(world, (current) => ({ ...current, verifyCommand: null }));
         const checks = yield* Factory.FactoryMainCheck.FactoryMainCheck;
         yield* checks.start(world.projectId).pipe(Effect.orDie);
         assert.isTrue(Option.isNone(yield* checks.pending(world.projectId)));

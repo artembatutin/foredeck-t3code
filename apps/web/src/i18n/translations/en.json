@@ -5689,6 +5689,7 @@
   "3ee773fb0fc10131": "Default (reviewer's model)",
   "2d40e763f16c867c": ["Dropped, as the new model does not offer them: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · from ", ["lockfile"]],
+  "235e8df958317948": [["command"], " · from Verify"],
   "fa1ee63b19f0c51f": "Runs before each author starts.",
   "fa896de62a181e0c": "Runs before each author starts. Leave it empty to use the lockfile's install command.",
   "59e98d7404e72dc5": "Factory could not read this project's package.json, so it lists no scripts.",

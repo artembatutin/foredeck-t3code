@@ -182,8 +182,8 @@ describe("Factory follow-through of a single item's pull request", () => {
           assert.strictEqual(writes.calls.length, 1);
           assert.strictEqual(world.worktreeRemovals.length, 1);
           assert.strictEqual(world.commentCalls.length, comments + 1);
-          // The project sets no main check, so none ran.
-          assert.isTrue(Option.isNone(yield* lastMainCheck(world.projectId)));
+          // Its verify command checked main, as the project saves no main check command.
+          assert.isTrue(Option.getOrThrow(yield* lastMainCheck(world.projectId)).passed);
         }),
       { work: writes.work },
     );
@@ -233,6 +233,58 @@ describe("Factory follow-through of a single item's pull request", () => {
           commit: checked.commit,
           logPath: checked.logPath,
         });
+      }),
+    ),
+  );
+
+  it.live("checks main with the verify command when no main check command is saved", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { deliveryId, threadId: author } = yield* openSingle(world);
+        // Main went red after the delivery verified: its verify command now fails there.
+        const settings = yield* Factory.FactorySettings.FactorySettings;
+        const current = yield* settings.get(world.projectId).pipe(Effect.orDie);
+        assert.isNull(current.mainCheckCommand);
+        yield* settings
+          .set(world.projectId, { ...current, verifyCommand: verifyCommands.fails })
+          .pipe(Effect.orDie);
+
+        yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+        const checked = Option.getOrThrow(yield* lastMainCheck(world.projectId));
+        assert.deepInclude(checked, {
+          commit: yield* git(world.root, ["rev-parse", "HEAD"]),
+          passed: false,
+          code: 3,
+        });
+        const fileSystem = yield* FileSystem.FileSystem;
+        assert.include(yield* fileSystem.readFileString(checked.logPath), "one check failed");
+        const next = yield* service.pipe(
+          Effect.flatMap((factory) => factory.startNext({ projectId: world.projectId })),
+          Effect.orDie,
+        );
+        assert.deepStrictEqual(next, {
+          type: "main_failing",
+          commit: checked.commit,
+          logPath: checked.logPath,
+        });
+      }),
+    ),
+  );
+
+  it.live("checks nothing on a merge in a project with neither command saved", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { deliveryId, threadId: author } = yield* openSingle(world);
+        const settings = yield* Factory.FactorySettings.FactorySettings;
+        const current = yield* settings.get(world.projectId).pipe(Effect.orDie);
+        yield* settings
+          .set(world.projectId, { ...current, verifyCommand: null })
+          .pipe(Effect.orDie);
+
+        yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+        assert.isTrue(Option.isNone(yield* lastMainCheck(world.projectId)));
       }),
     ),
   );

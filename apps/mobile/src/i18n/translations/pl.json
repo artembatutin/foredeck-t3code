@@ -6493,6 +6493,7 @@
   "3ee773fb0fc10131": "Domyślny (model recenzenta)",
   "2d40e763f16c867c": ["Usunięte, bo nowy model ich nie oferuje: ", ["options"], "."],
   "0a9cdf03f263d364": [["command"], " · z ", ["lockfile"]],
+  "235e8df958317948": [["command"], " · from Verify"],
   "fa1ee63b19f0c51f": "Uruchamiane, zanim każdy autor zacznie pracę.",
   "fa896de62a181e0c": "Uruchamiane, zanim każdy autor zacznie pracę. Zostaw puste, aby użyć polecenia instalacji z lockfile.",
   "59e98d7404e72dc5": "Factory nie mogło odczytać pliku package.json tego projektu, więc nie wyświetla skryptów.",

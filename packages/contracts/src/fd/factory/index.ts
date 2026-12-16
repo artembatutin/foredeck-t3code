@@ -21,6 +21,7 @@ export {
   FactoryReview,
   FactoryIntegrateReview,
   FactoryProjectSettings,
+  factoryMainCheckCommand,
   FactoryMainCheckResult,
   FactoryMainCheckRunning,
   FactoryNextAttempt,
