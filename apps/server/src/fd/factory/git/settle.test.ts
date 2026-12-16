@@ -22,6 +22,7 @@ const facts = (overrides: Partial<FactoryBranchFacts> = {}): FactoryBranchFacts 
   clean: true,
   baselineIsAncestor: true,
   commits: [commit()],
+  changesFiles: true,
   ...overrides,
 });
 
@@ -51,7 +52,8 @@ describe("evaluateSettle", () => {
     ["wrong_branch", facts({ branch: null })],
     ["dirty_worktree", facts({ clean: false })],
     ["baseline_not_ancestor", facts({ baselineIsAncestor: false })],
-    ["no_new_commit", facts({ commits: [] })],
+    ["no_new_commit", facts({ commits: [], changesFiles: false })],
+    ["no_file_change", facts({ changesFiles: false })],
     ["non_conventional_subject", facts({ commits: [commit({ subject: "Add branch facts" })] })],
     ["non_conventional_subject", facts({ commits: [commit({ subject: "feature: add facts" })] })],
     ["non_conventional_subject", facts({ commits: [commit({ subject: "feat:  " })] })],
@@ -138,12 +140,32 @@ describe("evaluateSettle", () => {
   });
 
   it("settles an untouched branch the author reported already done, and refuses commits beside the report", () => {
-    expect(evaluateSettle(facts({ commits: [] }), branch, true)).toEqual({ status: "settled" });
+    expect(evaluateSettle(facts({ commits: [], changesFiles: false }), branch, true)).toEqual({
+      status: "settled",
+    });
     const committed = evaluateSettle(facts(), branch, true);
     expect(committed.status).toBe("unrepairable");
     expect(
       committed.status === "settled" ? [] : committed.problems.map((problem) => problem.rule),
     ).toEqual(["commit_after_done_report"]);
+  });
+
+  it("refuses commits whose files match the baseline unless the item was reported done", () => {
+    const unchanged = facts({
+      commits: [commit(), commit({ sha: "c".repeat(40), subject: "revert: undo it" })],
+      changesFiles: false,
+    });
+    const result = evaluateSettle(unchanged, branch);
+    expect(result.status).toBe("repairable");
+    expect(result.status === "settled" ? [] : result.problems).toEqual([
+      {
+        rule: "no_file_change",
+        description: expect.stringContaining("The branch changes no file"),
+      },
+    ]);
+    expect(result.status === "settled" ? "" : result.problems[0]?.description).toContain(
+      "report the item already done",
+    );
   });
 
   it("keeps repairable problems listed beside an AI identity", () => {

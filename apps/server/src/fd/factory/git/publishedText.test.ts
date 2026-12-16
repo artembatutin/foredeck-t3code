@@ -426,7 +426,13 @@ describe("the settle check reads the same rules", () => {
       committerEmail: "ada@example.com",
     };
     const result = evaluateSettle(
-      { branch: "feature/item-7", clean: true, baselineIsAncestor: true, commits: [commit] },
+      {
+        branch: "feature/item-7",
+        clean: true,
+        baselineIsAncestor: true,
+        commits: [commit],
+        changesFiles: true,
+      },
       "feature/item-7",
     );
     return result.status === "settled" ? [] : result.problems.map(({ rule }) => rule);

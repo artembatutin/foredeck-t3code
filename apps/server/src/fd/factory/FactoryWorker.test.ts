@@ -279,6 +279,16 @@ const commit = (cwd: string, message: string, extra: ReadonlyArray<string> = [])
     ...extra,
   ]);
 
+/** An author's commit, which changes a file: one whose files match the baseline does not settle. */
+const commitWork = (cwd: string, message: string, extra: ReadonlyArray<string> = []) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fileSystem.writeFileString(path.join(cwd, "work.txt"), `${message}\n`);
+    yield* git(cwd, ["add", "work.txt"]);
+    yield* commit(cwd, message, extra);
+  });
+
 /** A repository with its baseline on `main` and the delivery branch checked out. */
 const makeRepository = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -545,7 +555,7 @@ describe("FactoryWorker settle checks", () => {
       Effect.gen(function* () {
         yield* useVerify(passingVerify);
         const { cwd } = yield* startOnRepository(script);
-        yield* commit(cwd, "feat(server): add the thing");
+        yield* commitWork(cwd, "feat(server): add the thing");
 
         yield* step(authorFinished(firstRun));
         yield* drain;
@@ -571,7 +581,7 @@ describe("FactoryWorker settle checks", () => {
             turns.push({ threadId: effect.threadId, problems: effect.problems }),
           ).pipe(Effect.as({ runId: fixRun }));
         const { cwd } = yield* startOnRepository(script);
-        yield* commit(cwd, "updated stuff");
+        yield* commitWork(cwd, "updated stuff");
         const sha = yield* git(cwd, ["rev-parse", "HEAD"]);
 
         yield* step(authorFinished(firstRun));
@@ -600,7 +610,7 @@ describe("FactoryWorker settle checks", () => {
     withWorker((script) =>
       Effect.gen(function* () {
         const { cwd } = yield* startOnRepository(script);
-        yield* commit(cwd, "feat: add the thing", ["--author", "Codex <codex@example.com>"]);
+        yield* commitWork(cwd, "feat: add the thing", ["--author", "Codex <codex@example.com>"]);
         const sha = yield* git(cwd, ["rev-parse", "HEAD"]);
 
         yield* step(authorFinished(firstRun));
@@ -658,7 +668,7 @@ describe("FactoryWorker verify", () => {
           launches.push(effect);
           return launch?.(store, delivery, effect) ?? Effect.die("launch not scripted");
         };
-        yield* commit(cwd, "feat(server): add the thing");
+        yield* commitWork(cwd, "feat(server): add the thing");
         const head = yield* git(cwd, ["rev-parse", "HEAD"]);
 
         yield* step(authorFinished(firstRun));
@@ -746,7 +756,7 @@ describe("FactoryWorker verify", () => {
             limits: { maxFixRounds: 0, maxReviewRounds: 0 },
           }),
         );
-        yield* commit(cwd, "fix: repair the thing");
+        yield* commitWork(cwd, "fix: repair the thing");
 
         yield* step(authorFinished(firstRun));
         yield* drain;
@@ -825,7 +835,7 @@ describe("FactoryWorker verify", () => {
         const fileSystem = yield* FileSystem.FileSystem;
         yield* useVerify(passingVerify);
         const { cwd } = yield* startOnRepository(script);
-        yield* commit(cwd, "feat(server): add the thing");
+        yield* commitWork(cwd, "feat(server): add the thing");
         yield* useVerify(null);
 
         yield* step(authorFinished(firstRun));

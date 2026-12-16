@@ -33,6 +33,7 @@ export type FactorySettleRule =
   | "dirty_worktree"
   | "baseline_not_ancestor"
   | "no_new_commit"
+  | "no_file_change"
   | "commit_after_done_report"
   | FactoryCommitRule;
 
@@ -103,7 +104,8 @@ const commitProblems = (commit: FactoryBranchCommit) => {
 /**
  * Evaluates every settle rule against the facts and reports all problems together. With
  * `alreadyDone`, the author reported the item done with nothing to change, so the branch settles
- * untouched, and a commit contradicts the report: Factory cannot tell which one stands.
+ * untouched, and a commit contradicts the report: Factory cannot tell which one stands. Without
+ * it, commits whose files match the baseline (empty, or undoing each other) deliver nothing.
  */
 export const evaluateSettle = (
   facts: FactoryBranchFacts,
@@ -142,6 +144,12 @@ export const evaluateSettle = (
     problems.push({
       rule: "no_new_commit",
       description: "No commit was added since the baseline.",
+    });
+  } else if (!alreadyDone && !facts.changesFiles) {
+    problems.push({
+      rule: "no_file_change",
+      description:
+        "The branch changes no file: its files match the baseline, so its commits are empty or undo each other. Change a file the task needs, or, if the item is already done, reset the branch to the baseline and report the item already done.",
     });
   }
   problems.push(...facts.commits.flatMap(commitProblems));

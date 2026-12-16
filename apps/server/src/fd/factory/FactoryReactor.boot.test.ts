@@ -413,6 +413,8 @@ const settledWorktree = Effect.gen(function* () {
   yield* git(cwd, ["add", "README.md"]);
   yield* commit(cwd, "chore: root");
   const baseline = yield* git(cwd, ["rev-parse", "HEAD"]);
+  yield* fileSystem.writeFileString(path.join(cwd, "export.ts"), "export const exported = true;\n");
+  yield* git(cwd, ["add", "export.ts"]);
   yield* commit(cwd, "feat: add the export button");
   return { cwd, baseline };
 });

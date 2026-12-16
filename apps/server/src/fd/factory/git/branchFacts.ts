@@ -24,6 +24,8 @@ export interface FactoryBranchFacts {
   readonly baselineIsAncestor: boolean;
   /** Commits reachable from HEAD (or the commit asked about) but not the baseline, oldest first. */
   readonly commits: ReadonlyArray<FactoryBranchCommit>;
+  /** HEAD's (or the commit asked about) tree differs from the baseline's: some file changed. */
+  readonly changesFiles: boolean;
 }
 
 export class FactoryWorktreeMissingError extends Schema.TaggedError<FactoryWorktreeMissingError>()(
@@ -123,11 +125,20 @@ export const readBranchFacts = Effect.fn("FactoryBranchFacts.read")(function* (i
   ]);
   if (log.stdoutTruncated) return yield* new FactoryBranchReadError({ operation: "log", path });
 
+  const [baselineTree = "", headTree = ""] = (yield* run("trees", [
+    "rev-parse",
+    `${input.baselineSha}^{tree}`,
+    `${head}^{tree}`,
+  ])).stdout
+    .trim()
+    .split("\n");
+
   return {
     branch: branch === "" ? null : branch,
     clean: status.stdout.trim() === "",
     baselineIsAncestor: ancestry.exitCode === 0,
     commits: parseLog(log.stdout),
+    changesFiles: baselineTree !== headTree,
   } satisfies FactoryBranchFacts;
 });
 

@@ -381,6 +381,15 @@ const git = (cwd: string, args: ReadonlyArray<string>) =>
   });
 const commit = (cwd: string, message: string) =>
   git(cwd, [...ada, "commit", "--no-verify", "--no-gpg-sign", "--allow-empty", "-m", message]);
+/** An author's commit, which changes a file: one whose files match the baseline does not settle. */
+const commitWork = (cwd: string, message: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fileSystem.writeFileString(path.join(cwd, "work.txt"), `${message}\n`);
+    yield* git(cwd, ["add", "work.txt"]);
+    yield* commit(cwd, message);
+  });
 
 /**
  * A project checkout whose HEAD is on a scratch branch ahead of `main`, and a worktree of it on
@@ -876,7 +885,7 @@ describe("FactoryThreadEffects runs that ended before their result was stored", 
     withWorld((world) =>
       Effect.gen(function* () {
         const { worktree } = yield* makeProject(world);
-        yield* commit(worktree, "feat(server): add the export button");
+        yield* commitWork(worktree, "feat(server): add the export button");
         world.worktreePath = worktree;
         world.runs.set(firstRun, "completed");
         yield* useSettings({ verify: passingVerify });
@@ -928,7 +937,7 @@ describe("FactoryThreadEffects runs that ended before their result was stored", 
     withWorld((world) =>
       Effect.gen(function* () {
         const { worktree } = yield* makeProject(world);
-        yield* commit(worktree, "feat(server): add the export button");
+        yield* commitWork(worktree, "feat(server): add the export button");
         world.worktreePath = worktree;
         world.runs.set(firstRun, "completed");
         yield* useSettings({ author: authorModel, verify: passingVerify });
