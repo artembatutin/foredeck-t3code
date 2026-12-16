@@ -258,6 +258,7 @@ describe("the engine's imports", () => {
     expect(importGraph(new URL("./", import.meta.url), "engine.ts")).toEqual({
       modules: [
         "definitions.ts",
+        "disagreement.ts",
         "engine.ts",
         "stages/agent.ts",
         "stages/command.ts",

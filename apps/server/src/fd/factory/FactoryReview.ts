@@ -1,4 +1,4 @@
-import { PositiveInt, ThreadId } from "@t3tools/contracts";
+import { PositiveInt, type RunId, ThreadId } from "@t3tools/contracts";
 import {
   FactoryDeliveryId,
   FactoryIntegrateReview,
@@ -24,7 +24,9 @@ import type { FactoryBranchReadError, FactoryWorktreeMissingError } from "./git/
 import { readChangedPaths } from "./git/changedPaths.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
+import { AUTHOR_REPLY_MAX_LENGTH } from "./pipeline/disagreement.ts";
 import { failureFingerprint } from "./pipeline/fingerprint.ts";
+import { answeredReview } from "./pipeline/state.ts";
 import type {
   FactoryEffect,
   FactoryReceiptRefusal,
@@ -222,6 +224,45 @@ const make = Effect.gen(function* () {
     return file;
   });
 
+  /** The text of the run's last assistant message that has any; none when it has none. */
+  const lastAssistantText = (effect: { readonly threadId: ThreadId; readonly runId: RunId }) =>
+    projections
+      .getThreadRecords(effect.threadId, ["messages"], {
+        messageRunIds: [effect.runId],
+        messageRoles: ["assistant"],
+      })
+      .pipe(
+        Effect.map(
+          ({ messages }) =>
+            messages.findLast((message) => message.text.trim().length > 0)?.text ?? null,
+        ),
+      );
+
+  /**
+   * The author's fix-review reply, bounded, when it answered a review of `headSha`: its repair
+   * left the commit unchanged. Null otherwise, or when the reply cannot be read.
+   */
+  const unchangedRepairReply = (delivery: StoredFactoryDelivery, headSha: string) => {
+    const response = delivery.state.reviewResponse;
+    if (response === null || answeredReview(delivery.state)?.summary.headSha !== headSha) {
+      return Effect.succeed(null);
+    }
+    return lastAssistantText(response).pipe(
+      Effect.map((text) =>
+        text === null
+          ? null
+          : text.length > AUTHOR_REPLY_MAX_LENGTH
+            ? `${text.slice(0, AUTHOR_REPLY_MAX_LENGTH - 1)}…`
+            : text,
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("factory could not read the author's repair reply", cause).pipe(
+          Effect.as(null),
+        ),
+      ),
+    );
+  };
+
   const judgeCandidate = Effect.fn("FactoryReview.judge")(function* (
     delivery: StoredFactoryDelivery,
     basis: FactoryReviewBasis,
@@ -299,6 +340,7 @@ const make = Effect.gen(function* () {
     }
     const fingerprint = failureFingerprint({ stage: "review", tree: basis.receipt.tree });
     const ownerDecision = ownerDecisions(review, validation.reasons);
+    const authorReply = yield* unchangedRepairReply(delivery, basis.receipt.headSha);
     return {
       type: "accepted",
       review: {
@@ -308,6 +350,7 @@ const make = Effect.gen(function* () {
         fingerprint,
         details,
         ...(ownerDecision === undefined ? {} : { ownerDecision }),
+        ...(authorReply === null ? {} : { authorReply }),
       },
     } satisfies FactoryReviewJudgment;
   });
@@ -332,22 +375,6 @@ const make = Effect.gen(function* () {
       );
     },
   );
-
-  /** The text of the run's last assistant message that has any; none when it has none. */
-  const lastAssistantText = (
-    effect: Extract<FactoryEffect, { readonly type: "read_fallback_review" }>,
-  ) =>
-    projections
-      .getThreadRecords(effect.threadId, ["messages"], {
-        messageRunIds: [effect.runId],
-        messageRoles: ["assistant"],
-      })
-      .pipe(
-        Effect.map(
-          ({ messages }) =>
-            messages.findLast((message) => message.text.trim().length > 0)?.text ?? null,
-        ),
-      );
 
   const judgeFallback: FactoryReview["Service"]["judgeFallback"] = Effect.fn(
     "FactoryReview.judgeFallback",
