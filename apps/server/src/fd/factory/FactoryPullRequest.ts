@@ -123,10 +123,16 @@ export class FactoryPullRequestUnapprovedError extends Schema.TaggedError<Factor
     approvedSha: Schema.String,
     headSha: Schema.String,
     clean: Schema.Boolean,
+    /** In a workspace of several repositories, the one by its name there that is not approved. */
+    repository: Schema.optionalKey(Schema.String),
   },
 ) {
   override get message(): string {
-    return `Delivery ${this.deliveryId} was approved for ${this.approvedSha}, but its worktree holds ${this.headSha}${this.clean ? "" : " with uncommitted changes"}.`;
+    const worktree =
+      this.repository === undefined
+        ? "its worktree"
+        : `its worktree of repository ${this.repository}`;
+    return `Delivery ${this.deliveryId} was approved for ${this.approvedSha}, but ${worktree} holds ${this.headSha}${this.clean ? "" : " with uncommitted changes"}.`;
   }
 }
 
@@ -908,6 +914,7 @@ const make = Effect.gen(function* () {
   const requireApproved = Effect.fn("FactoryPullRequest.requireApproved")(function* (
     deliveryId: FactoryDeliveryId,
     basis: { readonly worktreePath: string; readonly approvedSha: string },
+    repository?: string,
   ) {
     const current = yield* readWorktreeState(basis.worktreePath).pipe(
       Effect.provideContext(context),
@@ -918,6 +925,7 @@ const make = Effect.gen(function* () {
         approvedSha: basis.approvedSha,
         headSha: current.headSha,
         clean: current.clean,
+        ...(repository === undefined ? {} : { repository }),
       });
     }
   });
@@ -1212,7 +1220,8 @@ const make = Effect.gen(function* () {
     );
     yield* Effect.forEach(
       pending,
-      ({ path, approvedSha }) => requireApproved(deliveryId, { worktreePath: path, approvedSha }),
+      ({ path, approvedSha, name }) =>
+        requireApproved(deliveryId, { worktreePath: path, approvedSha }, name),
       { discard: true },
     );
 

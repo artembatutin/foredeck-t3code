@@ -3960,6 +3960,30 @@ describe("the PR stage of a workspace of several repositories", () => {
       ),
   );
 
+  it.effect(
+    "publishes nothing when the second repository's worktree is not its approved commit",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const { deliveryId, api, web } = yield* workspaceRecorded(world, {
+            changed: ["api", "web"],
+          });
+          yield* writeFile(web.cwd, "src/export.ts", "export const web = 2;\n");
+          yield* approve(deliveryId);
+
+          assert.deepStrictEqual(world.calls, []);
+          assert.strictEqual(yield* git(api.cwd, ["ls-remote", "origin"]), "");
+          assert.strictEqual(yield* git(web.cwd, ["ls-remote", "origin"]), "");
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.status, "blocked");
+          assert.include(
+            state.block?.reason === "effect_failed" ? state.block.detail : "",
+            `its worktree of repository web holds ${web.head} with uncommitted changes`,
+          );
+        }),
+      ),
+  );
+
   it.effect("publishes nothing when the second repository's push target is refused", () =>
     withWorld((world) =>
       Effect.gen(function* () {
