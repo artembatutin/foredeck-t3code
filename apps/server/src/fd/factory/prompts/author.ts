@@ -145,7 +145,7 @@ const classedCriteriaSection = (criteria: ReadonlyArray<FactoryClassedCriterion>
     ? []
     : [
         [
-          `Factory classed this item's "Done when" criteria when the delivery started:`,
+          `Factory classed this item's criteria when the delivery started:`,
           ...classedCriteriaLines(criteria, AUTHOR_CLASS_HEADINGS),
         ].join("\n"),
       ];
@@ -158,7 +158,7 @@ export const renderAuthorPrompt = (input: {
   readonly rulesOverride?: string | undefined;
   /** Whether the author may report the item already done: a single item's, never a child's. */
   readonly offerAlreadyDone?: boolean;
-  /** The item's "Done when" criteria as classed when the delivery started. */
+  /** The item's criteria as classed when the delivery started. */
   readonly criteria?: ReadonlyArray<FactoryClassedCriterion> | undefined;
 }): string => {
   const { item, verifyCommand } = input;
