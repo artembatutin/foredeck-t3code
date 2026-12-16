@@ -95,15 +95,37 @@ const contentWords = (text: string) =>
     .map((word) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word));
 
 /**
+ * An exclusion section's own lines: its lead paragraph, the paragraph under a `#` heading, and the
+ * list that follows. The next paragraph after them ends it, since an item's closing instructions
+ * usually follow with no heading of their own.
+ */
+const exclusionLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const kept = lines.slice(0, 1);
+  let paragraphs = /^\s{0,3}#/.test(lines[0] ?? "") ? 0 : 1;
+  let inList = false;
+  let previousBlank = false;
+  for (const line of lines.slice(1)) {
+    const blank = line.trim() === "";
+    if (!blank) {
+      if (BULLET.test(line)) inList = true;
+      else if (previousBlank && !(inList && /^\s/.test(line))) {
+        if (inList || paragraphs > 0) break;
+        paragraphs = 1;
+      }
+      kept.push(line);
+    }
+    previousBlank = blank;
+  }
+  return kept;
+};
+
+/**
  * What the item says its delivery must not be blocked on: each bullet and line of its "What not
  * to require" and "After it ships, look at" sections, lead lines included.
  */
 const exclusions = (description: string): ReadonlyArray<ReadonlySet<string>> =>
   sections(description, EXCLUDED).flatMap((lines) =>
-    lines
-      .map((line) => BULLET.exec(line)?.[1] ?? line)
-      .filter((line) => line.trim() !== "")
-      .map((line) => new Set(contentWords(line))),
+    exclusionLines(lines).map((line) => new Set(contentWords(BULLET.exec(line)?.[1] ?? line))),
   );
 
 /**
