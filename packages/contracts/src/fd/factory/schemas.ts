@@ -154,6 +154,16 @@ const FactoryRepoPath = Schema.String.check(
 );
 const FactoryRepoPaths = Schema.Array(FactoryRepoPath).check(Schema.isMaxLength(100));
 
+/**
+ * Where one repository of a project's workspace sits, relative to the project folder as its task
+ * folder lays it out: empty for the project folder itself.
+ */
+const FactoryWorkspaceRepositoryPath = Schema.Union([Schema.Literal(""), FactoryRepoPath]);
+
+/** At most this many repositories cross the wire for one delivery or receipt; a server cuts the rest. */
+export const FACTORY_WORKSPACE_REPOSITORIES_MAX = 32;
+const workspaceRepositoriesMax = Schema.isMaxLength(FACTORY_WORKSPACE_REPOSITORIES_MAX);
+
 /** A command the server runs in the worktree: an executable and its arguments, not a shell line. */
 export const FactoryCommand = Schema.Struct({
   executable: TrimmedNonEmptyString.check(Schema.isMaxLength(1024)),
@@ -548,6 +558,14 @@ export const FactoryProjectSettings = Schema.Struct({
   intake: Schema.Literals(["owner", "automatic"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("owner" as const)),
   ),
+  /**
+   * The order a delivery's pull requests merge in, by repository path relative to the project
+   * folder; a repository it does not name merges after those it does. Empty for a project of one
+   * repository.
+   */
+  repositoryMergeOrder: Schema.Array(FactoryWorkspaceRepositoryPath)
+    .check(workspaceRepositoriesMax)
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 });
 export type FactoryProjectSettings = typeof FactoryProjectSettings.Type;
 
@@ -644,7 +662,17 @@ export type FactoryReviewedExecution = typeof FactoryReviewedExecution.Type;
 /** A full Git object id (SHA-1 or SHA-256). */
 const FactoryGitObjectId = Schema.String.check(Schema.isPattern(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/));
 
+/** One repository's head commit when a workspace's verify ran. */
+const FactoryVerifyReceiptRepository = Schema.Struct({
+  path: FactoryWorkspaceRepositoryPath,
+  headSha: FactoryGitObjectId,
+});
+
 const verifyReceiptSummaryFields = {
+  /**
+   * The verified commit and tree. For a workspace of several repositories each holds one identity
+   * computed from all of them, whose own head commits are in `repositories`.
+   */
   headSha: FactoryGitObjectId,
   tree: FactoryGitObjectId,
   startedAt: IsoDateTime,
@@ -653,6 +681,13 @@ const verifyReceiptSummaryFields = {
   code: Schema.NullOr(Schema.Int),
   timedOut: Schema.Boolean,
   durationMs: NonNegativeInt,
+  /**
+   * Each repository's head commit, for a workspace of several repositories. Absent for a project
+   * of one repository and from older servers; a list this build cannot read is left out.
+   */
+  repositories: ForwardCompatibleOptional(
+    Schema.Array(FactoryVerifyReceiptRepository).check(workspaceRepositoriesMax),
+  ),
 };
 
 /**
@@ -705,6 +740,11 @@ const FactoryReviewFindingDetail = Schema.Struct({
   required: Schema.Boolean,
   /** Whether its severity was one the project blocks on when the review was judged. */
   blocking: Schema.Boolean,
+  /**
+   * In a workspace of several repositories, the one `file` is in, and `file` is relative to it.
+   * Absent for a project of one repository, whose `file` is relative to its root.
+   */
+  repository: Schema.optionalKey(FactoryWorkspaceRepositoryPath),
   file: FactoryRepoPath,
   /** Null when the finding concerns the whole file. */
   line: Schema.NullOr(PositiveInt),
@@ -752,6 +792,7 @@ export type FactoryReviewDetails = typeof FactoryReviewDetails.Type;
 
 /** What clients see of a review round: the verdict and counts, and what it raised, bounded. */
 export const FactoryReviewSummary = Schema.Struct({
+  /** For a workspace of several repositories, the identity its verify receipt computes from all. */
   headSha: FactoryGitObjectId,
   verdict: FactoryReviewVerdict,
   blocking: Schema.Boolean,
@@ -1089,6 +1130,26 @@ export const FactoryBranchCleanup = Schema.Struct({
 });
 export type FactoryBranchCleanup = typeof FactoryBranchCleanup.Type;
 
+/**
+ * One repository of a delivery's workspace and what the delivery did in it. A repository it did
+ * not change has no pull request.
+ */
+export const FactoryDeliveryRepository = Schema.Struct({
+  path: FactoryWorkspaceRepositoryPath,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  /** Checked out by the repository that pins it, so it has no worktree of its own. */
+  submodule: Schema.Boolean,
+  baseBranch: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  changed: Schema.Boolean,
+  /** Absent before its checkout exists. */
+  headSha: Schema.optionalKey(FactoryGitObjectId),
+  /** Absent until the delivery opens one in it. */
+  pullRequest: ForwardCompatibleOptional(FactoryDeliveryPullRequest),
+  /** Set once the delivery ended and its branch here was looked at. */
+  branchCleanup: ForwardCompatibleOptional(FactoryBranchCleanup),
+});
+export type FactoryDeliveryRepository = typeof FactoryDeliveryRepository.Type;
+
 export const FactoryDelivery = Schema.Struct({
   deliveryId: FactoryDeliveryId,
   projectId: ProjectId,
@@ -1165,8 +1226,19 @@ export const FactoryDelivery = Schema.Struct({
   ),
   /** Absent from older servers, which report `rounds` alone. */
   allowance: ForwardCompatibleOptional(FactoryDeliveryAllowance),
-  /** Absent until it opens one, and from older servers. */
+  /**
+   * Absent until it opens one, and from older servers. For a workspace of several repositories,
+   * the first open one of `repositories`, so a client that reads no list still links one.
+   */
   pullRequest: ForwardCompatibleOptional(FactoryDeliveryPullRequest),
+  /**
+   * Each repository of its workspace, for a project of several; absent for a project of one and
+   * from older servers. An entry this build cannot read is left out, and a list past
+   * `FACTORY_WORKSPACE_REPOSITORIES_MAX` is refused on encode, so a server cuts it.
+   */
+  repositories: ForwardCompatibleOptional(
+    ForwardCompatibleList(FactoryDeliveryRepository).check(workspaceRepositoriesMax),
+  ),
   /**
    * Whether anything of it is under way now, rather than it resting on its owner or its pull
    * request. Absent from older servers, which cannot say.
