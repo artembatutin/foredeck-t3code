@@ -50,6 +50,7 @@ import * as FactoryPullRequest from "../FactoryPullRequest.ts";
 import * as FactoryRecord from "../FactoryRecord.ts";
 import * as FactoryReview from "../FactoryReview.ts";
 import * as FactoryBuildBehind from "../FactoryBuildBehind.ts";
+import * as FactoryBranchCleanup from "../FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
@@ -366,7 +367,10 @@ const plannerThreads = (calls: PlannerCalls, release: Deferred.Deferred<void>) =
 const makeLayer = (calls: PlannerCalls, release: Deferred.Deferred<void>) =>
   FactoryService.layer.pipe(
     Layer.provideMerge(
-      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+      FactoryWorker.layer.pipe(
+        Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
+        Layer.provide(Layer.mock(FactoryBranchCleanup.FactoryBranchCleanup)({})),
+      ),
     ),
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provide(plannerThreads(calls, release)),

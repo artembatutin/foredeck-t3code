@@ -1,6 +1,7 @@
 import type { ThreadId } from "@t3tools/contracts";
 import {
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
+  type FactoryBranchCleanup,
   FactoryCommand,
   type FactoryDelivery,
   type FactoryDeliveryAllowance,
@@ -16,6 +17,7 @@ import {
 import * as Schema from "effect/Schema";
 
 import type { FactoryDeliveryWithRuns } from "./FactoryService.ts";
+import type { StoredBranchCleanup } from "./persistence/FactoryBranchStore.ts";
 import type { StoredFactoryStageRun } from "./persistence/FactoryStageRunStore.ts";
 import { standardStages } from "./pipeline/definitions.ts";
 import {
@@ -432,6 +434,19 @@ export const startedMessage = ({
     : `Delivering on branch ${branch}, started from ${base}; its pull request targets ${base}.`;
 };
 
+/** A delivery's cleanup as its snapshot shows it; undefined until its branch was looked at. */
+const cleanupSnapshot = (
+  cleanup: StoredBranchCleanup | undefined,
+): FactoryBranchCleanup | undefined =>
+  cleanup === undefined || cleanup.local === "waiting" || cleanup.remote === "waiting"
+    ? undefined
+    : {
+        local: cleanup.local,
+        remote: cleanup.remote,
+        ...(cleanup.sha === null ? {} : { sha: cleanup.sha }),
+        ...(cleanup.reason === null ? {} : { reason: cleanup.reason }),
+      };
+
 /**
  * A delivery as clients see it: summaries of receipts, reviews and newest stage attempts, never
  * evidence paths, and no log but the bounded end of a blocking verify's when `getForClient` read
@@ -449,6 +464,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
   const evidence = { receipts: numbersOf(receipts), reviews: numbersOf(reviews) };
   const verifyBlock = verifyBlockOf(delivery);
   const limitWait = waitsOnLimit(state);
+  const branchCleanup = cleanupSnapshot(delivery.branchCleanup);
   return {
     deliveryId: delivery.deliveryId,
     projectId: delivery.projectId,
@@ -503,6 +519,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(delivery.execution === undefined ? {} : { execution: delivery.execution }),
     ...(delivery.blockLog === undefined ? {} : { blockLog: delivery.blockLog }),
     ...(verifyBlock === undefined ? {} : { verifyBlock }),
+    ...(branchCleanup === undefined ? {} : { branchCleanup }),
     createdAt: delivery.createdAt,
     updatedAt: delivery.updatedAt,
   };

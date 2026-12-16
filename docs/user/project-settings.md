@@ -112,6 +112,25 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by defau
 - **Manual run**: Click **Delete now** to run rules immediately and inspect what was removed, kept, or orphaned (untracked folders are listed but never auto-deleted).
 - **Captures and logs**: Browser captures and rotated logs have separate machine-wide retention periods.
 
+### Branches and worktrees
+
+Choose a project at the top of **Settings → Worktrees** to see its branches, here and on each
+remote, and its worktrees: how far each is ahead and behind, whether it is merged, and which
+thread, delivery, worktree or pull request uses it. **Fetch and prune** reads the remote again.
+
+- **Clean up merged…** lists everything merged that nothing uses. Nothing goes until you confirm,
+  and you can leave rows out. Unmerged branches that cancelled deliveries left are listed
+  separately, unchecked.
+- **Delete** on a row deletes that one, after telling you what it may lose.
+- **Restore** brings a deleted branch back at the same commit, until you reload the app.
+
+The default branch, **Protected branches** (`main`, `master` and `release/*` unless you change
+them), branches checked out in a worktree or with an open pull request, and worktrees with
+uncommitted changes cannot be deleted here. Foredeck deletes branches only on the project's own
+remote, never on `upstream`. A branch that was squash-merged outside Factory counts as not merged.
+In a [project with several repositories](./multi-repo-projects.md), only the project folder's own
+repository is listed. The mobile app has Factory's cleanup settings but not this list.
+
 ## Keep the default branch current
 
 Enable **Settings → Source control → Automatically pull** to fast-forward clean default-branch checkouts from their configured upstream. Skips checkouts with local changes, untracked files, local commits, other branches, or no upstream.

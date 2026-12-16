@@ -165,7 +165,7 @@ describe("a parent's child rollup", () => {
 describe("FACTORY_CANCEL_TEXT", () => {
   it("says a delivery on its own stops and its item leaves the queue", () => {
     expect(FACTORY_CANCEL_TEXT.single).toBe(
-      "It stops now and the item leaves the queue. Its branch stays, pushed to the remote.",
+      "It stops now and the item leaves the queue. The project's Factory settings say whether its branch stays; commits that were never pushed always do.",
     );
   });
 
@@ -179,14 +179,13 @@ describe("FACTORY_CANCEL_TEXT", () => {
     for (const text of [FACTORY_CANCEL_TEXT.parent, FACTORY_CANCEL_TEXT.child]) {
       expect(text).toContain("Approved children keep their approval.");
     }
-    expect(FACTORY_CANCEL_TEXT.child).toContain("The shared branch stays, pushed to the remote.");
+    expect(FACTORY_CANCEL_TEXT.child).toContain("whether the shared branch stays");
   });
 
-  it("says the item leaves the queue and the branch is pushed, with no worktree sentence", () => {
+  it("says the item leaves the queue and what never goes with its branch", () => {
     for (const text of Object.values(FACTORY_CANCEL_TEXT)) {
       expect(text).toMatch(/leaves? the queue/);
-      expect(text).toMatch(/branch stays, pushed to the remote\.$/);
-      expect(text).not.toContain("worktree");
+      expect(text).toMatch(/commits that were never pushed always do\.$/);
     }
   });
 });

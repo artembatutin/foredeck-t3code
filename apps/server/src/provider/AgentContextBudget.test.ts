@@ -59,6 +59,7 @@ import { DocumentText } from "./DocumentText.ts";
 import { EnvironmentThemeService } from "../environmentTheme.ts";
 import { ProviderRegistry } from "./ProviderRegistry.ts";
 import * as Assistant from "../fd/assistant/index.ts";
+import { BranchHygiene } from "../fd/branch-hygiene/index.ts";
 import * as Factory from "../fd/factory/index.ts";
 import * as WorkManagement from "../fd/work-management/index.ts";
 import * as TerminalBridge from "../fd/terminal-bridge/index.ts";
@@ -67,6 +68,7 @@ import budget from "./agentContextBudget.json" with { type: "json" };
 // Registration only stores tool definitions, so the handlers' services are never called.
 const toolHandlerServices = Layer.mergeAll(
   // fd tools register beside the core toolkits and count toward the same budget.
+  Layer.mock(BranchHygiene)({}),
   Layer.mock(Factory.FactoryService.FactoryService)({}),
   Layer.mock(Factory.FactoryQuestions.FactoryQuestions)({}),
   Layer.mock(Assistant.ProjectAssistant.ProjectAssistant)({}),

@@ -147,6 +147,9 @@ const deliver = (
     yield* world.endRun(reviewer.runId, "completed");
   }).pipe(Effect.orDie);
 
+/** The remote branch stays after the merge, so a test can read what was pushed to it. */
+const keepsRemoteBranch = { ...automatic, cleanup: { deleteRemoteAfterMerge: false } };
+
 describe("Factory's automatic merge of a delivery whose base moved", () => {
   it.live("pushes and merges a verified merge commit, with no new review", () =>
     withProject(
@@ -184,7 +187,7 @@ describe("Factory's automatic merge of a delivery whose base moved", () => {
             1,
           );
         }),
-      automatic,
+      keepsRemoteBranch,
     ),
   );
 
@@ -286,7 +289,7 @@ describe("Factory's automatic merge of a delivery whose base moved", () => {
             "refresh",
           );
         }),
-      automatic,
+      keepsRemoteBranch,
     ),
   );
 

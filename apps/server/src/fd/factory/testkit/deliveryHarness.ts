@@ -11,6 +11,7 @@ import {
   type GitRunStackedActionInput,
   type GitRunStackedActionResult,
   type PullRequestDetail,
+  type PullRequestListResult,
   type PullRequestState,
   MessageId,
   NodeId,
@@ -35,6 +36,7 @@ import {
   type VcsRemoveWorktreeInput,
 } from "@t3tools/contracts";
 import {
+  type FactoryCleanupSettings,
   type FactoryCommand,
   type FactoryDeliveryId,
   FactoryProjectSettings,
@@ -785,6 +787,11 @@ const hostedPullRequests = () => {
       return hosted;
     },
     byNumber: (number: number) => [...byBranch].find(([, hosted]) => hosted.number === number),
+    /** Those `create_pr` opened: a branch only pushed has none. */
+    open: () =>
+      [...byBranch]
+        .filter(([, { state, title }]) => state === "open" && title !== "")
+        .map(([headBranch, { number }]) => ({ headBranch, number })),
     reword: (number: number, title: string) => {
       for (const hosted of byBranch.values()) {
         if (hosted.number === number) hosted.title = title;
@@ -941,6 +948,23 @@ const fakePullRequests = (
 const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
   Layer.mock(PullRequestService.PullRequestService)({
     invalidate: () => Effect.void,
+    servesProject: () => Effect.succeed(true),
+    list: () =>
+      Effect.sync(
+        () =>
+          ({
+            entries: hosted.open().map(({ headBranch, number }) => ({
+              number,
+              title: "",
+              url: "",
+              headBranch,
+              baseBranch: "main",
+            })),
+            errors: [],
+            truncated: false,
+            providers: [{ configured: true }],
+          }) as unknown as PullRequestListResult,
+      ),
     runAction: ({ action, number, expectedHeadSha }) =>
       Effect.suspend(() => {
         if (action !== "merge") return assert.fail(`The fake host takes no ${action}.`);
@@ -959,12 +983,14 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
       Effect.suspend(() => {
         const [headBranch, saved] =
           hosted.byNumber(number) ?? assert.fail(`The host holds no pull request #${number}.`);
+        const merged = hosted.merges.findLast((merge) => merge.number === number)?.expectedHeadSha;
         return Effect.succeed({
           title: saved.title,
           body: saved.body,
           headBranch,
           baseBranch: "main",
           state: saved.state,
+          ...(saved.state === "merged" && merged !== undefined ? { headSha: merged } : {}),
           mergeability: hosted.mergeabilityOf(number),
         } as unknown as PullRequestDetail);
       }),
@@ -1796,6 +1822,8 @@ export const withProject = <A, E>(
     };
     /** Who merges the project's pull requests: the owner, as a new project has it, by default. */
     readonly merge?: "owner" | "automatic";
+    /** What ended deliveries leave of their branches and worktrees; the defaults when absent. */
+    readonly cleanup?: Partial<FactoryCleanupSettings>;
     /** The runtime modes the provider advertises; none, so it runs any, when absent. */
     readonly supportedRuntimeModes?: ReadonlyArray<RuntimeMode>;
     /** What the provider's host says of its modes; absent, as for any adapter but one. */
@@ -1958,6 +1986,7 @@ export const withProject = <A, E>(
           limits: options.limits ?? {},
           // Tests opt in to automatic start, so queued items wait unless one turns it on.
           pipeline: { start: "owner", merge: options.merge ?? "owner" },
+          cleanup: options.cleanup ?? {},
           // The task is committed in the checkout only, so deliveries start from it.
           branches: { topLevelStart: "checkout" },
         }),

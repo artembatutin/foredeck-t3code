@@ -838,12 +838,12 @@ const statusNextAction = (
         outcome === "closed"
           ? resolve(
               msg(
-                "Its pull request closed without merging; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.",
+                "Its pull request closed without merging. The project's Factory settings say whether its branch and worktree stay; commits that were never pushed always do.",
               ),
             )
           : resolve(
               msg(
-                "Its branch and commits stay. Its worktree is removed once its commits are on the remote and nothing is working in it.",
+                "The project's Factory settings say whether its branch and worktree stay; commits that were never pushed always do.",
               ),
             ),
       );

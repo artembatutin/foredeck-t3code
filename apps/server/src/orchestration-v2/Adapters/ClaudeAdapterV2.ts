@@ -2978,6 +2978,8 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__factory_status",
   "mcp__t3-code__factory_wait",
   "mcp__t3-code__factory_guide",
+  "mcp__t3-code__branch_list",
+  "mcp__t3-code__branch_cleanup_preview",
   ...CLAUDE_READ_ONLY_T3_MCP_SUBMIT_TOOLS,
 ];
 

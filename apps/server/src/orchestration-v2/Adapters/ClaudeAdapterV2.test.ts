@@ -1,4 +1,5 @@
 import { WorkToolkit } from "../../fd/work-management/index.ts";
+import { BranchHygieneToolkit } from "../../fd/branch-hygiene/index.ts";
 import { FactoryToolkit } from "../../fd/factory/index.ts";
 // @effect-diagnostics nodeBuiltinImport:off -- workflow fixtures use files and the fake Claude CLI uses Node streams
 import * as NodeEvents from "node:events";
@@ -931,6 +932,7 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
       ...Object.values(MessageToolkit.tools),
       ...Object.values(WorkToolkit.tools),
       ...Object.values(FactoryToolkit.tools),
+      ...Object.values(BranchHygieneToolkit.tools),
     ]
       .filter((tool) => Context.get(tool.annotations, Tool.Readonly))
       .map((tool) => `mcp__t3-code__${tool.name}`)

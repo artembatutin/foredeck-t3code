@@ -306,6 +306,7 @@ export const make = Effect.gen(function* () {
       workManagement: WORK_MANAGEMENT_CAPABILITY,
       factory: FACTORY_CAPABILITY,
       agentReview: true,
+      branchHygiene: true,
       shellThreadFamilies: true,
       shellOlderSettled: true,
       htmlPreviewTheme: true,

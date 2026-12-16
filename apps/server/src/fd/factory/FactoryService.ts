@@ -115,6 +115,7 @@ import { FactoryStoreError } from "./persistence/errors.ts";
 import { limitWaitOverdue } from "./usageLimit.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
+import * as FactoryBranchStore from "./persistence/FactoryBranchStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import {
@@ -552,6 +553,8 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
   readonly stageRuns: ReadonlyArray<FactoryStageRunStore.StoredFactoryStageRun>;
   /** Its attempts per stage over its whole history, which that window cannot count. */
   readonly stageAttempts: FactoryStageRunStore.FactoryStageAttempts;
+  /** What became of its branch; absent until it ended. */
+  readonly branchCleanup?: FactoryBranchStore.StoredBranchCleanup;
   /** What `listForClients` read of its Work item; absent elsewhere, or when it could not. */
   readonly source?: FactoryDeliverySource;
   /** What `listForClients` read of its Work item for its row; absent as `source` is. */
@@ -874,9 +877,9 @@ export class FactoryService extends Context.Service<
       | ProjectionStore.ProjectionStoreV2Error
     >;
     /**
-     * Cancels a delivery at once and interrupts its threads' runs; its branch and commits stay, and
-     * its worktree is removed once the branch is pushed. A parent cancels its unapproved children and a child its parent. Nothing later changes
-     * it, and its item can be delivered again. Refused once done or cancelled.
+     * Cancels a delivery at once and interrupts its threads' runs; the project's cleanup
+     * settings say what becomes of its branch and worktree. A parent cancels its unapproved
+     * children and a child its parent. Nothing later changes it, and its item can be delivered again. Refused once done or cancelled.
      */
     readonly cancel: (
       deliveryId: FactoryDeliveryId,
@@ -1164,6 +1167,7 @@ const make = Effect.gen(function* () {
   const settings = yield* FactorySettings.FactorySettings;
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const stageRuns = yield* FactoryStageRunStore.FactoryStageRunStore;
+  const branchStore = yield* FactoryBranchStore.FactoryBranchStore;
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
   const worker = yield* FactoryWorker.FactoryWorker;
   const buildBehind = yield* FactoryBuildBehind.FactoryBuildBehind;
@@ -1475,13 +1479,18 @@ const make = Effect.gen(function* () {
     return Effect.all([
       stageRuns.listNewestByDeliveries({ deliveryIds, limit: FACTORY_SNAPSHOT_STAGE_RUNS_MAX }),
       stageRuns.attemptTotals(deliveryIds),
+      branchStore.listByDeliveries(deliveryIds),
     ]).pipe(
-      Effect.map(([runs, totals]) =>
-        stored.map((delivery) => ({
-          ...delivery,
-          stageRuns: runs.get(delivery.deliveryId) ?? [],
-          stageAttempts: totals.get(delivery.deliveryId) ?? {},
-        })),
+      Effect.map(([runs, totals, cleanups]) =>
+        stored.map((delivery): FactoryDeliveryWithRuns => {
+          const branchCleanup = cleanups.get(delivery.deliveryId);
+          return {
+            ...delivery,
+            stageRuns: runs.get(delivery.deliveryId) ?? [],
+            stageAttempts: totals.get(delivery.deliveryId) ?? {},
+            ...(branchCleanup === undefined ? {} : { branchCleanup }),
+          };
+        }),
       ),
     );
   };

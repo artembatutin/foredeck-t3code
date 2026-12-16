@@ -1,6 +1,8 @@
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 
+import { BranchHygieneSection, ProtectedBranchesRow } from "../../fd/branch-hygiene";
+
 import { AdvancedSettings } from "./AdvancedSettings";
 import { BranchNamingSettings } from "./BranchNamingSettings";
 import { WorktreeSubmodulesRow } from "./ProjectDefaultsSettings";
@@ -74,8 +76,10 @@ export function WorktreesSettingsPanel() {
       </SettingsSection>
       <SettingsSection id="worktree-branches" title={gt`Branches`}>
         <BranchNamingSettings />
+        <ProtectedBranchesRow />
       </SettingsSection>
       <WorktreeCleanupSection />
+      <BranchHygieneSection />
     </SettingsPageContainer>
   );
 }

@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
+import { removeTree } from "../fd/electron-disk/index.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 
 const INDEX_LIST_MAX_BYTES = 64 * 1024 * 1024;
@@ -249,9 +250,9 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
     .readDirectory(worktreePath)
     .pipe(Effect.mapError(failedToDelete))) {
     if (name === ".git") continue;
-    yield* fileSystem
-      .remove(path.join(worktreePath, name), { recursive: true })
-      .pipe(Effect.mapError(failedToDelete));
+    yield* removeTree(fileSystem, path.join(worktreePath, name)).pipe(
+      Effect.mapError(failedToDelete),
+    );
   }
   yield* fileSystem.remove(gitFile).pipe(Effect.mapError(failedToDelete));
   yield* fileSystem.remove(worktreePath, { recursive: true }).pipe(

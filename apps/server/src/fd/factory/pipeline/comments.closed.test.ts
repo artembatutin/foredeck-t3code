@@ -33,7 +33,7 @@ const commentOf = (before: FactoryDeliveryState, event: FactoryEvent) =>
   transitionComment(before, advance(before, event).delivery);
 
 const closedText = (url: string) =>
-  `Pull request #7${url} for this item was closed without merging, so Factory cancelled the delivery; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.`;
+  `Pull request #7${url} for this item was closed without merging, so Factory cancelled the delivery; its branch and worktree follow the project's cleanup settings.`;
 
 describe("transitionComment for a pull request closed without merging", () => {
   it("announces the cancel the close made, with the pull request's number and URL", () => {

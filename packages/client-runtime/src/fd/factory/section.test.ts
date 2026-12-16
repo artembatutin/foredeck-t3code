@@ -877,7 +877,7 @@ describe("the next action", () => {
       "It has not started, so there is nothing to stop yet. Cancel ends it.",
     ]);
     expect(view({ deliveries: [delivery("d1", { status: "cancelled" })] })?.detailsNotes).toEqual([
-      "Its branch and commits stay. Its worktree is removed once its commits are on the remote and nothing is working in it.",
+      "The project's Factory settings say whether its branch and worktree stay; commits that were never pushed always do.",
       "A cancelled delivery does not reopen. Delivering the item again starts a new one on its own branch.",
     ]);
     expect(view({ deliveries: [delivery("d1", { status: "running" })] })?.detailsNotes).toEqual([]);
@@ -966,14 +966,13 @@ describe("the next action", () => {
     expect(movedOf({ status: "cancelled" })).not.toContain("closed without merging");
   });
 
-  it("never says a cancelled delivery's worktree stays, closed pull request or not", () => {
+  it("points at the settings for what a cancelled delivery leaves, closed pull request or not", () => {
     const closed = movedOf({ status: "cancelled", pullRequest: { ...opened, outcome: "closed" } });
     expect(closed).toBe(
-      "Its pull request closed without merging; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.",
+      "Its pull request closed without merging. The project's Factory settings say whether its branch and worktree stay; commits that were never pushed always do.",
     );
     for (const detail of [closed, movedOf({ status: "cancelled" })]) {
-      expect(detail).not.toMatch(/worktree and commits stay/);
-      expect(detail).toContain("worktree is removed once its commits are on the remote");
+      expect(detail).toContain("settings say whether its branch and worktree stay");
     }
   });
 });

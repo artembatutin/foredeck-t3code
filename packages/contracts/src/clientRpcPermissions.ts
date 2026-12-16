@@ -21,6 +21,7 @@ import {
   AGENT_REVIEW_CLIENT_GUARDED_RPC_SCOPES,
   AGENT_REVIEW_THREAD_STARTING_METHODS,
 } from "./fd/agent-review/index.ts";
+import { BRANCH_HYGIENE_CLIENT_GUARDED_RPC_SCOPES } from "./fd/branch-hygiene/index.ts";
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
@@ -103,6 +104,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   ...FACTORY_CLIENT_GUARDED_RPC_SCOPES,
   ...CODE_QUALITY_CLIENT_GUARDED_RPC_SCOPES,
   ...AGENT_REVIEW_CLIENT_GUARDED_RPC_SCOPES,
+  ...BRANCH_HYGIENE_CLIENT_GUARDED_RPC_SCOPES,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   // A guest link hands thread access to someone outside, like a pairing link.

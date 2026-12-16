@@ -36,6 +36,7 @@ import {
 } from "./model.ts";
 import { SavedPrompts } from "./fd/saved-prompts/index.ts";
 import { AgentReviewSettings } from "./fd/agent-review/index.ts";
+import { BranchProtectionSettings } from "./fd/branch-hygiene/index.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
@@ -1260,6 +1261,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "disabledSkills",
   "savedPrompts",
   "agentReview",
+  "branchProtection",
 ] as const;
 export type ProjectScopedServerSettingKey = (typeof PROJECT_SCOPED_SERVER_SETTING_KEYS)[number];
 
@@ -1300,6 +1302,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   speechProjectCustomWords: Schema.optionalKey(SpeechCustomWords),
   savedPrompts: Schema.optionalKey(SavedPrompts),
   agentReview: Schema.optionalKey(AgentReviewSettings),
+  branchProtection: Schema.optionalKey(BranchProtectionSettings),
   providerInstances: Schema.optionalKey(
     Schema.Record(ProviderInstanceId, ProjectProviderInstanceOverride),
   ),
@@ -1488,6 +1491,7 @@ export const ServerSettings = Schema.Struct({
   speechProjectCustomWords: SpeechCustomWords.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   savedPrompts: SavedPrompts.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   agentReview: AgentReviewSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  branchProtection: BranchProtectionSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   // Null follows textGenerationModelSelection; a selection pins transcript cleanup to its own model.
   speechPostProcessingModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -1973,6 +1977,7 @@ export const ServerSettingsPatch = Schema.Struct({
   speechProjectCustomWords: Schema.optionalKey(SpeechCustomWords),
   savedPrompts: Schema.optionalKey(SavedPrompts),
   agentReview: Schema.optionalKey(AgentReviewSettings),
+  branchProtection: Schema.optionalKey(BranchProtectionSettings),
   speechPostProcessingModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   projectAgentBrowserAccessOverrides: Schema.optionalKey(
     Schema.Record(ProjectId, Schema.NullOr(Schema.Boolean)),
