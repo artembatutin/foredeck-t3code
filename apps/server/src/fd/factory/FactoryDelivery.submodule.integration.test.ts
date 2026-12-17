@@ -18,7 +18,7 @@ import * as Factory from "./index.ts";
 /**
  * A commit made inside a submodule exists only on this machine, and Factory pushes none, so a
  * branch that points a submodule at one is never published, in a project of one repository or of
- * several.
+ * several. A submodule moved to, or added at, a commit its own remote holds publishes as before.
  */
 
 const identity = ["-c", "user.name=Ada Lovelace", "-c", "user.email=ada@example.com"];
@@ -131,6 +131,53 @@ describe("Factory with a commit made inside a submodule", () => {
           }
         }),
       { repositories: { names: ["api", "web"] } },
+    ),
+  );
+
+  it.live("publishes a move of a submodule to a commit its remote already holds", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        yield* addSubmodule(world, world.root);
+        const { deliveryId, runId, worktreePath } = yield* world.start;
+        yield* authorCommits(worktreePath, "feat: add the export button");
+        yield* commitInSubmodule(worktreePath);
+        // As after `git submodule update --remote`: the commit is on lib's remote already.
+        yield* git(path.join(worktreePath, "lib"), ["push", "--quiet", "origin", "HEAD:main"]);
+        yield* world.endRun(runId, "completed");
+        yield* reviewPasses(world, deliveryId);
+        yield* drainFactory;
+
+        const published = yield* stateOf(deliveryId);
+        assert.isNull(published.block);
+        assert.isNotNull(published.pullRequest);
+        assert.notStrictEqual(
+          yield* git(world.root, ["ls-remote", "origin", published.branch]),
+          "",
+        );
+      }),
+    ),
+  );
+
+  it.live("publishes a submodule the branch adds at a commit its remote holds", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const libOrigin = yield* addSubmodule(world, world.root);
+        yield* git(world.root, ["rm", "--quiet", "lib"]);
+        yield* git(world.root, [...identity, "commit", "--no-verify", "-m", "chore: drop lib"]);
+        yield* git(world.root, ["push", "--quiet", "origin", "main"]);
+        const { deliveryId, runId, worktreePath } = yield* world.start;
+        yield* authorCommits(worktreePath, "feat: add the export button");
+        yield* git(worktreePath, [...allowFile, "submodule", "--quiet", "add", libOrigin, "lib"]);
+        yield* git(worktreePath, [...identity, "commit", "--no-verify", "-m", "chore: add lib"]);
+        yield* world.endRun(runId, "completed");
+        yield* reviewPasses(world, deliveryId);
+        yield* drainFactory;
+
+        const published = yield* stateOf(deliveryId);
+        assert.isNull(published.block);
+        assert.isNotNull(published.pullRequest);
+      }),
     ),
   );
 });

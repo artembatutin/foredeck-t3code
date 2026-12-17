@@ -160,8 +160,9 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
   Deliver an item with no parent from Factory instead.
 
 In any project, Factory never pushes a commit made inside a submodule: a branch that moves a
-submodule to a new commit blocks before anything is published, naming the submodule. Push that
-commit from the submodule's own repository first.
+submodule to a commit made there, and not yet on the submodule's remote, blocks before anything is
+published, naming the submodule. Push that commit from the submodule's own repository first. A
+move to a commit the submodule's remote already holds publishes as usual.
 
 ## Deliver automatically
 

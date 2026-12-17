@@ -143,8 +143,10 @@ export const readBranchFacts = Effect.fn("FactoryBranchFacts.read")(function* (i
 });
 
 /**
- * The submodules whose pointer the commits from `baselineSha` to `headSha` move to a commit, by
- * path, `/`-separated. Such a commit was made inside the submodule, which Factory never pushes.
+ * The submodules whose pointer the commits from `baselineSha` to `headSha` move to a commit made
+ * inside the submodule's checkout here and on none of its remote-tracking branches, by path,
+ * `/`-separated. Factory never pushes such a commit. A move to a commit the submodule's remote
+ * already holds, or one this checkout has no copy of, publishes as before.
  */
 export const readSubmoduleCommits = Effect.fn("FactoryBranchFacts.submodules")(function* (input: {
   readonly worktreePath: string;
@@ -185,10 +187,49 @@ export const readSubmoduleCommits = Effect.fn("FactoryBranchFacts.submodules")(f
   const fields = diff.stdout.split("\0");
   const moved: Array<string> = [];
   for (let index = 0; index + 1 < fields.length; index += 2) {
-    const newMode = fields[index]!.split(" ")[1];
-    if (newMode === "160000") moved.push(fields[index + 1]!);
+    const [, newMode, , newId] = fields[index]!.split(" ");
+    const submodule = fields[index + 1]!;
+    if (newMode !== "160000" || newId === undefined || !OBJECT_ID.test(newId)) continue;
+    if (yield* madeHereOnly(path, submodule, newId)) moved.push(submodule);
   }
   return moved;
+});
+
+/** `commit` is in the submodule checked out at `submodule` and on none of its remote-tracking refs. */
+const madeHereOnly = Effect.fn("FactoryBranchFacts.submoduleCommit")(function* (
+  worktreePath: string,
+  submodule: string,
+  commit: string,
+) {
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const run = (args: ReadonlyArray<string>) =>
+    git
+      .execute({
+        operation: "FactoryBranchFacts.submoduleCommit",
+        cwd: worktreePath,
+        args: ["-C", submodule, ...args],
+        allowNonZeroExit: true,
+        timeoutMs: 30_000,
+        maxOutputBytes: MAX_OUTPUT_BYTES,
+      })
+      .pipe(
+        Effect.catchTags({
+          GitCommandError: (cause) =>
+            Effect.fail(
+              new FactoryBranchReadError({ operation: "submodules", path: worktreePath, cause }),
+            ),
+        }),
+      );
+  // An uninitialized submodule is a folder of the superproject (a non-empty prefix), or no folder.
+  const prefix = yield* run(["rev-parse", "--show-prefix"]);
+  if (prefix.exitCode !== 0 || prefix.stdout.trim() !== "") return false;
+  const present = yield* run(["cat-file", "-e", `${commit}^{commit}`]);
+  if (present.exitCode !== 0) return false;
+  const tracking = yield* run(["branch", "-r", "--contains", commit]);
+  if (tracking.exitCode !== 0 || tracking.stdoutTruncated) {
+    return yield* new FactoryBranchReadError({ operation: "submodules", path: worktreePath });
+  }
+  return tracking.stdout.trim() === "";
 });
 
 /** A failed read's output and arguments can hold a remote's URL, so only which read is logged. */
