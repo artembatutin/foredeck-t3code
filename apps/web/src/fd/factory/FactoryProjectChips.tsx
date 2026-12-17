@@ -4,9 +4,9 @@ import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
 import { FACTORY_ALL_PROJECTS, type FactoryProjectChip } from "./projectFilter";
 
 /**
- * All and one chip per project. A project chip shows one number, its deliveries not finished, in
- * the warning tone after the sidebar's Factory mark when any waits on the owner; All shows none,
- * since the summary line carries the totals. Not drawn for a single project.
+ * All and one chip per project, each with its deliveries not finished, a number left out at none.
+ * A project's is in the warning tone, after the sidebar's Factory mark, when any waits on the
+ * owner. Not drawn for a single project.
  */
 export function FactoryProjectChips({
   chips,
@@ -39,6 +39,7 @@ export function FactoryProjectChips({
           })`All, ${plural({ count: total }, { one: part`${{ count: total }} delivery`, other: part`${{ count: total }} deliveries` })}`}
         >
           <T context="every project">All</T>
+          {total === 0 ? null : <span className="text-muted-foreground tabular-nums">{total}</span>}
         </Toggle>
         {chips.map((chip) => (
           <Toggle
@@ -60,7 +61,7 @@ export function FactoryProjectChips({
                 <span aria-hidden className="size-1.5 rounded-full bg-warning-foreground" />
                 {chip.active}
               </span>
-            ) : (
+            ) : chip.active === 0 ? null : (
               <span className="text-muted-foreground tabular-nums">{chip.active}</span>
             )}
           </Toggle>

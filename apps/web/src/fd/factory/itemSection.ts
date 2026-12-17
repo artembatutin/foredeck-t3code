@@ -52,6 +52,7 @@ export function factoryItemSection(
         ...routed(row),
         attempts: row.attempts.map(routed),
       })),
+      runs: delivery.runs.map(routed),
     },
   };
 }

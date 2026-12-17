@@ -16,6 +16,8 @@ export interface WorkThreadDelivery {
   readonly name?: string | undefined;
   /** Whether the delivery is the item's latest. */
   readonly latest: boolean;
+  /** Whether the feature's own section lists the thread already, with its actions. */
+  readonly listed?: boolean | undefined;
   /** Absent or null while the delivery has not ended. */
   readonly ended?: WorkDeliveryEnd | null | undefined;
 }

@@ -1,4 +1,8 @@
-import { factoryNeedsOwner, factoryWaitingOn } from "@t3tools/client-runtime/fd/factory";
+import {
+  FACTORY_FINISHED_SHOWN,
+  factoryNeedsOwner,
+  factoryWaitingOn,
+} from "@t3tools/client-runtime/fd/factory";
 import { workQueueBeforeLabel } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
@@ -7,9 +11,9 @@ import type {
   WorkSource,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useMessages, Var } from "gt-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
-import { FdFold, FdListRowGrid } from "../list-rows";
+import { FdListRowGrid, FdListSection, useFdListCut } from "../list-rows";
 import type { useWorkToasts } from "../work-management";
 import { FdInlineError } from "../states";
 import { FactoryItemRow } from "./FactoryItemRow";
@@ -21,18 +25,22 @@ type UpNextEntry = {
   readonly before?: string;
 };
 
-/** How many of the items that can start show before the rest fold under one line. */
-const SHOWN_READY = 5;
+/** As many rows of a list as show before the rest are cut off, as under Finished. */
+const SHOWN_ROWS = FACTORY_FINISHED_SHOWN;
 
 /**
- * A project's Up next rows: those that can start, numbered in Factory's order (the first few shown,
- * one waiting on its owner unnumbered and saying so), each moved ahead of its priority naming who
- * waits on it; then those waiting on other items, folded, each naming its blocker. Each has a menu.
+ * A project's queued items as two sections: Up next, those that can start, numbered in Factory's
+ * order (one waiting on its owner unnumbered and saying so), each moved ahead of its priority
+ * naming who waits on it; then those waiting on other items, folded, each naming its blocker.
  */
 export function FactoryUpNextRows({
   environmentId,
   projectId,
   rows,
+  title,
+  reason = null,
+  settings,
+  more = false,
   waitingOpen,
   onWaitingOpenChange,
   removable,
@@ -42,6 +50,14 @@ export function FactoryUpNextRows({
   environmentId: EnvironmentId;
   projectId: ProjectId;
   rows: ReadonlyArray<UpNextEntry>;
+  /** The project's name, where the page shows several. */
+  title?: string | undefined;
+  /** What the next start waits for, said once, in the first section's heading. */
+  reason?: string | null;
+  /** The setting the reason is about, at the same heading's end. */
+  settings?: ReactNode;
+  /** More items are queued than were read. */
+  more?: boolean;
   waitingOpen: boolean;
   onWaitingOpenChange: (open: boolean) => void;
   removable: (source: WorkSource) => boolean;
@@ -51,6 +67,8 @@ export function FactoryUpNextRows({
 }) {
   const ready = rows.filter(({ item }) => !item.blocked);
   const waiting = rows.filter(({ item }) => item.blocked);
+  const readyCut = useFdListCut(ready, SHOWN_ROWS);
+  const waitingCut = useFdListCut(waiting, SHOWN_ROWS);
   const keyOf = (ref: WorkItemRef) =>
     rows.find(({ item }) => item.ref.sourceId === ref.sourceId && item.ref.itemId === ref.itemId)
       ?.item.key;
@@ -72,49 +90,48 @@ export function FactoryUpNextRows({
       onOpen={onOpen}
     />
   );
-  const folded = ready.slice(SHOWN_READY);
+  const secondary = (first: boolean) =>
+    [title, first ? reason : null].filter((part) => part !== undefined && part !== null);
+  // With nothing that can start, the one section left carries the reason.
+  const upNext = ready.length > 0 || waiting.length === 0;
+  const moreQueued = more ? (
+    <p className="px-3 text-muted-foreground text-xs">
+      <T>More items are queued.</T>
+    </p>
+  ) : null;
   return (
     <>
-      {ready.length > 0 ? (
-        <FdListRowGrid>
-          {ready.slice(0, SHOWN_READY).map((entry) => row(entry, positions.get(entry) ?? "owner"))}
-        </FdListRowGrid>
-      ) : null}
-      {folded.length > 0 ? (
-        <FdFold
-          inset
-          summary={
-            <span className="min-w-0 truncate tabular-nums">
-              <T>
-                <Var>{folded.length}</Var> more
-              </T>
-            </span>
-          }
+      {upNext ? (
+        <FdListSection
+          label={<T>Up next</T>}
+          count={ready.length}
+          secondary={secondary(true)}
+          action={settings}
+          defaultOpen
         >
-          <div className="pt-1">
+          <div className="space-y-1">
             <FdListRowGrid>
-              {folded.map((entry) => row(entry, positions.get(entry) ?? "owner"))}
+              {readyCut.shown.map((entry) => row(entry, positions.get(entry) ?? "owner"))}
             </FdListRowGrid>
+            {readyCut.more}
+            {waiting.length === 0 ? moreQueued : null}
           </div>
-        </FdFold>
+        </FdListSection>
       ) : null}
       {waiting.length > 0 ? (
-        <FdFold
-          inset
-          summary={
-            <span className="min-w-0 truncate tabular-nums">
-              <T>
-                <Var>{waiting.length}</Var> waiting on other items
-              </T>
-            </span>
-          }
-          open={waitingOpen}
-          onOpenChange={onWaitingOpenChange}
+        <FdListSection
+          label={<T>Waiting on other items</T>}
+          count={waiting.length}
+          secondary={secondary(!upNext)}
+          action={upNext ? undefined : settings}
+          fold={{ open: waitingOpen, onOpenChange: onWaitingOpenChange }}
         >
-          <div className="pt-1">
-            <FdListRowGrid>{waiting.map((entry) => row(entry, null))}</FdListRowGrid>
+          <div className="space-y-1">
+            <FdListRowGrid>{waitingCut.shown.map((entry) => row(entry, null))}</FdListRowGrid>
+            {waitingCut.more}
+            {moreQueued}
           </div>
-        </FdFold>
+        </FdListSection>
       ) : null}
     </>
   );

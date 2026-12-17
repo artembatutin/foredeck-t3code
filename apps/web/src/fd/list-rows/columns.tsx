@@ -39,8 +39,15 @@ const TRACKS = {
   labels: "minmax(0,1fr)",
 } as const satisfies Record<FdListColumn, string>;
 
-/** Factory's own rows say a delivery's stages, pull request and times, which need the room. */
-const WIDE_DELIVERY_TRACK = "16rem";
+/**
+ * Factory's own rows say a delivery's pipeline, pull request and times, which take what room there
+ * is after the labels' first chips.
+ */
+const WIDE_TRACKS = {
+  ...TRACKS,
+  delivery: "minmax(13rem,28rem)",
+  labels: "minmax(5rem,1fr)",
+} as const satisfies Record<FdListColumn, string>;
 
 const STORAGE_KEY = "t3code:fd-list-hidden-columns";
 const HiddenColumns = Schema.Array(Schema.Literals(FD_LIST_COLUMNS));
@@ -124,14 +131,19 @@ export function FdListTable({
   const columns = FD_LIST_COLUMNS.filter(
     (column) => shown.shows(column) && without?.includes(column) !== true,
   );
-  const template = columns
-    .map((column) => (column === "delivery" && wideDelivery ? WIDE_DELIVERY_TRACK : TRACKS[column]))
-    .join(" ");
+  const template = columns.map((column) => (wideDelivery ? WIDE_TRACKS : TRACKS)[column]).join(" ");
   return <FdListTableContext value={{ columns, template }}>{children}</FdListTableContext>;
 }
 
 /** Picks the columns the rows show, as an icon menu that stays open while columns are ticked. */
-export function FdListColumnsMenu({ variant = "outline" }: { variant?: "outline" | "ghost" }) {
+export function FdListColumnsMenu({
+  variant = "outline",
+  without,
+}: {
+  variant?: "outline" | "ghost";
+  /** The columns the page's `FdListTable` leaves out, which it does not offer either. */
+  without?: ReadonlyArray<FdListColumn> | undefined;
+}) {
   const gt = useGT();
   const columns = useFdListColumns();
   const names = useColumnNames();
@@ -155,7 +167,7 @@ export function FdListColumnsMenu({ variant = "outline" }: { variant?: "outline"
       <MenuPopup align="end">
         <MenuGroup>
           <MenuGroupLabel>{gt`Columns`}</MenuGroupLabel>
-          {FD_LIST_COLUMNS.map((column) => (
+          {FD_LIST_COLUMNS.filter((column) => without?.includes(column) !== true).map((column) => (
             <MenuCheckboxItem
               key={column}
               checked={columns.shows(column)}

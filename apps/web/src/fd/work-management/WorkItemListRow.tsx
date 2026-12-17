@@ -183,7 +183,7 @@ export function WorkItemListRowView({
       delivery == null ? (
         <WorkRowPlace parts={metaParts} />
       ) : (
-        <span data-row-delivery="" className="flex min-w-0 items-center gap-1.5">
+        <span data-row-delivery="" className="flex min-w-0 flex-1 items-center gap-1.5">
           {delivery}
         </span>
       ),

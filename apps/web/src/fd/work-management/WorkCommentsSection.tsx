@@ -4,6 +4,8 @@ import {
   workCommentDisplayText,
   workCommentRuns,
   workCommentsShown,
+  type WorkCommentThread,
+  workCommentThreads,
   workMentionsIn,
   workReplyBody,
   workReplyQuote,
@@ -18,7 +20,7 @@ import type {
   WorkItemDetail as WorkItemDetailValue,
   WorkPerson,
 } from "@t3tools/contracts/fd/work-management";
-import { Trash2Icon, XIcon } from "lucide-react";
+import { PencilIcon, ReplyIcon, Trash2Icon, XIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -35,7 +37,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { cn, isMacPlatform, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdExternalLinkIcon, FdFold, FdRelativeTime } from "../list-rows";
+import { FdCard, FdExternalLinkIcon, FdFold, FdIconAction, FdRelativeTime } from "../list-rows";
 import { EMPTY_DRAFT, useWorkCommentDraft } from "./commentDraft";
 import { SOURCE_KIND_LABELS } from "./shared";
 import { useWorkWritable, workCommands } from "./state";
@@ -361,13 +363,14 @@ export function WorkCommentsSection({
         data-comment-id={entry.id}
         data-replying={replyTo?.id === entry.id ? true : undefined}
         className={cn(
-          "space-y-0.5",
+          "space-y-1",
           replyTo?.id === entry.id && "-mx-1 rounded-sm bg-accent/60 px-1",
         )}
       >
         <div className="flex min-w-0 items-center gap-1">
           <p className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
-            {authorOf(entry)} · <FdRelativeTime at={entry.createdAt} />
+            <span className="font-medium text-foreground">{authorOf(entry)}</span> ·{" "}
+            <FdRelativeTime at={entry.createdAt} />
             {entry.edited === true ? (
               <>
                 {" · "}
@@ -376,45 +379,42 @@ export function WorkCommentsSection({
             ) : null}
           </p>
           {commentBox && !editingThis ? (
-            <Button size="xs" variant="ghost" onClick={() => reply(entry)}>
-              <T context="verb, quotes the comment in a new one">Reply</T>
-            </Button>
+            <FdIconAction
+              label={gt({ context: "verb, quotes the comment in a new one" })`Reply`}
+              onClick={() => reply(entry)}
+            >
+              <ReplyIcon />
+            </FdIconAction>
           ) : null}
           {actions.edit === "here" && !editingThis ? (
-            <Button
-              size="xs"
-              variant="ghost"
+            <FdIconAction
+              label={gt({ context: "verb, changes the comment" })`Edit`}
               onClick={() =>
                 setEditing({ id: entry.id, value: entry.body, mentions: entry.mentions ?? [] })
               }
             >
-              <T context="verb, changes the comment">Edit</T>
-            </Button>
+              <PencilIcon />
+            </FdIconAction>
           ) : null}
           {actions.edit === "source" && item.url !== null ? (
-            <Button
-              size="xs"
-              variant="ghost"
+            <FdIconAction
+              label={gt`Edit in ${{ source: sourceName }}`}
               render={<a href={item.url} target="_blank" rel="noreferrer" />}
             >
               <FdExternalLinkIcon />
-              <T>
-                Edit in <Var>{sourceName}</Var>
-              </T>
-            </Button>
+            </FdIconAction>
           ) : null}
           {actions.delete ? (
-            <Button
-              size="icon-xs"
+            <FdIconAction
               variant="ghost-destructive"
-              aria-label={gt`Delete comment`}
+              label={gt`Delete comment`}
               onClick={() => {
                 setDeleteError(null);
                 setDeleting(entry);
               }}
             >
               <Trash2Icon />
-            </Button>
+            </FdIconAction>
           ) : null}
         </div>
         {editingThis ? (
@@ -455,8 +455,33 @@ export function WorkCommentsSection({
     );
   };
 
+  /** A conversation: its first comment, and the replies set in under it. */
+  const renderThread = ({ root, replies: answers }: WorkCommentThread<WorkComment>) => (
+    <FdCard key={root.id}>
+      {renderComment(root)}
+      {answers.length === 0 ? null : (
+        <div
+          role="group"
+          aria-label={gt`Replies to ${{ author: authorOf(root) }}`}
+          className="ms-1 space-y-3 border-s-2 ps-3 pt-1"
+        >
+          {answers.map(renderComment)}
+        </div>
+      )}
+    </FdCard>
+  );
+  const threads = new Map(workCommentThreads(shown).map((thread) => [thread.root.id, thread]));
+
   return (
-    <WorkPanelSection title={<T>Comments</T>} label={gt`Comments`}>
+    <WorkPanelSection
+      title={<T>Comments</T>}
+      label={gt`Comments`}
+      status={
+        shown.length === 0 || olderLeft ? undefined : (
+          <span className="text-muted-foreground text-xs tabular-nums">{shown.length}</span>
+        )
+      }
+    >
       {olderLeft ? (
         cursor === undefined ? (
           <p className="text-muted-foreground text-xs">
@@ -481,11 +506,12 @@ export function WorkCommentsSection({
             </p>
           )
         ) : (
-          workCommentRuns(shown).map((run) => {
+          workCommentRuns([...threads.values()].map(({ root }) => root)).map((run) => {
             const [first] = run;
             const last = run.at(-1);
             if (!first || !last) return null;
-            if (run.length === 1) return renderComment(first);
+            const runThreads = run.flatMap(({ id }) => threads.get(id) ?? []);
+            if (run.length === 1) return runThreads.map(renderThread);
             return (
               <FdFold
                 key={first.id}
@@ -495,19 +521,19 @@ export function WorkCommentsSection({
                   </span>
                 }
               >
-                <div className="space-y-2 pt-2">{run.map(renderComment)}</div>
+                <div className="space-y-2 pt-2">{runThreads.map(renderThread)}</div>
               </FdFold>
             );
           })
         )}
         {unsent.map((entry) => (
-          <div key={entry.key} aria-busy="true" className="space-y-0.5 opacity-60">
+          <FdCard key={entry.key} aria-busy="true" className="opacity-60">
             <p className="truncate text-muted-foreground text-xs">
               {gt({ context: "the author of a comment being posted" })`You`} ·{" "}
               {gt({ context: "a comment being posted" })`Sending…`}
             </p>
             {renderBody(entry.key, entry.body, entry.mentions, workReplyQuoted(entry.body, shown))}
-          </div>
+          </FdCard>
         ))}
       </div>
       {error === null ? null : (

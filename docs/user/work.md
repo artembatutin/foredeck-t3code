@@ -32,7 +32,8 @@ its title or description, Work keeps your edit and shows the current version so
 you can reapply your edit or discard it.
 
 An item's panel shows its latest 50 comments; **Show older comments** loads the ones before
-them and keeps your place. **Reply** marks the comment you are answering: a **Replying to** line
+them and keeps your place. On web and desktop a reply is set in under the comment that began its
+conversation: one that quotes an earlier comment, or opens by mentioning its author. **Reply** marks the comment you are answering: a **Replying to** line
 above the comment box names it, and its × (or Escape in an empty box) cancels the reply. A reply
 answers one comment, so Reply on another moves it there. GitHub and Jira have no threads, so a reply
 is sent as an ordinary comment that starts with the first lines of the one it answers, quoted under
@@ -313,13 +314,13 @@ was logged against the original estimate and what is left, such as `3h logged of
 records a duration written like `1h 30m` for a day, today unless you pick another,
 with an optional note, and Jira takes it off the remaining estimate; an item with
 no estimate stays without one. Its toast offers **Undo**, which deletes that log and
-puts the remaining estimate back as it was. The **15m**, **30m**, **1h** and **2h** chips log
+puts the remaining estimate back as it was. The **+15m**, **+30m**, **+1h** and **+2h** buttons log
 that amount for today in one click, with the same **Undo**; open **Log time** for another day or
 to add a note. A log your account wrote has **Edit** and
 **Delete** in the list. Edit turns the row into its time, day and note; on **Save** Jira
 moves the remaining estimate by the difference, and the toast's **Undo** puts the old values
 back. Delete asks first, then gives the log's time back to the remaining estimate. Logs by
-other people are read-only. **Add estimate** or **Change** sets the original
+other people are read-only. **Add estimate**, or the pencil beside the total, sets the original
 estimate in the same form, and **Clear** removes it. Beside it, **Remaining** holds the time
 left; change it after a re-plan and Save sets Jira's remaining estimate to it. Either change
 offers **Undo**, which puts both back as they were. Agents see the three totals

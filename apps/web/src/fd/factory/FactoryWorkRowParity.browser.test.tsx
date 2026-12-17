@@ -193,8 +193,8 @@ const columns = workBoardColumns([
   },
 ]);
 
-/** The Factory page's table: a wide delivery column and no status, which the delivery says. */
-const FACTORY_TABLE = { wideDelivery: true, without: ["status"] } as const;
+/** The Factory page's table: a wide delivery column, whose times stand for the item's last change. */
+const FACTORY_TABLE = { wideDelivery: true, without: ["updated"] } as const;
 
 /** What `useFactoryFleet` returns, holding one delivery of the item. */
 const fleetHolding = (rows: ReadonlyArray<FactoryFleetRow>) => ({
@@ -427,7 +427,6 @@ describe("one item on the Work and Factory lists", () => {
       expect(parts.title, screen).toBeDefined();
       expect(parts.priority?.textContent, screen).toBe("High");
       expect(parts.assignee?.getAttribute("aria-label"), screen).toBe("Assignee: Amy");
-      expect(parts.time, screen).not.toBeNull();
       // The glyph is the item's own status, not the delivery's: Up next lists it as To do.
       const mark = parts.glyph?.getAttribute("data-status-mark");
       const workMark = reference.glyph?.getAttribute("data-status-mark");
@@ -474,16 +473,13 @@ describe("one item on the Work and Factory lists", () => {
     for (const screen of FACTORY_SCREENS) {
       const row = rowOf(screen);
       const parts = partsOf(row);
-      // Factory's table has no status column: the delivery says how far the item is.
-      expect(parts.cells, screen).toEqual([
-        "priority",
-        "assignee",
-        "delivery",
-        "updated",
-        "labels",
-      ]);
-      expect(row.querySelectorAll('[data-slot="badge"]'), screen).toHaveLength(0);
-      for (const part of ["priority", "assignee", "time"] as const) {
+      // The delivery says when it moved, so Factory's table has no column of the item's last change.
+      expect(parts.cells, screen).toEqual(["status", "priority", "assignee", "delivery", "labels"]);
+      expect(parts.status?.textContent, screen).toBe(
+        screen === "Up next" ? "To do" : "In progress",
+      );
+      expect(parts.status?.closest("[data-row-control='status']"), screen).not.toBeNull();
+      for (const part of ["status", "priority", "assignee"] as const) {
         expect(placeOf(row, parts[part])?.left, `${screen} ${part}`).toBe(
           placeOf(running, partsOf(running)[part])?.left,
         );
@@ -494,10 +490,12 @@ describe("one item on the Work and Factory lists", () => {
     }
     // Up next keeps its place before the key, in the reference slot.
     expect(rowOf("Up next").querySelector("[data-row-place]")?.textContent).toBe("1");
-    // A delivery's state tones the glyph and is a word in the delivery cell, never a badge.
-    for (const screen of SCREENS.filter((screen) => screen !== "Up next")) {
-      expect(rowOf(screen).querySelectorAll('[data-slot="badge"]').length, screen).toBeLessThan(2);
-      expect(rowOf(screen).querySelector("[data-row-glyph-tone]"), screen).not.toBeNull();
+    // The status is a row's one badge; a delivery's state is in its own cell. Work's glyph carries
+    // its tone, where a group's header may leave no word of it.
+    for (const screen of SCREENS) {
+      expect(rowOf(screen).querySelectorAll('[data-slot="badge"]'), screen).toHaveLength(1);
+      const tone = rowOf(screen).querySelector("[data-row-glyph-tone]");
+      expect(tone !== null, screen).toBe(screen.startsWith("Work"));
     }
   });
 
@@ -507,7 +505,7 @@ describe("one item on the Work and Factory lists", () => {
     for (const screen of SCREENS) {
       const row = rowOf(screen);
       const parts = partsOf(row);
-      const first = screen.startsWith("Work") ? parts.status : parts.priority;
+      const first = parts.status;
       expect(first, screen).not.toBeNull();
       expect(placeOf(row, first)?.left, screen).toBe(placeOf(row, parts.key)?.left);
       expect(first!.getBoundingClientRect().top, screen).toBeGreaterThan(
@@ -618,7 +616,46 @@ describe("one item on the Work and Factory lists", () => {
     }
   });
 
-  it("gives a Work row its delivery's state as Factory's row has it: a glyph tone and a word", async () => {
+  it("opens the item's statuses from a Factory row's status", async () => {
+    using _styles = appStyles();
+    await using _screen = await mount();
+    for (const screen of FACTORY_SCREENS) {
+      await userEvent.click(
+        rowOf(screen).querySelector<HTMLElement>("[data-row-control='status']")!,
+      );
+      const current = page.getByRole("menuitem", {
+        name: screen === "Up next" ? "To do" : "In progress",
+      });
+      await expect.element(current).toHaveAttribute("aria-current", "true");
+      await expect.element(page.getByRole("menuitem", { name: "Done" })).toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      await expect.element(current).not.toBeInTheDocument();
+    }
+  });
+
+  it("draws a delivery's pipeline in its row, naming every step only where the column has room", async () => {
+    using _styles = appStyles();
+    const namesShown = () =>
+      [...rowOf("Running").querySelectorAll<HTMLElement>("[data-stage-name]")]
+        .filter((name) => name.getBoundingClientRect().width > 1)
+        .map((name) => name.textContent);
+    for (const [width, names] of [
+      [1200, ["Author", "Verify", "Review", "Pull request", "Merge"]],
+      [400, ["Author"]],
+    ] as const) {
+      await using _screen = await mount(width);
+      expect(namesShown(), `${width}`).toEqual(names);
+      for (const screen of ["Running", "Blocked"] as const) {
+        const cell = rowOf(screen).querySelector<HTMLElement>('[data-fd-row-cell="delivery"]')!;
+        const list = cell.querySelector('[role="list"]')!.getBoundingClientRect();
+        expect(list.right, `${screen} ${width}`).toBeLessThanOrEqual(
+          cell.getBoundingClientRect().right + 0.5,
+        );
+      }
+    }
+  });
+
+  it("gives a Work row its delivery's state: a glyph tone and a word", async () => {
     using _styles = appStyles();
     await using _screen = await mount();
     const toneOf = (screen: Parameters<typeof rowOf>[0]) =>
@@ -626,7 +663,7 @@ describe("one item on the Work and Factory lists", () => {
     const wordOf = (screen: Parameters<typeof rowOf>[0]) =>
       rowOf(screen).querySelector("[data-row-delivery] [data-row-delivery-state]")?.textContent;
     for (const screen of ["Work", "Work, Needs you"] as const) {
-      expect(toneOf(screen), screen).toBe(toneOf("Blocked"));
+      expect(toneOf(screen), screen).toBe("attention");
       expect(wordOf(screen), screen).toBe("Blocked");
       // Why it waits sits under the meta, as the Factory row's reason does.
       const priority = rowOf(screen).querySelector("[data-row-control='priority']")!;
@@ -640,7 +677,7 @@ describe("one item on the Work and Factory lists", () => {
       );
     }
     // Under In progress the running delivery gives the glyph its tone and the meta its stage.
-    expect(toneOf("Work, In progress")).toBe(toneOf("Running"));
+    expect(toneOf("Work, In progress")).toBe("active");
     expect(wordOf("Work, In progress")).toBe("Author");
   });
 

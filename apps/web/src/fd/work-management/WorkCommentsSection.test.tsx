@@ -19,6 +19,12 @@ vi.mock("gt-react", async (importOriginal) => {
 vi.mock("../../components/ui/button", () => ({
   Button: ({ render: _render, ...props }: { render?: unknown }) => <button {...props} />,
 }));
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
+  TooltipPopup: () => null,
+}));
 vi.mock("../../components/ui/textarea", () => ({
   Textarea: (props: object) => <textarea {...props} />,
 }));
@@ -927,4 +933,27 @@ it("forgets an unsent comment once its box is cleared", async () => {
   await act(async () => view.unmount());
   await render(item());
   expect(box().props.value).toBe("");
+});
+
+it("sets a reply in under the comment it answers, and leaves a comment of its own apart", async () => {
+  const bob = { id: "bob", label: "Bob" };
+  await render(
+    item({
+      comments: [
+        comment("c1", "Need info first."),
+        comment("c2", "Unrelated.", { author: bob }),
+        comment("c3", "@Ann Who did you ask?", { author: bob }),
+        comment("c4", "> Bob wrote:\n> @Ann Who did you ask?\n\nThe other team."),
+        comment("c5", "Done."),
+      ],
+    }),
+  );
+  const replies = view.root.findAll((node) => node.type === "div" && node.props.role === "group");
+  expect(replies.map((node) => node.props["aria-label"])).toEqual(["Replies to Ann"]);
+  expect(
+    replies[0]!
+      .findAll((node) => node.props["data-comment-id"] !== undefined)
+      .map((node) => node.props["data-comment-id"]),
+  ).toEqual(["c3", "c4"]);
+  expect(rowIds()).toEqual(["c1", "c3", "c4", "c2", "c5"]);
 });

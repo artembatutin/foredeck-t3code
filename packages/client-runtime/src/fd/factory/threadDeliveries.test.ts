@@ -64,6 +64,7 @@ describe("factoryThreadDeliveries", () => {
       deliveryId: SECOND,
       role: "Author",
       latest: true,
+      listed: true,
       ended: null,
     });
   });
@@ -73,6 +74,7 @@ describe("factoryThreadDeliveries", () => {
       deliveryId: FIRST,
       role: "Author",
       latest: false,
+      listed: false,
       ended: { outcome: "cancelled", at: "2026-12-05T09:00:00.000Z" },
     });
   });

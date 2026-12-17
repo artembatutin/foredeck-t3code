@@ -105,6 +105,8 @@ export function FdListRow({
             className={cn(
               // Wrapped, a blank cell takes no room; in its column it keeps the column's place.
               "flex min-w-0 max-w-full items-center empty:hidden @min-[48rem]/fd-list:empty:block",
+              // Content that fits itself to its cell's width needs one: wrapped, a whole line.
+              "has-data-fd-cell-fill:basis-full",
               cell.align === "end" &&
                 "ml-auto @min-[48rem]/fd-list:ml-0 @min-[48rem]/fd-list:justify-end",
               overTitle,
@@ -295,7 +297,7 @@ export {
   FdListTable,
   useFdListTable,
 } from "./columns";
-export { FdFold, FdListSection } from "./section";
+export { FdFold, FdListSection, useFdListCut } from "./section";
 export { CancelDeliveryDialog } from "./CancelDeliveryDialog";
 export {
   FD_DIALOG_BUTTON_SIZE,
@@ -304,6 +306,7 @@ export {
   FdCard,
   FdDisclosureChevron,
   FdExternalLinkIcon,
+  FdIconAction,
   FdToneBadge,
   type FdTone,
 } from "./kit";

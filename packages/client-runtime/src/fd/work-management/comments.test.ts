@@ -4,6 +4,7 @@ import {
   workCommentActions,
   workCommentPreview,
   workCommentsShown,
+  workCommentThreads,
   workReplyBody,
   workReplyQuote,
   workReplyQuoted,
@@ -145,5 +146,39 @@ describe("workReplyQuoted", () => {
     expect(workReplyQuoted("> Note: Something else.\n\nOk.", [ann])).toBeUndefined();
     expect(workReplyQuoted("> Ann wrote:\n>\n\nOk.", [ann])).toBeUndefined();
     expect(workReplyQuoted("Plain text.", [ann])).toBeUndefined();
+  });
+});
+
+describe("workCommentThreads", () => {
+  const said = (id: string, label: string, body: string) => ({
+    id,
+    author: { id: label, label },
+    body,
+  });
+  const shape = (comments: ReadonlyArray<ReturnType<typeof said>>) =>
+    workCommentThreads(comments).map(({ root, replies }) => [root.id, ...replies.map((c) => c.id)]);
+
+  it("puts a quoting reply, and a reply to that reply, under the first comment", () => {
+    expect(
+      shape([
+        said("a", "Ann", "First."),
+        said("b", "Bob", "Apart."),
+        said("c", "Bob", "> Ann wrote:\n> First.\n\nWhy?"),
+        said("d", "Ann", "> Bob wrote:\n> Why?\n\nBecause."),
+      ]),
+    ).toEqual([["a", "c", "d"], ["b"]]);
+  });
+
+  it("takes an opening mention as a reply to that person's latest comment, and no other mention", () => {
+    expect(
+      shape([
+        said("a", "Ann", "First."),
+        said("b", "Ann", "Second."),
+        said("c", "Bob", "@Ann Which one?"),
+        said("d", "Bob", "Asking @Ann again."),
+        said("e", "Bob", "@Annabel hello"),
+        said("f", "Ann", "@Ann note to self"),
+      ]),
+    ).toEqual([["a"], ["b", "c"], ["d"], ["e"], ["f"]]);
   });
 });

@@ -10,7 +10,7 @@ import { Button } from "../../components/ui/button";
 import { useQuietThreadShell } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FD_TONE_MARK, FdListRow } from "../list-rows";
+import { FdListRow } from "../list-rows";
 import { factoryErrorText } from "./deliver";
 import { FactoryRowMenuButton, useFactoryFleetRowActions } from "./FactoryFleetRowMenu";
 import {
@@ -21,16 +21,15 @@ import {
 import { FactoryItemRow } from "./FactoryItemRow";
 import type { FactoryFleetSection } from "./FactoryFleetSections";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
-import { FACTORY_STATUS_TONE } from "./FactoryStatusBadge";
 import { type FactoryFleetMetaPart, factoryFleetRowBadge } from "./fleetView";
 import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
 import { FdInlineError } from "../states";
 
 /**
- * A Factory view row of an active delivery: its Work item as `FactoryItemRow` draws it, the
- * delivery's state once (a word after the meta and a tone on the glyph, never a second badge), the
- * one move it needs from its owner beside it, and its other moves last in the row's menu.
+ * A Factory view row of an active delivery: its Work item as `FactoryItemRow` draws it, how far its
+ * pipeline is, the one move it needs from its owner beside it, and its other moves last in the
+ * row's menu.
  */
 export function FactoryFleetListRow({
   row,
@@ -74,7 +73,6 @@ export function FactoryFleetListRow({
   const actions = useFactoryFleetRowActions({ row, connected, onOpen, onError: setError });
 
   const badge = factoryFleetRowBadge(row, section);
-  const tone = FACTORY_STATUS_TONE[row.presentation.tone];
   const stage = metaParts.find((part) => part.kind === "stage")?.text;
 
   const runResume = async () => {
@@ -141,18 +139,17 @@ export function FactoryFleetListRow({
     </>
   );
   // The word its heading says is left out, and a running stage's name is said once, by the stage.
-  const word = badge === null || badge.word === stage ? null : badge;
+  const word = badge === null || badge.word === stage ? undefined : badge.word;
   const delivery: ReactNode = (
     <>
-      {word === null ? null : (
-        <span
-          data-row-delivery-state=""
-          className={`shrink-0 font-medium ${FD_TONE_MARK[FACTORY_STATUS_TONE[word.tone]].text}`}
-        >
-          {word.word}
-        </span>
-      )}
-      <FactoryFleetRowLine parts={metaParts} stages={row.stages} sinceTitle={sinceTitle} />
+      <FactoryFleetRowLine
+        parts={metaParts}
+        stages={row.stages}
+        sinceTitle={sinceTitle}
+        word={word}
+        waitsOnOwner={row.presentation.yours}
+        onPress={onOpen}
+      />
       {/* A pull request waiting on its owner is named by the line under the row already. */}
       {row.pullRequest === undefined || row.pullRequestLine !== undefined ? null : (
         <a
@@ -197,7 +194,6 @@ export function FactoryFleetListRow({
       environmentId={environmentId}
       projectId={row.projectId}
       item={row.item}
-      tone={tone}
       delivery={delivery}
       deliveryBelow={<FactoryFleetRowReason parts={metaParts} />}
       move={action}

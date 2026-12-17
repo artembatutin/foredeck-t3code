@@ -22436,22 +22436,7 @@
   "309b41cb75948fe6": "Wird geliefert…",
   "aa9bd35439d94b81": "Was diese Lieferung als Nächstes braucht",
   "80bf071a846679dd": "Zähler der Lieferung",
-  "2ca32e16a77907b8": "Token-Nutzung",
   "7432e8cf2bf1ca82": "Belege und Reviews",
-  "99f6def5e6d8778e": "Zeitachse der Lieferung",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Notiz"],
-        "other": [["count"], " Notizen"]
-      }
-    ]
-  ],
-  "4dae7e054f5e2965": "Review-Befunde",
-  "eb16915627bfa756": "Erforderlich",
-  "1d86a07235bad377": "Blockierend",
   "92a3f5b9f07b7d82": [
     [
       "count",
@@ -22469,7 +22454,6 @@
   "d2676480cdc88d77": "Details",
   "dfa95006a455f527": "Verbrauchte Runden",
   "6ad719120eba2be9": "Ausgeführte Versuche",
-  "7e15913025e8d6ea": "Verbrauchte Tokens",
   "6ffd34a4137e615d": "Höchster Kontext",
   "8d2f2d71aef75160": "Belege und Reviews",
   "db33a69663bfb3bf": [
@@ -22484,30 +22468,6 @@
   "50fe0c663fac729a": "Womit jede Rolle läuft",
   "2959a8e15e4e825b": "Angefordert",
   "8c21124fbc061f4b": "Vom Anbieter gemeldet",
-  "6ebeb52ef415e320": "Phasenverlauf",
-  "219d024b68f9ae77": [
-    "Versuch ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "d25bb6870d32fe56": [
-    "Gestartet",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "78fb115ca42339b5": [
-    "Review: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "74c16bf49674bb64": "mehr",
   "39c0bc4b0e137bc0": [["key"], " wird beim Mergen nicht als erledigt markiert"],
   "75085049da5ef929": ["Pull Request #", ["number"], " mergen?"],
   "aa311678e6f4be9a": [
@@ -22684,6 +22644,17 @@
   "da71c5d7f336c657": "Bestanden",
   "270f17cdcab2a354": "Änderungen erforderlich",
   "9b9821869a1432e6": "Akzeptanz",
+  "4dae7e054f5e2965": "Review-Befunde",
+  "eb16915627bfa756": "Erforderlich",
+  "1d86a07235bad377": "Blockierend",
+  "78fb115ca42339b5": [
+    "Review: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "74c16bf49674bb64": "mehr",
   "8ef0fae8e374c375": "Zustellungen werden geladen…",
   "1b351acea405d1d5": "Factory-Navigationspfad",
   "8700463ce147b077": "Zustellungen aktualisieren",
@@ -22700,8 +22671,6 @@
     },
     ": automatische und geplante Starts sind angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist. Repariere den Basis-Branch und prüfe Main dann erneut."
   ],
-  "a6e1d478878588a5": "Als Nächstes",
-  "91335fa292c762a8": "Weitere Elemente stehen in der Warteschlange.",
   "ec8f247bfb866ccd": "Auf diesem Modell ausführen",
   "130615d244375440": [
     {
@@ -22776,6 +22745,48 @@
   ],
   "111affd64dacb04f": "Factory",
   "f4d9737c582d5afc": "Lieferphasen",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Notiz"],
+        "other": [["count"], " Notizen"]
+      }
+    ]
+  ],
+  "45cb05a4deb4a1e9": "Stages",
+  "a9dd8ed01f50b901": "Time",
+  "97c7874488956687": "In",
+  "d9ef306b5a44e12a": "Cached",
+  "1d1c974ee429cf5e": "Out",
+  "387a0f9273714dcb": "Total",
+  "219d024b68f9ae77": [
+    "Versuch ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7f939b7ddc154c4b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " in · ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " cached ·",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " out"
+  ],
+  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "Liefern",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -22801,20 +22812,9 @@
   "d30b3f20bc399347": ["Rückgängig gemacht. ", ["key"], " ist wieder eingereiht"],
   "537d2001dca6b769": "Letting Factory start it…",
   "fa289d0943696417": "Let Factory start it",
-  "bd3386b20bcef1b8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " weitere"
-  ],
-  "fb6385f868e7fcc5": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " warten auf andere Elemente"
-  ],
+  "91335fa292c762a8": "Weitere Elemente stehen in der Warteschlange.",
+  "a6e1d478878588a5": "Als Nächstes",
+  "e89d61e474d27c04": "Waiting on other items",
   "1cdbdb6e059110f2": "Waits on you",
   "69961bb44d534f58": [
     "nach ",
@@ -22890,6 +22890,15 @@
   "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
+  "dfd70c724f680ab4": "Show fewer",
+  "9eaf3353e8670bc0": [
+    "Show ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more"
+  ],
   "7c277a8e814ddfc6": "Gesprächs-Snapshots · wähle ein Repository, um seinen Diff zu lesen",
   "86f77ff50bf1662e": [
     "Snapshots von Runde ",
@@ -23240,21 +23249,15 @@
   "f04888aec7922205": "Unbekannt",
   "fb76e91f79908d64": [["author"], " schrieb:"],
   "99336c2af1808c7a": "bearbeitet",
+  "cb90e44c94aa8590": "Reply",
+  "b037bd289147470f": "Edit",
+  "224b939fc16839d8": ["Edit in ", ["source"]],
+  "6e71ab593c8b6929": ["Replies to ", ["author"]],
   "9fee73fef652b246": "Kommentare",
   "24858da624453b7a": "Du",
   "cd6c4a3969c5e33a": "Wird gesendet…",
   "c6647b252e11c842": "Neuer Kommentar",
   "687d9e0b04e5d23e": "Kommentar hinzufügen",
-  "21df4b50a569f459": "Antworten",
-  "4006d85a53a0dde6": "Bearbeiten",
-  "c7d1f2ef4dd27760": [
-    "In ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " bearbeiten"
-  ],
   "01999400f587414b": "Speichern",
   "d31dc412ebd02566": "Kommentare",
   "8c6f3d00a8ff614f": "Ältere Kommentare werden nicht angezeigt.",
@@ -23399,6 +23402,7 @@
   "8341428fe131d0d8": "Thread",
   "08ba96589368cf87": "Starten",
   "48d13bc9ce37be5e": "Thread actions",
+  "c4dbb6883ec24931": "Other threads",
   "50d3203aa7b9d6fb": ["Frühere Lieferungen (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Details zu ", ["key"]],
   "6cf2f95db0ac7fd8": "Element aktualisieren",
@@ -23739,6 +23743,7 @@
   "cf8255ceae97f664": "Token entfernen",
   "84f2b5312966e3a2": "Zum Ändern der Arbeitsquellen braucht es eine aktive Verbindung mit der Berechtigung für Einstellungen.",
   "15ad1f7a4b465921": [["spent"], " von ", ["estimate"], " erfasst, ", ["remaining"], " übrig"],
+  "104c494ee7e141d8": [["spent"], " logged of ", ["estimate"]],
   "67745c9d462b4b87": [["spent"], " erfasst, ", ["remaining"], " übrig"],
   "608618cd36e1bf36": [["spent"], " erfasst"],
   "e82c6d36c1be00ef": [["duration"], " auf ", ["key"], " erfasst"],
@@ -23761,6 +23766,7 @@
   ],
   "9af30506fb3e6f7c": "Zeit",
   "2b3a9cc471cab582": ["Heute ", ["duration"], " erfassen"],
+  "76a77b6adffdc139": "Change estimate",
   "c8b22b121609b702": "Erfasste Zeit",
   "a232a5c9bff77b5c": "Ursprüngliche Schätzung",
   "0f1ed9e5a9a90380": "Verbleibende Schätzung",
@@ -23773,9 +23779,7 @@
   "a30bcf7211c51dec": ["Arbeitsprotokoll über ", ["duration"], " bearbeiten"],
   "b9882f22a24d0292": ["Arbeitsprotokoll über ", ["duration"], " löschen"],
   "cb665894d6e12505": "Zeit erfassen",
-  "834d8a7a9736c552": "Keine Schätzung",
   "b8a0fc592b4b869f": "Schätzung hinzufügen",
-  "c30398059dff80ce": "Ändern",
   "23e91a5cee395469": "Schätzung",
   "55ec1179e7147648": "Verbleibend",
   "96f3483609aad37c": "Wird gespeichert…",

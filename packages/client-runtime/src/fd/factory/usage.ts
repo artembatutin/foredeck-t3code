@@ -21,6 +21,23 @@ export const factoryTokenCount = (tokens: number): string => {
 const cachedPercent = ({ inputTokens, cachedInputTokens }: FactoryStageRunUsage) =>
   inputTokens === 0 ? undefined : Math.round((cachedInputTokens / inputTokens) * 100);
 
+/** What turns used, one short count each, for a list that gives each its own column. */
+export interface FactoryTokenCounts {
+  readonly input: string;
+  /** The share of the input read from the prompt cache, "94%"; undefined with no input. */
+  readonly cached: string | undefined;
+  readonly output: string;
+}
+
+export const factoryTokenCounts = (usage: FactoryStageRunUsage): FactoryTokenCounts => {
+  const percent = cachedPercent(usage);
+  return {
+    input: factoryTokenCount(usage.inputTokens),
+    cached: percent === undefined ? undefined : `${percent}%`,
+    output: factoryTokenCount(usage.outputTokens),
+  };
+};
+
 /** What a stage's turns used, short: "6.0M in · 98% cached · 23k out". */
 export const factoryUsageLine = (usage: FactoryStageRunUsage, resolve: M = mFallback): string => {
   const input = factoryTokenCount(usage.inputTokens);

@@ -13,6 +13,7 @@ import {
   type FactoryRoleExecution,
   type FactoryReviewSummary,
   type FactoryVerifyReceiptSummary,
+  FactoryStageRunUsage,
 } from "@t3tools/contracts/fd/factory";
 import {
   type WorkItemRef,
@@ -62,6 +63,8 @@ import {
 import {
   factoryUsageLine,
   factoryUsageTotal,
+  factoryTokenCounts,
+  type FactoryTokenCounts,
   type FactoryUsageView,
   factoryUsageView,
 } from "./usage.ts";
@@ -161,6 +164,31 @@ export interface FactoryHistoryRow {
   readonly notesOpen: boolean;
   /** A `verify` line's attempt and repair rows; empty otherwise. */
   readonly attempts: ReadonlyArray<FactoryTimelineRow>;
+}
+
+/**
+ * One attempt as the stage list shows it, under the step of the pipeline it worked for: a review
+ * with its verdict and notes, any other attempt as its `stage` line.
+ */
+export interface FactoryStageRunRow extends FactoryHistoryRow {
+  /** Undefined for a stage this client does not know that no known one came before. */
+  readonly step: FactoryStageStepKey | undefined;
+  readonly elapsedMs: number | undefined;
+  readonly spent: FactoryStageRunUsage | undefined;
+}
+
+/** A step of the pipeline, the attempts that worked for it and what they add up to. */
+export interface FactoryStageGroup extends FactoryStageSum {
+  readonly step: FactoryStageStep;
+  /** What the step's line says beside its name: its pull request, or who decides it. */
+  readonly note: string | undefined;
+  readonly runs: ReadonlyArray<FactoryStageRunRow>;
+}
+
+export interface FactoryStageSum {
+  /** Undefined while an attempt is under way, or when none was timed. */
+  readonly duration: string | undefined;
+  readonly tokens: FactoryTokenCounts | undefined;
 }
 
 /** A review note's words longer than this are cut to three lines with "more" on both surfaces. */
@@ -529,6 +557,8 @@ export interface FactoryDeliveryView {
   readonly timeline: ReadonlyArray<FactoryTimelineRow>;
   /** The timeline as its Stage history lists it; see `FactoryHistoryRow`. */
   readonly history: ReadonlyArray<FactoryHistoryRow>;
+  /** Every attempt but Record's, oldest first, for `factoryStageGroups`. */
+  readonly runs: ReadonlyArray<FactoryStageRunRow>;
   /** The receipts and reviews no attempt of the timeline holds. */
   readonly receipts: ReadonlyArray<FactoryEvidenceLine>;
   readonly reviews: ReadonlyArray<FactoryReviewLine>;
@@ -927,6 +957,7 @@ export function factoryDeliveryView(
     },
     timeline: attempts.map(({ row }) => row),
     history: stageHistory(attempts, resolve),
+    runs: stageRunRows(attempts, resolve),
     receipts: timeline.receipts.map(receiptLine(resolve)),
     reviews: timeline.reviews.map(reviewLine(resolve)),
   };
@@ -1238,6 +1269,71 @@ const stageHistory = (
     if (attempt.entry.stage !== "review") return stageLine(attempt, resolve);
     reviews += 1;
     return reviewHistoryLine(attempt, reviews, reviews === reviewCount, resolve);
+  });
+};
+
+/** Each attempt on its own, with the pipeline step it worked for. */
+const stageRunRows = (
+  attempts: ReadonlyArray<TimelineAttempt>,
+  resolve: M,
+): ReadonlyArray<FactoryStageRunRow> => {
+  const reviewCount = attempts.filter(({ entry }) => entry.stage === "review").length;
+  let reviews = 0;
+  let previous: FactoryStageStepKey | undefined;
+  return attempts.flatMap((attempt): ReadonlyArray<FactoryStageRunRow> => {
+    const { entry } = attempt;
+    const step = factoryStripStepOf(entry.stage, previous);
+    previous = step ?? previous;
+    if (entry.stage === "record") return [];
+    if (entry.stage === "review") reviews += 1;
+    const row =
+      entry.stage === "review" && entry.round !== null
+        ? reviewHistoryLine(attempt, reviews, reviews === reviewCount, resolve)
+        : stageLine(attempt, resolve);
+    return [{ ...row, step, elapsedMs: attemptMs(entry), spent: entry.usage }];
+  });
+};
+
+export const factoryStageSum = (
+  runs: ReadonlyArray<Pick<FactoryStageRunRow, "elapsedMs" | "spent" | "outcomeTone">>,
+): FactoryStageSum => {
+  const spans = runs.flatMap(({ elapsedMs }) => (elapsedMs === undefined ? [] : [elapsedMs]));
+  const active = runs.some(({ outcomeTone }) => outcomeTone === "active");
+  const usage = factoryUsageTotal(runs.map(({ spent }) => ({ usage: spent })));
+  return {
+    duration:
+      active || spans.length === 0
+        ? undefined
+        : formatDuration(spans.reduce((total, elapsed) => total + elapsed, 0)),
+    tokens: usage === undefined ? undefined : factoryTokenCounts(usage),
+  };
+};
+
+/**
+ * A delivery's pipeline with its attempts under the step each worked for. One that ended lists only
+ * the steps it reached; the rest will not come.
+ */
+export const factoryStageGroups = (
+  steps: ReadonlyArray<FactoryStageStep>,
+  runs: ReadonlyArray<FactoryStageRunRow>,
+  ended: boolean,
+): ReadonlyArray<FactoryStageGroup> => {
+  const keys = new Set(steps.map(({ key }) => key));
+  return steps.flatMap((step, index) => {
+    // An attempt of a step the pipeline does not list still shows, under the first.
+    const own = runs.filter((run) =>
+      run.step !== undefined && keys.has(run.step) ? run.step === step.key : index === 0,
+    );
+    if (ended && step.state === "pending" && own.length === 0) return [];
+    const decided = step.key === "merge" || step.key === "approve_plan";
+    return [
+      {
+        step,
+        note: step.key === "pr" || (decided && step.state !== "done") ? step.note : undefined,
+        runs: own,
+        ...factoryStageSum(own),
+      },
+    ];
   });
 };
 

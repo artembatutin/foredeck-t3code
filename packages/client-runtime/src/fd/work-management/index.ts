@@ -38,6 +38,8 @@ export {
   workCommentActions,
   workCommentPreview,
   workCommentsShown,
+  type WorkCommentThread,
+  workCommentThreads,
   workReplyBody,
   workReplyQuote,
   workReplyQuoted,
