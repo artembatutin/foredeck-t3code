@@ -1,11 +1,6 @@
 import {
-  beginWorkRelationshipDraft,
   workItemPriority,
   type WorkShownPriority,
-  type WorkRelationshipDraft,
-  type WorkRelationshipField,
-  workRelationshipPatch,
-  workRelationshipText,
   type WorkWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -20,11 +15,10 @@ import type {
   WorkPriorityOption,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
 import {
   Menu,
   MenuPopup,
@@ -34,7 +28,6 @@ import {
   MenuTrigger,
 } from "../../components/ui/menu";
 import { useEnvironmentQuery } from "../../state/query";
-import { consumeEditEscape, useEditOpener } from "./editEscape";
 import { WorkPriorityMark } from "./shared";
 import { workEnvironment } from "./state";
 import { type WorkPickerRow, WorkSearchPicker } from "./WorkSearchPicker";
@@ -460,138 +453,5 @@ export function WorkPersonPicker({
         ) : undefined
       }
     />
-  );
-}
-
-/**
- * Parent and blocked-by editors. The draft keeps the revision it was opened at, so a save from
- * an older view fails as stale instead of replacing a blocker set someone changed meanwhile.
- * On stale the text is kept; once the newer item shows, the owner reapplies it or discards it.
- */
-export function WorkRelationshipEditor({
-  item,
-  field,
-  update,
-  display,
-}: {
-  item: WorkItemDetail;
-  field: WorkRelationshipField;
-  update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
-  /** Shown instead of the bare ids while not editing, such as the parent's key and title. */
-  display?: ReactNode;
-}) {
-  const gt = useGT();
-  const [draft, setDraft] = useState<WorkRelationshipDraft | null>(null);
-  const [invalid, setInvalid] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const { attach: attachOpener, returnFocus: returnToOpener } = useEditOpener();
-  const label =
-    field === "parent"
-      ? gt({ context: "parent work item field" })`Parent`
-      : gt({ context: "work items blocking this one" })`Blocked by`;
-  const current = workRelationshipText(item, field);
-  const save = async () => {
-    if (draft === null || conflict) return;
-    const planned = workRelationshipPatch(draft);
-    if ("invalid" in planned) return setInvalid(planned.invalid);
-    setInvalid(null);
-    const outcome = await update(planned.patch);
-    if (outcome._tag === "success") setDraft(null);
-    if (outcome._tag === "stale") setConflict(true);
-  };
-  const close = () => {
-    setDraft(null);
-    setConflict(false);
-    setInvalid(null);
-  };
-  if (draft === null) {
-    return (
-      <div className="group/relation flex min-w-0 items-center gap-2">
-        <span className="w-20 shrink-0 text-muted-foreground text-xs">{label}</span>
-        {display !== undefined ? (
-          display
-        ) : current.length === 0 ? (
-          <span className="text-muted-foreground text-xs">
-            <T context="no related work items">None</T>
-          </span>
-        ) : (
-          <span className="min-w-0 break-words font-mono text-xs">{current}</span>
-        )}
-        {/* A row with a value shows Edit on hover; an empty one, opened by Add, keeps it shown. */}
-        <span
-          className={
-            display !== undefined || current.length > 0
-              ? "pointer-fine:opacity-0 pointer-fine:group-focus-within/relation:opacity-100 pointer-fine:group-hover/relation:opacity-100"
-              : undefined
-          }
-        >
-          <Button
-            ref={attachOpener}
-            size="xs"
-            variant="ghost-muted"
-            onClick={() => setDraft(beginWorkRelationshipDraft(item, field))}
-          >
-            <T context="verb">Edit</T>
-          </Button>
-        </span>
-      </div>
-    );
-  }
-  const newer = item.revision !== draft.baseRevision;
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center gap-2">
-        <Input
-          aria-label={label}
-          placeholder={field === "parent" ? gt`Item id` : gt`Item ids, comma-separated`}
-          value={draft.value}
-          size="sm"
-          autoFocus
-          onChange={(event) => setDraft({ ...draft, value: event.target.value })}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") void save();
-            if (consumeEditEscape(event)) {
-              returnToOpener();
-              close();
-            }
-          }}
-        />
-        <Button size="xs" disabled={conflict} onClick={() => void save()}>
-          <T context="verb">Save</T>
-        </Button>
-        <Button size="xs" variant="outline" onClick={close}>
-          <T>Cancel</T>
-        </Button>
-      </div>
-      {invalid ? <p className="text-destructive text-xs">{invalid}</p> : null}
-      {conflict ? (
-        <div className="space-y-1 text-xs" role="alert">
-          <p>
-            {newer
-              ? gt`${{ key: item.key }} changed while you were editing. Now: ${{
-                  current:
-                    current.length === 0 ? gt({ context: "no related work items" })`none` : current,
-                }}`
-              : gt`${{ key: item.key }} changed while you were editing. Loading it…`}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={!newer}
-              onClick={() => {
-                setDraft({ ...draft, baseRevision: item.revision });
-                setConflict(false);
-              }}
-            >
-              <T>Reapply my edit</T>
-            </Button>
-            <Button size="xs" variant="ghost" onClick={close}>
-              <T>Discard my edit</T>
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </div>
   );
 }

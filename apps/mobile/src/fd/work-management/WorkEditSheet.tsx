@@ -1,6 +1,5 @@
 import {
   beginWorkDraft,
-  beginWorkRelationshipDraft,
   editWorkDraft,
   normalizeWorkLabels,
   parseWorkLabelFilter,
@@ -10,20 +9,24 @@ import {
   workDraftConflictReady,
   workDraftPatch,
   type WorkRelationshipField,
-  workRelationshipPatch,
-  workRelationshipText,
   workVersionChoices,
   type WorkWriteOutcome,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId } from "@t3tools/contracts";
-import type { WorkItemDetail, WorkItemPatch } from "@t3tools/contracts/fd/work-management";
+import type {
+  WorkItemDetail,
+  WorkItemId,
+  WorkItemPatch,
+  WorkItemSummary,
+} from "@t3tools/contracts/fd/work-management";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
@@ -35,7 +38,7 @@ import { Notice } from "../../components/ui/Notice";
 import { useDebouncedValue } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { Field, Rows, WorkSheet } from "./shared";
+import { Field, Rows, STATUS_SYMBOLS, WorkSheet } from "./shared";
 import {
   useWorkItem,
   useWorkWritable,
@@ -500,100 +503,126 @@ function FixVersionsSheet(props: SheetProps) {
 }
 
 /**
- * Parent and blocked-by edits. The draft keeps the revision it was opened at, so a save from an
- * older view fails as stale instead of replacing a blocker set someone changed meanwhile.
+ * Parent and blocked-by: the item's links as chips that remove that one link, and a search of the
+ * source by key or title whose rows add one at once. A parent picked replaces the one there. Each
+ * write is guarded by the revision on screen, or the one the last write left until it shows.
  */
 function RelationshipSheet(props: SheetProps & { field: WorkRelationshipField }) {
-  const { item, field } = props;
+  const { environmentId, item, field } = props;
   const gt = useGT();
   const m = useMessages();
-  const navigation = useNavigation();
   const { update, pending, error } = useItemUpdate(props);
-  const [draft, setDraft] = useState(() => beginWorkRelationshipDraft(item, field));
-  const [invalid, setInvalid] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const label = field === "parent" ? gt({ context: "parent work item" })`Parent` : gt`Blocked by`;
-  const current = workRelationshipText(item, field);
-  const newer = item.revision !== draft.baseRevision;
-  const save = async () => {
-    const planned = workRelationshipPatch(draft);
-    if ("invalid" in planned) return setInvalid(planned.invalid);
-    setInvalid(null);
-    const outcome = await update(planned.patch);
-    if (outcome._tag === "success") navigation.goBack();
-    if (outcome._tag === "stale") setConflict(true);
+  const [written, setWritten] = useState<{
+    readonly from: string;
+    readonly summary: WorkItemSummary;
+  } | null>(null);
+  const shown = written !== null && written.from === item.revision ? written.summary : item;
+  const linked: ReadonlyArray<WorkItemId> =
+    field === "parent" ? (shown.parent === null ? [] : [shown.parent]) : shown.blockedBy;
+  const [search, setSearch] = useState("");
+  const term = useDebouncedValue(search.trim(), 250);
+  const list = useEnvironmentQuery(
+    workEnvironment.list({
+      environmentId,
+      input: {
+        sourceId: item.ref.sourceId,
+        limit: 30,
+        ...(term.length === 0 ? {} : { search: term }),
+      },
+    }),
+  );
+  const excluded = new Set<string>([item.ref.itemId, ...linked]);
+  const found = (list.data?.items ?? []).filter((entry) => !excluded.has(entry.ref.itemId));
+  const keyOf = (itemId: WorkItemId) =>
+    item.related?.find((entry) => entry.itemId === itemId)?.key ??
+    (item.parentSummary && itemId === item.parent ? item.parentSummary.key : itemId);
+
+  const write = async (next: ReadonlyArray<WorkItemId>) => {
+    const outcome = await update(
+      field === "parent"
+        ? { parent: next[0] ?? null, expectedRevision: shown.revision }
+        : { blockedBy: [...next], expectedRevision: shown.revision },
+    );
+    if (outcome._tag === "success") {
+      setWritten({ from: item.revision, summary: outcome.value as WorkItemSummary });
+    }
   };
+  const add = (itemId: WorkItemId) =>
+    void write(field === "parent" ? [itemId] : [...linked.filter((id) => id !== itemId), itemId]);
+  const remove = (itemId: WorkItemId) => void write(linked.filter((id) => id !== itemId));
+
   return (
-    <WorkSheet
-      title={m(TITLES[field])}
-      subtitle={item.key}
-      busy={pending}
-      footer={
-        <Button
-          fullWidth
-          tone="contrast"
-          label={pending ? gt`Saving…` : gt`Save`}
-          loading={pending}
-          disabled={conflict}
-          onPress={() => void save()}
-        />
-      }
-    >
-      <Field
-        label={label}
-        hint={
-          field === "parent"
-            ? gt`One item id from the same source. Leave empty for no parent.`
-            : gt`Item ids from the same source, separated by commas.`
-        }
-      >
+    <WorkSheet title={m(TITLES[field])} subtitle={item.key} busy={pending}>
+      {linked.length === 0 ? (
+        <Text className="px-1 text-sm text-foreground-muted">
+          {field === "parent" ? <T>This item has no parent.</T> : <T>Nothing blocks this item.</T>}
+        </Text>
+      ) : (
+        <Field
+          label={field === "parent" ? gt({ context: "parent work item" })`Parent` : gt`Blocked by`}
+          hint={gt`Tap an item to remove it.`}
+        >
+          <View className="flex-row flex-wrap gap-2">
+            {linked.map((itemId) => (
+              <Chip
+                key={itemId}
+                label={keyOf(itemId)}
+                trailingIcon="xmark"
+                accessibilityLabel={
+                  field === "parent"
+                    ? gt`Remove parent ${{ key: keyOf(itemId) }}`
+                    : gt`Remove blocker ${{ key: keyOf(itemId) }}`
+                }
+                disabled={pending}
+                onPress={() => remove(itemId)}
+              />
+            ))}
+          </View>
+        </Field>
+      )}
+      <Field label={gt`Find an item by key or title`}>
         <AppTextInput
-          accessibilityLabel={label}
-          placeholder={field === "parent" ? gt`Item id` : gt`Item ids`}
-          value={draft.value}
-          autoFocus
+          accessibilityLabel={gt`Find an item by key or title`}
+          placeholder={gt`Key or title`}
+          value={search}
           autoCapitalize="none"
           autoCorrect={false}
-          onChangeText={(value) => setDraft({ ...draft, value })}
+          onChangeText={setSearch}
         />
       </Field>
-      {invalid ? <ErrorBanner message={invalid} /> : null}
-      {conflict ? (
-        <View className="gap-3">
-          <Notice
-            icon="exclamationmark.triangle"
-            message={
-              newer
-                ? gt`${{ key: item.key }} changed while you were editing. Now: ${{
-                    current:
-                      current.length === 0
-                        ? gt({ context: "no related work items" })`none`
-                        : current,
-                  }}`
-                : gt`${{ key: item.key }} changed while you were editing. Loading it…`
-            }
-          />
-          <View className="flex-row gap-3">
-            <Button
-              size="compact"
-              label={gt`Reapply my edit`}
-              disabled={!newer}
-              onPress={() => {
-                setDraft({ ...draft, baseRevision: item.revision });
-                setConflict(false);
-              }}
-            />
-            <Button
-              size="compact"
-              tone="text"
-              label={gt`Discard my edit`}
-              onPress={() => navigation.goBack()}
-            />
-          </View>
+      {error ? <ErrorBanner message={error} /> : null}
+      {list.error !== null ? (
+        <ErrorBanner message={gt`Couldn't read items: ${{ error: list.error }}`} />
+      ) : list.data === null ? (
+        <View className="items-center py-4">
+          <AppActivityIndicator colorClassName="accent-icon" />
         </View>
-      ) : error ? (
-        <ErrorBanner message={error} />
-      ) : null}
+      ) : found.length > 0 ? (
+        <ListSection>
+          <Rows>
+            {found.map((entry) => (
+              <ListActionRow
+                key={entry.ref.itemId}
+                leading={
+                  <SymbolView
+                    name={STATUS_SYMBOLS[entry.status].icon}
+                    size={20}
+                    tintColorClassName={STATUS_SYMBOLS[entry.status].tint}
+                  />
+                }
+                label={entry.title}
+                description={entry.key}
+                disabled={pending}
+                onPress={() => add(entry.ref.itemId)}
+              />
+            ))}
+          </Rows>
+        </ListSection>
+      ) : (
+        <Text className="px-1 text-sm text-foreground-muted">
+          <T>No item matches.</T>
+        </Text>
+      )}
     </WorkSheet>
   );
 }

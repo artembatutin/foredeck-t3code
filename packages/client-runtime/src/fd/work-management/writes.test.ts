@@ -11,17 +11,14 @@ import * as Cause from "effect/Cause";
 
 import {
   beginWorkDraft,
-  beginWorkRelationshipDraft,
   editWorkDraft,
   mergeComposerText,
-  parseWorkItemIds,
   rebaseWorkDraft,
   settleWorkDraft,
   workDraftChanged,
   workDraftConflictReady,
   workDraftPatch,
   workLinkCandidates,
-  workRelationshipPatch,
   runWorkUndo,
   workStatusInput,
   workStatusUndo,
@@ -212,17 +209,6 @@ describe("mergeComposerText", () => {
   });
 });
 
-describe("parseWorkItemIds", () => {
-  it("reads ids the owner typed and reports the rest", () => {
-    expect(parseWorkItemIds("PROJ-1, #12  fd-7k3qa2,PROJ-1")).toEqual({
-      ids: ["PROJ-1", "12", "fd-7k3qa2"],
-      invalid: [],
-    });
-    expect(parseWorkItemIds("ok -bad")).toEqual({ ids: ["ok"], invalid: ["-bad"] });
-    expect(parseWorkItemIds("  ")).toEqual({ ids: [], invalid: [] });
-  });
-});
-
 describe("workLinkCandidates", () => {
   it("offers open, unlinked threads of the item's project", () => {
     const shell = (id: string, overrides: Record<string, unknown> = {}) => ({
@@ -249,34 +235,6 @@ describe("workLinkCandidates", () => {
       }).map((entry) => entry.id);
     expect(ids("")).toEqual(["a", "e"]);
     expect(ids("SYNC")).toEqual(["e"]);
-  });
-});
-
-describe("relationship drafts", () => {
-  it("saves blocked-by against the revision the edit started from, not a later refresh", () => {
-    const opened = summary({ revision: "r1", blockedBy: [WorkItemId.make("fd-aaaaaa")] });
-    let draft = beginWorkRelationshipDraft(opened, "blockedBy");
-    // Another client adds a blocker; the item refreshes to r2 while the editor stays open.
-    draft = { ...draft, value: `${draft.value}, fd-bbbbbb` };
-    expect(workRelationshipPatch(draft)).toEqual({
-      patch: { blockedBy: ["fd-aaaaaa", "fd-bbbbbb"], expectedRevision: "r1" },
-    });
-  });
-
-  it("guards parents too and names what is not an id", () => {
-    const draft = beginWorkRelationshipDraft(summary({ revision: "r3" }), "parent");
-    expect(workRelationshipPatch({ ...draft, value: "#12" })).toEqual({
-      patch: { parent: "12", expectedRevision: "r3" },
-    });
-    expect(workRelationshipPatch({ ...draft, value: "" })).toEqual({
-      patch: { parent: null, expectedRevision: "r3" },
-    });
-    expect(workRelationshipPatch({ ...draft, value: "a, b" })).toEqual({
-      invalid: "Enter one item id.",
-    });
-    expect(workRelationshipPatch({ ...draft, value: "fd/1" })).toEqual({
-      invalid: "Not item ids: fd/1",
-    });
   });
 });
 
