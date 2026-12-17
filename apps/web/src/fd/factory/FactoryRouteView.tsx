@@ -183,7 +183,13 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const [waitingOpen, setWaitingOpen] = useKeptState("factory-fold|waiting", NONE_OPEN);
   const toasts = useWorkToasts();
   // Nothing runs and nothing is queued: the line says what one project's open items wait on.
-  const idle = rows.length === 0 && !fleet.loading && notices.empty !== null && upNext.length === 0;
+  // After a failed read what runs is unknown, so the page says only that the read failed.
+  const idle =
+    rows.length === 0 &&
+    !fleet.loading &&
+    notices.failed === null &&
+    notices.empty !== null &&
+    upNext.length === 0;
   const idleReason = factoryIdleReason(
     useFactoryIdleCounts(
       idle && narrowed.projects.length === 1
@@ -456,8 +462,8 @@ const OWNED_LABELS: ReadonlyArray<string> = [FACTORY_AUTOPILOT_LABEL];
 
 /**
  * Why a project's queued items do not start by themselves, with a link to the setting it names;
- * nothing while they do. A failed main check is left to `MainCheckHoldNotice`, and a full limit,
- * which is Factory at work rather than held, to Up next's heading.
+ * nothing while they do. A failed main check is left to `MainCheckHoldNotice`; a full limit and a
+ * start the owner keeps to themselves are Factory as set up, so Up next's heading says them.
  */
 function QueueHeldNotice({
   list,
@@ -474,26 +480,13 @@ function QueueHeldNotice({
   const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
   if (factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
-  if (list.start !== "owner" && nextStatus.data?.attempt?.type === "at_limit") return null;
+  if (list.start === "owner" || nextStatus.data?.attempt?.type === "at_limit") return null;
   const text = factoryQueueHeldText(
     { title, start: list.start, status: nextStatus.data, deliveries },
     messages,
   );
   if (text === null) return null;
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 text-sm">
-      <p className="min-w-0 flex-1 text-warning-foreground">{text}</p>
-      {/* The header holds the page's settings; a sentence links them only when it names one. */}
-      {list.start === "owner" ? (
-        <FactorySettingsLink
-          environmentId={list.environmentId}
-          projectId={list.projectId}
-          section="factory"
-          text
-        />
-      ) : null}
-    </div>
-  );
+  return <p className="px-3 text-sm text-warning-foreground">{text}</p>;
 }
 
 /**
@@ -582,11 +575,16 @@ function UpNextList({
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
   const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
-  // A failed main check and a start set to You have their own notices above.
+  const gt = useGT();
+  // A failed main check has its own notice above.
   const reason =
-    list.start === "owner" || factoryMainCheckOnHold(settings.data, mainCheck.data)
-      ? null
-      : factoryUpNextReason(nextStatus.data, deliveries, messages);
+    list.start === "owner"
+      ? gt({
+          context: "after Up next: Factory starts none of these by itself",
+        })`you start each item`
+      : factoryMainCheckOnHold(settings.data, mainCheck.data)
+        ? null
+        : factoryUpNextReason(nextStatus.data, deliveries, messages);
   const writable = useWorkWritable(list.environmentId, workCommands.updateItem, "items.write");
   return (
     <FactoryUpNextRows

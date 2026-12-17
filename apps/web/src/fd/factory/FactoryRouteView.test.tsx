@@ -196,8 +196,16 @@ vi.mock("./FactoryFleetListRow", () => ({
 }));
 vi.mock("./FactoryFleetRowMeta", () => ({ FactoryFleetRowMeta: () => null }));
 vi.mock("./FactoryUpNextRows", () => ({
-  FactoryUpNextRows: ({ rows }: { rows: ReadonlyArray<{ item: { key: string } }> }) => (
-    <div data-row="">{rows.map((row) => row.item.key).join(" ")}</div>
+  FactoryUpNextRows: ({
+    rows,
+    reason,
+  }: {
+    rows: ReadonlyArray<{ item: { key: string } }>;
+    reason?: string | null;
+  }) => (
+    <div data-row="" data-reason={reason ?? undefined}>
+      {rows.map((row) => row.item.key).join(" ")}
+    </div>
   ),
 }));
 vi.mock("./CheckMainNow", () => ({ CheckMainNow: () => null }));
@@ -305,6 +313,8 @@ describe("FactoryRouteView", () => {
     expect(retry).toHaveLength(1);
     act(() => retry[0]!.props.onClick());
     expect(page.refresh).toHaveBeenCalledTimes(1);
+    // What runs is unknown, so the page does not say nothing does.
+    expect(textOf(root)).not.toMatch(/Nothing running|No active deliveries/);
   });
 
   it("draws the first load as the list skeleton", () => {
@@ -424,14 +434,13 @@ describe("FactoryRouteView", () => {
     expect(root.findAll((node) => node.props["data-settings-link"] !== undefined)).toEqual([]);
   });
 
-  it("links the waiting sentence to the setting it names, as text", () => {
+  it("says in Up next's heading that the owner starts each item, not as a warning", () => {
     page.start = "owner";
     const root = render();
-    const links = root.findAll(
-      (node) => typeof node.type === "string" && node.props["data-settings-link"] !== undefined,
+    const reasons = root.findAll((node) => node.props["data-reason"] !== undefined);
+    expect(new Set(reasons.map((node) => node.props["data-reason"]))).toEqual(
+      new Set(["you start each item"]),
     );
-    expect(
-      links.map((node) => [node.props["data-settings-link"], node.props["data-text"]]),
-    ).toEqual([["factory", true]]);
+    expect(textOf(root)).not.toContain("waits for you to start");
   });
 });

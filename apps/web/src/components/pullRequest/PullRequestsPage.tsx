@@ -107,6 +107,7 @@ import { PanelLayoutControls, RightPanelMaximizeControl } from "../chat/PanelLay
 import { Button } from "../ui/button";
 import { SidebarInset, useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { keepValue, keptValue, useKeptScroll, useKeptState } from "~/fd/kept-place";
+import { useFdEscapeClosesPanel } from "~/fd/list-keys";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useOpenPanelPullRequestUrl } from "~/hooks/useOpenPanelPullRequestUrl";
@@ -1241,6 +1242,15 @@ export function PullRequestsPage() {
     useRightPanelStore.getState().show(rightPanelRef);
     selectSurfaceInUrl(selectedPullRequestSurface);
   };
+  useFdEscapeClosesPanel(
+    rightPanelState.isOpen && rightPanelAvailable
+      ? () => {
+          const row = scrollRef.current?.querySelector<HTMLElement>('button[aria-current="true"]');
+          toggleRightPanel();
+          row?.focus();
+        }
+      : null,
+  );
 
   const unavailableProjects = new Map(
     listErrors.map(

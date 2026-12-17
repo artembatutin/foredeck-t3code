@@ -124,7 +124,7 @@ export function WorkRowPriority({
           <button
             type="button"
             data-row-control="priority"
-            className={cn(CONTROL, priority === null && "text-muted-foreground/70")}
+            className={CONTROL}
             aria-label={gt`Priority: ${{ priority: name }}`}
           />
         }
@@ -177,13 +177,7 @@ export function WorkRowAssignee({
         suggestions={picker.suggestions}
         open={picker.open}
         onOpenChange={picker.onOpenChange}
-        trigger={
-          <button
-            type="button"
-            data-row-control="assignee"
-            className={cn(CONTROL, unassigned && "text-muted-foreground/70")}
-          />
-        }
+        trigger={<button type="button" data-row-control="assignee" className={CONTROL} />}
         triggerContent={
           <>
             {assignee === undefined ? null : <Initials name={assignee.text} />}
@@ -260,7 +254,7 @@ export function WorkRowDetails({
   const editable = edit != null && edit.labels !== null;
   const labelled = details.some((part) => part.kind === "labels" || part.kind === "mention");
   if (details.length === 0 && !editable) return null;
-  const picker = (content: ReactNode, quiet: boolean) =>
+  const picker = (content: ReactNode) =>
     edit == null || edit.labels === null ? null : (
       <span className="flex min-w-0 items-center" onPointerDown={stopPointer}>
         <WorkLabelPicker
@@ -279,13 +273,7 @@ export function WorkRowDetails({
               { labels: labels.filter((entry) => entry !== label) },
             )
           }
-          trigger={
-            <button
-              type="button"
-              data-row-control="labels"
-              className={cn(CONTROL, quiet && "text-muted-foreground/70")}
-            />
-          }
+          trigger={<button type="button" data-row-control="labels" className={CONTROL} />}
           triggerLabel={gt`Labels of ${{ key: edit.item.key }}`}
           triggerContent={content}
         />
@@ -299,7 +287,7 @@ export function WorkRowDetails({
           const chips = <LabelChips list={part.list} folded={folded} />;
           return (
             <span key={part.kind} className="flex min-w-0">
-              {editable ? picker(chips, false) : chips}
+              {editable ? picker(chips) : chips}
             </span>
           );
         }
@@ -320,7 +308,7 @@ export function WorkRowDetails({
       })}
       {editable && !labelled ? (
         <span data-row-unlabelled="" className={cn(unset(folded), "shrink-0")}>
-          {picker(gt`Add label`, true)}
+          {picker(gt`Add label`)}
         </span>
       ) : null}
     </span>
