@@ -98,7 +98,7 @@ export function PullRequestRowLines({
         {meta}
         {updatedAt ? (
           <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
-            <RelativeTime timestamp={updatedAt} />
+            <RelativeTime timestamp={updatedAt} short />
           </span>
         ) : null}
       </span>

@@ -1,4 +1,5 @@
-import { useGT, useMessages } from "gt-react";
+import { type Msg, useGT, useMessages } from "gt-react";
+import type { ReactNode } from "react";
 
 import {
   CHECKS_OPTIONS,
@@ -10,8 +11,10 @@ import type {
   PullRequestListPreferencePatch,
   PullRequestListPreferences,
 } from "../../components/pullRequest/pullRequestListPreferences";
-import type { Msg } from "gt-react";
+import { cn } from "../../lib/utils";
 import { type FdFilterChip, FdFilterChips } from "../list-filters";
+import { FD_TONE_MARK, FdListSection, type FdTone } from "../list-rows";
+import type { PullRequestReason } from "./attention";
 
 /** Every filter off; the project is where the list looks, not a filter, and stays. */
 const UNFILTERED: PullRequestListPreferencePatch = {
@@ -174,3 +177,66 @@ export function PullRequestFilterChips({
     />
   );
 }
+
+const REASON_TONE = {
+  "review-requested": "attention",
+  "changes-requested": "attention",
+  "checks-failing": "danger",
+  conflicts: "danger",
+  ready: "attention",
+} as const satisfies Record<PullRequestReason, FdTone>;
+
+/** Why the row needs the viewer, first on its second line, as Work and Factory say it. */
+export function PullRequestReasonText({
+  reason,
+  base,
+}: {
+  reason: PullRequestReason;
+  base: string;
+}) {
+  const gt = useGT();
+  return (
+    <span className={cn("shrink-0 font-medium", FD_TONE_MARK[REASON_TONE[reason]].text)}>
+      {reason === "review-requested"
+        ? gt`Review requested`
+        : reason === "changes-requested"
+          ? gt`Changes requested`
+          : reason === "checks-failing"
+            ? gt`Checks failing`
+            : reason === "conflicts"
+              ? gt`Conflicts with ${{ branch: base }}`
+              : gt`Ready to merge`}
+    </span>
+  );
+}
+
+/** A group of the list under the heading Work and Factory use, folding as theirs do. */
+export function PullRequestListSection({
+  group,
+  count,
+  children,
+}: {
+  group: { readonly key: string; readonly label: string };
+  count: number;
+  children: ReactNode;
+}) {
+  const resolve = useMessages();
+  if (!group.label) return <div className="divide-y divide-border/60">{children}</div>;
+  return (
+    <FdListSection
+      label={resolve(group.label)}
+      count={count}
+      defaultOpen
+      keptAs={`pull-requests-fold|${group.key}`}
+    >
+      <div className="divide-y divide-border/60">{children}</div>
+    </FdListSection>
+  );
+}
+
+export {
+  type PullRequestAttentionGroup,
+  type PullRequestReason,
+  pullRequestRepositoryLabels,
+  pullRequestsByAttention,
+} from "./attention";

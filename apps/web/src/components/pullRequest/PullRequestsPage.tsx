@@ -1063,6 +1063,7 @@ export function PullRequestsPage() {
   const {
     hosts,
     displayGroups,
+    reasons,
     shownCount,
     hostActionsOf,
     closeSweepRows,
@@ -1385,6 +1386,7 @@ export function PullRequestsPage() {
       ) : (
         <PullRequestListGroups
           groups={displayGroups}
+          reasons={reasons}
           environmentLabels={capableEnvironments.length > 1 ? environmentLabels : null}
           query={typedParsed.text}
           selected={selected}

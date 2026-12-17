@@ -1,27 +1,23 @@
 import type { EnvironmentId, PullRequestAction } from "@t3tools/contracts";
-import { EyeIcon, LayersIcon, PenLineIcon, UsersIcon, type LucideIcon } from "lucide-react";
-import { useMessages } from "gt-react";
 import { useDeferredValue, type RefCallback } from "react";
 
 import { cn } from "~/lib/utils";
-import { Separator } from "../ui/separator";
+import {
+  type PullRequestAttentionGroup,
+  PullRequestListSection,
+  type PullRequestReason,
+  pullRequestRepositoryLabels,
+} from "~/fd/pull-request-list";
 import {
   pullRequestEntryKey,
   scorePullRequestMatch,
   type EnvironmentPullRequestEntry,
-  type PullRequestGroup,
 } from "./pullRequestList.logic";
 import { PullRequestRow, type PullRequestRowTarget } from "./PullRequestRow";
 import {
   PullRequestSpeedModeProvider,
   type PullRequestSpeedActionResult,
 } from "./PullRequestSpeedActions";
-
-const GROUP_ICONS: Record<string, LucideIcon> = {
-  authored: PenLineIcon,
-  reviewRequested: EyeIcon,
-  others: UsersIcon,
-};
 
 const MATCHED_ELSEWHERE_SCORE = 10;
 const FIRST_PAINT_ROWS = 24;
@@ -37,27 +33,9 @@ function firstPaintGroups<Group extends { entries: ReadonlyArray<unknown> }>(
   });
 }
 
-function PullRequestGroupHeader({
-  group,
-  count,
-}: {
-  group: { key: string; label: string };
-  count: number;
-}) {
-  const resolve = useMessages();
-  const Icon = GROUP_ICONS[group.key] ?? LayersIcon;
-  return (
-    <div className="flex items-center gap-2 px-3 pb-1 text-xs font-medium text-muted-foreground">
-      <Icon aria-hidden className="size-3.5 shrink-0" />
-      <h2 className="shrink-0">{resolve(group.label)}</h2>
-      <span className="shrink-0 tabular-nums">{count}</span>
-      <Separator className="min-w-2 flex-1" />
-    </div>
-  );
-}
-
 export function PullRequestListGroups({
   groups,
+  reasons,
   environmentLabels,
   query,
   selected,
@@ -71,7 +49,9 @@ export function PullRequestListGroups({
   sweepingKeys,
   onCloseSweepStart,
 }: {
-  groups: ReadonlyArray<PullRequestGroup<EnvironmentPullRequestEntry>>;
+  groups: ReadonlyArray<PullRequestAttentionGroup<EnvironmentPullRequestEntry>>;
+  /** Why each row that needs the viewer does, by its URL. */
+  reasons: ReadonlyMap<string, PullRequestReason>;
   /** Only when rows come from more than one server, so each says which. */
   environmentLabels: ReadonlyMap<EnvironmentId, string> | null;
   query: string;
@@ -95,17 +75,16 @@ export function PullRequestListGroups({
   // opening the page from blocking on the whole list.
   const shownGroups = useDeferredValue(groups, firstPaintGroups(groups));
   const counts = new Map(groups.map((group) => [group.key, group.entries.length]));
+  const repositoryLabels = pullRequestRepositoryLabels(groups);
   return (
     <PullRequestSpeedModeProvider>
-      <div className={cn("space-y-3", sweepingKeys.size > 0 && "**:pointer-events-none")}>
+      <div className={cn("space-y-4", sweepingKeys.size > 0 && "**:pointer-events-none")}>
         {shownGroups.map((group) => (
-          <div key={group.key} className="space-y-0.5">
-            {group.label ? (
-              <PullRequestGroupHeader
-                group={group}
-                count={counts.get(group.key) ?? group.entries.length}
-              />
-            ) : null}
+          <PullRequestListSection
+            key={group.key}
+            group={group}
+            count={counts.get(group.key) ?? group.entries.length}
+          >
             {group.entries.map((entry) => {
               const entryKey = pullRequestEntryKey(entry);
               const environmentLabel = environmentLabels?.get(entry.environmentId);
@@ -116,6 +95,8 @@ export function PullRequestListGroups({
                   statsRef={statsRef}
                   entry={entry}
                   showProjectTitle
+                  repositoryLabel={repositoryLabels.get(entry.repository)}
+                  reason={reasons.get(entry.url)}
                   showProvider={showProvider}
                   {...(environmentLabel !== undefined ? { environmentLabel } : {})}
                   matchedElsewhere={
@@ -138,7 +119,7 @@ export function PullRequestListGroups({
                 />
               );
             })}
-          </div>
+          </PullRequestListSection>
         ))}
       </div>
     </PullRequestSpeedModeProvider>

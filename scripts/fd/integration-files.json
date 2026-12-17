@@ -1557,6 +1557,10 @@
     "apps/web/src/components/pullRequest/PullRequestsPage.tsx": "Keeps the list's scroll position, the pages loaded and a maximized panel through the fd kept-place entry point, so coming back to the page lands where it was left. Escape closes the open pull request through the fd list-keys entry point before the page's own Escape leaves the page, and the arrow keys walk the rows. Shows each applied filter as a chip with its own way out, and one Clear filters, through the fd pull-request-list entry point.",
     "apps/web/src/components/pullRequest/PullRequestsColumn.tsx": "Draws the fd applied-filter chips under the toolbar.",
     "apps/web/src/components/pullRequest/PullRequestsColumn.browser.test.tsx": "Passes the column's added filter chips slot.",
-    "apps/web/src/components/pullRequest/PullRequestListGroups.tsx": "Gives the group headings and counts the readable muted text colour."
+    "apps/web/src/components/pullRequest/usePullRequestListView.ts": "Regroups the sorted list by whose move it is through the fd pull-request-list entry point.",
+    "apps/web/src/components/pullRequest/PullRequestRow.tsx": "Says why a row needs the viewer first on its second line, through the fd pull-request-list entry point, and shows the short repository name.",
+    "apps/web/src/components/pullRequest/PullRequestListRow.tsx": "Shows a row's time without \"ago\", as the fd lists do.",
+    "apps/web/src/components/RelativeTime.tsx": "Takes `short`, which leaves out \"ago\", for list rows.",
+    "apps/web/src/components/pullRequest/PullRequestListGroups.tsx": "Gives the group headings and counts the readable muted text colour. Draws each group as the fd list section, and hands each row its reason and short repository name."
   }
 }

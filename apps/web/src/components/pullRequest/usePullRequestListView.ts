@@ -15,6 +15,7 @@ import {
 } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 
+import { pullRequestsByAttention } from "~/fd/pull-request-list";
 import { useAllEnvironmentShellsBootstrapped, useProjects } from "~/state/entities";
 import { useEnvironments } from "~/state/environments";
 import {
@@ -291,7 +292,7 @@ export function usePullRequestDisplayGroups({
     });
   }
   const hosts = hostsState.hosts;
-  const displayGroups = (() => {
+  const { groups: displayGroups, reasons } = (() => {
     const enriched = groups.map((group) => {
       const overridden = applyPullRequestOverrides(
         group.entries.map((entry) => withDiffStat(entry, statsByRow)),
@@ -315,15 +316,22 @@ export function usePullRequestDisplayGroups({
             : overridden,
       };
     });
-    return sortPullRequestGroups(
-      enriched,
-      sort,
-      text,
-      (entry) =>
-        entry.additions + entry.deletions > 0 ||
-        readPullRequestDiffStat(statsByRow, entry) !== undefined,
+    return pullRequestsByAttention({
+      groups: enriched,
+      viewers,
       involvement,
-    );
+      sort,
+      sortGroups: (rows) =>
+        sortPullRequestGroups(
+          rows,
+          sort,
+          text,
+          (entry) =>
+            entry.additions + entry.deletions > 0 ||
+            readPullRequestDiffStat(statsByRow, entry) !== undefined,
+          involvement,
+        ),
+    });
   })();
   const shownCount = displayGroups.reduce((count, group) => count + group.entries.length, 0);
   const hostActionsOf = pullRequestHostActions(hosts);
@@ -343,6 +351,7 @@ export function usePullRequestDisplayGroups({
   return {
     hosts,
     displayGroups,
+    reasons,
     shownCount,
     hostActionsOf,
     closeSweepRows,

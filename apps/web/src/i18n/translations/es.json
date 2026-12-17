@@ -22631,6 +22631,8 @@
       "v": "v"
     }
   ],
+  "4b4347a583a51a97": "Needs you",
+  "7c6f98e9f854cf67": "Waiting on others",
   "58eefedd622a1ab3": ["State: ", ["value"]],
   "27de724ade01fc62": ["Involvement: ", ["value"]],
   "728b2e808d6ee4d9": ["Author: ", ["value"]],
@@ -22639,6 +22641,9 @@
   "48ef6f113943c454": ["Checks: ", ["value"]],
   "c3f9741d7bcc0ec9": ["Host: ", ["value"]],
   "be6f84667b95d2e9": ["Server: ", ["value"]],
+  "157fff4c984665e4": "Checks failing",
+  "39e15c4269cce207": ["Conflicts with ", ["branch"]],
+  "cd5ecc149906cb2e": "Ready to merge",
   "1e4933883a9bc32f": "Observación de la revisión",
   "be53fcb88a74fd09": "Edit",
   "38cff4f1fa314e4a": "Restaurar",
