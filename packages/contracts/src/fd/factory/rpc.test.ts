@@ -60,6 +60,8 @@ describe("Factory RPC methods", () => {
       "factory.deliveries.cancel": AuthOrchestrationOperateScope,
       // It has a merge's close-out set the item done, as Mark done does.
       "factory.deliveries.closeItemOnMerge": AuthOrchestrationOperateScope,
+      // It merges the delivery's pull requests on their hosts.
+      "factory.deliveries.merge": AuthOrchestrationOperateScope,
       // It starts a turn on the delivery's thread on another model.
       "factory.deliveries.runOnModel": AuthOrchestrationOperateScope,
       // The plan gate's actions run and interrupt planner threads, as delivery controls do.

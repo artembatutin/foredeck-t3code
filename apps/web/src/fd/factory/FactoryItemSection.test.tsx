@@ -35,6 +35,7 @@ type Command =
   | "resume"
   | "cancel"
   | "closeItemOnMerge"
+  | "merge"
   | "updatePlan"
   | "approvePlan"
   | "rejectPlan"
@@ -110,6 +111,7 @@ vi.mock("./state", async () => {
           ? unread
           : Atom.make(AsyncResult.success(host.settings)).pipe(Atom.keepAlive),
       closeItemOnMerge: command("closeItemOnMerge"),
+      merge: command("merge"),
       updatePlan: command("updatePlan"),
       approvePlan: command("approvePlan"),
       rejectPlan: command("rejectPlan"),
@@ -271,6 +273,7 @@ beforeEach(() => {
       resume: keep(true),
       cancel: keep(true),
       closeItemOnMerge: keep(true),
+      merge: keep(true),
       updatePlan: keep(true),
       approvePlan: keep(true),
       rejectPlan: keep(true),

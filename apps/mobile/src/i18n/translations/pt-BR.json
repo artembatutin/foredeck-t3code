@@ -7910,6 +7910,13 @@
   "30d0d8a5d9453748": ["Remover ", ["key"], " da fila"],
   "a0af5fd28cff54d3": "Não foi possível desfazer. Coloque o item na fila novamente pelo Work.",
   "87d2014222080543": "O Factory não conseguiu concluir a solicitação. Tente novamente.",
+  "cf828a3d130c6246": "Merge every pull request of this delivery?",
+  "0774a5c3481bdb52": [
+    "Factory merges each in the project's order, none unless all can, and marks ",
+    ["key"],
+    " done when they land."
+  ],
+  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
   "75085049da5ef929": ["Mesclar o pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Mescla o #",

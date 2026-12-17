@@ -23925,8 +23925,16 @@
   "50fe0c663fac729a": "На чём работает каждая роль",
   "2959a8e15e4e825b": "Запрошено",
   "8c21124fbc061f4b": "По данным провайдера",
+  "a4a878275a7194a3": "Factory did not merge this delivery's pull requests",
   "39c0bc4b0e137bc0": [["key"], " не будет отмечен как выполненный при слиянии"],
+  "cf828a3d130c6246": "Merge every pull request of this delivery?",
   "75085049da5ef929": ["Слить пул-реквест #", ["number"], "?"],
+  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
+  "0774a5c3481bdb52": [
+    "Factory merges each in the project's order, none unless all can, and marks ",
+    ["key"],
+    " done when they land."
+  ],
   "aa311678e6f4be9a": [
     "#",
     ["number"],

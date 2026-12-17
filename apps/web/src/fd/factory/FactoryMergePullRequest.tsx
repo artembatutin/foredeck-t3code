@@ -47,6 +47,11 @@ export interface FactoryMergeDelivery {
   readonly itemKey: string | undefined;
   /** Whether the item is read-only because its record cannot be read; undefined when unknown. */
   readonly invalid?: boolean | undefined;
+  /**
+   * Whether it spans several repositories: Factory then merges every one of its pull requests, in
+   * the project's order and none unless all can, instead of the host merging the one shown.
+   */
+  readonly severalRepositories?: boolean | undefined;
 }
 
 /**
@@ -65,6 +70,11 @@ export function useFactoryMerge(input: {
   const toasts = useWorkToasts();
   const { environmentId, projectId, reference, delivery } = input;
   const closeItemOnMerge = useAtomCommand(factoryEnvironment.closeItemOnMerge);
+  const mergeThroughFactory = useAtomCommand(factoryEnvironment.merge);
+  const factoryMergePermitted = useAtomValue(
+    factoryEnvironment.merge.permissionAtom(environmentId),
+  );
+  const several = delivery?.severalRepositories === true;
   const closeItemPermitted = useAtomValue(
     factoryEnvironment.closeItemOnMerge.permissionAtom(environmentId),
   );
@@ -119,7 +129,10 @@ export function useFactoryMerge(input: {
     projectId,
   );
   const merging = pendingAction === "merge" || mergingElsewhere;
-  const mergeable = reference !== null && resolveThreadPanelPullRequestAction(detail) === "merge";
+  const mergeable =
+    reference !== null &&
+    (!several || factoryMergePermitted) &&
+    resolveThreadPanelPullRequestAction(detail) === "merge";
   // Adjusted during render: a confirmation closes once the host no longer allows the merge.
   if (armed !== null && !mergeable) setArmed(null);
   const method = resolvePullRequestMergeMethod(
@@ -135,8 +148,23 @@ export function useFactoryMerge(input: {
     close();
     if (mergingKey === null) return perform("merge", method);
     setMergingDeliveries((keys) => ({ ...keys, [mergingKey]: true }));
-    // The runner reports a failed merge itself and never rejects.
-    await perform("merge", method);
+    if (several && delivery !== null) {
+      // Never the host's merge of the one shown, which could leave the others open.
+      const result = await mergeThroughFactory({
+        environmentId,
+        input: { deliveryId: delivery.deliveryId },
+      });
+      if (result._tag === "Failure") {
+        toasts.add({
+          type: "error",
+          title: gt`Factory did not merge this delivery's pull requests`,
+          description: factoryErrorText(result.cause),
+        });
+      }
+    } else {
+      // The runner reports a failed merge itself and never rejects.
+      await perform("merge", method);
+    }
     setMergingDeliveries((keys) =>
       Object.fromEntries(Object.entries(keys).filter(([key]) => key !== mergingKey)),
     );
@@ -165,29 +193,37 @@ export function useFactoryMerge(input: {
     >
       <AlertDialogPopup>
         <AlertDialogHeader>
-          <AlertDialogTitle>{gt`Merge pull request #${{ number }}?`}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {several
+              ? gt`Merge every pull request of this delivery?`
+              : gt`Merge pull request #${{ number }}?`}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {markDone === undefined
-              ? gt`This merges #${{ number }} using ${select(
-                  { method: methodKey },
-                  {
-                    merge: "merge",
-                    squash: "squash",
-                    rebase: "rebase",
-                    fastForward: "fast-forward",
-                    other: "merge",
-                  },
-                )}.`
-              : gt`Merges #${{ number }} using ${select(
-                  { method: methodKey },
-                  {
-                    merge: "merge",
-                    squash: "squash",
-                    rebase: "rebase",
-                    fastForward: "fast-forward",
-                    other: "merge",
-                  },
-                )} and marks ${{ key: markDone.itemKey }} done when the merge lands.`}
+            {several
+              ? markDone === undefined
+                ? gt`Factory merges each in the project's order, and none unless all can.`
+                : gt`Factory merges each in the project's order, none unless all can, and marks ${{ key: markDone.itemKey }} done when they land.`
+              : markDone === undefined
+                ? gt`This merges #${{ number }} using ${select(
+                    { method: methodKey },
+                    {
+                      merge: "merge",
+                      squash: "squash",
+                      rebase: "rebase",
+                      fastForward: "fast-forward",
+                      other: "merge",
+                    },
+                  )}.`
+                : gt`Merges #${{ number }} using ${select(
+                    { method: methodKey },
+                    {
+                      merge: "merge",
+                      squash: "squash",
+                      rebase: "rebase",
+                      fastForward: "fast-forward",
+                      other: "merge",
+                    },
+                  )} and marks ${{ key: markDone.itemKey }} done when the merge lands.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

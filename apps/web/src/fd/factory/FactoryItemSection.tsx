@@ -254,12 +254,13 @@ function ItemSection({
       const result = await execute();
       return result._tag === "Failure" ? factoryErrorText(result.cause) : null;
     };
+  const mergeListed = destination.deliveries?.find(
+    ({ deliveryId }) => deliveryId === view?.delivery.deliveryId,
+  );
   const mergeReference = factoryMergeReference({
     projectId,
     readyForReview: view?.delivery.nextAction.readyForReview ?? false,
-    pullRequest: destination.deliveries?.find(
-      ({ deliveryId }) => deliveryId === view?.delivery.deliveryId,
-    )?.pullRequest,
+    pullRequest: mergeListed?.pullRequest,
     thread: pullRequestThread,
   });
   const mergingDelivery = view?.delivery.deliveryId;
@@ -275,6 +276,7 @@ function ItemSection({
             itemRef: item.ref,
             itemKey: item.key,
             invalid: item.invalid === undefined ? undefined : item.invalid !== null,
+            severalRepositories: mergeListed?.repositories !== undefined,
           },
   });
   const busy = pending !== null || merge.merging;

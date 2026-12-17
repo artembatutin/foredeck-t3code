@@ -22260,8 +22260,16 @@
   "50fe0c663fac729a": "Vad varje roll körs på",
   "2959a8e15e4e825b": "Begärt",
   "8c21124fbc061f4b": "Rapporterat av leverantören",
+  "a4a878275a7194a3": "Factory did not merge this delivery's pull requests",
   "39c0bc4b0e137bc0": [["key"], " markeras inte som klar vid sammanfogning"],
+  "cf828a3d130c6246": "Merge every pull request of this delivery?",
   "75085049da5ef929": ["Merga pull request #", ["number"], "?"],
+  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
+  "0774a5c3481bdb52": [
+    "Factory merges each in the project's order, none unless all can, and marks ",
+    ["key"],
+    " done when they land."
+  ],
   "aa311678e6f4be9a": [
     "Mergar #",
     ["number"],

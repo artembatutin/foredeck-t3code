@@ -68,6 +68,27 @@ const keys = (environments: ReadonlyArray<FactoryFleetEnvironment>) =>
   factoryFleet(environments).map((row) => row.key);
 
 describe("factoryFleet", () => {
+  it("marks a delivery across several repositories, whose pull requests Factory merges together", () => {
+    const rows = factoryFleet([
+      env(envA, [
+        delivery("one", "2026-10-26T10:00:00.000Z", { status: "pr_open" }),
+        delivery("several", "2026-10-26T09:00:00.000Z", {
+          status: "pr_open",
+          repositories: [
+            { path: "api", name: "api", submodule: false, baseBranch: "main", changed: true },
+            { path: "web", name: "web", submodule: false, baseBranch: "main", changed: true },
+          ],
+        }),
+      ]),
+    ]);
+    expect(
+      rows.map(({ deliveryId, severalRepositories }) => [deliveryId, severalRepositories]),
+    ).toEqual([
+      ["one", false],
+      ["several", true],
+    ]);
+  });
+
   it("lists active deliveries of both environments, needing you first, each group newest first", () => {
     const rows = factoryFleet([
       env(envA, [
@@ -132,6 +153,7 @@ describe("factoryFleet", () => {
       // The server sent no reason, so the shared fallback stands.
       needsYou: "Factory is waiting for your decision.",
       branch: undefined,
+      severalRepositories: false,
       threadIds: [],
       startedAt: "2026-10-26T09:00:00.000Z",
       updatedAt: "2026-10-26T09:00:00.000Z",

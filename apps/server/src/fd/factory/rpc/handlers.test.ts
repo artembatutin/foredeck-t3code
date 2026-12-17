@@ -477,6 +477,23 @@ describe("Factory RPC errors", () => {
       },
     },
     {
+      name: "a merge of a delivery with no open pull request waiting",
+      handlers: handlersOver({
+        merge: (id) =>
+          Effect.fail(
+            new FactoryService.FactoryMergeRefusedError({ deliveryId: id, status: "running" }),
+          ),
+      }),
+      call: (handlers) => handlers[FACTORY_WS_METHODS.factoryDeliveriesMerge]({ deliveryId }),
+      wire: {
+        _tag: "FactoryError",
+        reason: "refused",
+        message:
+          "This delivery is running with no open pull request waiting, so Factory cannot merge it now.",
+        deliveryId,
+      },
+    },
+    {
       name: "a storage failure",
       handlers: handlersOver({
         cancel: () =>
