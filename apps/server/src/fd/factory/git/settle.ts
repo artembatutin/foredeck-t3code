@@ -227,6 +227,12 @@ export const FactoryPublicationProblem = Schema.Union([
     target: Schema.Literal("saved_pull_request"),
     rule: Schema.Literal("unreadable"),
   }),
+  // A submodule the branch moves to a commit made inside it, by its path in the repository.
+  Schema.Struct({
+    target: Schema.Literal("submodule"),
+    rule: Schema.Literal("new_commit"),
+    path: Schema.String,
+  }),
 ]);
 export type FactoryPublicationProblem = typeof FactoryPublicationProblem.Type;
 
@@ -252,6 +258,8 @@ export interface FactoryPublicationFacts extends Pick<
    * into it. Null when what its destination holds could not be read.
    */
   readonly ancestry: ReadonlyArray<FactoryBranchCommit> | null;
+  /** The submodules the branch moves to a new commit, by path; none when absent. */
+  readonly submodules?: ReadonlyArray<string>;
 }
 
 const commitRuleProblems = <Target extends "commit" | "ancestor">(
@@ -308,6 +316,11 @@ export const evaluatePublication = (input: {
     ...(facts.target === null || facts.ancestry === null
       ? [{ target: "destination" as const, rule: "unreadable" as const }]
       : commitRuleProblems("ancestor", facts.ancestry)),
+    ...(facts.submodules ?? []).map((path) => ({
+      target: "submodule" as const,
+      rule: "new_commit" as const,
+      path,
+    })),
     ...(text === undefined
       ? []
       : pullRequestTextProblems(text).map(({ field, rule }) => ({ target: field, rule }))),

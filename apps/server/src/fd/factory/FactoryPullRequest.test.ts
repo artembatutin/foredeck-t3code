@@ -263,9 +263,14 @@ const fakes = (world: World) =>
         }),
     }),
     Layer.mock(ProjectService.ProjectService)({ getShell: () => Effect.succeedNone }),
-    // The project's own checkout is the repository; a workspace's task folder is found by path.
+    // The project's own checkout is the repository, tracking no other; a workspace's task folder
+    // is found by path.
     Layer.mock(TaskFolders.TaskFolders)({
-      plan: () => Effect.succeed({ projectIsRepository: true } as TaskFolders.TaskFolderPlan),
+      plan: () =>
+        Effect.succeed({
+          projectIsRepository: true,
+          trackedRepositories: [],
+        } as unknown as TaskFolders.TaskFolderPlan),
       find: () => Effect.sync(() => world.taskFolder),
     }),
     Layer.mock(PullRequestService.PullRequestService)({

@@ -39,7 +39,6 @@ import { queuedDeliveryState } from "./pipeline/state.ts";
 import {
   drainFactory,
   git,
-  plainFolderPlan,
   stateOf,
   verifyCommands,
   type World,
@@ -107,7 +106,7 @@ const faulty =
 interface Task {
   readonly id: string;
   readonly title: string;
-  readonly status: "todo" | "in_progress" | "ready";
+  readonly status: "todo" | "in_progress" | "ready" | "done";
   /** Sources list newest first, so the day decides the order; all sort before the harness item. */
   readonly day: number;
   readonly labels?: string;
@@ -118,6 +117,8 @@ interface Task {
   /** The file's name when it is not the id's. */
   readonly file?: string;
   readonly body?: string;
+  /** The id of the item it sits under. */
+  readonly parent?: string;
 }
 
 /** Writes task files into a Markdown source's directory, commits them and drops Work's caches. */
@@ -133,6 +134,7 @@ const writeTasks = (world: World, directory: string, tasks: ReadonlyArray<Task>)
         `status: ${task.status}`,
         ...(task.labels === undefined ? [] : [`labels: ${task.labels}`]),
         ...(task.blockedBy === undefined ? [] : [`blocked_by: ${task.blockedBy}`]),
+        ...(task.parent === undefined ? [] : [`parent: ${task.parent}`]),
         ...(task.priority === undefined ? [] : [`priority: ${task.priority}`]),
         ...(task.created === undefined
           ? []
@@ -147,8 +149,11 @@ const writeTasks = (world: World, directory: string, tasks: ReadonlyArray<Task>)
         text,
       );
     }
-    yield* git(world.root, ["add", "-A"]);
-    yield* git(world.root, [...identity, "commit", "--no-verify", "-m", "docs: add tasks"]);
+    // A plain folder of several repositories has nothing to commit them in.
+    if (yield* fileSystem.exists(path.join(world.root, ".git"))) {
+      yield* git(world.root, ["add", "-A"]);
+      yield* git(world.root, [...identity, "commit", "--no-verify", "-m", "docs: add tasks"]);
+    }
     const work = yield* WorkService.WorkService;
     yield* work.refresh(owner, {});
   }).pipe(Effect.orDie);
@@ -1590,35 +1595,36 @@ const mainChecked = (
   ).pipe(Effect.orDie);
 
 describe("FactoryService.startNext in a project of several repositories", () => {
-  it.live("holds once with the reason before reading any item", () => {
-    let listings = 0;
-    return withProject(
+  it.live("starts a queued item, passing over one under a parent", () =>
+    withProject(
       verifyCommands.passes,
       (world) =>
         Effect.gen(function* () {
           yield* writeTasks(world, "tasks", [
-            { id: "fd-r00001", title: "First", status: "todo", day: 2, created: 1 },
-            { id: "fd-r00002", title: "Second", status: "todo", day: 1, created: 1 },
+            { id: "fd-e00001", title: "Epic", status: "done", day: 3, created: 1 },
+            {
+              id: "fd-c00001",
+              title: "Ticket under the epic",
+              status: "todo",
+              day: 2,
+              created: 1,
+              parent: "fd-e00001",
+            },
           ]);
-          listings = 0;
-          const error = yield* Effect.flip(startNext({ projectId: world.projectId }));
-          assert.instanceOf(error, FactoryService.FactorySeveralRepositoriesError);
-          assert.strictEqual(listings, 0);
-          assert.deepStrictEqual(yield* deliveredItems(world), []);
+
+          // The ticket sorts first; a start would refuse it, so the next item starts.
+          const first = started(yield* startNext({ projectId: world.projectId }));
+          assert.strictEqual(key(first.itemRef), key(world.itemRef));
+          assert.deepStrictEqual(
+            first.state.repositories?.map(({ path }) => path.split("/").at(-1)),
+            ["api", "web"],
+          );
+          yield* world.launched(first.deliveryId);
+          assert.deepStrictEqual(yield* deliveredItems(world), [key(world.itemRef)]);
         }),
-      {
-        projectPlan: plainFolderPlan(["api", "web"]),
-        work: (service) => ({
-          ...service,
-          listItems: (actor, query) =>
-            Effect.suspend(() => {
-              listings += 1;
-              return service.listItems(actor, query);
-            }),
-        }),
-      },
-    );
-  });
+      { repositories: { names: ["api", "web"] } },
+    ),
+  );
 });
 
 describe("FactoryService.startNext with a main check", () => {

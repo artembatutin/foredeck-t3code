@@ -4,7 +4,8 @@ Factory delivers a [Work](./work.md) item for you. A delivery runs an author age
 and worktree, verifies its commits by running the project's verify command on the server, and has
 a reviewer agent on a fresh thread check the verified commit. Failed checks and blocking findings
 go back to the author as repair rounds; the same failure on the same tree twice ends the repairs
-early. Once a commit passes verify and review, Factory opens one pull request for the branch.
+early. Once a commit passes verify and review, Factory opens one pull request for the branch, or
+one in each repository it changed in a [project of several](#projects-with-several-repositories).
 Merging it is up to you, unless the project's pipeline merges automatically.
 
 A delivery keeps one row in the thread list, its author's thread, with its reviewer threads
@@ -20,7 +21,8 @@ A delivery needs three things:
   found it: a run that commits or changes files blocks the delivery.
 - **A model for the author.** The author uses the project's default model unless you pick one.
   With neither, nothing starts: Factory never picks a model or provider for you.
-- **A repository with at least one commit and a Git remote** for the pull request.
+- **A repository with at least one commit and a Git remote** for the pull request. In a
+  [project of several repositories](#projects-with-several-repositories), each of them needs both.
 
 You do not have to open settings first. **Start** on an item asks for a missing verify command or
 author model, and **Save and deliver** saves them and starts. Everything else lives in the
@@ -128,6 +130,39 @@ Agents start deliveries with the `factory_deliver` tool, follow them with `facto
 `factory_control`, never a delivery they work on. They read `factory_guide` before writing items
 for Factory. A delivery's threads never run with broader permissions than the agent that started
 it, and agents in plan mode or read-only clients can only read.
+
+## Projects with several repositories
+
+In a [project with several repositories](./multi-repo-projects.md), a plain folder of repositories
+or a repository that tracks others, one delivery covers all of them with one branch name. Its
+threads work in one workspace laid out like a worktree thread's: each repository the project
+tracks gets a worktree on that branch, started as a single repository's would be. A project that
+tracks more than 8 refuses to start until you leave some out with `ignoreRepositories` in its
+`t3.json`.
+
+- **Verify runs once per change, in the workspace's project folder**, not once per repository.
+  Your verify command has to cover every repository from there, for example a script that runs
+  each repository's checks in turn. A run that commits or changes files in any repository blocks
+  the delivery.
+- **One review** judges the whole workspace, including whether the changes fit each other.
+- **One pull request in each repository the delivery changed**, and none in the others. Each pull
+  request lists the others.
+- **Merging goes in order.** Whether the pipeline merges automatically or you choose **Merge**,
+  Factory merges the pull requests one at a time, in the **Merge order** set under the project's
+  pipeline; repositories it does not name follow by name. Before merging any, Factory checks that every one
+  can merge at its reviewed commit, and merges none if one cannot.
+- **When one merge fails**, for example over a required check, the merges stop there. Those before
+  it stay merged, since a merge cannot be taken back, and the rest stay open. The delivery blocks
+  naming what merged, what failed and why, and what was not tried. Fix the cause and **Resume**: the
+  next merge takes only those not merged yet.
+- **Not yet supported:** an item under a parent, such as a ticket under an epic, and a start
+  reviewed in the project assistant are refused in such a project, each with its own reason.
+  Deliver an item with no parent from Factory instead.
+
+In any project, Factory never pushes a commit made inside a submodule: a branch that moves a
+submodule to a commit made there, and not yet on the submodule's remote, blocks before anything is
+published, naming the submodule. Push that commit from the submodule's own repository first. A
+move to a commit the submodule's remote already holds publishes as usual.
 
 ## Deliver automatically
 

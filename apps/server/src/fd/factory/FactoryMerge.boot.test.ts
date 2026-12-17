@@ -326,6 +326,6 @@ describe("Factory's boot sweep of open pull requests", () => {
           );
         }),
       { manualReactor: true, repositories: { names: ["api", "docs", "web"] } },
-    ).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true)),
+    ),
   );
 });

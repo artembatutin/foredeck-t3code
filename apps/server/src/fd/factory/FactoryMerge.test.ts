@@ -1229,7 +1229,7 @@ const inWorkspace = <A, E>(
   withProject(verifyCommands.passes, body, {
     ...options,
     repositories: { names: ["api", "docs", "web"] },
-  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+  });
 
 const detailOf = (state: { readonly block?: FactoryBlock | null }) =>
   state.block?.reason === "effect_failed" ? state.block.detail : assert.fail("No failed effect.");

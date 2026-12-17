@@ -58,6 +58,7 @@ import {
   readBranchFacts,
   readOutgoingCommits,
   readPushTarget,
+  readSubmoduleCommits,
 } from "./git/branchFacts.ts";
 import {
   evaluatePublication,
@@ -77,7 +78,11 @@ import {
 } from "./git/hostRetry.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import { repositoryLabel } from "./git/workspaceState.ts";
-import { makeDeliveryCheckouts, readDeliveryWorkspace } from "./git/deliveryWorkspace.ts";
+import {
+  makeDeliveryCheckouts,
+  readDeliveryWorkspace,
+  taskFolderCheckouts,
+} from "./git/deliveryWorkspace.ts";
 import { openParentPullRequest } from "./parentPullRequest.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -204,6 +209,8 @@ const describeProblem = (problem: FactoryPublicationProblem, branch: string) => 
       return "its head branch on the host is not the remote branch its pushes land on";
     case "saved_pull_request":
       return "its saved title, body and head branch could not be read from the host";
+    case "submodule":
+      return `its commits move submodule ${JSON.stringify(problem.path)} to a commit made inside it, which Factory cannot publish yet`;
     default: {
       if (problem.rule === "criterion_missing") {
         return `its body does not hold criterion ${problem.criterion}, which review left to the pull request`;
@@ -233,6 +240,9 @@ const describeProblems = (problems: ReadonlyArray<FactoryPublicationProblem>, br
 const nextAction = (problems: ReadonlyArray<FactoryPublicationProblem>) => {
   const has = (...targets: ReadonlyArray<FactoryPublicationProblem["target"]>) =>
     problems.some(({ target, rule }) => targets.includes(target) && rule !== "wrong_branch");
+  if (has("submodule")) {
+    return "Push the submodule's commit from its own repository and point the branch at it there, or take the submodule's change off the branch, then Resume; or cancel this delivery.";
+  }
   if (has("branch")) {
     return "Cancel this delivery and deliver the item again, which publishes from a compliant branch; any branch, pull request and commits already published stay as they are.";
   }
@@ -1079,8 +1089,14 @@ const make = Effect.gen(function* () {
             headSha: basis.approvedSha,
           }).pipe(Effect.provideContext(context));
     const own = new Set(facts.commits.map(({ sha }) => sha));
+    const submodules = yield* readSubmoduleCommits({
+      worktreePath: basis.worktreePath,
+      baselineSha: baseline,
+      headSha: basis.approvedSha,
+    }).pipe(Effect.provideContext(context));
     return {
       ...facts,
+      submodules,
       target,
       outgoing,
       ancestry: outgoing === null ? null : outgoing.filter(({ sha }) => !own.has(sha)),
@@ -2320,7 +2336,7 @@ const make = Effect.gen(function* () {
       Effect.logInfo(
         `factory kept an ended delivery's workspace: repository ${name}: ${reason}`,
       ).pipe(Effect.annotateLogs({ repository: name, reason }));
-    for (const checkout of folder.repositories) {
+    for (const checkout of taskFolderCheckouts(folder)) {
       const reason = yield* workspaceCheckoutHeld(checkout.worktreePath);
       if (reason !== null) return yield* keptIn(checkout.name, reason);
     }

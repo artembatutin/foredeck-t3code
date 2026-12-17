@@ -25,7 +25,6 @@ import {
 /**
  * A delivery in a project folder that holds several repositories, on the server's real stack with
  * core's real task folders: one workspace holds every repository, each a worktree on one branch.
- * Such a start is refused outside tests, so each case turns it on.
  */
 
 const service = Factory.FactoryService.FactoryService;
@@ -33,10 +32,7 @@ const service = Factory.FactoryService.FactoryService;
 const inSeveral = <A, E>(
   body: (world: World) => Effect.Effect<A, E, Services>,
   options: Parameters<typeof withProject>[2],
-) =>
-  withProject(verifyCommands.passes, body, options).pipe(
-    Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
-  );
+) => withProject(verifyCommands.passes, body, options);
 
 const head = (cwd: string, ref = "HEAD") =>
   git(cwd, ["rev-parse", ref]).pipe(Effect.map((out) => out.trim()));

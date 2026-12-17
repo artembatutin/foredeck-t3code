@@ -54,6 +54,16 @@ start, and the parent blocks rather than record a later commit as its base. Such
 child's approval before it has that commit either: the engine has it take the child's start again
 first, so a one-child plan cannot leave its children with the base unknown.
 
+A project of several repositories gets one workspace, core's task folder: every repository a
+worktree on the delivery's one branch, the project folder's own first when it is a repository.
+Factory builds no layout of its own. The workspace is one identity: verify runs once in its project
+folder, its receipt pins every repository's commit together, review and record judge them together,
+and the repeated-failure fingerprint follows the whole workspace, so a change in any repository is
+a new attempt. Merging is not atomic, since a host merges one pull request at a time: Factory checks
+every one first, merges in the project's order and stops at the first refusal, and a partly merged
+delivery blocks rather than undo the merges that landed. See
+[`deliveryWorkspace.ts`](../../apps/server/src/fd/factory/git/deliveryWorkspace.ts).
+
 ## Setup runs before the author's opening turn
 
 Factory setup belongs between worktree preparation and the author's opening turn: before

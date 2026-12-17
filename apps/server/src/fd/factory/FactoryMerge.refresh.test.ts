@@ -402,7 +402,7 @@ const inWorkspace = <A, E>(
   withProject(command, body, {
     ...keepsRemoteBranch,
     repositories: { names: ["api", "web"] },
-  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+  });
 
 /** Someone lands `file` on the remote main of the project's repository `name`; its new tip. */
 const workspaceBaseMoves = (world: World, name: string, file = "base.txt") =>
@@ -473,7 +473,9 @@ describe("Factory's automatic merge of a workspace whose bases moved", () => {
         assert.deepStrictEqual(apiMerge, { number: api, expectedHeadSha: author.reviewed.api });
         assert.strictEqual(webMerge?.number, web);
         const webHead = webMerge?.expectedHeadSha ?? assert.fail("No head.");
-        const webRoot = author.repository("web");
+        // The ended delivery's workspace is gone; its commits stay in the project's repository.
+        assert.isFalse(yield* (yield* FileSystem.FileSystem).exists(author.repository("web")));
+        const webRoot = (yield* Path.Path).join(world.root, "web");
         assert.deepStrictEqual(yield* parentsOf(webRoot, webHead), [author.reviewed.web, webTip]);
         assert.strictEqual(
           (yield* git(webRoot, ["log", "-1", "--format=%s", webHead])).trim(),

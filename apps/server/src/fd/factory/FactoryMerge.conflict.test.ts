@@ -302,7 +302,7 @@ const inWorkspace = <A, E>(
     ...automatic(writes),
     merge,
     repositories: { names: ["api", "web"] },
-  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+  });
 
 /** The author commits `export.ts` in `api` and `web`; the reviewer passes it. */
 const deliverWorkspace = (

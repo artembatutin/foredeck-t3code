@@ -4,6 +4,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
+import type { TaskFolder, TaskFolderRepository } from "@t3tools/contracts";
 
 import type * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
@@ -45,6 +46,39 @@ export const workspaceRepositoryName = (
 };
 
 /**
+ * A delivery repository's checkout in its workspace: the project folder's own worktree when the
+ * project folder is a repository, which core keeps apart from the repositories it tracks.
+ */
+export const taskFolderCheckout = (
+  folder: TaskFolder,
+  repositoryPath: string,
+): TaskFolderRepository | undefined =>
+  folder.projectIsWorktree && repositoryPath === folder.projectRoot
+    ? {
+        repositoryPath,
+        worktreePath: folder.projectPath,
+        name: folder.projectRoot.split(/[\\/]/).at(-1) || folder.projectRoot,
+      }
+    : folder.repositories.find((checkout) => checkout.repositoryPath === repositoryPath);
+
+/** Every checkout of a workspace, the project folder's own first when it is a repository. */
+export const taskFolderCheckouts = (folder: TaskFolder): ReadonlyArray<TaskFolderRepository> => {
+  const own = taskFolderCheckout(folder, folder.projectRoot);
+  return folder.projectIsWorktree && own !== undefined
+    ? [own, ...folder.repositories]
+    : folder.repositories;
+};
+
+/**
+ * The repositories core lays out for a workspace, apart from the project folder's own, which core
+ * starts from the workspace's base and never takes as a tracked repository.
+ */
+export const trackedStarts = <A extends { readonly path: string }>(
+  repositories: ReadonlyArray<A>,
+  projectRoot: string,
+): ReadonlyArray<A> => repositories.filter(({ path }) => path !== projectRoot);
+
+/**
  * Built with a layer: each repository's worktree in the workspace of a delivery in a project of
  * several, in the delivery's order, found through core's task folders. Null for a delivery of a
  * single repository. A workspace or worktree core cannot find fails with its path.
@@ -70,9 +104,7 @@ export const makeDeliveryCheckouts = Effect.gen(function* () {
       );
     if (folder === null) return yield* unreadable(worktreePath);
     return yield* Effect.forEach(repositories, (repository) => {
-      const checkout = folder.repositories.find(
-        ({ repositoryPath }) => repositoryPath === repository.path,
-      );
+      const checkout = taskFolderCheckout(folder, repository.path);
       if (checkout === undefined) return Effect.fail(unreadable(repository.path));
       return Effect.succeed({
         name: workspaceRepositoryName(path, folder, checkout.worktreePath, checkout.name),

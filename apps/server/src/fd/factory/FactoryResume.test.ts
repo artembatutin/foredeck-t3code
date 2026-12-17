@@ -1508,7 +1508,6 @@ describe("a resume of a delivery across several repositories, on the server's re
     body: (world: DeliveryHarness.World) => Effect.Effect<A, E, DeliveryHarness.Services>,
   ) =>
     withProject(verifyCommands.passes, body, { repositories: { names: ["api", "web"] } }).pipe(
-      Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
       Effect.orDie,
     );
 

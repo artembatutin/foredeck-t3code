@@ -100,10 +100,12 @@ const deliveryRef = (deliveryId: FactoryService.FactoryDeliveryWithRuns["deliver
 interface Task {
   readonly id: string;
   readonly title: string;
-  readonly status?: "todo" | "in_progress";
+  readonly status?: "todo" | "in_progress" | "done";
   readonly labels?: string;
   readonly blockedBy?: string;
   readonly priority?: "high" | "medium" | "low";
+  /** The id of the item it sits under. */
+  readonly parent?: string;
 }
 
 /** Writes task files into the harness's Markdown source, commits them and drops Work's caches. */
@@ -120,6 +122,7 @@ const writeTasks = (world: World, tasks: ReadonlyArray<Task>) =>
         ...(task.labels === undefined ? [] : [`labels: ${task.labels}`]),
         ...(task.blockedBy === undefined ? [] : [`blocked_by: ${task.blockedBy}`]),
         ...(task.priority === undefined ? [] : [`priority: ${task.priority}`]),
+        ...(task.parent === undefined ? [] : [`parent: ${task.parent}`]),
         "created: 2000-01-01T00:00:00.000Z",
         "---",
         "",
@@ -137,34 +140,37 @@ const refIn = (world: World, itemId: string): WorkItemRef => ({
 });
 
 describe("factory_status for a project's queue", () => {
-  it.live("names why no queued item of a project of several repositories starts", () =>
-    withProject(
-      verifyCommands.passes,
-      (world) =>
-        Effect.gen(function* () {
-          yield* writeTasks(world, [
-            { id: "fd-s00001", title: "First", labels: "autopilot", priority: "high" },
-            { id: "fd-s00002", title: "Second", labels: "autopilot" },
-          ]);
+  it.live(
+    "names why an item under a parent in a project of several repositories does not start",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            yield* writeTasks(world, [
+              { id: "fd-s00000", title: "Epic", status: "done" },
+              { id: "fd-s00001", title: "First", labels: "autopilot", priority: "high" },
+              { id: "fd-s00002", title: "Second", labels: "autopilot", parent: "fd-s00000" },
+            ]);
 
-          assert.deepStrictEqual(yield* queueStatus(world), {
-            queue: [],
-            queueTruncated: false,
-            notStarting: [
-              ["fd-s00001", "First"],
-              ["fd-s00002", "Second"],
-            ].map(([itemId, title]) => ({
-              item: workItemRefString(refIn(world, itemId!)),
-              key: itemId,
-              title,
-              reason: "several_repositories",
-              message: "Factory cannot yet deliver a project of several repositories.",
-            })),
-            queueIncomplete: false,
-          });
-        }),
-      { projectPlan: plainFolderPlan(["api", "web"]) },
-    ),
+            const status = yield* queueStatus(world);
+            assert.deepStrictEqual(
+              (status.queue as ReadonlyArray<Record<string, unknown>>).map(({ key }) => key),
+              ["fd-s00001"],
+            );
+            assert.deepStrictEqual(status.notStarting, [
+              {
+                item: workItemRefString(refIn(world, "fd-s00002")),
+                key: "fd-s00002",
+                title: "Second",
+                reason: "several_repositories",
+                message:
+                  "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.",
+              },
+            ]);
+          }),
+        { projectPlan: plainFolderPlan(["api", "web"]) },
+      ),
   );
 
   it.live(
