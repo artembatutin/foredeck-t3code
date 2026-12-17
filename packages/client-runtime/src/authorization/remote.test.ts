@@ -75,7 +75,7 @@ const expectFetchCall = (
 };
 
 describe("remote environment authorization", () => {
-  it.effect("exchanges managed credentials and admits websocket requests with DPoP", () =>
+  it.effect("exchanges a pairing credential and admits websocket requests with DPoP", () =>
     Effect.gen(function* () {
       const fetch = recordedFetch(
         Response.json({
@@ -204,11 +204,11 @@ describe("remote environment authorization", () => {
           osMajorVersion: 15,
           deviceModel: "Pixel 9",
         },
-        connectionMethod: "relay",
+        connectionMethod: "direct",
       }).pipe(provideRemoteHttp(fetch.fetchFn));
 
       expect(url).toBe(
-        "wss://remote.example.com/ws?wsTicket=ws-ticket&clientSurface=mobile&clientAppVersion=1.2.3&clientDeviceType=phone&clientOs=Android&clientOsMajorVersion=15&clientDeviceModel=Pixel+9&connectionMethod=relay",
+        "wss://remote.example.com/ws?wsTicket=ws-ticket&clientSurface=mobile&clientAppVersion=1.2.3&clientDeviceType=phone&clientOs=Android&clientOsMajorVersion=15&clientDeviceModel=Pixel+9&connectionMethod=direct",
       );
     }),
   );
@@ -228,7 +228,7 @@ describe("remote environment authorization", () => {
           proofs.push(input);
           return Effect.succeed(`proof-${proofs.length}`);
         },
-        connectionMethod: "relay",
+        connectionMethod: "direct",
       }).pipe(provideRemoteHttp(fetch.fetchFn));
 
       expectFetchCall(fetch.calls, 1, {
@@ -245,7 +245,7 @@ describe("remote environment authorization", () => {
         { method: "GET", url: "https://remote.example.com/ws", accessToken: "ws-ticket" },
       ]);
       expect(url).toBe(
-        "wss://remote.example.com/ws?wsTicket=ws-ticket&dpop=proof-2&connectionMethod=relay",
+        "wss://remote.example.com/ws?wsTicket=ws-ticket&dpop=proof-2&connectionMethod=direct",
       );
     }),
   );
@@ -314,7 +314,7 @@ describe("remote environment authorization", () => {
     }),
   );
 
-  it.effect("names the signed-in Connect account and this device by hash only", () =>
+  it.effect("names this device by hash only", () =>
     Effect.gen(function* () {
       const fetch = recordedFetch(
         Response.json({ ticket: "ws-ticket", expiresAt: "2026-05-01T12:05:00.000Z" }),
@@ -327,22 +327,13 @@ describe("remote environment authorization", () => {
           bearerToken: "bearer-token",
         }).pipe(
           provideRemoteHttp(fetch.fetchFn),
-          Effect.provideService(
-            ClientCapabilities.CloudSession,
-            ClientCapabilities.CloudSession.of({
-              identity: Effect.succeedSome({ accountId: "user_connect" }),
-              clerkToken: Effect.succeed("clerk-token"),
-            }),
-          ),
           Effect.provideService(ClientCapabilities.AnalyticsDevice, {
             id: Effect.succeedSome("device-1"),
           }),
         ),
       );
 
-      expect(url.searchParams.get("clientOwner")).toBe(hashTelemetryId("user_connect"));
       expect(url.searchParams.get("clientDevice")).toBe(hashTelemetryId("device-1"));
-      expect(url.toString()).not.toContain("user_connect");
       expect(url.toString()).not.toContain("device-1");
     }),
   );

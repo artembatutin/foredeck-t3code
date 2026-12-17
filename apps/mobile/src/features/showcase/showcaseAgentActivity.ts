@@ -90,7 +90,7 @@ function showcaseAgentAlert(activity: AgentActivityProps) {
   };
 }
 
-/** Matches the relay's androidActivityData FCM map for native rendering. */
+/** The FCM data map that the Android notification module renders. */
 export function showcaseAndroidActivityData(
   activity: AgentActivityProps,
   now: number,

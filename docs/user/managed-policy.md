@@ -104,7 +104,6 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 `clients` allows any subset of `desktop`, `local-browser`, and `remote` (keep `desktop` on desktop machines).
 
 - Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN and Tailscale Serve, and refuses startup if a Tailscale Serve route still forwards to T3 Code (or if a legacy service has LAN enabled—run `t3 up --no-lan`).
-- `"connect"` is still accepted but has no effect: Foredeck has no T3 Connect.
 
 ### Other capabilities
 
@@ -112,7 +111,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 - `browserCookieImport: false`: Disables importing cookies from other browsers.
 - `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
 - `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create`/`remove` commands.
-- `telemetry: false`: Disables product usage data and relay tracing for the server, desktop app, and server-opened browsers (does not control `app.t3.codes` or mobile).
+- `telemetry: false`: Disables product usage data for the server, desktop app, and server-opened browsers (does not control `app.t3.codes` or mobile).
 
 ### Providers
 

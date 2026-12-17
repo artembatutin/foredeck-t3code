@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { customThemeNames, renderUniwindThemesCSS } from "./generate-uniwind-themes.mts";
 
 describe("generate mobile Uniwind themes", () => {
-  it("gives every theme the same variables and a fixed Clerk palette for its appearance", () => {
+  it("gives every theme the same variables", () => {
     const css =
       NodeFS.readFileSync(NodePath.resolve(import.meta.dirname, "../global.css"), "utf8") +
       renderUniwindThemesCSS();
@@ -22,19 +22,6 @@ describe("generate mobile Uniwind themes", () => {
     const lightVariables = themes.get("light")!;
     for (const [name, variables] of themes) {
       expect([...variables.keys()].sort(), name).toEqual([...lightVariables.keys()].sort());
-      const isDark = name === "dark" || name.endsWith("-dark");
-      expect(
-        Object.fromEntries(
-          [...variables].filter(([variable]) => variable.startsWith("--color-clerk-")),
-        ),
-        name,
-      ).toEqual({
-        "--color-clerk-page": isDark ? "#000000" : "#f2f2f7",
-        "--color-clerk-foreground": isDark ? "#f2f2f4" : "#1c1c20",
-        "--color-clerk-foreground-muted": isDark ? "#b3b3bc" : "#5c5c67",
-        "--color-clerk-border": isDark ? "#38383a" : "#d9d9de",
-        "--color-clerk-danger": isDark ? "#ff8a80" : "#a8231a",
-      });
     }
   });
 });

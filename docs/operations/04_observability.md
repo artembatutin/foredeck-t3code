@@ -1,6 +1,6 @@
 # Observability
 
-Server observability has three outputs: pretty stdout logs (not persisted locally, except SSH-managed launches at `~/.t3/ssh-launch/<state>/server.log`), a local NDJSON trace file (always on), and in-process Effect metrics. Foredeck exports no traces, metrics or logs: no `OTEL_*` or `T3CODE_OTLP_*` variable, saved setting or desktop URL sends them off the machine, and T3 Connect relay tracing is removed.
+Server observability has three outputs: pretty stdout logs (not persisted locally, except SSH-managed launches at `~/.t3/ssh-launch/<state>/server.log`), a local NDJSON trace file (always on), and in-process Effect metrics. Foredeck exports no traces, metrics or logs: no `OTEL_*` or `T3CODE_OTLP_*` variable, saved setting or desktop URL sends them off the machine.
 
 ## Local traces and event-loop stalls
 

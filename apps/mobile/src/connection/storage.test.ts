@@ -94,4 +94,50 @@ describe("mobile connection catalog storage", () => {
       expect(memory.values.has(LEGACY_CONNECTIONS_KEY)).toBe(false);
     }),
   );
+
+  it.effect("keeps paired connections when a saved catalog still holds relay entries", () =>
+    Effect.gen(function* () {
+      const paired = { environmentId: "paired", label: "Mac", connectionId: "bearer:paired" };
+      const memory = makeStorage({
+        [CONNECTION_CATALOG_KEY]: JSON.stringify({
+          schemaVersion: 1,
+          targets: [
+            { _tag: "RelayConnectionTarget", environmentId: "relayed", label: "Relayed" },
+            { _tag: "BearerConnectionTarget", ...paired },
+          ],
+          profiles: [
+            {
+              _tag: "BearerConnectionProfile",
+              ...paired,
+              httpBaseUrl: "http://100.82.53.91:3773/",
+              wsBaseUrl: "ws://100.82.53.91:3773/",
+            },
+          ],
+          credentials: [
+            {
+              connectionId: paired.connectionId,
+              credential: {
+                _tag: "DpopConnectionCredential",
+                accessToken: "paired-token",
+                expiresAtEpochMs: 1,
+              },
+            },
+          ],
+          remoteDpopTokens: [{ environmentId: "relayed", accessToken: "relay-token" }],
+        }),
+      });
+      const catalog = yield* make().pipe(
+        Effect.provideService(MobileSecureStorage.MobileSecureStorage, memory.storage),
+      );
+
+      const loaded = yield* catalog.read;
+      expect(loaded.targets.map((target) => target.environmentId)).toEqual(["paired"]);
+      expect(loaded.credentials[0]?.credential).toMatchObject({ accessToken: "paired-token" });
+
+      yield* catalog.update((document) => document);
+      const saved = memory.values.get(CONNECTION_CATALOG_KEY)!;
+      expect(saved).toContain("paired-token");
+      expect(saved).not.toMatch(/relay/i);
+    }),
+  );
 });

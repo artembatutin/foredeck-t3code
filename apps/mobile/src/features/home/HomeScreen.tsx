@@ -592,7 +592,6 @@ export function HomeScreen(props: HomeScreenProps) {
         titleRegenerationSupported={titleRegenerationEnvironmentIds.has(thread.environmentId)}
         canOperateThread={rowPermissions.canOperateThread}
         triageOnly={rowPermissions.triageOnly}
-        canShareWithGuest={rowPermissions.canShareWithGuest}
         canMoveThreads={rowPermissions.canMoveThreads}
         settlementSupported={settlementEnvironmentIds.has(thread.environmentId)}
         onSettleThread={handleSettleThread}

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SettingsScreen } from "./components/SettingsScreen";
 
-// Foredeck registers no push token with a relay, so nothing can reach a closed app.
+// Foredeck registers no push token, so nothing can reach a closed app.
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();

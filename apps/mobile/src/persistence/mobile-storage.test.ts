@@ -55,13 +55,13 @@ describe("mobile device identity", () => {
     }),
   );
 
-  it.effect("keeps the analytics id separate from the relay device id", () =>
+  it.effect("keeps the analytics id separate from the agent awareness device id", () =>
     Effect.gen(function* () {
       const storage = yield* makeStorage;
-      const relayDeviceId = yield* storage.loadOrCreateAgentAwarenessDeviceId;
+      const awarenessDeviceId = yield* storage.loadOrCreateAgentAwarenessDeviceId;
       const analyticsDeviceId = yield* storage.loadOrCreateAnalyticsDeviceId;
 
-      expect(analyticsDeviceId).not.toBe(relayDeviceId);
+      expect(analyticsDeviceId).not.toBe(awarenessDeviceId);
       expect(yield* storage.loadOrCreateAnalyticsDeviceId).toBe(analyticsDeviceId);
     }),
   );

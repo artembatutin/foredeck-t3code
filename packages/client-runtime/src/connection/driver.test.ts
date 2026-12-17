@@ -10,17 +10,18 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
-import type { ConnectionCatalogEntry } from "./catalog.ts";
+import type { ConnectionCatalogEntry, ConnectionRoute } from "./catalog.ts";
 import * as ConnectionDriver from "./driver.ts";
 import {
   BearerConnectionTarget,
   ConnectionBlockedError,
   ConnectionTransientError,
-  RelayConnectionTarget,
   SshConnectionTarget,
   type PreparedConnection,
 } from "./model.ts";
 import * as ConnectionResolver from "./resolver.ts";
+
+const HOST = { environmentId: EnvironmentId.make("environment-1"), label: "Host" };
 
 const sshTarget = (connectionId: string) =>
   new SshConnectionTarget({
@@ -113,9 +114,8 @@ describe("ConnectionDriver", () => {
 
   it.effect("connects over a late-answering route without waiting for still-silent routes", () =>
     Effect.gen(function* () {
-      const environment = { environmentId: EnvironmentId.make("environment-1"), label: "Host" };
-      const dead = new BearerConnectionTarget({ ...environment, connectionId: "dead-tailnet" });
-      const slow = new BearerConnectionTarget({ ...environment, connectionId: "slow-lan" });
+      const dead = new BearerConnectionTarget({ ...HOST, connectionId: "dead-tailnet" });
+      const slow = new BearerConnectionTarget({ ...HOST, connectionId: "slow-lan" });
       const connection = {
         prepared: { target: slow } as PreparedConnection,
         session: {} as RpcSession.RpcSession,
@@ -159,26 +159,25 @@ describe("ConnectionDriver", () => {
   );
 
   it.effect.each([
-    { routeOrder: "responsive", expected: ["relay", "first-late", "second-late"] },
+    { routeOrder: "responsive", expected: ["ssh", "first-late", "second-late"] },
     { routeOrder: "saved", expected: ["first-late", "second-late"] },
   ] as const)(
     "uses $routeOrder order when preferred routes answer after the head start",
     ({ routeOrder, expected }) =>
       Effect.gen(function* () {
-        const environment = { environmentId: EnvironmentId.make("environment-1"), label: "Host" };
         const firstLate = new BearerConnectionTarget({
-          ...environment,
+          ...HOST,
           connectionId: "first-late",
         });
         const secondLate = new BearerConnectionTarget({
-          ...environment,
+          ...HOST,
           connectionId: "second-late",
         });
         const stillSilent = new BearerConnectionTarget({
-          ...environment,
+          ...HOST,
           connectionId: "still-silent",
         });
-        const relay = new RelayConnectionTarget(environment);
+        const ssh = sshTarget("ssh");
         const connection = {
           prepared: { target: secondLate } as PreparedConnection,
           session: {} as RpcSession.RpcSession,
@@ -193,11 +192,11 @@ describe("ConnectionDriver", () => {
             alternateRoutes: [
               { target: secondLate, profile: Option.none() },
               { target: stillSilent, profile: Option.none() },
-              { target: relay, profile: Option.none() },
+              { target: ssh, profile: Option.none() },
             ],
           },
           (route) => {
-            if (route.target === relay)
+            if (route.target === ssh)
               return Effect.succeed<ConnectionDriver.RouteCheck>("unchecked");
             if (route.target === firstLate)
               return Effect.sleep("600 millis").pipe(
@@ -212,14 +211,14 @@ describe("ConnectionDriver", () => {
             );
           },
           (route) => {
-            if (route.target === relay) {
-              attempted.push("relay");
+            if (route.target === ssh) {
+              attempted.push("ssh");
               return Effect.sleep("300 millis").pipe(
                 Effect.andThen(
                   Effect.fail(
                     new ConnectionTransientError({
                       reason: "transport",
-                      detail: "Relay unavailable.",
+                      detail: "SSH unavailable.",
                     }),
                   ),
                 ),
@@ -250,113 +249,120 @@ describe("ConnectionDriver", () => {
       }),
   );
 
-  describe("publish-only relay", () => {
-    const environment = { environmentId: EnvironmentId.make("environment-1"), label: "Host" };
-    const relay = {
-      target: new RelayConnectionTarget(environment),
+  it.effect("connects over Tailscale without waiting out a LAN that never answers", () =>
+    Effect.gen(function* () {
+      const lan = new BearerConnectionTarget({ ...HOST, connectionId: "lan" });
+      const tailnet = new BearerConnectionTarget({ ...HOST, connectionId: "tailnet" });
+      const connection = {
+        prepared: { target: tailnet } as PreparedConnection,
+        session: {} as RpcSession.RpcSession,
+      };
+      const attempted: Array<string> = [];
+      const fiber = yield* ConnectionDriver.connectOverRoutes(
+        {
+          target: lan,
+          profile: Option.none(),
+          enabled: true,
+          alternateRoutes: [{ target: tailnet, profile: Option.none() }],
+        },
+        (route) =>
+          route.target === lan
+            ? Effect.sleep("2500 millis").pipe(Effect.as<ConnectionDriver.RouteCheck>("silent"))
+            : Effect.sleep("40 millis").pipe(Effect.as<ConnectionDriver.RouteCheck>("answered")),
+        (route) => {
+          attempted.push(route.target === lan ? "lan" : "tailnet");
+          return Effect.succeed(connection);
+        },
+      ).pipe(Effect.scoped, Effect.forkChild);
+
+      // The LAN keeps its head start, then loses its turn.
+      yield* TestClock.adjust("499 millis");
+      expect(attempted).toEqual([]);
+      yield* TestClock.adjust("1 millis");
+
+      const exit = fiber.pollUnsafe();
+      expect(exit && Exit.isSuccess(exit) ? exit.value.prepared : undefined).toBe(
+        connection.prepared,
+      );
+      expect(attempted).toEqual(["tailnet"]);
+    }),
+  );
+
+  describe("routes that all fail", () => {
+    const refusal = new ConnectionBlockedError({
+      reason: "authentication",
+      hop: "server",
+      detail: "Session token revoked.",
+    });
+    const unreachable = new ConnectionTransientError({
+      reason: "transport",
+      detail: "The host is restarting.",
+    });
+    const route = (
+      connectionId: string,
+      check: ConnectionDriver.RouteCheck,
+      failure: ConnectionBlockedError | ConnectionTransientError,
+    ) => ({
+      target: new BearerConnectionTarget({ ...HOST, connectionId }),
       profile: Option.none(),
-      failure: new ConnectionBlockedError({
-        reason: "permission",
-        hop: "tunnel",
-        failureCause: "tunnel_not_enabled",
-        detail: "The host only publishes activity.",
-      }),
-    };
-    const unlinkedRelay = {
-      ...relay,
-      failure: new ConnectionBlockedError({
-        reason: "permission",
-        hop: "relay",
-        failureCause: "not_linked",
-        detail: "The host is not linked to T3 Connect.",
-      }),
-    };
-    const unreachable = {
-      target: new BearerConnectionTarget({ ...environment, connectionId: "unreachable" }),
-      profile: Option.none(),
-      failure: new ConnectionTransientError({
-        reason: "transport",
-        detail: "The host is restarting.",
-      }),
-    };
-    const refused = {
-      target: new BearerConnectionTarget({ ...environment, connectionId: "refused" }),
-      profile: Option.none(),
-      failure: new ConnectionBlockedError({
-        reason: "authentication",
-        hop: "server",
-        detail: "Session token revoked.",
-      }),
-    };
+      check,
+      failure,
+    });
 
     it.effect.each([
       {
-        name: "keeps the refusal when relay is the only route",
-        primary: relay,
-        alternates: [],
-        expected: relay.failure,
+        name: "keeps the refusal when the refused route is the only one",
+        routes: [route("lan", "answered", refusal)],
+        expected: refusal,
       },
       {
-        name: "allows retries when a direct route cannot reach the host",
-        primary: unreachable,
-        alternates: [relay],
-        expected: unreachable.failure,
+        name: "keeps a host's refusal when the other route never answers",
+        routes: [route("lan", "silent", unreachable), route("tailnet", "answered", refusal)],
+        expected: refusal,
       },
       {
-        name: "allows retries when the relay refuses for another reason",
-        primary: unreachable,
-        alternates: [unlinkedRelay],
-        expected: unreachable.failure,
+        name: "keeps a silent route's refusal after a second silent route fails",
+        routes: [route("lan", "silent", refusal), route("tailnet", "silent", unreachable)],
+        expected: refusal,
       },
       {
-        name: "keeps a direct route's host refusal when a second direct route is unreachable",
-        primary: refused,
-        alternates: [unreachable, relay],
-        expected: refused.failure,
+        name: "allows retries when a route that answered failed on the way",
+        routes: [route("lan", "answered", unreachable), route("tailnet", "answered", refusal)],
+        expected: unreachable,
       },
-    ])("$name", ({ primary, alternates, expected }) =>
+    ])("$name", ({ routes, expected }) =>
       Effect.gen(function* () {
-        const routes = [primary, ...alternates];
+        const [primary, ...alternateRoutes] = routes;
+        const find = (candidate: ConnectionRoute) =>
+          routes.find(({ target }) => target === candidate.target)!;
         const error = yield* ConnectionDriver.connectOverRoutes(
-          {
-            target: primary.target,
-            profile: primary.profile,
-            enabled: true,
-            alternateRoutes: alternates,
-          },
-          (route) =>
-            Effect.succeed<ConnectionDriver.RouteCheck>(
-              route.target === relay.target ? "unchecked" : "silent",
-            ),
-          (route) => Effect.fail(routes.find(({ target }) => target === route.target)!.failure),
+          { target: primary!.target, profile: Option.none(), enabled: true, alternateRoutes },
+          (candidate) => Effect.succeed(find(candidate).check),
+          (candidate) => Effect.fail(find(candidate).failure),
         ).pipe(Effect.scoped, Effect.flip);
 
         expect(error).toBe(expected);
       }),
     );
 
-    it.effect("still tries a later silent direct route after the first one fails", () =>
+    it.effect("still tries a later silent route after the first one is refused", () =>
       Effect.gen(function* () {
-        const usable = new BearerConnectionTarget({ ...environment, connectionId: "usable" });
+        const refused = route("lan", "silent", refusal);
+        const usable = new BearerConnectionTarget({ ...HOST, connectionId: "usable" });
         const connection = {
           prepared: { target: usable } as PreparedConnection,
           session: {} as RpcSession.RpcSession,
         };
         const lease = yield* ConnectionDriver.connectOverRoutes(
           {
-            target: unreachable.target,
+            target: refused.target,
             profile: Option.none(),
             enabled: true,
-            alternateRoutes: [{ target: usable, profile: Option.none() }, relay],
+            alternateRoutes: [{ target: usable, profile: Option.none() }],
           },
-          (route) =>
-            Effect.succeed<ConnectionDriver.RouteCheck>(
-              route.target === relay.target ? "unchecked" : "silent",
-            ),
-          (route) =>
-            route.target === usable
-              ? Effect.succeed(connection)
-              : Effect.fail(route.target === relay.target ? relay.failure : unreachable.failure),
+          () => Effect.succeed<ConnectionDriver.RouteCheck>("silent"),
+          (candidate) =>
+            candidate.target === usable ? Effect.succeed(connection) : Effect.fail(refusal),
         ).pipe(Effect.scoped);
 
         expect(lease.prepared).toBe(connection.prepared);

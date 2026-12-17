@@ -1,5 +1,3 @@
-/* Clerk injects its component styles into the clerk layer (clerkAppearance.cssLayerName). */
-@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "./fd/appearance/styles.css";
 

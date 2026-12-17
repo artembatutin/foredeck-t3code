@@ -92,6 +92,27 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
     }),
   );
 
+  it.effect("loads a file that still holds a retired limit and setting, and reports neither", () =>
+    Effect.gen(function* () {
+      const policy = yield* loadFrom(
+        JSON.stringify({
+          schemaVersion: 1,
+          organization: "Example Corp",
+          settings: {
+            requireConnectDeviceApproval: { value: true, locked: true },
+            defaultRuntimeMode: { value: "approval-required", locked: true },
+          },
+          limits: { connect: false, webhookTasks: false },
+        }),
+      );
+      assert.deepEqual(policy.summary, {
+        organization: "Example Corp",
+        lockedSettings: ["defaultRuntimeMode"],
+        limits: { webhookTasks: false },
+      });
+    }),
+  );
+
   it.effect("refuses files it cannot fully enforce", () =>
     Effect.gen(function* () {
       const base = { schemaVersion: 1, organization: "Example Corp" };
@@ -99,7 +120,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         [
           "{ not json",
           // An unknown key may be a restriction from a newer release.
-          JSON.stringify({ ...base, limits: { connect: false, futureLimit: true } }),
+          JSON.stringify({ ...base, limits: { previewTunnel: false, futureLimit: true } }),
           JSON.stringify({ ...base, settings: { notASetting: { value: 1, locked: true } } }),
           JSON.stringify({
             ...base,

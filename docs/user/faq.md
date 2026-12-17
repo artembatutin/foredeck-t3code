@@ -55,7 +55,7 @@ No. T3 Code focuses on frontier coding agents.
 
 ## Does my code go to T3 servers?
 
-No. Code and prompts go directly from your machine to your chosen provider. Foredeck has no relay or tunnel: devices connect straight to your host over your LAN or Tailscale.
+No. Code and prompts go directly from your machine to your chosen provider. Devices connect straight to your host over your LAN or Tailscale.
 
 Foredeck sends no product usage events or feedback reports. See [Product usage data](./telemetry.md).
 

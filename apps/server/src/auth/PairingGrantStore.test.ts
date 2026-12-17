@@ -6,6 +6,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as Queue from "effect/Queue";
 import * as TestClock from "effect/testing/TestClock";
@@ -43,7 +44,7 @@ const layerPairingGrantStore = (
   >,
 ) =>
   PairingGrantStore.layer.pipe(
-    Layer.provide(SqlitePersistence.layerMemory),
+    Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provide(layerServerConfig(overrides)),
   );
 
@@ -116,36 +117,43 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
     }).pipe(Effect.provide(layerPairingGrantStore())),
   );
 
-  it.effect("requires the bound proof key thumbprint when present", () =>
+  it.effect("keeps stored links that a retired sign-in bound to a device key unusable", () =>
     Effect.gen(function* () {
       const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
-      const token = yield* bootstrapCredentials.issueOneTimeToken({
-        proofKeyThumbprint: "client-proof-key-thumbprint",
-        scopes: ["orchestration:read"],
-      });
+      const sql = yield* SqlClient.SqlClient;
+      const bound = yield* bootstrapCredentials.issueOneTimeToken();
+      const plain = yield* bootstrapCredentials.issueOneTimeToken();
+      yield* sql`
+        UPDATE auth_pairing_links
+        SET proof_key_thumbprint = ${"device-key"}, requires_connect_approval = 1
+        WHERE id = ${bound.id}
+      `;
 
-      const missing = yield* Effect.flip(bootstrapCredentials.consume(token.credential));
-      const wrong = yield* Effect.flip(
-        bootstrapCredentials.consume(token.credential, {
-          proofKeyThumbprint: "other-proof-key-thumbprint",
-          requestedScopes: ["access:write"],
-        }),
+      expect((yield* bootstrapCredentials.listActive()).map((link) => link.id)).toEqual([plain.id]);
+      const refused = yield* Effect.flip(bootstrapCredentials.consume(bound.credential));
+      expect(refused._tag).toBe("UnavailableBootstrapCredentialError");
+      expect((yield* bootstrapCredentials.consume(plain.credential)).subject).toBe(
+        "one-time-token",
       );
-      const forbiddenScope = yield* Effect.flip(
-        bootstrapCredentials.consume(token.credential, {
-          proofKeyThumbprint: "client-proof-key-thumbprint",
-          requestedScopes: ["access:write"],
-        }),
-      );
-      const consumed = yield* bootstrapCredentials.consume(token.credential, {
-        proofKeyThumbprint: "client-proof-key-thumbprint",
-        requestedScopes: ["orchestration:read"],
-      });
+    }).pipe(Effect.provide(layerPairingGrantStore())),
+  );
 
-      expect(missing.message).toContain("proof key mismatch");
-      expect(wrong.message).toContain("proof key mismatch");
-      expect(forbiddenScope._tag).toBe("BootstrapCredentialScopeNotGrantedError");
-      expect(consumed.proofKeyThumbprint).toBe("client-proof-key-thumbprint");
+  it.effect("revokes every unspent link and code at once", () =>
+    Effect.gen(function* () {
+      const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
+      const link = yield* bootstrapCredentials.issueOneTimeToken();
+      const code = yield* bootstrapCredentials.issueOneTimeToken({ mcpApproval: "auto" });
+      yield* bootstrapCredentials.revokeAllUnspent();
+
+      expect(yield* bootstrapCredentials.listActive()).toEqual([]);
+      for (const { credential } of [link, code]) {
+        const refused = yield* Effect.flip(
+          bootstrapCredentials.consume(credential, {
+            allowedSubject: `${MCP_APPROVAL_SUBJECT_PREFIX}auto`,
+          }),
+        );
+        expect(refused._tag).toBe("UnavailableBootstrapCredentialError");
+      }
     }).pipe(Effect.provide(layerPairingGrantStore())),
   );
 

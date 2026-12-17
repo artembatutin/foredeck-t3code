@@ -176,10 +176,6 @@ vi.mock("~/components/ui/refresh-icon", () => ({ RefreshIcon: () => null }));
 vi.mock("~/components/ui/sidebar", () => ({
   SidebarInset: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("~/cloud/publicConfig", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/cloud/publicConfig")>()),
-  hasCloudPublicConfig: () => false,
-}));
 vi.mock("~/branding", () => ({ APP_DISPLAY_NAME: "Test" }));
 vi.mock("~/localEnvironment", () => ({ isLocalEnvironmentDisabled: () => false }));
 vi.mock("~/env", () => ({ isElectron: false }));

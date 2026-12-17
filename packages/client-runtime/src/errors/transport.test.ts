@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { NETWORK_BLOCKING_HINT } from "./network.ts";
 import { isTransportConnectionErrorMessage, sanitizeThreadErrorMessage } from "./transport.ts";
 
 describe("isTransportConnectionErrorMessage", () => {
@@ -12,13 +11,13 @@ describe("isTransportConnectionErrorMessage", () => {
     ).toBe(true);
   });
 
-  it("recognizes relay connection errors that carry the network hint", () => {
+  it("recognizes environment connection errors, but not a sentence that continues", () => {
     for (const sentence of [
-      "Relay environment disconnected.",
-      "Relay environment stopped responding.",
-      "Relay environment could not establish a WebSocket connection.",
+      "Mac mini disconnected.",
+      "Mac mini stopped responding.",
+      "Mac mini could not establish a WebSocket connection.",
     ]) {
-      expect(isTransportConnectionErrorMessage(`${sentence} ${NETWORK_BLOCKING_HINT}`)).toBe(true);
+      expect(isTransportConnectionErrorMessage(sentence)).toBe(true);
     }
     expect(
       isTransportConnectionErrorMessage(

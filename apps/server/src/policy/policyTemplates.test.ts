@@ -10,7 +10,9 @@ import { macosProfile, windowsAdmx } from "./policyTemplates.ts";
 
 it("gives every registry value the Windows reader accepts a Group Policy control", () => {
   const admx = windowsAdmx();
-  for (const name of Object.keys(WINDOWS_POLICY_VALUES)) {
+  // The reader still accepts this retired value, so existing policies load, but nothing offers it.
+  const offered = Object.keys(WINDOWS_POLICY_VALUES).filter((name) => name !== "Connect");
+  for (const name of offered) {
     assert.include(admx, `valueName="${name}"`);
   }
   for (const key of Object.keys(WINDOWS_POLICY_LISTS)) {

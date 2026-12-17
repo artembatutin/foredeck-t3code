@@ -1,6 +1,6 @@
 /**
- * managedLimits - what `limits.clients` and `limits.connect` in the managed policy allow, and the
- * one error every refusal uses so each transport can show the administrator's organization.
+ * managedLimits - what `limits.clients` in the managed policy allows, and the one error
+ * every refusal uses so each transport can show the administrator's organization.
  *
  * @module managedLimits
  */
@@ -32,7 +32,7 @@ export class ManagedPolicyRefusedError extends Schema.TaggedError<ManagedPolicyR
   "ManagedPolicyRefusedError",
   {
     organization: Schema.String,
-    /** What the policy does not allow, for example "T3 Connect". */
+    /** What the policy does not allow, for example "remote clients". */
     action: Schema.String,
     /** What that means for this request, for example "so the server cannot listen on 0.0.0.0". */
     detail: Schema.optionalKey(Schema.String),
@@ -71,10 +71,6 @@ export function allowsAuthPolicy(policy: PolicyDocument, authPolicy: ServerAuthP
 /** Whether anything off this machine may pair, by LAN, Tailscale, or a minted link. */
 export const allowsRemoteClients = (policy: PolicyDocument) =>
   allowsAuthPolicy(policy, "remote-reachable");
-
-/** T3 Connect is a way for remote clients in, so a policy without `remote` turns it off too. */
-export const allowsConnect = (policy: PolicyDocument) =>
-  policy.document?.limits?.connect !== false && allowsRemoteClients(policy);
 
 const refuse = (policy: PolicyDocument, action: string, detail?: string) =>
   new ManagedPolicyRefusedError({

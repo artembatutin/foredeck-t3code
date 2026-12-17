@@ -94,10 +94,9 @@ Block when the change lets any principal cross one of its boundaries:
 - a route, socket or pairing credential granting access without a valid credential, or redeemable twice;
 - an RPC, HTTP route or MCP tool running without its declared scope, a grant widened, an mcp-client session off /mcp, or a read-only MCP grant calling a write tool;
 - an agent, MCP client or peer link acting above its runtime mode, linkOrigin, T3-Mode-Limit or managed policy;
-- a guest token reading another thread, doing more than propose messages, or outliving its share;
 - a revoked session, device key, pairing link or peer link that still works;
-- a token or secret reaching logs, traces, telemetry, the relay, socket URLs, the access read model or error messages, or sent to an unverified address or over plain HTTP after HTTPS pairing;
-- previews, endpoint discovery or webhooks reaching arbitrary hosts, or another process or the relay impersonating an environment;
+- a token or secret reaching logs, traces, telemetry, socket URLs, the access read model or error messages, or sent to an unverified address or over plain HTTP after HTTPS pairing;
+- previews, endpoint discovery or webhooks reaching arbitrary hosts, or another process impersonating an environment;
 - untrusted content (previews, HTML renders, file previews, agent output, Markdown) running script in the app origin or reaching preload, IPC or Node;
 - filesystem writes escaping workspace path rules, or a webhook starting another task, skipping a required signature, or its content treated as trusted.
 Name the actor, what it already holds, and the line that lets it cross; rate severity by that precondition.

@@ -302,7 +302,6 @@ export const make = Effect.gen(function* () {
       threadImport: true,
       mcpApprovalCodes: true,
       peerLinkPairingCodes: true,
-      mcpHostedApproval: true,
       workManagement: WORK_MANAGEMENT_CAPABILITY,
       factory: FACTORY_CAPABILITY,
       agentReview: true,
@@ -312,8 +311,6 @@ export const make = Effect.gen(function* () {
       htmlPreviewTheme: true,
       // Foredeck sends no feedback reports (fd/telemetry), so clients hide the feedback switch.
       agentFeedback: false,
-      // Foredeck publishes no agent activity to a relay, whatever an earlier link stored.
-      agentActivityPublishing: false,
     },
   };
 

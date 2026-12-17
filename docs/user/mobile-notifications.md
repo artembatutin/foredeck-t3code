@@ -9,7 +9,7 @@ The Foredeck mobile app shows agent activity while it is open and connected to y
 
 ## While the app is closed
 
-- No push alerts, Live Activities or Android Live Updates arrive. The phone registers no push token or device id with any relay or push service, so nothing can reach it while the app is closed.
-- There is no Agent Activity widget, since only the relay could update it. The **Subscription usage** widget keeps showing the quotas the app last read from your connected machines.
+- No push alerts, Live Activities or Android Live Updates arrive. The phone registers no push token or device id with any push service, so nothing can reach it while the app is closed.
+- There is no Agent Activity widget. The **Subscription usage** widget keeps showing the quotas the app last read from your connected machines.
 
 Open the app to catch up on threads that finished or need you while it was closed.

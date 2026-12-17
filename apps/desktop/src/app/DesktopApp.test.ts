@@ -26,7 +26,7 @@ vi.mock("./DesktopStartupRecovery.ts", () => ({ listen: Effect.void }));
 import * as DesktopApp from "./DesktopApp.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
-import * as DesktopClerk from "./DesktopClerk.ts";
+import * as DesktopAppLaunch from "./DesktopAppLaunch.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopLegacyLocalStorage from "./DesktopLegacyLocalStorage.ts";
 import * as DesktopLifecycle from "./DesktopLifecycle.ts";
@@ -121,7 +121,6 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           installIntoProcess: Effect.succeed(true),
           awaitDiscovery: Effect.succeed(true),
           awaitUserShellDiscovery: Effect.succeed(true),
-          discoveryFinished: Effect.succeed(true),
           updates: Stream.empty,
         }),
         Effect.provideService(DesktopAppSettings.DesktopAppSettings, {
@@ -135,9 +134,9 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           register: Effect.void,
           relaunch: () => Effect.void,
         }),
-        Effect.provideService(DesktopClerk.DesktopClerk, {
+        Effect.provideService(DesktopAppLaunch.DesktopAppLaunch, {
           configure: Effect.void,
-        } as DesktopClerk.DesktopClerk["Service"]),
+        } as DesktopAppLaunch.DesktopAppLaunch["Service"]),
         Effect.provideService(ElectronSafeStorage.ElectronSafeStorage, {
           selectedStorageBackend: Effect.succeedNone,
         } as unknown as ElectronSafeStorage.ElectronSafeStorage["Service"]),

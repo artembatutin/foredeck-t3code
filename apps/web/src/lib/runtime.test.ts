@@ -1,110 +1,85 @@
-import { afterEach, describe, expect, it, vi } from "@effect/vitest";
-import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
+import { DpopSigner } from "@t3tools/client-runtime/authorization";
+import { afterEach, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Tracer from "effect/Tracer";
-// Load the runtime's module graph once at collection, outside the per-test timeout;
-// each case re-evaluates it from that cache after vi.resetModules().
-import "./runtime";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import { AtomRegistry } from "effect/reactivity";
 
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
-});
+import { connectionAtomRuntime } from "../connection/runtime";
+import * as Runtime from "./runtime";
 
-const answers = (...values: Array<boolean | null>) => {
-  let call = 0;
-  return () => values[Math.min(call++, values.length - 1)] ?? null;
-};
-
-describe("web runtime relay tracing", () => {
-  it.each([
-    {
-      surface: "desktop opt-out",
-      desktopBridge: { getRelayTelemetryEnabled: () => false },
-    },
-    {
-      surface: "desktop enabled",
-      desktopBridge: { getRelayTelemetryEnabled: () => true },
-    },
-    {
-      // The desktop host reads the login shell after the renderer has started.
-      surface: "desktop enabled once the login shell is read",
-      desktopBridge: { getRelayTelemetryEnabled: answers(null, true) },
-    },
-    {
-      surface: "desktop opt-out found in the login shell",
-      desktopBridge: { getRelayTelemetryEnabled: answers(null, false, true) },
-    },
-    {
-      surface: "browser before its server has answered",
-      desktopBridge: undefined,
-    },
-    {
-      surface: "browser whose server opted out",
-      desktopBridge: undefined,
-      server: false,
-    },
-    {
-      surface: "browser whose server allows it",
-      desktopBridge: undefined,
-      server: true,
-    },
-    {
-      // The hosted app is served by no T3 server, so nothing can answer for it.
-      surface: "hosted app",
-      desktopBridge: undefined,
-      location: new URL("https://app.example.test/"),
-    },
-  ])("sends no relay span for $surface, whatever tracing values are built in", async (surface) => {
-    const { desktopBridge } = surface;
-    vi.resetModules();
-    vi.stubEnv("T3CODE_TELEMETRY_ENABLED", "false");
-    vi.stubEnv("T3CODE_OTEL_SDK_DISABLED", "true");
-    vi.stubEnv("OTEL_SDK_DISABLED", "true");
-    vi.stubEnv("VITE_RELAY_OTLP_TRACES_URL", "https://telemetry.example.test/v1/traces");
-    vi.stubEnv("VITE_RELAY_OTLP_TRACES_DATASET", "relay-test");
-    vi.stubEnv("VITE_RELAY_OTLP_TRACES_TOKEN", "test-token");
-    vi.stubEnv("VITE_HOSTED_APP_URL", "https://app.example.test");
-    vi.stubGlobal("window", {
-      desktopBridge,
-      location: "location" in surface ? surface.location : undefined,
-    });
-    const fetchFn = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }));
-    vi.stubGlobal("fetch", fetchFn);
-    // Re-import after setting runtime policy: static initialization creates the exporter layer.
-    const { runtime: freshRuntime } = await import("./runtime");
-    const { setDelegate } = await import("../observability/clientTracer");
-    if ("server" in surface) {
-      (await import("../cloud/publicConfig")).setServerRelayTelemetry(surface.server);
-    }
-    const userSpans: Array<string> = [];
-
-    try {
-      expect(
-        await freshRuntime.runPromise(
-          Effect.succeed("relay operation completed").pipe(
-            Effect.withSpan("relay.first-operation"),
-            withRelayClientTracing,
-          ),
-        ),
-      ).toBe("relay operation completed");
-
-      setDelegate(
-        Tracer.make({
-          span(options) {
-            userSpans.push(options.name);
-            return new Tracer.NativeSpan(options);
+/** An IndexedDB holding one store, recording what is opened and which key is read and written. */
+function stubKeyStorage() {
+  const calls: string[] = [];
+  const saved = new Map<string, unknown>();
+  const request = (result: unknown) => {
+    const target = Object.assign(new EventTarget(), { result, error: null });
+    queueMicrotask(() => target.dispatchEvent(new Event("success")));
+    return target;
+  };
+  const database = Object.assign(new EventTarget(), {
+    close: () => undefined,
+    transaction: (store: string) => {
+      const transaction = Object.assign(new EventTarget(), {
+        error: null,
+        objectStore: () => ({
+          get: (id: string) => {
+            calls.push(`get ${store}/${id}`);
+            return request(saved.get(id));
+          },
+          put: (value: unknown, id: string) => {
+            calls.push(`put ${store}/${id}`);
+            saved.set(id, value);
+            queueMicrotask(() => transaction.dispatchEvent(new Event("complete")));
           },
         }),
-      );
-      await freshRuntime.runPromise(Effect.void.pipe(Effect.withSpan("user.work")));
-      expect(userSpans).toEqual(["user.work"]);
-    } finally {
-      setDelegate(null);
-      // Closing the runtime flushes the exporter without waiting for its batch timer.
-      await freshRuntime.dispose();
-    }
-
-    expect(fetchFn).not.toHaveBeenCalled();
+      });
+      return transaction;
+    },
   });
+  vi.stubGlobal("indexedDB", {
+    open: (name: string, version: number) => {
+      calls.push(`open ${name}@${version}`);
+      return request(database);
+    },
+  });
+  return calls;
+}
+
+const signedProof = Effect.gen(function* () {
+  // Pairing looks it up the same way, so a missing signer fails nothing but this.
+  const signer = Option.getOrThrow(yield* Effect.serviceOption(DpopSigner.DpopSigner));
+  return yield* signer.createProof({ method: "POST", url: "https://studio.example.com/token" });
 });
+
+const expectProof = (proof: string) => expect(proof).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
+
+afterEach(() => vi.unstubAllGlobals());
+
+it.effect("provides the DPoP signer, keyed by the key earlier releases saved", () =>
+  Effect.gen(function* () {
+    const calls = stubKeyStorage();
+
+    expectProof(yield* signedProof.pipe(Effect.provide(Runtime.layer)));
+
+    expect(calls).toEqual([
+      "open t3code:cloud-auth@1",
+      "get keys/relay-dpop-proof-key",
+      "open t3code:cloud-auth@1",
+      "put keys/relay-dpop-proof-key",
+    ]);
+  }),
+);
+
+it.effect("provides the DPoP signer to the connection runtime", () =>
+  Effect.gen(function* () {
+    vi.stubGlobal("window", new EventTarget());
+    stubKeyStorage();
+    const registry = yield* Effect.acquireRelease(
+      Effect.sync(() => AtomRegistry.make()),
+      (open) => Effect.sync(() => open.dispose()),
+    );
+    const context = yield* AtomRegistry.getResult(registry, connectionAtomRuntime);
+    expectProof(yield* signedProof.pipe(Effect.provide(Layer.succeedContext(context))));
+  }),
+);
