@@ -1224,6 +1224,25 @@ export interface FactoryReviewNotes {
   readonly omitted: string | undefined;
 }
 
+/**
+ * `file:line`, or the file alone; in a workspace of several repositories, after the repository
+ * it is in, as `web: src/app.ts:12`.
+ */
+const findingLocation = (
+  finding: NonNullable<FactoryReviewSummary["details"]>["findings"][number],
+  resolve: M,
+) => {
+  const at = finding.line === null ? finding.file : `${finding.file}:${finding.line}`;
+  if (finding.repository === undefined) return at;
+  const repository =
+    finding.repository === ""
+      ? resolve(
+          msg({ context: "the repository that is the project folder itself" })`project folder`,
+        )
+      : finding.repository;
+  return `${repository}: ${at}`;
+};
+
 /** "a", "a and b", "a, b and c". */
 const listed = (parts: ReadonlyArray<string>) =>
   parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
@@ -1247,7 +1266,7 @@ export const factoryReviewNotes = (
       label: SEVERITY_LABELS[finding.severity],
       required: finding.required,
       blocking: finding.blocking,
-      location: finding.line === null ? finding.file : `${finding.file}:${finding.line}`,
+      location: findingLocation(finding, resolve),
       detail: finding.detail,
     })),
     ...details.criteria.map((criterion) => ({

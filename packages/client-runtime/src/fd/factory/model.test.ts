@@ -1063,4 +1063,39 @@ describe("factoryReviewNotes", () => {
       { label: "Criterion 3 checked in the pull request", blocking: false },
     ]);
   });
+
+  it("names a finding's repository in its location when the workspace has several", () => {
+    const finding = (repository: string | undefined, file: string, line: number | null) => ({
+      id: `${repository ?? "single"}-${file}`,
+      severity: "medium" as const,
+      required: false,
+      blocking: false,
+      ...(repository === undefined ? {} : { repository }),
+      file,
+      line,
+      detail: "It breaks.",
+    });
+    const review: FactoryReviewSummary = {
+      headSha: sha("a"),
+      verdict: "changes-required",
+      blocking: false,
+      findings: { high: 0, medium: 3, low: 0 },
+      reviewedAt: at(1),
+      details: {
+        findings: [
+          finding("web", "src/app.ts", 12),
+          finding("", "package.json", null),
+          finding(undefined, "src/index.ts", 3),
+        ],
+        criteria: [],
+        missingEvidence: [],
+        omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+      },
+    };
+    expect(factoryReviewNotes(review).notes.map(({ location }) => location)).toEqual([
+      "web: src/app.ts:12",
+      "project folder: package.json",
+      "src/index.ts:3",
+    ]);
+  });
 });
