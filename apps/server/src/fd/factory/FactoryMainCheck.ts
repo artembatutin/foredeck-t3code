@@ -1,3 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- a workspace identity hashes synchronously.
+import * as NodeCrypto from "node:crypto";
 import { AuthWorkReadScope, AuthWorkWriteScope, ProjectId } from "@t3tools/contracts";
 import { type FactoryCommand, factoryMainCheckCommand } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
@@ -17,12 +19,14 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import { fetchedUpstream } from "./git/startBase.ts";
 import { resolveSetupCommand } from "./lockfileSetup.ts";
-import { mainFixClosedNote, mainFixInput } from "./mainFix.ts";
+import { workspaceRepositoryName } from "./git/deliveryWorkspace.ts";
+import { type MainCheckRepository, mainFixClosedNote, mainFixInput } from "./mainFix.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import type * as FactoryEvidence from "./verify/FactoryEvidence.ts";
@@ -30,8 +34,9 @@ import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
 import { boundBlockLog, readLogTail } from "./verify/logTail.ts";
 
 /**
- * The main check could not run: the project is not stored, its base branch's commit could not be
- * read, or its worktree could not be added. Nothing is recorded; Git's failure stays in `cause`.
+ * The main check could not run: the project is not stored, its base branch's commit (or a
+ * repository's, in a project of several) could not be read, or its worktree or workspace could
+ * not be laid out. Nothing is recorded; Git's failure stays in `cause`.
  */
 export class FactoryMainCheckError extends Schema.TaggedError<FactoryMainCheckError>()(
   "FactoryMainCheckError",
@@ -75,6 +80,15 @@ export const runsAgain = (ended: { readonly code: number | null; readonly timedO
 export const alreadyPassed = (stored: Option.Option<StoredMainCheck>, tip: string) =>
   Option.isSome(stored) && stored.value.passed && stored.value.commit === tip;
 
+/**
+ * The identity of a workspace's main check: one value for its repositories at their commits, so
+ * an unchanged set is the same check and any moved repository a new one.
+ */
+export const workspaceIdentity = (repositories: ReadonlyArray<MainCheckRepository>) =>
+  NodeCrypto.createHash("sha1")
+    .update(repositories.map(({ name, commit }) => `${name}\0${commit}\n`).join(""))
+    .digest("hex");
+
 /** Factory writes and closes a project's main fix items under this actor, which is not an agent's. */
 const fixWriter = (projectId: ProjectId): WorkActor => ({
   id: `factory:main-check:${projectId}`,
@@ -100,10 +114,10 @@ const visible = (entry: Pending | undefined) =>
   entry === undefined ? undefined : `${entry.commit ?? ""}@${entry.startedAt}`;
 
 /**
- * Runs a project's main check on the base branch's latest commit in a fresh worktree, once more
- * when it fails. A failure holds scheduled starts (see `FactoryService.startNext`) except the one
- * fix item it writes per failing commit, closed once a check passes if nothing started it. What is
- * pending is held in memory only.
+ * Runs a project's main check in a fresh worktree of the base branch's latest commit, or of every
+ * repository's in a project of several, once more when it fails. A failure holds scheduled starts
+ * (see `FactoryService.startNext`) except the one fix item it writes per failing commit, closed
+ * once a check passes if nothing started it. What is pending is held in memory only.
  */
 export class FactoryMainCheck extends Context.Service<
   FactoryMainCheck,
@@ -157,6 +171,9 @@ const make = Effect.gen(function* () {
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const fileSystem = yield* FileSystem.FileSystem;
   const fileContext = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const path = yield* Path.Path;
+  // Always in a server; a test without it checks every project as a single repository.
+  const taskFolders = Option.getOrUndefined(yield* Effect.serviceOption(TaskFolders.TaskFolders));
   const locks = yield* KeyedLock.make<ProjectId>();
   const pending = yield* Ref.make(new Map<ProjectId, Pending>());
   const epoch = yield* SubscriptionRef.make(0);
@@ -241,6 +258,123 @@ const make = Effect.gen(function* () {
         ),
     );
 
+  /**
+   * The repositories a check spans in a project of several, as core lays them out: the project
+   * folder's own first when it is one, then each it tracks. Null for a project of one.
+   */
+  const workspaceRepositories = Effect.fn("FactoryMainCheck.workspaceRepositories")(function* (
+    projectId: ProjectId,
+  ) {
+    if (taskFolders === undefined) return null;
+    const plan = yield* taskFolders
+      .plan({ projectId })
+      .pipe(
+        Effect.mapError(
+          (cause) => new FactoryMainCheckError({ projectId, reason: "worktree", cause }),
+        ),
+      );
+    if (plan === null || plan.trackedRepositories.length === 0) return null;
+    return {
+      layout: taskFolders,
+      projectRoot: plan.projectRoot,
+      paths: [...(plan.projectIsRepository ? [plan.projectRoot] : []), ...plan.trackedRepositories],
+      name: (target: string) =>
+        workspaceRepositoryName(
+          path,
+          { projectPath: plan.projectRoot, root: plan.anchor },
+          target,
+          path.basename(target),
+        ),
+    };
+  });
+
+  /**
+   * A workspace of every repository, each checked out at its tip in `tips` on one branch name
+   * made for the check: removed with its folder, record and branches when the scope closes.
+   */
+  const workspaceOf = (
+    projectId: ProjectId,
+    layout: TaskFolders.TaskFolders["Service"],
+    projectRoot: string,
+    tips: ReadonlyArray<{ readonly path: string; readonly commit: string }>,
+    identity: string,
+  ) => {
+    const failed = (cause?: unknown) =>
+      new FactoryMainCheckError({
+        projectId,
+        reason: "worktree",
+        ...(cause === undefined ? {} : { cause }),
+      });
+    const tracked = tips.filter((tip) => tip.path !== projectRoot);
+    const projectTip = tips.find((tip) => tip.path === projectRoot)?.commit ?? "HEAD";
+    return Effect.acquireRelease(
+      Effect.gen(function* () {
+        const plan = yield* layout
+          .plan({ projectId, repositories: tracked.map((tip) => ({ path: tip.path })) })
+          .pipe(Effect.mapError(failed));
+        // The project stopped tracking its repositories since they were read.
+        if (plan === null) return yield* failed();
+        return yield* layout
+          .create({
+            plan,
+            branch: `factory-main-check-${identity.slice(0, 12)}`,
+            projectStart: { refName: projectTip, baseRefName: projectTip },
+            repositoryStarts: tracked.map((tip) => ({ path: tip.path, baseRef: tip.commit })),
+            startFromOrigin: false,
+            projectCommands: "permitted",
+          })
+          .pipe(Effect.mapError(failed));
+      }),
+      (created) =>
+        layout
+          .remove({
+            root: created.taskFolder.root,
+            force: true,
+            forget: true,
+            projectCommands: "permitted",
+            deleteBranch: created.branch,
+          })
+          .pipe(
+            Effect.flatMap(({ kept }) =>
+              kept.length === 0
+                ? Effect.void
+                : Effect.logWarning("factory could not remove all of a main check workspace", {
+                    kept,
+                  }),
+            ),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("factory could not remove a main check workspace", cause),
+            ),
+          ),
+    );
+  };
+
+  /** The commit `ref` names in `cwd`; fails when it names none. */
+  const commitOf = (projectId: ProjectId, cwd: string, ref: string) =>
+    execute(cwd, "FactoryMainCheck.commit", [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${ref}^{commit}`,
+    ]).pipe(
+      Effect.mapError(
+        (cause) => new FactoryMainCheckError({ projectId, reason: "no_commit", cause }),
+      ),
+      Effect.flatMap((read) => {
+        const commit = read.stdout.trim();
+        return read.exitCode !== 0 || commit.length === 0
+          ? Effect.fail(new FactoryMainCheckError({ projectId, reason: "no_commit" }))
+          : Effect.succeed(commit);
+      }),
+    );
+
+  /** The fetched tip of the branch `cwd` tracks, or its HEAD when it tracks none. */
+  const tipOf = (projectId: ProjectId, cwd: string) =>
+    fetchedUpstream(cwd).pipe(
+      Effect.provideService(GitVcsDriver.GitVcsDriver, git),
+      Effect.flatMap((upstream) => commitOf(projectId, cwd, upstream ?? "HEAD")),
+    );
+
   /** Logs what a fix item's write or close could not do; the check's result stands without it. */
   const logged =
     (what: string) =>
@@ -295,6 +429,7 @@ const make = Effect.gen(function* () {
         tail,
         automatic: input.automatic,
         clientRequestId: `factory:main-fix:${projectId}:${failed.commit}`,
+        repositories: failed.repositories,
       }),
     );
     yield* Effect.logInfo("factory wrote a main fix item", { item: created.ref.itemId });
@@ -305,7 +440,7 @@ const make = Effect.gen(function* () {
   const closeFixItem = Effect.fn("FactoryMainCheck.closeFixItem")(function* (
     projectId: ProjectId,
     ref: WorkItemRef,
-    passedOn: string,
+    passedOn: StoredMainCheck,
   ) {
     const actor = fixWriter(projectId);
     if ((yield* deliveries.listByItem(ref)).length > 0) return undefined;
@@ -318,7 +453,10 @@ const make = Effect.gen(function* () {
       ref,
       status: statuses?.includes("cancelled") === true ? "cancelled" : "done",
     });
-    yield* work.addComment(actor, { ref, body: mainFixClosedNote(passedOn) });
+    yield* work.addComment(actor, {
+      ref,
+      body: mainFixClosedNote(passedOn.commit, passedOn.repositories),
+    });
     return undefined;
   }, logged("close a main fix item"));
 
@@ -336,24 +474,26 @@ const make = Effect.gen(function* () {
       return yield* new FactoryMainCheckError({ projectId, reason: "no_project" });
     }
     const root = project.workspaceRoot;
-    const upstream = yield* fetchedUpstream(root).pipe(
-      Effect.provideService(GitVcsDriver.GitVcsDriver, git),
-    );
-    const ref = upstream ?? "HEAD";
-    const read = yield* execute(root, "FactoryMainCheck.commit", [
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      `${ref}^{commit}`,
-    ]).pipe(
-      Effect.mapError(
-        (cause) => new FactoryMainCheckError({ projectId, reason: "no_commit", cause }),
-      ),
-    );
-    const commit = read.stdout.trim();
-    if (read.exitCode !== 0 || commit.length === 0) {
-      return yield* new FactoryMainCheckError({ projectId, reason: "no_commit" });
-    }
+    const several = yield* workspaceRepositories(projectId);
+    const workspace =
+      several === null
+        ? null
+        : {
+            ...several,
+            tips: yield* Effect.forEach(
+              several.paths,
+              (repositoryPath) =>
+                Effect.map(tipOf(projectId, repositoryPath), (commit) => ({
+                  path: repositoryPath,
+                  name: several.name(repositoryPath),
+                  commit,
+                })),
+              { concurrency: 4 },
+            ),
+          };
+    const repositories = workspace?.tips.map(({ name, commit }) => ({ name, commit }));
+    const commit =
+      repositories === undefined ? yield* tipOf(projectId, root) : workspaceIdentity(repositories);
     yield* checking(projectId, commit);
     if (skipPassed) {
       const stored = yield* settings.mainCheck(projectId);
@@ -366,8 +506,15 @@ const make = Effect.gen(function* () {
         return stored;
       }
     }
+    const checkout =
+      workspace === null
+        ? worktreeOf(projectId, root, commit)
+        : Effect.map(
+            workspaceOf(projectId, workspace.layout, workspace.projectRoot, workspace.tips, commit),
+            ({ taskFolder }) => taskFolder.projectPath,
+          );
     const runOnce = Effect.scoped(
-      Effect.flatMap(worktreeOf(projectId, root, commit), (worktreePath) =>
+      Effect.flatMap(checkout, (worktreePath) =>
         resolveSetupCommand(setupCommand, worktreePath).pipe(
           Effect.provideContext(fileContext),
           Effect.flatMap((setup) =>
@@ -403,6 +550,7 @@ const make = Effect.gen(function* () {
       timedOut: ended.timedOut,
       finishedAt: DateTime.formatIso(yield* DateTime.now),
       logPath: ended.logPath,
+      ...(repositories === undefined ? {} : { repositories }),
     };
     const previous = Option.getOrUndefined(yield* settings.mainCheck(projectId));
     const fixItem = checked.passed
@@ -418,7 +566,7 @@ const make = Effect.gen(function* () {
     yield* settings.recordMainCheck(projectId, result);
     // Before the signal, which would otherwise start the item as any other once the hold ends.
     if (checked.passed && previous?.fixItem !== undefined) {
-      yield* closeFixItem(projectId, previous.fixItem, commit);
+      yield* closeFixItem(projectId, previous.fixItem, checked);
     }
     // Ended after the result is stored and before the signal, so the attempt it makes neither
     // reads the older result nor finds this check pending.
