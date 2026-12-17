@@ -183,7 +183,8 @@ export function PullRequestsColumn({
       inert={maximizedAway}
       className={cn(
         "@container/pr-list flex min-h-0 min-w-0 flex-col overflow-x-hidden bg-background",
-        maximizedAway ? "w-0 flex-none" : "flex-1",
+        // Out of the way at its own width, so its rows do not reflow and lose the scroll position.
+        maximizedAway ? "invisible absolute inset-0" : "flex-1",
       )}
     >
       <WorkspacePageHeader

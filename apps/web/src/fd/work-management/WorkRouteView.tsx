@@ -1618,7 +1618,7 @@ function WorkProjectView({
                           }))}
                           chosen={projectKey}
                           onChoose={(key) => (key === null ? onProjects() : onProject(key))}
-                          className={cn(searchShown && "@max-[38rem]/work-toolbar:hidden")}
+                          className={cn(searchShown && "@max-[34rem]/work-toolbar:hidden")}
                         />
                       )}
                       {/* Below the width the row needs, the search folds to an icon until it is used. */}
@@ -1628,7 +1628,7 @@ function WorkProjectView({
                         aria-label={gt`Open search`}
                         className={cn(
                           "hidden",
-                          !searchShown && "@max-[38rem]/work-toolbar:inline-flex",
+                          !searchShown && "@max-[34rem]/work-toolbar:inline-flex",
                         )}
                         onClick={openSearch}
                       >
@@ -1636,7 +1636,7 @@ function WorkProjectView({
                       </Button>
                       <FdListSearch
                         ref={searchRef}
-                        className={cn(!searchShown && "@max-[38rem]/work-toolbar:hidden")}
+                        className={cn(!searchShown && "@max-[34rem]/work-toolbar:hidden")}
                         label={gt`Search work`}
                         value={query}
                         onChange={setQuery}

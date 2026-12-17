@@ -1,6 +1,6 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { type Msg, useGT, useMessages } from "gt-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import {
   CHECKS_OPTIONS,
@@ -13,6 +13,7 @@ import type {
   PullRequestListPreferencePatch,
   PullRequestListPreferences,
 } from "../../components/pullRequest/pullRequestListPreferences";
+import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { type FdFilterChip, FdFilterChips } from "../list-filters";
 import { FD_TONE_MARK, FdListSection, type FdTone } from "../list-rows";
@@ -234,6 +235,31 @@ export function PullRequestProjectMenu<
       }
     />
   );
+}
+
+/** The width the list and an open item need side by side, as on Work and Factory. */
+const SIDE_BY_SIDE_REM = 52;
+
+/**
+ * Whether the page is too narrow to show the list beside an open pull request, which then covers
+ * it, and the ref of the element holding both.
+ */
+export function usePullRequestCoversList() {
+  const area = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the page's DOM width, which the sidebar and the window change
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (element === null) return;
+    const measure = () =>
+      setNarrow(
+        element.clientWidth <
+          SIDE_BY_SIDE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize),
+      );
+    measure();
+    return observeResize(element, measure);
+  }, []);
+  return { area, narrow };
 }
 
 const REASON_TONE = {

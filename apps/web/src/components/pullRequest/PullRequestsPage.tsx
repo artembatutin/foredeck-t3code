@@ -113,6 +113,7 @@ import {
   clearPullRequestFilters,
   PullRequestFilterChips,
   PullRequestProjectMenu,
+  usePullRequestCoversList,
   pullRequestSearchOnly,
 } from "~/fd/pull-request-list";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
@@ -1185,11 +1186,12 @@ export function PullRequestsPage() {
   const rightPanelAvailable = selectedPullRequestSurface !== null;
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const [maximized, setMaximized] = useKeptState("pull-requests-maximized", false);
-  const rightPanelMaximized = rightPanelState.isOpen && maximized;
+  const { area: pageArea, narrow: panelCoversList } = usePullRequestCoversList();
+  const rightPanelMaximized = rightPanelState.isOpen && (maximized || panelCoversList);
   if (!rightPanelState.isOpen && maximized) setMaximized(false);
   const toggleRightPanelMaximized = () => {
     if (rightPanelState.isOpen) {
-      setMaximized(!maximized);
+      if (!panelCoversList) setMaximized(!maximized);
       return;
     }
     // A closed panel opens straight into maximized.
@@ -1256,7 +1258,8 @@ export function PullRequestsPage() {
       ? () => {
           const row = scrollRef.current?.querySelector<HTMLElement>('button[aria-current="true"]');
           toggleRightPanel();
-          row?.focus();
+          // A covered list takes focus only once it is back.
+          requestAnimationFrame(() => row?.focus());
         }
       : null,
   );
@@ -1323,7 +1326,7 @@ export function PullRequestsPage() {
       )}
       data-workspace-titlebar-controls
     >
-      {rightPanelState.isOpen ? (
+      {rightPanelState.isOpen && !panelCoversList ? (
         <RightPanelMaximizeControl
           maximized={rightPanelMaximized}
           onToggle={toggleRightPanelMaximized}
@@ -1714,7 +1717,7 @@ export function PullRequestsPage() {
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
-      <div className="relative flex min-h-0 flex-1">
+      <div ref={pageArea} className="relative flex min-h-0 flex-1">
         {pullRequestsSupported && rightPanelPresent ? openPanelControls : null}
         <PullRequestsColumn {...columnProps} />
 
