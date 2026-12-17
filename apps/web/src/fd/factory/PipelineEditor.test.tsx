@@ -1,8 +1,10 @@
 import {
   factorySettingsDraft,
   type FactorySettingsDraft,
+  factorySettingsSave,
   factoryStageStrip,
 } from "@t3tools/client-runtime/fd/factory";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
@@ -94,6 +96,7 @@ const NOTICE =
 const render = (
   draft: FactorySettingsDraft = DRAFT,
   scheduledStartNotice: string | null = null,
+  repositories?: ReadonlyArray<string> | null,
 ) => {
   const onDraft = vi.fn<(draft: FactorySettingsDraft) => void>();
   const onOpenScheduledTasks = vi.fn<() => void>();
@@ -108,6 +111,7 @@ const render = (
         scheduledStartNotice={scheduledStartNotice}
         onOpenScheduledTasks={onOpenScheduledTasks}
         onDraft={onDraft}
+        {...(repositories === undefined ? {} : { repositories })}
       />,
     );
   });
@@ -283,5 +287,89 @@ describe("PipelineEditor", () => {
     expect(owner.findAllByProps({ children: "Open scheduled tasks" })).toStrictEqual([]);
 
     expect(texts(render(automatic, null).root)).not.toContain(NOTICE);
+  });
+
+  describe("the merge order of a project of several repositories", () => {
+    const REPOSITORIES = ["api", "libs/shared", "web"];
+    const saved = {
+      ...DRAFT,
+      repositoryMergeOrder: ["web"],
+      base: { ...SETTINGS, repositoryMergeOrder: ["web"] },
+    };
+    const mergeRow = (root: ReactTestInstance) => {
+      const row = rows(root).find((entry) => entry.props.label === "Merge");
+      if (row === undefined) throw new Error("No Merge row.");
+      return row;
+    };
+    const orderOf = (root: ReactTestInstance) =>
+      mergeRow(root)
+        .findAll((node) => node.type === "ol" && node.props["aria-label"] === "Merge order")
+        .flatMap((list) => list.findAllByType("li"))
+        .map((item) => {
+          const text = (node: ReactTestInstance | string): string =>
+            typeof node === "string" ? node : node.children.map(text).join("");
+          return text(item);
+        });
+    const move = (root: ReactTestInstance, label: string) =>
+      root.find((node) => node.type === "button" && node.props["aria-label"] === label);
+
+    it("lists the project's repositories under Merge, those the order names first", () => {
+      const { root } = render(saved, null, REPOSITORIES);
+      expect(orderOf(root)).toStrictEqual(["1. web", "2. api", "3. libs/shared"]);
+      expect(move(root, "Move web earlier").props.disabled).toBe(true);
+      expect(move(root, "Move libs/shared later").props.disabled).toBe(true);
+      expect(move(root, "Move api earlier").props.disabled).toBe(false);
+    });
+
+    it("moves one up with its button, a native button the keyboard reaches, and saves the new order", () => {
+      const { root, onDraft } = render(saved, null, REPOSITORIES);
+      const up = move(root, "Move libs/shared earlier");
+      // A button element, not a styled div: Tab reaches it and Enter or Space presses it.
+      expect(up.type).toBe("button");
+      act(() => up.props.onClick());
+      const moved = onDraft.mock.calls[0]?.[0];
+      if (moved === undefined) throw new Error("Nothing moved.");
+      expect(orderOf(render(moved, null, REPOSITORIES).root)).toStrictEqual([
+        "1. web",
+        "2. libs/shared",
+        "3. api",
+      ]);
+      const target = {
+        environmentId: EnvironmentId.make("env-1"),
+        projectId: ProjectId.make("p1"),
+      };
+      const save = factorySettingsSave(
+        target,
+        { supported: true, connected: true, writePermitted: true },
+        { target, draft: moved },
+      );
+      expect(
+        save._tag === "Save" ? save.request.input.settings.repositoryMergeOrder : save,
+      ).toStrictEqual(["web", "libs/shared", "api"]);
+    });
+
+    it("moves one down with its button", () => {
+      const { root, onDraft } = render(saved, null, REPOSITORIES);
+      act(() => move(root, "Move web later").props.onClick());
+      expect(onDraft.mock.calls[0]?.[0].repositoryMergeOrder).toStrictEqual([
+        "api",
+        "web",
+        "libs/shared",
+      ]);
+    });
+
+    it.each([
+      ["a project of one repository", ["web"]],
+      ["a project whose repositories are not read yet", null],
+      ["a project with no repository listed", []],
+    ] as const)("is not shown for %s", (_case, repositories) => {
+      const { root, renderer } = render(saved, null, repositories);
+      expect(mergeRow(root).findAll((node) => node.type === "ol")).toStrictEqual([]);
+      expect(JSON.stringify(renderer.toJSON())).not.toMatch(/Merge order/);
+    });
+
+    it("is not shown when the editor is given no repositories", () => {
+      expect(JSON.stringify(render().renderer.toJSON())).not.toMatch(/Merge order/);
+    });
   });
 });

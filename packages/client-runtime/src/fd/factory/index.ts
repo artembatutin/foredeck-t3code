@@ -181,7 +181,11 @@ export {
   type FactoryOutcomeTone,
   type FactoryTimelineRow,
 } from "./section.ts";
-export { type FactoryRepositoryRow, type FactoryRepositoryState } from "./repositories.ts";
+export {
+  factoryRepositoriesInMergeOrder,
+  type FactoryRepositoryRow,
+  type FactoryRepositoryState,
+} from "./repositories.ts";
 export {
   addFactoryReviewer,
   chooseFactoryRoleModel,
@@ -194,7 +198,10 @@ export {
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   factorySettingsSaveReach,
+  moveFactoryRepository,
   moveFactoryReviewer,
+  factoryRepositoryMergeOrder,
+  withFactoryProjectRepositories,
   rebaseFactorySettingsDraft,
   removeFactoryReviewer,
   setFactoryRoleOption,

@@ -1114,6 +1114,133 @@ describe("merge", () => {
   });
 });
 
+describe("a delivery across several repositories", () => {
+  const author = ThreadId.make("thread-author");
+  const pr = (name: string, number: number, outcome?: "merged") => ({
+    number,
+    url: `https://github.com/acme/${name}/pull/${number}`,
+    threadId: author,
+    ...(outcome === undefined ? {} : { outcome }),
+  });
+  const repository = (
+    path: string,
+    overrides: Partial<NonNullable<FactoryDelivery["repositories"]>[number]> = {},
+  ) => ({ path, name: path, submodule: false, baseBranch: "main", changed: true, ...overrides });
+  /** Three changed repositories, listed by path as the server sends them, and one unchanged. */
+  const workspace = (
+    overrides: Partial<FactoryDelivery> = {},
+    merged: ReadonlyArray<string> = [],
+  ): FactoryDelivery =>
+    delivery("delivery-a", {
+      status: "pr_open",
+      proceeding: false,
+      pullRequest: pr("web", 8),
+      repositories: [
+        repository("api", {
+          pullRequest: pr("api", 3, merged.includes("api") ? "merged" : undefined),
+        }),
+        repository("docs", { changed: false }),
+        repository("libs/shared", {
+          name: "shared",
+          pullRequest: pr("shared", 5, merged.includes("shared") ? "merged" : undefined),
+        }),
+        repository("web", {
+          pullRequest: pr("web", 8, merged.includes("web") ? "merged" : undefined),
+        }),
+      ],
+      ...overrides,
+    });
+  const show = (shown: FactoryDelivery) =>
+    change(destination.get().deliveries, AsyncResult.success({ deliveries: [shown] }));
+  /** Each line of the repositories list, as it reads. */
+  const listed = () =>
+    root()
+      .findAll(
+        (node) => node.type === "ol" && node.props["aria-label"] === "Pull requests by repository",
+      )
+      .flatMap((list) => list.findAll((node) => node.type === "li").map(textOf));
+  const mergeable = {
+    provider: "github",
+    number: 8,
+    url: "https://github.com/acme/web/pull/8",
+    state: "open",
+    isDraft: false,
+    mergeability: "mergeable",
+    headSha: "0123456789abcdef0123456789abcdef01234567",
+    checks: [{ name: "ci", status: "success" }],
+    capabilities: { actions: ["merge"], mergeMethods: ["squash"] },
+    viewerPermissions: { actions: ["merge"] },
+    mergeCapabilities: { merge: false, squash: true, rebase: false, "fast-forward": false },
+  };
+
+  beforeEach(() => {
+    host.detail = mergeable;
+    host.settings = {
+      ...pipelineSettings("owner"),
+      repositoryMergeOrder: ["web", "libs/shared"],
+    };
+    host.thread = {
+      pullRequests: [{ host: "github.com", repository: "acme/web", number: 8, url: mergeable.url }],
+    };
+  });
+
+  it("lists each changed repository's name, pull request and state, in the project's merge order", async () => {
+    await mount("in_progress");
+    await show(workspace({}, ["api"]));
+    expect(listed()).toEqual(["web#8open", "shared#5open", "api#3merged"]);
+    const links = root().findAll(
+      (node) => node.type === "a" && node.props.href === "https://github.com/acme/shared/pull/5",
+    );
+    expect(links.map(textOf)).toEqual(["#5"]);
+  });
+
+  it("merges them all with one Merge, whose confirmation names those left in order", async () => {
+    await mount("in_progress");
+    await show(workspace({}, ["api"]));
+    expect(buttons(root(), "Merge")).toHaveLength(1);
+    await press(buttons(root(), "Merge")[0]);
+    expect(textOf(dialog()!)).toContain(
+      "Factory merges web #8, then shared #5, in that order and none unless all can. If one fails to merge, Factory stops there and the rest stay open.",
+    );
+    await press(buttons(dialog()!, "Merge")[0]);
+    expect(destination.get().sent).toEqual([
+      ["merge", { environmentId, input: { deliveryId: "delivery-a" } }],
+    ]);
+    // Never the host's merge of the one pull request the card links.
+    expect(host.ran).toEqual([]);
+  });
+
+  it("says, half merged, which merged, which failed and why and which were not tried, and Resume goes on", async () => {
+    const stopped =
+      "Factory could not merge the pull request. #5 in repository shared was not merged: Required status check is expected. Merged: #8 in repository web. Not tried: #3 in repository api. Merge the rest yourself, or Resume to try again.";
+    await mount("in_progress");
+    await show(
+      workspace({ status: "blocked", blockReason: "effect_failed", needsYou: stopped }, ["web"]),
+    );
+    expect(listed()).toEqual(["web#8merged", "shared#5open", "api#3open"]);
+    const card = root().findAll(
+      (node) => node.type === "div" && node.props["aria-label"] === "What this delivery needs next",
+    )[0]!;
+    expect(card.findAll((node) => node.type === "p" && textOf(node) === stopped)).toHaveLength(1);
+    await press(buttons(card, "Resume")[0]);
+    expect(destination.get().sent).toEqual([
+      ["resume", { environmentId, input: { deliveryId: "delivery-a" } }],
+    ]);
+  });
+
+  it("lists nothing for a delivery of one repository, whose card names its pull request", async () => {
+    await mount("in_progress");
+    await show(
+      delivery("delivery-a", { status: "pr_open", proceeding: false, pullRequest: pr("web", 8) }),
+    );
+    expect(root().findAll((node) => node.type === "p" && textOf(node) === "PR #8")).toHaveLength(1);
+    expect(listed()).toEqual([]);
+    expect(
+      root().findAll((node) => node.props["aria-label"] === "Pull requests by repository"),
+    ).toEqual([]);
+  });
+});
+
 describe("blocked delivery", () => {
   beforeEach(() => {
     host.projects = [{ id: projectId, environmentId }];

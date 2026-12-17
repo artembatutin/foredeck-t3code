@@ -68,21 +68,36 @@ export const factoryDeliveryRepositories = (
       },
     ];
   }
+  return factoryRepositoriesInMergeOrder(
+    delivery.repositories
+      .filter((repository) => repository.changed || repository.pullRequest !== undefined)
+      .map((repository) => ({
+        key: repository.path,
+        name: repository.name,
+        path: repository.path,
+        pullRequest: pullRequestOf(repository.pullRequest),
+        state: stateOf(repository.pullRequest),
+        branch: factoryBranchCleanupLine(repository.branchCleanup, resolve),
+      })),
+    mergeOrder,
+  );
+};
+
+/**
+ * Rows in the order they merge: those `mergeOrder` names, in that order, then the rest by path.
+ * A surface that lists rows before the project's settings load sorts them again once they do.
+ */
+export const factoryRepositoriesInMergeOrder = (
+  rows: ReadonlyArray<FactoryRepositoryRow>,
+  mergeOrder: ReadonlyArray<string>,
+): ReadonlyArray<FactoryRepositoryRow> => {
   const rank = (path: string) => {
     const at = mergeOrder.indexOf(path);
     return at === -1 ? mergeOrder.length : at;
   };
-  return delivery.repositories
-    .filter((repository) => repository.changed || repository.pullRequest !== undefined)
-    .sort((a, b) => rank(a.path) - rank(b.path) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-    .map((repository) => ({
-      key: repository.path,
-      name: repository.name,
-      path: repository.path,
-      pullRequest: pullRequestOf(repository.pullRequest),
-      state: stateOf(repository.pullRequest),
-      branch: factoryBranchCleanupLine(repository.branchCleanup, resolve),
-    }));
+  return [...rows].sort(
+    (a, b) => rank(a.key) - rank(b.key) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
+  );
 };
 
 /**

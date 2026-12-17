@@ -855,7 +855,7 @@ export function factoryDeliveryView(
     /** Who merges the project's pull requests; undefined until its settings load. */
     readonly merge?: FactoryMergeDecider | undefined;
     /** The project's `repositoryMergeOrder`; by path alone until its settings load. */
-    readonly repositoryMergeOrder?: ReadonlyArray<string>;
+    readonly repositoryMergeOrder?: ReadonlyArray<string> | undefined;
     /** Now, for how long ago it ended; without it the section leaves that out. */
     readonly nowMs?: number;
   },
