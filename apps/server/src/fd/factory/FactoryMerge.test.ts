@@ -1268,7 +1268,8 @@ describe("Factory merging a delivery's pull requests across several repositories
         const factory = yield* service;
         const { deliveryId, api } = yield* deliverWorkspace(world);
         assert.strictEqual((yield* stateOf(deliveryId)).status, "pr_open");
-        world.setHostedMergeability(api.number, "conflicting");
+        // Closed on the host, which no round can answer.
+        world.setHostedPullRequestState(api.number, "closed");
 
         // The owner's merge.
         yield* factory.merge(deliveryId).pipe(Effect.orDie);
@@ -1278,7 +1279,7 @@ describe("Factory merging a delivery's pull requests across several repositories
         assert.strictEqual(blocked.status, "blocked");
         assert.strictEqual(
           detailOf(blocked),
-          `Factory could not merge the pull request. No pull request was merged, as not every one can merge at its reviewed commit: #${api.number} in repository api conflicts with its base branch. Resume once each can.`,
+          `Factory could not merge the pull request. No pull request was merged, as not every one can merge at its reviewed commit: #${api.number} in repository api is closed. Resume once each can.`,
         );
       }),
     ),

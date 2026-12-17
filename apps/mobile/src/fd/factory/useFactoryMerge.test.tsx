@@ -1,5 +1,6 @@
+import { factoryDeliveryRepositories } from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import { FactoryDeliveryId, type FactoryDeliveryRepository } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -51,6 +52,7 @@ vi.mock("./state", () => ({
   factoryEnvironment: {
     closeItemOnMerge: { name: "closeItemOnMerge", permissionAtom: () => "close-permission" },
     merge: { name: "factoryMerge", permissionAtom: () => "factory-merge-permission" },
+    settings: () => "settings",
   },
 }));
 vi.mock("../../state/use-atom-command", () => ({
@@ -83,7 +85,9 @@ vi.mock("../../state/query", () => ({
           }
         : atom === "sources"
           ? { sources: [{ sourceId, capabilities: { statuses: ["todo", "done"] } }] }
-          : null,
+          : atom === "settings"
+            ? { repositoryMergeOrder: ["shared", "api"] }
+            : null,
   }),
 }));
 
@@ -93,7 +97,30 @@ const environmentId = EnvironmentId.make("env-a");
 const projectId = ProjectId.make("project-a");
 const deliveryId = FactoryDeliveryId.make("delivery-1");
 
-function Harness({ severalRepositories }: { readonly severalRepositories?: boolean }) {
+const repository = (
+  path: string,
+  number: number,
+  outcome?: "merged",
+): FactoryDeliveryRepository => ({
+  path,
+  name: path,
+  submodule: false,
+  baseBranch: "main",
+  changed: true,
+  pullRequest: {
+    number,
+    url: `https://github.com/acme/${path}/pull/${number}`,
+    ...(outcome === undefined ? {} : { outcome }),
+  },
+});
+// Three repositories: the project merges shared, then api, then the rest by path.
+const threeRepositories = [repository("web", 3), repository("api", 2), repository("shared", 1)];
+
+function Harness({
+  repositories,
+}: {
+  readonly repositories?: ReadonlyArray<FactoryDeliveryRepository>;
+}) {
   const merge = useFactoryMerge({
     environmentId,
     projectId,
@@ -103,7 +130,16 @@ function Harness({ severalRepositories }: { readonly severalRepositories?: boole
       itemRef: { sourceId, itemId: WorkItemId.make("fd-aaaaaa") },
       itemKey: "fd-aaaaaa",
       invalid: false,
-      ...(severalRepositories === undefined ? {} : { severalRepositories }),
+      // As the section and the list row hand them over: rows, by path until the order loads.
+      ...(repositories === undefined
+        ? {}
+        : {
+            repositories: factoryDeliveryRepositories({
+              repositories,
+              pullRequest: undefined,
+              branchCleanup: undefined,
+            }),
+          }),
     },
   });
   return <FactoryMergeButton merge={merge} disabled={false} />;
@@ -112,8 +148,8 @@ function Harness({ severalRepositories }: { readonly severalRepositories?: boole
 let root: Root;
 let container: HTMLElement;
 
-const render = (severalRepositories?: boolean) =>
-  act(() => root.render(<Harness severalRepositories={severalRepositories} />));
+const render = (repositories?: ReadonlyArray<FactoryDeliveryRepository>) =>
+  act(() => root.render(<Harness repositories={repositories} />));
 const mergeButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Merge"]');
 const confirm = async () => {
   await act(async () => mergeButton()?.click());
@@ -221,12 +257,13 @@ describe("Merge in the item's Factory section", () => {
       calls.push("factoryMerge");
       return AsyncResult.success({});
     });
-    render(true);
+    render(threeRepositories);
     await act(async () => mergeButton()?.click());
     const [title, message] = alert.mock.calls[0] ?? [];
     expect(title).toBe("Merge every pull request of this delivery?");
+    // Named in the order Factory merges them: the project's merge order, then the rest by path.
     expect(message).toBe(
-      "Factory merges each in the project's order, none unless all can, and marks fd-aaaaaa done when they land.",
+      "Factory merges shared, api and web in that order, none unless all can, and marks fd-aaaaaa done when they land.",
     );
     const buttons = alert.mock.calls[0]?.[2] ?? [];
     await act(async () => buttons.find(({ text }) => text === "Merge")?.onPress?.());
@@ -247,7 +284,18 @@ describe("Merge in the item's Factory section", () => {
 
   it("offers no merge of several repositories without the Factory merge grant", () => {
     permitted.factory = false;
-    render(true);
+    render(threeRepositories);
     expect(container.querySelector("button")).toBeNull();
+  });
+
+  it("names only those left to merge once a merge stopped part way", async () => {
+    factoryMerge.mockImplementation(async () => AsyncResult.success({}));
+    permitted.close = false;
+    render([repository("web", 3), repository("api", 2), repository("shared", 1, "merged")]);
+    await confirm();
+    expect(alert.mock.calls[0]?.[1]).toBe(
+      "Factory merges api and web in that order, and none unless all can.",
+    );
+    expect(factoryMerge).toHaveBeenCalledWith({ environmentId, input: { deliveryId } });
   });
 });

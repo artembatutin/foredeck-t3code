@@ -5098,6 +5098,7 @@
   "a7fa3bb3284419c4": "할당되지 않음",
   "453dfba31f6299d7": "Factory 전달",
   "49633541fa3524b0": "시작되지 않음",
+  "b219b77048878583": "project folder",
   "87a6270ebb11307a": ["Criterion ", ["criterion"], " left for you to check"],
   "e2bd8031929b1608": ["Criterion ", ["criterion"], " checked in the pull request"],
   "e946f877aa3779e8": ["기준 ", ["criterion"], " ", ["status"]],
@@ -5197,6 +5198,17 @@
   "215a7c05b0ec4763": "Factory가 작성된 그대로는 이를 거부했습니다.",
   "117ef81eae108428": "Factory가 작성된 그대로는 이 작업을 거부했습니다.",
   "e854e7f734a6b464": ["기준 ", ["criterion"], "에 대한 테스트 계획 항목을 추가하세요."],
+  "c9c131ad015b923c": [["repositories"], " closed without merging"],
+  "68984831190834ac": [["repositories"], " open"],
+  "1054a8a8caac7e71": [["merged"], " of ", ["total"], " merged"],
+  "27df23cce57a4d0e": [["repositories"], " not opened yet"],
+  "abc28caf17d304e3": "Did not merge",
+  "9955202f5011daa3": "Not tried",
+  "61163334f64bc1dc": "Not opened yet",
+  "f14189af07d5a28b": "Open",
+  "cf851a97a4e958ec": "Merged",
+  "e722a665aafc0738": "Closed without merging",
+  "f0e95e1d64d48759": "Unknown",
   "bf4958d9d5641181": [
     "예약된 작업 ",
     ["titles"],
@@ -5456,6 +5468,7 @@
   "d7211fd17b744bf2": "Remove the worktree",
   "9b963f84afda1760": "A cancelled delivery's branch",
   "999fff6c4021c969": "Propose old branches for deletion",
+  "51330c97f11e2739": "Repository merge order",
   "79e6565235a1f62c": "켜짐",
   "426602b704f7645a": "꺼짐",
   "2e6f385545eadb77": [["value"], " (제공되지 않음)"],
@@ -7204,6 +7217,7 @@
     }
   ],
   "6d9d3cb2e12af0d4": "근거 경로",
+  "b6bcd5a674924f68": "풀 리퀘스트",
   "399998f7ef2e4730": "리뷰 보기",
   "4bf7edf61602629b": "JSON 보기",
   "4337f1828110da57": ["심각도 높음 (", ["count"], ")"],
@@ -7349,13 +7363,20 @@
   "30d0d8a5d9453748": [["key"], "을(를) 대기열에서 제거"],
   "a0af5fd28cff54d3": "실행 취소가 적용되지 않았습니다. Work에서 항목을 다시 대기열에 추가하세요.",
   "87d2014222080543": "Factory가 요청을 완료하지 못했습니다. 다시 시도하세요.",
+  "1da1a30d6b4e1dd2": "and",
   "cf828a3d130c6246": "Merge every pull request of this delivery?",
-  "0774a5c3481bdb52": [
-    "Factory merges each in the project's order, none unless all can, and marks ",
+  "0897fdece7d1f642": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, none unless all can, and marks ",
     ["key"],
     " done when they land."
   ],
-  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
+  "f5f15bfc64f9c476": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, and none unless all can."
+  ],
   "75085049da5ef929": ["풀 리퀘스트 #", ["number"], "을(를) 병합할까요?"],
   "aa311678e6f4be9a": [
     "#",
@@ -10650,7 +10671,6 @@
   "61bff5d05f92355b": "스레드 제목 생성",
   "7baeba88b961ec4c": "환경 전체 설정입니다. 변경하려면 모든 프로젝트를 선택하세요.",
   "a0d4151ed3c7354d": "첫 메시지를 받는 텍스트 생성 모델로 새 스레드의 이름을 짓습니다. 끄면 첫 메시지가 제목으로 유지됩니다.",
-  "b6bcd5a674924f68": "풀 리퀘스트",
   "e2c145d54ad3df58": "병합 시 에이전트 크레딧 제거",
   "a3fb8ed4e97fd182": "지원하는 호스트에서 병합 및 스쿼시 메시지에 포함된 에이전트 크레딧을 제거하고 사람 공동 작성자는 유지합니다. 자동 병합에도 적용됩니다. 병합 큐, 스택 병합, 기존 커밋은 제외됩니다.",
   "35aeafc51ae40ad1": "기본 브랜치",

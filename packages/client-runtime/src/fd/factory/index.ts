@@ -182,6 +182,15 @@ export {
   type FactoryTimelineRow,
 } from "./section.ts";
 export {
+  factoryDeliveryRepositories,
+  factoryRepositoriesInMergeOrder,
+  factoryRepositoriesLine,
+  factoryRepositoryMergeStop,
+  factoryRepositoryStateLabel,
+  type FactoryRepositoryRow,
+  type FactoryRepositoryState,
+} from "./repositories.ts";
+export {
   addFactoryReviewer,
   chooseFactoryRoleModel,
   factoryAddReviewerBlocked,
@@ -193,7 +202,10 @@ export {
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   factorySettingsSaveReach,
+  moveFactoryRepository,
   moveFactoryReviewer,
+  factoryRepositoryMergeOrder,
+  withFactoryProjectRepositories,
   rebaseFactorySettingsDraft,
   removeFactoryReviewer,
   setFactoryRoleOption,

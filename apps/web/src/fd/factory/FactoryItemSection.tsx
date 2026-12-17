@@ -61,6 +61,7 @@ import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from ".
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { ReviewEvidence, ReviewNotesList } from "./FactoryReviewNotes";
+import { FactoryRepositoryList } from "./FactoryRepositoryList";
 import { FactoryStageList } from "./FactoryStageList";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
@@ -241,6 +242,7 @@ function ItemSection({
       queueAgainPermitted: onReleaseResult !== undefined,
       nowMs,
       merge: settings.data?.pipeline.merge,
+      repositoryMergeOrder: settings.data?.repositoryMergeOrder,
     },
     messages,
   );
@@ -277,6 +279,7 @@ function ItemSection({
             itemKey: item.key,
             invalid: item.invalid === undefined ? undefined : item.invalid !== null,
             severalRepositories: mergeListed?.repositories !== undefined,
+            repositories: view?.delivery.repositories,
           },
   });
   const busy = pending !== null || merge.merging;
@@ -639,6 +642,7 @@ function ItemSection({
         <p className="text-muted-foreground text-xs">{delivery.childRollup}</p>
       ) : null}
       {delivery.ended ? <DeliverySummary parts={delivery.summaryParts} /> : null}
+      {delivery.ended ? <FactoryRepositoryList rows={delivery.repositories} /> : null}
       {!delivery.ended ? (
         <FdCard className="text-sm" aria-label={gt`What this delivery needs next`}>
           {/* A card waiting on the owner says why and what to do before its buttons. */}
@@ -665,6 +669,7 @@ function ItemSection({
           ) : delivery.nextAction.step !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.nextAction.step}</p>
           ) : null}
+          <FactoryRepositoryList rows={delivery.repositories} />
           {delivery.nextAction.forYou ? actions : null}
           <ReviewerNotesForYou notes={reviewerNotes} folded={blockedLine !== undefined} />
           <DeliverySummary parts={delivery.summaryParts} />

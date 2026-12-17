@@ -27,6 +27,11 @@ import type { M } from "gt-i18n";
 
 import { factoryBranchCleanupLine } from "./branchCleanup.ts";
 import {
+  factoryDeliveryRepositories,
+  factoryRepositoriesLine,
+  type FactoryRepositoryRow,
+} from "./repositories.ts";
+import {
   currentDelivery,
   factoryAgoLabel,
   FACTORY_STAGE_LABELS,
@@ -549,6 +554,13 @@ export interface FactoryDeliveryView {
   readonly branch: string | undefined;
   /** What became of its branch once it ended; undefined until then. */
   readonly branchCleanup: string | undefined;
+  /**
+   * Each repository it changed, in merge order, with its pull request and branch; one entry for a
+   * project of one repository. See `factoryDeliveryRepositories`.
+   */
+  readonly repositories: ReadonlyArray<FactoryRepositoryRow>;
+  /** Those repositories in one line, when there are several; see `factoryRepositoriesLine`. */
+  readonly repositoriesLine: string | undefined;
   readonly controls: FactoryControls;
   readonly timeline: ReadonlyArray<FactoryTimelineRow>;
   /** The timeline as its Stage history lists it; see `FactoryHistoryRow`. */
@@ -842,6 +854,8 @@ export function factoryDeliveryView(
     };
     /** Who merges the project's pull requests; undefined until its settings load. */
     readonly merge?: FactoryMergeDecider | undefined;
+    /** The project's `repositoryMergeOrder`; by path alone until its settings load. */
+    readonly repositoryMergeOrder?: ReadonlyArray<string> | undefined;
     /** Now, for how long ago it ended; without it the section leaves that out. */
     readonly nowMs?: number;
   },
@@ -885,6 +899,7 @@ export function factoryDeliveryView(
     current.status === "done" || (nextAction.readyForReview && !automatic)
       ? factoryDeliveryLine(current, input.pullRequestThread, input.nowMs, resolve)
       : [];
+  const repositories = factoryDeliveryRepositories(current, input.repositoryMergeOrder, resolve);
   const controlsNote = factoryControlsNote({
     delivery: current,
     connected,
@@ -946,6 +961,8 @@ export function factoryDeliveryView(
     rounds: current.rounds,
     branch: current.branch,
     branchCleanup: factoryBranchCleanupLine(current.branchCleanup, resolve),
+    repositories,
+    repositoriesLine: factoryRepositoriesLine(repositories, resolve),
     controls: {
       stop: connected && controls.stop && permitted.stop,
       resume: connected && controls.resume && permitted.resume,

@@ -6,23 +6,29 @@ import {
 } from "@t3tools/contracts";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
+import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
+import * as Factory from "./index.ts";
 import {
+  authorCommits,
   drainFactory,
   fakePullRequest,
   git,
+  type Services,
   stateOf,
   threadProjection,
   verifyCommands,
   withProject,
+  type World,
 } from "./testkit/deliveryHarness.ts";
 import {
   authorAndReview,
   awaitedRun,
   itemStatus,
+  passingReview,
   reviewPasses,
   statusWrites,
 } from "./testkit/followThrough.ts";
@@ -252,6 +258,178 @@ describe("Factory's automatic merge of a branch that conflicts with its base", (
           );
         }),
       automatic(writes),
+    );
+  });
+});
+
+/** Someone lands `export.ts`, or `file`, with `text` on the remote main at `root`; its new tip. */
+const baseLands = (root: string, file: string, text: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fileSystem.writeFileString(path.join(root, file), text);
+    yield* git(root, ["add", "-A"]);
+    yield* git(root, [
+      "-c",
+      "user.name=Grace Hopper",
+      "-c",
+      "user.email=grace@example.com",
+      "commit",
+      "--no-verify",
+      "-m",
+      `feat: land ${file}`,
+    ]);
+    yield* git(root, ["push", "origin", "main"]);
+    return (yield* git(root, ["rev-parse", "HEAD"])).trim();
+  }).pipe(Effect.orDie);
+
+/** Reviews of a workspace cite a file by its repository. */
+const workspaceReview = {
+  ...passingReview(),
+  acceptance: passingReview().acceptance.map((criterion) => ({
+    ...criterion,
+    paths: ["api/export.ts"],
+  })),
+};
+
+/** A project of the repositories `api` and `web`, which merge in that order. */
+const inWorkspace = <A, E>(
+  writes: ReturnType<typeof statusWrites>,
+  body: (world: World) => Effect.Effect<A, E, Services>,
+  merge: "automatic" | "owner" = "automatic",
+) =>
+  withProject(verifyCommands.passes, body, {
+    ...automatic(writes),
+    merge,
+    repositories: { names: ["api", "web"] },
+  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+
+/** The author commits `export.ts` in `api` and `web`; the reviewer passes it. */
+const deliverWorkspace = (
+  world: World,
+  author: {
+    readonly deliveryId: FactoryDeliveryId;
+    readonly runId: Parameters<World["endRun"]>[0];
+    readonly worktreePath: string;
+  },
+) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    for (const name of ["api", "web"]) {
+      yield* authorCommits(path.join(author.worktreePath, name), `feat: add the ${name} export`);
+    }
+    yield* world.endRun(author.runId, "completed");
+    const reviewer = yield* awaitedRun(author.deliveryId);
+    yield* Effect.flatMap(Factory.FactoryService.FactoryService, (factory) =>
+      factory.submitReview({ threadId: reviewer.threadId, review: workspaceReview }),
+    );
+    yield* world.endRun(reviewer.runId, "completed");
+    yield* drainFactory;
+  }).pipe(Effect.orDie);
+
+describe("Factory's automatic merge of a workspace whose base conflicts", () => {
+  it.live("refreshes no repository and runs one conflict round naming repository and file", () => {
+    const writes = statusWrites();
+    return inWorkspace(writes, (world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const author = yield* world.start;
+        const repository = (name: string) => path.join(author.worktreePath, name);
+        // `api`'s base moves cleanly; `web`'s changes the file its author changes too.
+        const apiTip = yield* baseLands(path.join(world.root, "api"), "base.txt", "landed\n");
+        const webTip = yield* baseLands(
+          path.join(world.root, "web"),
+          "export.ts",
+          "export const x = 2;\n",
+        );
+        yield* deliverWorkspace(world, author);
+
+        assert.lengthOf(world.hostedMerges, 0);
+        const state = yield* stateOf(author.deliveryId);
+        const reviewed = state.receipts.at(-1)?.repositories ?? assert.fail("No receipt.");
+        const approvedIn = (name: string) =>
+          reviewed.find(({ path }) => path === name)?.headSha ?? assert.fail(`No ${name}.`);
+        // The first repository's branch is still at its approved commit, without `api`'s base.
+        const apiHead = (yield* git(repository("api"), ["rev-parse", "HEAD"])).trim();
+        assert.strictEqual(apiHead, approvedIn("api"));
+        const holdsApiBase = yield* git(repository("api"), [
+          "merge-base",
+          "--is-ancestor",
+          apiTip,
+          "HEAD",
+        ]).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+        assert.isFalse(holdsApiBase);
+        assert.strictEqual(
+          (yield* git(repository("web"), ["rev-parse", "HEAD"])).trim(),
+          approvedIn("web"),
+        );
+        // No refresh started; one conflict round runs on the author thread.
+        assert.isUndefined(state.refresh);
+        assert.strictEqual(state.status, "running");
+        assert.strictEqual(state.stage, "follow_through");
+        assert.strictEqual(state.followThrough?.rounds, 1);
+        assert.strictEqual(
+          state.awaiting?.type === "run" && state.awaiting.threadId,
+          author.threadId,
+        );
+        const turn = yield* lastTurnText(author.threadId);
+        assert.include(turn, `Repository \`web\`: merge commit \`${webTip}\``);
+        assert.include(turn, "Merging it leaves these files conflicted:\n- `export.ts`");
+        assert.notInclude(turn, "Repository `api`");
+        // `web`'s own commits are judged from the base it is asked to merge.
+        assert.strictEqual(
+          state.repositories?.find(({ name }) => name === "web")?.baseline,
+          webTip,
+        );
+      }),
+    );
+  });
+
+  it.live("runs one conflict round when the host reports the second as conflicting", () => {
+    const writes = statusWrites();
+    return inWorkspace(
+      writes,
+      (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const author = yield* world.start;
+          const webTip = yield* baseLands(
+            path.join(world.root, "web"),
+            "export.ts",
+            "export const x = 2;\n",
+          );
+          yield* deliverWorkspace(world, author);
+          const opened = yield* stateOf(author.deliveryId);
+          assert.strictEqual(opened.status, "pr_open");
+          const web =
+            opened.repositories?.find(({ name }) => name === "web")?.pullRequest?.number ??
+            assert.fail("No pull request in web.");
+          // GitHub reports a pull request whose base moved in a conflicting way as conflicting.
+          world.setHostedMergeability(web, "conflicting");
+
+          // The owner's merge.
+          const factory = yield* Factory.FactoryService.FactoryService;
+          yield* factory.merge(author.deliveryId).pipe(Effect.orDie);
+          yield* drainFactory;
+
+          assert.lengthOf(world.hostedMerges, 0);
+          const state = yield* stateOf(author.deliveryId);
+          assert.isNull(state.block);
+          assert.strictEqual(state.status, "running");
+          assert.strictEqual(state.stage, "follow_through");
+          assert.strictEqual(state.followThrough?.rounds, 1);
+          assert.strictEqual(
+            state.awaiting?.type === "run" && state.awaiting.threadId,
+            author.threadId,
+          );
+          const turn = yield* lastTurnText(author.threadId);
+          assert.include(turn, `Repository \`web\`: merge commit \`${webTip}\``);
+          assert.include(turn, "Merging it leaves these files conflicted:\n- `export.ts`");
+        }),
+      "owner",
     );
   });
 });

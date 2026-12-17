@@ -7,6 +7,7 @@ import type {
 import {
   FACTORY_PROPOSE_AFTER_DAYS_MAX,
   FACTORY_REVIEWERS_MAX,
+  FACTORY_WORKSPACE_REPOSITORIES_MAX,
   type FactoryBranchSettings,
   type FactoryCleanupSettings,
   type FactoryCommand,
@@ -91,6 +92,13 @@ export interface FactorySettingsDraft {
   readonly intake: FactoryProjectSettings["intake"];
   readonly branches: FactoryBranchesDraft;
   readonly cleanup: FactoryCleanupDraft;
+  /**
+   * The order a delivery's pull requests merge in, by repository path, as saved and then edited.
+   * A path the project no longer has stays until a save drops it.
+   */
+  readonly repositoryMergeOrder: ReadonlyArray<string>;
+  /** The project's repository paths, once read; null keeps every saved path on save. */
+  readonly projectRepositories: ReadonlyArray<string> | null;
   /** Options a model change took off a role because its new model does not offer them. */
   readonly droppedRoleOptions: Partial<
     Record<FactoryRoleName, ReadonlyArray<ProviderOptionSelection>>
@@ -138,7 +146,10 @@ const cleanupDraft = (cleanup: FactoryCleanupSettings): FactoryCleanupDraft => (
 });
 
 /** The draft of a server value, unedited. */
-export const factorySettingsDraft = (settings: FactoryProjectSettings): FactorySettingsDraft => ({
+export const factorySettingsDraft = (
+  settings: FactoryProjectSettings,
+  projectRepositories: ReadonlyArray<string> | null = null,
+): FactorySettingsDraft => ({
   base: settings,
   verifyCommand: commandDraft(settings.verifyCommand),
   setupCommand: commandDraft(settings.setupCommand),
@@ -159,8 +170,57 @@ export const factorySettingsDraft = (settings: FactoryProjectSettings): FactoryS
   intake: settings.intake,
   branches: { ...settings.branches },
   cleanup: cleanupDraft(settings.cleanup),
+  repositoryMergeOrder: [...settings.repositoryMergeOrder],
+  projectRepositories,
   droppedRoleOptions: {},
 });
+
+/**
+ * The project's repositories in the order the draft merges their pull requests: those it names,
+ * in that order, then the rest as the project lists them. Paths the project no longer has are
+ * left out; without the project's repositories, the draft's order as it stands.
+ */
+export const factoryRepositoryMergeOrder = (draft: FactorySettingsDraft): ReadonlyArray<string> => {
+  const project = draft.projectRepositories;
+  if (project === null) return draft.repositoryMergeOrder;
+  const named = draft.repositoryMergeOrder.filter((path) => project.includes(path));
+  return [...new Set([...named, ...project])];
+};
+
+/** Moves a repository one place earlier (-1) or later (1) in the merge order; no-op at either end. */
+export const moveFactoryRepository = (
+  draft: FactorySettingsDraft,
+  path: string,
+  offset: -1 | 1,
+): FactorySettingsDraft => {
+  const order = [...factoryRepositoryMergeOrder(draft)];
+  const from = order.indexOf(path);
+  const to = from + offset;
+  const moving = order[from];
+  const other = order[to];
+  if (from < 0 || moving === undefined || other === undefined) return draft;
+  order[to] = moving;
+  order[from] = other;
+  // A saved path the project no longer has is kept until the owner saves.
+  const gone = draft.repositoryMergeOrder.filter((entry) => !order.includes(entry));
+  return { ...draft, repositoryMergeOrder: [...order, ...gone] };
+};
+
+/** The draft once the project's repositories are read; its order is left as it is until a save. */
+export const withFactoryProjectRepositories = (
+  draft: FactorySettingsDraft,
+  projectRepositories: ReadonlyArray<string>,
+): FactorySettingsDraft => ({ ...draft, projectRepositories });
+
+/** The order a save stores: without paths the project no longer has, once it is known. */
+const repositoryMergeOrderFromDraft = (draft: FactorySettingsDraft): ReadonlyArray<string> => {
+  const project = draft.projectRepositories;
+  const kept =
+    project === null
+      ? draft.repositoryMergeOrder
+      : draft.repositoryMergeOrder.filter((path) => project.includes(path));
+  return [...new Set(kept)].slice(0, FACTORY_WORKSPACE_REPOSITORIES_MAX);
+};
 
 /**
  * A command from its draft. A cleared executable removes the command, whatever arguments the form
@@ -371,6 +431,7 @@ export const factorySettingsFromDraft = (
       intake: draft.intake,
       branches,
       cleanup,
+      repositoryMergeOrder: repositoryMergeOrderFromDraft(draft),
     },
   };
 };
@@ -429,6 +490,9 @@ const FACTORY_CLEANUP_NAMES = [
 const sameCleanup = (left: FactoryCleanupDraft, right: FactoryCleanupDraft) =>
   FACTORY_CLEANUP_NAMES.every((name) => left[name] === right[name]);
 
+const sameOrder = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
+  left.length === right.length && left.every((path, index) => path === right[index]);
+
 const FACTORY_LIMIT_NAMES = [
   "maxFixRounds",
   "maxReviewRounds",
@@ -469,7 +533,8 @@ export type FactorySettingKey =
   | "topLevelStart"
   | "parentBranchPattern"
   | "parentPullRequestDraft"
-  | (typeof FACTORY_CLEANUP_NAMES)[number];
+  | (typeof FACTORY_CLEANUP_NAMES)[number]
+  | "repositoryMergeOrder";
 
 const factorySettingLabels = {
   verifyCommand: msg("Verify command"),
@@ -495,6 +560,7 @@ const factorySettingLabels = {
   removeWorktree: msg("Remove the worktree"),
   onCancel: msg("A cancelled delivery's branch"),
   proposeAfterDays: msg("Propose old branches for deletion"),
+  repositoryMergeOrder: msg("Repository merge order"),
 } satisfies Record<FactorySettingKey, Parameters<M>[0]>;
 
 type FactorySettingChange = { readonly differs: boolean; readonly key: FactorySettingKey };
@@ -554,6 +620,10 @@ const factorySettingsComparison = (
       differs: draft.cleanup[name] !== unedited.cleanup[name],
       key: name,
     })),
+    {
+      differs: !sameOrder(draft.repositoryMergeOrder, unedited.repositoryMergeOrder),
+      key: "repositoryMergeOrder",
+    },
   ];
 };
 
@@ -575,7 +645,8 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
     FACTORY_LIMIT_NAMES.some((limit) => draft.limits[limit] !== unedited.limits[limit]) ||
     !samePipeline(draft.pipeline, unedited.pipeline) ||
     !sameBranches(draft.branches, unedited.branches) ||
-    !sameCleanup(draft.cleanup, unedited.cleanup)
+    !sameCleanup(draft.cleanup, unedited.cleanup) ||
+    !sameOrder(draft.repositoryMergeOrder, unedited.repositoryMergeOrder)
   );
 };
 
@@ -611,6 +682,8 @@ const FACTORY_SETTINGS_FIXED_AT_START: ReadonlySet<FactorySettingKey> = new Set(
   "topLevelStart",
   "parentBranchPattern",
   "parentPullRequestDraft",
+  // A delivery keeps the merge order it started with.
+  "repositoryMergeOrder",
 ]);
 
 /**
@@ -635,7 +708,9 @@ export const rebaseFactorySettingsDraft = (
   draft: FactorySettingsDraft,
   next: FactoryProjectSettings,
 ): FactorySettingsDraft => {
-  if (!factorySettingsDraftEdited(draft)) return factorySettingsDraft(next);
+  if (!factorySettingsDraftEdited(draft)) {
+    return factorySettingsDraft(next, draft.projectRepositories);
+  }
   const followed = (role: FactoryRoleName) =>
     sameSelection(draft.roles[role], draft.base.roles[role]) ? next.roles[role] : draft.roles[role];
   return {
@@ -650,6 +725,9 @@ export const rebaseFactorySettingsDraft = (
     cleanup: sameCleanup(draft.cleanup, cleanupDraft(draft.base.cleanup))
       ? cleanupDraft(next.cleanup)
       : draft.cleanup,
+    repositoryMergeOrder: sameOrder(draft.repositoryMergeOrder, draft.base.repositoryMergeOrder)
+      ? [...next.repositoryMergeOrder]
+      : draft.repositoryMergeOrder,
     roles: {
       planner: followed("planner"),
       author: followed("author"),

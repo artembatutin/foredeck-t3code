@@ -78,7 +78,7 @@ import {
   readReviewEvidence,
   reviewBasis,
 } from "./FactoryReview.ts";
-import type { FactoryBaseConflict } from "./git/baseConflict.ts";
+import type { FactoryDeliveryBaseConflict } from "./git/baseConflict.ts";
 import { FactoryBranchStartError, readBranchCreation } from "./git/branchStart.ts";
 import { FactoryForgeScopes, workflowScopeNoteOf } from "./git/credentialScope.ts";
 import * as FactorySettings from "./FactorySettings.ts";
@@ -119,7 +119,7 @@ import {
 } from "./git/deliveryWorkspace.ts";
 import { classifyOnce } from "./review/criteriaClasses.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
-import { renderConflictPrompt } from "./prompts/conflict.ts";
+import { renderConflictPrompt, renderWorkspaceConflictPrompt } from "./prompts/conflict.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./prompts/fixReview.ts";
 import { renderFixVerifyPrompt } from "./prompts/fixVerify.ts";
@@ -471,13 +471,21 @@ export class FactoryThreadEffects extends Context.Service<
     /**
      * Sends a conflict round on the thread the pull request is linked to, asking it to merge the
      * fetched base tip and resolve `base.files`, and reports its run with that tip as the baseline.
+     * In a workspace, each listed repository's, with its files under it.
      */
     readonly sendConflictTurn: (
       delivery: StoredFactoryDelivery,
       effect: Extract<FactoryEffect, { readonly type: "send_conflict_turn" }>,
-      base: FactoryBaseConflict,
+      base: FactoryDeliveryBaseConflict,
     ) => Effect.Effect<
-      { readonly runId: RunId; readonly baseline: string },
+      {
+        readonly runId: RunId;
+        readonly baseline?: string;
+        readonly repositoryBaselines?: ReadonlyArray<{
+          readonly name: string;
+          readonly baseline: string;
+        }>;
+      },
       FactoryThreadEffectFailure
     >;
     /**
@@ -3486,12 +3494,28 @@ const make = Effect.gen(function* () {
                 (yield* factorySettings.get(projectId)).verifyCommand,
                 project.workspaceRoot,
               );
+        const verifyLine = verifyCommand === null ? null : commandLine({ command: verifyCommand });
+        if ("repositories" in base) {
+          const text = renderWorkspaceConflictPrompt({
+            branch: state.branch,
+            repositories: base.repositories,
+            verifyCommand: verifyLine,
+          });
+          const { runId } = yield* sendTurn(delivery, effect, "merge-conflict", text);
+          return {
+            runId,
+            repositoryBaselines: base.repositories.map(({ repository, sha }) => ({
+              name: repository,
+              baseline: sha,
+            })),
+          };
+        }
         const text = renderConflictPrompt({
           branch: state.branch,
           baseBranch: base.branch,
           baseSha: base.sha,
           files: base.files,
-          verifyCommand: verifyCommand === null ? null : commandLine({ command: verifyCommand }),
+          verifyCommand: verifyLine,
         });
         const { runId } = yield* sendTurn(delivery, effect, "merge-conflict", text);
         return { runId, baseline: base.sha };

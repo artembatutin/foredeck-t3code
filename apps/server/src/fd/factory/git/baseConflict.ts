@@ -11,6 +11,19 @@ export interface FactoryBaseConflict {
   readonly files: ReadonlyArray<string>;
 }
 
+/** The base of one repository of a workspace, by its name there. */
+export interface FactoryRepositoryBaseConflict extends FactoryBaseConflict {
+  readonly repository: string;
+}
+
+/**
+ * What a conflict round merges: the delivery's one base, or in a workspace of several
+ * repositories each base it is asked to bring in, by repository.
+ */
+export type FactoryDeliveryBaseConflict =
+  | FactoryBaseConflict
+  | { readonly repositories: ReadonlyArray<FactoryRepositoryBaseConflict> };
+
 const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const FETCH_TIMEOUT_MS = 300_000;
 

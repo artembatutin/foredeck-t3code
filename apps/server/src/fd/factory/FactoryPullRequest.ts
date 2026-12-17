@@ -64,7 +64,11 @@ import {
   evaluateSavedPullRequest,
   FactoryPublicationProblem,
 } from "./git/settle.ts";
-import { type FactoryBaseConflict, readBaseConflict } from "./git/baseConflict.ts";
+import {
+  type FactoryDeliveryBaseConflict,
+  type FactoryRepositoryBaseConflict,
+  readBaseConflict,
+} from "./git/baseConflict.ts";
 import { describeHostFailure } from "./git/hostFailure.ts";
 import {
   type FactoryHostServerError,
@@ -72,7 +76,8 @@ import {
   retryingHostRequest,
 } from "./git/hostRetry.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
-import { makeDeliveryCheckouts } from "./git/deliveryWorkspace.ts";
+import { repositoryLabel } from "./git/workspaceState.ts";
+import { makeDeliveryCheckouts, readDeliveryWorkspace } from "./git/deliveryWorkspace.ts";
 import { openParentPullRequest } from "./parentPullRequest.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -87,7 +92,9 @@ import {
   workspaceMergeOrder,
 } from "./pipeline/state.ts";
 import type {
+  FactoryBaseRefresh,
   FactoryDeliveryState,
+  FactoryMovedRepositoryBase,
   FactoryEffect,
   FactoryEvent,
   FactoryOpenedPullRequest,
@@ -451,12 +458,22 @@ export class FactoryPullRequestBaseUnreadableError extends Schema.TaggedError<Fa
  */
 export class FactoryPullRequestBaseMergeError extends Schema.TaggedError<FactoryPullRequestBaseMergeError>()(
   "FactoryPullRequestBaseMergeError",
-  { deliveryId: FactoryDeliveryId, baseBranch: Schema.String, conflicted: Schema.Boolean },
+  {
+    deliveryId: FactoryDeliveryId,
+    baseBranch: Schema.String,
+    conflicted: Schema.Boolean,
+    /** The repository of a workspace whose base it was; every other one was put back too. */
+    repository: Schema.optionalKey(Schema.String),
+  },
 ) {
   override get message(): string {
+    const branch =
+      this.repository === undefined
+        ? "the branch"
+        : `the branch in repository ${repositoryLabel(this.repository)}`;
     return this.conflicted
-      ? `Bringing ${this.baseBranch}'s latest changes into the branch conflicts. Resume to try again.`
-      : `Factory could not bring ${this.baseBranch}'s latest changes into the branch. Resume to try again.`;
+      ? `Bringing ${this.baseBranch}'s latest changes into ${branch} conflicts. Resume to try again.`
+      : `Factory could not bring ${this.baseBranch}'s latest changes into ${branch}. Resume to try again.`;
   }
 }
 
@@ -566,6 +583,10 @@ export type FactoryPullRequestError =
   | WorkDomainError
   | GitManagerServiceError;
 
+/** A file of a workspace's repository, by its path from the workspace's project folder. */
+const inRepository = (repository: string, file: string) =>
+  repository === "" ? file : `${repository}/${file}`;
+
 /**
  * What a merge came to: the host merged the pull request, or took the merge in (`merged` false),
  * or, asked to verify on its base first, Factory found the base `branch` moved to `base`, which the
@@ -573,7 +594,7 @@ export type FactoryPullRequestError =
  */
 export type FactoryMergeResult =
   | { readonly type: "merged"; readonly merged: boolean }
-  | { readonly type: "base_moved"; readonly base: string; readonly branch: string };
+  | ({ readonly type: "base_moved" } & FactoryBaseRefresh);
 
 /**
  * The delivery's published pull request and the thread core's watch wakes (a parent's last
@@ -661,9 +682,9 @@ export class FactoryPullRequest extends Context.Service<
       options: { readonly verifiesOnBase: boolean },
     ) => Effect.Effect<FactoryMergeResult, FactoryPullRequestError>;
     /**
-     * Merges the base tip the effect names into the approved commit in the delivery's worktree,
-     * as a merge commit with a Conventional Commits subject under the identity that committed the
-     * approved commit, and returns it. Rewrites nothing; a merge that fails is aborted.
+     * Merges each base tip the effect names into its approved commit with a merge commit under
+     * that commit's committer, and returns the new head. Rewrites nothing: a merge that fails is
+     * aborted, and in a workspace every repository is put back at its approved commit.
      */
     readonly refreshBase: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
@@ -672,10 +693,12 @@ export class FactoryPullRequest extends Context.Service<
     /**
      * The base branch the delivery's open pull request merges into, fetched now into its worktree,
      * with the paths a merge of its tip would leave conflicted, for a conflict round to resolve.
+     * In a workspace, each open pull request's base that conflicts, or when none does each that
+     * moved.
      */
     readonly readBase: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
-    ) => Effect.Effect<FactoryBaseConflict, FactoryPullRequestError>;
+    ) => Effect.Effect<FactoryDeliveryBaseConflict, FactoryPullRequestError>;
     readonly release: (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => Effect.Effect<
       Option.Option<{
         readonly threadId: ThreadId;
@@ -2647,6 +2670,7 @@ const make = Effect.gen(function* () {
    */
   const mergeWorkspace = Effect.fn("FactoryPullRequest.mergeWorkspace")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    options: { readonly verifiesOnBase: boolean },
   ) {
     const { deliveryId, state } = delivery;
     const missing = new FactoryPullRequestBasisMissingError({ deliveryId });
@@ -2693,11 +2717,9 @@ const make = Effect.gen(function* () {
           ? "could not be read from its host"
           : saved.state !== "open"
             ? "is closed"
-            : saved.mergeability === "conflicting"
-              ? "conflicts with its base branch"
-              : saved.headSha !== undefined && saved.headSha !== approvedSha
-                ? "no longer holds the reviewed commit"
-                : undefined;
+            : saved.headSha !== undefined && saved.headSha !== approvedSha
+              ? "no longer holds the reviewed commit"
+              : undefined;
       return why === undefined ? [] : [{ ...named({ ...each, approvedSha }), why }];
     });
     if (unmergeable.length > 0) {
@@ -2706,6 +2728,76 @@ const make = Effect.gen(function* () {
         unmergeable,
         merged: merged.map(named),
       });
+    }
+    // The host would refuse them: each branch has to take in its base first, in one round.
+    const hostConflicting = rest.filter(({ saved }) => saved?.mergeability === "conflicting");
+    const [firstConflicting] = hostConflicting;
+    if (firstConflicting !== undefined) {
+      const files = yield* Effect.forEach(hostConflicting, ({ repository, cwd, saved }) =>
+        saved === null
+          ? Effect.succeed([])
+          : readBaseConflict({
+              worktreePath: cwd,
+              branch: state.branch,
+              baseBranch: saved.baseBranch,
+            }).pipe(
+              Effect.provideContext(context),
+              Effect.map((base) =>
+                (base?.files ?? []).map((file) => inRepository(repository, file)),
+              ),
+            ),
+      );
+      return yield* new FactoryPullRequestConflictError({
+        deliveryId,
+        number: firstConflicting.pullRequest.number,
+        files: files.flat(),
+      });
+    }
+    // Verified as a whole, the workspace merges only on top of everything each base holds. Once
+    // one of its pull requests merged, a base that moved since holds the delivery's own work.
+    if (options.verifiesOnBase && merged.length === 0) {
+      const bases = yield* Effect.forEach(rest, (each) =>
+        Effect.gen(function* () {
+          const base =
+            each.saved === null
+              ? null
+              : yield* readBaseConflict({
+                  worktreePath: each.cwd,
+                  branch: state.branch,
+                  baseBranch: each.saved.baseBranch,
+                }).pipe(Effect.provideContext(context));
+          const held =
+            base === null ? null : yield* holdsCommit(each.cwd, each.approvedSha, base.sha);
+          if (base === null || held === null) {
+            return yield* new FactoryPullRequestBaseUnreadableError({
+              deliveryId,
+              number: each.pullRequest.number,
+            });
+          }
+          return { ...each, base, held };
+        }),
+      );
+      const moved = bases.filter(({ held }) => !held);
+      const [conflicting] = moved.filter(({ base }) => base.files.length > 0);
+      if (conflicting !== undefined) {
+        return yield* new FactoryPullRequestConflictError({
+          deliveryId,
+          number: conflicting.pullRequest.number,
+          files: moved.flatMap(({ repository, base }) =>
+            base.files.map((file) => inRepository(repository, file)),
+          ),
+        });
+      }
+      if (moved.length > 0) {
+        return {
+          type: "base_moved",
+          repositories: moved.map(({ repository, base }) => ({
+            name: repository,
+            base: base.sha,
+            branch: base.branch,
+          })),
+        } as const;
+      }
     }
     let allMerged = true;
     for (const [at, each] of rest.entries()) {
@@ -2754,7 +2846,7 @@ const make = Effect.gen(function* () {
       const { pullRequest } = state;
       if (pullRequest === null)
         return yield* new FactoryPullRequestBasisMissingError({ deliveryId });
-      if (state.repositories !== undefined) return yield* mergeWorkspace(delivery);
+      if (state.repositories !== undefined) return yield* mergeWorkspace(delivery, options);
       const basis =
         state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
       // A merge a restart cut short before its result was stored is not asked for again.
@@ -2854,67 +2946,138 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /**
+   * Merges the base tip `moved.base` into HEAD at `cwd` with a merge commit under the identity
+   * that committed HEAD. A merge that fails is aborted, leaving HEAD as it was.
+   */
+  const mergeBaseInto = Effect.fn("FactoryPullRequest.mergeBaseInto")(function* (
+    cwd: string,
+    moved: { readonly base: string; readonly branch: string },
+  ) {
+    const run = (operation: string, args: ReadonlyArray<string>) =>
+      git.execute({
+        operation: `FactoryPullRequest.refreshBase.${operation}`,
+        cwd,
+        args,
+        allowNonZeroExit: true,
+        timeoutMs: 300_000,
+        maxOutputBytes: 1_000_000,
+      });
+    const failed = (conflicted: boolean) => ({ type: "failed", conflicted }) as const;
+    // The approved commit's committer makes the merge, as the branch's commits are made.
+    const committer = (yield* run("committer", ["log", "-1", "--format=%cn%x00%ce", "HEAD"])).stdout
+      .trim()
+      .split("\0");
+    const [name, email] = committer;
+    if (committer.length !== 2 || !name || !email) return failed(false);
+    const merged = yield* run("merge", [
+      "-c",
+      `user.name=${name}`,
+      "-c",
+      `user.email=${email}`,
+      "merge",
+      "--no-ff",
+      "--no-edit",
+      "-m",
+      `chore: bring in ${moved.branch}'s latest changes`,
+      moved.base,
+    ]);
+    if (merged.exitCode !== 0) {
+      const unmerged = yield* run("unmerged", ["diff", "--name-only", "--diff-filter=U"]);
+      yield* run("abort", ["merge", "--abort"]);
+      return failed(unmerged.stdout.trim().length > 0);
+    }
+    const head = (yield* run("head", ["rev-parse", "--verify", "HEAD^{commit}"])).stdout.trim();
+    if (head.length === 0) return failed(false);
+    return { type: "merged", head } as const;
+  });
+
+  /**
+   * A workspace's refresh: each moved base into its repository, every one checked at its approved
+   * commit first. When one cannot merge, those merged before it are put back at their approved
+   * commits, so no repository keeps part of the round.
+   */
+  const refreshWorkspace = Effect.fn("FactoryPullRequest.refreshWorkspace")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    repositories: ReadonlyArray<FactoryMovedRepositoryBase>,
+  ) {
+    const { deliveryId, state } = delivery;
+    const missing = new FactoryPullRequestBasisMissingError({ deliveryId });
+    const basis = yield* basisOf(delivery);
+    const checkouts = yield* checkoutsOf(state);
+    if (checkouts === null) return yield* missing;
+    const targets = yield* Effect.forEach(repositories, (moved) => {
+      const checkout = checkouts.find(({ name }) => name === moved.name);
+      const approvedSha = basis.task.receipt.repositories?.find(
+        ({ path }) => path === moved.name,
+      )?.headSha;
+      return checkout === undefined || approvedSha === undefined
+        ? Effect.fail(missing)
+        : Effect.succeed({ ...moved, cwd: checkout.path, approvedSha });
+    });
+    for (const target of targets) {
+      yield* requireApproved(
+        deliveryId,
+        { worktreePath: target.cwd, approvedSha: target.approvedSha },
+        target.name,
+      );
+    }
+    for (const [at, target] of targets.entries()) {
+      const result = yield* mergeBaseInto(target.cwd, target);
+      if (result.type === "merged") continue;
+      // Each merged before it held its approved commit on a clean tree, checked above.
+      for (const done of targets.slice(0, at)) {
+        yield* git.execute({
+          operation: "FactoryPullRequest.refreshBase.putBack",
+          cwd: done.cwd,
+          args: ["reset", "--hard", "--quiet", done.approvedSha],
+          timeoutMs: 30_000,
+        });
+      }
+      return yield* new FactoryPullRequestBaseMergeError({
+        deliveryId,
+        baseBranch: target.branch,
+        conflicted: result.conflicted,
+        repository: target.name,
+      });
+    }
+    const current = yield* readDeliveryWorkspace(basis.worktreePath, checkouts).pipe(
+      Effect.provideContext(context),
+    );
+    yield* Effect.logInfo("Brought in each repository's moved base; verifying again", {
+      deliveryId,
+      repositories: repositories.map(({ name }) => name),
+      headSha: current.headSha,
+    });
+    return current.headSha;
+  });
+
   const refreshBase: FactoryPullRequest["Service"]["refreshBase"] = Effect.fn(
     "FactoryPullRequest.refreshBase",
   )(
     function* (delivery, effect) {
+      if ("repositories" in effect) {
+        return yield* refreshWorkspace(delivery, effect.repositories);
+      }
       const { deliveryId, state } = delivery;
       const basis =
         state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
       yield* requireApproved(deliveryId, basis);
-      const cwd = basis.worktreePath;
-      const run = (operation: string, args: ReadonlyArray<string>) =>
-        git.execute({
-          operation: `FactoryPullRequest.refreshBase.${operation}`,
-          cwd,
-          args,
-          allowNonZeroExit: true,
-          timeoutMs: 300_000,
-          maxOutputBytes: 1_000_000,
-        });
-      const failed = (conflicted: boolean) =>
-        new FactoryPullRequestBaseMergeError({
+      const result = yield* mergeBaseInto(basis.worktreePath, effect);
+      if (result.type === "failed") {
+        return yield* new FactoryPullRequestBaseMergeError({
           deliveryId,
           baseBranch: effect.branch,
-          conflicted,
+          conflicted: result.conflicted,
         });
-      // The approved commit's committer makes the merge, as the branch's commits are made.
-      const committer = (yield* run("committer", [
-        "log",
-        "-1",
-        "--format=%cn%x00%ce",
-        "HEAD",
-      ])).stdout
-        .trim()
-        .split("\0");
-      const [name, email] = committer;
-      if (committer.length !== 2 || !name || !email) return yield* failed(false);
-      const merged = yield* run("merge", [
-        "-c",
-        `user.name=${name}`,
-        "-c",
-        `user.email=${email}`,
-        "merge",
-        "--no-ff",
-        "--no-edit",
-        "-m",
-        `chore: bring in ${effect.branch}'s latest changes`,
-        effect.base,
-      ]);
-      if (merged.exitCode !== 0) {
-        const unmerged = yield* run("unmerged", ["diff", "--name-only", "--diff-filter=U"]);
-        yield* run("abort", ["merge", "--abort"]);
-        return yield* failed(unmerged.stdout.trim().length > 0);
       }
-      const head = (yield* run("head", ["rev-parse", "--verify", "HEAD^{commit}"])).stdout.trim();
-      if (head.length === 0) return yield* failed(false);
       yield* Effect.logInfo("Brought in the base branch's latest changes; verifying again", {
         deliveryId,
         baseBranch: effect.branch,
         base: effect.base,
-        headSha: head,
+        headSha: result.head,
       });
-      return head;
+      return result.head;
     },
     (self, delivery, effect) =>
       self.pipe(
@@ -2923,7 +3086,8 @@ const make = Effect.gen(function* () {
             Effect.fail(
               new FactoryPullRequestBaseMergeError({
                 deliveryId: delivery.deliveryId,
-                baseBranch: effect.branch,
+                baseBranch:
+                  "repositories" in effect ? (effect.repositories[0]?.branch ?? "") : effect.branch,
                 conflicted: false,
               }),
             ),
@@ -2931,12 +3095,63 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  /**
+   * Each open pull request's base in a workspace, fetched now, that a conflict round merges: those
+   * that conflict, or when none does, each its repository's HEAD does not hold.
+   */
+  const readWorkspaceBase = Effect.fn("FactoryPullRequest.readWorkspaceBase")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+  ) {
+    const { deliveryId, state } = delivery;
+    const missing = new FactoryPullRequestBasisMissingError({ deliveryId });
+    const basis = yield* basisOf(delivery);
+    const checkouts = yield* checkoutsOf(state);
+    if (checkouts === null) return yield* missing;
+    const read = yield* Effect.forEach(
+      workspaceMergeOrder(state).flatMap(({ position, pullRequest }) =>
+        pullRequest === undefined || pullRequest.outcome !== undefined
+          ? []
+          : [{ position, pullRequest }],
+      ),
+      ({ position, pullRequest }) =>
+        Effect.gen(function* () {
+          const checkout = checkouts[position];
+          if (checkout === undefined) return yield* missing;
+          const saved = yield* readSaved(delivery, pullRequest, basis.author, checkout.path);
+          const base =
+            saved === null
+              ? null
+              : yield* readBaseConflict({
+                  worktreePath: checkout.path,
+                  branch: state.branch,
+                  baseBranch: saved.baseBranch,
+                }).pipe(Effect.provideContext(context));
+          const held = base === null ? null : yield* holdsCommit(checkout.path, "HEAD", base.sha);
+          if (base === null || held === null) {
+            return yield* new FactoryPullRequestBaseUnreadableError({
+              deliveryId,
+              number: pullRequest.number,
+            });
+          }
+          return { ...base, repository: checkout.name, held };
+        }),
+    );
+    const moved = read.filter(({ held }) => !held);
+    const conflicting = moved.filter(({ files }) => files.length > 0);
+    return {
+      repositories: (conflicting.length > 0 ? conflicting : moved).map(
+        ({ held: _, ...base }): FactoryRepositoryBaseConflict => base,
+      ),
+    };
+  });
+
   const readBase: FactoryPullRequest["Service"]["readBase"] = Effect.fn(
     "FactoryPullRequest.readBase",
   )(function* (delivery) {
     const { deliveryId, state } = delivery;
     const { pullRequest } = state;
     if (pullRequest === null) return yield* new FactoryPullRequestBasisMissingError({ deliveryId });
+    if (state.repositories !== undefined) return yield* readWorkspaceBase(delivery);
     const basis =
       state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
     const saved = yield* readSaved(delivery, pullRequest, basis.author);
