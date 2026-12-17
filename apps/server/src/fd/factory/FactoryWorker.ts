@@ -336,9 +336,11 @@ const describeEffect = (effect: FactoryEffect) => {
     case "merge_pr":
       return "merge the pull request";
     case "refresh_base":
-      return "repositories" in effect
-        ? "bring in the latest changes of each repository's base"
-        : `bring in ${effect.branch}'s latest changes`;
+      return "pins" in effect
+        ? "pin each merged submodule to its merged commit"
+        : "repositories" in effect
+          ? "bring in the latest changes of each repository's base"
+          : `bring in ${effect.branch}'s latest changes`;
     case "close_out":
       return "close out the merged pull request";
     case "create_children":
@@ -887,22 +889,13 @@ const make = Effect.gen(function* () {
             ),
           )
           .pipe(
-            Effect.map((result): FactoryEvent =>
-              result.type === "merged"
-                ? { type: "pr.merge_requested", effectId: effect.id, merged: result.merged }
-                : "repositories" in result
-                  ? {
-                      type: "pr.base_moved",
-                      effectId: effect.id,
-                      repositories: result.repositories,
-                    }
-                  : {
-                      type: "pr.base_moved",
-                      effectId: effect.id,
-                      base: result.base,
-                      branch: result.branch,
-                    },
-            ),
+            Effect.map((result): FactoryEvent => {
+              if (result.type === "merged") {
+                return { type: "pr.merge_requested", effectId: effect.id, merged: result.merged };
+              }
+              const { type: _, ...refresh } = result;
+              return { type: "pr.base_moved", effectId: effect.id, ...refresh };
+            }),
             Effect.catchTags({
               FactoryPullRequestConflictError: ({ files }) =>
                 Effect.succeed<FactoryEvent>({

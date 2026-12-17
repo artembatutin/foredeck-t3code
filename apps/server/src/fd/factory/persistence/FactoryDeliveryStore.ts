@@ -79,6 +79,14 @@ const StoredMovedRepositoryBase = Schema.Struct({
   branch: Schema.String,
 });
 
+/** A merged submodule's new pin, as a refresh round commits it. */
+const StoredMovedPin = Schema.Struct({
+  name: Schema.String,
+  submodule: Schema.String,
+  commit: Schema.String,
+  reviewed: Schema.Boolean,
+});
+
 const StoredEffect = Schema.Union([
   StoredLaunch,
   Schema.Struct({
@@ -165,6 +173,12 @@ const StoredEffect = Schema.Union([
     id: PositiveInt,
     type: Schema.Literal("refresh_base"),
     repositories: Schema.Array(StoredMovedRepositoryBase),
+  }),
+  // Added with merged submodules' pins.
+  Schema.Struct({
+    id: PositiveInt,
+    type: Schema.Literal("refresh_base"),
+    pins: Schema.Array(StoredMovedPin),
   }),
   // Added with conflict rounds.
   Schema.Struct({
@@ -474,6 +488,8 @@ const StoredDeliveryState = Schema.Struct({
       Schema.Struct({ base: Schema.String, branch: Schema.String }),
       // Added with refresh rounds across several repositories.
       Schema.Struct({ repositories: Schema.Array(StoredMovedRepositoryBase) }),
+      // Added with merged submodules' pins.
+      Schema.Struct({ pins: Schema.Array(StoredMovedPin) }),
     ]),
   ),
   // Added with already-done reports: absent while none stands, and from older rows.

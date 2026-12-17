@@ -213,12 +213,26 @@ export interface FactoryMovedRepositoryBase extends FactoryMovedBase {
 }
 
 /**
+ * A submodule of a workspace whose pull request merged as another commit than the one pinned:
+ * the repository `name` pins `submodule`, both by their names in the workspace, to `commit`, which
+ * is on the submodule's base branch and holds its merged work.
+ */
+export interface FactoryMovedPin {
+  readonly name: string;
+  readonly submodule: string;
+  readonly commit: string;
+  /** Whether `commit` holds the very files the review passed; else the workspace is reviewed again. */
+  readonly reviewed: boolean;
+}
+
+/**
  * What a refresh round brings in: the delivery's one base, or in a workspace of several
- * repositories each base that moved, by repository.
+ * repositories each base that moved, by repository, or each merged submodule's new pin.
  */
 export type FactoryBaseRefresh =
   | FactoryMovedBase
-  | { readonly repositories: ReadonlyArray<FactoryMovedRepositoryBase> };
+  | { readonly repositories: ReadonlyArray<FactoryMovedRepositoryBase> }
+  | { readonly pins: ReadonlyArray<FactoryMovedPin> };
 
 /** The stages whose failures repair rounds answer, and whose fingerprints stop a loop. */
 export type FactoryRepairedStage = Extract<FactoryStageName, "verify" | "review">;
@@ -542,10 +556,6 @@ export const workspaceMergeOrder = (
       return rank(left) - rank(right) || (left < right ? -1 : left > right ? 1 : 0);
     });
 };
-
-/** Whether the delivery opened a pull request in a submodule, which Factory leaves its owner to merge. */
-export const publishedSubmodule = (delivery: Pick<FactoryDeliveryState, "submodules">) =>
-  (delivery.submodules ?? []).some(({ pullRequest }) => pullRequest !== undefined);
 
 /**
  * The pull requests the delivery follows: every one a workspace of several repositories opened,
@@ -1071,8 +1081,8 @@ export type FactoryEvent =
   /**
    * A `merge_pr` result for a delivery with a verify command: its base `branch` moved to `base`,
    * which its approved commit does not hold and which merges into it cleanly, so Factory asked the
-   * host for nothing; it brings the base in and verifies again first. In a workspace, each
-   * repository whose base moved, before any of its pull requests merged.
+   * host for nothing; it brings the base in and verifies again first. In a workspace, each moved
+   * base, or each merged submodule's pin to move (`pins`).
    */
   | ({ readonly type: "pr.base_moved"; readonly effectId: number } & FactoryBaseRefresh)
   /** A `refresh_base` result: the base is merged in, and `headSha` is the merge commit. */
@@ -1524,7 +1534,8 @@ export interface FactoryDeliveryState {
   /**
    * Set while a `refresh` round brings the base tip `base` of `branch` into an approved commit and
    * verifies it, until the merge commit is approved or the round fails. The review passed the
-   * delivery's own change, so record approves that merge commit without a new review.
+   * delivery's own change, so record approves that merge commit without a new review. A round of
+   * `pins` commits each new pin instead, and holds no review only while every pin is `reviewed`.
    */
   readonly refresh?: FactoryBaseRefresh;
   /**
