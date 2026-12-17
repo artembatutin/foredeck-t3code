@@ -12,7 +12,17 @@ export interface FactoryListedRepository {
   readonly name: string;
   /** Its path from the project folder, `/`-separated, such as `../shared` beside it. */
   readonly path: string;
+  /** A submodule's: the name of the repository that pins it. */
+  readonly submoduleOf?: string;
 }
+
+/** How a submodule is marked where a repository is listed. */
+const submoduleNote = (submoduleOf: string | undefined) =>
+  submoduleOf === undefined ? "" : `, a submodule of ${shownPath(submoduleOf)}`;
+
+/** How to change a submodule: its own commit on the branch, then its new pin. */
+const SUBMODULE_RULE = (branch: string) =>
+  `A submodule checked out in a repository is a repository of its own, which Git leaves on no branch at the commit its repository pins. To change one, check out branch \`${branch}\` inside it with \`git switch -c ${branch}\` and commit there, then commit its new pin in the repository that holds it, with \`git add <its path>\`. Leave a submodule you do not change at its pin.`;
 
 /**
  * The author's list: each repository by its name, with its path from the project folder where
@@ -24,10 +34,13 @@ export const workspaceRepositoriesSection = (
 ): string =>
   [
     `This delivery spans ${repositories.length} repositories, each a worktree in this workspace with branch \`${branch}\` already checked out. Each by its name, with its path from the project folder where that differs:`,
-    ...repositories.map(({ name, path }) =>
-      path === name ? `- ${shownPath(name)}` : `- ${shownPath(name)} at \`${path}\``,
+    ...repositories.map(({ name, path, submoduleOf }) =>
+      path === name
+        ? `- ${shownPath(name)}${submoduleNote(submoduleOf)}`
+        : `- ${shownPath(name)} at \`${path}\`${submoduleNote(submoduleOf)}`,
     ),
     "Commit in each repository you change, on the branch already checked out there, and switch no branch. Leave the repositories you do not need to change alone. Change no file outside them: those are links to the owner's own files, and no commit holds them.",
+    SUBMODULE_RULE(branch),
   ].join("\n");
 
 /** One repository a review judges: its name in the workspace, worktree and commit range. */
@@ -40,6 +53,8 @@ export interface FactoryReviewedRepository {
   readonly baseline: string;
   /** Its verified head. */
   readonly headSha: string;
+  /** A submodule's: the name of the repository that pins it. */
+  readonly submoduleOf?: string;
 }
 
 /** Each repository the work changed, with its path, the commit it began at and its head. */
@@ -48,8 +63,8 @@ const changedList = (repositories: ReadonlyArray<FactoryReviewedRepository>) => 
   const unchanged = repositories.filter(({ baseline, headSha }) => baseline === headSha);
   return [
     ...changed.map(
-      ({ name, path, baseline, headSha }) =>
-        `- ${shownPath(name)} at \`${path}\`: began at ${baseline}, head ${headSha}, so its commits are \`${baseline}..${headSha}\``,
+      ({ name, path, baseline, headSha, submoduleOf }) =>
+        `- ${shownPath(name)}${submoduleNote(submoduleOf)} at \`${path}\`: began at ${baseline}, head ${headSha}, so its commits are \`${baseline}..${headSha}\``,
     ),
     ...(unchanged.length === 0
       ? []

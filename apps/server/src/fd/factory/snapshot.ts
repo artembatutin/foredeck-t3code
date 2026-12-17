@@ -488,7 +488,33 @@ const repositoriesOf = (
         },
       ];
     });
-  return listed.length === 0 ? undefined : listed;
+  // Each submodule its PR stage published, after the repositories, as a submodule.
+  const submodules = (state.submodules ?? []).map(
+    ({ name, submoduleOf, pullRequest, baseBranch }): FactoryDeliveryRepository => {
+      const owner = state.repositories?.find((repository) => repository.name === submoduleOf);
+      const headSha = verified?.find((repository) => repository.path === name)?.headSha;
+      return {
+        path: name,
+        name: name.split("/").at(-1) ?? name,
+        submodule: true,
+        baseBranch: baseBranch ?? branchOf(owner?.baseRef ?? "HEAD"),
+        changed: true,
+        ...(headSha === undefined ? {} : { headSha }),
+        ...(pullRequest === undefined
+          ? {}
+          : {
+              pullRequest: {
+                number: pullRequest.number,
+                url: pullRequest.url,
+                ...(threadId === undefined ? {} : { threadId }),
+                ...(pullRequest.outcome === undefined ? {} : { outcome: pullRequest.outcome }),
+              },
+            }),
+      };
+    },
+  );
+  const all = [...listed, ...submodules].slice(0, FACTORY_WORKSPACE_REPOSITORIES_MAX);
+  return all.length === 0 ? undefined : all;
 };
 
 /**

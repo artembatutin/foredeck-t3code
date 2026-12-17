@@ -59,6 +59,7 @@ import {
   readOutgoingCommits,
   readPushTarget,
   readSubmoduleCommits,
+  readSubmoduleWork,
 } from "./git/branchFacts.ts";
 import {
   evaluatePublication,
@@ -90,6 +91,8 @@ import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import {
   acceptedReview,
   deliveryPullRequests,
+  otherPullRequests,
+  publishedSubmodule,
   leftCriteria,
   followedThread,
   MERGE_CONFLICT_TEXT,
@@ -210,7 +213,9 @@ const describeProblem = (problem: FactoryPublicationProblem, branch: string) => 
     case "saved_pull_request":
       return "its saved title, body and head branch could not be read from the host";
     case "submodule":
-      return `its commits move submodule ${JSON.stringify(problem.path)} to a commit made inside it, which Factory cannot publish yet`;
+      return problem.rule === "no_remote"
+        ? `submodule ${JSON.stringify(problem.path)} holds commits to publish but has no remote Factory can push them to`
+        : `its commits move submodule ${JSON.stringify(problem.path)} to a commit made inside it, which Factory cannot publish yet`;
     default: {
       if (problem.rule === "criterion_missing") {
         return `its body does not hold criterion ${problem.criterion}, which review left to the pull request`;
@@ -240,6 +245,9 @@ const describeProblems = (problems: ReadonlyArray<FactoryPublicationProblem>, br
 const nextAction = (problems: ReadonlyArray<FactoryPublicationProblem>) => {
   const has = (...targets: ReadonlyArray<FactoryPublicationProblem["target"]>) =>
     problems.some(({ target, rule }) => targets.includes(target) && rule !== "wrong_branch");
+  if (problems.some(({ target, rule }) => target === "submodule" && rule === "no_remote")) {
+    return "Give the submodule a remote its commits can be pushed to, then Resume; or take its change and its new pin off the branch, then Resume; or cancel this delivery.";
+  }
   if (has("submodule")) {
     return "Push the submodule's commit from its own repository and point the branch at it there, or take the submodule's change off the branch, then Resume; or cancel this delivery.";
   }
@@ -504,6 +512,19 @@ export class FactoryPullRequestCrossLinkError extends Schema.TaggedError<Factory
   }
 }
 
+/**
+ * The delivery opened a pull request in a submodule, which Factory does not merge yet: its owner
+ * merges each, the submodule's first. Nothing was merged.
+ */
+export class FactoryPullRequestSubmoduleMergeError extends Schema.TaggedError<FactoryPullRequestSubmoduleMergeError>()(
+  "FactoryPullRequestSubmoduleMergeError",
+  { deliveryId: FactoryDeliveryId, submodules: Schema.Array(Schema.String) },
+) {
+  override get message(): string {
+    return `Factory does not merge a pull request in a submodule yet, and this delivery opened one in ${this.submodules.map((name) => `submodule ${name}`).join(", ")}. Nothing was merged: merge each pull request yourself, the submodule's before the one that pins it.`;
+  }
+}
+
 /** A parent's child delivery is not stored, so its Work item is unknown; no item was set done. */
 export class FactoryCloseOutChildMissingError extends Schema.TaggedError<FactoryCloseOutChildMissingError>()(
   "FactoryCloseOutChildMissingError",
@@ -583,6 +604,7 @@ export type FactoryPullRequestError =
   | FactoryPullRequestUnapprovedError
   | FactoryPullRequestNotOpenedError
   | FactoryPullRequestCrossLinkError
+  | FactoryPullRequestSubmoduleMergeError
   | FactoryPublicationRefusedError
   | FactoryPullRequestPublishedUnapprovedError
   | FactoryWorktreeMissingError
@@ -1060,6 +1082,8 @@ const make = Effect.gen(function* () {
       readonly approvedSha: string;
       /** A workspace repository's own; the delivery's when absent. */
       readonly baseline?: string | null;
+      /** Its submodules the delivery publishes first, by path here, with their commits. */
+      readonly publishing?: ReadonlyMap<string, string>;
     },
   ) {
     const { deliveryId, state } = delivery;
@@ -1093,6 +1117,7 @@ const make = Effect.gen(function* () {
       worktreePath: basis.worktreePath,
       baselineSha: baseline,
       headSha: basis.approvedSha,
+      ...(basis.publishing === undefined ? {} : { publishing: basis.publishing }),
     }).pipe(Effect.provideContext(context));
     return {
       ...facts,
@@ -1275,9 +1300,22 @@ const make = Effect.gen(function* () {
     const stored = state.repositories ?? [];
     if (checkouts === null) return yield* missing;
     const { receipt } = basis.task;
+    // A submodule comes after every repository (see `makeDeliveryCheckouts`), recorded by name.
     const repositories = yield* Effect.forEach(checkouts, (checkout, position) => {
-      const repository = stored[position];
       const approvedSha = receipt.repositories?.find(({ path }) => path === checkout.name)?.headSha;
+      if (checkout.submoduleOf !== undefined) {
+        const recorded = state.submodules?.find(({ name }) => name === checkout.name)?.pullRequest;
+        return approvedSha === undefined || checkout.baseline === null
+          ? Effect.fail(missing)
+          : Effect.succeed({
+              ...checkout,
+              position,
+              repository: checkout.path,
+              recorded: recorded?.outcome === "closed" ? undefined : recorded,
+              approvedSha,
+            });
+      }
+      const repository = stored[position];
       return repository === undefined || approvedSha === undefined
         ? Effect.fail(missing)
         : Effect.succeed({
@@ -1291,12 +1329,43 @@ const make = Effect.gen(function* () {
     });
     const report = (progress: FactoryRepositoryProgress) =>
       record === undefined ? Effect.void : Effect.asVoid(record(progress));
-    yield* report(repositories.map(({ repository, name }) => ({ path: repository, name })));
-    const changed = repositories.filter(
-      ({ baseline, approvedSha, recorded }) =>
-        baseline !== approvedSha && recorded?.outcome !== "merged",
+    yield* report(
+      repositories.flatMap(({ repository, name, submoduleOf }) =>
+        submoduleOf === undefined ? [{ path: repository, name }] : [],
+      ),
     );
+    // A submodule is published only with work of the delivery its remote lacks; one at its pin,
+    // or moved to a commit its remote holds, is left as it is.
+    const changed = yield* Effect.filter(repositories, (repository) => {
+      if (repository.recorded?.outcome === "merged") return Effect.succeed(false);
+      if (repository.baseline === repository.approvedSha) return Effect.succeed(false);
+      if (repository.submoduleOf === undefined || repository.recorded !== undefined) {
+        return Effect.succeed(true);
+      }
+      return readSubmoduleWork({
+        worktreePath: repository.path,
+        baselineSha: repository.baseline ?? "",
+        branch: state.branch,
+        headSha: repository.approvedSha,
+      }).pipe(Effect.provideContext(context));
+    });
     if (changed.length === 0) return yield* missing;
+    // What each repository's published submodules hold, by their paths in it: its pins to them
+    // are published by them first, not judged as commits made only here.
+    const publishingIn = (owner: string) =>
+      new Map(
+        changed.flatMap(({ name, submoduleOf, approvedSha }) =>
+          submoduleOf !== owner
+            ? []
+            : [[owner === "" ? name : name.slice(owner.length + 1), approvedSha] as const],
+        ),
+      );
+    // Each submodule before the repository that pins it, so no pin published names a commit its
+    // remote lacks.
+    const depth = (name: string): number => {
+      const owner = changed.find((each) => each.name === name)?.submoduleOf;
+      return owner === undefined ? 0 : 1 + depth(owner);
+    };
     const named =
       (name: string) =>
       <A, E, R>(action: Effect.Effect<A, E | FactoryPublicationRefusedError, R>) =>
@@ -1329,9 +1398,20 @@ const make = Effect.gen(function* () {
             worktreePath: repository.path,
             approvedSha: repository.approvedSha,
             baseline: repository.baseline,
+            publishing: publishingIn(repository.name),
           });
           const prTitle = renderPullRequestTitle(item, facts.commits);
           yield* requirePublishable(delivery, [
+            // A submodule's own remote: without one there is nowhere to publish its commit.
+            ...(repository.submoduleOf !== undefined && facts.target === null
+              ? [
+                  {
+                    target: "submodule" as const,
+                    rule: "no_remote" as const,
+                    path: repository.name,
+                  },
+                ]
+              : []),
             ...evaluatePublication({
               facts,
               expectedBranch,
@@ -1357,6 +1437,7 @@ const make = Effect.gen(function* () {
             worktreePath: repository.path,
             approvedSha: repository.approvedSha,
             baseline: repository.baseline,
+            publishing: publishingIn(repository.name),
           });
           yield* requirePublishable(delivery, evaluatePublication({ facts, expectedBranch }));
           return [{ ...repository, target: yield* checkedTarget(delivery, facts) }];
@@ -1368,7 +1449,9 @@ const make = Effect.gen(function* () {
         requireApproved(deliveryId, { worktreePath: path, approvedSha }, name),
       { discard: true },
     );
-    for (const repository of moved) {
+    const sent = new Map<number, { readonly title: string; readonly body: string }>();
+    const opened = new Map<number, FactoryOpenedPullRequest>();
+    const pushTo = Effect.fnUntraced(function* (repository: (typeof moved)[number]) {
       const actionId = `factory-pr:${deliveryId}:${effect.id}:${repository.position}`;
       yield* refusedOffTarget(
         delivery,
@@ -1388,11 +1471,8 @@ const make = Effect.gen(function* () {
         worktreePath: repository.path,
         approvedSha: repository.approvedSha,
       });
-    }
-
-    const sent = new Map<number, { readonly title: string; readonly body: string }>();
-    const opened = new Map<number, FactoryOpenedPullRequest>();
-    for (const repository of pending) {
+    });
+    const createIn = Effect.fnUntraced(function* (repository: (typeof pending)[number]) {
       const actionId = `factory-pr:${deliveryId}:${effect.id}:${repository.position}`;
       const createPr = retryingHostFailures(
         refusedOffTarget(
@@ -1426,12 +1506,32 @@ const make = Effect.gen(function* () {
         approvedSha: repository.approvedSha,
       });
       yield* report([
-        { path: repository.repository, name: repository.name, pullRequest: created.opened },
+        {
+          path: repository.repository,
+          name: repository.name,
+          pullRequest: created.opened,
+          ...(repository.submoduleOf === undefined
+            ? {}
+            : {
+                submoduleOf: repository.submoduleOf,
+                ...(created.result.pr.baseBranch === undefined
+                  ? {}
+                  : { baseBranch: created.result.pr.baseBranch }),
+              }),
+        },
       ]);
       opened.set(repository.position, created.opened);
       if (created.sentByFactory) {
         sent.set(repository.position, { title: repository.prTitle, body: prBody });
       }
+    });
+    const actions = [
+      ...moved.map((repository) => ({ type: "push" as const, repository })),
+      ...pending.map((repository) => ({ type: "create" as const, repository })),
+    ].toSorted((a, b) => depth(b.repository.name) - depth(a.repository.name));
+    for (const action of actions) {
+      if (action.type === "create") yield* createIn(action.repository);
+      else yield* pushTo(action.repository);
     }
 
     // What each host saved, as for one repository; a problem blocks before any body is rewritten.
@@ -1951,10 +2051,8 @@ const make = Effect.gen(function* () {
       // stage reports the first's watch, from the earliest command to the latest, and every wake.
       const watches = [first.value.watch];
       const wakes = [...first.value.wakes];
-      for (const [position, repository] of (delivery.state.repositories ?? []).entries()) {
-        const other = repository.pullRequest;
+      for (const { position, pullRequest: other } of otherPullRequests(delivery.state)) {
         if (
-          other === undefined ||
           other.outcome !== undefined ||
           (other.number === pullRequest.number && other.url === pullRequest.url)
         ) {
@@ -2115,8 +2213,7 @@ const make = Effect.gen(function* () {
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     threadId: ThreadId,
   ) {
-    for (const [position, { pullRequest }] of (delivery.state.repositories ?? []).entries()) {
-      if (pullRequest === undefined) continue;
+    for (const { position, pullRequest } of otherPullRequests(delivery.state)) {
       const { started } = yield* watchCommands(delivery, threadId, position);
       const link = yield* linkOf(threadId, pullRequest);
       const current = link?.watch?.startedAt;
@@ -2902,6 +2999,14 @@ const make = Effect.gen(function* () {
       const { pullRequest } = state;
       if (pullRequest === null)
         return yield* new FactoryPullRequestBasisMissingError({ deliveryId });
+      if (publishedSubmodule(state)) {
+        return yield* new FactoryPullRequestSubmoduleMergeError({
+          deliveryId,
+          submodules: (state.submodules ?? []).flatMap(({ name, pullRequest }) =>
+            pullRequest === undefined ? [] : [name],
+          ),
+        });
+      }
       if (state.repositories !== undefined) return yield* mergeWorkspace(delivery, options);
       const basis =
         state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
