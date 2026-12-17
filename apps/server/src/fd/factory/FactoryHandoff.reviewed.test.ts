@@ -568,6 +568,181 @@ describe("a review is a ceiling, never a grant", () => {
   );
 });
 
+describe("a review of a project of several repositories", () => {
+  const inWorkspace = <A, E>(body: (world: World) => Effect.Effect<A, E, Services>) =>
+    withProject(verifyCommands.passes, body, {
+      ...reviewedOptions(),
+      repositories: { names: ["api", "web"] },
+    });
+
+  /** The author commits in both repositories; the review passes, so the next step publishes. */
+  const authorAndReview = (
+    world: World,
+    root: FactoryDeliveryId,
+    between: Effect.Effect<unknown, never, Services> = Effect.void,
+  ) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const factory = yield* factoryService;
+      const author = yield* world.launched(root);
+      yield* authorCommits(path.join(author.worktreePath, "api"), "feat: add the export endpoint");
+      yield* authorCommits(path.join(author.worktreePath, "web"), "feat: add the export button");
+      yield* world.endRun(author.runId, "completed");
+      const review = yield* awaitedRun(root);
+      yield* factory.submitReview({
+        threadId: review.threadId,
+        review: {
+          ...passingReview(),
+          acceptance: passingReview().acceptance.map((criterion) => ({
+            ...criterion,
+            paths: ["api/export.ts"],
+          })),
+        },
+      });
+      yield* between;
+      yield* world.endRun(review.runId, "completed");
+      yield* drainFactory;
+    });
+
+  /** Where `branch` is on a repository's own origin; null where nothing was pushed. */
+  const pushed = (repository: string, branch: string) =>
+    git(repository, ["ls-remote", "origin", `refs/heads/${branch}`]).pipe(
+      Effect.map((out) => out.split("\t")[0] || null),
+    );
+
+  it.live("binds each repository with where it publishes, then publishes to both", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const reviewed = yield* queuedReview(world);
+        assert.deepStrictEqual(
+          reviewed.repository.repositories?.map(({ name, publication }) => ({
+            name,
+            push: publication.push,
+          })),
+          ["api", "web"].map((name) => ({
+            name,
+            push: [path.join(path.dirname(world.root), `${name}.git`)],
+          })),
+        );
+        yield* tick;
+        const root = yield* rootIdOf(idea);
+        yield* authorAndReview(world, root);
+
+        const state = yield* stateOf(root);
+        assert.strictEqual(state.status, "pr_open");
+        assert.deepStrictEqual(
+          world.pullRequestCalls
+            .filter(({ input }) => input.action === "create_pr")
+            .map(({ input }) => path.basename(input.cwd))
+            .toSorted(),
+          ["api", "web"],
+        );
+        for (const name of ["api", "web"]) {
+          assert.isNotNull(yield* pushed(path.join(world.root, name), state.branch));
+        }
+      }).pipe(Effect.orDie),
+    ),
+  );
+
+  it.live("stops before it launches, naming the second, once its push URL changed", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        yield* queuedReview(world);
+        yield* git(path.join(world.root, "web"), [
+          "config",
+          "--add",
+          "remote.origin.pushurl",
+          "/nonexistent/web.git",
+        ]);
+        yield* tick;
+        const root = yield* rootIdOf(idea);
+        yield* drainFactory;
+
+        const state = yield* stateOf(root);
+        assert.strictEqual(state.status, "blocked");
+        assert.deepStrictEqual(state.threads, {});
+        if (state.block?.reason !== "effect_failed") return assert.fail("Not refused.");
+        assert.include(state.block.detail, `repository web or ${PUBLISHES}`);
+      }).pipe(Effect.orDie),
+    ),
+  );
+
+  it.live("publishes nothing once the second's push URL changed during the review", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        yield* queuedReview(world);
+        yield* tick;
+        const root = yield* rootIdOf(idea);
+        yield* authorAndReview(
+          world,
+          root,
+          git(path.join(world.root, "web"), [
+            "config",
+            "--add",
+            "remote.origin.pushurl",
+            "/nonexistent/web.git",
+          ]).pipe(Effect.orDie),
+        );
+
+        const state = yield* stateOf(root);
+        assert.strictEqual(state.status, "blocked");
+        if (state.block?.reason !== "effect_failed") return assert.fail("Not refused.");
+        assert.include(state.block.detail, `repository web or ${PUBLISHES}`);
+        assert.deepStrictEqual(world.pullRequestCalls, []);
+        for (const name of ["api", "web"]) {
+          assert.isNull(yield* pushed(path.join(world.root, name), state.branch));
+        }
+      }).pipe(Effect.orDie),
+    ),
+  );
+
+  it.live("never publishes to a third repository added after the review, naming it", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const fileSystem = yield* FileSystem.FileSystem;
+        yield* queuedReview(world);
+        yield* tick;
+        const root = yield* rootIdOf(idea);
+        const docs = path.join(world.root, "docs");
+        const origin = path.join(path.dirname(world.root), "docs.git");
+        yield* authorAndReview(
+          world,
+          root,
+          Effect.gen(function* () {
+            yield* fileSystem.makeDirectory(docs);
+            yield* git(docs, ["init", "-b", "main"]);
+            yield* fileSystem.writeFileString(path.join(docs, "README.md"), "# docs\n");
+            yield* git(docs, ["add", "-A"]);
+            yield* git(docs, [
+              "-c",
+              "user.name=Ada Lovelace",
+              "-c",
+              "user.email=ada@example.com",
+              "commit",
+              "--no-verify",
+              "-m",
+              "chore: initial commit",
+            ]);
+            yield* git(path.dirname(world.root), ["init", "--bare", "-b", "main", origin]);
+            yield* git(docs, ["remote", "add", "origin", origin]);
+          }).pipe(Effect.orDie),
+        );
+
+        const state = yield* stateOf(root);
+        assert.strictEqual(state.status, "blocked");
+        if (state.block?.reason !== "effect_failed") return assert.fail("Not refused.");
+        assert.include(state.block.detail, `repository docs or ${PUBLISHES}`);
+        assert.deepStrictEqual(world.pullRequestCalls, []);
+        assert.isNull(yield* pushed(docs, state.branch));
+      }).pipe(Effect.orDie),
+    ),
+  );
+});
+
 const assertRefusedAs = (root: FactoryDeliveryId) =>
   Effect.gen(function* () {
     yield* drainFactory;

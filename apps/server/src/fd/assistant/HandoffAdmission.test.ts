@@ -931,23 +931,6 @@ const REVOCATIONS: ReadonlyArray<Revocation> = [
       Effect.sync(() => void world.projects.set(alpha, projectRow({ deletedAt: at }))),
   },
   {
-    name: "a multi-repository project",
-    category: "revoked",
-    revoke: (world) =>
-      Effect.sync(
-        () =>
-          void world.projects.set(
-            alpha,
-            projectRow({
-              repositories: [
-                { id: "one", name: "one", rootPath: "/projects/alpha/one" },
-                { id: "two", name: "two", rootPath: "/projects/alpha/two" },
-              ],
-            }),
-          ),
-      ),
-  },
-  {
     name: "a persisted cancel",
     category: "revoked",
     revoke: () =>
@@ -1031,6 +1014,25 @@ describe("fresh authority", () => {
           reads: 0,
           ran: false,
         });
+      }),
+    ),
+  );
+
+  it.effect("admits an effect in a project of several repositories, which Factory lays out", () =>
+    withAdmission((world) =>
+      Effect.gen(function* () {
+        yield* seed("subject", { state: "running", root: "root-s", slot: "held" });
+        world.projects.set(
+          alpha,
+          projectRow({
+            repositories: [
+              { id: "one", name: "one", rootPath: "/projects/alpha/one" },
+              { id: "two", name: "two", rootPath: "/projects/alpha/two" },
+            ],
+          }),
+        );
+        const effect = yield* enter({ root: "root-s", effectId: 1 }, freshRead("subject"));
+        assert.strictEqual(effect.decision.type, "proceed");
       }),
     ),
   );

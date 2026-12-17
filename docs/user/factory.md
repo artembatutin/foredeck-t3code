@@ -159,9 +159,12 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
   repository at the latest commit of the branch its checkout tracks, run from the project folder
   like verify. It is skipped when no repository moved since a check that passed. A failure's fix item lists the
   commit of each repository.
-- **Not yet supported:** an item under a parent, such as a ticket under an epic, and a start
-  reviewed in the project assistant are refused in such a project, each with its own reason.
-  Deliver an item with no parent from Factory instead.
+- **A start reviewed in the project assistant** lists each repository with where a push and a pull
+  request from it would go. The delivery publishes only to those: if a repository was added since
+  the review, or one now pushes or opens its pull request elsewhere, it stops before its next step
+  and names that repository. Restore it or review again.
+- **Not yet supported:** an item under a parent, such as a ticket under an epic, is refused in such
+  a project. Deliver an item with no parent from Factory instead.
 
 In any project, Factory never pushes a commit made inside a submodule: a branch that moves a
 submodule to a commit made there, and not yet on the submodule's remote, blocks before anything is

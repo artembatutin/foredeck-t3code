@@ -592,6 +592,26 @@ export const FactoryPromptName = Schema.Literals([
 ]);
 export type FactoryPromptName = typeof FactoryPromptName.Type;
 
+/**
+ * Where publication from a repository goes, as what publishes resolves it: each destination by its
+ * role, since two remotes exchanging URLs leave any one set of them the same. Each list is sorted.
+ */
+const FactoryReviewedPublication = Schema.Struct({
+  /** Where a push goes: the push URLs of the remote it picks, which can be its fetch URLs. */
+  push: Schema.Array(Schema.String),
+  /** That remote's fetch URLs, which name the pull request's head repository. */
+  head: Schema.Array(Schema.String),
+  /** The source control provider that would open the pull request. */
+  provider: TrimmedNonEmptyString,
+  /**
+   * The repository that provider says it would open the pull request against. Null only when no
+   * provider hosts the repository, so no pull request can be opened from it.
+   */
+  repository: Schema.NullOr(Schema.String),
+  /** A hash of every `remote.*` and `url.*` Git setting, in Git's order. */
+  remoteConfig: Schema.String,
+});
+
 /** A prompt override as an owner reviewed it: the SHA-256 of its text, or that none existed. */
 const FactoryReviewedPromptOverride = Schema.Union([
   Schema.Literal("absent"),
@@ -626,25 +646,22 @@ export const FactoryReviewedExecution = Schema.Struct({
   repository: Schema.Struct({
     projectId: ProjectId,
     workspaceRoot: Schema.String,
+    publication: FactoryReviewedPublication,
     /**
-     * Where publication goes, as what publishes resolves it: each destination by its role, since
-     * two remotes exchanging URLs leave any one set of them the same. Each list is sorted.
+     * In a project of several repositories, each one a delivery spans, by its folder and its name
+     * in the workspace, with where it publishes; `publication` is then the first one's. A
+     * repository not listed is never published to. Absent for a project of one repository and
+     * from reviews stored before.
      */
-    publication: Schema.Struct({
-      /** Where a push goes: the push URLs of the remote it picks, which can be its fetch URLs. */
-      push: Schema.Array(Schema.String),
-      /** That remote's fetch URLs, which name the pull request's head repository. */
-      head: Schema.Array(Schema.String),
-      /** The source control provider that would open the pull request. */
-      provider: TrimmedNonEmptyString,
-      /**
-       * The repository that provider says it would open the pull request against. Null only when
-       * no provider hosts the repository, so no pull request can be opened from it.
-       */
-      repository: Schema.NullOr(Schema.String),
-      /** A hash of every `remote.*` and `url.*` Git setting, in Git's order. */
-      remoteConfig: Schema.String,
-    }),
+    repositories: Schema.optionalKey(
+      Schema.Array(
+        Schema.Struct({
+          name: FactoryWorkspaceRepositoryPath,
+          path: Schema.String,
+          publication: FactoryReviewedPublication,
+        }),
+      ).check(workspaceRepositoriesMax),
+    ),
   }),
   runtimeCeiling: RuntimeMode,
   promptOverrides: Schema.Struct({

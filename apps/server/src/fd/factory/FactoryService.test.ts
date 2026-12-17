@@ -746,18 +746,16 @@ describe("FactoryService.start", () => {
     it.effect.each([
       { name: "a plain folder of two repositories", plan: plannedFolder(false, twoRepositories) },
       { name: "a repository that tracks two more", plan: plannedFolder(true, twoRepositories) },
-    ])("refuses a review's start in $name", ({ plan }) =>
+    ])("starts a review's start in $name across every repository", ({ plan }) =>
       withWorld(
-        (world) =>
+        () =>
           Effect.gen(function* () {
-            const error = yield* Effect.flip(startWith(reviewed));
-            assert.instanceOf(error, FactoryService.FactorySeveralRepositoriesError);
-            assert.strictEqual(
-              error.message,
-              "Nothing started: a start reviewed in the project assistant cannot yet run in a project of several repositories. Deliver the item from Factory instead.",
+            const started = yield* startWith(reviewed);
+            assert.strictEqual(started.state.reviewedExecution?.receiptId, "receipt-1");
+            assert.includeMembers(
+              started.state.repositories?.map(({ path }) => path) ?? [],
+              twoRepositories,
             );
-            assert.deepStrictEqual(world.reads, []);
-            yield* assertNothingStarted(world);
           }),
         plan,
       ),

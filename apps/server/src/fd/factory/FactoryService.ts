@@ -357,18 +357,15 @@ export const ParentStartsForTests = Context.Reference<boolean>(
 );
 
 /**
- * A start a project of several repositories cannot take yet: one reviewed in the project assistant,
- * whose review judged a single repository, or an item under a parent, whose branch is made in one
- * repository only. Nothing was written.
+ * A start a project of several repositories cannot take yet: an item under a parent, whose branch
+ * is made in one repository only. Nothing was written.
  */
 export class FactorySeveralRepositoriesError extends Schema.TaggedError<FactorySeveralRepositoriesError>()(
   "FactorySeveralRepositoriesError",
-  { projectId: ProjectId, reason: Schema.Literals(["reviewed", "parent"]) },
+  { projectId: ProjectId, reason: Schema.Literals(["parent"]) },
 ) {
   override get message(): string {
-    return this.reason === "reviewed"
-      ? "Nothing started: a start reviewed in the project assistant cannot yet run in a project of several repositories. Deliver the item from Factory instead."
-      : "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.";
+    return "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.";
   }
 }
 
@@ -1756,10 +1753,6 @@ const make = Effect.gen(function* () {
               ...(spanned.projectRoot === undefined ? [] : [spanned.projectRoot]),
               ...spanned.tracked,
             ];
-      // A review judged a single repository's start.
-      if (reviewed !== undefined && several !== undefined) {
-        return yield* new FactorySeveralRepositoriesError({ projectId, reason: "reviewed" });
-      }
       if (reviewed !== undefined) {
         if (reviewed.repository.projectId !== projectId) {
           return yield* new FactoryReviewedExecutionInvalidError({ reason: "project" });
