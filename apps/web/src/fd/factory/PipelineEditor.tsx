@@ -6,11 +6,14 @@ import {
   type FactorySettingsDraft,
   type FactorySettingsErrors,
   FACTORY_STAGE_STEP_KEYS,
+  factoryRepositoryMergeOrder,
   type FactoryStageStepKey,
   factoryStepLabel,
+  moveFactoryRepository,
   moveFactoryReviewer,
   removeFactoryReviewer,
   updateFactoryReviewer,
+  withFactoryProjectRepositories,
 } from "@t3tools/client-runtime/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
@@ -63,6 +66,7 @@ export function PipelineEditor({
   scheduledStartNotice,
   onOpenScheduledTasks,
   onDraft,
+  repositories = null,
 }: {
   draft: FactorySettingsDraft;
   errors: FactorySettingsErrors;
@@ -72,6 +76,11 @@ export function PipelineEditor({
   scheduledStartNotice: string | null;
   onOpenScheduledTasks: () => void;
   onDraft: (draft: FactorySettingsDraft) => void;
+  /**
+   * The project's repositories by path in the project folder, once read; null until then. A
+   * project of several gets their merge order under Merge.
+   */
+  repositories?: ReadonlyArray<string> | null;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -161,7 +170,15 @@ export function PipelineEditor({
                 onChange={(merge) => setPipeline({ merge })}
               />
             }
-          />
+          >
+            {repositories !== null && repositories.length > 1 ? (
+              <RepositoryMergeOrder
+                draft={withFactoryProjectRepositories(draft, repositories)}
+                disabled={disabled}
+                onDraft={onDraft}
+              />
+            ) : null}
+          </Stage>
         );
       default: {
         const detail = FIXED_STEP_DETAILS[key];
@@ -226,6 +243,69 @@ export function PipelineEditor({
           }
         />
         {PIPELINE_STEPS.map(step)}
+      </ol>
+    </div>
+  );
+}
+
+/**
+ * The order a delivery's pull requests merge in, across the project's repositories. Each moves one
+ * place at a time with its buttons, which the keyboard reaches and presses as any other.
+ */
+function RepositoryMergeOrder({
+  draft,
+  disabled,
+  onDraft,
+}: {
+  draft: FactorySettingsDraft;
+  disabled: boolean;
+  onDraft: (draft: FactorySettingsDraft) => void;
+}) {
+  const gt = useGT();
+  const order = factoryRepositoryMergeOrder(draft);
+  const last = order.length - 1;
+  const heading = gt`Merge order`;
+  return (
+    <div className="space-y-1">
+      <p className="font-medium">{heading}</p>
+      <p className="text-muted-foreground">
+        {gt`A delivery's pull requests merge in this order. If one fails to merge, the rest stay open.`}
+      </p>
+      <ol aria-label={heading} className="divide-y rounded-md border">
+        {order.map((path, index) => {
+          const name =
+            path === ""
+              ? gt({ context: "the repository that is the project folder itself" })`project folder`
+              : path;
+          return (
+            <li key={path} className="flex items-center justify-between gap-2 px-3 py-1.5">
+              <span className="truncate">
+                <span className="text-muted-foreground tabular-nums">{index + 1}. </span>
+                {name}
+              </span>
+              <div className="flex shrink-0 gap-1">
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Move ${{ name }} earlier`}
+                  disabled={disabled || index === 0}
+                  onClick={() => onDraft(moveFactoryRepository(draft, path, -1))}
+                >
+                  <ArrowUpIcon />
+                </Button>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Move ${{ name }} later`}
+                  disabled={disabled || index === last}
+                  onClick={() => onDraft(moveFactoryRepository(draft, path, 1))}
+                >
+                  <ArrowDownIcon />
+                </Button>
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );

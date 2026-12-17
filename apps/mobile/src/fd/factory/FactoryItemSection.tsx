@@ -59,6 +59,7 @@ import { SectionTitle } from "./Control";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { confirmFactoryDeliver } from "./confirmNeedsOwner";
 import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
+import { FactoryRepositoryList } from "./FactoryRepositoryList";
 import { FactoryReviewBlockNotes, FactoryReviewNotesList } from "./FactoryReviewNotes";
 import { FactoryStageStrip } from "./FactoryStageStrip";
 import {
@@ -261,6 +262,7 @@ function ItemSection({
       queueAgainPermitted: onReleaseResult !== undefined,
       nowMs,
       merge: settings.data?.pipeline.merge,
+      repositoryMergeOrder: settings.data?.repositoryMergeOrder,
     },
     messages,
   );
@@ -323,7 +325,7 @@ function ItemSection({
             itemRef: item.ref,
             itemKey: item.key,
             invalid: item.invalid !== undefined && item.invalid !== null,
-            severalRepositories: listed?.repositories !== undefined,
+            ...(listed?.repositories === undefined ? {} : { repositories: view.repositories }),
           },
   });
 
@@ -488,6 +490,7 @@ function ItemSection({
           }}
         />
       ) : null}
+      {view === null ? null : <FactoryRepositoryList delivery={listed} rows={view.repositories} />}
       {outOfQueue?.queueAgain === true && onReleaseResult !== undefined ? (
         <ListSection>
           <ListActionRow

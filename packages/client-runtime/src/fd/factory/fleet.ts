@@ -35,6 +35,11 @@ import {
 } from "./model.ts";
 import type { WorkListGroup, WorkListGroupHint } from "../work-management/index.ts";
 import {
+  factoryDeliveryRepositories,
+  factoryRepositoriesLine,
+  type FactoryRepositoryRow,
+} from "./repositories.ts";
+import {
   factoryDeliveryFamily,
   type FactoryDeliveryFamily,
   factoryPullRequestLine,
@@ -104,7 +109,10 @@ export interface FactoryFleetRow {
    * see `factoryRunsOnAnotherModel`.
    */
   readonly limitedModel: { readonly instanceId: string; readonly model: string } | undefined;
-  /** A pull request waiting for its owner, as its item's card says it; see `factoryPullRequestLine`. */
+  /**
+   * A pull request waiting for its owner, as its item's card says it; see `factoryPullRequestLine`.
+   * Across several repositories, their pull requests together; see `factoryRepositoriesLine`.
+   */
   readonly pullRequestLine: string | undefined;
   /** The delivery's branch, once it has one. */
   readonly branch: string | undefined;
@@ -112,6 +120,11 @@ export interface FactoryFleetRow {
   readonly pullRequest: FactoryDelivery["pullRequest"];
   /** Whether it spans several repositories, whose pull requests Factory merges together. */
   readonly severalRepositories: boolean;
+  /**
+   * Each repository it changed, by path until a surface orders them by its project's merge order;
+   * see `factoryDeliveryRepositories`.
+   */
+  readonly repositories: ReadonlyArray<FactoryRepositoryRow>;
   /** The threads it runs or links: its planner, author and reviewer, and its pull request's. */
   readonly threadIds: ReadonlyArray<ThreadId>;
   /** Its author's thread, once one started. */
@@ -247,6 +260,9 @@ const row =
   ({ environmentId, delivery }: Listed): FactoryFleetRow => {
     const state = deliveryState(delivery);
     const presentation = factoryStatusPresentation(state, resolve);
+    const pullRequestLine = factoryPullRequestLine(delivery, resolve);
+    const repositories = factoryDeliveryRepositories(delivery, [], resolve);
+    const repositoriesLine = factoryRepositoriesLine(repositories, resolve);
     return {
       key: `${environmentId}:${delivery.deliveryId}`,
       environmentId,
@@ -289,10 +305,13 @@ const row =
         delivery.limitWait !== undefined && factoryRunsOnAnotherModel(delivery)
           ? { instanceId: delivery.limitWait.instanceId, model: delivery.limitWait.model }
           : undefined,
-      pullRequestLine: factoryPullRequestLine(delivery, resolve),
+      // Across several repositories, a pull request waiting for its owner reads as all of them.
+      pullRequestLine:
+        pullRequestLine === undefined ? undefined : (repositoriesLine ?? pullRequestLine),
       branch: delivery.branch,
       pullRequest: delivery.pullRequest,
       severalRepositories: delivery.repositories !== undefined,
+      repositories,
       threadIds: [
         delivery.threads.planner,
         delivery.threads.author,

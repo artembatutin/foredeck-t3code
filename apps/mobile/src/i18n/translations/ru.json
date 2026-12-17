@@ -6113,6 +6113,7 @@
   "a7fa3bb3284419c4": "Не назначено",
   "453dfba31f6299d7": "Поставка Factory",
   "49633541fa3524b0": "Не начато",
+  "b219b77048878583": "project folder",
   "87a6270ebb11307a": ["Criterion ", ["criterion"], " left for you to check"],
   "e2bd8031929b1608": ["Criterion ", ["criterion"], " checked in the pull request"],
   "e946f877aa3779e8": ["Критерий ", ["criterion"], ": ", ["status"]],
@@ -6246,6 +6247,17 @@
   "215a7c05b0ec4763": "Factory отклонил это в текущей формулировке.",
   "117ef81eae108428": "Factory отклонил эту задачу в текущей формулировке.",
   "e854e7f734a6b464": ["Добавьте в план тестирования пункт для критерия ", ["criterion"], "."],
+  "c9c131ad015b923c": [["repositories"], " closed without merging"],
+  "68984831190834ac": [["repositories"], " open"],
+  "1054a8a8caac7e71": [["merged"], " of ", ["total"], " merged"],
+  "27df23cce57a4d0e": [["repositories"], " not opened yet"],
+  "abc28caf17d304e3": "Did not merge",
+  "9955202f5011daa3": "Not tried",
+  "61163334f64bc1dc": "Not opened yet",
+  "f14189af07d5a28b": "Open",
+  "cf851a97a4e958ec": "Merged",
+  "e722a665aafc0738": "Closed without merging",
+  "f0e95e1d64d48759": "Unknown",
   "bf4958d9d5641181": [
     "Запланированные задачи ",
     ["titles"],
@@ -6523,6 +6535,7 @@
   "d7211fd17b744bf2": "Remove the worktree",
   "9b963f84afda1760": "A cancelled delivery's branch",
   "999fff6c4021c969": "Propose old branches for deletion",
+  "51330c97f11e2739": "Repository merge order",
   "79e6565235a1f62c": "Вкл.",
   "426602b704f7645a": "Выкл.",
   "2e6f385545eadb77": [["value"], " (недоступно)"],
@@ -8496,6 +8509,7 @@
     }
   ],
   "6d9d3cb2e12af0d4": "Пути к подтверждению",
+  "b6bcd5a674924f68": "Пул-реквесты",
   "399998f7ef2e4730": "Показать ревью",
   "4bf7edf61602629b": "Показать JSON",
   "4337f1828110da57": ["Высокая важность (", ["count"], ")"],
@@ -8644,13 +8658,20 @@
   "30d0d8a5d9453748": ["Убрать ", ["key"], " из очереди"],
   "a0af5fd28cff54d3": "Отменить не удалось. Снова поставьте элемент в очередь в Work.",
   "87d2014222080543": "Factory не удалось выполнить запрос. Попробуйте ещё раз.",
+  "1da1a30d6b4e1dd2": "and",
   "cf828a3d130c6246": "Merge every pull request of this delivery?",
-  "0774a5c3481bdb52": [
-    "Factory merges each in the project's order, none unless all can, and marks ",
+  "0897fdece7d1f642": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, none unless all can, and marks ",
     ["key"],
     " done when they land."
   ],
-  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
+  "f5f15bfc64f9c476": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, and none unless all can."
+  ],
   "75085049da5ef929": ["Слить пул-реквест #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "#",
@@ -12109,7 +12130,6 @@
   "61bff5d05f92355b": "Генерировать названия тредов",
   "7baeba88b961ec4c": "Настройка для всего окружения. Выберите «Все проекты», чтобы изменить её.",
   "a0d4151ed3c7354d": "Называть новые треды с помощью модели генерации текста, которая получает первое сообщение. Если выключено, названием треда остаётся его первое сообщение.",
-  "b6bcd5a674924f68": "Пул-реквесты",
   "e2c145d54ad3df58": "Удалять авторство агентов при слиянии",
   "a3fb8ed4e97fd182": "Удалять распознанное авторство агентов из сообщений merge и squash на хостингах, которые это поддерживают, сохраняя соавторов-людей. Включая автослияние. Не касается очередей слияния, слияний стеков и существующих коммитов.",
   "35aeafc51ae40ad1": "Ветка по умолчанию",

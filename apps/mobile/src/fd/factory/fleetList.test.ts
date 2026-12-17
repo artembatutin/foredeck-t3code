@@ -266,6 +266,7 @@ describe("mobileFleetRows", () => {
       ]),
       elapsed: "blocked 3h",
       line: "Resume to start again from verify\nVerify failed twice with the same failure.",
+      lineIsSummary: false,
       forYou: true,
       nextStep:
         "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
@@ -384,6 +385,68 @@ describe("mobileFleetRows", () => {
         line: undefined,
       },
     ]);
+  });
+
+  it("carries a delivery across several repositories' pull requests in the shared line", () => {
+    const pullRequest = (name: string, number: number, outcome?: "merged") => ({
+      number,
+      url: `https://github.com/acme/${name}/pull/${number}`,
+      ...(outcome === undefined ? {} : { outcome }),
+    });
+    const repository = (path: string, pr: ReturnType<typeof pullRequest>) => ({
+      path,
+      name: path,
+      submodule: false,
+      baseBranch: "main",
+      changed: true,
+      pullRequest: pr,
+    });
+    const [several, single] = mobileFleetRows(
+      [
+        env(envA, [
+          // Half merged: shared merged, then api did not, so web was not tried.
+          delivery("several", "2026-10-26T10:00:00.000Z", {
+            status: "blocked",
+            blockReason: "effect_failed",
+            pullRequest: pullRequest("api", 2),
+            repositories: [
+              repository("web", pullRequest("web", 3)),
+              repository("api", pullRequest("api", 2)),
+              repository("shared", pullRequest("shared", 1, "merged")),
+            ],
+          }),
+          delivery("single", "2026-10-26T09:00:00.000Z", {
+            status: "pr_open",
+            pullRequest: pullRequest("app", 4),
+          }),
+        ]),
+      ],
+      LABELS,
+    );
+    expect(several?.repositories).toBe("api, web open · 1 of 3 merged");
+    expect(single?.repositories).toBeUndefined();
+    expect([several?.lineIsSummary, single?.lineIsSummary]).toEqual([false, false]);
+
+    // Ready for its owner, the row's own line already reads as all of them: said once.
+    const [ready] = mobileFleetRows(
+      [
+        env(envA, [
+          delivery("ready", "2026-10-26T10:00:00.000Z", {
+            status: "pr_open",
+            proceeding: false,
+            pullRequest: pullRequest("api", 2),
+            repositories: [
+              repository("web", pullRequest("web", 3)),
+              repository("api", pullRequest("api", 2)),
+            ],
+          }),
+        ]),
+      ],
+      LABELS,
+    );
+    expect(ready?.line).toBe("api, web open · 0 of 2 merged");
+    expect(ready?.repositories).toBeUndefined();
+    expect(ready?.lineIsSummary).toBe(true);
   });
 
   it("names no environment when only one serves Factory", () => {

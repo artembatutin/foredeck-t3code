@@ -325,6 +325,7 @@ function FactoryWorkRowMerge({
       itemKey: item.key,
       invalid: item.invalid !== null,
       severalRepositories: row.severalRepositories,
+      repositories: row.repositories,
     },
   });
   if (!merge.offered) return children("delivery", null, row.pullRequestLine);

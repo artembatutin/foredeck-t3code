@@ -260,6 +260,8 @@ const sameRow = (left: MobileFleetRow, right: MobileFleetRow) =>
   left.stages.every((step, index) => step.state === right.stages[index]?.state) &&
   left.elapsed === right.elapsed &&
   left.line === right.line &&
+  left.lineIsSummary === right.lineIsSummary &&
+  left.repositories === right.repositories &&
   left.forYou === right.forYou &&
   left.nextStep === right.nextStep &&
   left.facts === right.facts &&

@@ -28,12 +28,15 @@ import {
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   factorySettingsFromDraft,
+  factoryRepositoryMergeOrder,
   factorySettingsSaveReach,
+  moveFactoryRepository,
   moveFactoryReviewer,
   rebaseFactorySettingsDraft,
   removeFactoryReviewer,
   setFactoryRoleOption,
   updateFactoryReviewer,
+  withFactoryProjectRepositories,
 } from "./settingsDraft.ts";
 
 const decode = Schema.decodeUnknownSync(FactoryProjectSettings);
@@ -927,5 +930,78 @@ describe("factorySettingsDraftAdvanced", () => {
     expect(
       factorySettingsDraftAdvanced(setFactoryRoleOption(withOption, "reviewer", "effort", null)),
     ).toBe(false);
+  });
+});
+
+describe("repository merge order", () => {
+  const saved = (draft: FactorySettingsDraft) => {
+    const result = factorySettingsFromDraft(draft);
+    if (result._tag !== "Valid") throw new Error("expected a valid draft");
+    return result.settings;
+  };
+
+  it("reads, edits and saves the order, which decodes back the same", () => {
+    const settings = decode({ repositoryMergeOrder: ["api", "web"] });
+    const draft = factorySettingsDraft(settings, ["", "api", "web"]);
+    expect(draft.repositoryMergeOrder).toEqual(["api", "web"]);
+    expect(factoryRepositoryMergeOrder(draft)).toEqual(["api", "web", ""]);
+    expect(factorySettingsDraftChanged(draft)).toBe(false);
+
+    const moved = moveFactoryRepository(draft, "", -1);
+    expect(factoryRepositoryMergeOrder(moved)).toEqual(["api", "", "web"]);
+    expect(factorySettingsDraftChanged(moved)).toBe(true);
+    expect(factorySettingsDraftChangeKeys(moved)).toEqual(["repositoryMergeOrder"]);
+    expect(factorySettingsDraftChanges(moved)).toEqual(["Repository merge order"]);
+    expect(factorySettingsSaveReach(["repositoryMergeOrder"])).toBe("new");
+
+    const stored = saved(moved);
+    expect(stored.repositoryMergeOrder).toEqual(["api", "", "web"]);
+    const roundTripped = decode(encode(stored));
+    expect(roundTripped.repositoryMergeOrder).toEqual(["api", "", "web"]);
+    expect(factorySettingsDraftChanged(factorySettingsDraft(roundTripped))).toBe(false);
+  });
+
+  it("keeps a saved path the project no longer has until the owner saves", () => {
+    const settings = decode({ repositoryMergeOrder: ["gone", "web", "api"] });
+    const draft = factorySettingsDraft(settings);
+    expect(factoryRepositoryMergeOrder(draft)).toEqual(["gone", "web", "api"]);
+
+    const read = withFactoryProjectRepositories(draft, ["api", "web"]);
+    expect(read.repositoryMergeOrder).toEqual(["gone", "web", "api"]);
+    expect(factoryRepositoryMergeOrder(read)).toEqual(["web", "api"]);
+    expect(factorySettingsDraftChanged(read)).toBe(false);
+
+    const moved = moveFactoryRepository(read, "api", -1);
+    expect(moved.repositoryMergeOrder).toEqual(["api", "web", "gone"]);
+    expect(saved(moved).repositoryMergeOrder).toEqual(["api", "web"]);
+
+    // A save of another setting drops it too; one without the project's repositories keeps it.
+    const edited = { ...read, highRiskEffort: "max" };
+    expect(saved(edited).repositoryMergeOrder).toEqual(["web", "api"]);
+    expect(saved({ ...draft, highRiskEffort: "max" }).repositoryMergeOrder).toEqual([
+      "gone",
+      "web",
+      "api",
+    ]);
+  });
+
+  it("follows another client's saved order unless the owner edited it", () => {
+    const draft = factorySettingsDraft(decode({ repositoryMergeOrder: ["api"] }), ["api", "web"]);
+    const next = decode({ repositoryMergeOrder: ["web", "api"] });
+    const followed = rebaseFactorySettingsDraft({ ...draft, highRiskEffort: "max" }, next);
+    expect(followed.repositoryMergeOrder).toEqual(["web", "api"]);
+    expect(followed.projectRepositories).toEqual(["api", "web"]);
+    const edited = moveFactoryRepository(draft, "web", -1);
+    expect(rebaseFactorySettingsDraft(edited, next).repositoryMergeOrder).toEqual(["web", "api"]);
+    const kept = moveFactoryRepository(
+      factorySettingsDraft(decode({ repositoryMergeOrder: ["web"] }), ["api", "web", "docs"]),
+      "docs",
+      -1,
+    );
+    expect(rebaseFactorySettingsDraft(kept, next).repositoryMergeOrder).toEqual([
+      "web",
+      "docs",
+      "api",
+    ]);
   });
 });

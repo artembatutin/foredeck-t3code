@@ -68,6 +68,49 @@ const keys = (environments: ReadonlyArray<FactoryFleetEnvironment>) =>
   factoryFleet(environments).map((row) => row.key);
 
 describe("factoryFleet", () => {
+  it("gives a delivery across several repositories one line for all its pull requests, and lists them", () => {
+    const author = ThreadId.make("thread-author");
+    const pr = (name: string, number: number, outcome?: "merged") => ({
+      number,
+      url: `https://github.com/acme/${name}/pull/${number}`,
+      threadId: author,
+      ...(outcome === undefined ? {} : { outcome }),
+    });
+    const repository = (path: string, pullRequest: ReturnType<typeof pr>) => ({
+      path,
+      name: path,
+      submodule: false,
+      baseBranch: "main",
+      changed: true,
+      pullRequest,
+    });
+    const [several, one] = factoryFleet([
+      env(envA, [
+        delivery("several", "2026-10-26T10:00:00.000Z", {
+          status: "pr_open",
+          proceeding: false,
+          pullRequest: pr("web", 8),
+          repositories: [
+            repository("api", pr("api", 3, "merged")),
+            repository("web", pr("web", 8)),
+          ],
+        }),
+        delivery("one", "2026-10-26T09:00:00.000Z", {
+          status: "pr_open",
+          proceeding: false,
+          pullRequest: pr("web", 9),
+        }),
+      ]),
+    ]);
+    expect(several?.pullRequestLine).toBe("web open · 1 of 2 merged");
+    expect(several?.repositories.map(({ key, state }) => [key, state])).toEqual([
+      ["api", "merged"],
+      ["web", "open"],
+    ]);
+    expect(one?.pullRequestLine).toBe("PR #9");
+    expect(one?.repositories.map(({ key, state }) => [key, state])).toEqual([["", "open"]]);
+  });
+
   it("marks a delivery across several repositories, whose pull requests Factory merges together", () => {
     const rows = factoryFleet([
       env(envA, [
@@ -154,6 +197,17 @@ describe("factoryFleet", () => {
       needsYou: "Factory is waiting for your decision.",
       branch: undefined,
       severalRepositories: false,
+      // One repository, whose pull request is not open yet.
+      repositories: [
+        {
+          key: "",
+          name: null,
+          path: null,
+          pullRequest: null,
+          state: "not_opened",
+          branch: undefined,
+        },
+      ],
       threadIds: [],
       startedAt: "2026-10-26T09:00:00.000Z",
       updatedAt: "2026-10-26T09:00:00.000Z",
