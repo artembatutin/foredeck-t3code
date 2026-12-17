@@ -26,11 +26,8 @@ export {
   type FactoryFleetRow,
 } from "./fleet.ts";
 export {
-  type FactoryFleetMetaPart,
   factoryFleetRowElapsed,
   factoryFleetRowLine,
-  factoryFleetRowMeta,
-  factoryFleetRowPresentation,
   factoryFleetRowSince,
   factoryFleetRowStage,
   type FactoryRowState,

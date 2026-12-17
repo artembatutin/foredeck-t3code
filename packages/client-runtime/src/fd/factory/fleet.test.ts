@@ -28,7 +28,7 @@ import {
   factoryWorkRowSignal,
   factoryWorkRowStatus,
 } from "./fleet.ts";
-import { factoryFleetRowLine, factoryFleetRowMeta, factoryFleetRowStage } from "./fleetRow.ts";
+import { factoryFleetRowLine, factoryFleetRowStage } from "./fleetRow.ts";
 import { mFallback } from "gt-i18n";
 
 const decodeSettings = Schema.decodeSync(FactoryProjectSettings);
@@ -882,16 +882,6 @@ describe("factoryFleetRowAction", () => {
     });
     // The row's line is the ask alone, so a clamped row never cuts the reply line off.
     expect(factoryFleetRowLine(row!)).toBe(`The author asks: ${questions[0]}`);
-    const parts = factoryFleetRowMeta(row!, {
-      project: "Alpha",
-      environment: undefined,
-      nowMs: Date.parse(at),
-      resolve: mFallback,
-    });
-    expect(parts.slice(-2)).toEqual([
-      { kind: "reason", text: `The author asks: ${questions[0]}` },
-      { kind: "reply", text: "A reply in its thread answers it." },
-    ]);
   });
 
   it("names the reviewer as the asker of a review's owner decision", () => {
