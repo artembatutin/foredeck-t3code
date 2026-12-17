@@ -2845,6 +2845,64 @@ const make = Effect.gen(function* () {
     });
 
   /**
+   * Each repository a delivery in the project spans, as core lays it out (see
+   * `FactoryService.requireDeliverableProject`): the project folder's own first when it is one,
+   * then each it tracks, with its name in the workspace. Undefined for a project of one.
+   */
+  const spannedRepositories = Effect.fn("FactoryThreadEffects.spannedRepositories")(
+    function* (project: { readonly projectId: ProjectId; readonly workspaceRoot: string }) {
+      if (taskFolders === undefined) return undefined;
+      const plan = yield* taskFolders.plan({ projectId: project.projectId });
+      if (plan === null || plan.trackedRepositories.length === 0) return undefined;
+      const layout = { projectPath: project.workspaceRoot, root: plan.anchor };
+      const folders = plan.projectIsRepository
+        ? [plan.projectRoot, ...plan.trackedRepositories]
+        : plan.trackedRepositories;
+      return folders.map((folder) => ({
+        name: workspaceRepositoryName(path, layout, folder, path.basename(folder)),
+        path: folder,
+      }));
+    },
+  );
+
+  /**
+   * Refuses a publication from `cwd` that is not `bound`, naming the repository of several it is
+   * from, or one whose provider cannot name its target.
+   */
+  const checkPublication = Effect.fn("FactoryThreadEffects.checkPublication")(function* (
+    cwd: string,
+    branch: string | null,
+    bound: FactoryReviewedExecution["repository"]["publication"],
+    name: string | undefined,
+  ) {
+    const publication = yield* publicationOf(cwd, branch).pipe(
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (publication !== undefined && publicationTargetUnbound(publication)) {
+      return yield* new FactoryReviewedExecutionRefusedError({
+        reason: "publication_target",
+        provider: publication.provider,
+      });
+    }
+    if (
+      publication === undefined ||
+      !sameUrls(publication.push, bound.push) ||
+      !sameUrls(publication.head, bound.head) ||
+      publication.provider !== bound.provider ||
+      publication.repository !== bound.repository ||
+      publication.remoteConfig !== bound.remoteConfig ||
+      (publication.tracked !== null &&
+        (!sameUrls(publication.tracked.push, bound.push) ||
+          !sameUrls(publication.tracked.head, bound.head)))
+    ) {
+      return yield* new FactoryReviewedExecutionRefusedError({
+        reason: "repository",
+        ...(name === undefined ? {} : { repository: name || path.basename(cwd) }),
+      });
+    }
+  });
+
+  /**
    * Refuses what any effect of the delivery depends on: its repository and publication target, its
    * pipeline, the project's default mode and what the providers of the roles it uses offer. It reads
    * where publication runs, its worktree once it has one; a target that cannot be read, or that its
@@ -2858,6 +2916,11 @@ const make = Effect.gen(function* () {
     const { repository } = reviewed;
     const refuse = (reason: "repository" | "pipeline") =>
       new FactoryReviewedExecutionRefusedError({ reason });
+    const refuseRepository = (name: string) =>
+      new FactoryReviewedExecutionRefusedError({
+        reason: "repository",
+        repository: name || path.basename(repository.workspaceRoot),
+      });
     if (
       project === undefined ||
       repository.projectId !== projectId ||
@@ -2865,29 +2928,34 @@ const make = Effect.gen(function* () {
     ) {
       return yield* refuse("repository");
     }
-    const publication = yield* publicationOf(
-      state.worktreePath ?? project.workspaceRoot,
-      state.branch,
-    ).pipe(Effect.orElseSucceed(() => undefined));
-    if (publication !== undefined && publicationTargetUnbound(publication)) {
-      return yield* new FactoryReviewedExecutionRefusedError({
-        reason: "publication_target",
-        provider: publication.provider,
-      });
-    }
-    const bound = repository.publication;
-    if (
-      publication === undefined ||
-      !sameUrls(publication.push, bound.push) ||
-      !sameUrls(publication.head, bound.head) ||
-      publication.provider !== bound.provider ||
-      publication.repository !== bound.repository ||
-      publication.remoteConfig !== bound.remoteConfig ||
-      (publication.tracked !== null &&
-        (!sameUrls(publication.tracked.push, bound.push) ||
-          !sameUrls(publication.tracked.head, bound.head)))
-    ) {
+    const listed = repository.repositories;
+    const spanned = yield* spannedRepositories(project).pipe(Effect.orElseSucceed(() => null));
+    if (listed === undefined && (spanned === undefined || spanned === null)) {
+      yield* checkPublication(
+        state.worktreePath ?? project.workspaceRoot,
+        state.branch,
+        repository.publication,
+        undefined,
+      );
+    } else if (spanned === null) {
       return yield* refuse("repository");
+    } else {
+      // Every repository the delivery or the project spans now is one the review listed, each
+      // still publishing where it did; one added, gone or moved is named.
+      const now = [...(spanned ?? []), ...(state.repositories ?? [])];
+      const unlisted = now.find((each) => !listed?.some(({ path: at }) => at === each.path));
+      if (unlisted !== undefined) {
+        return yield* refuseRepository(
+          spanned?.find(({ path: at }) => at === unlisted.path)?.name ??
+            path.basename(unlisted.path),
+        );
+      }
+      for (const each of listed ?? []) {
+        if (!now.some(({ path: at }) => at === each.path)) {
+          return yield* refuseRepository(each.name);
+        }
+        yield* checkPublication(each.path, state.branch, each.publication, each.name);
+      }
     }
     if (!pipelines.has(reviewed.pipelineId)) return yield* refuse("pipeline");
     const defaults = yield* projectDefaults(project);
@@ -3207,13 +3275,33 @@ const make = Effect.gen(function* () {
     },
   ) {
     // Named by no branch yet: only the delivery's start names it.
-    const { tracked: _tracked, ...publication } = yield* publicationOf(project.workspaceRoot, null);
-    if (publicationTargetUnbound(publication)) {
-      return yield* new FactoryReviewedExecutionRefusedError({
-        reason: "publication_target",
-        provider: publication.provider,
-      });
-    }
+    const publicationFrom = Effect.fn("FactoryThreadEffects.reviewedPublication")(function* (
+      cwd: string,
+    ) {
+      const { tracked: _tracked, ...publication } = yield* publicationOf(cwd, null);
+      if (publicationTargetUnbound(publication)) {
+        return yield* new FactoryReviewedExecutionRefusedError({
+          reason: "publication_target",
+          provider: publication.provider,
+        });
+      }
+      return publication;
+    });
+    // In a project of several, each repository a delivery spans, and where each publishes. A plan
+    // that cannot be read binds the project folder alone, as before, which a start then refuses.
+    const spanned = yield* spannedRepositories(project).pipe(Effect.orElseSucceed(() => undefined));
+    const repositories =
+      spanned === undefined
+        ? undefined
+        : yield* Effect.forEach(spanned, ({ name, path: folder }) =>
+            Effect.map(publicationFrom(folder), (publication) => ({
+              name,
+              path: folder,
+              publication,
+            })),
+          );
+    const publication =
+      repositories?.[0]?.publication ?? (yield* publicationFrom(project.workspaceRoot));
     const values = yield* reviewedValues(project, settings, defaults, input.runtimeCeiling);
     return {
       receiptId: input.receiptId,
@@ -3223,6 +3311,7 @@ const make = Effect.gen(function* () {
         projectId: project.projectId,
         workspaceRoot: project.workspaceRoot,
         publication,
+        ...(repositories === undefined ? {} : { repositories }),
       },
     } satisfies FactoryReviewedExecution;
   });

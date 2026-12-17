@@ -20,6 +20,8 @@ const COMMENTED_STATUSES = [
   "cancelled",
   // Added with the merged comment.
   "done",
+  // Added with the note that an unsettled block lifted by itself.
+  "running",
 ] as const satisfies ReadonlyArray<FactoryCommentedStatus>;
 
 /** A transition's Work comment, recorded with the transition. */

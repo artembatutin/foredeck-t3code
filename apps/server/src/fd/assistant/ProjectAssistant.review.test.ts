@@ -149,6 +149,29 @@ const movedPublication = (): FactoryReviewedExecution => {
   };
 };
 
+/** The review of a project of several repositories, each with where it publishes. */
+const severalRepositories = (names: ReadonlyArray<string>): FactoryReviewedExecution => {
+  const values = execution();
+  const repositories = names.map((name) => ({
+    name,
+    path: `/projects/alpha/${name}`,
+    publication: {
+      ...values.repository.publication,
+      push: [`git@github.com:owner/${name}.git`],
+      head: [`git@github.com:owner/${name}.git`],
+      repository: `github.com/owner/${name}`,
+    },
+  }));
+  return {
+    ...values,
+    repository: {
+      ...values.repository,
+      publication: repositories[0]?.publication ?? values.repository.publication,
+      repositories,
+    },
+  };
+};
+
 const managerShell = (overrides: Partial<OrchestrationV2ThreadShell> = {}) => ({
   ...v2PullRequestThread({
     id: managerId,
@@ -1930,29 +1953,62 @@ describe("a start", () => {
     },
   );
 
-  it.effect("records nothing once the project gained a repository during the final read", () => {
+  it.effect("lists each of several repositories with its destination, and starts there", () => {
     const fakes = makeFakes();
+    // Not the repositories Factory lays out, which a start no longer refuses.
+    fakes.repositories = ["/repositories/a", "/repositories/b"];
+    fakes.preview = previewOf(severalRepositories(["api", "web"]));
     return Effect.gen(function* () {
       yield* revise(agreed);
       const snapshot = yield* review();
-      const entered = yield* Deferred.make<void>();
-      const go = yield* Deferred.make<void>();
-      fakes.onPreview.push(
-        Effect.void,
-        Effect.void,
-        Deferred.succeed(entered, undefined).pipe(
-          Effect.andThen(Deferred.await(go)),
-          Effect.asVoid,
-        ),
-      );
-      const running = yield* Effect.forkChild(Effect.exit(start(fakes, snapshot.reviewVersion)));
-      yield* Deferred.await(entered);
-      fakes.repositories = ["/repositories/a", "/repositories/b"];
-      yield* Deferred.succeed(go, undefined);
-      assert.isTrue(Exit.isFailure(yield* Fiber.join(running)));
-      yield* assertNothingStarted(fakes);
+      assert.deepStrictEqual(snapshot.start.blockers, []);
+      assert.deepStrictEqual(snapshot.target.repository?.repositories, [
+        {
+          name: "api",
+          push: ["git@github.com:owner/api.git"],
+          provider: "github",
+          repository: "github.com/owner/api",
+        },
+        {
+          name: "web",
+          push: ["git@github.com:owner/web.git"],
+          provider: "github",
+          repository: "github.com/owner/web",
+        },
+      ]);
+      assert.strictEqual((yield* start(fakes, snapshot.reviewVersion)).outcome, "queued");
+      yield* tick;
+      assert.lengthOf(fakes.started, 1);
     }).pipe(Effect.provide(layerOf(fakes)));
   });
+
+  it.effect(
+    "records nothing once the project gained a repository after its last read of it",
+    () => {
+      const fakes = makeFakes();
+      fakes.preview = previewOf(severalRepositories(["api", "web"]));
+      return Effect.gen(function* () {
+        yield* revise(agreed);
+        const snapshot = yield* review();
+        const entered = yield* Deferred.make<void>();
+        const go = yield* Deferred.make<void>();
+        // Held in the read after the capture, so only the one under the lock sees the third.
+        fakes.onPreview.push(
+          Effect.void,
+          Deferred.succeed(entered, undefined).pipe(
+            Effect.andThen(Deferred.await(go)),
+            Effect.asVoid,
+          ),
+        );
+        const running = yield* Effect.forkChild(Effect.exit(start(fakes, snapshot.reviewVersion)));
+        yield* Deferred.await(entered);
+        fakes.preview = previewOf(severalRepositories(["api", "web", "docs"]));
+        yield* Deferred.succeed(go, undefined);
+        assert.isTrue(Exit.isFailure(yield* Fiber.join(running)));
+        yield* assertNothingStarted(fakes);
+      }).pipe(Effect.provide(layerOf(fakes)));
+    },
+  );
 
   it.effect("takes no version once its Work source was moved, before capturing anything", () => {
     const fakes = makeFakes();

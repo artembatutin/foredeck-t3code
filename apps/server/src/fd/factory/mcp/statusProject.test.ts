@@ -272,6 +272,32 @@ describe("factory_status for a project", () => {
     ),
   );
 
+  it.live("says a main check runs when it falls back to the verify command", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const flags = Effect.map(projectStatus(threadIn(world.projectId)), ({ settings }) => ({
+          mainCheckCommandSet: settings["mainCheckCommandSet"],
+          mainCheckRuns: settings["mainCheckRuns"],
+        }));
+
+        assert.deepStrictEqual(yield* flags, { mainCheckCommandSet: false, mainCheckRuns: true });
+
+        yield* setSettings(world, (current) => ({
+          ...current,
+          mainCheckCommand: { executable: "vp", args: ["run", "main-check"] },
+        }));
+        assert.deepStrictEqual(yield* flags, { mainCheckCommandSet: true, mainCheckRuns: true });
+
+        yield* setSettings(world, (current) => ({
+          ...current,
+          mainCheckCommand: null,
+          verifyCommand: null,
+        }));
+        assert.deepStrictEqual(yield* flags, { mainCheckCommandSet: false, mainCheckRuns: false });
+      }),
+    ),
+  );
+
   it.live("answers empty lists and nothing holding for a project without deliveries", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
@@ -285,6 +311,7 @@ describe("factory_status for a project", () => {
             queueLabel: "autopilot",
             verifyCommandSet: true,
             mainCheckCommandSet: false,
+            mainCheckRuns: true,
           },
           active: [],
           activeTruncated: false,

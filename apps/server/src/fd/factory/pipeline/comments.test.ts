@@ -8,8 +8,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { carriesAiAttribution, namesAiTool } from "../git/publishedText.ts";
 import { transitionComment } from "./comments.ts";
+import { advance } from "./engine.ts";
 import { queuedDeliveryState } from "./state.ts";
-import type { FactoryBlock, FactoryDeliveryState } from "./state.ts";
+import type { FactoryBlock, FactoryDeliveryState, FactoryEvent } from "./state.ts";
 
 const author = ThreadId.make("thread-author");
 const reviewer = ThreadId.make("thread-reviewer");
@@ -418,5 +419,58 @@ describe("transitionComment", () => {
         "The branch does not settle: No commit was added since the baseline. 1 problem was left out here; the full list is in the delivery's thread.",
       ),
     );
+  });
+
+  describe("when an unsettled block lifts", () => {
+    const settledText =
+      "The branch on this item settled after the author's later run, so Factory is carrying on with the delivery; nothing is needed from you.";
+    const blockedOn = (block: FactoryBlock) => ({
+      ...inStatus("blocked", block),
+      stage: "author" as const,
+    });
+    const unsettled = blockedOn(everyBlock.unsettled);
+    const branchSettled: FactoryEvent = { type: "branch.settled", threadId: author };
+    const ownerResume: FactoryEvent = {
+      type: "resume",
+      check: {
+        deletedThreads: [],
+        unrecordedAuthorRunEnded: false,
+        worktree: {
+          settle: { status: "settled" },
+          commit: { headSha, tree },
+          approvedSha: null,
+        },
+      },
+    };
+    const through = (before: FactoryDeliveryState, event: FactoryEvent) => {
+      const after = advance(before, event).delivery;
+      expect(after.status).toBe("running");
+      return transitionComment(before, after, event);
+    };
+
+    it("says the branch settled and Factory carries on when the author's later run settled it", () => {
+      const comment = through(unsettled, branchSettled);
+      expect(comment).toEqual({ status: "running", body: settledText });
+      expect(namesAiTool(settledText) || carriesAiAttribution(settledText)).toBe(false);
+      expect(settledText).not.toMatch(MENTION);
+    });
+
+    it("writes no note when the owner resumes the same block", () => {
+      expect(through(unsettled, ownerResume)).toBeUndefined();
+    });
+
+    it("writes no note when a delivery blocked for another reason goes on", () => {
+      const resumed = Object.values(everyBlock).filter((block) => {
+        if (block.reason === "unsettled") return false;
+        const before = blockedOn(block);
+        const after = advance(before, ownerResume).delivery;
+        if (after.status !== "running") return false;
+        expect(transitionComment(before, after, ownerResume), block.reason).toBeUndefined();
+        // Only an unsettled block is lifted by a settled branch.
+        expect(transitionComment(before, after, branchSettled), block.reason).toBeUndefined();
+        return true;
+      });
+      expect(resumed.length).toBeGreaterThan(5);
+    });
   });
 });

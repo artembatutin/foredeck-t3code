@@ -1271,11 +1271,7 @@ const make = Effect.gen(function* () {
         return "revoked" as const;
       }
       const project = yield* projects.get(projectId, { includeDeleted: true });
-      if (
-        Option.isNone(project) ||
-        project.value.deletedAt !== null ||
-        (project.value.repositories?.length ?? 0) > 1
-      ) {
+      if (Option.isNone(project) || project.value.deletedAt !== null) {
         return "revoked" as const;
       }
       return undefined;

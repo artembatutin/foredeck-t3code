@@ -293,6 +293,21 @@ export const AssistantReviewSnapshot = Schema.Struct({
         workspaceRoot: Schema.String,
         provider: Schema.String,
         repository: Schema.NullOr(Schema.String),
+        /**
+         * In a project of several repositories, each one a start would bind, by its name in the
+         * workspace, with where a push from it goes and the repository its pull request targets.
+         * Absent for a project of one repository and from older servers.
+         */
+        repositories: Schema.optionalKey(
+          Schema.Array(
+            Schema.Struct({
+              name: Schema.String,
+              push: Schema.Array(Schema.String),
+              provider: Schema.String,
+              repository: Schema.NullOr(Schema.String),
+            }),
+          ),
+        ),
       }),
     ),
     /** How it would be delivered: as the attempt under way started, if there is one. */
