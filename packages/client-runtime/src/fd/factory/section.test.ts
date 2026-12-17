@@ -1203,6 +1203,45 @@ describe("what a delivery changed", () => {
     expect(yours?.nextAction.detail).toBeUndefined();
   });
 
+  it("leaves each pull request of a workspace of several repositories to its owner to merge", () => {
+    const web = { number: 8, url: "https://github.com/acme/web/pull/8", threadId: author };
+    const workspace = delivery("d1", {
+      ...ready,
+      receipts: passed,
+      pullRequest: web,
+      repositories: [
+        {
+          path: "api",
+          name: "api",
+          submodule: false,
+          baseBranch: "main",
+          changed: true,
+          pullRequest: {
+            number: 7,
+            url: "https://github.com/acme/api/pull/7",
+            threadId: author,
+            outcome: "merged",
+          },
+        },
+        {
+          path: "web",
+          name: "web",
+          submodule: false,
+          baseBranch: "main",
+          changed: true,
+          pullRequest: web,
+        },
+      ],
+    });
+    const shown = view({ deliveries: [workspace], pullRequestThread: FULL, merge: "automatic" });
+    const owners = view({ deliveries: [workspace], pullRequestThread: FULL, merge: "owner" });
+    expect(shown?.mergesAutomatically).toBe(false);
+    expect(shown?.nextAction.detail).not.toBe("Merges by itself once the host allows it.");
+    expect(shown?.nextAction).toEqual(owners?.nextAction);
+    expect(shown?.summary).toBe(owners?.summary);
+    expect(shown?.summary).toBeDefined();
+  });
+
   it("says when and where a cancelled delivery stopped, beside its badge", () => {
     const cancelled = delivery("d1", {
       status: "cancelled",
