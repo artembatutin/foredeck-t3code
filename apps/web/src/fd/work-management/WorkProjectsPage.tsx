@@ -38,6 +38,7 @@ import { useThreadShells } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { FdFold, FdListRow } from "../list-rows";
+import { FdNeedsYouCount } from "../project-menu";
 import { SOURCE_KIND_LABELS, WorkSourceGlyph } from "./shared";
 import { WorkNoSourcesText } from "./WorkNoSources";
 import { WorkSourceHealthSentence } from "./WorkSourceHealth";
@@ -178,23 +179,10 @@ export function WorkProjectsPage({
   );
 }
 
-function WorkProjectRow({
-  project,
-  environmentLabel,
-  rowSignal,
-  report,
-  onOpen,
-}: {
-  project: WorkProject;
-  environmentLabel: string | null;
-  rowSignal: WorkRowSignal | undefined;
-  report: ReportSummary;
-  onOpen: (project: WorkProject) => void;
-}) {
+/** A project's sources and open items, with what each item's row reads as, so counts match its list. */
+function useWorkProjectItems(project: WorkProject) {
   const { environmentId, id: projectId } = project;
-  const key = projectKey(project);
   const support = useWorkSupport().get(environmentId);
-  // The same read the project's own list makes, so opening it shows its sources at once.
   const sourcesQuery = useEnvironmentQuery(
     workEnvironment.sources({
       environmentId,
@@ -202,9 +190,6 @@ function WorkProjectRow({
     }),
   );
   const sources = sourcesQuery.data?.sources ?? [];
-  const sourceCount = sourcesQuery.data === null ? null : sources.length;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the page orders and folds rows by what each row's own queries read
-  useLayoutEffect(() => report(key, { sources: sourceCount }), [report, key, sourceCount]);
   const counted = workOpenItemsSupported(support) && sources.length > 0;
   const openAtom = counted
     ? workEnvironment.projectOpenItems({
@@ -213,9 +198,6 @@ function WorkProjectRow({
       })
     : NO_OPEN_ITEMS;
   const open = useAtomValue(openAtom);
-  // Focus and the live interval re-read the counts as they re-read the project's own list.
-  const refreshOpen = useAtomRefresh(openAtom);
-  useLiveRefresh(counted ? refreshOpen : null, { key: `work-projects:${key}` });
   const linksQuery = useEnvironmentQuery(
     counted ? workEnvironment.links({ environmentId, input: { projectId } }) : null,
   );
@@ -245,10 +227,9 @@ function WorkProjectRow({
         })
       : NO_BREAKDOWN_PROPOSALS,
   );
-  const counts = (hintOf: (item: WorkOpenItem) => WorkListGroupHint | null) =>
-    counted && !open.waiting && sourcesQuery.data !== null ? (
-      <WorkProjectCountsView
-        counts={workProjectCounts(
+  const countsOf = (hintOf: (item: WorkOpenItem) => WorkListGroupHint | null) =>
+    counted && !open.waiting && sourcesQuery.data !== null
+      ? workProjectCounts(
           signals.map(({ item, signal, breakdownThread }) =>
             workListGroup(
               item,
@@ -256,11 +237,66 @@ function WorkProjectRow({
               hintOf(item),
             ),
           ),
-        )}
+        )
+      : null;
+  return { sources, sourcesRead: sourcesQuery.data !== null, counted, openAtom, open, countsOf };
+}
+
+/** A project's "3 need you" for the project menu, read while the menu is open. */
+export function WorkProjectNeedsYou({
+  project,
+  rowSignal,
+}: {
+  project: WorkProject;
+  rowSignal: WorkRowSignal | undefined;
+}) {
+  const { open, countsOf } = useWorkProjectItems(project);
+  const count = (hintOf: (item: WorkOpenItem) => WorkListGroupHint | null) => (
+    <FdNeedsYouCount count={countsOf(hintOf)?.needsYou ?? 0} more={open.more} />
+  );
+  const GroupHints = rowSignal?.GroupHints;
+  return GroupHints === undefined ? (
+    count(NO_HINT)
+  ) : (
+    <GroupHints environmentId={project.environmentId} projectId={project.id} items={open.items}>
+      {count}
+    </GroupHints>
+  );
+}
+
+function WorkProjectRow({
+  project,
+  environmentLabel,
+  rowSignal,
+  report,
+  onOpen,
+}: {
+  project: WorkProject;
+  environmentLabel: string | null;
+  rowSignal: WorkRowSignal | undefined;
+  report: ReportSummary;
+  onOpen: (project: WorkProject) => void;
+}) {
+  const { environmentId, id: projectId } = project;
+  const key = projectKey(project);
+  // The same reads the project's own list makes, so opening it shows its sources at once.
+  const { sources, sourcesRead, counted, openAtom, open, countsOf } = useWorkProjectItems(project);
+  const sourceCount = sourcesRead ? sources.length : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the page orders and folds rows by what each row's own queries read
+  useLayoutEffect(() => report(key, { sources: sourceCount }), [report, key, sourceCount]);
+  // Focus and the live interval re-read the counts as they re-read the project's own list.
+  const refreshOpen = useAtomRefresh(openAtom);
+  useLiveRefresh(counted ? refreshOpen : null, { key: `work-projects:${key}` });
+  const counts = (hintOf: (item: WorkOpenItem) => WorkListGroupHint | null) => {
+    const known = countsOf(hintOf);
+    return known === null ? null : (
+      <WorkProjectCountsView
+        counts={known}
         more={open.more}
         onNeedsYou={(needsYou) => report(key, { needsYou })}
       />
-    ) : null;
+    );
+  };
   const GroupHints = rowSignal?.GroupHints;
   return (
     <div role="listitem" data-work-project={key}>
@@ -297,7 +333,7 @@ function WorkProjectRow({
           <WorkProjectMeta
             environmentLabel={environmentLabel}
             sources={sources}
-            sourcesRead={sourcesQuery.data !== null}
+            sourcesRead={sourcesRead}
           />
         }
         onSelect={() => onOpen(project)}

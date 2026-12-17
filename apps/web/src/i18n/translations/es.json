@@ -7991,8 +7991,7 @@
   "6cf8e3fc407b9cd7": "El almacenamiento local no está disponible o está lleno. Vuelve a intentarlo después de liberar espacio o permitir el almacenamiento.",
   "58c9fc072b6ec7bd": "Se eliminó esta vista guardada",
   "014ce9d78c4cf59d": "Se conservó tu nombre. Guárdalo como una vista nueva o cancela.",
-  "d56ee365797fccd0": "Vistas",
-  "05ab80fdd16c028c": "Vista modificada",
+  "14b4373cc4e23ae9": [["view"], " (modified)"],
   "9970a739c4907e43": [
     [
       "list",
@@ -14780,8 +14779,6 @@
   "f2fd6e03515d9abc": "Filtrar por participación",
   "e6ba20b59a594ac7": "Filtrar por host",
   "47d7e9df6c3317f4": "Ruta de navegación de pull requests",
-  "d30468c73618914d": "Filtrar por proveedor",
-  "ab01f9bb26df7457": "Todos",
   "b665a3402d3b6132": "Actualizar pull requests",
   "3e68dc9ebf575f54": "Pull requests",
   "0105dde41a49394c": [
@@ -14810,7 +14807,7 @@
     ],
     " al portapapeles."
   ],
-  "a29603c0eaad2794": "Busca pull requests, o label:bug",
+  "e46ba8360329ef8c": "Search by title or number, or label:bug",
   "15ee8bc75c1646fe": "Selecciona primero una pull request",
   "73b5306b70c02abc": "Cargando pull requests…",
   "7b70b87449bbc2ac": "Actualiza tus servidores de T3 Code para explorar pull requests.",
@@ -14821,7 +14818,6 @@
   "3dc32bdc83646cfd": "No se pudo leer este host.",
   "fa32ec58bd3d6125": "Todos los servidores",
   "adb95d3bb4905033": "Ordenar pull requests",
-  "096c369a6b22480b": "Ordenar",
   "78ed532fd774df56": "Cargar más pull requests",
   "406cdde8249ecb16": "Acota tu búsqueda para encontrar más pull requests.",
   "8101d1c902969bf7": "No se pudieron cargar las pull requests",
@@ -22248,52 +22244,6 @@
     }
   ],
   "af2c6bd3f18c418b": "Añadir una ruta de evidencia",
-  "7b6e51c2d3825063": "Proyectos",
-  "3e18c56e9652931a": [
-    "Todos, ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " entrega"],
-        "other": [["count"], " entregas"]
-      }
-    ]
-  ],
-  "73336a63180e357d": [
-    ["title"],
-    ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " entrega"],
-        "other": [["count"], " entregas"]
-      }
-    ],
-    ", ",
-    [
-      "waiting",
-      "plural",
-      {
-        "one": [["waiting"], " te necesita"],
-        "other": [["waiting"], " te necesitan"]
-      }
-    ]
-  ],
-  "c48f93758f89a23b": [
-    ["title"],
-    ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " entrega"],
-        "other": [["count"], " entregas"]
-      }
-    ]
-  ],
-  "b06efae1e6ac160c": "Todos",
   "c83de02fbce8032a": "open",
   "8a8fed3a286513a8": "merged",
   "55dd27c798809fa0": "closed without merging",
@@ -22337,9 +22287,11 @@
   "8ef0fae8e374c375": "Cargando entregas…",
   "1b351acea405d1d5": "Ruta de navegación de Factory",
   "8700463ce147b077": "Actualizar entregas",
+  "fdb7393d648a6667": "Search deliveries",
   "94994c7b686dfe33": "you start each item",
   "04fa13268b1e6bd1": "Factory no está disponible",
   "a8176b7646549478": "Conéctate a un servidor que ofrezca Factory.",
+  "5ddda84a49710305": "Factory searches titles, keys and labels.",
   "80dfb3287e18cb1f": "Nothing running",
   "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "Abrir Trabajo",
@@ -22556,6 +22508,7 @@
   "74a70575448e22cd": "Answer",
   "c4ae99ea865868c5": "Filtros aplicados",
   "c298f16f40f8eff0": ["Quitar filtro ", ["filter"]],
+  "91856fb9cdf4773e": "Busca por título, clave o etiqueta",
   "3fe9728594a7340c": "Borrar filtros",
   "7dfddc44ebc6addf": "Comprobando qué termina al cancelarlo…",
   "ebcec93a4d919b01": [
@@ -22620,6 +22573,18 @@
   "48237d277d5101ef": "Estado del repositorio",
   "37572cd48126e831": "Instantánea del checkout",
   "5c980d63e0165a33": "Leyendo repositorios…",
+  "39b3d38f16fdd54e": ["Project: ", ["project"]],
+  "37b43c7895e8d09f": [["count"], "+ need you"],
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs you"],
+        "other": [["count"], " need you"]
+      }
+    ]
+  ],
   "f9e285c8f87d248f": [["context"], " de contexto · ", ["output"], " tokens de salida como máximo"],
   "e19c1bd7e346de6c": [["context"], " tokens de contexto"],
   "9a77035f0b2733cd": [["output"], " tokens de salida como máximo"],
@@ -23262,7 +23227,6 @@
   "305c6d9be41b94f6": ["Actualizado ", ["time"]],
   "a79fcdffa7d74d5d": "Abrir búsqueda",
   "e0cd72282aadea88": "Buscar trabajo",
-  "91856fb9cdf4773e": "Busca por título, clave o etiqueta",
   "91f16894fc129731": "Diseño",
   "8542eed2eb4b7c54": "Lista",
   "8bd7c4a230951341": "Tablero",

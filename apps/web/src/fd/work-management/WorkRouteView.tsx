@@ -104,7 +104,6 @@ import {
 } from "../../components/WorkspaceBreadcrumb";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../../components/ui/input-group";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Spinner } from "../../components/ui/spinner";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
@@ -128,7 +127,8 @@ import {
 } from "../list-rows";
 import { useFdListKeys } from "../list-keys";
 import { rememberWorkSearch, useKeptState } from "../kept-place";
-import { FdClearFilters } from "../list-filters";
+import { FdClearFilters, FdListSearch } from "../list-filters";
+import { FdProjectMenu } from "../project-menu";
 import { FdEmpty, FdInlineError, FdListGhost } from "../states";
 import { MenuItem } from "../../components/ui/menu";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -180,7 +180,7 @@ import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { WorkBoard } from "./WorkBoard";
 import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
 import { WorkListFailure } from "./WorkListFailure";
-import { WorkProjectsPage } from "./WorkProjectsPage";
+import { WorkProjectNeedsYou, WorkProjectsPage } from "./WorkProjectsPage";
 import { WorkSourceHealthNotice } from "./WorkSourceHealth";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
@@ -414,6 +414,10 @@ export function WorkRouteView(props: WorkRouteViewProps) {
   const projects = useWorkProjects();
   const projectsKnown = useAllEnvironmentShellsBootstrapped();
   const several = projects.length > 1;
+  const openProject = (key: string) => {
+    rememberWorkProject(key);
+    void navigate({ to: "/work", search: { ...projectFilters.get(key), project: key } });
+  };
   if (
     projectsKnown &&
     several &&
@@ -425,11 +429,9 @@ export function WorkRouteView(props: WorkRouteViewProps) {
       <WorkProjectsPage
         projects={projects}
         rowSignal={props.rowSignal}
-        onOpen={(project) => {
-          const key = scopedProjectKey(scopeProjectRef(project.environmentId, project.id));
-          rememberWorkProject(key);
-          void navigate({ to: "/work", search: { ...projectFilters.get(key), project: key } });
-        }}
+        onOpen={(project) =>
+          openProject(scopedProjectKey(scopeProjectRef(project.environmentId, project.id)))
+        }
       />
     );
   }
@@ -437,6 +439,7 @@ export function WorkRouteView(props: WorkRouteViewProps) {
     <WorkProjectView
       {...props}
       onProjects={several ? () => void navigate({ to: "/work", search: {} }) : undefined}
+      onProject={openProject}
     />
   );
 }
@@ -451,9 +454,11 @@ function WorkProjectView({
   threadSignal,
   threadDeliveries,
   onProjects,
+  onProject,
 }: WorkRouteViewProps & {
   /** Back to the page of projects; absent with a single project, which has no page. */
   onProjects: (() => void) | undefined;
+  onProject: (key: string) => void;
 }) {
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -1563,28 +1568,19 @@ function WorkProjectView({
             keptAs={placeKey && `work|${layout}|${placeKey}`}
             title={
               <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
-                {onProjects === undefined ? (
-                  <WorkspaceBreadcrumbItem current={selectedProject === undefined}>
-                    <h1 className="truncate">
-                      <T context="title of the work items page">Work</T>
-                    </h1>
-                  </WorkspaceBreadcrumbItem>
-                ) : (
-                  <WorkspaceBreadcrumbItem>
-                    <Button size="sm" variant="ghost" className="-ms-2" onClick={onProjects}>
-                      <T>Projects</T>
-                    </Button>
-                  </WorkspaceBreadcrumbItem>
-                )}
-                {selectedProject === undefined ? null : (
+                <WorkspaceBreadcrumbItem
+                  current={onProjects !== undefined || selectedProject === undefined}
+                >
+                  <h1 className="truncate">
+                    <T context="title of the work items page">Work</T>
+                  </h1>
+                </WorkspaceBreadcrumbItem>
+                {/* With several projects the toolbar names the one shown. */}
+                {onProjects !== undefined || selectedProject === undefined ? null : (
                   <>
                     <WorkspaceBreadcrumbSeparator />
                     <WorkspaceBreadcrumbItem current>
-                      {onProjects === undefined ? (
-                        <WorkspaceBreadcrumbText>{selectedProject.title}</WorkspaceBreadcrumbText>
-                      ) : (
-                        <h1 className="truncate">{selectedProject.title}</h1>
-                      )}
+                      <WorkspaceBreadcrumbText>{selectedProject.title}</WorkspaceBreadcrumbText>
                     </WorkspaceBreadcrumbItem>
                   </>
                 )}
@@ -1623,6 +1619,22 @@ function WorkProjectView({
                 <>
                   <div className="@container/work-toolbar">
                     <div className="flex min-w-0 items-center gap-2" data-work-controls>
+                      {onProjects === undefined ? null : (
+                        <FdProjectMenu
+                          projects={projects.map((project) => ({
+                            key: scopedProjectKey(
+                              scopeProjectRef(project.environmentId, project.id),
+                            ),
+                            title: project.title,
+                            needsYou: (
+                              <WorkProjectNeedsYou project={project} rowSignal={rowSignal} />
+                            ),
+                          }))}
+                          chosen={projectKey}
+                          onChoose={(key) => (key === null ? onProjects() : onProject(key))}
+                          className={cn(searchShown && "@max-[38rem]/work-toolbar:hidden")}
+                        />
+                      )}
                       {/* Below the width the row needs, the search folds to an icon until it is used. */}
                       <Button
                         size="icon-sm"
@@ -1636,26 +1648,14 @@ function WorkProjectView({
                       >
                         <SearchIcon aria-hidden />
                       </Button>
-                      <InputGroup
-                        className={cn(
-                          "min-w-0 flex-1",
-                          !searchShown && "@max-[38rem]/work-toolbar:hidden",
-                        )}
-                      >
-                        <InputGroupAddon>
-                          <SearchIcon aria-hidden />
-                        </InputGroupAddon>
-                        <InputGroupInput
-                          ref={searchRef}
-                          aria-label={gt`Search work`}
-                          placeholder={gt`Search by title, key or label`}
-                          type="search"
-                          size="sm"
-                          value={query}
-                          onChange={(event) => setQuery(event.target.value)}
-                          onBlur={() => setSearchOpen(false)}
-                        />
-                      </InputGroup>
+                      <FdListSearch
+                        ref={searchRef}
+                        className={cn(!searchShown && "@max-[38rem]/work-toolbar:hidden")}
+                        label={gt`Search work`}
+                        value={query}
+                        onChange={setQuery}
+                        onBlur={() => setSearchOpen(false)}
+                      />
                       {sources.length > 1 ? (
                         <WorkSourceMenu
                           sources={sources}

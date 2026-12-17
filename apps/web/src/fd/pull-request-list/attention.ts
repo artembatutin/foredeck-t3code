@@ -30,6 +30,8 @@ const LABELS = {
   others: msg("Others"),
 } as const;
 
+export const isNeedsYou = ({ key }: { readonly key: string }) => key === NEEDS_YOU;
+
 type Entry = PullRequestListEntry & { readonly environmentId?: string };
 type Role = "author" | "reviewer" | null;
 

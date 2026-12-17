@@ -8768,8 +8768,7 @@
   "6cf8e3fc407b9cd7": "Lokalny magazyn jest niedostępny lub pełny. Spróbuj ponownie po zwolnieniu miejsca lub zezwoleniu na przechowywanie.",
   "58c9fc072b6ec7bd": "Ten zapisany widok został usunięty",
   "014ce9d78c4cf59d": "Twoja nazwa została zachowana. Zapisz ją jako nowy widok albo anuluj.",
-  "d56ee365797fccd0": "Widoki",
-  "05ab80fdd16c028c": "Zmodyfikowany widok",
+  "14b4373cc4e23ae9": [["view"], " (modified)"],
   "9970a739c4907e43": [
     [
       "list",
@@ -16099,8 +16098,6 @@
   "f2fd6e03515d9abc": "Filtruj według zaangażowania",
   "e6ba20b59a594ac7": "Filtruj według hosta",
   "47d7e9df6c3317f4": "Ścieżka pull requestów",
-  "d30468c73618914d": "Filtruj według dostawcy",
-  "ab01f9bb26df7457": "Wszystkie",
   "b665a3402d3b6132": "Odśwież pull requesty",
   "3e68dc9ebf575f54": "Pull requesty",
   "0105dde41a49394c": [
@@ -16128,7 +16125,7 @@
     ],
     " do schowka."
   ],
-  "a29603c0eaad2794": "Szukaj pull requestów albo label:bug",
+  "e46ba8360329ef8c": "Search by title or number, or label:bug",
   "15ee8bc75c1646fe": "Najpierw wybierz pull request",
   "73b5306b70c02abc": "Wczytywanie pull requestów…",
   "7b70b87449bbc2ac": "Zaktualizuj swoje serwery T3 Code, aby przeglądać pull requesty.",
@@ -16139,7 +16136,6 @@
   "3dc32bdc83646cfd": "Nie udało się odczytać tego hosta.",
   "fa32ec58bd3d6125": "Wszystkie serwery",
   "adb95d3bb4905033": "Sortuj pull requesty",
-  "096c369a6b22480b": "Sortuj",
   "78ed532fd774df56": "Wczytaj więcej pull requestów",
   "406cdde8249ecb16": "Zawęź wyszukiwanie, aby znaleźć więcej pull requestów.",
   "8101d1c902969bf7": "Nie udało się wczytać pull requestów",
@@ -23876,60 +23872,6 @@
     }
   ],
   "af2c6bd3f18c418b": "Dodaj ścieżkę dowodu",
-  "7b6e51c2d3825063": "Projekty",
-  "3e18c56e9652931a": [
-    "Wszystkie, ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dostawa"],
-        "few": [["count"], " dostawy"],
-        "many": [["count"], " dostaw"],
-        "other": [["count"], " dostawy"]
-      }
-    ]
-  ],
-  "73336a63180e357d": [
-    ["title"],
-    ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dostawa"],
-        "few": [["count"], " dostawy"],
-        "many": [["count"], " dostaw"],
-        "other": [["count"], " dostawy"]
-      }
-    ],
-    ", ",
-    [
-      "waiting",
-      "plural",
-      {
-        "one": [["waiting"], " czeka na Ciebie"],
-        "few": [["waiting"], " czekają na Ciebie"],
-        "many": [["waiting"], " czeka na Ciebie"],
-        "other": [["waiting"], " czeka na Ciebie"]
-      }
-    ]
-  ],
-  "c48f93758f89a23b": [
-    ["title"],
-    ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dostawa"],
-        "few": [["count"], " dostawy"],
-        "many": [["count"], " dostaw"],
-        "other": [["count"], " dostawy"]
-      }
-    ]
-  ],
-  "b06efae1e6ac160c": "Wszystkie",
   "c83de02fbce8032a": "open",
   "8a8fed3a286513a8": "merged",
   "55dd27c798809fa0": "closed without merging",
@@ -23973,9 +23915,11 @@
   "8ef0fae8e374c375": "Ładowanie dostaw…",
   "1b351acea405d1d5": "Ścieżka nawigacji Factory",
   "8700463ce147b077": "Odśwież dostawy",
+  "fdb7393d648a6667": "Search deliveries",
   "94994c7b686dfe33": "you start each item",
   "04fa13268b1e6bd1": "Factory jest niedostępne",
   "a8176b7646549478": "Połącz się z serwerem, który oferuje Factory.",
+  "5ddda84a49710305": "Factory searches titles, keys and labels.",
   "80dfb3287e18cb1f": "Nothing running",
   "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "Otwórz Pracę",
@@ -24196,6 +24140,7 @@
   "74a70575448e22cd": "Answer",
   "c4ae99ea865868c5": "Zastosowane filtry",
   "c298f16f40f8eff0": ["Usuń filtr ", ["filter"]],
+  "91856fb9cdf4773e": "Szukaj po tytule, kluczu lub etykiecie",
   "3fe9728594a7340c": "Wyczyść filtry",
   "7dfddc44ebc6addf": "Sprawdzanie, co zakończy anulowanie…",
   "ebcec93a4d919b01": [
@@ -24260,6 +24205,18 @@
   "48237d277d5101ef": "Status repozytorium",
   "37572cd48126e831": "Migawka checkoutu",
   "5c980d63e0165a33": "Odczytywanie repozytoriów…",
+  "39b3d38f16fdd54e": ["Project: ", ["project"]],
+  "37b43c7895e8d09f": [["count"], "+ need you"],
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs you"],
+        "other": [["count"], " need you"]
+      }
+    ]
+  ],
   "f9e285c8f87d248f": ["Kontekst: ", ["context"], " · maks. tokenów wyjściowych: ", ["output"]],
   "e19c1bd7e346de6c": ["Tokeny kontekstu: ", ["context"]],
   "9a77035f0b2733cd": ["Maks. tokenów wyjściowych: ", ["output"]],
@@ -24907,7 +24864,6 @@
   "305c6d9be41b94f6": ["Odświeżono ", ["time"]],
   "a79fcdffa7d74d5d": "Otwórz wyszukiwanie",
   "e0cd72282aadea88": "Szukaj w Pracy",
-  "91856fb9cdf4773e": "Szukaj po tytule, kluczu lub etykiecie",
   "91f16894fc129731": "Układ",
   "8542eed2eb4b7c54": "Lista",
   "8bd7c4a230951341": "Tablica",

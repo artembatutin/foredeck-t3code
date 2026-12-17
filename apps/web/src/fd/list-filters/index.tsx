@@ -1,9 +1,11 @@
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon, XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronDownIcon, SearchIcon, XIcon } from "lucide-react";
+import type { ReactNode, RefObject } from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../../components/ui/input-group";
+import { cn } from "../../lib/utils";
 
 export interface FdFilterChip {
   readonly key: string;
@@ -85,5 +87,41 @@ export function FdClearFilters({
       <XIcon aria-hidden />
       {searchOnly ? <T>Clear search</T> : <T>Clear filters</T>}
     </Button>
+  );
+}
+
+/** A list's search, the widest part of its toolbar. */
+export function FdListSearch({
+  ref,
+  label,
+  value,
+  onChange,
+  onBlur,
+  className,
+}: {
+  ref?: RefObject<HTMLInputElement | null>;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+  className?: string;
+}) {
+  const gt = useGT();
+  return (
+    <InputGroup className={cn("min-w-0 flex-1", className)}>
+      <InputGroupAddon>
+        <SearchIcon aria-hidden />
+      </InputGroupAddon>
+      <InputGroupInput
+        {...(ref === undefined ? {} : { ref })}
+        aria-label={label}
+        placeholder={gt`Search by title, key or label`}
+        type="search"
+        size="sm"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
+      />
+    </InputGroup>
   );
 }

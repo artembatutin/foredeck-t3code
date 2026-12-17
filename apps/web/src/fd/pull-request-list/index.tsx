@@ -1,9 +1,11 @@
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { type Msg, useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
 import {
   CHECKS_OPTIONS,
   DRAFT_OPTIONS,
+  pullRequestProjectKey,
   REVIEW_OPTIONS,
 } from "../../components/pullRequest/PullRequestListFilters";
 import { INVOLVEMENT_TABS, STATE_TABS } from "../../components/pullRequest/pullRequestListOptions";
@@ -14,7 +16,8 @@ import type {
 import { cn } from "../../lib/utils";
 import { type FdFilterChip, FdFilterChips } from "../list-filters";
 import { FD_TONE_MARK, FdListSection, type FdTone } from "../list-rows";
-import type { PullRequestReason } from "./attention";
+import { FdNeedsYouCount, FdProjectMenu } from "../project-menu";
+import { isNeedsYou, type PullRequestAttentionGroup, type PullRequestReason } from "./attention";
 
 /** Every filter off; the project is where the list looks, not a filter, and stays. */
 const UNFILTERED: PullRequestListPreferencePatch = {
@@ -174,6 +177,61 @@ export function PullRequestFilterChips({
     <FdFilterChips
       chips={chips}
       onClear={clears ? clearPullRequestFilters(search, onChange) : null}
+    />
+  );
+}
+
+/**
+ * The project the list shows. Each project's count is of the rows that need the viewer, so it is
+ * known only while every project is listed.
+ */
+export function PullRequestProjectMenu<
+  Project extends {
+    readonly id: ProjectId;
+    readonly environmentId: EnvironmentId;
+    readonly title: string;
+  },
+>({
+  projects,
+  chosen,
+  groups,
+  unavailable,
+  onChoose,
+}: {
+  projects: ReadonlyArray<Project>;
+  chosen: { readonly id: ProjectId; readonly environmentId: EnvironmentId } | null;
+  groups: ReadonlyArray<
+    PullRequestAttentionGroup<{
+      readonly projectId: ProjectId;
+      readonly environmentId: EnvironmentId;
+    }>
+  >;
+  /** Why a project's host could not be read, by project key. */
+  unavailable: ReadonlyMap<string, string>;
+  onChoose: (project: Project | undefined) => void;
+}) {
+  const needsYou = new Map<string, number>();
+  if (chosen === null) {
+    for (const { projectId, environmentId } of groups.find(isNeedsYou)?.entries ?? []) {
+      const key = pullRequestProjectKey({ id: projectId, environmentId });
+      needsYou.set(key, (needsYou.get(key) ?? 0) + 1);
+    }
+  }
+  return (
+    <FdProjectMenu
+      projects={projects.map((project) => {
+        const key = pullRequestProjectKey(project);
+        return {
+          key,
+          title: project.title,
+          needsYou: <FdNeedsYouCount count={needsYou.get(key) ?? 0} />,
+          unavailable: unavailable.get(key),
+        };
+      })}
+      chosen={chosen === null ? null : pullRequestProjectKey(chosen)}
+      onChoose={(key) =>
+        onChoose(projects.find((project) => pullRequestProjectKey(project) === key))
+      }
     />
   );
 }

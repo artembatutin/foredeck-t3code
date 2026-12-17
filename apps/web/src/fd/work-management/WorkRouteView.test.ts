@@ -196,6 +196,11 @@ vi.mock("../../components/ui/menu", () => ({
   MenuGroupLabel: world.passthrough,
   MenuCheckboxItem: (props: object) => createElement("div", props),
 }));
+vi.mock("../project-menu", () => ({
+  FdNeedsYouCount: () => null,
+  FdProjectMenu: ({ onChoose }: { onChoose: (key: string | null) => void }) =>
+    createElement("button", { type: "button", onClick: () => onChoose(null) }, "All projects"),
+}));
 vi.mock("../../components/ui/toggle-group", () => ({
   Toggle: world.passthrough,
   ToggleGroup: (props: object) => createElement("div", { ...props, "data-views": true }),
@@ -1532,6 +1537,7 @@ describe("the Work filter toolbar", () => {
     const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
 
     expect(controlsOf(plain)).toEqual([
+      "button:All projects",
       "button:Open search",
       "input:Search work",
       "button:Filters",
@@ -2133,7 +2139,7 @@ describe("the Work Filter menu", () => {
         project(envA, "Other"),
       ];
       const reopen = async () => {
-        await act(async () => buttonLabelled(projectView, "Projects")!.props.onClick());
+        await act(async () => buttonLabelled(projectView, "All projects")!.props.onClick());
         expect(world.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
         await act(async () => projectView.unmount());
         const page = await open({});
@@ -2975,7 +2981,7 @@ describe("the page of projects", () => {
     const view = await open({});
     expect(projectRows(view)).toEqual([]);
     expect(lastListRead()).toBeDefined();
-    expect(buttonLabelled(view, "Projects")).toBeUndefined();
+    expect(buttonLabelled(view, "All projects")).toBeUndefined();
   });
 
   it("opens the project a link names without the page", async () => {
@@ -3004,7 +3010,7 @@ describe("the page of projects", () => {
     expect(
       project.root.findAllByType("aside").find((node) => node.props["data-board"]),
     ).toBeDefined();
-    await act(async () => buttonLabelled(project, "Projects")!.props.onClick());
+    await act(async () => buttonLabelled(project, "All projects")!.props.onClick());
     expect(world.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
     world.navigate.mockClear();
     // Escape with no item open goes the same way.

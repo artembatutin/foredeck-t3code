@@ -112,6 +112,7 @@ import { useFdEscapeClosesPanel, useFdListKeys } from "~/fd/list-keys";
 import {
   clearPullRequestFilters,
   PullRequestFilterChips,
+  PullRequestProjectMenu,
   pullRequestSearchOnly,
 } from "~/fd/pull-request-list";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
@@ -1289,7 +1290,7 @@ export function PullRequestsPage() {
     <PullRequestSearchInput
       value={search.q ?? ""}
       label={gt`Search pull requests`}
-      placeholder={gt`Search pull requests, or label:bug`}
+      placeholder={gt`Search by title or number, or label:bug`}
       busy={typedQuery.length > 0 && (!querySettled || showingCarried)}
       onChange={(query) => updateListScope({ q: query || undefined })}
       onSubmit={submitQuery}
@@ -1462,7 +1463,9 @@ export function PullRequestsPage() {
     <PullRequestCompactFilterMenu
       label={gt`Sort pull requests`}
       triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-      triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
+      triggerLabel={resolve(
+        (SORT_OPTIONS.find((option) => option.value === sort) ?? SORT_OPTIONS[0]).label,
+      )}
       outlined
       value={sort}
       options={resolveFilterOptions(SORT_OPTIONS, resolve)}
@@ -1470,7 +1473,7 @@ export function PullRequestsPage() {
     />
   );
   const filtersMenu = (
-    <PullRequestFiltersMenuInSidebarOrder
+    <PullRequestFiltersMenu
       onOpenChange={setFiltersOpen}
       state={search.state}
       stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
@@ -1503,16 +1506,27 @@ export function PullRequestsPage() {
       server={scopedEnvironmentId ?? undefined}
       serverOptions={serverMenuOptions}
       onServer={(server) => updateListScope({ environmentId: server, projectId: undefined })}
-      projects={scopedProjects}
-      projectId={scopedProjectId}
-      projectEnvironmentId={scopedProject?.environmentId}
+      projects={[]}
+      projectId={undefined}
+      projectEnvironmentId={undefined}
       unavailable={unavailableProjects}
-      onProject={(projectId, environmentId) =>
-        updateListScope(environmentId === undefined ? { projectId } : { projectId, environmentId })
+      onProject={() => {}}
+    />
+  );
+  const projectMenu = (
+    <PullRequestProjectMenuInSidebarOrder
+      projects={scopedProjects}
+      chosen={scopedProject ?? null}
+      groups={displayGroups}
+      unavailable={unavailableProjects}
+      // The server came with the project, so it goes with it.
+      onChoose={(project) =>
+        updateListScope({ projectId: project?.id, environmentId: project?.environmentId })
       }
     />
   );
   const columnProps = {
+    projectMenu,
     refreshing,
     onRefresh: () => void refreshFromHost(),
     searchValue: search.q ?? "",
@@ -1838,10 +1852,10 @@ export function PullRequestsPage() {
   );
 }
 
-function PullRequestFiltersMenuInSidebarOrder(
-  props: ComponentProps<typeof PullRequestFiltersMenu>,
+function PullRequestProjectMenuInSidebarOrder(
+  props: ComponentProps<typeof PullRequestProjectMenu>,
 ) {
   const sidebarProjectGroups = useSidebarProjectGroups();
   const projects = sortProjectsByGroupOrder(props.projects, sidebarProjectGroups);
-  return <PullRequestFiltersMenu {...props} projects={projects} />;
+  return <PullRequestProjectMenu {...props} projects={projects} />;
 }

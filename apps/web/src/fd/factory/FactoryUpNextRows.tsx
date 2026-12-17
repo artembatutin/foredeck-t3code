@@ -45,6 +45,7 @@ export function FactoryUpNextRows({
   reason = null,
   settings,
   more = false,
+  matches = null,
   waitingOpen,
   onWaitingOpenChange,
   removable,
@@ -64,6 +65,8 @@ export function FactoryUpNextRows({
   settings?: ReactNode;
   /** More items are queued than were read. */
   more?: boolean;
+  /** The page's search, which leaves each row the place it has in the whole queue. */
+  matches?: ((item: WorkItemSummary) => boolean) | null;
   waitingOpen: boolean;
   onWaitingOpenChange: (open: boolean) => void;
   removable: (source: WorkSource) => boolean;
@@ -71,8 +74,10 @@ export function FactoryUpNextRows({
   toasts: ReturnType<typeof useWorkToasts>;
   onOpen: (ref: WorkItemRef) => void;
 }) {
-  const ready = rows.filter(({ item }) => !item.blocked);
-  const waiting = rows.filter(({ item }) => item.blocked);
+  const queued = rows.filter(({ item }) => !item.blocked);
+  const found = ({ item }: UpNextEntry) => matches === null || matches(item);
+  const ready = queued.filter(found);
+  const waiting = rows.filter((entry) => entry.item.blocked && found(entry));
   const place = `${environmentId}:${projectId}`;
   const readyCut = useFdListCut(ready, SHOWN_ROWS, `factory-cut|ready|${place}`);
   const waitingCut = useFdListCut(waiting, SHOWN_ROWS, `factory-cut|waiting|${place}`);
@@ -81,7 +86,7 @@ export function FactoryUpNextRows({
       ?.item.key;
   // Factory starts none waiting on the owner, so the numbers count only the others.
   const positions = new Map<UpNextEntry, number>();
-  for (const entry of ready) {
+  for (const entry of queued) {
     if (!factoryNeedsOwner(entry.item)) positions.set(entry, positions.size + 1);
   }
   const row = (entry: UpNextEntry, position: number | "owner" | null) => (

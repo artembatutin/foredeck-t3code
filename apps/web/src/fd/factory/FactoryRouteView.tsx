@@ -23,7 +23,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { FACTORY_AUTOPILOT_LABEL, factoryMainCheckCommand } from "@t3tools/contracts/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { FactoryIcon } from "lucide-react";
+import { FactoryIcon, SearchIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
@@ -41,7 +41,9 @@ import { type FdListColumn, FdListColumnsMenu, FdListTable } from "../list-rows"
 import { useFdEscapeClosesPanel, useFdListKeys } from "../list-keys";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
 import { lastWorkSearch, rememberFactorySearch, useKeptScroll, useKeptState } from "../kept-place";
-import { FdPageHeader, FdPageRefreshButton } from "../page-header";
+import { FdClearFilters, FdListSearch } from "../list-filters";
+import { FdPageControls, FdPageHeader, FdPageRefreshButton } from "../page-header";
+import { FdNeedsYouCount, FdProjectMenu } from "../project-menu";
 import {
   useOpenProjectSettings,
   useWorkToasts,
@@ -59,7 +61,6 @@ import { CheckMainNow } from "./CheckMainNow";
 import { type FactoryProjectOf, FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryFleetSections } from "./FactoryFleetSections";
-import { FactoryProjectChips } from "./FactoryProjectChips";
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import { FactoryRowEditingProvider, useFactoryOpenItem } from "./FactoryItemRow";
 import { factoryFleetNotices } from "./fleetView";
@@ -75,8 +76,9 @@ import {
 import {
   FACTORY_ALL_PROJECTS,
   factoryChosenProject,
-  factoryProjectChips,
+  factoryProjectChoices,
   type FactorySearch,
+  factorySearchMatch,
   narrowFactoryToProject,
   readRememberedFactoryProject,
   rememberFactoryProject,
@@ -90,7 +92,7 @@ const NONE_OPEN: ReadonlySet<string> = new Set();
  * The Factory page: every active delivery across the connected environments that serve Factory,
  * headed by whose move it is, those that need you first; a Factory server that is not connected
  * is named instead. Each row opens its item in a panel beside the rows, as Work's rows do. Its
- * project chips narrow every section to one project.
+ * project menu and its search narrow every section.
  */
 export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const navigate = useNavigate();
@@ -127,22 +129,42 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       projectId: project.id,
     })),
   );
-  const chips = factoryProjectChips({
+  const choices = factoryProjectChoices({
     rows: allRows,
     upNext: allUpNext,
     finished: allFinished,
     titles: projectTitles,
   });
-  const chosen = factoryChosenProject(chips, search.project, readRememberedFactoryProject());
+  const chosen = factoryChosenProject(choices, search.project, readRememberedFactoryProject());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the page's link for the sidebar, the palette and the shortcut to come back to
   useEffect(() => rememberFactorySearch(search), [search]);
   const listArea = useRef<HTMLDivElement>(null);
-  useFdListKeys(listArea);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useFdListKeys(listArea, {
+    find: () => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    },
+  });
   const scrollRef = useRef<HTMLDivElement>(null);
   useKeptScroll(scrollRef, `factory|${chosen ?? FACTORY_ALL_PROJECTS}`);
+  const query = search.q ?? "";
+  // The link without its open item: what the list is narrowed to.
+  const listSearch: FactorySearch = {
+    ...(search.project === undefined ? {} : { project: search.project }),
+    ...(search.q === undefined ? {} : { q: search.q }),
+  };
+  const find = (q: string) => {
+    const { q: _, ...rest } = search;
+    void navigate({
+      to: "/factory",
+      search: q === "" ? rest : { ...rest, q },
+      replace: true,
+    });
+  };
   const choose = (project: string) => {
     rememberFactoryProject(project);
-    void navigate({ to: "/factory", search: { project } });
+    void navigate({ to: "/factory", search: { ...listSearch, project } });
   };
   const narrowed = narrowFactoryToProject(
     {
@@ -153,14 +175,32 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     },
     chosen,
   );
-  const { rows, upNext } = narrowed;
+  const matches = factorySearchMatch(query);
+  const rows =
+    matches === null
+      ? narrowed.rows
+      : narrowed.rows.filter((row) =>
+          matches({ title: row.title, key: row.itemKey, labels: row.item?.labels }),
+        );
+  const upNext =
+    matches === null
+      ? narrowed.upNext
+      : narrowed.upNext.filter((list) => list.rows.some(({ item }) => matches(item)));
   // The chosen project's settings; with every project shown, the first one's.
   const settingsProject = notices.available ? narrowed.projects[0] : undefined;
   const openProjectSettings = useOpenProjectSettings();
-  // With the All chip shown, each row and the newest pull request name their project.
-  const spansProjects = chips.length > 1 && chosen === null;
+  // With several projects shown, each row and the newest pull request name their project.
+  const spansProjects = choices.length > 1 && chosen === null;
   const finished = factoryFinished(
-    narrowed.finished,
+    matches === null
+      ? narrowed.finished
+      : narrowed.finished.map(({ environmentId, deliveries }) => ({
+          environmentId,
+          deliveries:
+            deliveries?.filter(({ title, key, item }) =>
+              matches({ title, key, labels: item?.labels }),
+            ) ?? null,
+        })),
     nowMs,
     messages,
     spansProjects
@@ -189,11 +229,19 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   // Nothing runs and nothing is queued: the line says what one project's open items wait on.
   // After a failed read what runs is unknown, so the page says only that the read failed.
   const idle =
+    matches === null &&
     rows.length === 0 &&
     !fleet.loading &&
     notices.failed === null &&
     notices.empty !== null &&
     upNext.length === 0;
+  const nothingFound =
+    matches !== null &&
+    rows.length === 0 &&
+    upNext.length === 0 &&
+    !anyFinished &&
+    !fleet.loading &&
+    notices.failed === null;
   const idleReason = factoryIdleReason(
     useFactoryIdleCounts(
       idle && narrowed.projects.length === 1
@@ -205,7 +253,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     ),
     messages,
   );
-  // The chosen chip's project list; with every project shown, the projects page.
+  // The chosen project's list; with every project shown, the projects page.
   const openWork = () =>
     void navigate({ to: "/work", search: chosen === null ? {} : lastWorkSearch(chosen) });
   const projectTitle = (list: FactoryUpNextList) =>
@@ -221,7 +269,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     void navigate({
       to: "/factory",
       search: {
-        ...(search.project === undefined ? {} : { project: search.project }),
+        ...listSearch,
         item: workItemRefString(item.ref),
         itemProject: scopedProjectKey(scopeProjectRef(environmentId, projectId)),
       },
@@ -253,6 +301,17 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
         />
       ) : fleet.loading ? (
         <FdListGhost rows={3} label={gt`Loading deliveries…`} />
+      ) : nothingFound ? (
+        <FdEmpty
+          icon={<SearchIcon />}
+          title={
+            <T>
+              Nothing matches “<Var>{query.trim()}</Var>”
+            </T>
+          }
+          description={<T>Factory searches titles, keys and labels.</T>}
+          action={<FdClearFilters searchOnly onClick={() => find("")} />}
+        />
       ) : idle && anyFinished ? (
         <div className="flex min-w-0 items-center gap-2 px-3 text-muted-foreground text-sm">
           <p className="min-w-0">
@@ -295,7 +354,8 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
             title={upNext.length > 1 ? projectTitle(list) : undefined}
             project={projectOf(list)}
             toasts={toasts}
-            waitingOpen={waitingOpen.has(key)}
+            matches={matches}
+            waitingOpen={matches !== null || waitingOpen.has(key)}
             onWaitingOpenChange={(open) => {
               const next = new Set(waitingOpen);
               if (open) next.add(key);
@@ -328,7 +388,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const closeItem = () =>
     void navigate({
       to: "/factory",
-      search: search.project === undefined ? {} : { project: search.project },
+      search: listSearch,
     });
   useFdEscapeClosesPanel(
     open === undefined
@@ -342,6 +402,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   );
 
   const items = screenItems();
+  const listsAnything = matches !== null || rows.length + upNext.length > 0 || anyFinished;
   const without: ReadonlyArray<FdListColumn> = [
     ...(spansProjects ? [] : (["project"] as const)),
     ...(items.some(({ assignee }) => assignee !== null) ? [] : (["assignee"] as const)),
@@ -358,9 +419,6 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           )}
         >
           <FdPageHeader
-            primary={
-              notices.available ? <FdListColumnsMenu variant="ghost" without={without} /> : null
-            }
             title={
               <WorkspaceBreadcrumb ariaLabel={gt`Factory breadcrumb`}>
                 <WorkspaceBreadcrumbItem current>
@@ -388,10 +446,29 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
                   }
             }
           />
-          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div ref={scrollRef} className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
             <WorkspacePageContainer width="expanded" className="gap-4">
-              {notices.available ? (
-                <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />
+              {notices.available && listsAnything ? (
+                <FdPageControls>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FdProjectMenu
+                      projects={choices.map(({ key, title, needsYou }) => ({
+                        key,
+                        title,
+                        needsYou: <FdNeedsYouCount count={needsYou} />,
+                      }))}
+                      chosen={chosen}
+                      onChoose={(key) => choose(key ?? FACTORY_ALL_PROJECTS)}
+                    />
+                    <FdListSearch
+                      ref={searchRef}
+                      label={gt`Search deliveries`}
+                      value={query}
+                      onChange={find}
+                    />
+                    <FdListColumnsMenu without={without} />
+                  </div>
+                </FdPageControls>
               ) : null}
               {notices.available
                 ? narrowed.projects.map((project) => (
@@ -551,6 +628,7 @@ function UpNextList({
   title,
   project,
   toasts,
+  matches,
   waitingOpen,
   onWaitingOpenChange,
 }: {
@@ -561,6 +639,7 @@ function UpNextList({
   project: string | undefined;
   /** The page's, so a removal's Undo outlives the row and the list it removed. */
   toasts: ReturnType<typeof useWorkToasts>;
+  matches: ReturnType<typeof factorySearchMatch>;
   waitingOpen: boolean;
   onWaitingOpenChange: (open: boolean) => void;
 }) {
@@ -598,6 +677,7 @@ function UpNextList({
         ) : undefined
       }
       more={list.more}
+      matches={matches}
       waitingOpen={waitingOpen}
       onWaitingOpenChange={onWaitingOpenChange}
       environmentId={list.environmentId}

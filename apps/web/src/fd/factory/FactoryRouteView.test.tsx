@@ -191,6 +191,7 @@ vi.mock("../list-rows", async (importOriginal) => ({
   FdItemRowGrid: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   FdListColumnsMenu: () => null,
 }));
+vi.mock("../project-menu", () => ({ FdNeedsYouCount: () => null, FdProjectMenu: () => null }));
 vi.mock("./FactoryFleetListRow", () => ({
   FactoryFleetListRow: ({ row }: { row: { title: string } }) => <div data-row="">{row.title}</div>,
 }));
@@ -393,6 +394,22 @@ describe("FactoryRouteView", () => {
     expect(page.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
     // With every project shown, the line reads no project's items.
     expect(page.idleProjects).toEqual([]);
+  });
+
+  it("says nothing matches a search, and clears it without losing the project", () => {
+    const project = `${environmentId}:${projectB}`;
+    act(() => {
+      renderer = create(<FactoryRouteView search={{ project, q: "no such title" }} />);
+    });
+    const [empty] = fdStates(renderer!.root, "empty");
+    expect(textOf(empty!)).toContain("Nothing matches “no such title”");
+    expect(textOf(renderer!.root)).not.toContain("Nothing running");
+    act(() => empty!.findByType("button").props.onClick());
+    expect(page.navigate).toHaveBeenLastCalledWith({
+      to: "/factory",
+      search: { project },
+      replace: true,
+    });
   });
 
   it("leaves the newest pull request out of the finished heading on every tab while its row is shown", () => {
