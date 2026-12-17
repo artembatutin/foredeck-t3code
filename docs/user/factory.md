@@ -155,6 +155,10 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
   it stay merged, since a merge cannot be taken back, and the rest stay open. The delivery blocks
   naming what merged, what failed and why, and what was not tried. Fix the cause and **Resume**: the
   next merge takes only those not merged yet.
+- **The main check runs once, after the last pull request merges**, in a fresh workspace of every
+  repository at the latest commit of the branch its checkout tracks, run from the project folder
+  like verify. It is skipped when no repository moved since a check that passed. A failure's fix item lists the
+  commit of each repository.
 - **Not yet supported:** an item under a parent, such as a ticket under an epic, and a start
   reviewed in the project assistant are refused in such a project, each with its own reason.
   Deliver an item with no parent from Factory instead.
