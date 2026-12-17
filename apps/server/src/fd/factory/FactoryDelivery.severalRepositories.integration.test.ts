@@ -40,6 +40,40 @@ const saveMergeOrder = (projectId: ProjectId, repositoryMergeOrder: ReadonlyArra
     yield* settings.set(projectId, { ...current, repositoryMergeOrder });
   }).pipe(Effect.orDie);
 
+/**
+ * A main check that appends a line to `runs` in `folder` each time it runs and fails: with code 1
+ * when the workspace it runs in holds each of `repositories`, else 4. A failed check runs once
+ * more, and no check that failed is skipped, so each check counts two runs.
+ */
+const countedMainCheck = (folder: string, repositories: ReadonlyArray<string>): FactoryCommand => ({
+  executable: process.execPath,
+  args: [
+    "-e",
+    `const fs = require("fs");
+     fs.appendFileSync(${JSON.stringify(`${folder}/runs`)}, "run\\n");
+     for (const name of ${JSON.stringify(repositories)}) {
+       if (!fs.existsSync(name + "/README.md")) process.exit(4);
+     }
+     process.exit(1);`,
+  ],
+});
+
+const saveMainCheck = (projectId: ProjectId, mainCheckCommand: FactoryCommand) =>
+  Effect.gen(function* () {
+    const settings = yield* Factory.FactorySettings.FactorySettings;
+    const current = yield* settings.get(projectId);
+    yield* settings.set(projectId, { ...current, mainCheckCommand });
+  }).pipe(Effect.orDie);
+
+/** How many times the main check of `countedMainCheck` ran. */
+const mainCheckRuns = (folder: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const runs = `${folder}/runs`;
+    if (!(yield* fileSystem.exists(runs))) return 0;
+    return (yield* fileSystem.readFileString(runs)).split("\n").filter(Boolean).length;
+  }).pipe(Effect.orDie);
+
 /** Where the branch points in a repository and on its own origin; null where it is gone. */
 const tips = (repository: string, branch: string) =>
   Effect.gen(function* () {
@@ -212,6 +246,10 @@ describe("Factory delivers an item across a project of several repositories", ()
       (world) =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
+          const fileSystem = yield* FileSystem.FileSystem;
+          const runs = path.join(path.dirname(world.root), "main-check-runs");
+          yield* fileSystem.makeDirectory(runs);
+          yield* saveMainCheck(world.projectId, countedMainCheck(runs, ["api", "docs", "web"]));
           const layout: Layout = {
             repositories: ["api", "docs", "web"].map((name) => ({
               name,
@@ -232,6 +270,21 @@ describe("Factory delivers an item across a project of several repositories", ()
             world.pullRequestCalls.map(({ input }) => input.cwd),
             path.join(delivered.worktreePath, "docs"),
           );
+
+          // Its two pull requests merged, main is checked once (run once more as it failed),
+          // across all three repositories.
+          assert.strictEqual(yield* mainCheckRuns(runs), 2);
+          const settings = yield* Factory.FactorySettings.FactorySettings;
+          const checked = yield* settings.mainCheck(world.projectId);
+          if (checked._tag === "None") return assert.fail("No main check recorded.");
+          assert.deepInclude(checked.value, { passed: false, code: 1 });
+          const originMain = (name: string) =>
+            git(path.join(world.root, name), ["rev-parse", "refs/remotes/origin/main"]);
+          assert.deepStrictEqual(checked.value.repositories, [
+            { name: "api", commit: yield* originMain("api") },
+            { name: "docs", commit: yield* originMain("docs") },
+            { name: "web", commit: yield* originMain("web") },
+          ]);
         }),
       { merge: "automatic", repositories: { names: ["api", "docs", "web"] } },
     ),

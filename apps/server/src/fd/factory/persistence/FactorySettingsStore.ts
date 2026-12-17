@@ -15,12 +15,17 @@ import { FactoryStoreError } from "./errors.ts";
 const SettingsJson = Schema.fromJsonString(FactoryProjectSettings);
 /**
  * A main check as stored: the result clients see, with its log's path on this server and, while
- * main fails, the Work item Factory wrote to fix it.
+ * main fails, the Work item Factory wrote to fix it. In a project of several repositories,
+ * `commit` is the workspace's identity and `repositories` each one's commit, named from the
+ * project folder (empty for the project folder's own); absent for a project of one.
  */
 export const StoredMainCheck = Schema.Struct({
   ...FactoryMainCheckResult.fields,
   logPath: Schema.String,
   fixItem: Schema.optionalKey(WorkItemRef),
+  repositories: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ name: Schema.String, commit: Schema.String })),
+  ),
 });
 export type StoredMainCheck = typeof StoredMainCheck.Type;
 const MainCheckJson = Schema.fromJsonString(StoredMainCheck);

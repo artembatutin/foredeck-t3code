@@ -20,16 +20,19 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../../config.ts";
+import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import { WorkService } from "../work-management/index.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
-import { alreadyPassed, runsAgain } from "./FactoryMainCheck.ts";
+import { alreadyPassed, runsAgain, workspaceIdentity } from "./FactoryMainCheck.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as Factory from "./index.ts";
+import { realTaskFolders } from "./testkit/deliveryHarness.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
 
@@ -93,7 +96,10 @@ const workLayer = (state: FakeWork) =>
       }),
   });
 
-/** The main check over real git and processes, for a project rooted at `workspaceRoot`. */
+/**
+ * The main check over real git and processes, for a project rooted at `workspaceRoot`, with core's
+ * task folders, which find the repositories a plain project folder holds.
+ */
 const layerFor = (
   workspaceRoot: string,
   runner: Layer.Layer<FactoryVerifyRunner.FactoryVerifyRunner, never, never> | null = null,
@@ -109,14 +115,26 @@ const layerFor = (
         ),
     ),
     Layer.provide(
-      Layer.mock(ProjectStore.ProjectStoreV2)({
-        get: (id) =>
-          Effect.succeed(
-            id === projectId
-              ? Option.some({ workspaceRoot } as ProjectStore.ProjectRow)
-              : Option.none(),
-          ),
-      }),
+      realTaskFolders.pipe(
+        Layer.provide(ProjectionStore.layer),
+        Layer.provide(ServerSettings.layerTest()),
+      ),
+    ),
+    Layer.provide(
+      Layer.unwrap(
+        Effect.sync(() => {
+          const row = {
+            projectId,
+            workspaceRoot,
+            trackedFolders: [],
+          } as unknown as ProjectStore.ProjectRow;
+          return Layer.mock(ProjectStore.ProjectStoreV2)({
+            get: (id) => Effect.succeed(id === projectId ? Option.some(row) : Option.none()),
+            list: () => Effect.succeed([row]),
+            findActiveByWorkspaceRoot: () => Effect.succeedNone,
+          });
+        }),
+      ),
     ),
     Layer.provideMerge(FactorySettings.layer),
     Layer.provideMerge(Factory.layerPersistence),
@@ -660,6 +678,156 @@ describe("FactoryMainCheck.run", () => {
         assert.isTrue(Option.getOrThrow(yield* run).passed);
         assert.strictEqual(work.statuses.get("fix-1"), "in_progress");
         assert.lengthOf(work.comments, 0);
+      }).pipe(Effect.provide(layerFor(root, null, work)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+});
+
+/**
+ * A plain project folder holding `api` and `web`, each a checkout tracking its own `origin/main`
+ * one commit behind it, as `checkoutBehindOrigin` makes one. Returns the folder and, by name, each
+ * checkout, its other clone and the commit its origin holds.
+ */
+const projectOfTwo = Effect.gen(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const base = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-two-" });
+  const root = path.join(base, "project");
+  yield* fileSystem.makeDirectory(root);
+  const repositoryBehindOrigin = (name: string) =>
+    Effect.gen(function* () {
+      const origin = path.join(base, `${name}.git`);
+      const checkout = path.join(root, name);
+      const other = path.join(base, `${name}-other`);
+      yield* gitIn(base, ["init", "--bare", "-b", "main", origin]);
+      yield* gitIn(base, ["init", "-b", "main", checkout]);
+      yield* fileSystem.writeFileString(path.join(checkout, "README.md"), `${name}\n`);
+      yield* gitIn(checkout, ["add", "README.md"]);
+      yield* gitIn(checkout, [...commitArgs, "chore: root"]);
+      yield* gitIn(checkout, ["remote", "add", "origin", origin]);
+      yield* gitIn(checkout, ["push", "-u", "origin", "main"]);
+      yield* gitIn(base, ["clone", origin, other]);
+      yield* fileSystem.writeFileString(path.join(other, "NEW.md"), "merged\n");
+      yield* gitIn(other, ["add", "NEW.md"]);
+      yield* gitIn(other, [...commitArgs, "feat: merged"]);
+      yield* gitIn(other, ["push", "origin", "main"]);
+      return { checkout, other, merged: yield* gitIn(other, ["rev-parse", "HEAD"]) };
+    });
+  const api = yield* repositoryBehindOrigin("api");
+  const web = yield* repositoryBehindOrigin("web");
+  return { root, api, web };
+});
+
+/** Each local branch of a repository. */
+const branches = (repository: string) =>
+  gitIn(repository, ["for-each-ref", "--format=%(refname)", "refs/heads"]).pipe(
+    Effect.map((list) => list.split("\n").filter(Boolean)),
+  );
+
+/** Asserts that only the checkout itself is left in each repository, on `main` alone. */
+const nothingLeftIn = (...repositories: ReadonlyArray<string>) =>
+  Effect.forEach(repositories, (repository) =>
+    Effect.gen(function* () {
+      assert.lengthOf(yield* worktrees(repository), 1);
+      assert.deepStrictEqual(yield* branches(repository), ["refs/heads/main"]);
+    }),
+  );
+
+/** A check that counts its runs in `folder` and needs both repositories' merged commits. */
+const bothMergedCheck = (folder: string, exitOn = "0") =>
+  node(
+    `const fs = require("fs");
+     const file = ${JSON.stringify(folder)} + "/runs";
+     fs.appendFileSync(file, "run\\n");
+     if (!fs.existsSync("api/NEW.md") || !fs.existsSync("web/NEW.md")) process.exit(9);
+     console.log("both are green");
+     process.exit(${exitOn});`,
+  );
+
+describe("FactoryMainCheck.run in a project of several repositories", () => {
+  it.live("runs once in a workspace of both repositories at their fetched tips", () =>
+    Effect.gen(function* () {
+      const { root, api, web } = yield* projectOfTwo;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: bothMergedCheck(folder) });
+        const result = Option.getOrThrow(yield* run);
+        const repositories = [
+          { name: "api", commit: api.merged },
+          { name: "web", commit: web.merged },
+        ];
+        assert.deepInclude(result, {
+          commit: workspaceIdentity(repositories),
+          passed: true,
+          code: 0,
+          repositories,
+        });
+        assert.strictEqual(yield* runCount(folder), 1);
+        assert.include(yield* readLog(result.logPath), "both are green");
+        assert.deepStrictEqual(yield* recorded, Option.some(result));
+        yield* nothingLeftIn(api.checkout, web.checkout);
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("skips a queued check when neither repository moved, and runs one when one did", () =>
+    Effect.gen(function* () {
+      const { root, api, web } = yield* projectOfTwo;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: bothMergedCheck(folder) });
+        const first = Option.getOrThrow(yield* run);
+        assert.isTrue(first.passed);
+
+        // Neither moved: nothing runs and the passed result stands.
+        assert.deepStrictEqual(yield* queued, Option.some(first));
+        assert.strictEqual(yield* runCount(folder), 1);
+
+        // One moved: the set is a new one, checked again.
+        const later = yield* pushAnother(web.other);
+        const next = Option.getOrThrow(yield* queued);
+        assert.strictEqual(yield* runCount(folder), 2);
+        assert.isTrue(next.passed);
+        assert.notStrictEqual(next.commit, first.commit);
+        assert.deepStrictEqual(next.repositories, [
+          { name: "api", commit: api.merged },
+          { name: "web", commit: later },
+        ]);
+        assert.deepStrictEqual(yield* recorded, Option.some(next));
+        yield* nothingLeftIn(api.checkout, web.checkout);
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("writes one fix item naming both commits when the check fails", () =>
+    Effect.gen(function* () {
+      const { root, api, web } = yield* projectOfTwo;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      const work = fakeWork();
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: bothMergedCheck(folder, "1") });
+        const failed = Option.getOrThrow(yield* run);
+        assert.deepInclude(failed, { passed: false, code: 1 });
+        // It ran once more, in a fresh workspace each time.
+        assert.strictEqual(yield* runCount(folder), 2);
+        assert.lengthOf(work.created, 1);
+        const [input] = work.created;
+        assert.include(input?.title, "across the project's repositories");
+        assert.include(input?.body, `\`api\`: ${api.merged}`);
+        assert.include(input?.body, `\`web\`: ${web.merged}`);
+        assert.deepStrictEqual(failed.fixItem, {
+          sourceId: fixSource,
+          itemId: WorkItemId.make("fix-1"),
+        });
+        yield* nothingLeftIn(api.checkout, web.checkout);
+
+        // Failing on the same set again writes no second one.
+        yield* run;
+        assert.lengthOf(work.created, 1);
+        yield* nothingLeftIn(api.checkout, web.checkout);
       }).pipe(Effect.provide(layerFor(root, null, work)));
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
