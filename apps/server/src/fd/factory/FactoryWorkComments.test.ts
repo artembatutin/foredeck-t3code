@@ -17,6 +17,7 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../../config.ts";
@@ -582,6 +583,84 @@ describe("Work comments on a delivery's transitions", () => {
         }),
       ),
   );
+
+  it.effect(
+    "notes once that an unsettled block's branch settled after the author's later run",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          yield* useFailingVerify;
+          yield* authorRunning(limits(0, 2));
+          // Blocked as the author's end left it: its check was still running, the work uncommitted.
+          const running = yield* state;
+          const block = {
+            reason: "unsettled",
+            problems: ["Worktree has uncommitted or untracked changes."],
+          } as const;
+          yield* Effect.flatMap(FactoryDeliveryStore.FactoryDeliveryStore, (deliveries) =>
+            deliveries.update(deliveryId, {
+              ...running,
+              status: "blocked",
+              awaiting: null,
+              block,
+            }),
+          );
+          const settledEvent: FactoryEvent = { type: "branch.settled", threadId: author };
+          const settledText =
+            "The branch on this item settled after the author's later run, so Factory is carrying on with the delivery; nothing is needed from you.";
+          const storedStatuses = Effect.flatMap(
+            SqlClient.SqlClient,
+            (sql) =>
+              sql<{ readonly status: string }>`
+                SELECT status FROM fd_factory_work_comments WHERE delivery_id = ${deliveryId}
+                ORDER BY transition
+              `,
+          ).pipe(Effect.map((rows) => rows.map(({ status }) => status)));
+
+          yield* boot(
+            world,
+            Effect.gen(function* () {
+              yield* step(settledEvent);
+              // It went on to verify, which failed with no fix round left: a block of its own.
+              assert.deepStrictEqual((yield* state).block, { reason: "verify_failed" });
+              assert.deepStrictEqual(bodies(world), [settledText, verifyFailedText]);
+
+              // The same event again finds no unsettled block, and stores nothing.
+              yield* step(settledEvent);
+              assert.strictEqual(world.posts.length, 2);
+            }),
+          );
+          yield* boot(world, Effect.void);
+          assert.strictEqual(world.posts.length, 2);
+          assert.deepStrictEqual(yield* storedStatuses, ["running", "blocked"]);
+        }),
+      ),
+  );
+
+  it("reads rows stored before the settled note alongside the note's own", () => {
+    // `status` is an unchecked TEXT column: the note needs no migration, and old rows still decode.
+    const decode = Schema.decodeUnknownSync(FactoryWorkCommentStore.StoredFactoryWorkComment);
+    for (const status of [
+      "blocked",
+      "waiting",
+      "approved",
+      "pr_open",
+      "cancelled",
+      "done",
+      "running",
+    ]) {
+      const row = {
+        deliveryId,
+        transition: 1,
+        status,
+        body: "A note.",
+        createdAt: "2026-12-17T10:00:00.000Z",
+        attemptedAt: null,
+        finishedAt: null,
+      };
+      assert.deepStrictEqual<unknown>(decode(row), row);
+    }
+  });
 
   it.effect("announces a block the boot sweep makes once, and the next boot posts nothing", () =>
     withWorld((world) =>
