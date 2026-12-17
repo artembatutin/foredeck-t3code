@@ -72,6 +72,13 @@ const StoredLaunch = Schema.Struct({
   reviewer: Schema.optionalKey(Schema.String),
 });
 
+/** A moved base of one repository of a workspace, as a refresh round brings it in. */
+const StoredMovedRepositoryBase = Schema.Struct({
+  name: Schema.String,
+  base: Schema.String,
+  branch: Schema.String,
+});
+
 const StoredEffect = Schema.Union([
   StoredLaunch,
   Schema.Struct({
@@ -152,6 +159,12 @@ const StoredEffect = Schema.Union([
     type: Schema.Literal("refresh_base"),
     base: Schema.String,
     branch: Schema.String,
+  }),
+  // Added with refresh rounds across several repositories.
+  Schema.Struct({
+    id: PositiveInt,
+    type: Schema.Literal("refresh_base"),
+    repositories: Schema.Array(StoredMovedRepositoryBase),
   }),
   // Added with conflict rounds.
   Schema.Struct({
@@ -445,7 +458,13 @@ const StoredDeliveryState = Schema.Struct({
     }),
   ),
   // Added with refresh rounds: absent outside one, and from older rows.
-  refresh: Schema.optionalKey(Schema.Struct({ base: Schema.String, branch: Schema.String })),
+  refresh: Schema.optionalKey(
+    Schema.Union([
+      Schema.Struct({ base: Schema.String, branch: Schema.String }),
+      // Added with refresh rounds across several repositories.
+      Schema.Struct({ repositories: Schema.Array(StoredMovedRepositoryBase) }),
+    ]),
+  ),
   // Added with already-done reports: absent while none stands, and from older rows.
   doneClaim: Schema.optionalKey(
     Schema.Struct({
