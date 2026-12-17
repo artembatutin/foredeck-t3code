@@ -23085,6 +23085,7 @@
   "d2bdd1f26f2ea98b": "Rename",
   "cc90c83fc96a6415": "Uppdaterar",
   "25ba554fbc8a2732": "Uppdatera arbete",
+  "661b17413a470232": "Queued",
   "8bf6e089fb51b05d": "Arbetsobjekt",
   "a8f0966637fdbc4a": "Nothing open",
   "189a56e81b75c8dd": "Nothing open matches this search",
@@ -23115,7 +23116,6 @@
     },
     ". Den visas i listan tills listan ändras."
   ],
-  "0b1034cba43f1eb3": "Läs in fler objekt",
   "8a7c410410603e66": "Inga arbetskällor",
   "9dc61c4d451ce179": "Lägg till en mapp med Markdown-uppgifter, ett GitHub-repo, ett Jira-projekt eller Sentry-ärenden i det här projektet.",
   "2253352adc39d2b0": "Följ projektets arbete",

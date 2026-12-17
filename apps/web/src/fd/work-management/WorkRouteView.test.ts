@@ -906,11 +906,12 @@ describe("following a Work item link under a stored Ready view", () => {
     expect(groups(shown).find((group) => group.name === "Not started")?.rows).toEqual(["fd-open"]);
   });
 
-  it("reads further flat pages only while a filtered list comes up short", async () => {
+  it("reads a search's open matches to their end, and one page of its done ones", async () => {
     world.pageSize = 30;
     world.items = Array.from({ length: 90 }, (_, index) => item(`fd-first-${index}`));
     await open({ project: "env-a:project-a", q: "fd-first" });
-    expect(lastListRead()?.pageCount).toBe(1);
+    expect(lastListRead()).toMatchObject({ pageCount: 3, search: "fd-first" });
+    expect(lastClosedRead()).toMatchObject({ pageCount: 1, search: "fd-first" });
   });
 
   it.each([
@@ -1703,7 +1704,7 @@ describe("Work label and assignee filters", () => {
   });
 
   it("applies labels absent from the first page and resets pagination", async () => {
-    world.pageSize = 30;
+    world.pageSize = 6;
     world.items = [
       ...Array.from({ length: 35 }, (_, index) => item(`other-${index}`, { assignee: mine })),
       item("matching", { labels: ["later"], assignee: mine }),
@@ -1711,9 +1712,9 @@ describe("Work label and assignee filters", () => {
     const view = await open({ project: "env-a:project-a" });
     const more = view.root
       .findAllByType("button")
-      .find((node) => labelOf(node.props.children) === "Load more items")!;
+      .find((node) => labelOf(node.props.children) === "Load more open items")!;
     await act(async () => more.props.onClick());
-    expect(lastListRead()?.pageCount).toBe(2);
+    expect(lastListRead()?.pageCount).toBe(6);
     await openFilterField(view, "labels");
     const input = view.root.findByProps({ "aria-label": "Find a filter" });
     await act(async () => input.props.onChange({ target: { value: "lat" } }));
@@ -2352,35 +2353,48 @@ describe("grouping the list by whose move it is", () => {
   it.each([
     ["a search", { q: "fd-" }],
     ["a label filter", { labels: ["work"] }],
-  ])("shows All as one flat list in one read while %s is on", async (_, filter) => {
+  ])("keeps the groups while %s is on, each counting its matches", async (_, filter) => {
     world.items = world.items.map((entry) => ({ ...entry, labels: ["work"] }));
     const view = await open({ project: "env-a:project-a", ...filter });
-    expect(groups(view)).toEqual([]);
-    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual([
-      "fd-done-1",
-      "fd-asks",
-      "fd-new",
-      "fd-runs",
-      "fd-gone",
-      "fd-later",
+    expect(summary(view)).toEqual([
+      { header: "Needs you1", open: true, rows: ["fd-asks"] },
+      { header: "In progress1", open: true, rows: ["fd-runs"] },
+      { header: "Not started2", open: true, rows: ["fd-new", "fd-later"] },
+      { header: "Done2", open: false, rows: [] },
     ]);
-    expect(listReads().every((input) => input.statuses === undefined)).toBe(true);
   });
 
-  it("lists the item a search names by its key first, then the rest in the list's order", async () => {
+  it("opens a folded group that holds the only matches, which can be folded again", async () => {
+    const view = await open({ project: "env-a:project-a", q: "fd-done" });
+    expect(summary(view)).toEqual([{ header: "Done1", open: true, rows: ["fd-done-1"] }]);
+    await act(async () => groups(view)[0]!.toggle());
+    expect(summary(view)).toEqual([{ header: "Done1", open: false, rows: [] }]);
+    await act(async () => groups(view)[0]!.toggle());
+    expect(summary(view)).toEqual([{ header: "Done1", open: true, rows: ["fd-done-1"] }]);
+  });
+
+  it("opens the folded group of the item a search names by its key", async () => {
+    world.items = [...world.items, item("fd-other", { title: "After fd-gone" })];
+    const view = await open({ project: "env-a:project-a", q: "fd-gone" });
+    expect(summary(view)).toEqual([
+      { header: "Not started1", open: true, rows: ["fd-other"] },
+      { header: "Done1", open: true, rows: ["fd-gone"] },
+    ]);
+  });
+
+  it("lists the item a search names by its key first in its group", async () => {
     world.items = [
       item("fd-newer", { title: "After fd-later", updatedAt: "2026-11-01T00:00:00.000Z" }),
       ...world.items,
     ];
     const view = await open({ project: "env-a:project-a", q: "fd-later" });
-    expect(groups(view)).toEqual([]);
-    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-later", "fd-newer"]);
+    expect(summary(view)).toEqual([
+      { header: "Not started2", open: true, rows: ["fd-later", "fd-newer"] },
+    ]);
   });
 
-  it("brings the groups and Done's fold back once the search is cleared", async () => {
+  it("brings every group and Done's fold back once the search is cleared", async () => {
     const view = await open({ project: "env-a:project-a", q: "fd-done" });
-    expect(groups(view)).toEqual([]);
-    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-done-1"]);
     await act(async () =>
       view.update(
         createElement(WorkRouteView, {
@@ -3276,6 +3290,13 @@ describe("a row under Factory's group headers", () => {
     expect(groupOf(grouped, "fd-queued")).toBe("Queued");
     const text = rowText(grouped, "fd-queued");
     expect(text).toContain("Queued 1st");
+  });
+
+  it("says a queued row a search finds is queued, with no place among its matches", async () => {
+    const found = await show({ q: "Cache" });
+    expect(groupOf(found, "fd-queued")).toBe("Queued");
+    expect(rowText(found, "fd-queued")).toContain("Queued");
+    expect(rowText(found, "fd-queued")).not.toContain("1st");
   });
 
   /** A blocked delivery of an item, listed as Factory's fleet lists it. */

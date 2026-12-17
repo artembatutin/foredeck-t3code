@@ -11,7 +11,6 @@ import {
   refreshWork,
   selectWorkProject,
   shouldAutoLoadOpenWorkPage,
-  shouldAutoLoadWorkPage,
   workAssigneeSuggestions,
   workItemSignalCancelled,
   workItemSignalLabel,
@@ -118,13 +117,7 @@ import { cn } from "../../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import {
-  FdListColumnsMenu,
-  FdItemRowGrid,
-  FdListTable,
-  FdRowState,
-  FdToneBadge,
-} from "../list-rows";
+import { FdListColumnsMenu, FdListTable, FdRowState, FdToneBadge } from "../list-rows";
 import { useFdListKeys } from "../list-keys";
 import { rememberWorkSearch, useKeptState } from "../kept-place";
 import { FdClearFilters, FdListSearch } from "../list-filters";
@@ -628,8 +621,6 @@ function WorkProjectView({
   const term = search.q?.trim() || undefined;
   const narrowed = appliedFilters.length > 0;
   const filtering = labels.length > 0 || assignedToMe || narrowed || term !== undefined;
-  // Filtered, the list is flat, so nothing found sits in a folded group.
-  const grouped = board || !filtering;
   // Pages loaded so far; any change to what the list shows starts again from the first page.
   // Everything the list shows but its search, whose rows a new search narrows while it is read.
   const listScope = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${layout}|${JSON.stringify([labels, assigneeFilter, types, statusNames, fixVersions])}`;
@@ -667,16 +658,12 @@ function WorkProjectView({
           fixVersions,
         };
   const listsUnknown = environmentId !== null && workListsUnknownStatus(support.get(environmentId));
-  // Grouped views read their open items first and to their end; done ones wait for Done to open.
+  // The open items are read first and to their end; done ones wait for Done to open.
   const groupedReads = (closedPages: number) =>
     listBase === null
       ? null
       : workGroupedReads(listBase, { openPages: pageCount, closedPages, listsUnknown });
-  const openRead = grouped
-    ? (groupedReads(0)?.open ?? null)
-    : listBase === null
-      ? null
-      : { ...listBase, pageCount };
+  const openRead = groupedReads(0)?.open ?? null;
   const openAtom = openRead === null ? null : workEnvironment.pagedList(openRead);
   const openLists = useWorkSearchRows(
     `${listScope}|open`,
@@ -748,11 +735,15 @@ function WorkProjectView({
         ? boardColumns.filter((column) => column.closed).map((column) => column.key)
         : [],
     );
+  // The group folded by hand while the search held it open: what the list shows, then the group.
+  const [foundFolded, setFoundFolded] = useState<string | null>(null);
   // A board search reads done items too, so a match in a folded column still shows.
   const doneOpen = board ? openColumns.size > 0 || filtering : (groupOpen.done ?? selectedDone);
-  // The board reads a first page of done items while its columns are folded, for their counts.
-  const closedRead = groupedReads(doneOpen ? closedPageCount : board ? 1 : 0)?.closed ?? null;
-  const closedAtom = !grouped || closedRead === null ? null : workEnvironment.pagedList(closedRead);
+  // The board reads a first page of done items while its columns are folded, for their counts, and
+  // a filter reads them for the matches a folded Done holds.
+  const closedRead =
+    groupedReads(doneOpen || filtering ? closedPageCount : board ? 1 : 0)?.closed ?? null;
+  const closedAtom = closedRead === null ? null : workEnvironment.pagedList(closedRead);
   const closedLists = useWorkSearchRows(
     `${listScope}|closed`,
     term,
@@ -792,7 +783,7 @@ function WorkProjectView({
     closedAtom !== null &&
     closedLists.length > 0 &&
     closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
-  const doneUnread = grouped && !closedLoaded;
+  const doneUnread = !closedLoaded;
   // Done's whole count where every source counts its matches; otherwise its loaded count is a part.
   const closedTotal =
     closedLoaded && closedLists.every(({ pages }) => pages.total !== null)
@@ -892,19 +883,9 @@ function WorkProjectView({
       statusNames,
       fixVersions,
     });
-  // The grouped list reads its open items to their end, and a filtered list that came up short
-  // reads further pages, both by themselves within a small budget. Adjusted during render: each
-  // step raises the page count, so it settles within the budget.
-  if (
-    grouped
-      ? shouldAutoLoadOpenWorkPage({ hasMore, waiting: openPending, pageCount })
-      : shouldAutoLoadWorkPage({
-          visible: listedItems.length,
-          hasMore,
-          waiting: pending,
-          pageCount,
-        })
-  ) {
+  // The open items are read to their end by themselves, within a small budget. Adjusted during
+  // render: each step raises the page count, so it settles within the budget.
+  if (shouldAutoLoadOpenWorkPage({ hasMore, waiting: openPending, pageCount })) {
     setPaging({ key: listKey, pageCount: pageCount + 1, closedPageCount });
   }
   // A read in flight again may still succeed, so only a settled failure is shown.
@@ -952,23 +933,22 @@ function WorkProjectView({
     sourcesRead: sourcesQuery.data !== null,
     sourcesFailed: sourcesQuery.error !== null,
     sourceCount: sources.length,
-    // A board search is empty only once its done items are read too.
-    listsWaiting: openPending || (board && filtering && !closedLoaded),
+    // A search is empty only once its done items are read too.
+    listsWaiting: openPending || (filtering && !closedLoaded),
     // Done unread still has a header to unfold once the open items are in; the board always has
     // its columns, unless a search or filter matches nothing.
-    itemCount: items.length + ((doneUnread && !openPending) || (board && !filtering) ? 1 : 0),
+    itemCount: items.length + (!filtering && ((doneUnread && !openPending) || board) ? 1 : 0),
   });
   // A list holding only done items says so above them, once every open item it could list is in.
   const nothingOpen =
     !board &&
     phase === "items" &&
-    !(grouped ? openPending : pending) &&
+    !openPending &&
     !hasMore &&
     openLists.every(({ pages }) => !pages.failed) &&
     !items.some(({ item }) => workItemOpen(item));
   // An empty list, or one with nothing open, offers its own clear button, so the toolbar's steps aside.
-  const toolbarClears =
-    filtering && !((phase === "empty" && empty.action !== null) || (nothingOpen && !grouped));
+  const toolbarClears = filtering && !((phase === "empty" && empty.action !== null) || nothingOpen);
   const clearFilters = () => {
     setQuery("");
     setSearch({
@@ -1232,7 +1212,10 @@ function WorkProjectView({
   const rowPlace = (item: WorkItemSummary, place: WorkQueuePlace | undefined) =>
     place === undefined
       ? workWaitsOnLabel(item, openKeyOf, messages)
-      : workQueuePlaceLabel(place, messages);
+      : // What a filter lists is a part of the queue, so it cannot tell the item's number in it.
+        filtering && (place.kind === "next" || place.kind === "number")
+        ? gt({ context: "a work item waits in the queue" })`Queued`
+        : workQueuePlaceLabel(place, messages);
   const rowPlaceTitle = (item: WorkItemSummary, place: WorkQueuePlace | undefined) =>
     place === undefined ? workWaitsOnTitle(item, openKeyOf, messages) : undefined;
   const boardMeta = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => {
@@ -1277,9 +1260,10 @@ function WorkProjectView({
       openKeyOf,
     ).map(({ item, place }) => renderRow(item.entry, place, group));
   };
+  const isNamed = (item: WorkItemSummary) => item.key.toLowerCase() === term?.toLowerCase();
   const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
     <div
-      className={cn("outline-none", grouped ? "space-y-4" : "space-y-0.5")}
+      className="space-y-4 outline-none"
       role="list"
       data-work-items
       tabIndex={-1}
@@ -1292,13 +1276,13 @@ function WorkProjectView({
             data-work-nothing-open
           >
             <span>
-              {grouped
+              {!filtering
                 ? gt`Nothing open`
                 : empty.action === "clear-search"
                   ? gt`Nothing open matches this search`
                   : gt`Nothing open matches these filters`}
             </span>
-            {grouped ? (
+            {!filtering ? (
               createSource === null ? null : (
                 <Button size="xs" variant="outline" onClick={() => setCreating(createSource)}>
                   <PlusIcon />
@@ -1315,63 +1299,66 @@ function WorkProjectView({
           </div>
         ) : null}
         {/* With no open group to sit under, the open read's Load more leads the list. */}
-        {grouped && hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
+        {hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
           ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
           : null}
-        {grouped ? (
-          workListGroups(
-            rowEntries,
-            (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
-            doneUnread ? ["done"] : [],
-            (entry) => entry.item.blocked,
-          ).map(({ group, entries }, index, shown) => {
-            const open =
-              group === "done"
-                ? doneOpen ||
-                  (groupOpen.done === undefined && entries.some(({ item }) => isSelected(item)))
-                : (groupOpen[group] ?? true);
-            const { count, more } = workListGroupCount(group, entries.length, {
-              openMore: hasMore,
-              closedRead: closedLoaded,
-              closedMore,
-            });
-            const lastOpenGroup =
-              group !== "done" &&
-              (shown[index + 1] === undefined || shown[index + 1]!.group === "done");
-            return (
-              <Fragment key={group}>
-                <WorkListGroupSection
-                  group={group}
-                  count={count}
-                  more={more}
-                  total={group === "done" ? closedTotal : null}
-                  open={open}
-                  onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
-                  footer={
-                    group === "done" && closedMore
-                      ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
-                      : null
-                  }
-                >
-                  {renderGroupRows(group, entries)}
-                </WorkListGroupSection>
-                {lastOpenGroup && hasMore
-                  ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
-                  : null}
-              </Fragment>
-            );
-          })
-        ) : (
-          <FdItemRowGrid role="presentation">
-            {rowEntries.map((entry) => renderRow(entry))}
-          </FdItemRowGrid>
-        )}
+        {workListGroups(
+          rowEntries,
+          (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
+          doneUnread ? ["done"] : [],
+          (entry) => entry.item.blocked,
+        ).map(({ group, entries }, index, shown) => {
+          const unfolded =
+            group === "done"
+              ? doneOpen ||
+                (groupOpen.done === undefined && entries.some(({ item }) => isSelected(item)))
+              : (groupOpen[group] ?? true);
+          const found =
+            filtering &&
+            foundFolded !== `${listKey}|${group}` &&
+            entries.length > 0 &&
+            (entries.length === rowEntries.length || entries.some(({ item }) => isNamed(item)));
+          const open = unfolded || found;
+          const { count, more } = workListGroupCount(group, entries.length, {
+            openMore: hasMore,
+            closedRead: closedLoaded,
+            closedMore,
+          });
+          const lastOpenGroup =
+            group !== "done" &&
+            (shown[index + 1] === undefined || shown[index + 1]!.group === "done");
+          return (
+            <Fragment key={group}>
+              <WorkListGroupSection
+                group={group}
+                count={count}
+                more={more}
+                total={group === "done" ? closedTotal : null}
+                open={open}
+                onToggle={() => {
+                  setFoundFolded(open ? `${listKey}|${group}` : null);
+                  // Folding one only the search opened leaves the kept fold as it is.
+                  if (open === unfolded) setGroupOpen({ ...groupOpen, [group]: !open });
+                }}
+                footer={
+                  group === "done" && closedMore
+                    ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
+                    : null
+                }
+              >
+                {renderGroupRows(group, entries)}
+              </WorkListGroupSection>
+              {lastOpenGroup && hasMore
+                ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
+                : null}
+            </Fragment>
+          );
+        })}
       </FdListTable>
     </div>
   );
-  const GroupHints = grouped ? rowSignal?.GroupHints : undefined;
   // The board reads the same hints, so its queued cards say the place their list rows do.
-  const BoardHints = rowSignal?.GroupHints;
+  const GroupHints = rowSignal?.GroupHints;
   const renderBoard = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) =>
     selectedProject === undefined ? null : (
       <WorkBoard
@@ -1524,16 +1511,16 @@ function WorkProjectView({
           }
         />
       ) : board ? (
-        BoardHints === undefined ? (
+        GroupHints === undefined ? (
           renderBoard(NO_GROUP_HINT)
         ) : (
-          <BoardHints
+          <GroupHints
             environmentId={selectedProject.environmentId}
             projectId={selectedProject.id}
             items={rowEntries.map(({ item }) => item)}
           >
             {renderBoard}
-          </BoardHints>
+          </GroupHints>
         )
       ) : GroupHints === undefined ? (
         renderList(NO_GROUP_HINT)
@@ -1546,7 +1533,6 @@ function WorkProjectView({
           {renderList}
         </GroupHints>
       )}
-      {!grouped && hasMore ? loadMoreRow(<T>Load more items</T>, loadMore, pending) : null}
     </>
   );
 

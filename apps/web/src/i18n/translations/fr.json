@@ -23299,6 +23299,7 @@
   "d2bdd1f26f2ea98b": "Rename",
   "cc90c83fc96a6415": "Actualisation",
   "25ba554fbc8a2732": "Actualiser le Travail",
+  "661b17413a470232": "Queued",
   "8bf6e089fb51b05d": "Éléments de Travail",
   "a8f0966637fdbc4a": "Nothing open",
   "189a56e81b75c8dd": "Nothing open matches this search",
@@ -23329,7 +23330,6 @@
     },
     ". Il reste listé jusqu’à ce que la liste change."
   ],
-  "0b1034cba43f1eb3": "Charger plus d’éléments",
   "8a7c410410603e66": "Aucune source de Travail",
   "9dc61c4d451ce179": "Ajoutez à ce projet un dossier de tâches Markdown, un dépôt GitHub, un projet Jira ou des problèmes Sentry.",
   "2253352adc39d2b0": "Suivre le travail de ce projet",

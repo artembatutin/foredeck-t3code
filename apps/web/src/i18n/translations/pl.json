@@ -24857,6 +24857,7 @@
   "d2bdd1f26f2ea98b": "Rename",
   "cc90c83fc96a6415": "Odświeżanie",
   "25ba554fbc8a2732": "Odśwież Pracę",
+  "661b17413a470232": "Queued",
   "8bf6e089fb51b05d": "Elementy Pracy",
   "a8f0966637fdbc4a": "Nothing open",
   "189a56e81b75c8dd": "Nothing open matches this search",
@@ -24887,7 +24888,6 @@
     },
     ". Pozostanie na liście, dopóki lista się nie zmieni."
   ],
-  "0b1034cba43f1eb3": "Wczytaj więcej elementów",
   "8a7c410410603e66": "Brak źródeł Pracy",
   "9dc61c4d451ce179": "Dodaj do tego projektu folder zadań Markdown, repozytorium GitHub, projekt Jira lub zgłoszenia Sentry.",
   "2253352adc39d2b0": "Śledź pracę tego projektu",
