@@ -211,6 +211,39 @@ const FactoryBranchCleanups = Effect.gen(function* () {
     ON fd_factory_branch_cleanups (delivery_id)`;
 });
 
+const FactoryBranchCleanupRepositories = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  // A delivery across several repositories leaves its branch in each. A row stored before is the
+  // project's one repository, which '' names.
+  yield* sql`CREATE TABLE fd_factory_branch_cleanups_next (
+    project_id TEXT NOT NULL,
+    repository TEXT NOT NULL DEFAULT '',
+    branch TEXT NOT NULL,
+    delivery_id TEXT,
+    source_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    ended TEXT NOT NULL,
+    merged_head TEXT,
+    local_state TEXT NOT NULL,
+    remote_state TEXT NOT NULL,
+    sha TEXT,
+    reason TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, repository, branch)
+  )`;
+  yield* sql`INSERT INTO fd_factory_branch_cleanups_next (
+      project_id, repository, branch, delivery_id, source_id, item_id, ended, merged_head,
+      local_state, remote_state, sha, reason, updated_at
+    )
+    SELECT project_id, '', branch, delivery_id, source_id, item_id, ended, merged_head,
+      local_state, remote_state, sha, reason, updated_at
+    FROM fd_factory_branch_cleanups`;
+  yield* sql`DROP TABLE fd_factory_branch_cleanups`;
+  yield* sql`ALTER TABLE fd_factory_branch_cleanups_next RENAME TO fd_factory_branch_cleanups`;
+  yield* sql`CREATE INDEX fd_factory_branch_cleanups_delivery
+    ON fd_factory_branch_cleanups (delivery_id)`;
+});
+
 export const factoryMigrationEntries = [
   [1, "FactorySettings", FactorySettings],
   [2, "FactoryDeliveries", FactoryDeliveries],
@@ -226,6 +259,7 @@ export const factoryMigrationEntries = [
   [12, "FactoryAutomaticTurns", FactoryAutomaticTurns],
   [13, "FactoryMainChecks", FactoryMainChecks],
   [14, "FactoryBranchCleanups", FactoryBranchCleanups],
+  [15, "FactoryBranchCleanupRepositories", FactoryBranchCleanupRepositories],
 ] as const;
 
 const run = Migrator.make({});

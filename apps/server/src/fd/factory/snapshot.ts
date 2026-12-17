@@ -456,6 +456,7 @@ const branchOf = (ref: string) => ref.replace(/^refs\/(remotes\/[^/]+|heads)\//,
  */
 const repositoriesOf = (
   state: FactoryDeliveryState,
+  cleanups: ReadonlyArray<StoredBranchCleanup> = [],
 ): ReadonlyArray<FactoryDeliveryRepository> | undefined => {
   const verified = state.receipts.at(-1)?.repositories;
   const threadId = state.threads.author;
@@ -464,6 +465,7 @@ const repositoriesOf = (
     .flatMap(({ path, baseRef, baseline, name, pullRequest }): Array<FactoryDeliveryRepository> => {
       if (name === undefined) return [];
       const headSha = verified?.find((repository) => repository.path === name)?.headSha;
+      const branchCleanup = cleanupSnapshot(cleanups.find(({ repository }) => repository === path));
       return [
         {
           path: name,
@@ -482,6 +484,7 @@ const repositoriesOf = (
                   ...(pullRequest.outcome === undefined ? {} : { outcome: pullRequest.outcome }),
                 },
               }),
+          ...(branchCleanup === undefined ? {} : { branchCleanup }),
         },
       ];
     });
@@ -527,7 +530,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
   const code = blockCode(state);
   const plan = acceptedPlan(state);
   const pullRequest = pullRequestOf(state);
-  const repositories = repositoriesOf(state);
+  const repositories = repositoriesOf(state, delivery.repositoryCleanups);
   const receipts = state.receipts.map(receiptSummary);
   const reviews = state.reviews.map(reviewSummary);
   const evidence = { receipts: numbersOf(receipts), reviews: numbersOf(reviews) };

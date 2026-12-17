@@ -72,7 +72,14 @@ export type BranchUse = typeof BranchUse.Type;
 export const BranchScope = Schema.Literals(["local", "remote"]);
 export type BranchScope = typeof BranchScope.Type;
 
+/**
+ * One of a project's repositories by its tracked folder's name. Absent for the project's own
+ * folder, which is the only one of a project that is one repository and tracks no other.
+ */
+const RepositoryName = Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128)));
+
 export const BranchEntry = Schema.Struct({
+  repository: RepositoryName,
   scope: BranchScope,
   /** The remote a remote branch is on; null for a local one. */
   remote: Schema.NullOr(Schema.String),
@@ -102,6 +109,8 @@ export type BranchRemote = typeof BranchRemote.Type;
 
 export const BranchListInput = Schema.Struct({
   projectId: ProjectId,
+  /** Lists only this repository; every one of the project when absent. */
+  repository: RepositoryName,
   scope: BranchScope,
   /** The remote to list, for the remote scope; the project's own when absent. */
   remote: Schema.optionalKey(TrimmedNonEmptyString),
@@ -134,6 +143,7 @@ export const BranchListResult = Schema.Struct({
 export type BranchListResult = typeof BranchListResult.Type;
 
 export const WorktreeEntry = Schema.Struct({
+  repository: RepositoryName,
   path: Schema.String,
   /** Null when its HEAD is detached. */
   branch: Schema.NullOr(Schema.String),
@@ -160,6 +170,7 @@ export type WorktreeListResult = typeof WorktreeListResult.Type;
 export const CleanupTarget = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("branch"),
+    repository: RepositoryName,
     scope: BranchScope,
     remote: Schema.NullOr(TrimmedNonEmptyString),
     name: BranchName,
@@ -167,6 +178,7 @@ export const CleanupTarget = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal("worktree"),
+    repository: RepositoryName,
     path: TrimmedNonEmptyString,
     branch: Schema.NullOr(Schema.String),
     sha: CommitSha,
@@ -225,6 +237,7 @@ export type CleanupRemoveResult = typeof CleanupRemoveResult.Type;
 
 export const BranchRestoreInput = Schema.Struct({
   projectId: ProjectId,
+  repository: RepositoryName,
   scope: BranchScope,
   remote: Schema.NullOr(TrimmedNonEmptyString),
   name: BranchName,
@@ -234,6 +247,7 @@ export type BranchRestoreInput = typeof BranchRestoreInput.Type;
 
 export const BranchFetchInput = Schema.Struct({
   projectId: ProjectId,
+  repository: RepositoryName,
   /** The project's own remote when absent. */
   remote: Schema.optionalKey(TrimmedNonEmptyString),
 });

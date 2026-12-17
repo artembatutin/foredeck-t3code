@@ -128,8 +128,9 @@ The default branch, **Protected branches** (`main`, `master` and `release/*` unl
 them), branches checked out in a worktree or with an open pull request, and worktrees with
 uncommitted changes cannot be deleted here. Foredeck deletes branches only on the project's own
 remote, never on `upstream`. A branch that was squash-merged outside Factory counts as not merged.
-In a [project with several repositories](./multi-repo-projects.md), only the project folder's own
-repository is listed. The mobile app has Factory's cleanup settings but not this list.
+In a [project with several repositories](./multi-repo-projects.md), every repository it tracks is
+listed, and each branch shows the repository it is in. Your own checkouts of them are never
+switched or cleaned. The mobile app has Factory's cleanup settings but not this list.
 
 ## Keep the default branch current
 

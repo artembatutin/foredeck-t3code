@@ -626,6 +626,8 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
   readonly stageAttempts: FactoryStageRunStore.FactoryStageAttempts;
   /** What became of its branch; absent until it ended. */
   readonly branchCleanup?: FactoryBranchStore.StoredBranchCleanup;
+  /** In a workspace of several repositories, what became of its branch in each; else absent. */
+  readonly repositoryCleanups?: ReadonlyArray<FactoryBranchStore.StoredBranchCleanup>;
   /** What `listForClients` read of its Work item; absent elsewhere, or when it could not. */
   readonly source?: FactoryDeliverySource;
   /** What `listForClients` read of its Work item for its row; absent as `source` is. */
@@ -1611,12 +1613,15 @@ const make = Effect.gen(function* () {
     ]).pipe(
       Effect.map(([runs, totals, cleanups]) =>
         stored.map((delivery): FactoryDeliveryWithRuns => {
-          const branchCleanup = cleanups.get(delivery.deliveryId);
+          const rows = cleanups.get(delivery.deliveryId) ?? [];
+          const branchCleanup = rows.find(({ repository }) => repository === "");
+          const repositoryCleanups = rows.filter(({ repository }) => repository !== "");
           return {
             ...delivery,
             stageRuns: runs.get(delivery.deliveryId) ?? [],
             stageAttempts: totals.get(delivery.deliveryId) ?? {},
             ...(branchCleanup === undefined ? {} : { branchCleanup }),
+            ...(repositoryCleanups.length === 0 ? {} : { repositoryCleanups }),
           };
         }),
       ),

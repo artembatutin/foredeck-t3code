@@ -32,6 +32,11 @@ export type BranchState = typeof BranchState.Type;
 /** A branch an ended delivery left, and what its cleanup did so far. */
 export const StoredBranchCleanup = Schema.Struct({
   projectId: ProjectId,
+  /**
+   * The repository the branch is in: the owner's checkout of one of a workspace's repositories,
+   * or '' for the project's own, which is every delivery's of a project that is one repository.
+   */
+  repository: Schema.String,
   branch: Schema.String,
   /** Null for a parent item's own branch, which no delivery made as its own. */
   deliveryId: Schema.NullOr(FactoryDeliveryId),
@@ -64,9 +69,13 @@ export class FactoryBranchStore extends Context.Service<
     readonly listPending: (
       projectId: ProjectId,
     ) => Effect.Effect<ReadonlyArray<StoredBranchCleanup>, FactoryStoreError>;
+    /** Each delivery's, one per repository it left its branch in. */
     readonly listByDeliveries: (
       deliveryIds: ReadonlyArray<FactoryDeliveryId>,
-    ) => Effect.Effect<ReadonlyMap<FactoryDeliveryId, StoredBranchCleanup>, FactoryStoreError>;
+    ) => Effect.Effect<
+      ReadonlyMap<FactoryDeliveryId, ReadonlyArray<StoredBranchCleanup>>,
+      FactoryStoreError
+    >;
   }
 >()("t3/fd/factory/persistence/FactoryBranchStore") {}
 
@@ -99,6 +108,7 @@ const make = Effect.gen(function* () {
     execute: (request) => sql`
       SELECT
         project_id AS "projectId",
+        repository,
         branch,
         delivery_id AS "deliveryId",
         source_id AS "sourceId",
@@ -116,7 +126,7 @@ const make = Effect.gen(function* () {
               AND (local_state IN ('waiting', 'kept') OR remote_state IN ('waiting', 'kept'))`
           : sql.in("delivery_id", request.deliveryIds)
       }
-      ORDER BY updated_at DESC, branch ASC
+      ORDER BY updated_at DESC, repository ASC, branch ASC
       ${"pendingOf" in request ? sql`LIMIT ${PENDING_MAX}` : sql``}
     `,
   });
@@ -124,15 +134,16 @@ const make = Effect.gen(function* () {
     Request: Schema.Struct({ ...StoredBranchCleanup.fields, at: Schema.String }),
     execute: (row) => sql`
       INSERT INTO fd_factory_branch_cleanups (
-        project_id, branch, delivery_id, source_id, item_id, ended, merged_head,
+        project_id, repository, branch, delivery_id, source_id, item_id, ended, merged_head,
         local_state, remote_state, sha, reason, updated_at
       )
       VALUES (
-        ${row.projectId}, ${row.branch}, ${row.deliveryId}, ${row.sourceId}, ${row.itemId},
+        ${row.projectId}, ${row.repository}, ${row.branch}, ${row.deliveryId}, ${row.sourceId},
+        ${row.itemId},
         ${row.ended}, ${row.mergedHead}, ${row.local}, ${row.remote}, ${row.sha}, ${row.reason},
         ${row.at}
       )
-      ON CONFLICT (project_id, branch) DO UPDATE SET
+      ON CONFLICT (project_id, repository, branch) DO UPDATE SET
         delivery_id = excluded.delivery_id,
         source_id = excluded.source_id,
         item_id = excluded.item_id,
@@ -164,14 +175,14 @@ const make = Effect.gen(function* () {
     ),
     listByDeliveries: Effect.fn("FactoryBranchStore.listByDeliveries")((deliveryIds) =>
       (deliveryIds.length === 0 ? Effect.succeed([]) : selectCleanups({ deliveryIds })).pipe(
-        Effect.map(
-          (rows) =>
-            new Map(
-              rows.flatMap((row) =>
-                row.deliveryId === null ? [] : [[row.deliveryId, row] as const],
-              ),
-            ),
-        ),
+        Effect.map((rows) => {
+          const byDelivery = new Map<FactoryDeliveryId, Array<StoredBranchCleanup>>();
+          for (const row of rows) {
+            if (row.deliveryId === null) continue;
+            byDelivery.set(row.deliveryId, [...(byDelivery.get(row.deliveryId) ?? []), row]);
+          }
+          return byDelivery;
+        }),
         Effect.catchTags(FactoryStoreError.catchStorage("branches.listByDeliveries")),
       ),
     ),

@@ -11,7 +11,14 @@ import {
 export const cleanupTargetKey = (target: CleanupTarget) =>
   target.kind === "worktree"
     ? `worktree:${target.path}`
-    : `${target.scope}:${target.remote ?? ""}:${target.name}`;
+    : `${target.repository ?? ""}:${target.scope}:${target.remote ?? ""}:${target.name}`;
+
+/**
+ * A branch's name with the repository it is in, for a project that tracks several; the name
+ * alone in the project's own folder.
+ */
+export const branchLabel = (branch: { readonly name: string; readonly repository?: string }) =>
+  branch.repository === undefined ? branch.name : `${branch.repository} · ${branch.name}`;
 
 /** The first reason no confirmation lifts; undefined when the owner may delete it. */
 export const firmKeepReason = (keep: ReadonlyArray<BranchKeepReason>) =>
@@ -48,6 +55,8 @@ export const cleanupBatches = (
 
 /** A deleted branch this client can still bring back. */
 export interface DeletedBranch {
+  /** Absent for the project's own folder. */
+  readonly repository?: string;
   readonly scope: "local" | "remote";
   readonly remote: string | null;
   readonly name: string;
@@ -60,5 +69,13 @@ export const deletedBranches = (
   outcomes.flatMap(({ target, outcome }) =>
     outcome !== "removed" || target.kind === "worktree"
       ? []
-      : [{ scope: target.scope, remote: target.remote, name: target.name, sha: target.sha }],
+      : [
+          {
+            ...(target.repository === undefined ? {} : { repository: target.repository }),
+            scope: target.scope,
+            remote: target.remote,
+            name: target.name,
+            sha: target.sha,
+          },
+        ],
   );

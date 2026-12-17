@@ -37,6 +37,7 @@ import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as SourceControlProviderRegistry from "../../sourceControl/SourceControlProviderRegistry.ts";
 import { sourceControlDefinitions } from "../../sourceControl/sourceControlDefinitions.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { readCheckoutThreads, resolvedPath, runsIn } from "../branch-hygiene/index.ts";
 import { type WorkActor, type WorkDomainError, WorkService } from "../work-management/index.ts";
 import { taskOfChild } from "./FactoryChildren.ts";
@@ -734,10 +735,10 @@ export class FactoryPullRequest extends Context.Service<
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
     /**
-     * Removes an ended delivery's worktree, never forced, when the project's cleanup settings say
-     * so, it is clean, no thread works in it, it is not the project's own checkout, and every commit
-     * up to its head is on a branch, which this leaves. None for a child, whose parent's worktree it
-     * shares. Never fails: a worktree it keeps, or cannot remove, is logged with the reason.
+     * Removes an ended delivery's worktree, never forced, as the cleanup settings say, when clean,
+     * unused by threads, not the project's checkout, and its head is on a branch. A workspace goes
+     * whole or stays, and nothing pushes it, so each head must be on its remote. Not for a child.
+     * Never fails: what it keeps is logged with the repository and reason.
      */
     readonly removeEndedWorktree: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
@@ -756,6 +757,13 @@ export class FactoryPullRequest extends Context.Service<
     readonly mergedHead: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<string | null>;
+    /**
+     * `mergedHead` of each repository whose pull request merged: by the owner's checkout of it in
+     * a workspace of several, by '' for a single repository. One that cannot be read is left out.
+     */
+    readonly mergedHeads: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    ) => Effect.Effect<ReadonlyMap<string, string>>;
   }
 >()("t3/fd/factory/FactoryPullRequest") {}
 
@@ -885,6 +893,7 @@ const make = Effect.gen(function* () {
     SourceControlProviderRegistry.SourceControlProviderRegistry,
   );
   const checkoutsOf = yield* makeDeliveryCheckouts;
+  const taskFolders = Option.getOrUndefined(yield* Effect.serviceOption(TaskFolders.TaskFolders));
 
   /** A single item's approved task and what its approval rests on. */
   const basisOf = Effect.fn("FactoryPullRequest.basis")(function* (
@@ -2216,6 +2225,9 @@ const make = Effect.gen(function* () {
       const { worktreePath } = delivery.state;
       if (delivery.parentId !== null || worktreePath === null) return;
       if (!(yield* settings.get(delivery.projectId)).cleanup.removeWorktree) return;
+      if (delivery.state.repositories !== undefined) {
+        return yield* removeEndedWorkspace(worktreePath);
+      }
       const kept = (reason: string) =>
         Effect.logInfo(`factory kept an ended delivery's worktree: ${reason}`);
       const project = Option.getOrUndefined(
@@ -2270,6 +2282,105 @@ const make = Effect.gen(function* () {
         Effect.annotateLogs({ deliveryId: delivery.deliveryId }),
       ),
   );
+
+  /** Why a repository's worktree in an ended workspace stays; null when it may go. */
+  const workspaceCheckoutHeld = Effect.fn("FactoryPullRequest.workspaceCheckoutHeld")(function* (
+    worktreePath: string,
+  ) {
+    const current = yield* readWorktreeState(worktreePath).pipe(
+      Effect.asSome,
+      Effect.catchTags({ FactoryWorktreeMissingError: () => Effect.succeedNone }),
+      Effect.provideContext(context),
+    );
+    if (Option.isNone(current)) return null;
+    if (!current.value.clean) return "it has changes";
+    const root = yield* resolvedPath(worktreePath).pipe(Effect.provideContext(context));
+    if (yield* inUse(root)) return "a thread is working in it";
+    const { headSha } = current.value;
+    const outside = yield* git.execute({
+      operation: "FactoryPullRequest.workspaceCommitsOutside",
+      cwd: worktreePath,
+      args: ["rev-list", "--max-count=1", headSha, "--not", "--remotes"],
+      timeoutMs: 30_000,
+    });
+    return outside.stdout.trim() === "" ? null : "its remote lacks commits made in it";
+  });
+
+  /** See `removeEndedWorktree`: the task folder `worktreePath` is in, whole or not at all. */
+  const removeEndedWorkspace = Effect.fn("FactoryPullRequest.removeEndedWorkspace")(function* (
+    worktreePath: string,
+  ) {
+    if (taskFolders === undefined) {
+      return yield* Effect.logInfo("factory kept an ended delivery's workspace: no task folders");
+    }
+    const folder = yield* taskFolders.find(worktreePath);
+    if (folder === null) return;
+    const keptIn = (name: string, reason: string) =>
+      Effect.logInfo(
+        `factory kept an ended delivery's workspace: repository ${name}: ${reason}`,
+      ).pipe(Effect.annotateLogs({ repository: name, reason }));
+    for (const checkout of folder.repositories) {
+      const reason = yield* workspaceCheckoutHeld(checkout.worktreePath);
+      if (reason !== null) return yield* keptIn(checkout.name, reason);
+    }
+    // One that started at the workspace's root works in no repository of it, yet in it.
+    const root = yield* resolvedPath(folder.root).pipe(Effect.provideContext(context));
+    if (yield* inUse(root)) {
+      return yield* Effect.logInfo(
+        "factory kept an ended delivery's workspace: a thread is working in it",
+      );
+    }
+    const { removed, kept } = yield* taskFolders.remove({
+      root: folder.root,
+      force: false,
+      forget: true,
+      // Unattended: the project's own teardown command is not run for it.
+      projectCommands: "request-not-permitted",
+      // Judged again as each goes: one that gained work meanwhile stays, unforced.
+      inspect: (checkout) =>
+        workspaceCheckoutHeld(checkout.worktreePath).pipe(
+          Effect.orElseSucceed(() => "it could not be read"),
+          Effect.map((keep) => ({ keep, force: false })),
+        ),
+    });
+    if (kept.length > 0) {
+      return yield* Effect.logWarning(
+        "factory removed only part of an ended delivery's workspace",
+        {
+          removed,
+          kept,
+        },
+      );
+    }
+    yield* Effect.logInfo("factory removed an ended delivery's workspace");
+  });
+
+  const mergedHeads: FactoryPullRequest["Service"]["mergedHeads"] = Effect.fn(
+    "FactoryPullRequest.mergedHeads",
+  )(function* (delivery) {
+    const { repositories } = delivery.state;
+    if (repositories === undefined) {
+      const head = yield* mergedHead(delivery);
+      return new Map(head === null ? [] : [["", head] as const]);
+    }
+    const threadId = followedThread(delivery.state);
+    if (threadId === undefined) return new Map<string, string>();
+    const heads = yield* Effect.forEach(repositories, ({ path, pullRequest }) =>
+      pullRequest === undefined
+        ? Effect.succeed([])
+        : // Read through the owner's checkout: the workspace's worktree may be gone by now.
+          readSavedOnce(delivery, pullRequest, threadId, path).pipe(
+            Effect.map((saved) =>
+              saved?.state === "merged" && saved.headSha !== undefined
+                ? [[path, saved.headSha] as const]
+                : [],
+            ),
+            Effect.catchCause(unreadAsNull),
+            Effect.map((found) => found ?? []),
+          ),
+    );
+    return new Map(heads.flat());
+  });
 
   const mergedHead: FactoryPullRequest["Service"]["mergedHead"] = Effect.fn(
     "FactoryPullRequest.mergedHead",
@@ -3076,6 +3187,7 @@ const make = Effect.gen(function* () {
     removeEndedWorktree,
     closeOutWorktree,
     mergedHead,
+    mergedHeads,
   });
 });
 
