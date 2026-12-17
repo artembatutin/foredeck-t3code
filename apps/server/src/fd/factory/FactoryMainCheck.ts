@@ -26,7 +26,12 @@ import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import { fetchedUpstream } from "./git/startBase.ts";
 import { resolveSetupCommand } from "./lockfileSetup.ts";
 import { workspaceRepositoryName } from "./git/deliveryWorkspace.ts";
-import { type MainCheckRepository, mainFixClosedNote, mainFixInput } from "./mainFix.ts";
+import {
+  type MainCheckRepository,
+  mainFixClosedNote,
+  mainFixFailedAgainNote,
+  mainFixInput,
+} from "./mainFix.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import type * as FactoryEvidence from "./verify/FactoryEvidence.ts";
@@ -387,10 +392,43 @@ const make = Effect.gen(function* () {
         ),
       );
 
+  /** The end of a check's log, cut as a fix item quotes it; undefined when it cannot be read. */
+  const tailOf = (checked: StoredMainCheck) =>
+    readLogTail(checked.logPath).pipe(
+      Effect.provideContext(fileContext),
+      Effect.map(boundBlockLog),
+      Effect.orElseSucceed(() => undefined),
+    );
+
+  /**
+   * Comments on a kept fix item that main now fails on another commit, so its author reads the
+   * current failure. Called only when the last check failed on a different commit, so one failing
+   * commit gets one comment; a comment that cannot be written is logged and changes nothing else.
+   */
+  const noteFailedAgain = Effect.fn("FactoryMainCheck.noteFailedAgain")(function* (
+    projectId: ProjectId,
+    ref: WorkItemRef,
+    failed: StoredMainCheck,
+  ) {
+    yield* work.addComment(fixWriter(projectId), {
+      ref,
+      body: mainFixFailedAgainNote({
+        commit: failed.commit,
+        code: failed.code,
+        timedOut: failed.timedOut,
+        tail: yield* tailOf(failed),
+        repositories: failed.repositories,
+      }),
+      clientRequestId: `factory:main-fix-again:${projectId}:${failed.commit}`,
+    });
+    return undefined;
+  }, logged("comment on a kept main fix item"));
+
   /**
    * The fix item of a check that failed on `commit`: the last check's when it failed on the same
    * commit, or is still open or unreadable, so main's one failure never gets two; else a new one.
-   * None when the project has no source that creates items or the write failed.
+   * A kept item gets a comment when main now fails on another commit. None when the project has
+   * no source that creates items or the write failed.
    */
   const fixItemOf = Effect.fn("FactoryMainCheck.fixItemOf")(function* (input: {
     readonly projectId: ProjectId;
@@ -405,7 +443,10 @@ const make = Effect.gen(function* () {
     if (kept !== undefined) {
       if (previous?.commit === failed.commit) return kept;
       const item = yield* Effect.option(work.getItem(actor, { ref: kept }));
-      if (Option.isNone(item) || !closed(item.value.status)) return kept;
+      if (Option.isNone(item) || !closed(item.value.status)) {
+        yield* noteFailedAgain(projectId, kept, failed);
+        return kept;
+      }
     }
     const { sources } = yield* work.listSources(actor, { projectId, includeDisconnected: false });
     const source = sources.find(({ capabilities }) => capabilities.create);
@@ -413,11 +454,7 @@ const make = Effect.gen(function* () {
       yield* Effect.logWarning("factory wrote no main fix item: no Work source creates items");
       return undefined;
     }
-    const tail = yield* readLogTail(failed.logPath).pipe(
-      Effect.provideContext(fileContext),
-      Effect.map(boundBlockLog),
-      Effect.orElseSucceed(() => undefined),
-    );
+    const tail = yield* tailOf(failed);
     const created = yield* work.createItem(
       actor,
       mainFixInput({

@@ -48,6 +48,8 @@ const fixSource = WorkSourceId.make("6f1c2e3a-0b1d-4c5e-8f9a-0123456789ab");
 interface FakeWork {
   /** Whether the project's one source creates items. */
   creates: boolean;
+  /** Whether a comment write fails. */
+  failComments: boolean;
   readonly created: Array<WorkItemCreateInput>;
   readonly statuses: Map<string, string>;
   readonly comments: Array<{ readonly itemId: string; readonly body: string }>;
@@ -55,6 +57,7 @@ interface FakeWork {
 
 const fakeWork = (): FakeWork => ({
   creates: true,
+  failComments: false,
   created: [],
   statuses: new Map(),
   comments: [],
@@ -90,10 +93,12 @@ const workLayer = (state: FakeWork) =>
         return { ref } as WorkItemSummary;
       }),
     addComment: (_actor, { ref, body }) =>
-      Effect.sync(() => {
-        state.comments.push({ itemId: ref.itemId, body });
-        return {} as WorkCommentResult;
-      }),
+      state.failComments
+        ? Effect.die(new Error("comments are down"))
+        : Effect.sync(() => {
+            state.comments.push({ itemId: ref.itemId, body });
+            return {} as WorkCommentResult;
+          }),
   });
 
 /**
@@ -623,6 +628,67 @@ describe("FactoryMainCheck.run", () => {
         const third = Option.getOrThrow(yield* run);
         assert.lengthOf(work.created, 2);
         assert.strictEqual(third.fixItem?.itemId, "fix-2");
+      }).pipe(Effect.provide(layerFor(root, null, work)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  /** A failing check whose log names the commit it ran on, by the file only the later one has. */
+  const failingByCommit = node(
+    `console.error(require("fs").existsSync("LATER.md") ? "FAIL on the later commit" : "FAIL on the first commit"); process.exit(1);`,
+  );
+
+  it.live("comments once on a kept fix item for each later commit main fails on", () =>
+    Effect.gen(function* () {
+      const { root, other } = yield* checkoutBehindOrigin;
+      const work = fakeWork();
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: failingByCommit });
+        const first = Option.getOrThrow(yield* run);
+        assert.include(work.created[0]?.body, "FAIL on the first commit");
+        // A failure on the commit the item was written for adds no comment.
+        yield* run;
+        assert.lengthOf(work.comments, 0);
+
+        const later = yield* pushAnother(other);
+        const second = Option.getOrThrow(yield* run);
+        assert.strictEqual(second.commit, later);
+        assert.deepStrictEqual(second.fixItem, first.fixItem);
+        assert.lengthOf(work.created, 1);
+        assert.lengthOf(work.comments, 1);
+        const [comment] = work.comments;
+        assert.strictEqual(comment?.itemId, "fix-1");
+        assert.include(comment?.body, later);
+        assert.include(comment?.body, "exited with code 1");
+        assert.include(comment?.body, "FAIL on the later commit");
+        assert.notInclude(comment?.body, "FAIL on the first commit");
+
+        // A second failure on the same later commit adds no second comment.
+        yield* run;
+        assert.lengthOf(work.comments, 1);
+        assert.lengthOf(work.created, 1);
+      }).pipe(Effect.provide(layerFor(root, null, work)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("keeps the check and its fix item when the comment cannot be written", () =>
+    Effect.gen(function* () {
+      const { root, other } = yield* checkoutBehindOrigin;
+      const work = fakeWork();
+      work.failComments = true;
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: failingByCommit });
+        const first = Option.getOrThrow(yield* run);
+        const later = yield* pushAnother(other);
+        const second = Option.getOrThrow(yield* run);
+        assert.isFalse(second.passed);
+        assert.strictEqual(second.commit, later);
+        assert.deepStrictEqual(second.fixItem, first.fixItem);
+        const stored = Option.getOrThrow(yield* recorded);
+        assert.strictEqual(stored.commit, later);
+        assert.deepStrictEqual(stored.fixItem, first.fixItem);
+        assert.lengthOf(work.created, 1);
+        assert.lengthOf(work.comments, 0);
+        assert.strictEqual(work.statuses.get("fix-1"), "todo");
       }).pipe(Effect.provide(layerFor(root, null, work)));
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
