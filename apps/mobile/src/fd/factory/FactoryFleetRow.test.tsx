@@ -155,6 +155,23 @@ describe("a Factory list row of a delivery across several repositories", () => {
     );
   });
 
+  it("keeps the summary to one line once its pull requests wait for their owner", () => {
+    // Ready for review: the row's own line is the summary, so it is not drawn a second time.
+    render(
+      delivery({
+        status: "pr_open",
+        proceeding: false,
+        pullRequest: pullRequest("api", 2),
+        repositories: [
+          repository("web", pullRequest("web", 3)),
+          repository("api", pullRequest("api", 2)),
+        ],
+      }),
+    );
+    const summary = lines().filter(([text]) => text === "api, web open · 0 of 2 merged");
+    expect(summary).toEqual([["api, web open · 0 of 2 merged", "1"]]);
+  });
+
   it("draws a delivery of one repository as before", () => {
     render(delivery({ pullRequest: pullRequest("app", 4) }));
     // After the project, stage and elapsed line: its status, item, next action and pull request.

@@ -46,6 +46,8 @@ export interface MobileFleetRow {
   readonly elapsed: string;
   /** The line the web row says too, in the same order; see `factoryFleetRowLine`. */
   readonly line: string | undefined;
+  /** Whether `line` is the repositories' summary, which keeps to one line at every text size. */
+  readonly lineIsSummary: boolean;
   /**
    * A delivery across several repositories' pull requests in one line, as the item's section
    * lists them; see `factoryRepositoriesLine`. Undefined for one repository.
@@ -174,6 +176,7 @@ const mobileFleetRowNamer = (
   const multipleEnvironments = environments.filter((entry) => entry.supported).length > 1;
   return (row: FactoryFleetRow): MobileFleetRow => {
     const repositories = factoryRepositoriesLine(row.repositories, resolve);
+    const line = factoryFleetRowLine(row, resolve);
     const title = titles.get(JSON.stringify([row.environmentId, row.projectId])) ?? row.projectId;
     return {
       key: row.key,
@@ -188,7 +191,8 @@ const mobileFleetRowNamer = (
       stage: factoryFleetRowStage(row),
       stages: row.stages,
       elapsed: factoryFleetRowElapsed(row, nowMs, resolve).text,
-      line: factoryFleetRowLine(row, resolve),
+      line,
+      lineIsSummary: repositories !== undefined && line === repositories,
       // A pull request waiting for its owner already reads as all of them in `line`.
       repositories: row.pullRequestLine === repositories ? undefined : repositories,
       forYou: row.needsYou !== undefined || row.pullRequestLine !== undefined,

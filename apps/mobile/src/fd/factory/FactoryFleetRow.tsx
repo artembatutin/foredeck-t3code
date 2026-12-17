@@ -314,7 +314,7 @@ export function FactoryFleetRow({
                         ? "text-sm text-adaptive-amber-700-300"
                         : "text-sm text-foreground-muted"
                     }
-                    numberOfLines={2}
+                    numberOfLines={row.lineIsSummary ? 1 : 2}
                   >
                     {row.line}
                   </Text>

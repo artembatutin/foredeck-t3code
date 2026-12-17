@@ -266,6 +266,7 @@ describe("mobileFleetRows", () => {
       ]),
       elapsed: "blocked 3h",
       line: "Resume to start again from verify\nVerify failed twice with the same failure.",
+      lineIsSummary: false,
       forYou: true,
       nextStep:
         "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
@@ -424,6 +425,7 @@ describe("mobileFleetRows", () => {
     );
     expect(several?.repositories).toBe("api, web open · 1 of 3 merged");
     expect(single?.repositories).toBeUndefined();
+    expect([several?.lineIsSummary, single?.lineIsSummary]).toEqual([false, false]);
 
     // Ready for its owner, the row's own line already reads as all of them: said once.
     const [ready] = mobileFleetRows(
@@ -444,6 +446,7 @@ describe("mobileFleetRows", () => {
     );
     expect(ready?.line).toBe("api, web open · 0 of 2 merged");
     expect(ready?.repositories).toBeUndefined();
+    expect(ready?.lineIsSummary).toBe(true);
   });
 
   it("names no environment when only one serves Factory", () => {
