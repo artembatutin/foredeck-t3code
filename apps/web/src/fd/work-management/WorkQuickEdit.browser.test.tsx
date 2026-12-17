@@ -715,16 +715,16 @@ describe("Enter on a focused item", () => {
     return Object.assign(screen, { onSelect });
   };
 
-  it("renames a list row in place, and does not open it", async () => {
+  it("opens a list row, which F2 renames", async () => {
     using _styles = appStyles();
     await using screen = await mount(Rows);
     opener(screen.container).focus();
     await userEvent.keyboard("{Enter}");
-    await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
-    expect(screen.onSelect).not.toHaveBeenCalled();
+    expect(screen.onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.container.querySelector('input[aria-label="Title of fd-1"]')).toBeNull();
   });
 
-  it("still opens a board card, which F2 renames", async () => {
+  it("opens a board card, which F2 renames", async () => {
     using _styles = appStyles();
     await using screen = await mount(Board);
     screen.container.querySelector<HTMLElement>("[data-board-card]")!.focus();

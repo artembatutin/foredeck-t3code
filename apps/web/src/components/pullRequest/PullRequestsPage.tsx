@@ -107,7 +107,7 @@ import { PanelLayoutControls, RightPanelMaximizeControl } from "../chat/PanelLay
 import { Button } from "../ui/button";
 import { SidebarInset, useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { keepValue, keptValue, useKeptScroll, useKeptState } from "~/fd/kept-place";
-import { useFdEscapeClosesPanel } from "~/fd/list-keys";
+import { useFdEscapeClosesPanel, useFdListKeys } from "~/fd/list-keys";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useOpenPanelPullRequestUrl } from "~/hooks/useOpenPanelPullRequestUrl";
@@ -824,6 +824,7 @@ export function PullRequestsPage() {
   const shownHeldReviewing = usePendingListEntries(overlayInput, heldPartitions?.reviewing);
   const scrollRef = useRef<HTMLDivElement>(null);
   useKeptScroll(scrollRef, "pull-requests");
+  useFdListKeys(scrollRef, { follow: false });
   const {
     entries,
     listedPullRequestTabStatuses,

@@ -1554,7 +1554,7 @@
     "packages/client-runtime/src/connection/index.ts": "Drops T3 Connect; direct pairing is unchanged.",
     "packages/shared/src/oauthScope.ts": "Drops T3 Connect; direct pairing is unchanged.",
     "packages/shared/src/remote.ts": "Drops T3 Connect; direct pairing is unchanged.",
-    "apps/web/src/components/pullRequest/PullRequestsPage.tsx": "Keeps the list's scroll position, the pages loaded and a maximized panel through the fd kept-place entry point, so coming back to the page lands where it was left. Escape closes the open pull request through the fd list-keys entry point before the page's own Escape leaves the page.",
+    "apps/web/src/components/pullRequest/PullRequestsPage.tsx": "Keeps the list's scroll position, the pages loaded and a maximized panel through the fd kept-place entry point, so coming back to the page lands where it was left. Escape closes the open pull request through the fd list-keys entry point before the page's own Escape leaves the page, and the arrow keys walk the rows.",
     "apps/web/src/components/pullRequest/PullRequestListGroups.tsx": "Gives the group headings and counts the readable muted text colour."
   }
 }

@@ -24,7 +24,7 @@ import {
 import { FACTORY_AUTOPILOT_LABEL, factoryMainCheckCommand } from "@t3tools/contracts/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { FactoryIcon } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -36,9 +36,9 @@ import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
-import { isEditableFocused } from "../../lib/editableFocus";
 import { cn } from "../../lib/utils";
 import { type FdListColumn, FdListColumnsMenu, FdListTable } from "../list-rows";
+import { useFdEscapeClosesPanel, useFdListKeys } from "../list-keys";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
 import { lastWorkSearch, rememberFactorySearch, useKeptScroll, useKeptState } from "../kept-place";
 import { FdPageHeader, FdPageRefreshButton } from "../page-header";
@@ -136,6 +136,8 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const chosen = factoryChosenProject(chips, search.project, readRememberedFactoryProject());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the page's link for the sidebar, the palette and the shortcut to come back to
   useEffect(() => rememberFactorySearch(search), [search]);
+  const listArea = useRef<HTMLDivElement>(null);
+  useFdListKeys(listArea);
   const scrollRef = useRef<HTMLDivElement>(null);
   useKeptScroll(scrollRef, `factory|${chosen ?? FACTORY_ALL_PROJECTS}`);
   const choose = (project: string) => {
@@ -328,16 +330,16 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       to: "/factory",
       search: search.project === undefined ? {} : { project: search.project },
     });
-  const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Escape" || event.defaultPrevented || isEditableFocused(event.target)) return;
-    if (
-      event.target instanceof Element &&
-      event.target.closest('[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"]')
-    )
-      return;
-    event.preventDefault();
-    closeItem();
-  };
+  useFdEscapeClosesPanel(
+    open === undefined
+      ? null
+      : () => {
+          const row = listArea.current?.querySelector<HTMLElement>('[aria-current="true"]');
+          closeItem();
+          // A narrow page shows its rows again a frame later.
+          requestAnimationFrame(() => row?.focus());
+        },
+  );
 
   const items = screenItems();
   const without: ReadonlyArray<FdListColumn> = [
@@ -349,6 +351,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       <div className="@container/work flex min-h-0 flex-1">
         {/* In a narrow Factory area an open item replaces the rows; closing it brings them back. */}
         <div
+          ref={listArea}
           className={cn(
             "flex min-h-0 min-w-0 flex-1 flex-col bg-background",
             open !== undefined && "@max-[52rem]/work:hidden",
@@ -424,25 +427,23 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           </div>
         </div>
         {open === undefined ? null : (
-          <div className="contents" onKeyDown={onPanelKeyDown}>
-            <WorkItemPanel>
-              <WorkItemDetail
-                key={`${search.itemProject}:${search.item}`}
-                environmentId={open.environmentId}
-                projectId={open.projectId}
-                itemRef={open.ref}
-                itemSection={FactoryItemSection}
-                startAction={FactoryStartDialogAction}
-                threadSignal={FactoryThreadSignal}
-                threadDeliveries={FactoryThreadDeliveries}
-                assigneeSuggestions={workAssigneeSuggestions(items, open.ref.sourceId)}
-                labelSuggestions={workLabelCounts(items, open.ref.sourceId)}
-                ownedLabels={OWNED_LABELS}
-                onOpenItem={(ref) => openItem(open.environmentId, open.projectId, { ref })}
-                onClose={closeItem}
-              />
-            </WorkItemPanel>
-          </div>
+          <WorkItemPanel>
+            <WorkItemDetail
+              key={`${search.itemProject}:${search.item}`}
+              environmentId={open.environmentId}
+              projectId={open.projectId}
+              itemRef={open.ref}
+              itemSection={FactoryItemSection}
+              startAction={FactoryStartDialogAction}
+              threadSignal={FactoryThreadSignal}
+              threadDeliveries={FactoryThreadDeliveries}
+              assigneeSuggestions={workAssigneeSuggestions(items, open.ref.sourceId)}
+              labelSuggestions={workLabelCounts(items, open.ref.sourceId)}
+              ownedLabels={OWNED_LABELS}
+              onOpenItem={(ref) => openItem(open.environmentId, open.projectId, { ref })}
+              onClose={closeItem}
+            />
+          </WorkItemPanel>
         )}
       </div>
     </SidebarInset>

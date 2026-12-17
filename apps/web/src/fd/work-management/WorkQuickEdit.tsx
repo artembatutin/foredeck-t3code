@@ -547,12 +547,8 @@ const forgetLastClick = () => {
 };
 
 /** Whether a key on an item's focused row or card starts renaming it. */
-export const workRenameKey = (event: KeyboardEvent, enter: boolean): boolean =>
-  !event.altKey &&
-  !event.ctrlKey &&
-  !event.metaKey &&
-  !event.shiftKey &&
-  (event.key === "F2" || (enter && event.key === "Enter"));
+const isRenameKey = (event: KeyboardEvent): boolean =>
+  !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "F2";
 
 /**
  * One row's or card's edits: its meta's priority and assignee, its title in place, and its
@@ -702,10 +698,10 @@ export function useWorkItemQuickEdit({
       window.clearTimeout(lastClick.timer);
       lastClick = { owner, timer: null };
     },
-    /** F2, and Enter where `enter`, rename the item from its focused opener; Shift+F10 opens the menu. */
-    onKeyDown: (event: KeyboardEvent<HTMLElement>, enter: boolean) => {
+    /** F2 renames the item from its focused opener; Shift+F10 opens the menu. */
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (!menuOffered) return;
-      if (startRename !== null && event.target === focusTarget() && workRenameKey(event, enter)) {
+      if (startRename !== null && event.target === focusTarget() && isRenameKey(event)) {
         event.preventDefault();
         startRename();
         return;

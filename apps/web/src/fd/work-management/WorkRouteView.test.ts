@@ -309,12 +309,7 @@ import { FactoryWorkRowSignal } from "../factory";
 import { forgetKeptValues } from "../kept-place";
 import { useWorkCommentDrafts } from "./commentDraft";
 import { WorkStatusBadge, WorkStatusMark } from "./shared";
-import {
-  newWorkItemSearch,
-  validateWorkSearch,
-  workListKeyStep,
-  WorkRouteView,
-} from "./WorkRouteView";
+import { newWorkItemSearch, validateWorkSearch, WorkRouteView } from "./WorkRouteView";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
 const envA = EnvironmentId.make("env-a");
@@ -439,6 +434,7 @@ beforeEach(() => {
   stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "ready", assignedToMe: true })]]);
   setItem.mockImplementation((key: string, value: string) => void stored.set(key, value));
   vi.stubGlobal("window", {
+    addEventListener: () => undefined,
     setTimeout: globalThis.setTimeout.bind(globalThis),
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
     localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem },
@@ -2676,31 +2672,6 @@ describe("a new search while its read is out", () => {
       "fd-bbbbbb:todo",
       "fd-eeeeee:in_progress",
     ]);
-  });
-});
-
-describe("workListKeyStep", () => {
-  it("moves down and up one row inside the list", () => {
-    expect(workListKeyStep("ArrowDown", 1, 4)).toBe(2);
-    expect(workListKeyStep("ArrowUp", 1, 4)).toBe(0);
-  });
-
-  it("does nothing past either end", () => {
-    expect(workListKeyStep("ArrowDown", 3, 4)).toBeNull();
-    expect(workListKeyStep("ArrowUp", 0, 4)).toBeNull();
-  });
-
-  it("jumps to the ends with Home and End", () => {
-    expect(workListKeyStep("Home", 2, 4)).toBe(0);
-    expect(workListKeyStep("End", 1, 4)).toBe(3);
-    expect(workListKeyStep("Home", 0, 4)).toBeNull();
-    expect(workListKeyStep("End", 3, 4)).toBeNull();
-  });
-
-  it("ignores other keys", () => {
-    for (const key of ["Enter", " ", "Escape", "ArrowLeft", "ArrowRight", "Tab", "j"]) {
-      expect(workListKeyStep(key, 1, 4)).toBeNull();
-    }
   });
 });
 

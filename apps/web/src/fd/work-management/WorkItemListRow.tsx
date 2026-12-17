@@ -12,7 +12,7 @@ import type {
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { useMessages } from "gt-react";
-import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { FdItemRow, FdRelativeTime, FdRowState } from "../list-rows";
 import { workStatusName, WorkStatusMark } from "./shared";
@@ -86,7 +86,7 @@ export function useWorkItemListRow({
     listItemProps: {
       ref: listItem,
       onContextMenu: edits.onContextMenu,
-      onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => edits.onKeyDown(event, true),
+      onKeyDown: edits.onKeyDown,
     },
     menu: edits.menu,
   };

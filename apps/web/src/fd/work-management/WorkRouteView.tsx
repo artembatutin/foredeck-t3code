@@ -135,6 +135,7 @@ import {
   FdRowState,
   FdToneBadge,
 } from "../list-rows";
+import { useFdListKeys } from "../list-keys";
 import { rememberWorkSearch, useKeptState } from "../kept-place";
 import { FdInlineError, FdListGhost } from "../states";
 import { MenuItem } from "../../components/ui/menu";
@@ -354,21 +355,6 @@ export type WorkRowGroupHints = ComponentType<{
   readonly items: ReadonlyArray<WorkOpenItem>;
   readonly children: (hintOf: (item: WorkOpenItem) => WorkListGroupHint | null) => ReactNode;
 }>;
-
-/** The row a list key moves focus to, or null when the key moves nothing (including at either end). */
-export function workListKeyStep(key: string, index: number, count: number): number | null {
-  const next =
-    key === "ArrowDown"
-      ? index + 1
-      : key === "ArrowUp"
-        ? index - 1
-        : key === "Home"
-          ? 0
-          : key === "End"
-            ? count - 1
-            : null;
-  return next === null || next < 0 || next >= count || next === index ? null : next;
-}
 
 /**
  * Puts focus on an item's list row or board card, or on the list or board itself when the
@@ -1160,6 +1146,13 @@ function WorkProjectView({
     toastAnchor: panelToastAnchor,
   });
   const isSelected = refMatches;
+  const listArea = useRef<HTMLDivElement>(null);
+  const openSearch = () => {
+    flushSync(() => setSearchOpen(true));
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  };
+  useFdListKeys(listArea, { find: openSearch });
   const workArea = useRef<HTMLDivElement>(null);
   // Mirrors the list's `@max-[52rem]/work:hidden` below, which hides it once an item opens.
   const openHidesList = () =>
@@ -1201,22 +1194,6 @@ function WorkProjectView({
         statusMenuOf={statusMenuOf}
       />
     );
-  // Group headers sit outside the list items, so only rows take part in the walk.
-  const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const listItems = [...event.currentTarget.querySelectorAll("[data-work-item]")];
-    const index = listItems.findIndex((element) => workItemOpener(element) === event.target);
-    if (index === -1) return;
-    const next = workListKeyStep(event.key, index, listItems.length);
-    if (next === null) return;
-    event.preventDefault();
-    const target = listItems[next];
-    workItemOpener(target)?.focus();
-    if (selectedRef === undefined) return;
-    const ref = target?.getAttribute("data-work-item");
-    const entry = rowEntries.find(({ item }) => workItemRefString(item.ref) === ref);
-    if (entry) selectItem(entry.item);
-  };
   const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented || search.item === undefined) return;
     if (isEditableFocused(event.target)) return;
@@ -1310,7 +1287,6 @@ function WorkProjectView({
       data-work-items
       tabIndex={-1}
       aria-label={gt`Work items`}
-      onKeyDown={onListKeyDown}
     >
       <FdListTable without={WITHOUT_PROJECT}>
         {nothingOpen ? (
@@ -1608,6 +1584,7 @@ function WorkProjectView({
       <div ref={workArea} className="@container/work flex min-h-0 flex-1">
         {/* In a narrow Work area an open item replaces the list; closing it brings the list back. */}
         <div
+          ref={listArea}
           className={cn(
             "flex min-h-0 min-w-0 flex-1 flex-col bg-background",
             selectedRef !== undefined &&
@@ -1689,10 +1666,7 @@ function WorkProjectView({
                           "hidden",
                           !searchShown && "@max-[38rem]/work-toolbar:inline-flex",
                         )}
-                        onClick={() => {
-                          flushSync(() => setSearchOpen(true));
-                          searchRef.current?.focus();
-                        }}
+                        onClick={openSearch}
                       >
                         <SearchIcon aria-hidden />
                       </Button>

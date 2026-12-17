@@ -1533,7 +1533,7 @@ function WorkBoardCard({
         movable ? (listeners?.onPointerDown as PointerEventHandler | undefined) : undefined
       }
       onContextMenu={edits.onContextMenu}
-      onKeyDown={(event) => edits.onKeyDown(event, false)}
+      onKeyDown={edits.onKeyDown}
       className={cn("group/card group/work-item relative rounded-md", dragging && "opacity-40")}
     >
       <WorkBoardCardFace
