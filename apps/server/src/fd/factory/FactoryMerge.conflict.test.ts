@@ -296,9 +296,11 @@ const workspaceReview = {
 const inWorkspace = <A, E>(
   writes: ReturnType<typeof statusWrites>,
   body: (world: World) => Effect.Effect<A, E, Services>,
+  merge: "automatic" | "owner" = "automatic",
 ) =>
   withProject(verifyCommands.passes, body, {
     ...automatic(writes),
+    merge,
     repositories: { names: ["api", "web"] },
   }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
 
@@ -383,6 +385,51 @@ describe("Factory's automatic merge of a workspace whose base conflicts", () => 
           webTip,
         );
       }),
+    );
+  });
+
+  it.live("runs one conflict round when the host reports the second as conflicting", () => {
+    const writes = statusWrites();
+    return inWorkspace(
+      writes,
+      (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const author = yield* world.start;
+          const webTip = yield* baseLands(
+            path.join(world.root, "web"),
+            "export.ts",
+            "export const x = 2;\n",
+          );
+          yield* deliverWorkspace(world, author);
+          const opened = yield* stateOf(author.deliveryId);
+          assert.strictEqual(opened.status, "pr_open");
+          const web =
+            opened.repositories?.find(({ name }) => name === "web")?.pullRequest?.number ??
+            assert.fail("No pull request in web.");
+          // GitHub reports a pull request whose base moved in a conflicting way as conflicting.
+          world.setHostedMergeability(web, "conflicting");
+
+          // The owner's merge.
+          const factory = yield* Factory.FactoryService.FactoryService;
+          yield* factory.merge(author.deliveryId).pipe(Effect.orDie);
+          yield* drainFactory;
+
+          assert.lengthOf(world.hostedMerges, 0);
+          const state = yield* stateOf(author.deliveryId);
+          assert.isNull(state.block);
+          assert.strictEqual(state.status, "running");
+          assert.strictEqual(state.stage, "follow_through");
+          assert.strictEqual(state.followThrough?.rounds, 1);
+          assert.strictEqual(
+            state.awaiting?.type === "run" && state.awaiting.threadId,
+            author.threadId,
+          );
+          const turn = yield* lastTurnText(author.threadId);
+          assert.include(turn, `Repository \`web\`: merge commit \`${webTip}\``);
+          assert.include(turn, "Merging it leaves these files conflicted:\n- `export.ts`");
+        }),
+      "owner",
     );
   });
 });

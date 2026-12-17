@@ -956,8 +956,9 @@ than merging unchecked. Projects without a verify command skip the check and mer
 
 A delivery across several repositories checks every open pull request's base before asking the
 host for any, and one refresh brings each moved base into its repository, then verifies the
-workspace once. It is all or nothing: a base that conflicts starts one conflict round listing
-files under their repositories and refreshes none, and a refresh merge that fails puts the
+workspace once. It is all or nothing: a base that conflicts, as Git reads it or as the host
+reports a pull request, starts one conflict round listing files under their repositories and
+refreshes none, and a refresh merge that fails puts the
 repositories merged before it back at their approved commits. Record accepts each moved
 repository's merge of its approved commit and every other one unchanged. Once one of its pull
 requests merged, the bases are not checked again: what moved them is the delivery's own work.

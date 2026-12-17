@@ -2606,11 +2606,9 @@ const make = Effect.gen(function* () {
           ? "could not be read from its host"
           : saved.state !== "open"
             ? "is closed"
-            : saved.mergeability === "conflicting"
-              ? "conflicts with its base branch"
-              : saved.headSha !== undefined && saved.headSha !== approvedSha
-                ? "no longer holds the reviewed commit"
-                : undefined;
+            : saved.headSha !== undefined && saved.headSha !== approvedSha
+              ? "no longer holds the reviewed commit"
+              : undefined;
       return why === undefined ? [] : [{ ...named({ ...each, approvedSha }), why }];
     });
     if (unmergeable.length > 0) {
@@ -2618,6 +2616,30 @@ const make = Effect.gen(function* () {
         deliveryId,
         unmergeable,
         merged: merged.map(named),
+      });
+    }
+    // The host would refuse them: each branch has to take in its base first, in one round.
+    const hostConflicting = rest.filter(({ saved }) => saved?.mergeability === "conflicting");
+    const [firstConflicting] = hostConflicting;
+    if (firstConflicting !== undefined) {
+      const files = yield* Effect.forEach(hostConflicting, ({ repository, cwd, saved }) =>
+        saved === null
+          ? Effect.succeed([])
+          : readBaseConflict({
+              worktreePath: cwd,
+              branch: state.branch,
+              baseBranch: saved.baseBranch,
+            }).pipe(
+              Effect.provideContext(context),
+              Effect.map((base) =>
+                (base?.files ?? []).map((file) => inRepository(repository, file)),
+              ),
+            ),
+      );
+      return yield* new FactoryPullRequestConflictError({
+        deliveryId,
+        number: firstConflicting.pullRequest.number,
+        files: files.flat(),
       });
     }
     // Verified as a whole, the workspace merges only on top of everything each base holds. Once
