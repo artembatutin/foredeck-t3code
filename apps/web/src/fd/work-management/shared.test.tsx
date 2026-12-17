@@ -46,6 +46,8 @@ describe("the status marks", () => {
     for (const [index, mark] of MARKS.entries()) {
       expect(shapes[index]).toContain(`data-status-mark="${mark}"`);
       expect(shapes[index]).toContain('aria-hidden="true"');
+      // Sized like lucide's marks, so a surface without a size class still draws a glyph.
+      expect(shapes[index]).toContain('width="24" height="24"');
     }
     const paths = shapes.map((shape) =>
       shape.replace(/ class="[^"]*"|data-status-mark="[^"]*"/g, ""),

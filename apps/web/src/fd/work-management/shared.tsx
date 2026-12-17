@@ -119,6 +119,9 @@ export function WorkStatusMark(
   const { className: tone } = STATUS_MARKS[workStatusMarkParts(mark).family];
   const svg = (
     <svg
+      // An intrinsic size, as lucide's marks have, so it stays a glyph wherever no class sizes it.
+      width="24"
+      height="24"
       viewBox="0 0 24 24"
       aria-hidden
       data-status-mark={mark}
