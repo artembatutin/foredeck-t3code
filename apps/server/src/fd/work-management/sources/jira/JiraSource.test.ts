@@ -2165,6 +2165,33 @@ describe("JiraSource", () => {
       }),
     );
 
+    it.effect("reads the newest logs when ten small pages cannot reach them all", () =>
+      Effect.gen(function* () {
+        const all = logsBy(300, ["acc-1", "me-1"]);
+        const fake = readingPaged(
+          { ...tracked, worklog: { startAt: 0, total: 300, worklogs: all.slice(0, 20) } },
+          paged(all, 20),
+        );
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-4"));
+        const logsRead = fake.seen.filter((seen) => seen.path.endsWith("/worklog"));
+        // The first page shows the site's page size; the nine left read the newest 180.
+        assert.deepStrictEqual(
+          logsRead.map((seen) => seen.query.startAt),
+          ["20", "120", "140", "160", "180", "200", "220", "240", "260", "280"],
+        );
+        assert.deepStrictEqual(
+          read.time?.logs.map((log) => log.id),
+          Array.from({ length: 20 }, (_, index) => String(1299 - index)),
+        );
+        assert.strictEqual(read.time?.peopleLatest, 180);
+        assert.strictEqual(
+          read.time?.people?.reduce((sum, person) => sum + person.logs, 0),
+          180,
+        );
+      }),
+    );
+
     it.effect("totals only the latest thousand logs and says so, past that many", () =>
       Effect.gen(function* () {
         const all = logsBy(1500, ["acc-1"]);

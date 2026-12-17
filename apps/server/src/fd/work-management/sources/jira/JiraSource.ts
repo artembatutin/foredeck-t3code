@@ -426,13 +426,20 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       field === null || field === undefined ? yield* readWorklogs(runtime, key, 0) : field;
     const total = first.total ?? first.worklogs.length;
     if (total <= first.worklogs.length) return first;
-    const startAt = Math.max(0, total - WORKLOGS_READ_MAX);
-    const worklogs = (first.startAt ?? 0) === startAt ? [...first.worklogs] : [];
-    // A site may cap its pages below the size asked for.
+    let startAt = Math.max(0, total - WORKLOGS_READ_MAX);
+    let worklogs = (first.startAt ?? 0) === startAt ? [...first.worklogs] : [];
     for (let pages = 0; pages < WORKLOGS_PAGES_MAX && startAt + worklogs.length < total; pages++) {
       const page = yield* readWorklogs(runtime, key, startAt + worklogs.length);
       if (page.worklogs.length === 0) break;
       worklogs.push(...page.worklogs);
+      // A site may cap its pages below the size asked for. When its first page shows the pages
+      // left cannot reach the newest log, read the newest they can instead, so the count stays
+      // the latest logs.
+      const reach = page.worklogs.length * (WORKLOGS_PAGES_MAX - pages - 1);
+      if (pages === 0 && total - (startAt + worklogs.length) > reach) {
+        startAt = total - reach;
+        worklogs = [];
+      }
     }
     return { startAt, total, worklogs };
   });
