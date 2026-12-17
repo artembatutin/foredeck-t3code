@@ -227,10 +227,12 @@ export const FactoryPublicationProblem = Schema.Union([
     target: Schema.Literal("saved_pull_request"),
     rule: Schema.Literal("unreadable"),
   }),
-  // A submodule the branch moves to a commit made inside it, by its path in the repository.
+  // A submodule the branch moves to a commit made inside it, by its path in the repository; or,
+  // `no_remote`, a submodule of a workspace with work to publish and no remote to push it to, by
+  // its name in the workspace.
   Schema.Struct({
     target: Schema.Literal("submodule"),
-    rule: Schema.Literal("new_commit"),
+    rule: Schema.Literals(["new_commit", "no_remote"]),
     path: Schema.String,
   }),
 ]);
