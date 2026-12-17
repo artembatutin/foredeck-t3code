@@ -64,6 +64,17 @@ every one first, merges in the project's order and stops at the first refusal, a
 delivery blocks rather than undo the merges that landed. See
 [`deliveryWorkspace.ts`](../../apps/server/src/fd/factory/git/deliveryWorkspace.ts).
 
+Core does not lay out submodules: a worktree checks them out itself, detached at their pins. So
+Factory reads them from each repository's checkout whenever it reads the workspace, after every
+repository so positions in `repositories` hold, and stores one (`submodules`) only once the PR stage
+publishes it. A submodule's baseline is the commit its repository pinned at that repository's
+baseline, so nothing is recorded at launch. It counts as changed only when its head is on no
+remote-tracking branch but the delivery's own: a pin moved to a commit its remote already holds is
+the pinning repository's change, which keeps detached submodules out of the settle rules. The PR
+stage pushes each changed submodule before the repository that pins it, deepest first, and the
+pinning repository's gate accepts a pin to exactly the commit it publishes; any other pin to a
+commit made only here still blocks. Merging such a delivery is left to its owner for now.
+
 ## Setup runs before the author's opening turn
 
 Factory setup belongs between worktree preparation and the author's opening turn: before

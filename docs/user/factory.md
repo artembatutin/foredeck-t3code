@@ -158,11 +158,21 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
 - **Not yet supported:** an item under a parent, such as a ticket under an epic, and a start
   reviewed in the project assistant are refused in such a project, each with its own reason.
   Deliver an item with no parent from Factory instead.
+- **A submodule is a repository of the delivery too.** In a project of several repositories, a
+  submodule checked out in one of them is verified and reviewed with the rest. To change it, the
+  author commits inside it on the delivery's branch, then commits its new pin in the repository
+  that holds it. Factory pushes the submodule to its own remote and opens its own pull request
+  first, then the one that pins it, and each lists the others. A submodule the delivery did not
+  change, or only moved to a commit its remote already holds, gets nothing. A changed submodule
+  with no remote Factory can push to blocks before anything is published, naming it.
+- **Factory does not merge a delivery that changed a submodule yet**, even when the pipeline merges
+  automatically. Merge its pull requests yourself, the submodule's before the one that pins it;
+  Factory finishes the delivery once all of them merged.
 
-In any project, Factory never pushes a commit made inside a submodule: a branch that moves a
-submodule to a commit made there, and not yet on the submodule's remote, blocks before anything is
-published, naming the submodule. Push that commit from the submodule's own repository first. A
-move to a commit the submodule's remote already holds publishes as usual.
+In a project of one repository, Factory never pushes a commit made inside a submodule: a branch
+that moves a submodule to a commit made there, and not yet on the submodule's remote, blocks
+before anything is published, naming the submodule. Push that commit from the submodule's own
+repository first. A move to a commit the submodule's remote already holds publishes as usual.
 
 ## Deliver automatically
 
