@@ -21468,6 +21468,9 @@
   "c473aaf93dfb864c": "계획 검토",
   "a124061a83d46f7b": [["key"], "의 풀 리퀘스트 병합"],
   "74a70575448e22cd": "Answer",
+  "c4ae99ea865868c5": "적용된 필터",
+  "c298f16f40f8eff0": ["필터 제거: ", ["filter"]],
+  "3fe9728594a7340c": "필터 지우기",
   "7dfddc44ebc6addf": "취소하면 무엇이 종료되는지 확인하는 중…",
   "ebcec93a4d919b01": [
     {
@@ -21537,6 +21540,14 @@
       "v": "v"
     }
   ],
+  "58eefedd622a1ab3": ["State: ", ["value"]],
+  "27de724ade01fc62": ["Involvement: ", ["value"]],
+  "728b2e808d6ee4d9": ["Author: ", ["value"]],
+  "c0b7b015b5eabe29": ["레이블: ", ["value"]],
+  "5b23566dffc9a6fb": ["Review: ", ["value"]],
+  "48ef6f113943c454": ["Checks: ", ["value"]],
+  "c3f9741d7bcc0ec9": ["Host: ", ["value"]],
+  "be6f84667b95d2e9": ["Server: ", ["value"]],
   "1e4933883a9bc32f": "리뷰 지적 사항",
   "be53fcb88a74fd09": "Edit",
   "38cff4f1fa314e4a": "복원",
@@ -21912,10 +21923,7 @@
   "28406b260dd27b2b": "상태",
   "29e7930e8c30a0e0": "수정 버전",
   "88e0ecb9c41a9081": ["릴리스됨 (", ["count"], ")"],
-  "c0b7b015b5eabe29": ["레이블: ", ["value"]],
   "2e388bd6c8a6e169": [["field"], ": ", ["value"]],
-  "c4ae99ea865868c5": "적용된 필터",
-  "c298f16f40f8eff0": ["필터 제거: ", ["filter"]],
   "06112259dacac7e6": [
     [
       "count",
@@ -21952,7 +21960,6 @@
       }
     ]
   ],
-  "09e409a914e00842": "필터",
   "41247340a35ef8e7": "More…",
   "623e08a9336bbcbc": "목록의 항목에 레이블이 없습니다.",
   "fd5eddd00ef5ee0c": [["key"], ": 수정 버전 ", ["version"], " 제거됨"],
@@ -22144,8 +22151,6 @@
   "a8f0966637fdbc4a": "Nothing open",
   "189a56e81b75c8dd": "Nothing open matches this search",
   "2b49b73c23b4f900": "Nothing open matches these filters",
-  "7396d44bd1e6a2d7": "검색 지우기",
-  "edbf20fd9c940163": "필터 지우기",
   "305c6d9be41b94f6": [["time"], "에 새로 고침"],
   "a79fcdffa7d74d5d": "검색 열기",
   "e0cd72282aadea88": "작업 검색",
@@ -22174,7 +22179,6 @@
     "을(를) 숨깁니다. 목록이 바뀔 때까지 목록에 표시됩니다."
   ],
   "0b1034cba43f1eb3": "항목 더 불러오기",
-  "3fe9728594a7340c": "필터 지우기",
   "8a7c410410603e66": "작업 소스 없음",
   "9dc61c4d451ce179": "이 프로젝트에 Markdown 작업 폴더, GitHub 저장소, Jira 프로젝트 또는 Sentry 이슈를 추가하세요.",
   "2253352adc39d2b0": "이 프로젝트의 작업 추적",

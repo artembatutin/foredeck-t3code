@@ -96,6 +96,7 @@ function createColumn(maximizedAway: boolean, scrollRef: RefObject<HTMLDivElemen
       sortMenu={null}
       filtersMenu={null}
       savedViewsMenu={null}
+      filterChips={null}
       rightPanelControl={null}
       titlebarControls={null}
       rightPanelOpen={maximizedAway}
@@ -206,6 +207,7 @@ function CondensedSearchColumn({
         sortMenu={null}
         filtersMenu={null}
         savedViewsMenu={null}
+        filterChips={null}
         rightPanelControl={null}
         titlebarControls={null}
         rightPanelOpen={false}

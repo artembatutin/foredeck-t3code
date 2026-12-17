@@ -89,6 +89,7 @@ function Harness({
         statusMarks={offers.statusMarks}
         onChange={change}
         onOpen={(field) => setView({ field })}
+        onClear={null}
       />
     </div>
   );

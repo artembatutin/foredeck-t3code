@@ -107,7 +107,13 @@ import { PanelLayoutControls, RightPanelMaximizeControl } from "../chat/PanelLay
 import { Button } from "../ui/button";
 import { SidebarInset, useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { keepValue, keptValue, useKeptScroll, useKeptState } from "~/fd/kept-place";
+import { FdClearFilters } from "~/fd/list-filters";
 import { useFdEscapeClosesPanel, useFdListKeys } from "~/fd/list-keys";
+import {
+  clearPullRequestFilters,
+  PullRequestFilterChips,
+  pullRequestSearchOnly,
+} from "~/fd/pull-request-list";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useOpenPanelPullRequestUrl } from "~/hooks/useOpenPanelPullRequestUrl";
@@ -1328,6 +1334,7 @@ export function PullRequestsPage() {
   const listError = listQuery.error
     ? `${environmentLabels.get(listQuery.error.environmentId) || gt`Environment`}: ${listQuery.error.message}`
     : null;
+  const clearFilters = clearPullRequestFilters(search, updateListScope);
   const carriedToNothing =
     shownCount === 0 &&
     typedQuery.length === 0 &&
@@ -1368,6 +1375,11 @@ export function PullRequestsPage() {
           canLoadMore={listData?.truncated === true && (canContinue || pageSize < MAX_PAGE_SIZE)}
           loadingMore={loadingMore}
           onClearQuery={() => updateListScope({ q: undefined })}
+          clearFilters={
+            clearFilters === null || pullRequestSearchOnly(search) ? undefined : (
+              <FdClearFilters onClick={clearFilters} />
+            )
+          }
           onLoadMore={loadMore}
         />
       ) : (
@@ -1517,6 +1529,15 @@ export function PullRequestsPage() {
         kind={PULL_REQUEST_SAVED_VIEWS}
         preferences={search}
         onApply={(preferences) => updateListScope(pullRequestSavedViewPatch(preferences))}
+      />
+    ),
+    filterChips: (
+      <PullRequestFilterChips
+        search={search}
+        hosts={hostMenuOptions}
+        servers={serverMenuOptions}
+        clears={shownCount > 0}
+        onChange={updateListScope}
       />
     ),
     rightPanelControl: !pullRequestsSupported ? null : (

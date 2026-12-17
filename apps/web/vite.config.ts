@@ -156,7 +156,7 @@ const browserTestProject = {
     browser: {
       enabled: true,
       headless: true,
-      provider: playwright(),
+      provider: playwright({ launchOptions: { args: ["--single-process"] } }),
       instances: [{ browser: "chromium" }],
       screenshotFailures: false,
       commands: {

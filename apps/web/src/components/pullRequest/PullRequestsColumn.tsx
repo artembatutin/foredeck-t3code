@@ -92,6 +92,7 @@ export function PullRequestsColumn({
   sortMenu,
   filtersMenu,
   savedViewsMenu,
+  filterChips,
   rightPanelControl,
   titlebarControls,
   rightPanelOpen,
@@ -113,6 +114,7 @@ export function PullRequestsColumn({
   sortMenu: ReactNode;
   filtersMenu: ReactNode;
   savedViewsMenu: ReactNode;
+  filterChips: ReactNode;
   rightPanelControl: ReactNode;
   titlebarControls: ReactNode;
   rightPanelOpen: boolean;
@@ -274,6 +276,7 @@ export function PullRequestsColumn({
                 <PullRequestRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
               ) : null}
             </div>
+            {filterChips}
             <div ref={markerRef} aria-hidden className="-mt-3 h-px w-full" />
           </div>
 

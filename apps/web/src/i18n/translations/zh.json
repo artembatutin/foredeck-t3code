@@ -21037,6 +21037,9 @@
   "c473aaf93dfb864c": "审阅计划",
   "a124061a83d46f7b": ["合并 ", ["key"], " 的拉取请求"],
   "74a70575448e22cd": "Answer",
+  "c4ae99ea865868c5": "已应用的筛选",
+  "c298f16f40f8eff0": ["移除筛选 ", ["filter"]],
+  "3fe9728594a7340c": "清除筛选",
   "7dfddc44ebc6addf": "正在检查取消它会结束哪些内容…",
   "ebcec93a4d919b01": [
     "要取消 ",
@@ -21107,6 +21110,14 @@
       "v": "v"
     }
   ],
+  "58eefedd622a1ab3": ["State: ", ["value"]],
+  "27de724ade01fc62": ["Involvement: ", ["value"]],
+  "728b2e808d6ee4d9": ["Author: ", ["value"]],
+  "c0b7b015b5eabe29": ["标签：", ["value"]],
+  "5b23566dffc9a6fb": ["Review: ", ["value"]],
+  "48ef6f113943c454": ["Checks: ", ["value"]],
+  "c3f9741d7bcc0ec9": ["Host: ", ["value"]],
+  "be6f84667b95d2e9": ["Server: ", ["value"]],
   "1e4933883a9bc32f": "审查意见",
   "be53fcb88a74fd09": "Edit",
   "38cff4f1fa314e4a": "恢复",
@@ -21474,10 +21485,7 @@
   "28406b260dd27b2b": "状态",
   "29e7930e8c30a0e0": "修复版本",
   "88e0ecb9c41a9081": ["已发布 (", ["count"], ")"],
-  "c0b7b015b5eabe29": ["标签：", ["value"]],
   "2e388bd6c8a6e169": [["field"], "：", ["value"]],
-  "c4ae99ea865868c5": "已应用的筛选",
-  "c298f16f40f8eff0": ["移除筛选 ", ["filter"]],
   "06112259dacac7e6": [
     [
       "count",
@@ -21514,7 +21522,6 @@
       }
     ]
   ],
-  "09e409a914e00842": "筛选",
   "41247340a35ef8e7": "More…",
   "623e08a9336bbcbc": "列表中的条目都没有标签。",
   "fd5eddd00ef5ee0c": [["key"], "：已移除修复版本 ", ["version"]],
@@ -21707,8 +21714,6 @@
   "a8f0966637fdbc4a": "Nothing open",
   "189a56e81b75c8dd": "Nothing open matches this search",
   "2b49b73c23b4f900": "Nothing open matches these filters",
-  "7396d44bd1e6a2d7": "清除搜索",
-  "edbf20fd9c940163": "清除筛选",
   "305c6d9be41b94f6": ["刷新于 ", ["time"]],
   "a79fcdffa7d74d5d": "打开搜索",
   "e0cd72282aadea88": "搜索工作项",
@@ -21737,7 +21742,6 @@
     "。在列表变化之前，它会一直显示在列表中。"
   ],
   "0b1034cba43f1eb3": "加载更多项",
-  "3fe9728594a7340c": "清除筛选",
   "8a7c410410603e66": "没有工作项来源",
   "9dc61c4d451ce179": "为此项目添加 Markdown 任务文件夹、GitHub 仓库、Jira 项目或 Sentry issue。",
   "2253352adc39d2b0": "跟踪此项目的工作",

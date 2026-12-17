@@ -536,7 +536,7 @@
     "apps/web/src/components/pullRequest/pullRequestList.logic.test.ts": "Verifies a pasted GitLab or GitHub link matches the row it names and no other.",
     "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts": "GitLab's merge request search matches titles and descriptions, never an iid, so a first list page searching a number or `!` and a number also reads that iid under the same filters and leads with it. Provider-specific, so it stays in the GitLab adapter.",
     "packages/source-control-gitlab/src/server/GitLabPullRequestCli.test.ts": "Verifies the GitLab list asks REST and GraphQL for the iid a numeric search names under the same filters, and leaves text and later-page searches unchanged.",
-    "apps/web/src/components/pullRequest/PullRequestListEmptyState.tsx": "Shows the existing widen-the-filters hint instead of the search hint when a search under a state, involvement, project or menu filter finds nothing, so a number or link search whose match those filters exclude says why.",
+    "apps/web/src/components/pullRequest/PullRequestListEmptyState.tsx": "Shows the existing widen-the-filters hint instead of the search hint when a search under a state, involvement, project or menu filter finds nothing, so a number or link search whose match those filters exclude says why. Takes the fd Clear filters button, shown while filters narrow the list.",
     "apps/web/src/components/pullRequest/PullRequestListEmptyState.test.tsx": "Verifies an empty search under filters asks to widen them and an unfiltered one keeps the search hint.",
     "apps/mobile/src/features/pull-requests/PullRequestControls.tsx": "Adds the fd Review with agent action to the pull request toolbar's AI helpers menu, next to Work on PR, in its Android, iOS and vertical-bar layouts.",
     "apps/mobile/assets/icons/issue.png": "Deleted with the upstream Issues feature (issue-tracker browser), removed so Foredeck Work is the only ticket system. Keep it deleted when upstream changes it.",
@@ -696,7 +696,7 @@
     "apps/web/src/components/issue/useIssueIntentPrefetch.ts": "Deleted with the upstream Issues feature (issue-tracker browser), removed so Foredeck Work is the only ticket system. Keep it deleted when upstream changes it.",
     "apps/web/src/components/pullRequest/PullRequestGhosts.tsx": "Removes the Issues page, panel tab, link preview, linked-issue rows or settings from web: the upstream Issues feature is deleted, so Work is the only ticket system.",
     "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx": "Removes the Issues page, panel tab, link preview, linked-issue rows or settings from web: the upstream Issues feature is deleted, so Work is the only ticket system.",
-    "apps/web/src/components/pullRequest/PullRequestListFilters.tsx": "Removes the Issues page, panel tab, link preview, linked-issue rows or settings from web: the upstream Issues feature is deleted, so Work is the only ticket system.",
+    "apps/web/src/components/pullRequest/PullRequestListFilters.tsx": "Removes the Issues page, panel tab, link preview, linked-issue rows or settings from web: the upstream Issues feature is deleted, so Work is the only ticket system. Exports the draft, review and checks option lists, whose names the fd filter chips show.",
     "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx": "Removes the Issues page, panel tab, link preview, linked-issue rows or settings from web: the upstream Issues feature is deleted, so Work is the only ticket system.",
     "apps/web/src/components/pullRequest/PullRequestReactions.tsx": "Removes the Issues page, panel tab, link preview, linked-issue rows or settings from web: the upstream Issues feature is deleted, so Work is the only ticket system.",
     "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx": "Removes the Issues page, panel tab, link preview, linked-issue rows or settings from web: the upstream Issues feature is deleted, so Work is the only ticket system.",
@@ -1554,7 +1554,9 @@
     "packages/client-runtime/src/connection/index.ts": "Drops T3 Connect; direct pairing is unchanged.",
     "packages/shared/src/oauthScope.ts": "Drops T3 Connect; direct pairing is unchanged.",
     "packages/shared/src/remote.ts": "Drops T3 Connect; direct pairing is unchanged.",
-    "apps/web/src/components/pullRequest/PullRequestsPage.tsx": "Keeps the list's scroll position, the pages loaded and a maximized panel through the fd kept-place entry point, so coming back to the page lands where it was left. Escape closes the open pull request through the fd list-keys entry point before the page's own Escape leaves the page, and the arrow keys walk the rows.",
+    "apps/web/src/components/pullRequest/PullRequestsPage.tsx": "Keeps the list's scroll position, the pages loaded and a maximized panel through the fd kept-place entry point, so coming back to the page lands where it was left. Escape closes the open pull request through the fd list-keys entry point before the page's own Escape leaves the page, and the arrow keys walk the rows. Shows each applied filter as a chip with its own way out, and one Clear filters, through the fd pull-request-list entry point.",
+    "apps/web/src/components/pullRequest/PullRequestsColumn.tsx": "Draws the fd applied-filter chips under the toolbar.",
+    "apps/web/src/components/pullRequest/PullRequestsColumn.browser.test.tsx": "Passes the column's added filter chips slot.",
     "apps/web/src/components/pullRequest/PullRequestListGroups.tsx": "Gives the group headings and counts the readable muted text colour."
   }
 }

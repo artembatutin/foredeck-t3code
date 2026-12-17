@@ -1,0 +1,176 @@
+import { useGT, useMessages } from "gt-react";
+
+import {
+  CHECKS_OPTIONS,
+  DRAFT_OPTIONS,
+  REVIEW_OPTIONS,
+} from "../../components/pullRequest/PullRequestListFilters";
+import { INVOLVEMENT_TABS, STATE_TABS } from "../../components/pullRequest/pullRequestListOptions";
+import type {
+  PullRequestListPreferencePatch,
+  PullRequestListPreferences,
+} from "../../components/pullRequest/pullRequestListPreferences";
+import type { Msg } from "gt-react";
+import { type FdFilterChip, FdFilterChips } from "../list-filters";
+
+/** Every filter off; the project is where the list looks, not a filter, and stays. */
+const UNFILTERED: PullRequestListPreferencePatch = {
+  q: undefined,
+  state: "open",
+  involvement: "all",
+  author: undefined,
+  labels: undefined,
+  draft: undefined,
+  review: undefined,
+  checks: undefined,
+  host: undefined,
+};
+
+const hasFilters = (search: PullRequestListPreferences) =>
+  Boolean(
+    search.state !== "open" ||
+    search.involvement !== "all" ||
+    search.author ||
+    search.labels?.length ||
+    search.draft ||
+    search.review ||
+    search.checks ||
+    search.host ||
+    (search.environmentId && !search.projectId),
+  );
+
+/** Whether the typed search is all that narrows the list. */
+export const pullRequestSearchOnly = (search: PullRequestListPreferences) =>
+  Boolean(search.q?.trim()) && !hasFilters(search);
+
+/** What clears the pull request list's filters; null while it has none. */
+export const clearPullRequestFilters = (
+  search: PullRequestListPreferences,
+  onChange: (patch: PullRequestListPreferencePatch) => void,
+): (() => void) | null =>
+  hasFilters(search) || search.q?.trim()
+    ? () =>
+        onChange({
+          ...UNFILTERED,
+          // With a project chosen, its server only says where that project is.
+          environmentId: search.projectId === undefined ? undefined : search.environmentId,
+        })
+    : null;
+
+/**
+ * The pull request list's filters from its link, as Work shows its own. A qualifier typed in the
+ * search, such as "label:bug", stays in the search.
+ */
+export function PullRequestFilterChips({
+  search,
+  hosts,
+  servers,
+  clears,
+  onChange,
+}: {
+  search: PullRequestListPreferences;
+  hosts: ReadonlyArray<{ readonly value: string; readonly label: string }>;
+  servers: ReadonlyArray<{ readonly value: string; readonly label: string }>;
+  /** False while an empty result offers Clear filters itself. */
+  clears: boolean;
+  onChange: (patch: PullRequestListPreferencePatch) => void;
+}) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const named = (
+    options: ReadonlyArray<{ readonly value: string; readonly label: string | Msg }>,
+    value: string,
+  ) => {
+    const option = options.find((each) => each.value === value);
+    return option === undefined ? value : resolve(option.label);
+  };
+  const chips: ReadonlyArray<FdFilterChip> = [
+    ...(search.state === "open"
+      ? []
+      : [
+          {
+            key: "state",
+            text: gt`State: ${{ value: named(STATE_TABS, search.state) }}`,
+            onRemove: () => onChange({ state: "open" }),
+          },
+        ]),
+    ...(search.involvement === "all"
+      ? []
+      : [
+          {
+            key: "involvement",
+            text: gt`Involvement: ${{ value: named(INVOLVEMENT_TABS, search.involvement) }}`,
+            onRemove: () => onChange({ involvement: "all" }),
+          },
+        ]),
+    ...(search.author === undefined
+      ? []
+      : [
+          {
+            key: "author",
+            text: gt`Author: ${{ value: search.author }}`,
+            onRemove: () => onChange({ author: undefined }),
+          },
+        ]),
+    ...(search.labels ?? []).map((label) => ({
+      key: `label:${label}`,
+      text: gt`Label: ${{ value: label }}`,
+      onRemove: () => {
+        const rest = (search.labels ?? []).filter((each) => each !== label);
+        onChange({ labels: rest.length === 0 ? undefined : rest });
+      },
+    })),
+    ...(search.draft === undefined
+      ? []
+      : [
+          {
+            key: "draft",
+            text: named(DRAFT_OPTIONS, search.draft),
+            onRemove: () => onChange({ draft: undefined }),
+          },
+        ]),
+    ...(search.review === undefined
+      ? []
+      : [
+          {
+            key: "review",
+            text: gt`Review: ${{ value: named(REVIEW_OPTIONS, search.review) }}`,
+            onRemove: () => onChange({ review: undefined }),
+          },
+        ]),
+    ...(search.checks === undefined
+      ? []
+      : [
+          {
+            key: "checks",
+            text: gt`Checks: ${{ value: named(CHECKS_OPTIONS, search.checks) }}`,
+            onRemove: () => onChange({ checks: undefined }),
+          },
+        ]),
+    ...(search.host === undefined
+      ? []
+      : [
+          {
+            key: "host",
+            text: gt`Host: ${{ value: named(hosts, search.host) }}`,
+            onRemove: () => onChange({ host: undefined }),
+          },
+        ]),
+    // A server chosen by its project stands for that project, which is no filter.
+    ...(search.environmentId === undefined || search.projectId !== undefined
+      ? []
+      : [
+          {
+            key: "server",
+            text: gt`Server: ${{ value: named(servers, search.environmentId) }}`,
+            onRemove: () => onChange({ environmentId: undefined }),
+          },
+        ]),
+  ];
+  return (
+    <FdFilterChips
+      chips={chips}
+      onClear={clears ? clearPullRequestFilters(search, onChange) : null}
+    />
+  );
+}

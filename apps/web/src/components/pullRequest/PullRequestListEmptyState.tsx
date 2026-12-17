@@ -1,6 +1,7 @@
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { T, useGT, Var } from "gt-react";
 import { PlusIcon, SearchIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { openCommandPalette } from "../../commandPaletteBus";
 import { Button } from "../ui/button";
@@ -68,6 +69,7 @@ export function PullRequestListEmptyState({
   loadingMore,
   refreshing,
   onClearQuery,
+  clearFilters,
   onLoadMore,
   onRefresh,
 }: {
@@ -79,6 +81,8 @@ export function PullRequestListEmptyState({
   loadingMore: boolean;
   refreshing: boolean;
   onClearQuery: () => void;
+  /** Stands in for Clear search while filters narrow the list too. */
+  clearFilters?: ReactNode;
   onLoadMore: () => void;
   onRefresh: () => void;
 }) {
@@ -137,10 +141,12 @@ export function PullRequestListEmptyState({
           </EmptyDescription>
         </EmptyHeader>
         <div className="flex flex-wrap justify-center gap-2">
-          <Button size="sm" variant="outline" onClick={onClearQuery}>
-            <SearchIcon className="size-3.5" />
-            <T>Clear search</T>
-          </Button>
+          {clearFilters ?? (
+            <Button size="sm" variant="outline" onClick={onClearQuery}>
+              <SearchIcon className="size-3.5" />
+              <T>Clear search</T>
+            </Button>
+          )}
           <Button size="sm" variant="outline" disabled={refreshing} onClick={onRefresh}>
             <RefreshIcon size="sm" refreshing={refreshing} />
             {refreshing ? gt`Checking...` : gt`Check again`}
@@ -162,6 +168,7 @@ export function PullRequestListEmptyState({
         </EmptyDescription>
       </EmptyHeader>
       <div className="flex flex-wrap justify-center gap-2">
+        {clearFilters}
         {canLoadMore ? (
           <Button size="sm" variant="outline" disabled={loadingMore} onClick={onLoadMore}>
             {loadingMore ? gt`Loading...` : gt`Load more pull requests`}

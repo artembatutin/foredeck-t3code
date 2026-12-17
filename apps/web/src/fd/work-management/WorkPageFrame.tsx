@@ -3,7 +3,7 @@ import { type ComponentProps, type ReactNode, useRef } from "react";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
 import { cn } from "../../lib/utils";
 import { useKeptScroll } from "../kept-place";
-import { FdPageHeader } from "../page-header";
+import { FdPageControls, FdPageHeader } from "../page-header";
 
 /**
  * The Work page's header and controls over its items. The header and controls take the whole
@@ -39,7 +39,7 @@ export function WorkPageFrame({
           width="expanded"
           className={cn("max-w-none gap-4", board && "min-h-0 flex-1 pb-3")}
         >
-          {controls}
+          {controls === null ? null : <FdPageControls>{controls}</FdPageControls>}
           {/* The expanded container's content width, which the list's rows keep. */}
           <div className={board ? "contents" : "mx-auto flex w-full max-w-[69rem] flex-col gap-4"}>
             {children}

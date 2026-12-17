@@ -83,7 +83,6 @@ import {
   PlusIcon,
   SearchIcon,
   TriangleAlertIcon,
-  XIcon,
 } from "lucide-react";
 import {
   type ComponentType,
@@ -105,14 +104,6 @@ import {
 } from "../../components/WorkspaceBreadcrumb";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "../../components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../components/ui/input-group";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Spinner } from "../../components/ui/spinner";
@@ -137,7 +128,8 @@ import {
 } from "../list-rows";
 import { useFdListKeys } from "../list-keys";
 import { rememberWorkSearch, useKeptState } from "../kept-place";
-import { FdInlineError, FdListGhost } from "../states";
+import { FdClearFilters } from "../list-filters";
+import { FdEmpty, FdInlineError, FdListGhost } from "../states";
 import { MenuItem } from "../../components/ui/menu";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useWorkItemListRow, workItemOpener, WorkItemListRowView } from "./WorkItemListRow";
@@ -1309,10 +1301,11 @@ function WorkProjectView({
                 </Button>
               )
             ) : (
-              <Button size="xs" variant="outline" onClick={clearFilters}>
-                <XIcon />
-                {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
-              </Button>
+              <FdClearFilters
+                size="xs"
+                searchOnly={empty.action === "clear-search"}
+                onClick={clearFilters}
+              />
             )}
           </div>
         ) : null}
@@ -1425,38 +1418,26 @@ function WorkProjectView({
       />
     );
   const body = !supported ? (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <ListTodoIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>Work is not available</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>Connect to a server that offers Work.</T>
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <FdEmpty
+      icon={<ListTodoIcon />}
+      title={<T>Work is not available</T>}
+      description={<T>Connect to a server that offers Work.</T>}
+    />
   ) : !readable ? (
     <WorkRepairNotice />
   ) : !projectsKnown ? (
     <ListSkeleton />
   ) : projectUnavailable ? (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>Project unavailable</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>
-            This link names a project this client cannot read. Connect to its environment, or open
-            Work for another project.
-          </T>
-        </EmptyDescription>
-      </EmptyHeader>
-      {projects.length > 0 ? (
-        <EmptyContent>
+    <FdEmpty
+      title={<T>Project unavailable</T>}
+      description={
+        <T>
+          This link names a project this client cannot read. Connect to its environment, or open
+          Work for another project.
+        </T>
+      }
+      action={
+        projects.length > 0 ? (
           <Button
             size="sm"
             variant="outline"
@@ -1470,23 +1451,15 @@ function WorkProjectView({
           >
             <T>Open another project</T>
           </Button>
-        </EmptyContent>
-      ) : null}
-    </Empty>
+        ) : undefined
+      }
+    />
   ) : selectedProject === undefined ? (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <ListTodoIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>No projects</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>Add a project to track its work.</T>
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <FdEmpty
+      icon={<ListTodoIcon />}
+      title={<T>No projects</T>}
+      description={<T>Add a project to track its work.</T>}
+    />
   ) : phase === "loading" || (board && workflows.waiting) ? (
     <ListSkeleton />
   ) : phase === "no-sources" ? (
@@ -1535,23 +1508,16 @@ function WorkProjectView({
         </Alert>
       ) : null}
       {phase === "empty" ? (
-        <Empty>
-          <EmptyMedia variant="icon">
-            {empty.action === "clear-search" ? <SearchIcon /> : <ListTodoIcon />}
-          </EmptyMedia>
-          <EmptyHeader>
-            <EmptyTitle>{empty.title}</EmptyTitle>
-            <EmptyDescription>{empty.detail}</EmptyDescription>
-          </EmptyHeader>
-          {empty.action === null ? null : (
-            <EmptyContent>
-              <Button size="sm" variant="outline" onClick={clearFilters}>
-                <XIcon />
-                {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
-              </Button>
-            </EmptyContent>
-          )}
-        </Empty>
+        <FdEmpty
+          icon={empty.action === "clear-search" ? <SearchIcon /> : <ListTodoIcon />}
+          title={empty.title}
+          description={empty.detail}
+          action={
+            empty.action === null ? undefined : (
+              <FdClearFilters searchOnly={empty.action === "clear-search"} onClick={clearFilters} />
+            )
+          }
+        />
       ) : board ? (
         BoardHints === undefined ? (
           renderBoard(NO_GROUP_HINT)
@@ -1653,8 +1619,8 @@ function WorkProjectView({
                   }
             }
             controls={
-              <>
-                {readable && selectedProject !== undefined ? (
+              readable && selectedProject !== undefined ? (
+                <>
                   <div className="@container/work-toolbar">
                     <div className="flex min-w-0 items-center gap-2" data-work-controls>
                       {/* Below the width the row needs, the search folds to an icon until it is used. */}
@@ -1729,24 +1695,15 @@ function WorkProjectView({
                       </ToggleGroup>
                     </div>
                   </div>
-                ) : null}
-                {readable && selectedProject !== undefined ? (
-                  <div className="flex flex-wrap items-center gap-1 empty:hidden" data-work-applied>
-                    <WorkFilterChips
-                      filters={listFilters}
-                      statusMarks={statusMarks}
-                      onChange={setListFilters}
-                      onOpen={(field) => setFilterView({ field })}
-                    />
-                    {toolbarClears ? (
-                      <Button size="xs" variant="ghost" onClick={clearFilters}>
-                        <XIcon aria-hidden />
-                        <T>Clear filters</T>
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </>
+                  <WorkFilterChips
+                    filters={listFilters}
+                    statusMarks={statusMarks}
+                    onChange={setListFilters}
+                    onOpen={(field) => setFilterView({ field })}
+                    onClear={toolbarClears ? clearFilters : null}
+                  />
+                </>
+              ) : null
             }
           >
             {readable && environmentId !== null && fixVersions.length > 0 ? (
@@ -1858,66 +1815,56 @@ function NoSourcesEmpty({
   };
   if (!offered) {
     return (
-      <Empty>
-        <EmptyMedia variant="icon">
-          <ListTodoIcon />
-        </EmptyMedia>
-        <EmptyHeader>
-          <EmptyTitle>
-            <T>No Work sources</T>
-          </EmptyTitle>
-          <EmptyDescription>
-            <T>
-              Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues
-              to this project.
-            </T>
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
+      <FdEmpty
+        icon={<ListTodoIcon />}
+        title={<T>No Work sources</T>}
+        description={
+          <T>
+            Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to
+            this project.
+          </T>
+        }
+        action={
           <Button size="sm" onClick={onOtherSources}>
             <PlusIcon />
             <T>Add a source</T>
           </Button>
-        </EmptyContent>
-      </Empty>
+        }
+      />
     );
   }
   return (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <ListTodoIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>Track this project's work</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>Tasks are Markdown files in a folder of the repository. Factory delivers them.</T>
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        {error === null ? null : (
-          <Alert variant="error">
-            <CircleAlertIcon />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button size="sm" disabled={adding} onClick={() => void add()}>
-            {adding ? (
-              <T>Adding…</T>
-            ) : (
-              <T>
-                Use <Var>{WORK_DEFAULT_MARKDOWN_SOURCE.config.directory}</Var>
-              </T>
-            )}
-          </Button>
-          <Button size="sm" variant="outline" onClick={onOtherSources}>
-            {workSettingsLinkLabel("work-sources", messages)}
-          </Button>
-        </div>
-      </EmptyContent>
-    </Empty>
+    <FdEmpty
+      icon={<ListTodoIcon />}
+      title={<T>Track this project's work</T>}
+      description={
+        <T>Tasks are Markdown files in a folder of the repository. Factory delivers them.</T>
+      }
+      action={
+        <>
+          {error === null ? null : (
+            <Alert variant="error">
+              <CircleAlertIcon />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button size="sm" disabled={adding} onClick={() => void add()}>
+              {adding ? (
+                <T>Adding…</T>
+              ) : (
+                <T>
+                  Use <Var>{WORK_DEFAULT_MARKDOWN_SOURCE.config.directory}</Var>
+                </T>
+              )}
+            </Button>
+            <Button size="sm" variant="outline" onClick={onOtherSources}>
+              {workSettingsLinkLabel("work-sources", messages)}
+            </Button>
+          </div>
+        </>
+      }
+    />
   );
 }
 

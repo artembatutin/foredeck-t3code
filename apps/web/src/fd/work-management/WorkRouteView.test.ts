@@ -407,7 +407,7 @@ const buttonLabelled = (view: ReactTestRenderer, label: string) =>
 /** The Clear filters under the toolbar, which is there only while something is applied. */
 const appliedClear = (view: ReactTestRenderer) =>
   view.root
-    .findAll((node) => node.props["data-work-applied"] === true)
+    .findAll((node) => node.props["data-fd-filters"] === "")
     .flatMap((applied) => applied.findAllByType("button"))
     .find((node) =>
       [node.props.children].flat().some((child) => labelOf(child) === "Clear filters"),
@@ -1509,7 +1509,7 @@ describe("the Work filter toolbar", () => {
           `${node.type}:${node.props["data-filter-field"] ?? node.props["aria-label"] ?? textOf(node)}`,
       );
   const appliedRow = (view: ReactTestRenderer) =>
-    view.root.find((node) => node.props["data-work-applied"] === true);
+    view.root.findAll((node) => node.props["data-fd-filters"] === "")[0];
 
   beforeEach(() => {
     stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "ready", assignedToMe: false })]]);
@@ -1534,7 +1534,7 @@ describe("the Work filter toolbar", () => {
     expect(controlsOf(plain)).toEqual([
       "button:Open search",
       "input:Search work",
-      "button:Filter",
+      "button:Filters",
       "input:Find a filter",
       "button:assignee",
       "button:labels",
@@ -1545,7 +1545,7 @@ describe("the Work filter toolbar", () => {
     // Only the Filter button changes, to count the fields applied: the label, not the search.
     expect(controlsOf(filtered)).toEqual(
       controlsOf(plain).map((control) =>
-        control === "button:Filter" ? "button:Filter1" : control,
+        control === "button:Filters" ? "button:Filters1" : control,
       ),
     );
     const count = (view: ReactTestRenderer) =>
@@ -1601,12 +1601,12 @@ describe("the Work filter toolbar", () => {
       node.findAllByType("button").filter((button) => textOf(button) === "Clear filters");
     const plain = await open({ project: "env-a:project-a" });
     expect(clearsIn(plain.root)).toEqual([]);
-    expect(appliedRow(plain).findAllByType("button")).toEqual([]);
+    expect(appliedRow(plain)).toBeUndefined();
 
     world.items = [item("fd-aaaaaa", { title: "Fix the box", labels: ["bug"] })];
     const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
     expect(clearsIn(controlsRow(filtered))).toEqual([]);
-    const applied = appliedRow(filtered);
+    const applied = appliedRow(filtered)!;
     expect(clearsIn(applied)).toHaveLength(1);
     expect(clearsIn(applied)[0]!.props.disabled).not.toBe(true);
     const order = applied.findAll(
@@ -1635,11 +1635,11 @@ describe("the Work filter toolbar", () => {
     expect(JSON.stringify(nothing.toJSON())).toContain("Nothing matches");
     expect(clears(nothing.root).map(textOf)).toEqual(["Clear search"]);
     // The empty list offers its own, so the row under the toolbar holds none.
-    expect(clears(appliedRow(nothing))).toEqual([]);
+    expect(appliedRow(nothing)).toBeUndefined();
 
     const found = await open({ project: "env-a:project-a", q: "login" });
     expect(clears(found.root).map(textOf)).toEqual(["Clear filters"]);
-    expect(clears(appliedRow(found))).toHaveLength(1);
+    expect(clears(appliedRow(found)!)).toHaveLength(1);
   });
 
   it("lists an applied label's chip outside the controls row", async () => {
@@ -1813,7 +1813,7 @@ describe("the Work Filter menu", () => {
       } as Partial<TestItem>),
     ];
     const view = await open({ project: "env-a:project-a" });
-    const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filter");
+    const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filters");
     expect(menus).toHaveLength(1);
     expect(filterFields(view)).toEqual(["assignee", "type", "status", "labels"]);
     // The first level lists each field as a section of its top values, titled to open it.
@@ -2824,7 +2824,7 @@ describe("the board layout", () => {
     expect(JSON.stringify(view.toJSON())).toContain("Nothing matches");
     const clear = view.root
       .findAllByType("button")
-      .find((node) => [node.props.children].flat().includes("Clear search"))!;
+      .find((node) => deepTexts(node).includes("Clear search"))!;
     await act(async () => clear.props.onClick());
     expect(world.navigate).toHaveBeenLastCalledWith(
       expect.objectContaining({ search: expect.not.objectContaining({ q: expect.anything() }) }),
