@@ -169,9 +169,12 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
   first, then the one that pins it, and each lists the others. A submodule the delivery did not
   change, or only moved to a commit its remote already holds, gets nothing. A changed submodule
   with no remote Factory can push to blocks before anything is published, naming it.
-- **Factory does not merge a delivery that changed a submodule yet**, even when the pipeline merges
-  automatically. Merge its pull requests yourself, the submodule's before the one that pins it;
-  Factory finishes the delivery once all of them merged.
+- **A submodule's pull request merges first.** When its host gives the merged work a new commit,
+  as a squash merge does, Factory pins that commit in the repository that holds the submodule,
+  verifies the workspace again, then merges that repository. A clone of the merged repositories
+  with `--recurse-submodules` then finds every pinned commit. If the submodule's merged files
+  differ from those reviewed, because its base moved meanwhile, the workspace is reviewed again
+  first.
 
 In a project of one repository, Factory never pushes a commit made inside a submodule: a branch
 that moves a submodule to a commit made there, and not yet on the submodule's remote, blocks

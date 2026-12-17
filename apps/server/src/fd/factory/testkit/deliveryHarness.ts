@@ -753,6 +753,10 @@ interface HostedPullRequest {
   title: string;
   body: string;
   state: PullRequestState;
+  /** The bare repository its branch was pushed to. */
+  origin?: string;
+  /** The commit its merge made on the base, when the host merges into its origin. */
+  mergeCommitSha?: string;
 }
 
 type HostedMergeability = "mergeable" | "conflicting" | "unknown";
@@ -777,6 +781,11 @@ const hostedPullRequests = () => {
     mergeabilityOf: (number: number) => mergeability.get(number) ?? "unknown",
     /** Takes a merge in without merging, as a merge queue does; the pull request stays open. */
     queuesMerges: false,
+    /**
+     * How a merge lands on its origin's `main`, when set: one new commit (`squash`) or a merge
+     * commit of the branch (`merge`). Unset, a merge changes no repository.
+     */
+    mergesInto: undefined as "squash" | "merge" | undefined,
     /** The branch's pull request in `repository`, the project's own (`alpha`) by default. */
     of: (branch: string, repository = "alpha") => {
       const key = `${repository}\0${branch}`;
@@ -948,6 +957,7 @@ const fakePullRequests = (
             );
             const repository = origin.slice(origin.lastIndexOf("/") + 1);
             const pullRequest = hosted.of(branch, repository === "origin" ? "alpha" : repository);
+            pullRequest.origin = `${origin}.git`;
             if (input.action === "create_pr") {
               pullRequest.title = input.prTitle ?? "";
               pullRequest.body = input.prBody ?? "";
@@ -974,64 +984,127 @@ const fakePullRequests = (
     }),
   );
 
+/**
+ * Lands a merge of `branch` at `head` on the `main` of the bare `origin` as `style` says, as a host
+ * does, and returns the commit it made there.
+ */
+const mergeOnOrigin = (
+  git: GitVcsDriver.GitVcsDriver["Service"],
+  origin: string,
+  head: string,
+  style: "squash" | "merge",
+) =>
+  Effect.gen(function* () {
+    const run = (args: ReadonlyArray<string>) =>
+      git
+        .execute({
+          operation: "test.hostMerge",
+          cwd: origin,
+          // Core runs Git with `safe.bareRepository=explicit`: a bare repository is named.
+          args: ["--git-dir", origin, ...args],
+          timeoutMs: 30_000,
+        })
+        .pipe(Effect.map((result) => result.stdout.trim()));
+    const base = yield* run(["rev-parse", "refs/heads/main"]);
+    const tree = (yield* run(["merge-tree", "--write-tree", base, head])).split("\n")[0]!;
+    const commit = yield* run([
+      "-c",
+      "user.name=Host",
+      "-c",
+      "user.email=host@example.com",
+      "commit-tree",
+      tree,
+      "-p",
+      base,
+      ...(style === "merge" ? ["-p", head] : []),
+      "-m",
+      style === "merge" ? "Merge pull request" : "Squashed pull request",
+    ]);
+    yield* run(["update-ref", "refs/heads/main", commit, base]);
+    return commit;
+  }).pipe(Effect.orDie);
+
 /** What the fake host saved of a pull request: what `create_pr` sent, on the branch it holds. */
 const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
-  Layer.mock(PullRequestService.PullRequestService)({
-    invalidate: () => Effect.void,
-    servesProject: () => Effect.succeed(true),
-    list: () =>
-      Effect.sync(
-        () =>
-          ({
-            entries: hosted.open().map(({ headBranch, number }) => ({
+  Layer.unwrap(
+    Effect.map(GitVcsDriver.GitVcsDriver, (git) =>
+      Layer.mock(PullRequestService.PullRequestService)({
+        invalidate: () => Effect.void,
+        servesProject: () => Effect.succeed(true),
+        list: () =>
+          Effect.sync(
+            () =>
+              ({
+                entries: hosted.open().map(({ headBranch, number }) => ({
+                  number,
+                  title: "",
+                  url: "",
+                  headBranch,
+                  baseBranch: "main",
+                })),
+                errors: [],
+                truncated: false,
+                providers: [{ configured: true }],
+              }) as unknown as PullRequestListResult,
+          ),
+        // Only the list of a workspace's other pull requests rewrites a body.
+        update: ({ number, body }) =>
+          Effect.sync(() => {
+            const [, saved] =
+              hosted.byNumber(number) ?? assert.fail(`The host holds no pull request #${number}.`);
+            if (body !== undefined) saved.body = body;
+          }),
+        runAction: ({ action, number, expectedHeadSha }) =>
+          Effect.suspend(() => {
+            if (action !== "merge") return assert.fail(`The fake host takes no ${action}.`);
+            hosted.merges.push({
               number,
-              title: "",
-              url: "",
+              ...(expectedHeadSha === undefined ? {} : { expectedHeadSha }),
+            });
+            return (hosted.mergeAnswers.shift() ?? Effect.void).pipe(
+              Effect.andThen(
+                Effect.gen(function* () {
+                  if (hosted.queuesMerges) return undefined;
+                  const [, saved] =
+                    hosted.byNumber(number) ??
+                    assert.fail(`The host holds no pull request #${number}.`);
+                  if (hosted.mergesInto !== undefined && saved.origin !== undefined) {
+                    saved.mergeCommitSha = yield* mergeOnOrigin(
+                      git,
+                      saved.origin,
+                      expectedHeadSha ?? assert.fail("A merge with no head."),
+                      hosted.mergesInto,
+                    );
+                  }
+                  hosted.setState(number, "merged");
+                  return undefined;
+                }),
+              ),
+            );
+          }),
+        detail: ({ number }) =>
+          Effect.suspend(() => {
+            const [headBranch, saved] =
+              hosted.byNumber(number) ?? assert.fail(`The host holds no pull request #${number}.`);
+            const merged = hosted.merges.findLast(
+              (merge) => merge.number === number,
+            )?.expectedHeadSha;
+            return Effect.succeed({
+              title: saved.title,
+              body: saved.body,
               headBranch,
               baseBranch: "main",
-            })),
-            errors: [],
-            truncated: false,
-            providers: [{ configured: true }],
-          }) as unknown as PullRequestListResult,
-      ),
-    // Only the list of a workspace's other pull requests rewrites a body.
-    update: ({ number, body }) =>
-      Effect.sync(() => {
-        const [, saved] =
-          hosted.byNumber(number) ?? assert.fail(`The host holds no pull request #${number}.`);
-        if (body !== undefined) saved.body = body;
-      }),
-    runAction: ({ action, number, expectedHeadSha }) =>
-      Effect.suspend(() => {
-        if (action !== "merge") return assert.fail(`The fake host takes no ${action}.`);
-        hosted.merges.push({
-          number,
-          ...(expectedHeadSha === undefined ? {} : { expectedHeadSha }),
-        });
-        return (hosted.mergeAnswers.shift() ?? Effect.void).pipe(
-          Effect.map(() => {
-            if (!hosted.queuesMerges) hosted.setState(number, "merged");
-            return undefined;
+              state: saved.state,
+              ...(saved.state === "merged" && merged !== undefined ? { headSha: merged } : {}),
+              ...(saved.mergeCommitSha === undefined
+                ? {}
+                : { mergeCommitSha: saved.mergeCommitSha }),
+              mergeability: hosted.mergeabilityOf(number),
+            } as unknown as PullRequestDetail);
           }),
-        );
       }),
-    detail: ({ number }) =>
-      Effect.suspend(() => {
-        const [headBranch, saved] =
-          hosted.byNumber(number) ?? assert.fail(`The host holds no pull request #${number}.`);
-        const merged = hosted.merges.findLast((merge) => merge.number === number)?.expectedHeadSha;
-        return Effect.succeed({
-          title: saved.title,
-          body: saved.body,
-          headBranch,
-          baseBranch: "main",
-          state: saved.state,
-          ...(saved.state === "merged" && merged !== undefined ? { headSha: merged } : {}),
-          mergeability: hosted.mergeabilityOf(number),
-        } as unknown as PullRequestDetail);
-      }),
-  });
+    ),
+  );
 
 /**
  * The registry the server builds, on its real host, with GitHub's real provider: it reads the
@@ -1926,6 +1999,8 @@ export const withProject = <A, E>(
     readonly autoStart?: boolean;
     /** Whether the fake host queues a merge it is asked for instead of merging at once. */
     readonly queuesMerges?: boolean;
+    /** How the fake host lands each merge on its origin's `main`; on none when absent. */
+    readonly mergesInto?: "squash" | "merge";
     /** Fake GitHub transport for tests of the real Work GitHub adapter. */
     readonly githubApi?: Partial<WorkManagement.WorkGitHubApi["Service"]>;
     /** Fake host and stored token for tests of a real Work source that reads over HTTP. */
@@ -1987,6 +2062,7 @@ export const withProject = <A, E>(
     const worktreeRemovals: Array<VcsRemoveWorktreeInput> = [];
     const hosted = hostedPullRequests();
     hosted.queuesMerges = options.queuesMerges ?? false;
+    hosted.mergesInto = options.mergesInto;
     const publishHooks: Array<Effect.Effect<void>> = [];
     const publishing: World["publishing"] = {};
     const gitProcesses: World["gitProcesses"] = {};

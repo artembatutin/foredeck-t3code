@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
+import { PullRequestOperationError } from "@t3tools/contracts";
 import * as Factory from "./index.ts";
 import {
   authorCommits,
@@ -158,21 +159,8 @@ describe("Factory with a change inside a submodule of a workspace", () => {
           // Each lists the other.
           assert.include(world.hostedPullRequestBody(libPullRequest.number), webPullRequest.url);
           assert.include(world.hostedPullRequestBody(webPullRequest.number), libPullRequest.url);
-          // Its pipeline merges by itself, but not a submodule's: the owner merges them, and a
-          // merge asked of Factory merges nothing, saying so.
-          assert.deepStrictEqual(world.hostedMerges, []);
-          yield* (yield* Factory.FactoryService.FactoryService)
-            .merge(deliveryId)
-            .pipe(Effect.orDie);
-          yield* drainFactory;
-          const held = yield* stateOf(deliveryId);
-          assert.include(
-            blockDetail(held),
-            "Factory does not merge a pull request in a submodule yet, and this delivery opened one in submodule web/lib. Nothing was merged",
-          );
-          assert.deepStrictEqual(world.hostedMerges, []);
         }),
-      { merge: "automatic", repositories: { names: ["web"] } },
+      { repositories: { names: ["web"] } },
     ),
   );
 
@@ -294,5 +282,240 @@ describe("Factory with a change inside a submodule of a workspace", () => {
         }),
       { repositories: { names: ["web"] } },
     ),
+  );
+
+  it.live(
+    "pins the squash-merged commit, verified again, before the repository that pins it merges",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const path = yield* Path.Path;
+            const libOrigin = yield* addLib(world);
+            const webOrigin = path.join(path.dirname(world.root), "web.git");
+            const { deliveryId, runId, worktreePath } = yield* world.start;
+            const { branch } = yield* stateOf(deliveryId);
+            const web = path.join(worktreePath, "web");
+            const lib = path.join(web, "lib");
+            yield* git(web, [...allowFile, "submodule", "--quiet", "update", "--init", "lib"]);
+            const inside = yield* commitInside(lib, branch, "feat: export more from lib");
+            yield* pin(web, "lib", "chore: bump lib");
+            const reviewedWeb = yield* git(web, ["rev-parse", "HEAD"]);
+            yield* reviewPasses(world, { deliveryId, runId }, ["web/lib/export.ts"]);
+
+            const done = yield* stateOf(deliveryId);
+            assert.isNull(done.block);
+            assert.strictEqual(done.status, "done");
+            const libPullRequest =
+              done.submodules?.[0]?.pullRequest ?? assert.fail("No pull request in lib.");
+            const webPullRequest =
+              done.repositories?.find(({ name }) => name === "web")?.pullRequest ??
+              assert.fail("No pull request in web.");
+            // The squash gave lib's work another commit on its main, which web pins from then on.
+            const squashed = yield* git(libOrigin, ["rev-parse", "main"]);
+            assert.notStrictEqual(squashed, inside);
+            const pinned = yield* git(webOrigin, ["rev-parse", "main:lib"]);
+            assert.strictEqual(pinned, squashed);
+            assert.include((yield* git(libOrigin, ["rev-list", "main"])).split("\n"), pinned);
+            // Web's new pin is one commit on its reviewed head, on the delivery's branch, and web
+            // merged at that commit, after lib.
+            const pinCommit = yield* git(webOrigin, ["rev-parse", `refs/heads/${branch}`]);
+            assert.strictEqual(yield* git(webOrigin, ["rev-parse", `${pinCommit}^`]), reviewedWeb);
+            assert.strictEqual(yield* git(webOrigin, ["rev-parse", `${pinCommit}:lib`]), squashed);
+            assert.deepStrictEqual(world.hostedMerges, [
+              { number: libPullRequest.number, expectedHeadSha: inside },
+              { number: webPullRequest.number, expectedHeadSha: pinCommit },
+            ]);
+            // Verified again with the new pin, but not reviewed again: lib holds what was reviewed.
+            assert.lengthOf(done.receipts, 2);
+            assert.strictEqual(
+              done.receipts[1]?.repositories?.find(({ path: name }) => name === "web/lib")?.headSha,
+              squashed,
+            );
+            assert.strictEqual(done.reviewRound, 1);
+            // Lib's branch outlived web's merge: Factory deleted it at no point.
+            assert.strictEqual(yield* remoteTip(world, libOrigin, branch), inside);
+          }),
+        { merge: "automatic", mergesInto: "squash", repositories: { names: ["web"] } },
+      ),
+  );
+
+  it.live(
+    "reviews the workspace again when the merged commit holds files that were not reviewed",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const path = yield* Path.Path;
+            const libOrigin = yield* addLib(world);
+            const { deliveryId, runId, worktreePath } = yield* world.start;
+            const { branch } = yield* stateOf(deliveryId);
+            const web = path.join(worktreePath, "web");
+            const lib = path.join(web, "lib");
+            yield* git(web, [...allowFile, "submodule", "--quiet", "update", "--init", "lib"]);
+            yield* commitInside(lib, branch, "feat: export more from lib");
+            yield* pin(web, "lib", "chore: bump lib");
+            // Lib's main moves on after the review, so its squash holds that commit too.
+            const other = path.join(path.dirname(world.root), "lib-other");
+            yield* git(path.dirname(world.root), ["clone", "--quiet", libOrigin, other]);
+            const fileSystem = yield* FileSystem.FileSystem;
+            yield* fileSystem.writeFileString(
+              path.join(other, "other.ts"),
+              "export const other = 1;\n",
+            );
+            yield* git(other, ["add", "-A"]);
+            yield* git(other, [...identity, "commit", "--no-verify", "-m", "feat: something else"]);
+            yield* git(other, ["push", "--quiet", "origin", "HEAD:main"]);
+            yield* reviewPasses(world, { deliveryId, runId }, ["web/lib/export.ts"]);
+
+            const reviewing = yield* stateOf(deliveryId);
+            assert.isNull(reviewing.block);
+            assert.strictEqual(reviewing.stage, "review");
+            assert.strictEqual(reviewing.reviewRound, 2);
+            assert.lengthOf(reviewing.receipts, 2);
+            // Lib merged; web waits for the review of its new pin.
+            assert.lengthOf(world.hostedMerges, 1);
+            assert.strictEqual(reviewing.submodules?.[0]?.pullRequest?.outcome, "merged");
+          }),
+        { merge: "automatic", mergesInto: "squash", repositories: { names: ["web"] } },
+      ),
+  );
+
+  it.live(
+    "commits nothing and verifies nothing again when a merge commit keeps the pinned one",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const path = yield* Path.Path;
+            const libOrigin = yield* addLib(world);
+            const webOrigin = path.join(path.dirname(world.root), "web.git");
+            const { deliveryId, runId, worktreePath } = yield* world.start;
+            const { branch } = yield* stateOf(deliveryId);
+            const web = path.join(worktreePath, "web");
+            const lib = path.join(web, "lib");
+            yield* git(web, [...allowFile, "submodule", "--quiet", "update", "--init", "lib"]);
+            const inside = yield* commitInside(lib, branch, "feat: export more from lib");
+            yield* pin(web, "lib", "chore: bump lib");
+            const reviewedWeb = yield* git(web, ["rev-parse", "HEAD"]);
+            yield* reviewPasses(world, { deliveryId, runId }, ["web/lib/export.ts"]);
+
+            const done = yield* stateOf(deliveryId);
+            assert.isNull(done.block);
+            assert.strictEqual(done.status, "done");
+            // Lib's main holds the pinned commit itself, so web merged its reviewed head as it was.
+            assert.include((yield* git(libOrigin, ["rev-list", "main"])).split("\n"), inside);
+            assert.strictEqual(
+              yield* git(webOrigin, ["rev-parse", `refs/heads/${branch}`]),
+              reviewedWeb,
+            );
+            assert.strictEqual(yield* git(webOrigin, ["rev-parse", "main:lib"]), inside);
+            assert.deepStrictEqual(
+              world.hostedMerges.map(({ expectedHeadSha }) => expectedHeadSha),
+              [inside, reviewedWeb],
+            );
+            assert.lengthOf(done.receipts, 1);
+          }),
+        { merge: "automatic", mergesInto: "merge", repositories: { names: ["web"] } },
+      ),
+  );
+
+  it.live("leaves the repository unmerged when its submodule does not merge, naming both", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const libOrigin = yield* addLib(world);
+          const { deliveryId, runId, worktreePath } = yield* world.start;
+          const { branch } = yield* stateOf(deliveryId);
+          const web = path.join(worktreePath, "web");
+          const lib = path.join(web, "lib");
+          yield* git(web, [...allowFile, "submodule", "--quiet", "update", "--init", "lib"]);
+          const inside = yield* commitInside(lib, branch, "feat: export more from lib");
+          yield* pin(web, "lib", "chore: bump lib");
+          world.hostMergeAnswers.push(
+            Effect.fail(
+              new PullRequestOperationError({
+                operation: "runAction",
+                detail: "Required status check is expected.",
+              }),
+            ),
+          );
+          yield* reviewPasses(world, { deliveryId, runId }, ["web/lib/export.ts"]);
+
+          const blocked = yield* stateOf(deliveryId);
+          assert.strictEqual(blocked.status, "blocked");
+          const libPullRequest =
+            blocked.submodules?.[0]?.pullRequest ?? assert.fail("No pull request in lib.");
+          const webPullRequest =
+            blocked.repositories?.find(({ name }) => name === "web")?.pullRequest ??
+            assert.fail("No pull request in web.");
+          const detail = blockDetail(blocked);
+          assert.include(detail, `#${libPullRequest.number} in repository web/lib was not merged:`);
+          assert.include(detail, `Not tried: #${webPullRequest.number} in repository web.`);
+          // Only lib's merge was asked for, and nothing landed.
+          assert.deepStrictEqual(world.hostedMerges, [
+            { number: libPullRequest.number, expectedHeadSha: inside },
+          ]);
+          assert.notInclude((yield* git(libOrigin, ["rev-list", "main"])).split("\n"), inside);
+        }),
+      { merge: "automatic", mergesInto: "squash", repositories: { names: ["web"] } },
+    ),
+  );
+
+  it.live(
+    "pins a nested submodule's merged commit up to the repository at the top, innermost first",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const path = yield* Path.Path;
+            yield* addLib(world, { nested: true });
+            const parent = path.dirname(world.root);
+            const { deliveryId, runId, worktreePath } = yield* world.start;
+            const { branch } = yield* stateOf(deliveryId);
+            const web = path.join(worktreePath, "web");
+            const lib = path.join(web, "lib");
+            const inner = path.join(lib, "inner");
+            yield* git(web, [
+              ...allowFile,
+              "submodule",
+              "--quiet",
+              "update",
+              "--init",
+              "--recursive",
+            ]);
+            yield* commitInside(inner, branch, "feat: export more from inner");
+            yield* git(lib, ["switch", "--quiet", "-c", branch]);
+            yield* pin(lib, "inner", "chore: bump inner");
+            yield* pin(web, "lib", "chore: bump lib");
+            yield* reviewPasses(world, { deliveryId, runId }, ["web/lib/inner/export.ts"]);
+
+            const done = yield* stateOf(deliveryId);
+            assert.isNull(done.block);
+            assert.strictEqual(done.status, "done");
+            // Each merged innermost first, and each pin web's main names is on its submodule's main.
+            const innerMain = yield* git(path.join(parent, "inner.git"), ["rev-parse", "main"]);
+            const libMain = yield* git(path.join(parent, "lib.git"), ["rev-parse", "main"]);
+            assert.strictEqual(
+              yield* git(path.join(parent, "lib.git"), ["rev-parse", "main:inner"]),
+              innerMain,
+            );
+            assert.strictEqual(
+              yield* git(path.join(parent, "web.git"), ["rev-parse", "main:lib"]),
+              libMain,
+            );
+            assert.lengthOf(world.hostedMerges, 3);
+            // Inner's merge moved two pins in one round, lib's merge web's in another.
+            assert.lengthOf(done.receipts, 3);
+            assert.strictEqual(done.reviewRound, 1);
+          }),
+        { merge: "automatic", mergesInto: "squash", repositories: { names: ["web"] } },
+      ),
   );
 });

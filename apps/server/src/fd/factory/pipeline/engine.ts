@@ -22,7 +22,6 @@ import {
   nextChild,
   ownsWake,
   planAtGate,
-  publishedSubmodule,
   receiptFailed,
   reviewPasses,
   runsStages,
@@ -1126,6 +1125,26 @@ const mergedEach = (delivery: FactoryDeliveryState): FactoryAdvance => {
   }, step(delivery));
 };
 
+/**
+ * Records as merged the pull request of each submodule a `pins` refresh moves the pin of: it
+ * merged before the round, and its branch is no longer published to.
+ */
+const pinnedMerged = (
+  delivery: FactoryDeliveryState,
+  refresh: FactoryBaseRefresh,
+): FactoryDeliveryState =>
+  !("pins" in refresh) || delivery.submodules === undefined
+    ? delivery
+    : {
+        ...delivery,
+        submodules: delivery.submodules.map((submodule) =>
+          submodule.pullRequest === undefined ||
+          !refresh.pins.some((pin) => pin.submodule === submodule.name)
+            ? submodule
+            : { ...submodule, pullRequest: { ...submodule.pullRequest, outcome: "merged" } },
+        ),
+      };
+
 const awaitedEffect = <T extends FactoryEffect["type"]>(
   delivery: FactoryDeliveryState,
   effectId: number,
@@ -1498,12 +1517,9 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       }
       // Verified alone, the change could still break the base together with what landed on it
       // since: a refresh round brings the base in and verifies it before the host is asked.
-      const refresh: FactoryBaseRefresh =
-        "repositories" in event
-          ? { repositories: event.repositories }
-          : { base: event.base, branch: event.branch };
+      const { type: _, effectId: __, ...refresh } = event;
       return issue(
-        { ...delivery, status: "running", stage: "refresh", refresh },
+        { ...pinnedMerged(delivery, refresh), status: "running", stage: "refresh", refresh },
         { type: "refresh_base", ...refresh },
       );
     }
@@ -1850,14 +1866,17 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
     case "base.refreshed": {
       const refreshed = awaitedEffect(delivery, event.effectId, "refresh_base");
       if (refreshed === undefined) return unchanged(delivery);
-      // Its own commits are judged from the base it merged, which holds others' commits.
+      // Its own commits are judged from the base it merged, which holds others' commits. A new
+      // pin is a commit of its own.
       return issue(
-        "repositories" in refreshed
-          ? rebased(
-              delivery,
-              refreshed.repositories.map(({ name, base }) => ({ name, baseline: base })),
-            )
-          : { ...delivery, baseline: refreshed.base },
+        "pins" in refreshed
+          ? delivery
+          : "repositories" in refreshed
+            ? rebased(
+                delivery,
+                refreshed.repositories.map(({ name, base }) => ({ name, baseline: base })),
+              )
+            : { ...delivery, baseline: refreshed.base },
         { type: "run_command", stage: "refresh" },
       );
     }
@@ -1875,10 +1894,16 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       // review passed the delivery's own change and the merge only brings the base in. Failing,
       // it is a failed verify like any other, which a fix round answers before a review.
       if (delivery.stage === "refresh") {
+        const { refresh, ...failed } = recorded;
         if (!receiptFailed(outcome.receipt)) {
-          return enter(recorded, "record", (current) => begin(current, standardStages.record));
+          // A submodule whose merged commit holds other files than those reviewed, as when its
+          // base moved, takes the workspace back through review.
+          return refresh !== undefined &&
+            "pins" in refresh &&
+            refresh.pins.some(({ reviewed }) => !reviewed)
+            ? enter(failed, "review", beginReview)
+            : enter(recorded, "record", (current) => begin(current, standardStages.record));
         }
-        const { refresh: _, ...failed } = recorded;
         return delivery.kind === "parent"
           ? blocked(failed, { reason: "verify_failed" })
           : repair(failed, {
@@ -2031,11 +2056,8 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       if (next.followThrough?.watchEnded === true) {
         return blocked(next, { reason: "watch_ended" });
       }
-      // Its reviews passed to get here, so a pipeline that merges by itself merges it now. One
-      // that published a submodule waits for its owner to merge, as Factory does not merge them.
-      if (deliveryPipeline(next).merge === "automatic" && !publishedSubmodule(next)) {
-        return issue(next, { type: "merge_pr" });
-      }
+      // Its reviews passed to get here, so a pipeline that merges by itself merges it now.
+      if (deliveryPipeline(next).merge === "automatic") return issue(next, { type: "merge_pr" });
       return adoptPending(next) ?? step(next);
     }
 
