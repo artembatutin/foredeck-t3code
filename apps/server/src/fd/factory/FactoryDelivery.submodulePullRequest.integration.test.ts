@@ -14,7 +14,7 @@ import {
   withProject,
   type World,
 } from "./testkit/deliveryHarness.ts";
-import { awaitedRun, passingReview } from "./testkit/followThrough.ts";
+import { awaitedRun, linkOf, passingReview, syncPullRequest } from "./testkit/followThrough.ts";
 
 /**
  * A delivery across repositories whose workspace checks out a submodule: a change inside the
@@ -517,5 +517,149 @@ describe("Factory with a change inside a submodule of a workspace", () => {
           }),
         { merge: "automatic", mergesInto: "squash", repositories: { names: ["web"] } },
       ),
+  );
+
+  /**
+   * A host whose queue takes lib's merge in: the delivery waits, then lib merges, its watch
+   * reports it, and Factory asks for web's merge again, pinning lib's squashed commit first. With
+   * `moveWebMain`, web's main gains a commit before lib's merge lands.
+   */
+  const queuedLibMerge = (world: World, options: { readonly moveWebMain: boolean }) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const libOrigin = yield* addLib(world);
+      const webOrigin = path.join(path.dirname(world.root), "web.git");
+      const { deliveryId, runId, worktreePath, threadId } = yield* world.start;
+      const { branch } = yield* stateOf(deliveryId);
+      const web = path.join(worktreePath, "web");
+      const lib = path.join(web, "lib");
+      yield* git(web, [...allowFile, "submodule", "--quiet", "update", "--init", "lib"]);
+      const inside = yield* commitInside(lib, branch, "feat: export more from lib");
+      yield* pin(web, "lib", "chore: bump lib");
+      const reviewedWeb = yield* git(web, ["rev-parse", "HEAD"]);
+      yield* reviewPasses(world, { deliveryId, runId }, ["web/lib/export.ts"]);
+
+      // Lib's merge is only queued, so web's waits for it.
+      const queued = yield* stateOf(deliveryId);
+      assert.isNull(queued.block);
+      assert.strictEqual(queued.status, "pr_open");
+      const libPullRequest =
+        queued.submodules?.[0]?.pullRequest ?? assert.fail("No pull request in lib.");
+      const webPullRequest =
+        queued.repositories?.find(({ name }) => name === "web")?.pullRequest ??
+        assert.fail("No pull request in web.");
+      assert.deepStrictEqual(world.hostedMerges, [
+        { number: libPullRequest.number, expectedHeadSha: inside },
+      ]);
+
+      let movedMain: string | null = null;
+      if (options.moveWebMain) {
+        const other = path.join(path.dirname(world.root), "web-other");
+        yield* git(path.dirname(world.root), ["clone", "--quiet", webOrigin, other]);
+        yield* fileSystem.writeFileString(
+          path.join(other, "other.ts"),
+          "export const other = 1;\n",
+        );
+        yield* git(other, ["add", "-A"]);
+        yield* git(other, [...identity, "commit", "--no-verify", "-m", "feat: something else"]);
+        yield* git(other, ["push", "--quiet", "origin", "HEAD:main"]);
+        movedMain = yield* git(other, ["rev-parse", "HEAD"]);
+      }
+
+      yield* world.landQueuedMerge(libPullRequest.number);
+      yield* syncPullRequest(
+        threadId,
+        yield* linkOf(threadId, libPullRequest.number, libPullRequest.url),
+        "merged",
+      );
+      yield* drainFactory;
+
+      const squashed = yield* git(libOrigin, ["rev-parse", "main"]);
+      assert.notStrictEqual(squashed, inside);
+      const webHead = yield* git(webOrigin, ["rev-parse", `refs/heads/${branch}`]);
+      return {
+        state: yield* stateOf(deliveryId),
+        inside,
+        reviewedWeb,
+        squashed,
+        webHead,
+        webOrigin,
+        movedMain,
+        libPullRequest,
+        webPullRequest,
+      };
+    });
+
+  it.live("asks for web's merge again once lib's queued merge lands, pinning it first", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const merged = yield* queuedLibMerge(world, { moveWebMain: false });
+          assert.isNull(merged.state.block);
+          // One pin commit on web's reviewed head, verified, then web's merge at it.
+          const { webOrigin } = merged;
+          assert.strictEqual(
+            yield* git(webOrigin, ["rev-parse", `${merged.webHead}^`]),
+            merged.reviewedWeb,
+          );
+          assert.strictEqual(
+            yield* git(webOrigin, ["rev-parse", `${merged.webHead}:lib`]),
+            merged.squashed,
+          );
+          assert.lengthOf(merged.state.receipts, 2);
+          assert.deepStrictEqual(world.hostedMerges, [
+            { number: merged.libPullRequest.number, expectedHeadSha: merged.inside },
+            { number: merged.webPullRequest.number, expectedHeadSha: merged.webHead },
+          ]);
+        }),
+      {
+        merge: "automatic",
+        mergesInto: "squash",
+        queuesMerges: true,
+        repositories: { names: ["web"] },
+      },
+    ),
+  );
+
+  it.live("brings in web's base that moved while lib's merge was queued before web merges", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const merged = yield* queuedLibMerge(world, { moveWebMain: true });
+          assert.isNull(merged.state.block);
+          const { webOrigin } = merged;
+          // Once lib merged, web's moved main is checked again: brought in by a refresh round,
+          // then lib's new pin committed on it, each verified, and web merged at that commit.
+          const [, refreshed] = (yield* git(webOrigin, [
+            "rev-list",
+            "--parents",
+            "-n",
+            "1",
+            merged.webHead,
+          ])).split(" ");
+          assert.strictEqual(
+            yield* git(webOrigin, ["rev-list", "--parents", "-n", "1", refreshed ?? ""]),
+            `${refreshed} ${merged.reviewedWeb} ${merged.movedMain}`,
+          );
+          assert.strictEqual(
+            yield* git(webOrigin, ["rev-parse", `${merged.webHead}:lib`]),
+            merged.squashed,
+          );
+          assert.lengthOf(merged.state.receipts, 3);
+          assert.deepStrictEqual(world.hostedMerges, [
+            { number: merged.libPullRequest.number, expectedHeadSha: merged.inside },
+            { number: merged.webPullRequest.number, expectedHeadSha: merged.webHead },
+          ]);
+        }),
+      {
+        merge: "automatic",
+        mergesInto: "squash",
+        queuesMerges: true,
+        repositories: { names: ["web"] },
+      },
+    ),
   );
 });

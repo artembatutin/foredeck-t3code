@@ -1024,6 +1024,31 @@ const mergeOnOrigin = (
     return commit;
   }).pipe(Effect.orDie);
 
+/**
+ * Merges pull request `number` on the fake host at the head its last merge asked for, landing it
+ * on its origin's `main` as `mergesInto` says, as the host does at once or once its queue gets
+ * to it.
+ */
+const landMerge = (
+  git: GitVcsDriver.GitVcsDriver["Service"],
+  hosted: HostedPullRequests,
+  number: number,
+) =>
+  Effect.gen(function* () {
+    const [, saved] =
+      hosted.byNumber(number) ?? assert.fail(`The host holds no pull request #${number}.`);
+    if (hosted.mergesInto !== undefined && saved.origin !== undefined) {
+      saved.mergeCommitSha = yield* mergeOnOrigin(
+        git,
+        saved.origin,
+        hosted.merges.findLast((merge) => merge.number === number)?.expectedHeadSha ??
+          assert.fail("A merge with no head."),
+        hosted.mergesInto,
+      );
+    }
+    hosted.setState(number, "merged");
+  });
+
 /** What the fake host saved of a pull request: what `create_pr` sent, on the branch it holds. */
 const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
   Layer.unwrap(
@@ -1064,19 +1089,7 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
             return (hosted.mergeAnswers.shift() ?? Effect.void).pipe(
               Effect.andThen(
                 Effect.gen(function* () {
-                  if (hosted.queuesMerges) return undefined;
-                  const [, saved] =
-                    hosted.byNumber(number) ??
-                    assert.fail(`The host holds no pull request #${number}.`);
-                  if (hosted.mergesInto !== undefined && saved.origin !== undefined) {
-                    saved.mergeCommitSha = yield* mergeOnOrigin(
-                      git,
-                      saved.origin,
-                      expectedHeadSha ?? assert.fail("A merge with no head."),
-                      hosted.mergesInto,
-                    );
-                  }
-                  hosted.setState(number, "merged");
+                  if (!hosted.queuesMerges) yield* landMerge(git, hosted, number);
                   return undefined;
                 }),
               ),
@@ -1827,6 +1840,10 @@ export interface World {
   readonly rewordPullRequest: (number: number, title: string) => void;
   /** Merges or closes a pull request on the fake host only, as a merge outside T3 does. */
   readonly setHostedPullRequestState: (number: number, state: PullRequestState) => void;
+  /** Merges a pull request whose merge the fake host queued, as its queue gets to it. */
+  readonly landQueuedMerge: (
+    number: number,
+  ) => Effect.Effect<void, never, GitVcsDriver.GitVcsDriver>;
   /** Sets whether the fake host reports a pull request as mergeable, opened yet or not. */
   readonly setHostedMergeability: (number: number, mergeability: HostedMergeability) => void;
   /** The merges the fake host took, in order, with the head each required. */
@@ -2337,6 +2354,8 @@ export const withProject = <A, E>(
         rewordPullRequest: hosted.reword,
         hostedPullRequestBody: (number: number) => hosted.byNumber(number)?.[1].body ?? "",
         setHostedPullRequestState: hosted.setState,
+        landQueuedMerge: (number: number) =>
+          Effect.flatMap(GitVcsDriver.GitVcsDriver, (git) => landMerge(git, hosted, number)),
         setHostedMergeability: hosted.setMergeability,
         hostedMerges: hosted.merges,
         hostMergeAnswers: hosted.mergeAnswers,

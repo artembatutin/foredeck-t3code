@@ -82,7 +82,10 @@ submodules is pinned to a commit its base holds: the pin stays when the base hol
 moves to the host's merge commit (or the base's tip). The move runs as a refresh round of `pins`,
 committed on the delivery's branch and verified again; like a base refresh it keeps its review,
 unless the new commit's tree differs from the one reviewed, as when the submodule's base moved, and
-then the workspace is reviewed again. Factory never deletes a submodule's branch itself. See
+then the workspace is reviewed again. A submodule's merge a host only queues holds back the merges
+after it; once its watch reports it merged, an automatic pipeline asks for the merge again. A merged
+submodule does not stand for its repository having merged, so every repository's base is still
+checked for moves before it merges. Factory never deletes a submodule's branch itself. See
 [`submodulePins.ts`](../../apps/server/src/fd/factory/git/submodulePins.ts).
 
 ## Setup runs before the author's opening turn

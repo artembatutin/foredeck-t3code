@@ -1488,9 +1488,26 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       // awaits: what the round would publish no longer matters to a pull request that left open.
       const outcome = event.type === "pr.merged" ? "merged" : "closed";
       if (workspacePullRequests(delivery).length > 0) {
-        return isTerminal(delivery)
-          ? unchanged(delivery)
-          : leftOpenInWorkspace(delivery, event, outcome);
+        if (isTerminal(delivery)) return unchanged(delivery);
+        const left = leftOpenInWorkspace(delivery, event, outcome);
+        // A submodule whose merge the host only took in leaves its repository waiting on it: once
+        // it merged, a pipeline that merges by itself asks again, to move that repository's pin.
+        const submodule = delivery.submodules?.find(
+          ({ pullRequest }) =>
+            pullRequest?.number === event.number &&
+            pullRequest.url === event.url &&
+            pullRequest.outcome === undefined,
+        );
+        const next = left.delivery;
+        return outcome === "merged" &&
+          submodule !== undefined &&
+          left.effects.length === 0 &&
+          next.status === "pr_open" &&
+          next.awaiting === null &&
+          deliveryPipeline(next).merge === "automatic" &&
+          deliveryPullRequests(next).some((open) => open.outcome === undefined)
+          ? issue(next, { type: "merge_pr" })
+          : left;
       }
       const { pullRequest } = delivery;
       return pullRequest?.number !== event.number || pullRequest.url !== event.url

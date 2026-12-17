@@ -2925,9 +2925,10 @@ const make = Effect.gen(function* () {
       });
     }
     // Verified as a whole, the workspace merges only on top of everything each base holds. Once
-    // one of its pull requests merged, a base that moved since holds the delivery's own work. A
-    // submodule's is brought in by its merge, and its repository's new pin is verified then.
-    if (options.verifiesOnBase && merged.length === 0) {
+    // one of its repositories merged, a base that moved since holds the delivery's own work. A
+    // submodule's base is brought in by its merge, and its repository's new pin is verified then,
+    // so a merged submodule leaves every repository's base to check.
+    if (options.verifiesOnBase && merged.every(({ submoduleOf }) => submoduleOf !== undefined)) {
       const bases = yield* Effect.forEach(
         rest.filter(({ submoduleOf }) => submoduleOf === undefined),
         (each) =>
