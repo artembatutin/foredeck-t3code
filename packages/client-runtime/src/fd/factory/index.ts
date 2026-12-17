@@ -182,7 +182,11 @@ export {
   type FactoryTimelineRow,
 } from "./section.ts";
 export {
+  factoryDeliveryRepositories,
   factoryRepositoriesInMergeOrder,
+  factoryRepositoriesLine,
+  factoryRepositoryMergeStop,
+  factoryRepositoryStateLabel,
   type FactoryRepositoryRow,
   type FactoryRepositoryState,
 } from "./repositories.ts";

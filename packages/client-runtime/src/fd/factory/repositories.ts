@@ -128,3 +128,46 @@ export const factoryRepositoriesLine = (
     .filter((part) => part !== undefined)
     .join(" · ");
 };
+
+/**
+ * A merge of several repositories that stopped part way: some merged and the delivery blocked on
+ * the merge with the rest open. Factory merges in order and stops at the first it cannot, so the
+ * first open one is the one that failed, the delivery's `needsYou` says why, and those after it
+ * were not tried. Null for any other delivery.
+ */
+export const factoryRepositoryMergeStop = (
+  delivery: Pick<FactoryDelivery, "status" | "blockReason">,
+  rows: ReadonlyArray<FactoryRepositoryRow>,
+): { readonly failed: string; readonly untried: ReadonlyArray<string> } | null => {
+  if (delivery.status !== "blocked" || delivery.blockReason !== "effect_failed") return null;
+  const open = rows.filter((row) => row.state === "open");
+  const [failed, ...untried] = open;
+  if (failed === undefined || !rows.some((row) => row.state === "merged")) return null;
+  return { failed: failed.key, untried: untried.map((row) => row.key) };
+};
+
+/** Where one repository's pull request stands, in a word or two; see `factoryRepositoryMergeStop`. */
+export const factoryRepositoryStateLabel = (
+  row: FactoryRepositoryRow,
+  stop: ReturnType<typeof factoryRepositoryMergeStop>,
+  resolve: M = mFallback,
+): string => {
+  if (stop?.failed === row.key) {
+    return resolve(msg({ context: "a pull request Factory tried to merge" })`Did not merge`);
+  }
+  if (stop?.untried.includes(row.key) === true) {
+    return resolve(msg({ context: "a pull request Factory did not try to merge" })`Not tried`);
+  }
+  switch (row.state) {
+    case "not_opened":
+      return resolve(msg({ context: "a repository's pull request" })`Not opened yet`);
+    case "open":
+      return resolve(msg({ context: "a pull request" })`Open`);
+    case "merged":
+      return resolve(msg({ context: "a pull request" })`Merged`);
+    case "closed":
+      return resolve(msg({ context: "a pull request" })`Closed without merging`);
+    case "unknown":
+      return resolve(msg({ context: "a pull request whose state this app cannot read" })`Unknown`);
+  }
+};

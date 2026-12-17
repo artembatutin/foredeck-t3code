@@ -5572,6 +5572,13 @@
   "68984831190834ac": [["repositories"], " open"],
   "1054a8a8caac7e71": [["merged"], " of ", ["total"], " merged"],
   "27df23cce57a4d0e": [["repositories"], " not opened yet"],
+  "abc28caf17d304e3": "Did not merge",
+  "9955202f5011daa3": "Not tried",
+  "61163334f64bc1dc": "Not opened yet",
+  "f14189af07d5a28b": "Open",
+  "cf851a97a4e958ec": "Merged",
+  "e722a665aafc0738": "Closed without merging",
+  "f0e95e1d64d48759": "Unknown",
   "bf4958d9d5641181": [
     "De schemalagda uppgifterna ",
     ["titles"],

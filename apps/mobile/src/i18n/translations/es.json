@@ -5614,6 +5614,13 @@
   "68984831190834ac": [["repositories"], " open"],
   "1054a8a8caac7e71": [["merged"], " of ", ["total"], " merged"],
   "27df23cce57a4d0e": [["repositories"], " not opened yet"],
+  "abc28caf17d304e3": "Did not merge",
+  "9955202f5011daa3": "Not tried",
+  "61163334f64bc1dc": "Not opened yet",
+  "f14189af07d5a28b": "Open",
+  "cf851a97a4e958ec": "Merged",
+  "e722a665aafc0738": "Closed without merging",
+  "f0e95e1d64d48759": "Unknown",
   "bf4958d9d5641181": [
     "Las tareas programadas ",
     ["titles"],
@@ -7778,6 +7785,7 @@
     }
   ],
   "6d9d3cb2e12af0d4": "Rutas de evidencia",
+  "b6bcd5a674924f68": "Pull requests",
   "399998f7ef2e4730": "Mostrar revisión",
   "4bf7edf61602629b": "Mostrar JSON",
   "4337f1828110da57": ["Gravedad alta (", ["count"], ")"],
@@ -7925,13 +7933,20 @@
   "30d0d8a5d9453748": ["Quitar ", ["key"], " de la cola"],
   "a0af5fd28cff54d3": "No se pudo deshacer. Vuelve a poner el elemento en cola desde Work.",
   "87d2014222080543": "Factory no pudo completar la solicitud. Inténtalo de nuevo.",
+  "1da1a30d6b4e1dd2": "and",
   "cf828a3d130c6246": "Merge every pull request of this delivery?",
-  "0774a5c3481bdb52": [
-    "Factory merges each in the project's order, none unless all can, and marks ",
+  "0897fdece7d1f642": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, none unless all can, and marks ",
     ["key"],
     " done when they land."
   ],
-  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
+  "f5f15bfc64f9c476": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, and none unless all can."
+  ],
   "75085049da5ef929": ["¿Fusionar la pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Fusiona #",
@@ -11358,7 +11373,6 @@
   "61bff5d05f92355b": "Generar títulos de hilos",
   "7baeba88b961ec4c": "Ajuste de todo el entorno. Selecciona Todos los proyectos para cambiarlo.",
   "a0d4151ed3c7354d": "Pon nombre a los hilos nuevos con el modelo de generación de texto, que recibe el primer mensaje. Si está desactivado, los hilos usan su primer mensaje como título.",
-  "b6bcd5a674924f68": "Pull requests",
   "e2c145d54ad3df58": "Quitar créditos de agentes al fusionar",
   "a3fb8ed4e97fd182": "Quita los créditos de agentes reconocidos de los mensajes de fusión y squash en los hosts compatibles, manteniendo a los coautores humanos. Incluye la fusión automática. Excluye las colas de fusión, las fusiones de pilas y los commits existentes.",
   "35aeafc51ae40ad1": "Rama predeterminada",
