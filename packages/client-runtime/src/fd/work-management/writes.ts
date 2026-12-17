@@ -1,6 +1,5 @@
 import {
   isWorkNativeStatus,
-  WorkItemId,
   type WorkItemRef,
   type WorkItemSummary,
   type WorkNativeStatus,
@@ -10,7 +9,6 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -297,71 +295,7 @@ export const mergeComposerText = (existing: string, addition: string): string =>
   return `${existing.trimEnd()}\n\n${addition}`;
 };
 
-const isWorkItemId = Schema.is(WorkItemId);
-
 export type WorkRelationshipField = "parent" | "blockedBy";
-
-/**
- * A parent or blocked-by edit. Like a title draft it keeps the revision it started from:
- * blocked-by replaces the whole set, so saving from an older view must not erase a blocker
- * someone added since.
- */
-export interface WorkRelationshipDraft {
-  readonly field: WorkRelationshipField;
-  readonly value: string;
-  readonly baseRevision: string;
-}
-
-export const workRelationshipText = (
-  item: Pick<WorkItemSummary, "parent" | "blockedBy">,
-  field: WorkRelationshipField,
-): string => (field === "parent" ? (item.parent ?? "") : item.blockedBy.join(", "));
-
-export const beginWorkRelationshipDraft = (
-  item: Pick<WorkItemSummary, "parent" | "blockedBy" | "revision">,
-  field: WorkRelationshipField,
-): WorkRelationshipDraft => ({
-  field,
-  value: workRelationshipText(item, field),
-  baseRevision: item.revision,
-});
-
-/** The guarded update a relationship draft saves, or why it cannot be saved. */
-export const workRelationshipPatch = (
-  draft: WorkRelationshipDraft,
-):
-  | {
-      readonly patch:
-        | { readonly parent: WorkItemId | null; readonly expectedRevision: string }
-        | { readonly blockedBy: Array<WorkItemId>; readonly expectedRevision: string };
-    }
-  | { readonly invalid: string } => {
-  const parsed = parseWorkItemIds(draft.value);
-  if (parsed.invalid.length > 0) return { invalid: `Not item ids: ${parsed.invalid.join(", ")}` };
-  if (draft.field === "parent") {
-    if (parsed.ids.length > 1) return { invalid: "Enter one item id." };
-    return { patch: { parent: parsed.ids[0] ?? null, expectedRevision: draft.baseRevision } };
-  }
-  return { patch: { blockedBy: [...parsed.ids], expectedRevision: draft.baseRevision } };
-};
-
-/**
- * Item ids typed by the owner for parent or blocked-by, separated by commas or spaces. A leading
- * `#` (GitHub's display key) is dropped; anything else that is not an id is returned as invalid.
- */
-export const parseWorkItemIds = (
-  text: string,
-): { readonly ids: ReadonlyArray<WorkItemId>; readonly invalid: ReadonlyArray<string> } => {
-  const ids: Array<WorkItemId> = [];
-  const invalid: Array<string> = [];
-  for (const token of text.split(/[\s,]+/)) {
-    const value = token.replace(/^#/, "");
-    if (value.length === 0) continue;
-    if (!isWorkItemId(value)) invalid.push(token);
-    else if (!ids.includes(value)) ids.push(value);
-  }
-  return { ids, invalid };
-};
 
 /** Threads of the item's project the owner can link: open, not yet linked, matching the search. */
 export const workLinkCandidates = <
