@@ -306,7 +306,8 @@ const parentBranchLock = Semaphore.makeUnsafe(1);
 /**
  * The parent's branch `branch`, freshly fetched: the remote's tip, or the local branch when only
  * it exists or it has commits the remote lacks. When neither exists it is made from `from`,
- * pushed with upstream tracking, and records `from` as its base (`t3-merge-base`).
+ * pushed with upstream tracking, and records `from` as its base (`t3-merge-base`); with
+ * `make` false it is left unmade and the answer is undefined.
  */
 const ensureParentBranch = Effect.fn("ProjectStartBase.ensureParentBranch")(function* (input: {
   readonly cwd: string;
@@ -314,6 +315,7 @@ const ensureParentBranch = Effect.fn("ProjectStartBase.ensureParentBranch")(func
   readonly parent: string;
   readonly branch: string;
   readonly from: Effect.Effect<string, ProjectStartBaseError, GitVcsDriver.GitVcsDriver>;
+  readonly make: boolean;
 }) {
   const { cwd, remote, parent, branch } = input;
   const refused = (reason: ParentBranchError["reason"]) =>
@@ -361,6 +363,7 @@ const ensureParentBranch = Effect.fn("ProjectStartBase.ensureParentBranch")(func
     return behind.exitCode === 0 ? tracking : local;
   }
   if (onLocal) return local;
+  if (!input.make) return undefined;
 
   const from = yield* input.from;
   const created = yield* run(cwd, "ProjectStartBase.parentCreate", [
@@ -435,6 +438,11 @@ export const itemWorkBaseRef = Effect.fn("ProjectStartBase.itemWorkBaseRef")(
     readonly branches: Pick<FactoryBranchSettings, "topLevelStart" | "parentBranchPattern">;
     readonly item: ParentChainItem;
     readonly read: ReadParent;
+    /**
+     * `existing`, as a repository of a project of several starts: nothing is made, and the
+     * deepest branch of the chain that exists answers, else where an item with no parent starts.
+     */
+    readonly parentBranches?: "make" | "existing";
   }) {
     const topLevel = newWorkBaseRef({
       cwd: input.cwd,
@@ -451,20 +459,23 @@ export const itemWorkBaseRef = Effect.fn("ProjectStartBase.itemWorkBaseRef")(
             reason: "no_remote",
           });
         }
+        const make = input.parentBranches !== "existing";
         let from: Effect.Effect<string, ProjectStartBaseError, GitVcsDriver.GitVcsDriver> =
           topLevel;
-        let base = "";
+        let base: string | undefined;
         for (const parent of chain) {
-          base = yield* ensureParentBranch({
-            cwd: input.cwd,
-            remote,
-            parent: parent.key,
-            branch: parentBranchName(input.branches.parentBranchPattern, parent),
-            from,
-          });
-          from = Effect.succeed(base);
+          base =
+            (yield* ensureParentBranch({
+              cwd: input.cwd,
+              remote,
+              parent: parent.key,
+              branch: parentBranchName(input.branches.parentBranchPattern, parent),
+              from,
+              make,
+            })) ?? base;
+          if (base !== undefined) from = Effect.succeed(base);
         }
-        return base;
+        return base ?? (yield* topLevel);
       }),
     );
   },

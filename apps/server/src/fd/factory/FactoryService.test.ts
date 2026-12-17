@@ -889,25 +889,29 @@ describe("FactoryService.start", () => {
     ),
   );
 
-  it.effect("refuses an item under a parent in a project of several repositories", () =>
-    withWorld(
-      (world) =>
-        Effect.gen(function* () {
-          yield* useVerify;
-          world.itemParent = parentItem.ref.itemId;
-          const error = yield* Effect.flip(start(canonicalRef));
-          assert.instanceOf(error, FactoryService.FactorySeveralRepositoriesError);
-          assert.strictEqual(
-            error.message,
-            "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.",
-          );
-          // No parent branch was made or pushed anywhere.
-          assert.deepStrictEqual(world.pushes, []);
-          assert.deepStrictEqual(world.refReads, []);
-          yield* assertNothingStarted(world);
-        }),
-      plannedFolder(false, twoRepositories),
-    ),
+  it.effect(
+    "starts an item under a parent in a project of several repositories, making no parent branch",
+    () =>
+      withWorld(
+        (world) =>
+          Effect.gen(function* () {
+            yield* useVerify;
+            world.itemParent = parentItem.ref.itemId;
+            const started = yield* start(canonicalRef);
+            assert.strictEqual(started.state.status, "running");
+            // The parent's branch exists in neither, so each starts from its own base: its
+            // checkout, as this project's new work does.
+            assert.deepStrictEqual(started.state.repositories, [
+              { path: `${workspaceRoot}/api`, baseRef: "HEAD" },
+              { path: `${workspaceRoot}/web`, baseRef: "HEAD" },
+            ]);
+            // It is made only where the item's work is published.
+            assert.deepStrictEqual(world.pushes, []);
+            yield* drain;
+            assert.lengthOf(world.launches, 1);
+          }),
+        plannedFolder(false, twoRepositories),
+      ),
   );
 
   it.effect("refuses a plain folder that tracks no repository as not a Git repository", () =>

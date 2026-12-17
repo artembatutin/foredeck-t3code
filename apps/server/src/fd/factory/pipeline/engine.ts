@@ -1455,6 +1455,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
             return {
               ...repository,
               name: reported.name,
+              ...(reported.baseRef === undefined ? {} : { baseRef: reported.baseRef }),
               ...(pullRequest === undefined ? {} : { pullRequest }),
             };
           }),

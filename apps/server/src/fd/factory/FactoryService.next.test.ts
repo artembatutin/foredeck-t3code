@@ -1595,7 +1595,7 @@ const mainChecked = (
   ).pipe(Effect.orDie);
 
 describe("FactoryService.startNext in a project of several repositories", () => {
-  it.live("starts a queued item, passing over one under a parent", () =>
+  it.live("starts a queued item under a parent like any other", () =>
     withProject(
       verifyCommands.passes,
       (world) =>
@@ -1612,15 +1612,16 @@ describe("FactoryService.startNext in a project of several repositories", () => 
             },
           ]);
 
-          // The ticket sorts first; a start would refuse it, so the next item starts.
+          // The ticket sorts first and starts, though its epic's branch exists in no repository.
           const first = started(yield* startNext({ projectId: world.projectId }));
-          assert.strictEqual(key(first.itemRef), key(world.itemRef));
+          const ticket = key(refOf(world.itemRef.sourceId, "fd-c00001"));
+          assert.strictEqual(key(first.itemRef), ticket);
           assert.deepStrictEqual(
             first.state.repositories?.map(({ path }) => path.split("/").at(-1)),
             ["api", "web"],
           );
           yield* world.launched(first.deliveryId);
-          assert.deepStrictEqual(yield* deliveredItems(world), [key(world.itemRef)]);
+          assert.deepStrictEqual(yield* deliveredItems(world), [ticket]);
         }),
       { repositories: { names: ["api", "web"] } },
     ),
