@@ -357,19 +357,6 @@ export const ParentStartsForTests = Context.Reference<boolean>(
 );
 
 /**
- * A start a project of several repositories cannot take yet: one reviewed in the project assistant,
- * whose review judged a single repository. Nothing was written.
- */
-export class FactorySeveralRepositoriesError extends Schema.TaggedError<FactorySeveralRepositoriesError>()(
-  "FactorySeveralRepositoriesError",
-  { projectId: ProjectId, reason: Schema.Literals(["reviewed"]) },
-) {
-  override get message(): string {
-    return "Nothing started: a start reviewed in the project assistant cannot yet run in a project of several repositories. Deliver the item from Factory instead.";
-  }
-}
-
-/**
  * A project of several repositories tracks more than a workspace holds by default, so its
  * delivery's workspace would hold none of them. Nothing was written.
  */
@@ -580,7 +567,6 @@ export class FactoryReplanNoteInvalidError extends Schema.TaggedError<FactoryRep
 export type FactoryStartError =
   | WorkDomainError
   | FactoryParentRetiredError
-  | FactorySeveralRepositoriesError
   | FactoryTooManyRepositoriesError
   | FactoryRepositoryUnreadyError
   | FactorySettings.FactorySettingsStorageError
@@ -1751,10 +1737,6 @@ const make = Effect.gen(function* () {
               ...(spanned.projectRoot === undefined ? [] : [spanned.projectRoot]),
               ...spanned.tracked,
             ];
-      // A review judged a single repository's start.
-      if (reviewed !== undefined && several !== undefined) {
-        return yield* new FactorySeveralRepositoriesError({ projectId, reason: "reviewed" });
-      }
       if (reviewed !== undefined) {
         if (reviewed.repository.projectId !== projectId) {
           return yield* new FactoryReviewedExecutionInvalidError({ reason: "project" });

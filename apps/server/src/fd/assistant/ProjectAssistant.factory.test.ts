@@ -997,17 +997,6 @@ describe("a Factory assignment's enqueue", () => {
     ),
   );
   refused(
-    "the project is multi-repository",
-    (fakes) =>
-      Effect.andThen(
-        agree(fakes, "idea"),
-        Effect.sync(() => {
-          fakes.repositories = ["one", "two"];
-        }),
-      ),
-    "Multi-repository",
-  );
-  refused(
     "the project has no verify command",
     (fakes) =>
       Effect.andThen(
@@ -1123,13 +1112,6 @@ describe("a Factory assignment's enqueue", () => {
             ideaId: "idea",
             patch: { executionAuthorized: true },
           });
-
-          fakes.onVerify = Effect.sync(() => {
-            fakes.repositories = ["one", "two"];
-          });
-          assert.include((yield* Effect.flip(assign("idea"))).message, "Not queued");
-          assert.deepStrictEqual(yield* enqueueRows, before);
-          fakes.repositories = [];
 
           fakes.onVerify = sql`DELETE FROM fd_assistant_work_captures`.pipe(
             Effect.orDie,
@@ -1354,14 +1336,19 @@ describe("a Factory assignment's claim", () => {
       }),
     "project",
   );
-  refusedAfterCommit(
-    "the project gained repositories",
-    (fakes) =>
-      Effect.sync(() => {
-        fakes.repositories = ["one", "two"];
+  it.live("queues and claims an assignment in a project of several repositories", () => {
+    const fakes = makeFakes();
+    fakes.repositories = ["one", "two"];
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        yield* agreed(fakes, "idea");
+        yield* tick;
+        assert.strictEqual(yield* stateOf("idea"), "running");
+        assert.isNotEmpty(fakes.calls);
       }),
-    "project",
-  );
+    );
+  });
   refusedAfterCommit(
     "the verify command was removed",
     (fakes) =>

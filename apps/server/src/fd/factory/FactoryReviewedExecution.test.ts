@@ -806,6 +806,134 @@ const pipelineSettings = {
   highRiskEffort: "xhigh",
 };
 
+describe("a reviewed delivery across several repositories", () => {
+  const PUBLISHES = "or where it publishes is not what was reviewed";
+  const settings = { ...pipelineSettings, verifyCommand: verifyCommands.passes };
+  const inWorkspace = <A, E>(body: (world: World) => Effect.Effect<A, E, Services>) =>
+    withProject(verifyCommands.passes, body, {
+      handoff: {},
+      automaticTurnGate: true,
+      providers: offeredModels(),
+      repositories: { names: ["api", "web"] },
+    });
+  const commitIn = (repository: string) =>
+    Effect.gen(function* () {
+      yield* git(repository, ["init", "-b", "main"]);
+      yield* git(repository, [...identity, "commit", "--allow-empty", "-m", "chore: initial"]);
+    });
+  /** The author's turn in both repositories, then a passing review of them. */
+  const authored = (world: World, root: FactoryDeliveryId) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const author = yield* world.launched(root);
+      yield* authorCommits(path.join(author.worktreePath, "api"), "feat: add the endpoint");
+      yield* authorCommits(path.join(author.worktreePath, "web"), "feat: add the button");
+      yield* world.endRun(author.runId, "completed");
+      return author;
+    });
+  const reviewPasses = (root: FactoryDeliveryId) =>
+    Effect.gen(function* () {
+      const review = yield* awaitedRun(root);
+      yield* Effect.flatMap(factoryService, (factory) =>
+        factory.submitReview({
+          threadId: review.threadId,
+          review: {
+            ...passingReview(),
+            acceptance: passingReview().acceptance.map((criterion) => ({
+              ...criterion,
+              paths: ["api/export.ts"],
+            })),
+          },
+        }),
+      );
+      return review;
+    });
+  const pushed = (repository: string, branch: string) =>
+    git(repository, ["ls-remote", "origin", `refs/heads/${branch}`]).pipe(
+      Effect.map((out) => out.split("\t")[0] || null),
+    );
+
+  it.live("starts under the review of both and opens a pull request in each", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root, reviewed } = yield* startReviewed(world, settings);
+        assert.deepStrictEqual(
+          reviewed.repository.repositories?.map(({ name, path: folder }) => ({ name, folder })),
+          ["api", "web"].map((name) => ({ name, folder: path.join(world.root, name) })),
+        );
+        yield* authored(world, root);
+        const review = yield* reviewPasses(root);
+        yield* world.endRun(review.runId, "completed");
+        yield* drainFactory;
+
+        const state = yield* stateOf(root);
+        assert.strictEqual(state.status, "pr_open");
+        for (const name of ["api", "web"]) {
+          assert.isNotNull(yield* pushed(path.join(world.root, name), state.branch));
+        }
+      }).pipe(Effect.orDie),
+    ),
+  );
+
+  it.live("runs no verify once the second's push URL changed, after a stop and a rebuild", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root } = yield* startReviewed(world, settings);
+        const author = yield* world.launched(root);
+        yield* Effect.flatMap(factoryService, (factory) => factory.stop(root));
+        yield* authorCommits(path.join(author.worktreePath, "api"), "feat: add the endpoint");
+        yield* world.endRun(author.runId, "completed");
+        yield* world.rebuild(
+          Effect.gen(function* () {
+            yield* git(path.join(world.root, "web"), [
+              "config",
+              "--add",
+              "remote.origin.pushurl",
+              "/nonexistent/web.git",
+            ]);
+            yield* Effect.flatMap(factoryService, (factory) => factory.resume(root));
+            yield* drainFactory;
+            yield* assertRefused(world, root, { turns: 1, receipts: 0 }, `web ${PUBLISHES}`);
+          }),
+          { orchestration: true },
+        );
+      }).pipe(Effect.orDie),
+    ),
+  );
+
+  it.live("publishes to neither once a third repository was added, naming it", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root } = yield* startReviewed(world, settings);
+        yield* authored(world, root);
+        const review = yield* reviewPasses(root);
+        const docs = path.join(world.root, "docs");
+        const origin = path.join(path.dirname(world.root), "docs.git");
+        yield* Effect.flatMap(FileSystem.FileSystem, (fileSystem) =>
+          fileSystem.makeDirectory(docs),
+        );
+        yield* commitIn(docs);
+        yield* git(path.dirname(world.root), ["init", "--bare", "-b", "main", origin]);
+        yield* git(docs, ["remote", "add", "origin", origin]);
+        yield* world.endRun(review.runId, "completed");
+        yield* drainFactory;
+
+        const state = yield* stateOf(root);
+        assert.strictEqual(state.status, "blocked");
+        if (state.block?.reason !== "effect_failed") return assert.fail("Not refused.");
+        assert.include(state.block.detail, `docs ${PUBLISHES}`);
+        assert.isNull(state.pullRequest);
+        for (const name of ["api", "web", "docs"]) {
+          assert.isNull(yield* pushed(path.join(world.root, name), state.branch));
+        }
+      }).pipe(Effect.orDie),
+    ),
+  );
+});
+
 const threadSelection = (threadId: ThreadId, modelSelection: ModelSelection, label: string) =>
   Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
     orchestrator.dispatch({

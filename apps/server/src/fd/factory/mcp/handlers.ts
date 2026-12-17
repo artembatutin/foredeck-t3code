@@ -94,7 +94,6 @@ const startCode = (error: DeliverError, reason: FactoryErrorReason): FactoryMcpF
       return "no_remote";
     case "FactoryParentRetiredError":
       return "unsupported_source";
-    case "FactorySeveralRepositoriesError":
     case "FactoryTooManyRepositoriesError":
       return "several_repositories";
     case "FactoryRepositoryUnreadyError":

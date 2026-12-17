@@ -55,6 +55,7 @@ export class FactoryReviewedExecutionRefusedError extends Schema.TaggedError<Fac
   {
     reason: Schema.Literals([
       "repository",
+      "submodule",
       "publication_target",
       "pipeline",
       "project_default",
@@ -72,6 +73,11 @@ export class FactoryReviewedExecutionRefusedError extends Schema.TaggedError<Fac
     runtimeMode: Schema.optional(RuntimeMode),
     prompt: Schema.optional(FactoryPromptName),
     provider: Schema.optional(Schema.String),
+    /**
+     * In a project of several repositories, the one by its name that is not what was reviewed, or
+     * the submodule a reviewed delivery would publish.
+     */
+    repository: Schema.optional(Schema.String),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
@@ -79,7 +85,11 @@ export class FactoryReviewedExecutionRefusedError extends Schema.TaggedError<Fac
     const reviewAgain = "Restore it or review the delivery again.";
     switch (this.reason) {
       case "repository":
-        return `The project's repository or where it publishes is not what was reviewed for this delivery. ${reviewAgain}`;
+        return this.repository === undefined
+          ? `The project's repository or where it publishes is not what was reviewed for this delivery. ${reviewAgain}`
+          : `The project's repository ${this.repository} or where it publishes is not what was reviewed for this delivery. ${reviewAgain}`;
+      case "submodule":
+        return `This delivery changed submodule ${this.repository}, and a review lists only the project's repositories, so it never said where a submodule would publish. Nothing was published. Undo the change inside ${this.repository}, or deliver the item from Factory without a review.`;
       case "publication_target":
         return `Reviewed deliveries are not supported on ${this.provider}: it does not name the repository a pull request would target, so nothing could hold publication to what was reviewed. Use a repository on a provider that names its target, or deliver without a review.`;
       case "pipeline":
@@ -215,12 +225,17 @@ const decodeReviewed = Schema.decodeUnknownOption(FactoryReviewedExecution);
 export const parseReviewedExecution = (
   input: unknown,
 ): FactoryReviewedExecution | FactoryReviewedExecutionInvalidError => {
-  const decoded = decodeReviewed(input);
-  if (Option.isNone(decoded) || publicationTargetUnbound(decoded.value.repository.publication)) {
+  const decoded = Option.getOrUndefined(decodeReviewed(input));
+  if (
+    decoded === undefined ||
+    [decoded.repository, ...(decoded.repository.repositories ?? [])].some(({ publication }) =>
+      publicationTargetUnbound(publication),
+    )
+  ) {
     return new FactoryReviewedExecutionInvalidError({ reason: "malformed" });
   }
-  return pipelines.has(decoded.value.pipelineId)
-    ? decoded.value
+  return pipelines.has(decoded.pipelineId)
+    ? decoded
     : new FactoryReviewedExecutionInvalidError({ reason: "pipeline" });
 };
 

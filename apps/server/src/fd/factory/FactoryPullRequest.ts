@@ -119,6 +119,7 @@ import {
   withLinkedPullRequests,
   renderPullRequestTitle,
 } from "./prompts/prBody.ts";
+import { FactoryReviewedExecutionRefusedError } from "./reviewedExecution.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 
 /**
@@ -661,6 +662,7 @@ export type FactoryPullRequestError =
   | FactoryPullRequestNotOpenedError
   | FactoryPullRequestCrossLinkError
   | FactoryPublicationRefusedError
+  | FactoryReviewedExecutionRefusedError
   | FactoryParentBranchUnpublishedError
   | FactorySettings.FactorySettingsStorageError
   | FactoryPullRequestPublishedUnapprovedError
@@ -1503,6 +1505,18 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.provideContext(context));
     });
     if (changed.length === 0) return yield* missing;
+    // A review lists the project's repositories only, so where a submodule publishes was never
+    // reviewed: a reviewed delivery publishes nothing once it changed one.
+    const unreviewed =
+      state.reviewedExecution === undefined
+        ? undefined
+        : changed.find(({ submoduleOf }) => submoduleOf !== undefined);
+    if (unreviewed !== undefined) {
+      return yield* new FactoryReviewedExecutionRefusedError({
+        reason: "submodule",
+        repository: unreviewed.name,
+      });
+    }
     // What each repository's published submodules hold, by their paths in it: its pins to them
     // are published by them first, not judged as commits made only here.
     const publishingIn = (owner: string) =>
