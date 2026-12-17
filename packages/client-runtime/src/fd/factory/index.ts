@@ -183,6 +183,7 @@ export {
 } from "./section.ts";
 export {
   factoryDeliveryRepositories,
+  factoryRepositoriesInMergeOrder,
   factoryRepositoriesLine,
   factoryRepositoryMergeStop,
   factoryRepositoryStateLabel,
@@ -201,7 +202,10 @@ export {
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   factorySettingsSaveReach,
+  moveFactoryRepository,
   moveFactoryReviewer,
+  factoryRepositoryMergeOrder,
+  withFactoryProjectRepositories,
   rebaseFactorySettingsDraft,
   removeFactoryReviewer,
   setFactoryRoleOption,

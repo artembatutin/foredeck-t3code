@@ -1,3 +1,4 @@
+import { factoryDeliveryRepositories } from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FactoryDeliveryId, type FactoryDeliveryRepository } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
@@ -129,7 +130,16 @@ function Harness({
       itemRef: { sourceId, itemId: WorkItemId.make("fd-aaaaaa") },
       itemKey: "fd-aaaaaa",
       invalid: false,
-      ...(repositories === undefined ? {} : { repositories }),
+      // As the section and the list row hand them over: rows, by path until the order loads.
+      ...(repositories === undefined
+        ? {}
+        : {
+            repositories: factoryDeliveryRepositories({
+              repositories,
+              pullRequest: undefined,
+              branchCleanup: undefined,
+            }),
+          }),
     },
   });
   return <FactoryMergeButton merge={merge} disabled={false} />;

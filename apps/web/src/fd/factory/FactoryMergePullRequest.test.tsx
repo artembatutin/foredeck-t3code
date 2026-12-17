@@ -1,10 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
+import type { FactoryFleetRow, FactoryRepositoryRow } from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { AtomRegistry } from "effect/reactivity";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -33,10 +33,12 @@ const host = vi.hoisted(() => ({
   sent: [] as Array<readonly [string, unknown]>,
   /** Settles the merge in flight; merges hang until it is called. */
   settle: [] as Array<() => void>,
+  /** The project's saved repository merge order. */
+  mergeOrder: [] as Array<string>,
 }));
 
 vi.mock("./state", async () => {
-  const { Atom } = await import("effect/reactivity");
+  const { AsyncResult, Atom } = await import("effect/reactivity");
   const command = (label: string) => ({
     label,
     // Without the cancel grant the fleet row's menu offers no Cancel; `FactoryFleetRowMenu.test` covers it.
@@ -54,6 +56,10 @@ vi.mock("./state", async () => {
       runOnModel: command("runOnModel"),
       closeItemOnMerge: command("closeItemOnMerge"),
       merge: command("factoryMerge"),
+      settings: () =>
+        Atom.make(AsyncResult.success({ repositoryMergeOrder: host.mergeOrder })).pipe(
+          Atom.keepAlive,
+        ),
     },
   };
 });
@@ -119,8 +125,15 @@ vi.mock("../../state/entities", () => ({
 }));
 vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
-  FdListRow: ({ aside }: { aside?: { move?: ReactNode; menu?: ReactNode } }) => (
+  FdListRow: ({
+    meta,
+    aside,
+  }: {
+    meta?: ReactNode;
+    aside?: { move?: ReactNode; menu?: ReactNode };
+  }) => (
     <div>
+      {meta}
       {aside?.move}
       {aside?.menu}
     </div>
@@ -134,6 +147,31 @@ vi.mock("./FactoryFleetRowMenu", () => ({
   useFactoryFleetRowActions: () => ({ items: null, dialogs: null }),
   FactoryRowMenuButton: () => null,
 }));
+vi.mock("../../components/ui/menu", async () => {
+  const { cloneElement } = await import("react");
+  return {
+    Menu: ({ children }: { children: ReactNode }) => <div data-menu="">{children}</div>,
+    MenuTrigger: ({ render, children }: { render: ReactElement; children: ReactNode }) =>
+      cloneElement(render, {}, children),
+    MenuPopup: ({ children }: { children: ReactNode }) => <div role="menu">{children}</div>,
+    MenuItem: ({
+      render,
+      children,
+      disabled,
+    }: {
+      render?: ReactElement<{ role?: string }>;
+      children: ReactNode;
+      disabled?: boolean;
+    }) =>
+      render === undefined ? (
+        <div role="menuitem" aria-disabled={disabled}>
+          {children}
+        </div>
+      ) : (
+        cloneElement(render, { role: "menuitem" }, children)
+      ),
+  };
+});
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
@@ -181,6 +219,30 @@ const row = {
   readOnly: false,
 } as unknown as FactoryFleetRow;
 
+const repository = (
+  path: string,
+  number: number,
+  state: FactoryRepositoryRow["state"] = "open",
+  name = path,
+): FactoryRepositoryRow => ({
+  key: path,
+  name,
+  path,
+  pullRequest: {
+    number,
+    url: `https://github.com/acme/${name}/pull/${number}`,
+    threadId: ThreadId.make("thread-1"),
+  },
+  state,
+  branch: undefined,
+});
+// In the order a delivery lists them: by path.
+const THREE_REPOSITORIES = [
+  repository("api", 3),
+  repository("libs/shared", 5, "open", "shared"),
+  repository("web", 8),
+];
+
 const mergeable = {
   provider: "github",
   number: 42,
@@ -219,6 +281,7 @@ afterEach(async () => {
   host.ran = [];
   host.sent = [];
   host.settle = [];
+  host.mergeOrder = [];
 });
 
 const fleetRow = () => (
@@ -338,12 +401,13 @@ describe.each([
 
   it("has Factory merge every pull request of a delivery across several repositories", async () => {
     host.takesDone = true;
-    host.fleetRows = [{ ...row, severalRepositories: true }];
+    host.fleetRows = [{ ...row, severalRepositories: true, repositories: THREE_REPOSITORIES }];
     await mount(surfaceOf);
     await press(buttons(root(), "Merge")[0]);
     expect(textOf(dialog()!)).toContain("Merge every pull request of this delivery?");
+    // By path while the project names no order.
     expect(textOf(dialog()!)).toContain(
-      "Factory merges each in the project's order, none unless all can, and marks FD-12 done when they land.",
+      "Factory merges api #3, then shared #5, then web #8, in that order and none unless all can, and marks FD-12 done when they land. If one fails to merge, Factory stops there and the rest stay open.",
     );
     await press(buttons(dialog()!, "Merge")[0]);
     // Never the host's merge of the one pull request shown, which could leave the others open.
@@ -356,6 +420,67 @@ describe.each([
       ["factoryMerge", { environmentId, input: { deliveryId: "delivery-a" } }],
     ]);
     expect(host.toasts).toEqual([]);
+  });
+});
+
+describe.each([
+  ["a Factory view row", fleetRow],
+  ["a Work row", workRow],
+])("Merge of several repositories from %s", (_name, surfaceOf) => {
+  it("names the open pull requests in the project's merge order", async () => {
+    host.mergeOrder = ["web", "libs/shared"];
+    host.fleetRows = [
+      {
+        ...row,
+        severalRepositories: true,
+        repositories: [...THREE_REPOSITORIES, repository("docs", 2, "merged")],
+      },
+    ];
+    await mount(surfaceOf);
+    await press(buttons(root(), "Merge")[0]);
+    expect(textOf(dialog()!)).toContain(
+      "Factory merges web #8, then shared #5, then api #3, in that order and none unless all can. If one fails to merge, Factory stops there and the rest stay open.",
+    );
+    // The one merged already is not merged again.
+    expect(textOf(dialog()!)).not.toContain("docs");
+  });
+});
+
+describe("a Factory view row of a delivery across several repositories", () => {
+  it("keeps one line and opens its pull requests from one menu, in the project's merge order", async () => {
+    host.mergeOrder = ["web"];
+    host.fleetRows = [
+      {
+        ...row,
+        action: "none",
+        pullRequestLine: undefined,
+        severalRepositories: true,
+        repositories: [...THREE_REPOSITORIES, repository("docs", 2, "merged")],
+      },
+    ];
+    await mount(fleetRow);
+    const trigger = root().find(
+      (node) =>
+        node.type === "button" && node.props["aria-label"] === "Pull requests of this delivery",
+    );
+    expect(textOf(trigger)).toBe("4 PRs");
+    // No single pull request's number stands for the delivery.
+    expect(root().findAll((node) => node.type === "a" && textOf(node) === "#42")).toEqual([]);
+    const items = root().findAll((node) => node.props.role === "menuitem" && node.type === "a");
+    expect(items.map((item) => [textOf(item), item.props.href])).toEqual([
+      ["web #8 · open", "https://github.com/acme/web/pull/8"],
+      ["api #3 · open", "https://github.com/acme/api/pull/3"],
+      ["docs #2 · merged", "https://github.com/acme/docs/pull/2"],
+      ["shared #5 · open", "https://github.com/acme/shared/pull/5"],
+    ]);
+  });
+
+  it("links its one pull request's number when it has one repository", async () => {
+    host.fleetRows = [{ ...row, action: "none", pullRequestLine: undefined }];
+    await mount(fleetRow);
+    expect(root().findAll((node) => node.props["data-menu"] === "")).toEqual([]);
+    const [link] = root().findAll((node) => node.type === "a" && textOf(node) === "#42");
+    expect(link?.props.href).toBe(url);
   });
 });
 

@@ -424,6 +424,26 @@ describe("mobileFleetRows", () => {
     );
     expect(several?.repositories).toBe("api, web open · 1 of 3 merged");
     expect(single?.repositories).toBeUndefined();
+
+    // Ready for its owner, the row's own line already reads as all of them: said once.
+    const [ready] = mobileFleetRows(
+      [
+        env(envA, [
+          delivery("ready", "2026-10-26T10:00:00.000Z", {
+            status: "pr_open",
+            proceeding: false,
+            pullRequest: pullRequest("api", 2),
+            repositories: [
+              repository("web", pullRequest("web", 3)),
+              repository("api", pullRequest("api", 2)),
+            ],
+          }),
+        ]),
+      ],
+      LABELS,
+    );
+    expect(ready?.line).toBe("api, web open · 0 of 2 merged");
+    expect(ready?.repositories).toBeUndefined();
   });
 
   it("names no environment when only one serves Factory", () => {

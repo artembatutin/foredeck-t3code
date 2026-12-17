@@ -1,6 +1,5 @@
 import {
   FACTORY_FACT_NOT_READ,
-  factoryDeliveryRepositories,
   factoryFleet,
   type FactoryFleetEnvironment,
   factoryFleetGroups,
@@ -174,6 +173,7 @@ const mobileFleetRowNamer = (
   );
   const multipleEnvironments = environments.filter((entry) => entry.supported).length > 1;
   return (row: FactoryFleetRow): MobileFleetRow => {
+    const repositories = factoryRepositoriesLine(row.repositories, resolve);
     const title = titles.get(JSON.stringify([row.environmentId, row.projectId])) ?? row.projectId;
     return {
       key: row.key,
@@ -189,18 +189,8 @@ const mobileFleetRowNamer = (
       stages: row.stages,
       elapsed: factoryFleetRowElapsed(row, nowMs, resolve).text,
       line: factoryFleetRowLine(row, resolve),
-      repositories: factoryRepositoriesLine(
-        factoryDeliveryRepositories(
-          {
-            repositories: row.repositories,
-            pullRequest: row.pullRequest,
-            branchCleanup: undefined,
-          },
-          [],
-          resolve,
-        ),
-        resolve,
-      ),
+      // A pull request waiting for its owner already reads as all of them in `line`.
+      repositories: row.pullRequestLine === repositories ? undefined : repositories,
       forYou: row.needsYou !== undefined || row.pullRequestLine !== undefined,
       // A row whose move is Answer says that a reply answers it, on a line of its own.
       nextStep: row.answer?.reply ?? row.nextAction.step,

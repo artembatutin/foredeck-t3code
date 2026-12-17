@@ -325,7 +325,7 @@ function ItemSection({
             itemRef: item.ref,
             itemKey: item.key,
             invalid: item.invalid !== undefined && item.invalid !== null,
-            ...(listed?.repositories === undefined ? {} : { repositories: listed.repositories }),
+            ...(listed?.repositories === undefined ? {} : { repositories: view.repositories }),
           },
   });
 

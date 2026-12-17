@@ -2,8 +2,11 @@ import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
-import { factoryDeliveryRepositories } from "@t3tools/client-runtime/fd/factory";
-import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import {
+  factoryRepositoriesInMergeOrder,
+  type FactoryRepositoryRow,
+} from "@t3tools/client-runtime/fd/factory";
+import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { AsyncResult } from "effect/reactivity";
@@ -48,7 +51,7 @@ export interface FactoryMergeDelivery {
    * open pull request, in the project's order and none unless all can, instead of the host merging
    * the one shown. Absent for a project of one repository.
    */
-  readonly repositories?: FactoryDelivery["repositories"];
+  readonly repositories?: ReadonlyArray<FactoryRepositoryRow>;
 }
 
 export interface FactoryMerge {
@@ -114,10 +117,7 @@ export function useFactoryMerge(input: {
   const toMerge =
     delivery?.repositories === undefined
       ? []
-      : factoryDeliveryRepositories(
-          { repositories: delivery.repositories, pullRequest: undefined, branchCleanup: undefined },
-          settings?.repositoryMergeOrder,
-        )
+      : factoryRepositoriesInMergeOrder(delivery.repositories, settings?.repositoryMergeOrder ?? [])
           .filter(({ state }) => state === "open")
           .map(({ name, key }) => name ?? key);
   const { data: detail } = useEnvironmentQuery(

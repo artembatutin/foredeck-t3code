@@ -105,7 +105,7 @@ export function FactoryFleetRow({
       itemKey: fleet.itemKey ?? fleet.title,
       // Without its source read, the item is never marked done on merge.
       invalid: fleet.itemKey === undefined,
-      ...(fleet.repositories === undefined ? {} : { repositories: fleet.repositories }),
+      ...(fleet.severalRepositories ? { repositories: fleet.repositories } : {}),
     },
   });
 
