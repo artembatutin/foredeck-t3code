@@ -3,7 +3,10 @@ import {
   factoryNeedsOwner,
   factoryWaitingOn,
 } from "@t3tools/client-runtime/fd/factory";
-import { workQueueBeforeLabel } from "@t3tools/client-runtime/fd/work-management";
+import {
+  workQueueBeforeLabel,
+  workQueuePlaceLabel,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
   WorkItemRef,
@@ -13,7 +16,7 @@ import type {
 import { T, useMessages, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 
-import { FdListRowGrid, FdListSection, useFdListCut } from "../list-rows";
+import { FdItemRowGrid, FdListSection, FdRowState, useFdListCut } from "../list-rows";
 import type { useWorkToasts } from "../work-management";
 import { FdInlineError } from "../states";
 import { FactoryItemRow } from "./FactoryItemRow";
@@ -38,6 +41,7 @@ export function FactoryUpNextRows({
   projectId,
   rows,
   title,
+  project,
   reason = null,
   settings,
   more = false,
@@ -52,6 +56,8 @@ export function FactoryUpNextRows({
   rows: ReadonlyArray<UpNextEntry>;
   /** The project's name, where the page shows several. */
   title?: string | undefined;
+  /** The same for the rows, whose project column the page shows or leaves out. */
+  project?: string | undefined;
   /** What the next start waits for, said once, in the first section's heading. */
   reason?: string | null;
   /** The setting the reason is about, at the same heading's end. */
@@ -83,6 +89,7 @@ export function FactoryUpNextRows({
       key={`${entry.item.ref.sourceId}:${entry.item.ref.itemId}`}
       environmentId={environmentId}
       projectId={projectId}
+      project={project}
       entry={entry}
       position={position}
       waitingOn={position === null ? factoryWaitingOn(entry.item, keyOf) : null}
@@ -112,9 +119,9 @@ export function FactoryUpNextRows({
           keptAs={`factory-fold|ready|${place}`}
         >
           <div className="space-y-1">
-            <FdListRowGrid>
+            <FdItemRowGrid>
               {readyCut.shown.map((entry) => row(entry, positions.get(entry) ?? "owner"))}
-            </FdListRowGrid>
+            </FdItemRowGrid>
             {readyCut.more}
             {waiting.length === 0 ? moreQueued : null}
           </div>
@@ -129,7 +136,7 @@ export function FactoryUpNextRows({
           fold={{ open: waitingOpen, onOpenChange: onWaitingOpenChange }}
         >
           <div className="space-y-1">
-            <FdListRowGrid>{waitingCut.shown.map((entry) => row(entry, null))}</FdListRowGrid>
+            <FdItemRowGrid>{waitingCut.shown.map((entry) => row(entry, null))}</FdItemRowGrid>
             {waitingCut.more}
             {moreQueued}
           </div>
@@ -142,6 +149,7 @@ export function FactoryUpNextRows({
 function UpNextRow({
   environmentId,
   projectId,
+  project,
   entry: { item, before },
   position,
   waitingOn,
@@ -151,6 +159,7 @@ function UpNextRow({
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
+  project: string | undefined;
   entry: UpNextEntry;
   /**
    * Where it stands in the order Factory starts the project's items, from 1; "owner" when it waits
@@ -164,49 +173,48 @@ function UpNextRow({
 }) {
   const messages = useMessages();
   const [error, setError] = useState<string | null>(null);
-  const blocker =
-    waitingOn === null ? null : (
-      <button
-        type="button"
-        className="pointer-events-auto relative z-10 cursor-pointer rounded-sm font-mono text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        onClick={() => onOpen(waitingOn.ref)}
-      >
-        {waitingOn.key}
-      </button>
-    );
-  const delivery =
-    before === undefined && position !== "owner" && waitingOn === null ? null : (
-      <>
-        {before === undefined ? null : (
-          <span className="whitespace-nowrap">{workQueueBeforeLabel(before, messages)}</span>
-        )}
-        {position === "owner" ? (
-          <span className="whitespace-nowrap">
-            <T>Waits on you</T>
-          </span>
-        ) : null}
-        {waitingOn === null ? null : (
-          <span className="whitespace-nowrap">
-            {waitingOn.more === 0 ? (
-              <T>
-                after <Var>{blocker}</Var>
-              </T>
-            ) : (
-              <T>
-                after <Var>{blocker}</Var> and <Var>{waitingOn.more}</Var> more
-              </T>
-            )}
-          </span>
-        )}
-      </>
+  const place =
+    waitingOn !== null ? (
+      <FdRowState
+        tone="neutral"
+        phrase={
+          <T>
+            Waits on{" "}
+            <Var>
+              <button
+                type="button"
+                className="cursor-pointer rounded-sm font-mono text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                onClick={() => onOpen(waitingOn.ref)}
+              >
+                {waitingOn.key}
+              </button>
+            </Var>
+          </T>
+        }
+        reason={
+          waitingOn.more === 0 ? null : (
+            <T>
+              and <Var>{waitingOn.more}</Var> more
+            </T>
+          )
+        }
+      />
+    ) : position === "owner" ? (
+      <FdRowState tone="attention" phrase={workQueuePlaceLabel({ kind: "owner" }, messages)} />
+    ) : position === null ? null : (
+      <FdRowState
+        tone="neutral"
+        phrase={workQueuePlaceLabel({ kind: "number", place: position }, messages)}
+        reason={before === undefined ? null : workQueueBeforeLabel(before, messages)}
+      />
     );
   return (
     <FactoryItemRow
       environmentId={environmentId}
       projectId={projectId}
       item={item}
-      place={typeof position === "number" ? position : null}
-      delivery={delivery}
+      project={project}
+      state={place}
       onOpen={() => onOpen(item.ref)}
       renderMenuItems={() => (
         <FactoryUpNextRowActions

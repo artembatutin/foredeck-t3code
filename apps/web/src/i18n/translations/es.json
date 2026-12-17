@@ -5141,6 +5141,12 @@
   "0cb3ef0a31d378bd": [["count"], " h"],
   "1c5bbc27975de5fd": [["count"], " d"],
   "c43bf503e3b39e97": ["bloqueado hace ", ["elapsed"]],
+  "eed5e0712426737e": "Asks you",
+  "410c918e598b5c44": "Ready to merge",
+  "e9d598b185476a2d": "Verify failed",
+  "dc4178052c085e1f": [["stage"], " stopped"],
+  "dcc544a76fc0c5a7": ["Stopped in ", ["stage"]],
+  "e90f1fd54ed336d4": "Plan ready",
   "11a79e2a909f81a2": [
     [
       "count",
@@ -5884,9 +5890,13 @@
   "c7eee0dc6ca34974": "Cancelado",
   "b677f985b6935ff9": "Desconocido",
   "59abfaf45647c146": ["antes de ", ["key"]],
+  "b96c50c3a1c4bc2b": [["place"], "st"],
+  "a5a93fe002ca36ff": [["place"], "nd"],
+  "5a034632618c94ec": [["place"], "rd"],
+  "94ca918eb444646b": [["place"], "th"],
   "c6b95b5e2277db08": "Waits on you",
-  "134892abcf853ebb": ["después de ", ["key"]],
-  "d09e51ec3cc7ad40": "Siguiente",
+  "1e46cba0dd8f2dd9": ["Waits on ", ["key"]],
+  "99f44a2fb3445996": ["Queued ", ["place"]],
   "316c51f5ae60085f": ["espera a ", ["key"]],
   "7b316e4cbec18d27": ["espera a ", ["key"], " y ", ["count"], " más"],
   "5ce061e90923e7b0": ["Waits on ", ["keys"]],
@@ -22058,9 +22068,6 @@
   "30e5685f395a35b8": "Abrir pull request",
   "196fdbad371c6631": "Abrir elemento",
   "108445da994290ce": "Reanudando…",
-  "fefdf312fff9e9f3": "Reanudar",
-  "c473aaf93dfb864c": "Revisar plan",
-  "74a70575448e22cd": "Answer",
   "9f8512c6e69a6f95": "Resume without an answer",
   "62fb42b638eaedc1": "Detener tras esta fase",
   "5d4b16777d8d0444": "Cancelando…",
@@ -22072,6 +22079,7 @@
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Cargando Factory…",
   "babcd4b974e6ebd8": "Abrir pull request",
+  "fefdf312fff9e9f3": "Reanudar",
   "ec7ea4b11b2d8383": "Más acciones de la entrega",
   "309b41cb75948fe6": "Entregando…",
   "aa9bd35439d94b81": "Qué necesita ahora esta entrega",
@@ -22459,7 +22467,6 @@
     },
     " out"
   ],
-  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "Entregar",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -22488,29 +22495,22 @@
   "91335fa292c762a8": "Hay más elementos en cola.",
   "a6e1d478878588a5": "A continuación",
   "e89d61e474d27c04": "Waiting on other items",
-  "1cdbdb6e059110f2": "Waits on you",
-  "69961bb44d534f58": [
-    "después de ",
+  "76ac505cbf2f6e5e": [
+    "Waits on",
+    " ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "fb6f256a0499a54f": [
-    "después de ",
+  "f674228bf2a4ae95": [
+    "and ",
     {
       "i": 1,
       "v": "v"
     },
-    " y ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " más"
+    " more"
   ],
-  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
-  "a124061a83d46f7b": ["Fusionar la pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Tú",
   "5b9452d8167d0e4b": "Automático",
   "2379b305ed4cc424": "Pipeline",
@@ -22550,6 +22550,10 @@
   "6817c805eeb5398e": "Abrir Factory",
   "8a590279df9fe1ee": "Detener la entrega después de esta etapa",
   "f1043493ec1eab15": "Entregar elemento de trabajo",
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
+  "c473aaf93dfb864c": "Revisar plan",
+  "a124061a83d46f7b": ["Fusionar la pull request de ", ["key"]],
+  "74a70575448e22cd": "Answer",
   "7dfddc44ebc6addf": "Comprobando qué termina al cancelarlo…",
   "ebcec93a4d919b01": [
     "¿Cancelar la entrega de ",
@@ -22560,11 +22564,11 @@
     "?"
   ],
   "3060426f9f2a2610": "Cancelar entrega",
-  "552ae1b4b2538872": "Status",
+  "adb575bbc4b57295": "State",
+  "4d4ee2add914ffb0": "Project",
   "9ca409a0fc81ab38": "Priority",
   "be7b96e8255dbe82": "Assignee",
   "08913452bb275c1b": "Etiquetas",
-  "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
   "dfd70c724f680ab4": "Show fewer",
@@ -23232,7 +23236,7 @@
   "fb40693aea388a7f": [["status"], " is not in this item's workflow."],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "a49da190d84e03d9": ["Title of ", ["key"]],
-  "83295048fb9a7ed8": ["Status of ", ["key"]],
+  "95fc595274fe6740": ["Status: ", ["status"]],
   "6738d52f5e7831f6": "Assignee",
   "cc3cd8e5d9a5be7c": "Find a person…",
   "ad11534ec878a1f3": "Status",

@@ -187,14 +187,13 @@ vi.mock("../work-management", () => ({
 // Rows are marked, so what the page says around them can be read apart from them.
 vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
-  FdListRow: ({ title }: { title: ReactNode }) => <div data-row="">{title}</div>,
-  FdListRowGrid: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  FdItemRow: ({ title }: { title: ReactNode }) => <div data-row="">{title}</div>,
+  FdItemRowGrid: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   FdListColumnsMenu: () => null,
 }));
 vi.mock("./FactoryFleetListRow", () => ({
   FactoryFleetListRow: ({ row }: { row: { title: string } }) => <div data-row="">{row.title}</div>,
 }));
-vi.mock("./FactoryFleetRowMeta", () => ({ FactoryFleetRowMeta: () => null }));
 vi.mock("./FactoryUpNextRows", () => ({
   FactoryUpNextRows: ({
     rows,

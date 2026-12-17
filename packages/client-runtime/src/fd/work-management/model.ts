@@ -263,6 +263,23 @@ export const workQueueBeforeLabel = (key: string, resolve: M = mFallback): strin
     })`before ${{ key }}`,
   );
 
+const ENGLISH_ORDINAL = new Intl.PluralRules("en", { type: "ordinal" });
+
+/** A place in a queue, as "1st" or "12th". */
+const workOrdinal = (place: number, resolve: M): string => {
+  switch (ENGLISH_ORDINAL.select(place)) {
+    case "one":
+      return resolve(msg({ context: "ordinal: 1st, 21st" })`${{ place }}st`);
+    case "two":
+      return resolve(msg({ context: "ordinal: 2nd, 22nd" })`${{ place }}nd`);
+    case "few":
+      return resolve(msg({ context: "ordinal: 3rd, 23rd" })`${{ place }}rd`);
+    default:
+      return resolve(msg({ context: "ordinal: 4th, 11th" })`${{ place }}th`);
+  }
+};
+
+/** A queued item's place as its row's state: "Queued 1st", or what it waits on. */
 export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallback): string => {
   if (place.kind === "owner") {
     return resolve(
@@ -271,15 +288,16 @@ export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallbac
   }
   if (place.kind === "after") {
     return resolve(
-      msg({
-        context: "a queued work item waits for the item it names",
-      })`after ${{ key: place.key }}`,
+      msg({ context: "a queued work item waits for the item it names" })`Waits on ${{
+        key: place.key,
+      }}`,
     );
   }
-  const shown =
-    place.kind === "next"
-      ? resolve(msg({ context: "a queued work item's place: it starts next" })`Next`)
-      : String(place.place);
+  const shown = resolve(
+    msg({ context: "a queued work item's place in the order items start" })`Queued ${{
+      place: workOrdinal(place.kind === "next" ? 1 : place.place, resolve),
+    }}`,
+  );
   return place.before === undefined
     ? shown
     : `${shown} · ${workQueueBeforeLabel(place.before, resolve)}`;
@@ -494,34 +512,21 @@ export const workListGroup = (
 };
 
 /**
- * What another feature driving an item (Factory) says of its row's one action: its pull request
- * is ready and the host allows the merge, its delivery stopped with nothing asked of the owner and
- * Resume moves it, or one of its deliveries holds the item otherwise (a plan to approve, a question
- * to answer) and the owner reads it first. Work never reads it.
+ * Whether a row offers Mark done: its run finished, the panel would offer it (`markDone`) and no
+ * other feature's delivery holds the item. A blocked row and a closed item offer none.
  */
-export type WorkRowActionHint = "merge" | "resume" | "delivery";
-
-/** The one button beside a Work row whose next move is its owner's. */
-export type WorkRowAction = "mark-done" | "merge" | "resume";
-
-/**
- * A row's one action: Merge or Resume where the driving feature offers it, else Mark done where
- * the run finished and the panel would offer it (`markDone`). A blocked row, an item a delivery
- * holds otherwise and a closed item get none.
- */
-export const workRowAction = (input: {
+export const workRowMarksDone = (input: {
   readonly item: Pick<WorkItemSummary, "status" | "blocked">;
   readonly signal: WorkItemSignal | null;
   readonly markDone: boolean;
-  readonly hint: WorkRowActionHint | null | undefined;
-}): WorkRowAction | null => {
-  const { item, signal, markDone, hint } = input;
-  if (item.status === "done" || item.status === "cancelled" || item.blocked) return null;
-  if (hint === "merge") return "merge";
-  if (hint === "resume") return "resume";
-  if (hint === "delivery") return null;
-  return signal === "finished" && markDone ? "mark-done" : null;
-};
+  readonly held: boolean;
+}): boolean =>
+  input.item.status !== "done" &&
+  input.item.status !== "cancelled" &&
+  !input.item.blocked &&
+  !input.held &&
+  input.signal === "finished" &&
+  input.markDone;
 
 /**
  * Entries that can start now ahead of those `waits` says wait on an open item, each part keeping

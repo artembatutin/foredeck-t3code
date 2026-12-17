@@ -156,3 +156,117 @@ export const factoryFleetRowMeta = (
   if (row.answer !== undefined) parts.push({ kind: "reply", text: row.answer.reply });
   return parts;
 };
+
+/** Whose turn a row's state is, or how it ended: what colours its phrase. */
+export type FactoryRowStateTone = "yours" | "failed" | "working" | "idle";
+
+/** A delivery's state as a list row says it: one phrase, and why on the same line. */
+export interface FactoryRowState {
+  readonly phrase: string;
+  readonly tone: FactoryRowStateTone;
+  /** Why, in one line; undefined when the phrase says it all. */
+  readonly reason: string | undefined;
+  /** What the line leaves out, such as what clears a block, a line each. */
+  readonly detail: ReadonlyArray<string>;
+}
+
+const linesOf = (text: string | undefined): ReadonlyArray<string> =>
+  (text ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
+const ROW_TONE = {
+  yours: "yours",
+  working: "working",
+  idle: "idle",
+  finished: "idle",
+} as const satisfies Record<FactoryFleetRow["presentation"]["tone"], FactoryRowStateTone>;
+
+/**
+ * The one rule for what a delivery's row says, wherever its item is listed. A row waiting on its
+ * owner says what it asks of them; one that broke says which stage did and why.
+ */
+export const factoryRowState = (
+  row: Pick<
+    FactoryFleetRow,
+    | "stage"
+    | "stages"
+    | "deliveryStatus"
+    | "presentation"
+    | "needsYou"
+    | "capacityNote"
+    | "pullRequestLine"
+    | "answer"
+    | "blockedLine"
+    | "action"
+  >,
+  resolve: M = mFallback,
+): FactoryRowState => {
+  const { word, tone, yours } = row.presentation;
+  const stage = factoryFleetRowStage(row);
+  const why = linesOf(row.needsYou).map((line) => factoryFleetRowReason(line, stage, resolve));
+  const asks = (question: string | undefined, detail: ReadonlyArray<string>): FactoryRowState => ({
+    phrase: resolve(msg({ context: "a delivery waits for its owner's answer" })`Asks you`),
+    tone: "yours",
+    reason: question,
+    detail,
+  });
+  if (row.pullRequestLine !== undefined) {
+    return {
+      phrase: resolve(msg({ context: "a delivery's pull request" })`Ready to merge`),
+      tone: "yours",
+      reason: undefined,
+      detail: [row.pullRequestLine],
+    };
+  }
+  if (row.answer !== undefined) {
+    return asks(row.blockedLine?.ask === true ? row.blockedLine.text : row.answer.asks, [
+      row.answer.asks,
+      row.answer.reply,
+    ]);
+  }
+  if (row.blockedLine?.ask === true) return asks(row.blockedLine.text, [row.blockedLine.text]);
+  if (row.action === "decide") return asks(why[0], why);
+  if (row.deliveryStatus === "blocked") {
+    const phrase =
+      stage === undefined
+        ? word
+        : atStep(row)?.key === "verify"
+          ? resolve(msg({ context: "a delivery's checks failed" })`Verify failed`)
+          : resolve(msg({ context: "a delivery broke off in this stage" })`${{ stage }} stopped`);
+    return {
+      phrase,
+      tone: "failed",
+      // The server's sentence often opens with the phrase, which the row has just said.
+      reason: why[0]?.startsWith(`${phrase} `) ? why[0].slice(phrase.length + 1) : why[0],
+      detail: [...why, ...(row.blockedLine === undefined ? [] : [row.blockedLine.text])],
+    };
+  }
+  if (row.deliveryStatus === "stopped" && stage !== undefined) {
+    return {
+      phrase: resolve(msg({ context: "a delivery its owner stopped" })`Stopped in ${{ stage }}`),
+      tone: ROW_TONE[tone],
+      reason: why[0],
+      detail: why,
+    };
+  }
+  if (row.deliveryStatus === "waiting") {
+    return {
+      phrase: resolve(msg({ context: "a delivery's plan waits for its owner" })`Plan ready`),
+      tone: "yours",
+      reason: why[0],
+      detail: why,
+    };
+  }
+  if (row.deliveryStatus === "running" && tone === "working" && stage !== undefined) {
+    return { phrase: stage, tone: "working", reason: undefined, detail: [] };
+  }
+  const note = row.capacityNote === undefined ? [] : [row.capacityNote];
+  return {
+    phrase: word,
+    tone: ROW_TONE[tone],
+    reason: yours ? why[0] : undefined,
+    detail: [...why, ...note],
+  };
+};

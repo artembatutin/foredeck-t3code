@@ -58,8 +58,8 @@ describe("the Work list's Queued places from Factory", () => {
     expect(places.map(({ item: shown, place }) => [shown.key, workQueuePlaceLabel(place)])).toEqual(
       [
         ["fd-owner1", "Waits on you"],
-        ["fd-first1", "Next"],
-        ["fd-secnd1", "2"],
+        ["fd-first1", "Queued 1st"],
+        ["fd-secnd1", "Queued 2nd"],
       ],
     );
   });

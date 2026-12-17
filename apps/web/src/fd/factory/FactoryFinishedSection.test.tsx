@@ -18,18 +18,15 @@ const navigation = vi.hoisted(() => ({ navigate: (() => {}) as (options: unknown
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigation.navigate }));
 vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
-  FdListRow: (props: {
+  FdItemRow: (props: {
     title: ReactNode;
-    glyph: ReactNode;
-    meta: ReactNode;
-    status?: ReactNode;
+    cells: { delivery?: ReactNode; project?: ReactNode };
     onSelect?: () => void;
   }) => (
     <div data-row="" onClick={props.onSelect}>
-      {props.glyph}
       <span data-title="">{props.title}</span>
-      <span data-meta="">{props.meta}</span>
-      <span data-status="">{props.status}</span>
+      <span data-state="">{props.cells.delivery}</span>
+      <span data-project="">{props.cells.project}</span>
     </div>
   ),
 }));
@@ -89,9 +86,9 @@ afterEach(() => {
   navigation.navigate = () => {};
 });
 
-const render = (finished: FactoryFinished) => {
+const render = (finished: FactoryFinished, project?: string) => {
   act(() => {
-    renderer = create(<FinishedRecently finished={finished} />);
+    renderer = create(<FinishedRecently finished={finished} projectOf={() => project} />);
   });
   return renderer!;
 };
@@ -145,39 +142,39 @@ describe("FinishedRecently", () => {
     expect(heading()).toEqual(["Finished in the last 24 hours · 1 merged · 8 cancelled"]);
   });
 
-  it("marks each row by how it ended, mutes a cancelled one and shows no status pill", () => {
-    const tree = render(factoryFinished([{ environmentId, deliveries: ten.slice(0, 3) }], nowMs));
-    const marks = rows(tree).map(
-      (row) => row.find((node) => node.props.role === "img").props["aria-label"],
+  it("says how each row ended, links its pull request and mutes a cancelled one", () => {
+    const tree = render(
+      factoryFinished([{ environmentId, deliveries: ten.slice(0, 3) }], nowMs),
+      "Alpha",
     );
-    expect(marks).toEqual(["Merged", "Cancelled", "Merged by hand"]);
-    const mutedTitles = rows(tree).map(
+    const states = rows(tree).map((row) => row.find((node) => node.props["data-state"] === ""));
+    expect(
+      states.map((state) => [
+        textOf(state.find((node) => node.props["data-row-state-phrase"] === "")),
+        ...state
+          .findAll((node) => node.props["data-row-state-reason"] === "")
+          .map((reason) => textOf(reason)),
+      ]),
+    ).toEqual([["Merged", "took 4h 50m"], ["Cancelled", "Stopped at Review"], ["Merged by hand"]]);
+    expect(
+      states.map((state) =>
+        state.findAllByType("a").map((link) => [textOf(link), link.props.href]),
+      ),
+    ).toEqual([
+      [["#100", "https://example.test/pull/100"]],
+      [],
+      [["#65", "https://example.test/pull/65"]],
+    ]);
+    expect(
+      rows(tree).map((row) => textOf(row.find((node) => node.props["data-project"] === ""))),
+    ).toEqual(["Alpha", "Alpha", "Alpha"]);
+    const muted = rows(tree).map(
       (row) =>
-        row.find((node) => node.props["data-title"] !== undefined).children[0] as ReactTestInstance,
+        row
+          .find((node) => node.props["data-title"] !== undefined)
+          .findAll((node) => node.props.className === "text-muted-foreground").length,
     );
-    expect(mutedTitles.map((title) => title.props.className)).toEqual([
-      undefined,
-      "text-muted-foreground",
-      undefined,
-    ]);
-    const statuses = tree.root.findAll((node) => node.props["data-status"] !== undefined);
-    expect(statuses.map((status) => status.children)).toEqual([[], [], []]);
-  });
-
-  it("links the pull request number in the meta line and leaves the rest plain", () => {
-    const tree = render(factoryFinished([{ environmentId, deliveries: ten.slice(0, 3) }], nowMs));
-    const metas = rows(tree).map((row) =>
-      row.find((node) => node.props["data-meta"] !== undefined),
-    );
-    expect(metas.map(textOf)).toEqual([
-      "PR #100 · 10m ago · took 4h 50m",
-      "Stopped at Review · 11m ago",
-      "PR #65 · merged by hand · 12m ago",
-    ]);
-    expect(metas[0]!.findAllByType("a").map((link) => [textOf(link), link.props.href])).toEqual([
-      ["PR #100", "https://example.test/pull/100"],
-    ]);
-    expect(metas[1]!.findAllByType("a")).toEqual([]);
+    expect(muted).toEqual([0, 1, 0]);
   });
 
   it("ends the list with the note that the server cut it, only once all of it shows", () => {

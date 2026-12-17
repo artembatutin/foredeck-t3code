@@ -44,7 +44,7 @@ vi.mock("./useWorkToasts", () => ({
 vi.mock("./WorkUnsentCommentMark", () => ({ WorkUnsentCommentMark: () => null }));
 
 import { act, fakeTimers, render } from "../../../test/render";
-import { FdListRowGrid, FdListTable } from "../list-rows";
+import { FdItemRowGrid, FdListTable } from "../list-rows";
 import { WorkBoard, type WorkBoardEntry } from "./WorkBoard";
 import { workMoveTargets } from "./WorkMoveMenu";
 import { useWorkQuickEdits, WORK_DOUBLE_CLICK_MS } from "./WorkQuickEdit";
@@ -134,7 +134,7 @@ function Rows({ entries, onSelect, holds = false, place, onMove }: SurfaceProps)
   const quick = useWorkQuickEdits({ onStale: () => undefined, toastAnchor });
   return (
     <FdListTable>
-      <FdListRowGrid>
+      <FdItemRowGrid>
         {entries.map(({ source, item }) => (
           <WorkItemRow
             key={item.key}
@@ -179,7 +179,7 @@ function Rows({ entries, onSelect, holds = false, place, onMove }: SurfaceProps)
             }
           />
         ))}
-      </FdListRowGrid>
+      </FdItemRowGrid>
     </FdListTable>
   );
 }
@@ -219,6 +219,11 @@ function Board({ entries, onSelect, holds = false, place }: SurfaceProps) {
     </div>
   );
 }
+
+/** The button that opens an item from its row or card. */
+const opener = (card: HTMLElement) =>
+  card.querySelector<HTMLElement>("[data-board-card], [data-fd-row-open]") ??
+  card.querySelector<HTMLElement>("button")!;
 
 const surfaces = [
   { name: "a list row", Surface: Rows },
@@ -268,8 +273,7 @@ describe.each(surfaces)("$name", ({ Surface }) => {
   };
   const sent = () => world.updateItem.mock.calls.map(([call]) => call.input);
   const ref = itemOf().ref;
-  const titleShown = (card: HTMLElement) =>
-    card.querySelector("[data-board-card], button[aria-current], button")?.textContent ?? "";
+  const titleShown = (card: HTMLElement) => opener(card)?.textContent ?? "";
 
   it("changes the priority from its meta, showing it at once", async () => {
     using _styles = appStyles();
@@ -458,10 +462,8 @@ describe.each(surfaces)("$name", ({ Surface }) => {
   it("starts renaming on F2 from the focused item and keeps the title on Escape", async () => {
     using _styles = appStyles();
     await using screen = await mount({ source: writable, item: itemOf() });
-    const opener =
-      screen.card().querySelector<HTMLElement>("[data-board-card]") ??
-      screen.card().querySelector<HTMLElement>("button")!;
-    opener.focus();
+    const target = opener(screen.card());
+    target.focus();
     await userEvent.keyboard("{F2}");
     const field = page.getByRole("textbox", { name: "Title of fd-1" });
     await expect.element(field).toHaveFocus();
@@ -471,19 +473,15 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     expect(sent()).toEqual([]);
     expect(titleShown(screen.card())).toContain("Title of fd-1");
     // Focus is back on the control that opens the item.
-    expect(document.activeElement).toBe(
-      screen.card().querySelector("[data-board-card]") ?? screen.card().querySelector("button"),
-    );
+    expect(document.activeElement).toBe(opener(screen.card()));
     expect(screen.onSelect).not.toHaveBeenCalled();
   });
 
   it("offers Priority, Assignee, Status and Rename on a right-click, and from Shift+F10", async () => {
     using _styles = appStyles();
     await using screen = await mount({ source: writable, item: itemOf() });
-    const opener =
-      screen.card().querySelector<HTMLElement>("[data-board-card]") ??
-      screen.card().querySelector<HTMLElement>("button")!;
-    await userEvent.click(opener, { button: "right" });
+    const target = opener(screen.card());
+    await userEvent.click(target, { button: "right" });
     const menu = page.getByRole("menu", { name: "Actions for fd-1" });
     await expect.element(menu).toBeVisible();
     const offered = [...menu.element().querySelectorAll('[role="menuitem"]')].map(
@@ -495,7 +493,7 @@ describe.each(surfaces)("$name", ({ Surface }) => {
     expect(sent()).toEqual([{ ref, priority: "low" }]);
     await expect.element(menu).not.toBeInTheDocument();
 
-    opener.focus();
+    target.focus();
     await userEvent.keyboard("{Shift>}{F10}{/Shift}");
     await expect.element(page.getByRole("menu", { name: "Actions for fd-1" })).toBeVisible();
     await userEvent.click(page.getByRole("menuitem", { name: "Rename" }));
@@ -515,16 +513,14 @@ describe.each(surfaces)("$name", ({ Surface }) => {
         ),
     ).toHaveLength(0);
     expect(screen.card().textContent).toContain("High");
-    const opener =
-      screen.card().querySelector<HTMLElement>("[data-board-card]") ??
-      screen.card().querySelector<HTMLElement>("button")!;
+    const target = opener(screen.card());
     // A card's menu still moves its status, as dragging does; nothing else is offered.
-    await userEvent.click(opener, { button: "right" });
+    await userEvent.click(target, { button: "right" });
     for (const name of ["Priority", "Assignee", "Rename"]) {
       await expect.element(page.getByRole("menuitem", { name })).not.toBeInTheDocument();
     }
     await userEvent.keyboard("{Escape}");
-    opener.focus();
+    target.focus();
     await userEvent.keyboard("{F2}");
     expect(screen.card().querySelector('input[aria-label="Title of fd-1"]')).toBeNull();
   });
@@ -624,7 +620,7 @@ describe.each(surfaces)("$name", ({ Surface }) => {
   });
 });
 
-it("opens a list row's statuses from its status, and its item from the blank space beside its menu", async () => {
+it("opens a list row's statuses from its mark, and its item from the blank space beside its menu", async () => {
   using _styles = appStyles();
   world.updateItem.mockReset().mockReturnValue(new Promise(() => undefined));
   const onSelect = vi.fn();
@@ -642,15 +638,12 @@ it("opens a list row's statuses from its status, and its item from the blank spa
       position: { x: x - bounds.left, y: y - bounds.top },
     });
 
-  // The status sits in the row's cells, under the title line, and is the control of its menu.
-  const control = row.querySelector<HTMLElement>(
-    '[data-fd-row-cell="status"] [data-row-control="status"]',
-  )!;
-  expect(control.getAttribute("aria-label")).toBe("Status of fd-1");
-  expect(control.textContent).toBe("To do");
+  // The item's mark is its status, and the control of its menu.
+  const control = row.querySelector<HTMLElement>('[data-row-control="status"]')!;
+  expect(control.getAttribute("aria-label")).toBe("Status: To do");
   const status = control.getBoundingClientRect();
-  expect(status.top).toBeGreaterThan(
-    page.getByText("Title of fd-1").element().getBoundingClientRect().bottom - 1,
+  expect(status.right).toBeLessThanOrEqual(
+    page.getByText("Title of fd-1").element().getBoundingClientRect().left,
   );
   await clickAt(status.left + status.width / 2, status.top + status.height / 2);
   await userEvent.click(page.getByRole("menuitem", { name: "In progress" }));
@@ -725,7 +718,7 @@ describe("Enter on a focused item", () => {
   it("renames a list row in place, and does not open it", async () => {
     using _styles = appStyles();
     await using screen = await mount(Rows);
-    screen.container.querySelector<HTMLElement>("[data-work-item] button")!.focus();
+    opener(screen.container).focus();
     await userEvent.keyboard("{Enter}");
     await expect.element(page.getByRole("textbox", { name: "Title of fd-1" })).toHaveFocus();
     expect(screen.onSelect).not.toHaveBeenCalled();

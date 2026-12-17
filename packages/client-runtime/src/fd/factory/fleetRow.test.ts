@@ -7,6 +7,7 @@ import {
   factoryFleetRowMeta,
   factoryFleetRowPresentation,
   factoryFleetRowReason,
+  factoryRowState,
 } from "./fleetRow.ts";
 
 describe("factoryFleetRowMeta", () => {
@@ -214,5 +215,62 @@ describe("factoryElapsedLabel", () => {
     expect(at(3 * 3_600_000 + 59 * 60_000)).toBe("3h");
     expect(at(49 * 3_600_000)).toBe("2d");
     expect(factoryElapsedLabel("not a time", 0)).toBe("");
+  });
+});
+
+describe("factoryRowState", () => {
+  const stages = (state: "current" | "failed", key: "author" | "verify" = "verify") => [
+    { key, label: key === "verify" ? "Verify" : "Author", state, note: undefined },
+  ];
+  const base = {
+    stage: "Verify",
+    stages: stages("current"),
+    deliveryStatus: "running" as const,
+    presentation: { word: "Running", tone: "working" as const, yours: false },
+    needsYou: undefined,
+    capacityNote: undefined,
+    pullRequestLine: undefined,
+    answer: undefined,
+    blockedLine: undefined,
+    action: null,
+  };
+  const blocked = {
+    ...base,
+    deliveryStatus: "blocked" as const,
+    presentation: { word: "Blocked", tone: "yours" as const, yours: true },
+  };
+  const said = (row: Parameters<typeof factoryRowState>[0]) => {
+    const { phrase, tone, reason } = factoryRowState(row);
+    return [phrase, tone, reason];
+  };
+
+  it("names a running delivery's stage, and nothing more", () => {
+    expect(said(base)).toEqual(["Verify", "working", undefined]);
+  });
+
+  it("says which stage broke, its reason without the words the phrase just said", () => {
+    expect(
+      said({ ...blocked, stages: stages("failed"), needsYou: "Verify failed twice in a row." }),
+    ).toEqual(["Verify failed", "failed", "twice in a row."]);
+    expect(
+      said({
+        ...blocked,
+        stage: "Author",
+        stages: stages("failed", "author"),
+        needsYou: "The branch does not settle.",
+      }),
+    ).toEqual(["Author stopped", "failed", "The branch does not settle."]);
+  });
+
+  it("puts what the owner is asked before how the delivery stopped", () => {
+    expect(
+      said({ ...blocked, needsYou: "Stopped.", blockedLine: { ask: true, text: "Pick a name" } }),
+    ).toEqual(["Asks you", "yours", "Pick a name"]);
+  });
+
+  it("says only that a delivery is ready to merge, its line left to the hover", () => {
+    const row = { ...base, pullRequestLine: "#7 · 3 files" };
+    expect(said(row)).toEqual(["Ready to merge", "yours", undefined]);
+    expect(factoryRowState(row).detail).toEqual(["#7 · 3 files"]);
   });
 });

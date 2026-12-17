@@ -5,7 +5,7 @@ import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
-import { FdListRow, FdListRowGrid, FdListTable } from "../list-rows";
+import { FdItemRow, FdItemRowGrid, FdListTable } from "../list-rows";
 import { WorkRowAssignee, WorkRowDetails, WorkRowPlace, WorkRowPriority } from "./WorkRowMeta";
 
 const appStyles = () => {
@@ -25,10 +25,10 @@ interface Shown {
 /** The fields as an item row lays them: each in its column of the page's table. */
 function Rows({ rows }: { rows: ReadonlyArray<Shown> }) {
   return (
-    // Wide enough for the columns; a narrower list wraps its cells instead.
-    <div style={{ width: 900 }}>
+    // Wide enough for names; a narrower list shows marks instead.
+    <div style={{ width: 1000 }}>
       <FdListTable>
-        <FdListRowGrid>
+        <FdItemRowGrid>
           {rows.map(({ key, priority, assignee, place }) => {
             const labels = ["ui"];
             const parts = workRowMeta({
@@ -41,28 +41,22 @@ function Rows({ rows }: { rows: ReadonlyArray<Shown> }) {
             });
             return (
               <div key={key} data-row={key} className="col-span-full grid grid-cols-subgrid">
-                <FdListRow
+                <FdItemRow
                   glyph={null}
                   reference={key}
                   title={`Title of ${key}`}
-                  cells={[
-                    { id: "status", content: null },
-                    {
-                      id: "priority",
-                      content: <WorkRowPriority parts={parts} scheme={null} />,
-                    },
-                    { id: "assignee", content: <WorkRowAssignee parts={parts} /> },
-                    { id: "delivery", content: <WorkRowPlace parts={parts} /> },
-                    { id: "updated", content: null },
-                    { id: "labels", content: <WorkRowDetails parts={parts} labels={labels} /> },
-                  ]}
+                  cells={{
+                    delivery: <WorkRowPlace parts={parts} />,
+                    priority: <WorkRowPriority parts={parts} scheme={null} />,
+                    assignee: <WorkRowAssignee parts={parts} />,
+                    labels: <WorkRowDetails parts={parts} labels={labels} />,
+                  }}
                   onSelect={() => undefined}
-                  aside={{}}
                 />
               </div>
             );
           })}
-        </FdListRowGrid>
+        </FdItemRowGrid>
       </FdListTable>
     </div>
   );
@@ -98,11 +92,11 @@ it("starts a row's priority, assignee and labels in the same place whether it wa
   expect(boxOf("fd-ts0002", "data-row-meta-assignee").left).toBeGreaterThanOrEqual(
     boxOf("fd-ts0002", "data-row-priority").right,
   );
-  expect(boxOf("fd-ts0002", "data-row-place-text").left).toBeGreaterThanOrEqual(
-    boxOf("fd-ts0002", "data-row-meta-assignee").right,
+  expect(boxOf("fd-ts0002", "data-row-place-text").right).toBeLessThanOrEqual(
+    boxOf("fd-ts0002", "data-row-priority").left,
   );
   expect(boxOf("fd-ts0002", "data-row-labels").left).toBeGreaterThanOrEqual(
-    boxOf("fd-ts0002", "data-row-place-text").right,
+    boxOf("fd-ts0002", "data-row-meta-assignee").right,
   );
 
   await userEvent.hover(page.getByText("waits on fd-st0004 and 1 more"));

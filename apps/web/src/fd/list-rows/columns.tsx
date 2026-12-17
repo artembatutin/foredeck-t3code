@@ -15,39 +15,16 @@ import {
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { subscribeLocalStorageKey, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 
-/**
- * The columns of an item row's second line, in the order they are drawn. Each has a fixed width
- * but the last, the labels, which take what is left: so a column starts at the same place in
- * every row of a page, whatever the row's move and menu take beside it.
- */
+/** What an item row's second line holds, in the order drawn. Each can be turned off. */
 export const FD_LIST_COLUMNS = [
-  "status",
+  "delivery",
+  "project",
   "priority",
   "assignee",
-  "delivery",
-  "updated",
   "labels",
+  "updated",
 ] as const;
 export type FdListColumn = (typeof FD_LIST_COLUMNS)[number];
-
-const TRACKS = {
-  status: "7rem",
-  priority: "6rem",
-  assignee: "9rem",
-  delivery: "9rem",
-  updated: "5.5rem",
-  labels: "minmax(0,1fr)",
-} as const satisfies Record<FdListColumn, string>;
-
-/**
- * Factory's own rows say a delivery's pipeline, pull request and times, which take what room there
- * is after the labels' first chips.
- */
-const WIDE_TRACKS = {
-  ...TRACKS,
-  delivery: "minmax(13rem,28rem)",
-  labels: "minmax(5rem,1fr)",
-} as const satisfies Record<FdListColumn, string>;
 
 const STORAGE_KEY = "t3code:fd-list-hidden-columns";
 const HiddenColumns = Schema.Array(Schema.Literals(FD_LIST_COLUMNS));
@@ -96,43 +73,39 @@ function useFdListColumns() {
 function useColumnNames(): Record<FdListColumn, string> {
   const gt = useGT();
   return {
-    status: gt({ context: "work item status field" })`Status`,
+    delivery: gt({ context: "column that says what is happening with a work item" })`State`,
+    project: gt({ context: "column that says which project a work item is in" })`Project`,
     priority: gt({ context: "work item priority field" })`Priority`,
     assignee: gt({ context: "work item assignee field" })`Assignee`,
     labels: gt({ context: "work item labels field" })`Labels`,
-    delivery: gt({ context: "column that says how far Factory is with a work item" })`Delivery`,
     updated: gt({ context: "column that says when a work item last changed" })`Updated`,
   };
 }
 
-const FdListTableContext = createContext<{
-  readonly columns: ReadonlyArray<FdListColumn>;
-  readonly template: string;
-} | null>(null);
+const FdListTableContext = createContext<ReadonlyArray<FdListColumn>>(FD_LIST_COLUMNS);
 
-/** The table the row is in: its columns in order and their tracks; null outside one. */
+/** The columns the rows of the page show, in order. */
 export const useFdListTable = () => use(FdListTableContext);
 
-/**
- * A page's item lists as one table: every row in it lays its second line on the same tracks, so
- * the columns run down the page's sections. A narrow page's rows wrap their cells instead.
- */
+/** Gives a page's item rows one set of columns: those this device shows, less `without`. */
 export function FdListTable({
-  wideDelivery = false,
   without,
   children,
 }: {
-  wideDelivery?: boolean;
   /** Columns the page has nothing to say in. */
   without?: ReadonlyArray<FdListColumn> | undefined;
   children: ReactNode;
 }) {
   const shown = useFdListColumns();
-  const columns = FD_LIST_COLUMNS.filter(
-    (column) => shown.shows(column) && without?.includes(column) !== true,
+  return (
+    <FdListTableContext
+      value={FD_LIST_COLUMNS.filter(
+        (column) => shown.shows(column) && without?.includes(column) !== true,
+      )}
+    >
+      {children}
+    </FdListTableContext>
   );
-  const template = columns.map((column) => (wideDelivery ? WIDE_TRACKS : TRACKS)[column]).join(" ");
-  return <FdListTableContext value={{ columns, template }}>{children}</FdListTableContext>;
 }
 
 /** Picks the columns the rows show, as an icon menu that stays open while columns are ticked. */

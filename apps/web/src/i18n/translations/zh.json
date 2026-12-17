@@ -4626,6 +4626,12 @@
   "0cb3ef0a31d378bd": [["count"], " 小时"],
   "1c5bbc27975de5fd": [["count"], " 天"],
   "c43bf503e3b39e97": ["已阻塞 ", ["elapsed"]],
+  "eed5e0712426737e": "Asks you",
+  "410c918e598b5c44": "Ready to merge",
+  "e9d598b185476a2d": "Verify failed",
+  "dc4178052c085e1f": [["stage"], " stopped"],
+  "dcc544a76fc0c5a7": ["Stopped in ", ["stage"]],
+  "e90f1fd54ed336d4": "Plan ready",
   "11a79e2a909f81a2": [
     [
       "count",
@@ -5256,9 +5262,13 @@
   "c7eee0dc6ca34974": "已取消",
   "b677f985b6935ff9": "未知",
   "59abfaf45647c146": ["在 ", ["key"], " 之前"],
+  "b96c50c3a1c4bc2b": [["place"], "st"],
+  "a5a93fe002ca36ff": [["place"], "nd"],
+  "5a034632618c94ec": [["place"], "rd"],
+  "94ca918eb444646b": [["place"], "th"],
   "c6b95b5e2277db08": "Waits on you",
-  "134892abcf853ebb": ["在 ", ["key"], " 之后"],
-  "d09e51ec3cc7ad40": "下一个",
+  "1e46cba0dd8f2dd9": ["Waits on ", ["key"]],
+  "99f44a2fb3445996": ["Queued ", ["place"]],
   "316c51f5ae60085f": ["等待 ", ["key"]],
   "7b316e4cbec18d27": ["等待 ", ["key"], " 及另外 ", ["count"], " 项"],
   "5ce061e90923e7b0": ["Waits on ", ["keys"]],
@@ -20551,9 +20561,6 @@
   "30e5685f395a35b8": "打开 PR",
   "196fdbad371c6631": "打开项",
   "108445da994290ce": "正在恢复…",
-  "fefdf312fff9e9f3": "恢复",
-  "c473aaf93dfb864c": "审阅计划",
-  "74a70575448e22cd": "Answer",
   "9f8512c6e69a6f95": "Resume without an answer",
   "62fb42b638eaedc1": "在此阶段后停止",
   "5d4b16777d8d0444": "正在取消…",
@@ -20565,6 +20572,7 @@
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "正在加载 Factory…",
   "babcd4b974e6ebd8": "打开 PR",
+  "fefdf312fff9e9f3": "恢复",
   "ec7ea4b11b2d8383": "更多交付操作",
   "309b41cb75948fe6": "交付中…",
   "aa9bd35439d94b81": "此交付接下来需要什么",
@@ -20945,7 +20953,6 @@
     },
     " out"
   ],
-  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "交付",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -20971,30 +20978,22 @@
   "91335fa292c762a8": "还有更多项在排队。",
   "a6e1d478878588a5": "接下来",
   "e89d61e474d27c04": "Waiting on other items",
-  "1cdbdb6e059110f2": "Waits on you",
-  "69961bb44d534f58": [
-    "在 ",
+  "76ac505cbf2f6e5e": [
+    "Waits on",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f674228bf2a4ae95": [
+    "and ",
     {
       "i": 1,
       "v": "v"
     },
-    " 之后"
+    " more"
   ],
-  "fb6f256a0499a54f": [
-    "在 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 及另外 ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " 项之后"
-  ],
-  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
-  "a124061a83d46f7b": ["合并 ", ["key"], " 的拉取请求"],
   "b77abfc5df4e6a2c": "你",
   "5b9452d8167d0e4b": "自动",
   "2379b305ed4cc424": "流水线",
@@ -21034,6 +21033,10 @@
   "6817c805eeb5398e": "打开 Factory",
   "8a590279df9fe1ee": "在此阶段后停止交付",
   "f1043493ec1eab15": "交付工作项",
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
+  "c473aaf93dfb864c": "审阅计划",
+  "a124061a83d46f7b": ["合并 ", ["key"], " 的拉取请求"],
+  "74a70575448e22cd": "Answer",
   "7dfddc44ebc6addf": "正在检查取消它会结束哪些内容…",
   "ebcec93a4d919b01": [
     "要取消 ",
@@ -21044,11 +21047,11 @@
     " 的交付吗？"
   ],
   "3060426f9f2a2610": "取消交付",
-  "552ae1b4b2538872": "Status",
+  "adb575bbc4b57295": "State",
+  "4d4ee2add914ffb0": "Project",
   "9ca409a0fc81ab38": "Priority",
   "be7b96e8255dbe82": "Assignee",
   "08913452bb275c1b": "标签",
-  "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
   "dfd70c724f680ab4": "Show fewer",
@@ -21693,7 +21696,7 @@
   "fb40693aea388a7f": [["status"], " is not in this item's workflow."],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "a49da190d84e03d9": ["Title of ", ["key"]],
-  "83295048fb9a7ed8": ["Status of ", ["key"]],
+  "95fc595274fe6740": ["Status: ", ["status"]],
   "6738d52f5e7831f6": "Assignee",
   "cc3cd8e5d9a5be7c": "Find a person…",
   "ad11534ec878a1f3": "Status",

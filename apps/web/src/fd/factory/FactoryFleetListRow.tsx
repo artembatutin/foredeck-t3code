@@ -1,217 +1,68 @@
-import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
-import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { type FactoryFleetRow, factoryFleetRowSince } from "@t3tools/client-runtime/fd/factory";
 import { FactoryIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
 
-import { Button } from "../../components/ui/button";
-import { useQuietThreadShell } from "../../state/entities";
-import { useConnectedEnvironmentIds } from "../../state/environments";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { FdListRow } from "../list-rows";
-import { factoryErrorText } from "./deliver";
+import { FdItemRow, FdRelativeTime } from "../list-rows";
 import { FactoryRowMenuButton, useFactoryFleetRowActions } from "./FactoryFleetRowMenu";
-import {
-  FactoryFleetRowLine,
-  FactoryFleetRowMeta,
-  FactoryFleetRowReason,
-} from "./FactoryFleetRowMeta";
 import { FactoryItemRow } from "./FactoryItemRow";
-import type { FactoryFleetSection } from "./FactoryFleetSections";
-import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
-import { FactoryPullRequestsMenu } from "./FactoryRepositoryList";
-import { type FactoryFleetMetaPart, factoryFleetRowBadge } from "./fleetView";
-import { factoryMergeReference } from "./itemSection";
-import { factoryEnvironment } from "./state";
-import { FdInlineError } from "../states";
+import { useFactoryDeliveryRow } from "./useFactoryDeliveryRow";
 
 /**
- * A Factory view row of an active delivery: its Work item as `FactoryItemRow` draws it, how far its
- * pipeline is, the one move it needs from its owner beside it, and its other moves last in the
- * row's menu.
+ * A Factory view row of an active delivery: its Work item as `FactoryItemRow` draws it, with the
+ * delivery's state and move, and its other moves last in the row's menu.
  */
 export function FactoryFleetListRow({
   row,
-  section,
-  metaParts,
-  sinceTitle,
+  project,
   onOpen,
 }: {
   row: FactoryFleetRow;
-  /** The heading the row is under, whose word the row does not repeat. */
-  section: FactoryFleetSection;
-  /** The delivery's own parts, from `factoryFleetRowMeta`. */
-  metaParts: ReadonlyArray<FactoryFleetMetaPart>;
-  /** The absolute time the elapsed part counts from. */
-  sinceTitle: string;
+  /** Its project, where the page lists several. */
+  project?: string | undefined;
   onOpen: () => void;
 }) {
-  const gt = useGT();
-  const navigate = useNavigate();
-  const { environmentId, waitsOnThreadId, askingThreadId } = row;
-  const connected = useConnectedEnvironmentIds().includes(environmentId);
-  const resumePermitted = useAtomValue(factoryEnvironment.resume.permissionAtom(environmentId));
-  const resume = useAtomCommand(factoryEnvironment.resume);
-  const [resuming, setResuming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const pullRequestThreadId = row.action === "merge" ? row.pullRequest?.threadId : undefined;
-  const pullRequestThread = useQuietThreadShell(
-    pullRequestThreadId === undefined ? null : scopeThreadRef(environmentId, pullRequestThreadId),
-  );
-  const merge = useFactoryMerge({
-    environmentId,
-    projectId: row.projectId,
-    reference: factoryMergeReference({
-      projectId: row.projectId,
-      readyForReview: row.action === "merge",
-      pullRequest: row.pullRequest,
-      thread: pullRequestThread,
-    }),
-    delivery: {
-      deliveryId: row.deliveryId,
-      itemRef: row.itemRef,
-      itemKey: row.itemKey,
-      severalRepositories: row.severalRepositories,
-      repositories: row.repositories,
-    },
-  });
+  const { state, move, below, connected, setError } = useFactoryDeliveryRow({ row, onOpen });
   const actions = useFactoryFleetRowActions({ row, connected, onOpen, onError: setError });
-
-  const badge = factoryFleetRowBadge(row, section);
-  const stage = metaParts.find((part) => part.kind === "stage")?.text;
-
-  const runResume = async () => {
-    setResuming(true);
-    setError(null);
-    const result = await resume({ environmentId, input: { deliveryId: row.deliveryId } });
-    setResuming(false);
-    if (result._tag === "Failure") setError(factoryErrorText(result.cause));
-  };
-
-  const action =
-    row.action === "resume" ? (
-      <Button
-        size="xs"
-        disabled={resuming || !resumePermitted || !connected}
-        onClick={() => void runResume()}
-      >
-        {resuming ? gt`Resuming…` : gt({ context: "verb" })`Resume`}
-      </Button>
-    ) : row.action === "answer" && askingThreadId !== undefined ? (
-      // Opening the thread focuses its composer; the reply there resumes the delivery.
-      <Button
-        size="xs"
-        onClick={() =>
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: { environmentId, threadId: askingThreadId },
-          })
-        }
-      >
-        <T>Answer</T>
-      </Button>
-    ) : row.action === "review_plan" ? (
-      <Button size="xs" onClick={onOpen}>
-        {gt`Review plan`}
-      </Button>
-    ) : row.action === "decide" && waitsOnThreadId !== undefined ? (
-      <Button
-        size="xs"
-        onClick={() =>
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: { environmentId, threadId: waitsOnThreadId },
-          })
-        }
-      >
-        <T>Open thread to decide</T>
-      </Button>
-    ) : row.action === "merge" && merge.offered ? (
-      <FactoryMergeButton
-        merging={merge.merging}
-        disabled={merge.merging}
-        onClick={merge.confirm}
-      />
-    ) : undefined;
-
-  const below = (
-    <>
-      {row.action === "merge" ? merge.dialog : null}
-      {actions.dialogs}
-      {error !== null ? (
-        <FdInlineError className="col-span-full px-3">{error}</FdInlineError>
-      ) : null}
-    </>
-  );
-  // The word its heading says is left out, and a running stage's name is said once, by the stage.
-  const word = badge === null || badge.word === stage ? undefined : badge.word;
-  const delivery: ReactNode = (
-    <>
-      <FactoryFleetRowLine
-        parts={metaParts}
-        stages={row.stages}
-        sinceTitle={sinceTitle}
-        word={word}
-        waitsOnOwner={row.presentation.yours}
-        onPress={onOpen}
-      />
-      {/* A pull request waiting on its owner is named by the line under the row already. */}
-      {row.pullRequest === undefined ||
-      row.pullRequestLine !== undefined ? null : row.severalRepositories ? (
-        <FactoryPullRequestsMenu rows={merge.repositories} />
-      ) : (
-        <a
-          href={row.pullRequest.url}
-          target="_blank"
-          rel="noreferrer"
-          className="pointer-events-auto relative z-10 shrink-0 tabular-nums underline-offset-2 hover:text-foreground hover:underline"
-        >
-          #{row.pullRequest.number}
-        </a>
-      )}
-    </>
-  );
-
+  const since = factoryFleetRowSince(row);
   if (row.item === undefined) {
     return (
-      <div role="listitem" className="col-span-full grid grid-cols-subgrid">
-        <FdListRow
+      <div
+        role="listitem"
+        data-delivery={row.key}
+        className="group/work-item col-span-full grid grid-cols-subgrid"
+      >
+        <FdItemRow
           glyph={<FactoryIcon aria-hidden className="size-4" />}
           reference={row.itemKey}
           title={row.title}
-          meta={
-            <FactoryFleetRowMeta
-              parts={metaParts}
-              stages={row.stages}
-              sinceTitle={sinceTitle}
-              line={<span className="flex min-w-0 items-center gap-1.5">{delivery}</span>}
-            />
-          }
-          onSelect={onOpen}
-          aside={{
-            move: action,
-            menu: <FactoryRowMenuButton label={row.itemKey ?? row.title} items={actions.items} />,
+          cells={{
+            delivery: state,
+            project: project === undefined ? null : <span className="truncate">{project}</span>,
+            updated: <FdRelativeTime short at={since} className="pointer-events-auto" />,
           }}
+          onSelect={onOpen}
+          move={move}
+          menu={<FactoryRowMenuButton label={row.itemKey ?? row.title} items={actions.items} />}
         />
         {below}
+        {actions.dialogs}
       </div>
     );
   }
   return (
     <FactoryItemRow
-      environmentId={environmentId}
+      environmentId={row.environmentId}
       projectId={row.projectId}
       item={row.item}
-      delivery={delivery}
-      deliveryBelow={<FactoryFleetRowReason parts={metaParts} />}
-      move={action}
+      project={project}
+      state={state}
+      time={since}
+      move={move}
       renderMenuItems={() => actions.items}
       onOpen={onOpen}
       listItem={{ "data-delivery": row.key }}
     >
       {below}
+      {actions.dialogs}
     </FactoryItemRow>
   );
 }

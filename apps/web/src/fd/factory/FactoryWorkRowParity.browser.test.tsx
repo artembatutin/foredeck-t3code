@@ -3,7 +3,6 @@ import {
   factoryFinished,
   factoryFleet,
   type FactoryFleetRow,
-  factoryFleetRowMeta,
 } from "@t3tools/client-runtime/fd/factory";
 import {
   workBoardColumnOf,
@@ -104,7 +103,7 @@ vi.mock("./FactoryMergePullRequest", () => ({
 
 import { render } from "../../../test/render";
 import { m } from "../../i18n/messages";
-import { FdListRowGrid, FdListTable } from "../list-rows";
+import { FdItemRowGrid, FdListTable } from "../list-rows";
 import { WorkItemRow, workMoveTargets } from "../work-management";
 import { FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
@@ -194,7 +193,7 @@ const columns = workBoardColumns([
 ]);
 
 /** The Factory page's table: a wide delivery column, whose times stand for the item's last change. */
-const FACTORY_TABLE = { wideDelivery: true, without: ["updated"] } as const;
+const WITHOUT_PROJECT = { without: ["project"] } as const;
 
 /** What `useFactoryFleet` returns, holding one delivery of the item. */
 const fleetHolding = (rows: ReadonlyArray<FactoryFleetRow>) => ({
@@ -261,26 +260,15 @@ function Screens({ width }: { width: number }) {
     nowMs,
     m,
   );
-  const fleetRow = (row: typeof running, section: "running" | "needsYou") => (
-    <FactoryFleetListRow
-      row={row!}
-      section={section}
-      metaParts={factoryFleetRowMeta(row!, {
-        project: "Alpha",
-        environment: undefined,
-        nowMs,
-        resolve: m,
-      }).filter((part) => part.kind !== "project")}
-      sinceTitle="since"
-      onOpen={() => undefined}
-    />
+  const fleetRow = (row: typeof running) => (
+    <FactoryFleetListRow row={row!} onOpen={() => undefined} />
   );
   // The list's own row: Factory's signal under its group.
   const workRow = (name: string, delivery: FactoryFleetRow, group: WorkListGroup | undefined) => (
     <FleetContext.Provider value={fleetHolding([delivery])}>
       <section aria-label={name}>
-        <FdListTable>
-          <FdListRowGrid>
+        <FdListTable {...WITHOUT_PROJECT}>
+          <FdItemRowGrid>
             <WorkItemRow
               environmentId={environmentId}
               projectId={projectId}
@@ -321,7 +309,7 @@ function Screens({ width }: { width: number }) {
                 onMove: () => undefined,
               })}
             />
-          </FdListRowGrid>
+          </FdItemRowGrid>
         </FdListTable>
       </section>
     </FleetContext.Provider>
@@ -336,12 +324,12 @@ function Screens({ width }: { width: number }) {
         onStale={() => undefined}
         openItem={() => undefined}
       >
-        <FdListTable {...FACTORY_TABLE}>
+        <FdListTable {...WITHOUT_PROJECT}>
           <section aria-label="Running">
-            <FdListRowGrid>{fleetRow(running, "running")}</FdListRowGrid>
+            <FdItemRowGrid>{fleetRow(running)}</FdItemRowGrid>
           </section>
           <section aria-label="Blocked">
-            <FdListRowGrid>{fleetRow(blocked, "needsYou")}</FdListRowGrid>
+            <FdItemRowGrid>{fleetRow(blocked)}</FdItemRowGrid>
           </section>
           <section aria-label="Up next">
             <FactoryUpNextRows
@@ -356,7 +344,7 @@ function Screens({ width }: { width: number }) {
             />
           </section>
           <section aria-label="Finished">
-            <FinishedRecently finished={finished} />
+            <FinishedRecently finished={finished} projectOf={() => undefined} />
           </section>
         </FdListTable>
       </FactoryRowEditingProvider>
@@ -381,32 +369,30 @@ const rowOf = (screen: (typeof SCREENS)[number]) =>
 /** Where one part of a row sits: its own box against its row's, so two lists can be compared. */
 const placeOf = (row: HTMLElement, part: Element | null | undefined) => {
   if (part == null) return null;
-  const outer = row.querySelector("[data-fd-row-aside-layout]")!.getBoundingClientRect();
+  const outer = row.querySelector("[data-fd-item-row]")!.getBoundingClientRect();
   const inner = row.querySelector("[data-fd-row-aside]")!.getBoundingClientRect();
   const box = part.getBoundingClientRect();
   // The row's text ends where its aside starts; the aside's width is its own list's.
   return { left: Math.round(box.left - outer.left), right: Math.round(inner.left - box.right) };
 };
 
-const partsOf = (row: HTMLElement) => {
-  return {
-    // The item's status mark; the status badge of a Work row holds a smaller one of its own.
-    glyph: [...row.querySelectorAll("[data-status-mark]")].find(
-      (node) => node.closest("[data-fd-row-cells]") === null,
-    ),
-    key: [...row.querySelectorAll(".font-mono")].find((node) => node.textContent?.includes("fd-1")),
-    title: [...row.querySelectorAll("button, span")].find(
-      (node) => node.textContent === "Export the report",
-    ),
-    cells: [...row.querySelectorAll("[data-fd-row-cell]")].map((cell) =>
-      cell.getAttribute("data-fd-row-cell"),
-    ),
-    status: row.querySelector('[data-fd-row-cell="status"] [data-slot="badge"]'),
-    priority: row.querySelector("[data-row-control='priority']"),
-    assignee: row.querySelector("[data-row-control='assignee']"),
-    time: row.querySelector("time[datetime='2026-12-11T08:00:00.000Z']"),
-  };
-};
+const partsOf = (row: HTMLElement) => ({
+  glyph: row.querySelector("[data-status-mark]"),
+  status: row.querySelector("[data-row-control='status']"),
+  key: [...row.querySelectorAll(".font-mono")].find((node) => node.textContent?.includes("fd-1")),
+  title: row.querySelector("[data-fd-row-open]"),
+  cells: [...row.querySelectorAll("[data-fd-row-cell]")].map((cell) =>
+    cell.getAttribute("data-fd-row-cell"),
+  ),
+  priority: row.querySelector("[data-row-control='priority']"),
+  assignee: row.querySelector("[data-row-control='assignee']"),
+});
+/** A row's state in words, its reason after it, and its one button. */
+const saidBy = (row: HTMLElement) => ({
+  phrase: row.querySelector("[data-row-state-phrase]")?.textContent,
+  reason: row.querySelector("[data-row-state-reason]")?.textContent,
+  move: row.querySelector('[data-fd-row-aside-part="move"]')?.textContent,
+});
 
 const mount = async (width = 900) => {
   world.writes.length = 0;
@@ -414,206 +400,51 @@ const mount = async (width = 900) => {
 };
 
 describe("one item on the Work and Factory lists", () => {
-  it("draws its status mark, key, title, priority and assignee alike, each page's fields in its own columns", async () => {
+  it("draws every part of it in the same place on every list", async () => {
     using _styles = appStyles();
     await using _screen = await mount();
     const work = rowOf("Work");
     const reference = partsOf(work);
-    const top = (node: Element | null | undefined) => node!.getBoundingClientRect().top;
     for (const screen of SCREENS) {
       const row = rowOf(screen);
       const parts = partsOf(row);
-      expect(parts.key?.textContent, screen).toContain("fd-1");
-      expect(parts.title, screen).toBeDefined();
+      expect(parts.title?.textContent, screen).toBe("Export the report");
       expect(parts.priority?.textContent, screen).toBe("High");
       expect(parts.assignee?.getAttribute("aria-label"), screen).toBe("Assignee: Amy");
-      // The glyph is the item's own status, not the delivery's: Up next lists it as To do.
-      const mark = parts.glyph?.getAttribute("data-status-mark");
-      const workMark = reference.glyph?.getAttribute("data-status-mark");
-      expect(mark, screen).toBeTruthy();
-      if (screen === "Up next") expect(mark).not.toBe(workMark);
-      else expect(mark, screen).toBe(workMark);
-      // Up next's place before the key moves its title along.
-      for (const part of screen === "Up next"
-        ? (["glyph", "key"] as const)
-        : (["glyph", "key", "title"] as const)) {
+      expect(parts.cells, screen).toEqual(reference.cells);
+      expect(parts.status?.getAttribute("aria-label"), screen).toBe(
+        screen === "Up next" ? "Status: To do" : "Status: In progress",
+      );
+      for (const part of ["glyph", "key", "title", "priority", "assignee"] as const) {
         expect(placeOf(row, parts[part])?.left, `${screen} ${part}`).toBe(
           placeOf(work, reference[part])?.left,
         );
       }
-      // The key and title share the first line; the fields are a line of cells under it.
-      expect(Math.abs(top(parts.key) - top(parts.title)), screen).toBeLessThan(6);
-      expect(top(parts.priority), screen).toBeGreaterThan(top(parts.title));
-      expect(Math.abs(top(parts.assignee) - top(parts.priority)), screen).toBeLessThan(6);
-    }
-    for (const screen of WORK_SCREENS) {
-      const row = rowOf(screen);
-      const parts = partsOf(row);
-      expect(parts.cells, screen).toEqual([
-        "status",
-        "priority",
-        "assignee",
-        "delivery",
-        "updated",
-        "labels",
-      ]);
-      // The status leads the cells and opens the statuses the item can move to.
-      expect(parts.status?.textContent, screen).toBe("In progress");
-      expect(parts.status?.closest("[data-row-control='status']"), screen).not.toBeNull();
-      for (const part of ["status", "priority", "assignee"] as const) {
-        expect(placeOf(row, parts[part])?.left, `${screen} ${part}`).toBe(
-          placeOf(work, reference[part])?.left,
-        );
-      }
-      expect(placeOf(row, parts.priority)!.left, screen).toBeGreaterThan(
-        placeOf(row, parts.status)!.left,
-      );
-    }
-    const running = rowOf("Running");
-    for (const screen of FACTORY_SCREENS) {
-      const row = rowOf(screen);
-      const parts = partsOf(row);
-      // The delivery says when it moved, so Factory's table has no column of the item's last change.
-      expect(parts.cells, screen).toEqual(["status", "priority", "assignee", "delivery", "labels"]);
-      expect(parts.status?.textContent, screen).toBe(
-        screen === "Up next" ? "To do" : "In progress",
-      );
-      expect(parts.status?.closest("[data-row-control='status']"), screen).not.toBeNull();
-      for (const part of ["status", "priority", "assignee"] as const) {
-        expect(placeOf(row, parts[part])?.left, `${screen} ${part}`).toBe(
-          placeOf(running, partsOf(running)[part])?.left,
-        );
-      }
-      expect(placeOf(row, parts.assignee)!.left, screen).toBeGreaterThan(
-        placeOf(row, parts.priority)!.left,
-      );
-    }
-    // Up next keeps its place before the key, in the reference slot.
-    expect(rowOf("Up next").querySelector("[data-row-place]")?.textContent).toBe("1");
-    // The status is a row's one badge; a delivery's state is in its own cell. Work's glyph carries
-    // its tone, where a group's header may leave no word of it.
-    for (const screen of SCREENS) {
-      expect(rowOf(screen).querySelectorAll('[data-slot="badge"]'), screen).toHaveLength(1);
-      const tone = rowOf(screen).querySelector("[data-row-glyph-tone]");
-      expect(tone !== null, screen).toBe(screen.startsWith("Work"));
+      // The mark says the status, so no row carries a badge.
+      expect(row.querySelectorAll('[data-slot="badge"]'), screen).toHaveLength(0);
     }
   });
 
-  it("starts a narrow row's cells under its key, wrapped, on both pages", async () => {
+  it("says the same of one delivery, with the same button, on Work and on Factory", async () => {
     using _styles = appStyles();
-    await using _screen = await mount(400);
-    for (const screen of SCREENS) {
-      const row = rowOf(screen);
-      const parts = partsOf(row);
-      const first = parts.status;
-      expect(first, screen).not.toBeNull();
-      expect(placeOf(row, first)?.left, screen).toBe(placeOf(row, parts.key)?.left);
-      expect(first!.getBoundingClientRect().top, screen).toBeGreaterThan(
-        parts.title!.getBoundingClientRect().top,
-      );
-      // Nothing is cut off: the cells take as many lines as they need inside the row.
-      const cells = row.querySelector<HTMLElement>("[data-fd-row-cells]")!;
-      expect(cells.scrollWidth, screen).toBeLessThanOrEqual(cells.clientWidth);
-    }
-  });
-
-  it("starts each finished row's delivery after its priority and assignee, and its labels after that, in columns", async () => {
-    using _styles = appStyles();
-    const finishedOf = (
-      key: string,
-      number: number,
-      labels: ReadonlyArray<string>,
-      priority: string | null,
-      assignee: typeof amy | null,
-    ) => {
-      const item = {
-        ...initialItem,
-        ref: { sourceId, itemId: WorkItemId.make(key) },
-        key,
-        title: `Title of ${key}`,
-        priority,
-        assignee,
-        labels,
-      } as unknown as WorkItemSummary;
-      return {
-        deliveryId: FactoryDeliveryId.make(key),
-        projectId,
-        itemRef: item.ref,
-        key,
-        title: item.title,
-        status: "done" as const,
-        pullRequest: { number, url: `https://example.test/pull/${number}` },
-        startedAt: "2026-12-11T07:00:00.000Z",
-        endedAt: number === 435 ? "2026-12-11T08:00:00.000Z" : "2026-12-11T08:30:00.000Z",
-        item: factoryDeliveryItem(item),
-      };
+    await using _screen = await mount();
+    const blocked = {
+      phrase: "Verify failed",
+      reason: "twice with the same failure.",
+      move: "Resume",
     };
-    const finished = factoryFinished(
-      [
-        {
-          environmentId,
-          deliveries: [
-            finishedOf("fd-2", 435, ["work", "design"], "medium", amy),
-            finishedOf("fd-3", 1431, ["settings", "work", "factory", "design"], "low", null),
-            // Without a priority or an assignee, its delivery still starts in the column.
-            finishedOf("fd-4", 1432, ["work", "factory", "design"], null, null),
-          ],
-        },
-      ],
-      nowMs,
-      m,
-    );
-    await using _screen = await render(
-      <div style={{ width: 1000 }}>
-        <FactoryRowEditingProvider
-          people={() => []}
-          onStale={() => undefined}
-          openItem={() => undefined}
-        >
-          <FdListTable {...FACTORY_TABLE}>
-            <FinishedRecently finished={finished} />
-          </FdListTable>
-        </FactoryRowEditingProvider>
-      </div>,
-      { router: false },
-    );
-    const rows = [...document.querySelectorAll<HTMLElement>('[role="listitem"]')];
-    expect(rows).toHaveLength(3);
-    const partsOfRow = (row: HTMLElement) => {
-      // Each is measured by its column's cell, which a row without the field keeps blank.
-      const priority = row.querySelector('[data-fd-row-cell="priority"]')!;
-      const assignee = row.querySelector('[data-fd-row-cell="assignee"]')!;
-      const delivery = row.querySelector('[data-fd-row-cell="delivery"] [data-row-delivery]');
-      const labels = row.querySelector('[data-fd-row-cell="labels"] [data-row-labels]');
-      expect(delivery?.textContent).toContain("Merged");
-      expect(labels?.textContent).toContain("design");
-      return { priority, assignee, delivery: delivery!, labels: labels! };
-    };
-    const left = (node: Element) => node.getBoundingClientRect().left;
-    const all = rows.map(partsOfRow);
-    const [first, second] = all;
-    for (const parts of all) {
-      // One line: the priority, the assignee, then the delivery, then the labels.
-      expect(left(parts.assignee)).toBeGreaterThan(left(parts.priority));
-      expect(left(parts.delivery)).toBeGreaterThan(left(parts.assignee));
-      expect(left(parts.labels)).toBeGreaterThan(left(parts.delivery));
-      const top = (node: Element) => node.getBoundingClientRect().top;
-      expect(Math.abs(top(parts.labels) - top(parts.delivery))).toBeLessThan(4);
+    for (const screen of ["Work", "Work, Needs you", "Blocked"] as const) {
+      expect(saidBy(rowOf(screen)), screen).toEqual(blocked);
     }
-    for (const parts of all) {
-      expect(Math.abs(left(parts.priority) - left(first!.priority))).toBeLessThanOrEqual(1);
-      expect(Math.abs(left(parts.delivery) - left(first!.delivery))).toBeLessThanOrEqual(1);
-      expect(Math.abs(left(parts.labels) - left(first!.labels))).toBeLessThanOrEqual(1);
+    for (const screen of ["Work, In progress", "Running"] as const) {
+      expect(saidBy(rowOf(screen)), screen).toEqual({
+        phrase: "Author",
+        reason: undefined,
+        move: "",
+      });
     }
-    expect(second).toBeDefined();
-    // The labels start after every row's delivery, which its column holds.
-    for (const parts of all) {
-      for (const other of all) {
-        expect(left(parts.labels)).toBeGreaterThanOrEqual(
-          other.delivery.getBoundingClientRect().right,
-        );
-      }
-    }
+    expect(saidBy(rowOf("Up next")).phrase).toBe("Queued 1st");
+    expect(saidBy(rowOf("Finished")).phrase).toBe("Merged");
   });
 
   it("opens the item's statuses from a Factory row's status", async () => {
@@ -631,54 +462,6 @@ describe("one item on the Work and Factory lists", () => {
       await userEvent.keyboard("{Escape}");
       await expect.element(current).not.toBeInTheDocument();
     }
-  });
-
-  it("draws a delivery's pipeline in its row, naming every step only where the column has room", async () => {
-    using _styles = appStyles();
-    const namesShown = () =>
-      [...rowOf("Running").querySelectorAll<HTMLElement>("[data-stage-name]")]
-        .filter((name) => name.getBoundingClientRect().width > 1)
-        .map((name) => name.textContent);
-    for (const [width, names] of [
-      [1200, ["Author", "Verify", "Review", "Pull request", "Merge"]],
-      [400, ["Author"]],
-    ] as const) {
-      await using _screen = await mount(width);
-      expect(namesShown(), `${width}`).toEqual(names);
-      for (const screen of ["Running", "Blocked"] as const) {
-        const cell = rowOf(screen).querySelector<HTMLElement>('[data-fd-row-cell="delivery"]')!;
-        const list = cell.querySelector('[role="list"]')!.getBoundingClientRect();
-        expect(list.right, `${screen} ${width}`).toBeLessThanOrEqual(
-          cell.getBoundingClientRect().right + 0.5,
-        );
-      }
-    }
-  });
-
-  it("gives a Work row its delivery's state: a glyph tone and a word", async () => {
-    using _styles = appStyles();
-    await using _screen = await mount();
-    const toneOf = (screen: Parameters<typeof rowOf>[0]) =>
-      rowOf(screen).querySelector("[data-row-glyph-tone]")?.getAttribute("data-row-glyph-tone");
-    const wordOf = (screen: Parameters<typeof rowOf>[0]) =>
-      rowOf(screen).querySelector("[data-row-delivery] [data-row-delivery-state]")?.textContent;
-    for (const screen of ["Work", "Work, Needs you"] as const) {
-      expect(toneOf(screen), screen).toBe("attention");
-      expect(wordOf(screen), screen).toBe("Blocked");
-      // Why it waits sits under the meta, as the Factory row's reason does.
-      const priority = rowOf(screen).querySelector("[data-row-control='priority']")!;
-      const line = rowOf(screen).querySelector("[data-row-delivery-line]");
-      // It leads with what clears the block, and why it stopped follows.
-      expect(line?.textContent, screen).toMatch(
-        /^Resume to start again from verify.*Factory stopped/,
-      );
-      expect(line!.getBoundingClientRect().top, screen).toBeGreaterThan(
-        priority.getBoundingClientRect().bottom - 1,
-      );
-    }
-    // Under In progress the running delivery gives the glyph its tone and the meta its stage.
-    expect(toneOf("Work, In progress")).toBe("active");
-    expect(wordOf("Work, In progress")).toBe("Author");
   });
 
   it("changes the priority from a Factory row, and Work shows it", async () => {
@@ -715,7 +498,7 @@ describe("one item on the Work and Factory lists", () => {
     using _styles = appStyles();
     await using _screen = await mount();
     const row = rowOf("Blocked");
-    await userEvent.click(row.querySelector<HTMLElement>("[data-fd-row-aside-layout] button")!, {
+    await userEvent.click(row.querySelector<HTMLElement>("[data-fd-row-open]")!, {
       button: "right",
     });
     await userEvent.click(page.getByRole("menuitem", { name: "Rename" }));
@@ -750,7 +533,7 @@ describe("one item on the Work and Factory lists", () => {
     const menus = new Map<string, ReadonlyArray<string | null>>();
     for (const screen of ["Work", "Running"] as const) {
       const row = rowOf(screen);
-      await userEvent.click(row.querySelector<HTMLElement>("[data-fd-row-aside-layout] button")!, {
+      await userEvent.click(row.querySelector<HTMLElement>("[data-fd-row-open]")!, {
         button: "right",
       });
       const fromRightClick = await entries();

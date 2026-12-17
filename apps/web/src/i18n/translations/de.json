@@ -5185,6 +5185,12 @@
   "0cb3ef0a31d378bd": [["count"], " Std."],
   "1c5bbc27975de5fd": [["count"], " T."],
   "c43bf503e3b39e97": ["blockiert seit ", ["elapsed"]],
+  "eed5e0712426737e": "Asks you",
+  "410c918e598b5c44": "Ready to merge",
+  "e9d598b185476a2d": "Verify failed",
+  "dc4178052c085e1f": [["stage"], " stopped"],
+  "dcc544a76fc0c5a7": ["Stopped in ", ["stage"]],
+  "e90f1fd54ed336d4": "Plan ready",
   "11a79e2a909f81a2": [
     [
       "count",
@@ -5926,9 +5932,13 @@
   "c7eee0dc6ca34974": "Abgebrochen",
   "b677f985b6935ff9": "Unbekannt",
   "59abfaf45647c146": ["vor ", ["key"]],
+  "b96c50c3a1c4bc2b": [["place"], "st"],
+  "a5a93fe002ca36ff": [["place"], "nd"],
+  "5a034632618c94ec": [["place"], "rd"],
+  "94ca918eb444646b": [["place"], "th"],
   "c6b95b5e2277db08": "Waits on you",
-  "134892abcf853ebb": ["nach ", ["key"]],
-  "d09e51ec3cc7ad40": "Als Nächstes",
+  "1e46cba0dd8f2dd9": ["Waits on ", ["key"]],
+  "99f44a2fb3445996": ["Queued ", ["place"]],
   "316c51f5ae60085f": ["wartet auf ", ["key"]],
   "7b316e4cbec18d27": ["wartet auf ", ["key"], " und ", ["count"], " weitere"],
   "5ce061e90923e7b0": ["Waits on ", ["keys"]],
@@ -22112,9 +22122,6 @@
   "30e5685f395a35b8": "Pull Request öffnen",
   "196fdbad371c6631": "Element öffnen",
   "108445da994290ce": "Wird fortgesetzt…",
-  "fefdf312fff9e9f3": "Fortsetzen",
-  "c473aaf93dfb864c": "Plan prüfen",
-  "74a70575448e22cd": "Answer",
   "9f8512c6e69a6f95": "Resume without an answer",
   "62fb42b638eaedc1": "Nach dieser Phase stoppen",
   "5d4b16777d8d0444": "Wird abgebrochen…",
@@ -22126,6 +22133,7 @@
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Factory wird geladen…",
   "babcd4b974e6ebd8": "Pull Request öffnen",
+  "fefdf312fff9e9f3": "Fortsetzen",
   "ec7ea4b11b2d8383": "Weitere Aktionen der Lieferung",
   "309b41cb75948fe6": "Wird geliefert…",
   "aa9bd35439d94b81": "Was diese Lieferung als Nächstes braucht",
@@ -22512,7 +22520,6 @@
     },
     " out"
   ],
-  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "Liefern",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -22541,29 +22548,22 @@
   "91335fa292c762a8": "Weitere Elemente stehen in der Warteschlange.",
   "a6e1d478878588a5": "Als Nächstes",
   "e89d61e474d27c04": "Waiting on other items",
-  "1cdbdb6e059110f2": "Waits on you",
-  "69961bb44d534f58": [
-    "nach ",
+  "76ac505cbf2f6e5e": [
+    "Waits on",
+    " ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "fb6f256a0499a54f": [
-    "nach ",
+  "f674228bf2a4ae95": [
+    "and ",
     {
       "i": 1,
       "v": "v"
     },
-    " und ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " weiteren"
+    " more"
   ],
-  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
-  "a124061a83d46f7b": ["Pull Request von ", ["key"], " mergen"],
   "b77abfc5df4e6a2c": "Du",
   "5b9452d8167d0e4b": "Automatisch",
   "2379b305ed4cc424": "Pipeline",
@@ -22603,6 +22603,10 @@
   "6817c805eeb5398e": "Factory öffnen",
   "8a590279df9fe1ee": "Lieferung nach dieser Phase stoppen",
   "f1043493ec1eab15": "Arbeitselement liefern",
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
+  "c473aaf93dfb864c": "Plan prüfen",
+  "a124061a83d46f7b": ["Pull Request von ", ["key"], " mergen"],
+  "74a70575448e22cd": "Answer",
   "7dfddc44ebc6addf": "Wird geprüft, was der Abbruch beendet…",
   "ebcec93a4d919b01": [
     "Lieferung von ",
@@ -22613,11 +22617,11 @@
     " abbrechen?"
   ],
   "3060426f9f2a2610": "Lieferung abbrechen",
-  "552ae1b4b2538872": "Status",
+  "adb575bbc4b57295": "State",
+  "4d4ee2add914ffb0": "Project",
   "9ca409a0fc81ab38": "Priority",
   "be7b96e8255dbe82": "Assignee",
   "08913452bb275c1b": "Labels",
-  "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
   "dfd70c724f680ab4": "Show fewer",
@@ -23288,7 +23292,7 @@
   "fb40693aea388a7f": [["status"], " is not in this item's workflow."],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "a49da190d84e03d9": ["Title of ", ["key"]],
-  "83295048fb9a7ed8": ["Status of ", ["key"]],
+  "95fc595274fe6740": ["Status: ", ["status"]],
   "6738d52f5e7831f6": "Assignee",
   "cc3cd8e5d9a5be7c": "Find a person…",
   "ad11534ec878a1f3": "Status",

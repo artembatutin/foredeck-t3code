@@ -33,6 +33,9 @@ export {
   factoryFleetRowPresentation,
   factoryFleetRowSince,
   factoryFleetRowStage,
+  type FactoryRowState,
+  factoryRowState,
+  type FactoryRowStateTone,
 } from "./fleetRow.ts";
 export {
   createFactoryFleetAtom,

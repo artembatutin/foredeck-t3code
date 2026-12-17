@@ -212,6 +212,7 @@ vi.mock("../../state/entities", () => ({
   useAllEnvironmentShellsBootstrapped: () => true,
   useProjects: () => world.projects,
   useThreadShells: () => world.shells,
+  useQuietThreadShell: () => null,
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (data: unknown) => ({ data, error: null, refresh: () => undefined }),
@@ -267,6 +268,7 @@ vi.mock("./WorkItemDetail", () => ({
 }));
 vi.mock("./shared", async (importOriginal) => ({
   workItemSignalTone: (await importOriginal<typeof import("./shared")>()).workItemSignalTone,
+  workStatusName: (await importOriginal<typeof import("./shared")>()).workStatusName,
   SOURCE_KIND_LABELS: { markdown: "Markdown" },
   WorkRepairNotice: () => null,
   WorkSourceGlyph: () => null,
@@ -306,7 +308,7 @@ import { Badge } from "../../components/ui/badge";
 import { FactoryWorkRowSignal } from "../factory";
 import { forgetKeptValues } from "../kept-place";
 import { useWorkCommentDrafts } from "./commentDraft";
-import { WorkStatusBadge } from "./shared";
+import { WorkStatusBadge, WorkStatusMark } from "./shared";
 import {
   newWorkItemSearch,
   validateWorkSearch,
@@ -357,18 +359,28 @@ const labelOf = (children: unknown) =>
   isValidElement<{ children?: unknown }>(children) ? children.props.children : children;
 const linkTo = (itemId: string, environmentId: EnvironmentId = envA) =>
   workItemLinkTarget({ environmentId, projectId, ref: refOf(itemId) }).search;
+const openers = (root: ReactTestInstance) =>
+  root.findAll((node) => node.type === "button" && node.props["data-fd-row-open"] !== undefined);
+const deepTexts = (node: ReactTestInstance): Array<string> =>
+  node.children.flatMap((child) => (typeof child === "string" ? [child] : deepTexts(child)));
+/** A row's two lines from its opener: the key and title, then what its columns say. */
+const rowTexts = (opener: ReactTestInstance) => deepTexts(opener.parent!.parent!);
 const rows = (view: ReactTestRenderer) =>
-  view.root
-    .findAllByType("button")
-    .filter((node) => "aria-current" in node.props)
-    .map((node) => ({
-      current: node.props["aria-current"] === "true",
-      text: node
-        .findAllByType("span")
-        .flatMap((span) => span.children)
-        .filter((child) => typeof child === "string")
-        .join(" "),
-    }));
+  openers(view.root).map((node) => ({
+    current: node.props["aria-current"] === "true",
+    text: rowTexts(node).join(" "),
+  }));
+/** The two lines of the row that holds an item, by its key. */
+const rowText = (view: ReactTestRenderer, key: string) =>
+  rowTexts(
+    openers(
+      view.root.find(
+        (node) =>
+          node.props["data-work-item"] !== undefined &&
+          String(node.props["data-work-item"]).endsWith(`:${key}`),
+      ),
+    )[0]!,
+  ).join(" ");
 const groups = (view: ReactTestRenderer) =>
   view.root
     .findAll((node) => node.type === "section" && node.props["aria-labelledby"] !== undefined)
@@ -385,16 +397,7 @@ const groups = (view: ReactTestRenderer) =>
           .join(""),
         open: header.props["aria-expanded"] as boolean,
         toggle: () => header.props.onClick(),
-        rows: group
-          .findAllByType("button")
-          .filter((node) => "aria-current" in node.props)
-          .map(
-            (node) =>
-              node
-                .findAllByType("span")
-                .flatMap((span) => span.children)
-                .find((child) => typeof child === "string") as string,
-          ),
+        rows: openers(group).map((node) => rowTexts(node)[0]!),
       };
     });
 const details = (view: ReactTestRenderer) =>
@@ -2494,31 +2497,27 @@ describe("an item another item holds", () => {
   const held = (itemId: string) =>
     item(itemId, { blocked: true, blockedBy: ["fd-first"], updatedAt: "2026-10-30T00:00:00.000Z" });
   /** A row signal that hints `queued` for the keys given and places them as Factory does. */
-  const queueing = (queued: ReadonlyArray<string>, badge?: { key: string; text: string }) =>
-    Object.assign(
-      ({ item: shown, fallback }: { item: TestItem; fallback: ReactNode }) =>
-        badge?.key === shown.key ? createElement("span", null, badge.text) : fallback,
-      {
-        GroupHints: ({
-          children,
-        }: {
-          children: (hintOf: (entry: { key: string }) => string | null) => ReactNode;
-        }) => children((entry) => (queued.includes(entry.key) ? "queued" : null)),
-        queuePlaces: (
-          items: ReadonlyArray<TestItem>,
-          keyOf: (ref: { sourceId: string; itemId: string }) => string | undefined,
-        ) =>
-          items.map((entry) => ({
-            item: entry,
-            place: entry.blocked
-              ? {
-                  kind: "after",
-                  key: keyOf({ sourceId, itemId: entry.blockedBy[0]! }) ?? entry.blockedBy[0],
-                }
-              : { kind: "next" },
-          })),
-      },
-    );
+  const queueing = (queued: ReadonlyArray<string>) =>
+    Object.assign(({ fallback }: { item: TestItem; fallback: ReactNode }) => fallback, {
+      GroupHints: ({
+        children,
+      }: {
+        children: (hintOf: (entry: { key: string }) => string | null) => ReactNode;
+      }) => children((entry) => (queued.includes(entry.key) ? "queued" : null)),
+      queuePlaces: (
+        items: ReadonlyArray<TestItem>,
+        keyOf: (ref: { sourceId: string; itemId: string }) => string | undefined,
+      ) =>
+        items.map((entry) => ({
+          item: entry,
+          place: entry.blocked
+            ? {
+                kind: "after",
+                key: keyOf({ sourceId, itemId: entry.blockedBy[0]! }) ?? entry.blockedBy[0],
+              }
+            : { kind: "next" },
+        })),
+    });
   const show = async (raw: Record<string, unknown>, rowSignal?: unknown) => {
     let view!: ReactTestRenderer;
     await act(async () => {
@@ -2532,19 +2531,6 @@ describe("an item another item holds", () => {
     views.push(view);
     return view;
   };
-  /** Every text a row's button holds, its accessible name, however deep it sits. */
-  const deepText = (node: ReactTestInstance): string =>
-    node.children.map((child) => (typeof child === "string" ? child : deepText(child))).join(" ");
-  const rowOf = (view: ReactTestRenderer, key: string) =>
-    deepText(
-      view.root
-        .find(
-          (node) =>
-            node.props["data-work-item"] !== undefined &&
-            String(node.props["data-work-item"]).endsWith(`:${key}`),
-        )
-        .find((node) => node.type === "button" && "aria-current" in node.props),
-    );
   const occurrences = (text: string, part: string) => text.split(part).length - 1;
   const boardPlace = (view: ReactTestRenderer, key: string) => {
     const props = view.root.findAllByType("aside").find((node) => node.props["data-board"])!.props;
@@ -2562,17 +2548,16 @@ describe("an item another item holds", () => {
 
   it("says what its row waits on instead of Blocked", async () => {
     const view = await show({ project: "env-a:project-a" });
-    const text = rowOf(view, "fd-held");
+    const text = rowText(view, "fd-held");
     expect(text).not.toContain("Blocked");
     expect(text).toContain("waits on fd-first");
-    expect(rowOf(view, "fd-first")).not.toContain("waits on");
+    expect(rowText(view, "fd-first")).not.toContain("waits on");
   });
 
   it("names a queued row's blocker once, as its place", async () => {
     const view = await show({ project: "env-a:project-a" }, queueing(["fd-held"]));
-    const text = rowOf(view, "fd-held");
-    expect(occurrences(text, "after fd-first")).toBe(1);
-    expect(text).not.toContain("waits on");
+    const text = rowText(view, "fd-held");
+    expect(occurrences(text, "Waits on")).toBe(1);
     expect(text).not.toContain("Blocked");
   });
 
@@ -2583,18 +2568,8 @@ describe("an item another item holds", () => {
       queueing(["fd-queued"]),
     );
     expect(boardPlace(view, "fd-held")).toBe("waits on fd-first");
-    expect(boardPlace(view, "fd-queued")).toBe("after fd-first");
+    expect(boardPlace(view, "fd-queued")).toBe("Waits on fd-first");
     expect(boardPlace(view, "fd-first")).toBeUndefined();
-  });
-
-  it("keeps the Blocked mark of a delivery that waits on the owner", async () => {
-    world.items = [...world.items, item("fd-owner")];
-    const view = await show(
-      { project: "env-a:project-a" },
-      queueing([], { key: "fd-owner", text: "Blocked" }),
-    );
-    expect(rowOf(view, "fd-owner")).toContain("Blocked");
-    expect(rowOf(view, "fd-held")).not.toContain("Blocked");
   });
 });
 
@@ -3275,6 +3250,7 @@ describe("a row under Factory's group headers", () => {
     presentation: { word: delivery.word, tone: delivery.tone, yours: delivery.yours },
     deliveryStatus: delivery.status,
     stage: delivery.stage,
+    stages: [],
     needsYou,
     pullRequestLine: undefined,
     action: null,
@@ -3292,18 +3268,6 @@ describe("a row under Factory's group headers", () => {
     views.push(view);
     return view;
   };
-  const deepText = (node: ReactTestInstance): string =>
-    node.children.map((child) => (typeof child === "string" ? child : deepText(child))).join(" ");
-  const rowOf = (view: ReactTestRenderer, key: string) =>
-    deepText(
-      view.root
-        .find(
-          (node) =>
-            node.props["data-work-item"] !== undefined &&
-            String(node.props["data-work-item"]).endsWith(`:${key}`),
-        )
-        .find((node) => node.type === "button" && "aria-current" in node.props),
-    );
   const groupOf = (view: ReactTestRenderer, key: string) =>
     groups(view).find((group) => group.rows.includes(key))?.name;
   const occurrences = (text: string, part: string) => text.split(part).length - 1;
@@ -3330,16 +3294,11 @@ describe("a row under Factory's group headers", () => {
     ];
   });
 
-  it("shows a queued row's place under Queued without a Queued badge, and the badge in a search", async () => {
+  it("shows a queued row's place under Queued", async () => {
     const grouped = await show({});
     expect(groupOf(grouped, "fd-queued")).toBe("Queued");
-    const text = rowOf(grouped, "fd-queued");
-    expect(text).toContain("Next");
-    expect(text).not.toContain("Queued");
-
-    const found = await show({ q: "Cache" });
-    expect(groups(found)).toEqual([]);
-    expect(rowOf(found, "fd-queued")).toContain("Queued");
+    const text = rowText(grouped, "fd-queued");
+    expect(text).toContain("Queued 1st");
   });
 
   /** A blocked delivery of an item, listed as Factory's fleet lists it. */
@@ -3368,7 +3327,7 @@ describe("a row under Factory's group headers", () => {
       },
     ])[0]!;
 
-  it("says Needs you and the owner's question on a row blocked on their decision", async () => {
+  it("says it asks you and the owner's question on a row blocked on their decision", async () => {
     world.items = [
       item("fd-ask", {
         title: "Run the workflow",
@@ -3388,8 +3347,8 @@ describe("a row under Factory's group headers", () => {
     ];
     const view = await show({});
     expect(groupOf(view, "fd-ask")).toBe("Needs you");
-    const text = rowOf(view, "fd-ask");
-    expect(text).toContain("Needs you");
+    const text = rowText(view, "fd-ask");
+    expect(text).toContain("Asks you");
     expect(text).toContain("Enable GitHub Actions on the repository and add the dependency secret");
     expect(text).not.toContain("needs your decision");
     // The tracker's status stays in the panel.
@@ -3430,13 +3389,13 @@ describe("a row under Factory's group headers", () => {
         ],
       }),
     ];
-    const text = rowOf(await show({}), "fd-review");
+    const text = rowText(await show({}), "fd-review");
     expect(text).toContain(ask);
-    expect(text).toContain("Needs you");
+    expect(text).toContain("Asks you");
     expect(text).not.toContain("stopped repairing");
   });
 
-  it("says Factory stopped and Blocked, not Needs you, on a row blocked with no ask", async () => {
+  it("says Blocked and why, not that it asks, on a row blocked with no ask", async () => {
     world.items = [item("fd-stopped", { title: "Fix login", status: "in_progress" })];
     world.fleetRows = [
       blockedRow("fd-stopped", {
@@ -3447,15 +3406,13 @@ describe("a row under Factory's group headers", () => {
     ];
     const view = await show({});
     expect(groupOf(view, "fd-stopped")).toBe("Needs you");
-    const text = rowOf(view, "fd-stopped");
-    expect(text).toContain(
-      "Factory stopped: The review blocked on the same findings after a repair",
-    );
+    const text = rowText(view, "fd-stopped");
+    expect(text).toContain("Blocked The review blocked on the same findings after a repair");
     expect(text).toContain("Blocked");
-    expect(text).not.toContain("Needs you");
+    expect(text).not.toContain("Asks you");
   });
 
-  it("says a delivery's state once, as a word and a glyph tone, its one badge the item's status", async () => {
+  it("says a delivery's state once, in words, with no badge", async () => {
     world.items = [item("fd-stopped", { title: "Fix login", status: "in_progress" })];
     world.fleetRows = [
       blockedRow("fd-stopped", {
@@ -3472,20 +3429,14 @@ describe("a row under Factory's group headers", () => {
     );
     const marked = (attribute: string) =>
       row.findAll((node) => typeof node.type === "string" && node.props[attribute] !== undefined);
-    expect(marked("data-row-delivery-state").map((node) => deepText(node).trim())).toEqual([
+    expect(marked("data-row-state-phrase").map((node) => deepTexts(node).join(""))).toEqual([
       "Blocked",
     ]);
-    expect(marked("data-row-glyph-tone").map((node) => node.props["data-row-glyph-tone"])).toEqual([
-      "attention",
-    ]);
-    // Its one badge is the item's own status; the delivery draws none.
-    expect(row.findAllByType(WorkStatusBadge).map((node) => node.props.status.status)).toEqual([
-      "in_progress",
-    ]);
+    expect(row.findAllByType(WorkStatusBadge)).toEqual([]);
     expect(row.findAllByType(Badge)).toEqual([]);
   });
 
-  it("shows each row's own status at the right under every group, as Factory's rows do", async () => {
+  it("marks each row with its own status under every group, as Factory's rows do", async () => {
     world.items = [
       item("fd-queued", { labels: [FACTORY_AUTOPILOT_LABEL], title: "Cache plans" }),
       item("fd-running", { title: "Port sync", status: "in_progress" }),
@@ -3499,7 +3450,7 @@ describe("a row under Factory's group headers", () => {
             node.props["data-work-item"] !== undefined &&
             String(node.props["data-work-item"]).endsWith(`:${key}`),
         )
-        .findAllByType(WorkStatusBadge)
+        .findAllByType(WorkStatusMark)
         .map((node) => node.props.status.status);
     expect(groupOf(view, "fd-queued")).toBe("Queued");
     expect(statusOf("fd-queued")).toEqual(["todo"]);
@@ -3534,7 +3485,7 @@ describe("a row under Factory's group headers", () => {
     });
   });
 
-  it("offers no Resume on a row that asks the owner first", async () => {
+  it("offers Resume on a row that asks its owner in a comment, as Factory's row does", async () => {
     world.items = [item("fd-ask", { title: "Run the workflow", status: "in_progress" })];
     world.fleetRows = [
       blockedRow("fd-ask", {
@@ -3543,17 +3494,13 @@ describe("a row under Factory's group headers", () => {
           "The author needs your decision to go on:\n- Pick the release channel\nAnswer in a comment on the item, then Resume.",
       }),
     ];
-    expect(resumeOf(await show({}), "fd-ask")).toBeUndefined();
+    expect(resumeOf(await show({}), "fd-ask")).toBeDefined();
   });
 
-  it("names a running delivery's stage once under In progress", async () => {
+  it("says a running delivery's stage once, grouped or found by a search", async () => {
     const view = await show({});
     expect(groupOf(view, "fd-running")).toBe("In progress");
-    const text = rowOf(view, "fd-running");
-    expect(occurrences(text, "Author")).toBe(1);
-    expect(text).not.toContain("Running");
-
-    const found = await show({ q: "Port" });
-    expect(rowOf(found, "fd-running")).toContain("Running · Author");
+    expect(occurrences(rowText(view, "fd-running"), "Author")).toBe(1);
+    expect(occurrences(rowText(await show({ q: "Port" }), "fd-running"), "Author")).toBe(1);
   });
 });

@@ -32,14 +32,13 @@ import { Button } from "../../components/ui/button";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { useClientSettings } from "../../hooks/useSettings";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
-import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { isEditableFocused } from "../../lib/editableFocus";
 import { cn } from "../../lib/utils";
-import { FdListColumnsMenu, FdListTable } from "../list-rows";
+import { type FdListColumn, FdListColumnsMenu, FdListTable } from "../list-rows";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
 import { lastWorkSearch, rememberFactorySearch, useKeptScroll, useKeptState } from "../kept-place";
 import { FdPageHeader, FdPageRefreshButton } from "../page-header";
@@ -57,13 +56,13 @@ import { FactoryStartDialogAction } from "./FactoryStartDialogAction";
 import { FactoryThreadDeliveries } from "./FactoryThreadDeliveries";
 import { FactoryThreadSignal } from "./FactoryThreadSignal";
 import { CheckMainNow } from "./CheckMainNow";
-import { FinishedRecently } from "./FactoryFinishedSection";
+import { type FactoryProjectOf, FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryFleetSections } from "./FactoryFleetSections";
 import { FactoryProjectChips } from "./FactoryProjectChips";
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import { FactoryRowEditingProvider, useFactoryOpenItem } from "./FactoryItemRow";
-import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowSince } from "./fleetView";
+import { factoryFleetNotices } from "./fleetView";
 import { FactoryUpNextRows } from "./FactoryUpNextRows";
 import {
   type FactoryUpNextList,
@@ -85,18 +84,14 @@ import {
 import { factoryMainCheckOnHold, factoryMainCheckText } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
+const NONE_OPEN: ReadonlySet<string> = new Set();
+
 /**
  * The Factory page: every active delivery across the connected environments that serve Factory,
  * headed by whose move it is, those that need you first; a Factory server that is not connected
  * is named instead. Each row opens its item in a panel beside the rows, as Work's rows do. Its
  * project chips narrow every section to one project.
  */
-// The delivery column says when a delivery moved, so the item's own last change beside it would be
-// the same time twice; and a column nobody is assigned in would stand blank down the page.
-const WITHOUT_UPDATED = ["updated"] as const;
-const NONE_OPEN: ReadonlySet<string> = new Set();
-const WITHOUT_ASSIGNEE = ["updated", "assignee"] as const;
-
 export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const navigate = useNavigate();
   const gt = useGT();
@@ -107,7 +102,6 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   useLiveRefresh(refreshFleet, { key: "factory-fleet" });
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
   const allFinished = useFactoryFinished(factoryFinishedSince(nowMs));
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const projects = useProjects();
   const { environments } = useEnvironments();
   const projectTitles = new Map(
@@ -175,6 +169,14 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
         }
       : {},
   );
+  const projectOf: FactoryProjectOf = ({ environmentId, projectId }) => {
+    if (!spansProjects) return undefined;
+    const title =
+      projectTitles.get(scopedProjectKey(scopeProjectRef(environmentId, projectId))) ?? projectId;
+    return multipleEnvironments
+      ? `${title} · ${environmentLabels.get(environmentId) ?? environmentId}`
+      : title;
+  };
   const anyFinished = finished.rows.length > 0;
   const projectDeliveries = (list: FactoryUpNextList) =>
     fleet.environments
@@ -239,22 +241,10 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       {rows.length > 0 ? (
         <FactoryFleetSections
           groups={factoryFleetGroups(rows)}
-          renderRow={(row, section) => (
+          renderRow={(row) => (
             <FactoryFleetListRow
               row={row}
-              section={section}
-              metaParts={factoryFleetRowMeta(row, {
-                project:
-                  projectTitles.get(
-                    scopedProjectKey(scopeProjectRef(row.environmentId, row.projectId)),
-                  ) ?? row.projectId,
-                environment: multipleEnvironments
-                  ? (environmentLabels.get(row.environmentId) ?? row.environmentId)
-                  : undefined,
-                nowMs,
-                resolve: messages,
-              }).filter((part) => part.kind !== "project" || spansProjects)}
-              sinceTitle={formatDateTimeTimestamp(factoryFleetRowSince(row), timestampFormat)}
+              project={projectOf(row)}
               onOpen={() => openItem(row.environmentId, row.projectId, { ref: row.itemRef })}
             />
           )}
@@ -301,6 +291,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
             list={list}
             deliveries={projectDeliveries(list)}
             title={upNext.length > 1 ? projectTitle(list) : undefined}
+            project={projectOf(list)}
             toasts={toasts}
             waitingOpen={waitingOpen.has(key)}
             onWaitingOpenChange={(open) => {
@@ -312,7 +303,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           />
         );
       })}
-      {anyFinished ? <FinishedRecently finished={finished} /> : null}
+      {anyFinished ? <FinishedRecently finished={finished} projectOf={projectOf} /> : null}
     </>
   );
   // Every row's item, whose assignees each row's picker suggests.
@@ -349,9 +340,10 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   };
 
   const items = screenItems();
-  const without = items.some(({ assignee }) => assignee !== null)
-    ? WITHOUT_UPDATED
-    : WITHOUT_ASSIGNEE;
+  const without: ReadonlyArray<FdListColumn> = [
+    ...(spansProjects ? [] : (["project"] as const)),
+    ...(items.some(({ assignee }) => assignee !== null) ? [] : (["assignee"] as const)),
+  ];
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="@container/work flex min-h-0 flex-1">
@@ -424,7 +416,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
                 openItem={openItem}
                 open={open}
               >
-                <FdListTable wideDelivery without={without}>
+                <FdListTable without={without}>
                   <div className="space-y-6">{body}</div>
                 </FdListTable>
               </FactoryRowEditingProvider>
@@ -556,6 +548,7 @@ function UpNextList({
   list,
   deliveries,
   title,
+  project,
   toasts,
   waitingOpen,
   onWaitingOpenChange,
@@ -564,6 +557,7 @@ function UpNextList({
   /** The project's deliveries; null while they load. */
   deliveries: Parameters<typeof factoryUpNextReason>[1];
   title: string | undefined;
+  project: string | undefined;
   /** The page's, so a removal's Undo outlives the row and the list it removed. */
   toasts: ReturnType<typeof useWorkToasts>;
   waitingOpen: boolean;
@@ -571,10 +565,10 @@ function UpNextList({
 }) {
   const openItem = useFactoryOpenItem();
   const messages = useMessages();
-  const project = { environmentId: list.environmentId, input: { projectId: list.projectId } };
-  const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
-  const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
-  const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
+  const read = { environmentId: list.environmentId, input: { projectId: list.projectId } };
+  const settings = useEnvironmentQuery(factoryEnvironment.settings(read));
+  const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(read));
+  const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(read));
   const gt = useGT();
   // A failed main check has its own notice above.
   const reason =
@@ -590,6 +584,7 @@ function UpNextList({
     <FactoryUpNextRows
       rows={list.rows}
       title={title}
+      project={project}
       reason={reason}
       settings={
         reason !== null && nextStatus.data?.attempt.type === "at_limit" ? (

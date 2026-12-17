@@ -11,25 +11,17 @@ import type {
   WorkSource,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
+import { useMessages } from "gt-react";
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
 
-import { cn } from "../../lib/utils";
-import {
-  FD_LIST_COLUMNS,
-  FD_TONE_MARK,
-  type FdListColumn,
-  FdListRow,
-  FdRelativeTime,
-  type FdTone,
-  useFdListTable,
-} from "../list-rows";
-import { WorkStatusBadge, WorkStatusMark } from "./shared";
+import { FdItemRow, FdRelativeTime, FdRowState } from "../list-rows";
+import { workStatusName, WorkStatusMark } from "./shared";
 import {
   useWorkItemQuickEdit,
   type WorkItemMenuStatus,
   type WorkQuickUpdate,
 } from "./WorkQuickEdit";
-import { WorkRowAssignee, WorkRowDetails, WorkRowPlace, WorkRowPriority } from "./WorkRowMeta";
+import { WorkRowAssignee, WorkRowDetails, WorkRowPriority } from "./WorkRowMeta";
 
 /** What a screen lets an item's row change, read from the item's source and this connection. */
 export interface WorkItemRowEdit {
@@ -48,8 +40,11 @@ export interface WorkItemRowEdit {
   readonly labels?: (() => ReadonlyMap<string, number>) | undefined;
 }
 
-const rowButton = (listItem: Element | null) =>
-  listItem?.querySelector<HTMLButtonElement>("button") ?? null;
+/** The button that opens an item, in its list row or board card. */
+export const workItemOpener = (listItem: Element | null | undefined) =>
+  listItem?.querySelector<HTMLButtonElement>("[data-fd-row-open]") ??
+  listItem?.querySelector<HTMLButtonElement>("button") ??
+  null;
 
 /**
  * One item's row on the fd lists, Work's and Factory's alike: its edits in place (priority,
@@ -80,7 +75,7 @@ export function useWorkItemListRow({
     priorities: edit.priorities,
     suggestions: edit.suggestions,
     update: edit.update,
-    focusTarget: () => rowButton(listItem.current),
+    focusTarget: () => workItemOpener(listItem.current),
     status: edit.status,
     labelCounts: edit.labels,
     holdOpen: () => holdOpen?.() === true,
@@ -98,134 +93,80 @@ export function useWorkItemListRow({
 }
 
 /**
- * The item's status as its mark, with a delivery's state as a small dot in its tone at its corner; the
- * state's word is in the row's meta, so the dot only marks it.
- */
-export function WorkItemGlyph({
-  status,
-  workflow,
-  tone,
-}: {
-  status: Parameters<typeof WorkStatusBadge>[0]["status"];
-  workflow?: ReadonlyArray<WorkWorkflowStatus> | null | undefined;
-  tone?: FdTone | null | undefined;
-}) {
-  return (
-    <span className="relative flex">
-      <WorkStatusMark status={status} workflow={workflow} className="size-4" />
-      {tone == null ? null : (
-        <span
-          aria-hidden
-          data-row-glyph-tone={tone}
-          className={cn(
-            "absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-2 ring-background",
-            FD_TONE_MARK[tone].dot,
-          )}
-        />
-      )}
-    </span>
-  );
-}
-
-/**
- * The item row both lists draw: the item's status as its mark, the key (after a place, as Up next
- * numbers it), the title and signals on a line of their own; then a table's line of the page's
- * columns: the item's status, priority and assignee, what the screen says of its delivery, when
- * it last changed and its labels. Its one move and its "⋯" menu sit in the aside columns.
+ * The item row both lists draw. Its status is its mark, which opens the statuses; the second line
+ * says what is happening with the item, then its fields, each changed in place.
  */
 export function WorkItemListRowView({
   edits,
   item,
-  tone,
-  place,
   signals,
   statusWorkflow,
   metaParts,
   priorityScheme,
-  delivery,
-  deliveryBelow,
-  deliveryText = false,
+  state,
+  project,
+  time,
   move,
   selected = false,
   onOpen,
 }: {
   edits: ReturnType<typeof useWorkItemListRow>["edits"];
   item: WorkItemSummary;
-  /** A delivery's state, as a dot on the glyph. */
-  tone?: FdTone | null | undefined;
-  /** Before the key: the item's place in an order, as Up next numbers it. */
-  place?: ReactNode;
   signals?: ReactNode;
   /** The source's own statuses, which place an in-progress status's mark. */
   statusWorkflow?: ReadonlyArray<WorkWorkflowStatus> | null;
   metaParts: ReadonlyArray<WorkRowMetaPart>;
   priorityScheme: ReadonlyArray<WorkPriorityOption> | null;
-  /** What the screen says of the item's delivery; without it, the item's place in the queue. */
-  delivery?: ReactNode;
-  /** A line under the cells, such as why the item's delivery waits. */
-  deliveryBelow?: ReactNode;
-  /** Whether `delivery` and `deliveryBelow` are plain text, which the row's button may hold. */
-  deliveryText?: boolean;
+  /** What is happening with the item, an `FdRowState`; without it, its place in a queue. */
+  state?: ReactNode;
+  /** The item's project, where the page lists several. */
+  project?: string | undefined;
+  /** What the time column counts from; the item's last change when left out. */
+  time?: string | undefined;
   move?: ReactNode;
   selected?: boolean;
   onOpen: () => void;
 }) {
-  const table = useFdListTable();
+  const messages = useMessages();
   const edit = edits.metaEdit;
-  const content: Record<FdListColumn, ReactNode> = {
-    status: edits.statusControl(
-      <WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />,
-    ),
-    priority: <WorkRowPriority parts={metaParts} scheme={priorityScheme} edit={edit} />,
-    assignee: <WorkRowAssignee parts={metaParts} edit={edit} />,
-    labels: <WorkRowDetails parts={metaParts} labels={item.labels} edit={edit} />,
-    delivery:
-      delivery == null ? (
-        <WorkRowPlace parts={metaParts} />
-      ) : (
-        <span data-row-delivery="" className="flex min-w-0 flex-1 items-center gap-1.5">
-          {delivery}
-        </span>
-      ),
-    updated: item.updatedAt ? <FdRelativeTime at={item.updatedAt} /> : null,
-  };
-  const cells = (table?.columns ?? FD_LIST_COLUMNS).map((column) => ({
-    id: column,
-    content: content[column],
-  }));
+  const status = workItemStatus(item);
+  const at = time ?? item.updatedAt;
+  const place = metaParts.flatMap((part) => (part.kind === "place" ? [part] : []))[0];
   return (
-    <FdListRow
-      glyph={<WorkItemGlyph status={workItemStatus(item)} workflow={statusWorkflow} tone={tone} />}
-      reference={
-        place == null ? (
-          workItemKeyLabel(item)
-        ) : (
-          <>
-            <span data-row-place="" className="mr-1.5 font-medium text-foreground">
-              {place}
-            </span>
-            {workItemKeyLabel(item)}
-          </>
-        )
-      }
+    <FdItemRow
+      glyph={edits.statusControl(
+        <WorkStatusMark status={status} workflow={statusWorkflow} className="size-4" />,
+        workStatusName(status, messages),
+      )}
+      reference={workItemKeyLabel(item)}
       title={
         // Muted while it waits on an open item, so the rows that can start read first.
         item.blocked ? <span className="text-muted-foreground">{item.title}</span> : item.title
       }
-      signals={signals}
-      // A button cannot hold the meta's controls or the title's field, so the title is the button.
-      linkedMeta={
-        edits.metaEdit !== null ||
-        edits.renaming ||
-        (!deliveryText && (delivery != null || deliveryBelow != null))
-      }
       titleEditor={edits.titleEditor}
-      cells={cells}
-      metaBelow={deliveryBelow}
+      signals={signals}
+      cells={{
+        delivery:
+          state ??
+          (place === undefined ? null : (
+            <FdRowState
+              tone="neutral"
+              phrase={place.text}
+              detail={place.title}
+              onPress={edits.select(onOpen)}
+            />
+          )),
+        project: project === undefined ? null : <span className="truncate">{project}</span>,
+        priority: <WorkRowPriority parts={metaParts} scheme={priorityScheme} edit={edit} />,
+        assignee: <WorkRowAssignee parts={metaParts} edit={edit} />,
+        labels: <WorkRowDetails parts={metaParts} labels={item.labels} edit={edit} />,
+        updated: at ? <FdRelativeTime short at={at} className="pointer-events-auto" /> : null,
+      }}
       selected={selected}
       onSelect={edits.select(onOpen)}
       onSelectPress={edits.press}
-      aside={{ move, menu: edits.menuButton }}
+      move={move}
+      menu={edits.menuButton}
     />
   );
 }
