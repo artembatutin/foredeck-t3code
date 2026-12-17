@@ -954,6 +954,14 @@ cover it), so a second refresh builds on the first one's approved merge, not the
 Any other new commit is still refused. A base Factory cannot read blocks rather
 than merging unchecked. Projects without a verify command skip the check and merge as before.
 
+A delivery across several repositories checks every open pull request's base before asking the
+host for any, and one refresh brings each moved base into its repository, then verifies the
+workspace once. It is all or nothing: a base that conflicts starts one conflict round listing
+files under their repositories and refreshes none, and a refresh merge that fails puts the
+repositories merged before it back at their approved commits. Record accepts each moved
+repository's merge of its approved commit and every other one unchanged. Once one of its pull
+requests merged, the bases are not checked again: what moved them is the delivery's own work.
+
 `FactoryWorker` runs merges of one project under a per-project lock, so the second merge's base
 check sees the first one's merge. The lock is in-process: one server owns a project's deliveries.
 

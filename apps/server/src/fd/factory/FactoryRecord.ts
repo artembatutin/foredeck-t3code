@@ -11,7 +11,11 @@ import * as Schema from "effect/Schema";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import { taskOfChild } from "./FactoryChildren.ts";
 import type { FactoryBranchReadError, FactoryWorktreeMissingError } from "./git/branchFacts.ts";
-import { makeDeliveryCheckouts, readDeliveryWorkspace } from "./git/deliveryWorkspace.ts";
+import {
+  type FactoryDeliveryWorkspaceState,
+  makeDeliveryCheckouts,
+  readDeliveryWorkspace,
+} from "./git/deliveryWorkspace.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
@@ -169,28 +173,51 @@ const make = Effect.gen(function* () {
   /**
    * Whether HEAD is the refresh round's merge commit: its first parent the commit last approved
    * (the reviewed one, or an earlier refresh's merge of it), its second the base tip it merged.
+   * In a workspace, each repository whose base moved holds such a merge of its approved commit,
+   * read from the receipt that approval verified, and every other one that commit unchanged.
    */
   const isRefreshOf = Effect.fn("FactoryRecord.isRefreshOf")(function* (
     delivery: StoredFactoryDelivery,
     worktreePath: string,
     approvedSha: string | null,
+    repositories: FactoryDeliveryWorkspaceState["repositories"],
   ) {
-    const { refresh } = delivery.state;
+    const { refresh, receipts } = delivery.state;
     if (refresh === undefined || approvedSha === null) return false;
     const git = yield* GitVcsDriver.GitVcsDriver;
-    const parents = yield* git
-      .execute({
-        operation: "FactoryRecord.refreshParents",
-        cwd: worktreePath,
-        args: ["rev-list", "--parents", "-n", "1", "HEAD"],
-        allowNonZeroExit: true,
-        timeoutMs: 30_000,
-      })
-      .pipe(
-        Effect.map(({ exitCode, stdout }) => (exitCode === 0 ? stdout.trim().split(" ") : [])),
-        Effect.catchTags({ GitCommandError: () => Effect.succeed([]) }),
-      );
-    return parents.length === 3 && parents[1] === approvedSha && parents[2] === refresh.base;
+    const mergesOnto = (cwd: string, approved: string, base: string) =>
+      git
+        .execute({
+          operation: "FactoryRecord.refreshParents",
+          cwd,
+          args: ["rev-list", "--parents", "-n", "1", "HEAD"],
+          allowNonZeroExit: true,
+          timeoutMs: 30_000,
+        })
+        .pipe(
+          Effect.map(({ exitCode, stdout }) => (exitCode === 0 ? stdout.trim().split(" ") : [])),
+          Effect.catchTags({ GitCommandError: () => Effect.succeed([]) }),
+          Effect.map(
+            (parents) => parents.length === 3 && parents[1] === approved && parents[2] === base,
+          ),
+        );
+    if (!("repositories" in refresh))
+      return yield* mergesOnto(worktreePath, approvedSha, refresh.base);
+    const approved = receipts.findLast(({ headSha }) => headSha === approvedSha)?.repositories;
+    if (approved === undefined || repositories === undefined) return false;
+    for (const { name, path, headSha } of repositories) {
+      const approvedHead = approved.find((verified) => verified.path === name)?.headSha;
+      const moved = refresh.repositories.find((each) => each.name === name);
+      if (approvedHead === undefined) return false;
+      if (
+        moved === undefined
+          ? headSha !== approvedHead
+          : !(yield* mergesOnto(path, approvedHead, moved.base))
+      ) {
+        return false;
+      }
+    }
+    return true;
   });
 
   const record: FactoryRecord["Service"]["record"] = Effect.fn("FactoryRecord.record")(
@@ -219,6 +246,7 @@ const make = Effect.gen(function* () {
           delivery,
           basis.worktreePath,
           approvedSha ?? null,
+          current.repositories,
         ).pipe(Effect.provideContext(gitContext));
         if (!refreshed) differences.push("not_reviewed");
       }

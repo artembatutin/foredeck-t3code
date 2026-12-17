@@ -33,7 +33,9 @@ import type {
   FactoryAcceptedPlan,
   FactoryAcceptedReview,
   FactoryAdvance,
+  FactoryBaseRefresh,
   FactoryBlock,
+  FactoryDeliveryRepository,
   FactoryDeliveryState,
   FactoryEffect,
   FactoryEvent,
@@ -1078,6 +1080,27 @@ const leftOpenInWorkspace = (
 };
 
 /**
+ * A workspace whose named repositories merged their bases: each one's commits are judged from the
+ * base it merged from then on, and the delivery's baseline, its first repository's, with it.
+ */
+const rebased = (
+  delivery: FactoryDeliveryState,
+  baselines: ReadonlyArray<{ readonly name: string; readonly baseline: string }>,
+): FactoryDeliveryState => {
+  const of = (repository: FactoryDeliveryRepository | undefined) =>
+    baselines.find(({ name }) => repository !== undefined && name === repository.name)?.baseline;
+  const repositories = delivery.repositories?.map((repository) => {
+    const baseline = of(repository);
+    return baseline === undefined ? repository : { ...repository, baseline };
+  });
+  return {
+    ...delivery,
+    ...(repositories === undefined ? {} : { repositories }),
+    baseline: of(delivery.repositories?.[0]) ?? delivery.baseline,
+  };
+};
+
+/**
  * A merge effect that merged everything it was asked to: each pull request still open is taken
  * as merged, as the watch would report it, so the last issues the close-out.
  */
@@ -1444,7 +1467,10 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       }
       // Verified alone, the change could still break the base together with what landed on it
       // since: a refresh round brings the base in and verifies it before the host is asked.
-      const refresh = { base: event.base, branch: event.branch };
+      const refresh: FactoryBaseRefresh =
+        "repositories" in event
+          ? { repositories: event.repositories }
+          : { base: event.base, branch: event.branch };
       return issue(
         { ...delivery, status: "running", stage: "refresh", refresh },
         { type: "refresh_base", ...refresh },
@@ -1635,6 +1661,9 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         ...(turn.type === "send_conflict_turn" && event.baseline !== undefined
           ? { baseline: event.baseline }
           : {}),
+        ...(turn.type === "send_conflict_turn" && event.repositoryBaselines !== undefined
+          ? rebased(delivery, event.repositoryBaselines)
+          : {}),
         // The reply to the findings is what the next review round checks.
         reviewResponse:
           turn.type === "send_repair_turn" && turn.kind === "fix-review"
@@ -1792,7 +1821,12 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       if (refreshed === undefined) return unchanged(delivery);
       // Its own commits are judged from the base it merged, which holds others' commits.
       return issue(
-        { ...delivery, baseline: refreshed.base },
+        "repositories" in refreshed
+          ? rebased(
+              delivery,
+              refreshed.repositories.map(({ name, base }) => ({ name, baseline: base })),
+            )
+          : { ...delivery, baseline: refreshed.base },
         { type: "run_command", stage: "refresh" },
       );
     }

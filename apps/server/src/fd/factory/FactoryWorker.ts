@@ -336,7 +336,9 @@ const describeEffect = (effect: FactoryEffect) => {
     case "merge_pr":
       return "merge the pull request";
     case "refresh_base":
-      return `bring in ${effect.branch}'s latest changes`;
+      return "repositories" in effect
+        ? "bring in the latest changes of each repository's base"
+        : `bring in ${effect.branch}'s latest changes`;
     case "close_out":
       return "close out the merged pull request";
     case "create_children":
@@ -837,11 +839,12 @@ const make = Effect.gen(function* () {
       case "send_conflict_turn":
         return pullRequests.readBase(delivery).pipe(
           Effect.flatMap((base) => threads.sendConflictTurn(delivery, effect, base)),
-          Effect.map(({ runId, baseline }): FactoryEvent => ({
+          Effect.map(({ runId, baseline, repositoryBaselines }): FactoryEvent => ({
             type: "turn.started",
             effectId: effect.id,
             runId,
-            baseline,
+            ...(baseline === undefined ? {} : { baseline }),
+            ...(repositoryBaselines === undefined ? {} : { repositoryBaselines }),
           })),
         );
       case "record_approval":
@@ -882,14 +885,20 @@ const make = Effect.gen(function* () {
           )
           .pipe(
             Effect.map((result): FactoryEvent =>
-              result.type === "base_moved"
-                ? {
-                    type: "pr.base_moved",
-                    effectId: effect.id,
-                    base: result.base,
-                    branch: result.branch,
-                  }
-                : { type: "pr.merge_requested", effectId: effect.id, merged: result.merged },
+              result.type === "merged"
+                ? { type: "pr.merge_requested", effectId: effect.id, merged: result.merged }
+                : "repositories" in result
+                  ? {
+                      type: "pr.base_moved",
+                      effectId: effect.id,
+                      repositories: result.repositories,
+                    }
+                  : {
+                      type: "pr.base_moved",
+                      effectId: effect.id,
+                      base: result.base,
+                      branch: result.branch,
+                    },
             ),
             Effect.catchTags({
               FactoryPullRequestConflictError: ({ files }) =>

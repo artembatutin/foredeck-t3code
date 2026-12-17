@@ -178,9 +178,10 @@ export type FactoryEffectRequest =
   /**
    * The base moved since the delivery's approved commit was verified: merge its tip `base`, as
    * fetched from `branch`, into the delivery branch in its worktree with a merge commit, never
-   * rewriting it, and report the new HEAD.
+   * rewriting it, and report the new HEAD. In a workspace, each moved base into its repository,
+   * or none when one cannot merge.
    */
-  | { readonly type: "refresh_base"; readonly base: string; readonly branch: string }
+  | ({ readonly type: "refresh_base" } & FactoryBaseRefresh)
   /**
    * Follow-through after the delivery's pull request merged: set its Work item done, after every
    * child item for a parent, and remove its worktree when it is clean, keeping the branch.
@@ -199,6 +200,25 @@ export type FactoryEffectRequest =
   | { readonly type: "start_child"; readonly child: FactoryDeliveryId };
 
 export type FactoryRepairKind = "fix-verify" | "fix-review";
+
+/** A base tip `base`, as fetched from `branch`, that a refresh round merges in. */
+export interface FactoryMovedBase {
+  readonly base: string;
+  readonly branch: string;
+}
+
+/** A moved base of one repository of a workspace, by its name there. */
+export interface FactoryMovedRepositoryBase extends FactoryMovedBase {
+  readonly name: string;
+}
+
+/**
+ * What a refresh round brings in: the delivery's one base, or in a workspace of several
+ * repositories each base that moved, by repository.
+ */
+export type FactoryBaseRefresh =
+  | FactoryMovedBase
+  | { readonly repositories: ReadonlyArray<FactoryMovedRepositoryBase> };
 
 /** The stages whose failures repair rounds answer, and whose fingerprints stop a loop. */
 export type FactoryRepairedStage = Extract<FactoryStageName, "verify" | "review">;
@@ -795,6 +815,11 @@ export type FactoryEvent =
       readonly effectId: number;
       readonly runId: RunId;
       readonly baseline?: string;
+      /** A workspace's conflict turn: each repository's base tip it asked to merge, by name. */
+      readonly repositoryBaselines?: ReadonlyArray<{
+        readonly name: string;
+        readonly baseline: string;
+      }>;
     }
   | {
       readonly type: "run.finished";
@@ -1010,14 +1035,10 @@ export type FactoryEvent =
   /**
    * A `merge_pr` result for a delivery with a verify command: its base `branch` moved to `base`,
    * which its approved commit does not hold and which merges into it cleanly, so Factory asked the
-   * host for nothing; it brings the base in and verifies again first.
+   * host for nothing; it brings the base in and verifies again first. In a workspace, each
+   * repository whose base moved, before any of its pull requests merged.
    */
-  | {
-      readonly type: "pr.base_moved";
-      readonly effectId: number;
-      readonly base: string;
-      readonly branch: string;
-    }
+  | ({ readonly type: "pr.base_moved"; readonly effectId: number } & FactoryBaseRefresh)
   /** A `refresh_base` result: the base is merged in, and `headSha` is the merge commit. */
   | { readonly type: "base.refreshed"; readonly effectId: number; readonly headSha: string }
   /** A `close_out` result: the items are done and the worktree is removed, or kept. */
@@ -1464,7 +1485,7 @@ export interface FactoryDeliveryState {
    * verifies it, until the merge commit is approved or the round fails. The review passed the
    * delivery's own change, so record approves that merge commit without a new review.
    */
-  readonly refresh?: { readonly base: string; readonly branch: string };
+  readonly refresh?: FactoryBaseRefresh;
   /**
    * Set while the author's report that the item is already done stands: from the run that made it
    * until a repair turn. Its verify and review judge the untouched branch, and a passing review
