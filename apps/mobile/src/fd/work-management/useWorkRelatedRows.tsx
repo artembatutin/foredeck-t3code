@@ -1,4 +1,8 @@
-import type { WorkItemDetail, WorkItemId } from "@t3tools/contracts/fd/work-management";
+import type {
+  WorkItemDetail,
+  WorkItemId,
+  WorkWorkflowStatus,
+} from "@t3tools/contracts/fd/work-management";
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Alert, Pressable } from "react-native";
@@ -6,7 +10,8 @@ import { Alert, Pressable } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ListRow } from "../../components/ui/ListRow";
 import { m } from "../../i18n/messages";
-import { STATUS_LABELS, STATUS_SYMBOLS } from "./shared";
+import { STATUS_LABELS } from "./shared";
+import { WorkStatusMark } from "./WorkStatusMark";
 
 /**
  * Blocked by and Blocking, one row per item with its status where the read gave one. A row opens
@@ -16,11 +21,14 @@ import { STATUS_LABELS, STATUS_SYMBOLS } from "./shared";
  */
 export function useWorkRelatedRows({
   item,
+  workflow = null,
   editable,
   onEdit,
   onOpenItem,
 }: {
   item: Pick<WorkItemDetail, "parent" | "blockedBy" | "blocking" | "related">;
+  /** The item's source's own statuses, which choose each related item's status mark. */
+  workflow?: ReadonlyArray<WorkWorkflowStatus> | null;
   editable: { readonly parent: boolean; readonly blockedBy: boolean };
   onEdit: (field: "parent" | "blockedBy") => void;
   onOpenItem: (itemId: WorkItemId) => void;
@@ -32,10 +40,13 @@ export function useWorkRelatedRows({
     const key = entry?.key ?? itemId;
     const leading =
       entry === undefined ? undefined : (
-        <SymbolView
-          name={STATUS_SYMBOLS[entry.status].icon}
+        <WorkStatusMark
+          status={{
+            status: entry.status,
+            ...(entry.statusName === undefined ? {} : { name: entry.statusName }),
+          }}
+          workflow={workflow}
           size={20}
-          tintColorClassName={STATUS_SYMBOLS[entry.status].tint}
         />
       );
     const description =

@@ -10,9 +10,10 @@ import { Menu } from "../../components/ui/Menu";
 import { useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { STATUS_LABELS, STATUS_SYMBOLS, workCommandError } from "./shared";
+import { STATUS_LABELS, workCommandError } from "./shared";
 import { ThreadProposalRow } from "./ThreadProposalRow";
 import { useWorkReadable, useWorkWritable, workCommands, workEnvironment } from "./state";
+import { WorkStatusMark } from "./WorkStatusMark";
 
 /**
  * The Work items linked to a thread, above its feed, with a way to link another where the
@@ -129,11 +130,7 @@ function LinkedWorkItems(props: {
                 });
               }}
             >
-              <SymbolView
-                name={STATUS_SYMBOLS[link.snapshot.status].icon}
-                size={13}
-                tintColorClassName={STATUS_SYMBOLS[link.snapshot.status].tint}
-              />
+              <WorkStatusMark status={link.snapshot.status} size={13} />
               <Text
                 className="shrink text-xs font-t3-medium text-foreground-muted"
                 numberOfLines={1}

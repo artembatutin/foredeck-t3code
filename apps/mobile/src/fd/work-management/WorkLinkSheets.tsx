@@ -1,4 +1,4 @@
-import { workLinkCandidates } from "@t3tools/client-runtime/fd/work-management";
+import { workItemStatus, workLinkCandidates } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
@@ -11,13 +11,13 @@ import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { Notice } from "../../components/ui/Notice";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { ListFilterMenu } from "../../features/layout/workspace/ListFilterMenu";
 import { useThreadShells } from "../../state/entities";
 import { useDebouncedValue } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { Field, Rows, STATUS_LABELS, STATUS_SYMBOLS, workCommandError, WorkSheet } from "./shared";
+import { Field, Rows, STATUS_LABELS, workCommandError, WorkSheet } from "./shared";
+import { WorkStatusMark } from "./WorkStatusMark";
 import {
   useWorkItem,
   useWorkWritable,
@@ -202,13 +202,7 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
             {items.map((item) => (
               <ListActionRow
                 key={item.ref.itemId}
-                leading={
-                  <SymbolView
-                    name={STATUS_SYMBOLS[item.status].icon}
-                    size={20}
-                    tintColorClassName={STATUS_SYMBOLS[item.status].tint}
-                  />
-                }
+                leading={<WorkStatusMark status={workItemStatus(item)} size={20} />}
                 label={item.title}
                 description={`${item.key} · ${item.nativeStatus?.name ?? m(STATUS_LABELS[item.status])}`}
                 disabled={!canLink}

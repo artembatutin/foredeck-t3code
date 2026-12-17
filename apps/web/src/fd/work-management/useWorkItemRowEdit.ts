@@ -121,6 +121,7 @@ export function useWorkItemRowEdit({
                   workBoardColumnOf(columns, item),
                   null,
                   statusMoves.columnName,
+                  workflow,
                 ),
                 loading: false,
                 onMove: (key) => void statusMoves.move(environmentId, source, item, columns, key),

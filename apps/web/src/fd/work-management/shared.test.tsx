@@ -1,7 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { WORK_STATUS_MARKS } from "@t3tools/client-runtime/fd/work-management";
+import {
+  WORK_STATUS_FAMILIES,
+  type WorkStatusMark as WorkStatusMarkKind,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { WorkStatus } from "@t3tools/contracts/fd/work-management";
 
 import {
@@ -22,31 +25,43 @@ vi.mock("gt-react", async (importOriginal) => ({
 const toneOf = (className: string) => className.split(" ").find((name) => name.startsWith("text-"));
 
 describe("the status marks", () => {
+  // Each family's first mark, and later ones of it, as a workflow chooses them.
+  const MARKS = [
+    ...WORK_STATUS_FAMILIES.map((family) => (family === "progress" ? "progress-1/2" : family)),
+    "progress-1/4",
+    "progress-3/4",
+    "draft-1",
+    "draft-2",
+    "draft-3",
+    "todo-1",
+    "review-1",
+    "testing-1",
+    "blocked-1",
+    "done-1",
+    "cancelled-1",
+  ] as const satisfies ReadonlyArray<WorkStatusMarkKind>;
+
   it("give each mark its own shape, hidden beside its label", () => {
-    const shapes = WORK_STATUS_MARKS.map((mark) =>
-      renderToStaticMarkup(<WorkStatusMark mark={mark} />),
-    );
-    for (const [index, mark] of WORK_STATUS_MARKS.entries()) {
+    const shapes = MARKS.map((mark) => renderToStaticMarkup(<WorkStatusMark mark={mark} />));
+    for (const [index, mark] of MARKS.entries()) {
       expect(shapes[index]).toContain(`data-status-mark="${mark}"`);
       expect(shapes[index]).toContain('aria-hidden="true"');
     }
     const paths = shapes.map((shape) =>
       shape.replace(/ class="[^"]*"|data-status-mark="[^"]*"/g, ""),
     );
-    expect(new Set(paths).size).toBe(WORK_STATUS_MARKS.length);
+    expect(new Set(paths).size).toBe(MARKS.length);
   });
 
-  it("colour each mark from the theme's mark tokens", () => {
+  it("colour each family from the theme's mark tokens, the same for each of its marks", () => {
     expect(
       Object.fromEntries(
-        WORK_STATUS_MARKS.map((mark) => [mark, toneOf(STATUS_MARKS[mark].className)]),
+        WORK_STATUS_FAMILIES.map((family) => [family, toneOf(STATUS_MARKS[family].className)]),
       ),
     ).toEqual({
       draft: "text-muted-foreground",
       todo: "text-work-mark-slate",
-      "progress-quarter": "text-work-mark-amber",
-      "progress-half": "text-work-mark-amber",
-      "progress-three-quarters": "text-work-mark-amber",
+      progress: "text-work-mark-amber",
       review: "text-work-mark-violet",
       testing: "text-work-mark-violet",
       blocked: "text-work-mark-red",
@@ -54,6 +69,10 @@ describe("the status marks", () => {
       cancelled: "text-muted-foreground",
       unknown: "text-muted-foreground",
     });
+    const classOf = (mark: WorkStatusMarkKind) =>
+      /class="([^"]*)"/.exec(renderToStaticMarkup(<WorkStatusMark mark={mark} />))?.[1];
+    expect(classOf("draft-3")).toBe(classOf("draft"));
+    expect(classOf("progress-1/4")).toBe(classOf("progress-1/2"));
   });
 
   it("draw a tracker's status by its name and place in its workflow", () => {
@@ -61,17 +80,26 @@ describe("the status marks", () => {
       { name: "In Progress", status: "in_progress" },
       { name: "In Development", status: "in_progress" },
       { name: "Code Complete", status: "in_progress" },
+      { name: "Backlog", status: "todo" },
+      { name: "In Draft", status: "todo" },
     ] as const;
     const markOf = (status: WorkStatus, name: string) =>
       /data-status-mark="([^"]*)"/.exec(
         renderToStaticMarkup(<WorkStatusMark status={{ status, name }} workflow={workflow} />),
       )?.[1];
     expect([
+      markOf("todo", "Backlog"),
       markOf("todo", "In Draft"),
       markOf("in_progress", "Code Complete"),
       markOf("in_progress", "Ready for QA"),
       markOf("done", "Won't Do"),
-    ]).toEqual(["draft", "progress-three-quarters", "testing", "cancelled"]);
+    ]).toEqual(["draft", "draft-1", "progress-3/4", "testing", "cancelled"]);
+  });
+
+  it("name the status where it shows alone", () => {
+    const mark = renderToStaticMarkup(<WorkStatusMark mark="todo" label="Open" />);
+    expect(mark).toContain('role="img"');
+    expect(mark).toContain('aria-label="Open"');
   });
 
   it("tint a status badge with its mark's colour and name it as its tracker does", () => {

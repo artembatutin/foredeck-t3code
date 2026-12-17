@@ -50,9 +50,12 @@ vi.mock("../../components/ui/ListRow", async () => {
   };
 });
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: harness.openUrl }));
-vi.mock("./shared", () => ({
-  STATUS_SYMBOLS: { in_progress: { icon: "circle", tint: "text-foreground" } },
+// Status marks draw through react-native-svg, which these tests do not load.
+vi.mock("./WorkStatusMark", () => ({
+  WorkStatusMark: () => null,
+  useWorkStatusWorkflows: () => new Map(),
 }));
+vi.mock("./shared", () => ({}));
 
 import { WorkParentRow } from "./WorkParentRow";
 

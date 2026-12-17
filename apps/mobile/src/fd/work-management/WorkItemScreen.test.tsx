@@ -133,6 +133,11 @@ vi.mock("../../state/use-atom-query-runner", () => ({
   useAtomQueryRunner: () => world.readDetail,
 }));
 vi.mock("../../state/use-composer-drafts", () => ({}));
+// Status marks draw through react-native-svg, which these tests do not load.
+vi.mock("./WorkStatusMark", () => ({
+  WorkStatusMark: () => null,
+  useWorkStatusWorkflows: () => new Map(),
+}));
 vi.mock("./shared", () => ({
   MenuRow: ({
     label,
@@ -157,10 +162,6 @@ vi.mock("./shared", () => ({
   Field: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   WorkSheet: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   STATUS_LABELS: { todo: "To do", done: "Done" },
-  STATUS_SYMBOLS: {
-    todo: { icon: "circle", tint: "" },
-    done: { icon: "checkmark.circle", tint: "" },
-  },
 }));
 vi.mock("./state", () => ({
   useWorkItem: () => ({

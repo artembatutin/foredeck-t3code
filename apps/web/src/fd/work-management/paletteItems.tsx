@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { workItemStatus } from "@t3tools/client-runtime/fd/work-management";
+import { WORK_STATUS_LABELS, workItemStatus } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { type WorkItemSummary, workItemRefString } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
@@ -114,7 +114,13 @@ function workPaletteItemGroup(input: {
       searchTitle: item.title,
       titleLeadingContent: <ItemKey>{item.key}</ItemKey>,
       description: project.title,
-      icon: <WorkStatusMark status={workItemStatus(item)} className={ITEM_ICON_CLASS} />,
+      icon: (
+        <WorkStatusMark
+          status={workItemStatus(item)}
+          label={item.nativeStatus?.name ?? m(WORK_STATUS_LABELS[item.status])}
+          className={ITEM_ICON_CLASS}
+        />
+      ),
       run: () => input.open(project, item),
     })),
   };

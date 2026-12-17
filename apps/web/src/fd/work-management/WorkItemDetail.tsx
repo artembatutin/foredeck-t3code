@@ -61,6 +61,7 @@ import {
   type WorkPerson,
   type WorkThreadLink,
   type WorkTransition,
+  type WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -383,10 +384,11 @@ function LoadedWorkItem({
     }),
   );
   const priorities = workflow.priorities.get(sourceId) ?? null;
-  const columns = workBoardColumns(
-    [{ sourceId, statuses: workBoardWorkflow(item, workflow.statuses.get(sourceId) ?? null) }],
-    { workStatusColumns: !workflowSupported },
-  );
+  // The source's own statuses in its order, which every status mark here is chosen from.
+  const statuses = workBoardWorkflow(item, workflow.statuses.get(sourceId) ?? null);
+  const columns = workBoardColumns([{ sourceId, statuses }], {
+    workStatusColumns: !workflowSupported,
+  });
   const columnName = (column: WorkBoardColumn) =>
     column.own ? messages(STATUS_LABELS[column.status]) : column.name;
   const statusMove = workMoveTargets(
@@ -395,6 +397,7 @@ function LoadedWorkItem({
     workBoardColumnOf(columns, item),
     item.capabilities.transitions ? item.transitions : null,
     columnName,
+    statuses,
   );
   const shellOf = (threadId: ThreadId) => shellById.get(threadId);
   const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
@@ -676,10 +679,10 @@ function LoadedWorkItem({
   );
 
   const relatedChips = (ids: ReadonlyArray<WorkItemRef["itemId"]>) => (
-    <WorkRelatedChips item={item} ids={ids} workflow={columns} onOpenItem={onOpenItem} />
+    <WorkRelatedChips item={item} ids={ids} workflow={statuses} onOpenItem={onOpenItem} />
   );
   const parentLink = item.parentSummary ? (
-    <WorkParentLink item={item} workflow={columns} onOpenItem={onOpenItem} />
+    <WorkParentLink item={item} workflow={statuses} onOpenItem={onOpenItem} />
   ) : (
     relatedChips(item.parent === null ? [] : [item.parent])
   );
@@ -1085,7 +1088,7 @@ function LoadedWorkItem({
             >
               {pendingStatus === null ? (
                 <>
-                  <WorkStatusMark status={workItemStatus(item)} workflow={columns} />
+                  <WorkStatusMark status={workItemStatus(item)} workflow={statuses} />
                   {item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status])}
                 </>
               ) : (
@@ -1535,7 +1538,7 @@ function WorkRelatedChips({
 }: {
   item: WorkItemDetailValue;
   ids: ReadonlyArray<WorkItemRef["itemId"]>;
-  workflow: ReadonlyArray<WorkBoardColumn>;
+  workflow: ReadonlyArray<WorkWorkflowStatus>;
   onOpenItem: ((ref: WorkItemRef) => void) | undefined;
 }) {
   const gt = useGT();
@@ -1555,18 +1558,24 @@ function WorkRelatedChips({
                 status: entry.status,
                 ...(entry.statusName === undefined ? {} : { name: entry.statusName }),
               };
+        const statusName =
+          entry === undefined
+            ? undefined
+            : (entry.statusName ?? messages(STATUS_LABELS[entry.status]));
         const content = (
           <>
-            {status === undefined ? null : <WorkStatusMark status={status} workflow={workflow} />}
+            {status === undefined ? null : (
+              <WorkStatusMark status={status} workflow={workflow} label={statusName} />
+            )}
             {key}
           </>
         );
-        // The mark is hidden from assistive tech, so the chip's name carries the status.
+        // The chip's own name carries the status for assistive tech; the mark names it on hover.
         const name =
-          entry === undefined
+          statusName === undefined
             ? key
             : gt({ context: "related work item key and its status" })`${{ key }}, ${{
-                status: entry.statusName ?? messages(STATUS_LABELS[entry.status]),
+                status: statusName,
               }}`;
         return onOpenItem ? (
           <button
@@ -1595,9 +1604,10 @@ function WorkParentLink({
   onOpenItem,
 }: {
   item: WorkItemDetailValue;
-  workflow: ReadonlyArray<WorkBoardColumn>;
+  workflow: ReadonlyArray<WorkWorkflowStatus>;
   onOpenItem: ((ref: WorkItemRef) => void) | undefined;
 }) {
+  const messages = useMessages();
   const parent = item.parentSummary;
   if (!parent) return null;
   const text = `${parent.key} ${parent.title}`;
@@ -1612,6 +1622,7 @@ function WorkParentLink({
           ...(parent.statusName === undefined ? {} : { name: parent.statusName }),
         }}
         workflow={workflow}
+        label={parent.statusName ?? messages(STATUS_LABELS[parent.status])}
       />
       {parent.inSource && parentId && onOpenItem ? (
         <button

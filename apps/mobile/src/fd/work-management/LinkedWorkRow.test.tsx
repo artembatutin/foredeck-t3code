@@ -69,9 +69,13 @@ vi.mock("../../state/entities", () => ({
 }));
 vi.mock("./ThreadProposalRow", () => ({ ThreadProposalRow: () => null }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => harness.setLink }));
+// Status marks draw through react-native-svg, which these tests do not load.
+vi.mock("./WorkStatusMark", () => ({
+  WorkStatusMark: () => null,
+  useWorkStatusWorkflows: () => new Map(),
+}));
 vi.mock("./shared", () => ({
   STATUS_LABELS: { todo: "To do" },
-  STATUS_SYMBOLS: { todo: { icon: "circle", tint: "text-foreground" } },
   workCommandError: () => "failed",
 }));
 vi.mock("./state", () => ({
