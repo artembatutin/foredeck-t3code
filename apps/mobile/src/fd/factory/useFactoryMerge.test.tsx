@@ -11,10 +11,11 @@ type AlertButton = { readonly text: string; readonly onPress?: () => void };
 const alert = vi.hoisted(() =>
   vi.fn((_title: string, _message: string, _buttons: ReadonlyArray<AlertButton>) => undefined),
 );
-const permitted = vi.hoisted(() => ({ merge: true, close: true }));
+const permitted = vi.hoisted(() => ({ merge: true, close: true, factory: true }));
 const calls = vi.hoisted((): Array<string> => []);
 const runAction = vi.hoisted(() => vi.fn());
 const closeItemOnMerge = vi.hoisted(() => vi.fn());
+const factoryMerge = vi.hoisted(() => vi.fn());
 
 vi.mock("react-native", () => ({ Alert: { alert } }));
 vi.mock("@effect/atom-react", () => ({
@@ -23,7 +24,9 @@ vi.mock("@effect/atom-react", () => ({
       ? permitted.merge
       : atom === "close-permission"
         ? permitted.close
-        : AsyncResult.initial(),
+        : atom === "factory-merge-permission"
+          ? permitted.factory
+          : AsyncResult.initial(),
 }));
 vi.mock("../../components/ui/Button", () => ({
   Button: (props: { label: string; disabled?: boolean; onPress: () => void }) => (
@@ -47,11 +50,16 @@ vi.mock("../../state/pull-requests", () => ({
 vi.mock("./state", () => ({
   factoryEnvironment: {
     closeItemOnMerge: { name: "closeItemOnMerge", permissionAtom: () => "close-permission" },
+    merge: { name: "factoryMerge", permissionAtom: () => "factory-merge-permission" },
   },
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { name: string }) =>
-    command.name === "runAction" ? runAction : closeItemOnMerge,
+    command.name === "runAction"
+      ? runAction
+      : command.name === "factoryMerge"
+        ? factoryMerge
+        : closeItemOnMerge,
 }));
 vi.mock("../work-management", () => ({
   useWorkReadable: () => true,
@@ -85,7 +93,7 @@ const environmentId = EnvironmentId.make("env-a");
 const projectId = ProjectId.make("project-a");
 const deliveryId = FactoryDeliveryId.make("delivery-1");
 
-function Harness() {
+function Harness({ severalRepositories }: { readonly severalRepositories?: boolean }) {
   const merge = useFactoryMerge({
     environmentId,
     projectId,
@@ -95,6 +103,7 @@ function Harness() {
       itemRef: { sourceId, itemId: WorkItemId.make("fd-aaaaaa") },
       itemKey: "fd-aaaaaa",
       invalid: false,
+      ...(severalRepositories === undefined ? {} : { severalRepositories }),
     },
   });
   return <FactoryMergeButton merge={merge} disabled={false} />;
@@ -103,7 +112,8 @@ function Harness() {
 let root: Root;
 let container: HTMLElement;
 
-const render = () => act(() => root.render(<Harness />));
+const render = (severalRepositories?: boolean) =>
+  act(() => root.render(<Harness severalRepositories={severalRepositories} />));
 const mergeButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Merge"]');
 const confirm = async () => {
   await act(async () => mergeButton()?.click());
@@ -118,7 +128,9 @@ beforeEach(() => {
   root = createRoot(container);
   permitted.merge = true;
   permitted.close = true;
+  permitted.factory = true;
   calls.length = 0;
+  factoryMerge.mockReset();
   alert.mockClear();
   runAction.mockReset();
   closeItemOnMerge.mockReset();
@@ -202,5 +214,40 @@ describe("Merge in the item's Factory section", () => {
     expect(alert.mock.calls[0]?.[1]).toBe("This merges #42 using squash.");
     expect(closeItemOnMerge).not.toHaveBeenCalled();
     expect(runAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("has Factory merge every pull request of a delivery across several repositories", async () => {
+    factoryMerge.mockImplementation(async () => {
+      calls.push("factoryMerge");
+      return AsyncResult.success({});
+    });
+    render(true);
+    await act(async () => mergeButton()?.click());
+    const [title, message] = alert.mock.calls[0] ?? [];
+    expect(title).toBe("Merge every pull request of this delivery?");
+    expect(message).toBe(
+      "Factory merges each in the project's order, none unless all can, and marks fd-aaaaaa done when they land.",
+    );
+    const buttons = alert.mock.calls[0]?.[2] ?? [];
+    await act(async () => buttons.find(({ text }) => text === "Merge")?.onPress?.());
+    // Never the host's merge of the one pull request shown, which could leave the rest open.
+    expect(runAction).not.toHaveBeenCalled();
+    expect(calls).toEqual(["closeItemOnMerge", "factoryMerge"]);
+    expect(factoryMerge).toHaveBeenCalledWith({ environmentId, input: { deliveryId } });
+
+    // Factory's refusal reads under Merge.
+    factoryMerge.mockImplementation(async () =>
+      AsyncResult.failure(Cause.fail(new Error("No pull request was merged."))),
+    );
+    await confirm();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "No pull request was merged.",
+    );
+  });
+
+  it("offers no merge of several repositories without the Factory merge grant", () => {
+    permitted.factory = false;
+    render(true);
+    expect(container.querySelector("button")).toBeNull();
   });
 });

@@ -38,6 +38,7 @@ export type FactoryServiceError =
   | FactoryService.FactoryPullRequestUnknownError
   | FactoryService.FactoryCancelRefusedError
   | FactoryService.FactoryCloseItemOnMergeRefusedError
+  | FactoryService.FactoryMergeRefusedError
   | FactoryService.FactoryRunOnModelRefusedError
   | FactoryService.FactoryPlanGateRefusedError
   | FactoryService.FactoryChildItemUncreatableError
@@ -162,6 +163,12 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
       return new FactoryError({
         reason: "refused",
         message: `This delivery is ${error.status} or part of a larger one, so merging cannot mark its item done.`,
+        deliveryId: error.deliveryId,
+      });
+    case "FactoryMergeRefusedError":
+      return new FactoryError({
+        reason: "refused",
+        message: `This delivery is ${error.status} with no open pull request waiting, so Factory cannot merge it now.`,
         deliveryId: error.deliveryId,
       });
     case "FactoryPlanGateRefusedError":

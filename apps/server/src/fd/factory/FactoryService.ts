@@ -132,6 +132,7 @@ import {
   type FactoryBlock,
   type FactoryDeliveryKind,
   type FactoryDoneReport,
+  deliveryPullRequests,
   type FactoryEvent,
   type FactoryLaunchEffect,
   type FactoryResumeCheck,
@@ -513,6 +514,16 @@ export class FactoryCloseItemOnMergeRefusedError extends Schema.TaggedError<Fact
 ) {
   override get message(): string {
     return `Factory delivery ${this.deliveryId} is ${this.status} or a child, so its own merge cannot close its item.`;
+  }
+}
+
+/** Only a delivery whose pull request is open and waits on nothing takes its owner's merge. */
+export class FactoryMergeRefusedError extends Schema.TaggedError<FactoryMergeRefusedError>()(
+  "FactoryMergeRefusedError",
+  { deliveryId: FactoryDeliveryId, status: FactoryDeliveryStatus },
+) {
+  override get message(): string {
+    return `Factory delivery ${this.deliveryId} is ${this.status} with no open pull request waiting, so Factory cannot merge it now.`;
   }
 }
 
@@ -962,6 +973,17 @@ export class FactoryService extends Context.Service<
     ) => Effect.Effect<
       FactoryDeliveryWithRuns,
       FactoryCloseItemOnMergeRefusedError | FactoryDeliveryNotFoundError | FactoryStoreError
+    >;
+    /**
+     * The owner's merge through Factory: one merge of every open pull request of the delivery, as
+     * a pipeline that merges by itself runs it (see the `merge_pr` effect). Refused unless its
+     * pull request is open and it waits on nothing.
+     */
+    readonly merge: (
+      deliveryId: FactoryDeliveryId,
+    ) => Effect.Effect<
+      FactoryDeliveryWithRuns,
+      FactoryMergeRefusedError | FactoryDeliveryNotFoundError | FactoryStoreError
     >;
     /**
      * The owner's choice to run the stage that waits for its model's usage limit on another model
@@ -1750,7 +1772,7 @@ const make = Effect.gen(function* () {
           base: workBranchName(item),
           taken: earlier.map(({ state }) => state.branch),
         }).pipe(Effect.provideContext(gitContext));
-        const { branches } = yield* settings.get(projectId);
+        const { branches, repositoryMergeOrder } = yield* settings.get(projectId);
         const workBase = (cwd: string) =>
           itemWorkBase({ cwd, branches, item, read: (ref) => work.getItem(itemReader, { ref }) });
         // One workspace holds every repository, each on the branch from its own base, as a
@@ -1818,7 +1840,9 @@ const make = Effect.gen(function* () {
                       kind,
                       branch: workspace.branch,
                       baseRef: workspace.baseRef,
-                      ...(repositories === undefined ? {} : { repositories }),
+                      ...(repositories === undefined
+                        ? {}
+                        : { repositories, mergeOrder: repositoryMergeOrder }),
                       limits: {
                         maxFixRounds: limits.maxFixRounds,
                         maxReviewRounds: limits.maxReviewRounds,
@@ -2984,6 +3008,20 @@ const make = Effect.gen(function* () {
     return steppedWithRuns(stepped.value);
   });
 
+  const merge: FactoryService["Service"]["merge"] = Effect.fn("FactoryService.merge")(
+    function* (deliveryId) {
+      const stepped = yield* worker.stepWith(deliveryId, ({ state }) =>
+        state.status !== "pr_open" ||
+        state.awaiting !== null ||
+        !deliveryPullRequests(state).some(({ outcome }) => outcome === undefined)
+          ? Effect.fail(new FactoryMergeRefusedError({ deliveryId, status: state.status }))
+          : Effect.succeed({ event: { type: "merge.requested" } as const, value: undefined }),
+      );
+      if (Option.isNone(stepped)) return yield* new FactoryDeliveryNotFoundError({ deliveryId });
+      return steppedWithRuns(stepped.value);
+    },
+  );
+
   const isModelMissing = Schema.is(FactoryThreadEffects.FactoryModelMissingError);
 
   const runOnModel: FactoryService["Service"]["runOnModel"] = Effect.fn(
@@ -3291,6 +3329,7 @@ const make = Effect.gen(function* () {
     answerInThread,
     cancel,
     closeItemOnMerge,
+    merge,
     runOnModel,
     redispatch: worker.redispatch,
     ensureDeferred: worker.ensureDeferred,

@@ -108,6 +108,8 @@ export const wsHandlers = (input: {
       forDelivery(deliveryId, command(factory.cancel(deliveryId))),
     [FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge]: ({ deliveryId }) =>
       forDelivery(deliveryId, command(factory.closeItemOnMerge(deliveryId))),
+    [FACTORY_WS_METHODS.factoryDeliveriesMerge]: ({ deliveryId }) =>
+      forDelivery(deliveryId, command(factory.merge(deliveryId))),
     [FACTORY_WS_METHODS.factoryDeliveriesRunOnModel]: ({ deliveryId, modelSelection }) =>
       forDelivery(deliveryId, command(factory.runOnModel({ deliveryId, modelSelection }))),
     [FACTORY_WS_METHODS.factoryDeliveriesGet]: ({ deliveryId }) =>

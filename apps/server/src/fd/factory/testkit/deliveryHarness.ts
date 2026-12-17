@@ -2104,8 +2104,11 @@ export const withProject = <A, E>(
         yield* git(root, ["add", "-A"]);
         yield* git(root, [...identity, "commit", "--no-verify", "-m", "docs: add the export task"]);
       }
-      // A project that merges by itself verifies each delivery on its base, which its remote holds.
-      if (options.merge === "automatic") yield* git(root, ["push", "origin", "main"]);
+      // A project that merges by itself verifies each delivery on its base, which its remote holds;
+      // each repository of a workspace pushed its own as it was made.
+      if (options.merge === "automatic" && several === undefined) {
+        yield* git(root, ["push", "origin", "main"]);
+      }
 
       const settings = yield* Factory.FactorySettings.FactorySettings;
       yield* settings.set(

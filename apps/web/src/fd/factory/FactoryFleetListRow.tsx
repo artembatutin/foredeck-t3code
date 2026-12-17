@@ -68,7 +68,12 @@ export function FactoryFleetListRow({
       pullRequest: row.pullRequest,
       thread: pullRequestThread,
     }),
-    delivery: { deliveryId: row.deliveryId, itemRef: row.itemRef, itemKey: row.itemKey },
+    delivery: {
+      deliveryId: row.deliveryId,
+      itemRef: row.itemRef,
+      itemKey: row.itemKey,
+      severalRepositories: row.severalRepositories,
+    },
   });
   const actions = useFactoryFleetRowActions({ row, connected, onOpen, onError: setError });
 

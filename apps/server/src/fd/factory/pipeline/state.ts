@@ -170,8 +170,9 @@ export type FactoryEffectRequest =
    */
   | { readonly type: "open_pr" }
   /**
-   * A pipeline that merges by itself: merge the delivery's open pull request at the commit its
-   * task was approved for. Never issued for a workspace of several repositories.
+   * A pipeline that merges by itself, or the owner's ask: merge the delivery's open pull request
+   * at the commit its task was approved for. In a workspace of several repositories, every open
+   * one, in `workspaceMergeOrder`, and only once each can merge at its approved commit.
    */
   | { readonly type: "merge_pr" }
   /**
@@ -476,6 +477,27 @@ export const workspacePullRequests = (
   );
 
 /**
+ * A workspace's repositories in the order their pull requests merge: those its `mergeOrder` names,
+ * in that order, then the rest by name. Each keeps its place in `repositories` as `position`.
+ */
+export const workspaceMergeOrder = (
+  delivery: Pick<FactoryDeliveryState, "repositories" | "mergeOrder">,
+): ReadonlyArray<FactoryDeliveryRepository & { readonly position: number }> => {
+  const order = delivery.mergeOrder ?? [];
+  const rank = (name: string) => {
+    const at = order.indexOf(name);
+    return at === -1 ? order.length : at;
+  };
+  return (delivery.repositories ?? [])
+    .map((repository, position) => ({ ...repository, position }))
+    .toSorted((a, b) => {
+      const left = a.name ?? a.path;
+      const right = b.name ?? b.path;
+      return rank(left) - rank(right) || (left < right ? -1 : left > right ? 1 : 0);
+    });
+};
+
+/**
  * The pull requests the delivery follows: every one a workspace of several repositories opened,
  * else its one, merged or closed ones included.
  */
@@ -718,6 +740,11 @@ export type FactoryEvent =
   | { readonly type: "cancel" }
   /** The owner's merge from T3 Code: the close-out sets the item done (`closeItemOnMerge`). */
   | { readonly type: "item.close_on_merge" }
+  /**
+   * The owner asks Factory to merge the delivery's open pull requests, as a pipeline that merges
+   * by itself would: one `merge_pr`, every one checked before any merges.
+   */
+  | { readonly type: "merge.requested" }
   /**
    * The owner's edit of the plan the delivery waits on at the plan gate, judged before it is
    * stepped: these tasks replace the plan's, and the delivery waits on.
@@ -1226,11 +1253,17 @@ export const MERGE_CONFLICT_TEXT = /merge conflict|not mergeable/i;
  * spent, or a merge refused for conflicts before Factory ran conflict rounds, which a resume
  * answers with one rather than the same refusal.
  */
-export const blockedOnConflict = ({ block }: FactoryDeliveryState) =>
-  block?.reason === "merge_conflict" ||
-  (block?.reason === "effect_failed" &&
-    block.effect.type === "merge_pr" &&
-    MERGE_CONFLICT_TEXT.test(block.detail));
+export const blockedOnConflict = (delivery: FactoryDeliveryState) => {
+  const { block } = delivery;
+  return (
+    block?.reason === "merge_conflict" ||
+    // A workspace's merge block quotes each host's reason, whose words are no conflict round's.
+    (block?.reason === "effect_failed" &&
+      block.effect.type === "merge_pr" &&
+      workspacePullRequests(delivery).length === 0 &&
+      MERGE_CONFLICT_TEXT.test(block.detail))
+  );
+};
 
 /** A count a review approves for a delivery as a whole. */
 export type FactoryReviewedAllowance = "fix" | "review" | "fix_commit";
@@ -1277,6 +1310,11 @@ export interface FactoryDeliveryState {
    * the order core plans them. Absent for a delivery of a single repository.
    */
   readonly repositories?: ReadonlyArray<FactoryDeliveryRepository>;
+  /**
+   * With `repositories`, the project's `repositoryMergeOrder` as the delivery started, which its
+   * merges keep (see `workspaceMergeOrder`); absent for a single repository.
+   */
+  readonly mergeOrder?: ReadonlyArray<string>;
   /** The latest thread of each role. */
   readonly threads: Partial<Readonly<Record<FactoryRole, ThreadId>>>;
   /**
@@ -1534,6 +1572,8 @@ export const queuedDeliveryState = (input: {
   readonly worktreePath?: string;
   /** Each repository of a project of several, with its base; absent for a single repository. */
   readonly repositories?: ReadonlyArray<{ readonly path: string; readonly baseRef: string }>;
+  /** With `repositories`, the project's merge order; empty when absent. */
+  readonly mergeOrder?: ReadonlyArray<string>;
   /** The project's limits; the settings defaults when absent. */
   readonly limits?: FactoryRoundLimits;
   readonly risk?: FactoryTaskRisk;
@@ -1550,7 +1590,10 @@ export const queuedDeliveryState = (input: {
   baseline: null,
   ...(input.repositories === undefined
     ? {}
-    : { repositories: input.repositories.map(({ path, baseRef }) => ({ path, baseRef })) }),
+    : {
+        repositories: input.repositories.map(({ path, baseRef }) => ({ path, baseRef })),
+        mergeOrder: [...(input.mergeOrder ?? [])],
+      }),
   threads: {},
   authorLaunch: null,
   plannerLaunch: null,

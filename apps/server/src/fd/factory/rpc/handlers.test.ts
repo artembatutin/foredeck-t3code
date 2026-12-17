@@ -290,6 +290,7 @@ describe("Factory RPC errors", () => {
       resume: () => unexpected,
       cancel: () => unexpected,
       closeItemOnMerge: () => unexpected,
+      merge: () => unexpected,
       runOnModel: () => unexpected,
       redispatch: () => unexpected,
       ensureDeferred: () => unexpected,
@@ -472,6 +473,23 @@ describe("Factory RPC errors", () => {
         reason: "refused",
         message:
           "This delivery is done or part of a larger one, so merging cannot mark its item done.",
+        deliveryId,
+      },
+    },
+    {
+      name: "a merge of a delivery with no open pull request waiting",
+      handlers: handlersOver({
+        merge: (id) =>
+          Effect.fail(
+            new FactoryService.FactoryMergeRefusedError({ deliveryId: id, status: "running" }),
+          ),
+      }),
+      call: (handlers) => handlers[FACTORY_WS_METHODS.factoryDeliveriesMerge]({ deliveryId }),
+      wire: {
+        _tag: "FactoryError",
+        reason: "refused",
+        message:
+          "This delivery is running with no open pull request waiting, so Factory cannot merge it now.",
         deliveryId,
       },
     },

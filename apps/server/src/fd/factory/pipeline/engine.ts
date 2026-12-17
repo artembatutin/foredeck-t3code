@@ -11,6 +11,7 @@ import {
   blockedOnConflict,
   currentReviewPass,
   deliveryPipeline,
+  deliveryPullRequests,
   FIX_COMMIT_TURNS,
   FOLLOW_THROUGH_ROUNDS,
   followedThread,
@@ -1076,6 +1077,21 @@ const leftOpenInWorkspace = (
   );
 };
 
+/**
+ * A merge effect that merged everything it was asked to: each pull request still open is taken
+ * as merged, as the watch would report it, so the last issues the close-out.
+ */
+const mergedEach = (delivery: FactoryDeliveryState): FactoryAdvance => {
+  const open = workspacePullRequests(delivery).filter(
+    ({ pullRequest }) => pullRequest.outcome === undefined,
+  );
+  if (open.length === 0) return leftOpen(delivery, "merged");
+  return open.reduce<FactoryAdvance>((advanced, { pullRequest }) => {
+    const next = leftOpenInWorkspace(advanced.delivery, pullRequest, "merged");
+    return { delivery: next.delivery, effects: [...advanced.effects, ...next.effects] };
+  }, step(delivery));
+};
+
 const awaitedEffect = <T extends FactoryEffect["type"]>(
   delivery: FactoryDeliveryState,
   effectId: number,
@@ -1300,6 +1316,13 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
             block: null,
             checkpoint: null,
           });
+    case "merge.requested":
+      // Only an open pull request the delivery waits on, with nothing under way.
+      return delivery.status === "pr_open" &&
+        delivery.awaiting === null &&
+        deliveryPullRequests(delivery).some(({ outcome }) => outcome === undefined)
+        ? issue(delivery, { type: "merge_pr" })
+        : unchanged(delivery);
     case "item.close_on_merge":
       return isTerminal(delivery) || delivery.closeItemOnMerge === true
         ? unchanged(delivery)
@@ -1407,7 +1430,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return unchanged(delivery);
       }
       // The merge effect has resolved, whatever is left open.
-      if (event.merged) return leftOpen({ ...delivery, awaiting: null }, "merged");
+      if (event.merged) return mergedEach({ ...delivery, awaiting: null });
       const queued = { ...delivery, awaiting: null };
       return adoptPending(queued) ?? step(queued);
     }
@@ -1944,14 +1967,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return blocked(next, { reason: "watch_ended" });
       }
       // Its reviews passed to get here, so a pipeline that merges by itself merges it now.
-      // `merge_pr` merges one repository's approved commit: a workspace of several repositories
-      // waits for its owner to merge each pull request, whatever the pipeline says.
-      if (
-        deliveryPipeline(next).merge === "automatic" &&
-        workspacePullRequests(next).length === 0
-      ) {
-        return issue(next, { type: "merge_pr" });
-      }
+      if (deliveryPipeline(next).merge === "automatic") return issue(next, { type: "merge_pr" });
       return adoptPending(next) ?? step(next);
     }
 

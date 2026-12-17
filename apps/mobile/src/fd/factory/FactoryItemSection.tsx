@@ -323,6 +323,7 @@ function ItemSection({
             itemRef: item.ref,
             itemKey: item.key,
             invalid: item.invalid !== undefined && item.invalid !== null,
+            severalRepositories: listed?.repositories !== undefined,
           },
   });
 

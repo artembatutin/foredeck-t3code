@@ -7730,6 +7730,13 @@
   "30d0d8a5d9453748": ["Remove ", ["key"], " from the queue"],
   "a0af5fd28cff54d3": "Undo did not apply. Queue the item again from Work.",
   "87d2014222080543": "Factory could not complete the request. Try again.",
+  "cf828a3d130c6246": "Merge every pull request of this delivery?",
+  "0774a5c3481bdb52": [
+    "Factory merges each in the project's order, none unless all can, and marks ",
+    ["key"],
+    " done when they land."
+  ],
+  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
   "75085049da5ef929": ["Merge pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Merges #",

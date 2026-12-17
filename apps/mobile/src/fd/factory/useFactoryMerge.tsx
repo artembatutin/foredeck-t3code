@@ -27,6 +27,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkReadable, workEnvironment } from "../work-management";
 import { factoryEnvironment } from "./state";
 
+/** What a failed command squashes to; null when it succeeded. */
+const failureOf = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
+  AsyncResult.isFailure(result) ? { cause: squashAtomCommandFailure(result) } : null;
+
 /** The delivery a merge belongs to and the item it delivers. */
 export interface FactoryMergeDelivery {
   readonly deliveryId: FactoryDeliveryId;
@@ -34,6 +38,11 @@ export interface FactoryMergeDelivery {
   readonly itemKey: string;
   /** Whether the item is read-only because its record cannot be read; it is then never marked done. */
   readonly invalid: boolean;
+  /**
+   * Whether it spans several repositories: Factory then merges every one of its pull requests, in
+   * the project's order and none unless all can, instead of the host merging the one shown.
+   */
+  readonly severalRepositories?: boolean;
 }
 
 export interface FactoryMerge {
@@ -49,6 +58,7 @@ export interface FactoryMerge {
  * Merging a delivery's pull request as web does: offered with the merge grant while the host allows
  * it, confirmed and pinned to the head the confirmation opened on. Factory is first asked to mark the
  * item done on merge where it can; once merged, the delivery is done and would refuse that ask.
+ * A delivery across several repositories is merged by Factory, every pull request together.
  */
 export function useFactoryMerge(input: {
   readonly environmentId: EnvironmentId;
@@ -66,8 +76,14 @@ export function useFactoryMerge(input: {
   const closePermitted = useAtomValue(
     factoryEnvironment.closeItemOnMerge.permissionAtom(environmentId),
   );
+  const mergeThroughFactory = useAtomCommand(factoryEnvironment.merge, { reportFailure: false });
+  const factoryMergePermitted = useAtomValue(
+    factoryEnvironment.merge.permissionAtom(environmentId),
+  );
   const workReadable = useWorkReadable(environmentId);
-  const asked = permitted && reference !== null && delivery !== null;
+  const several = delivery?.severalRepositories === true;
+  const asked =
+    (several ? factoryMergePermitted : permitted) && reference !== null && delivery !== null;
   const sources = useEnvironmentQuery(
     asked && workReadable
       ? workEnvironment.sources({ environmentId, input: { projectId, includeDisconnected: false } })
@@ -124,19 +140,25 @@ export function useFactoryMerge(input: {
     if (marksDone) {
       await closeItemOnMerge({ environmentId, input: { deliveryId: delivery.deliveryId } });
     }
-    const result = await runAction({
-      ...target,
-      input: {
-        ...target.input,
-        action: "merge",
-        mergeMethod: method,
-        ...(headSha ? { expectedHeadSha: headSha } : {}),
-      },
-    });
+    const failure = several
+      ? failureOf(
+          await mergeThroughFactory({ environmentId, input: { deliveryId: delivery.deliveryId } }),
+        )
+      : failureOf(
+          await runAction({
+            ...target,
+            input: {
+              ...target.input,
+              action: "merge",
+              mergeMethod: method,
+              ...(headSha ? { expectedHeadSha: headSha } : {}),
+            },
+          }),
+        );
     pending.current = false;
     setMerging(false);
-    if (AsyncResult.isFailure(result)) {
-      const cause = squashAtomCommandFailure(result);
+    if (failure !== null) {
+      const cause = failure.cause;
       setError(
         cause instanceof Error
           ? (errorDisplayMessage(cause, resolveMessage) ?? cause.message)
@@ -150,6 +172,23 @@ export function useFactoryMerge(input: {
     // The alert merges the head it was opened on; a head that moved since is refused.
     const headSha = detail.headSha;
     const number = detail.number;
+    const key = delivery.itemKey;
+    if (several) {
+      Alert.alert(
+        gt`Merge every pull request of this delivery?`,
+        marksDone
+          ? gt`Factory merges each in the project's order, none unless all can, and marks ${{ key }} done when they land.`
+          : gt`Factory merges each in the project's order, and none unless all can.`,
+        [
+          { text: gt`Cancel`, style: "cancel" },
+          {
+            text: gt({ context: "verb, merges a pull request" })`Merge`,
+            onPress: () => void merge(headSha),
+          },
+        ],
+      );
+      return;
+    }
     Alert.alert(
       gt`Merge pull request #${{ number }}?`,
       marksDone

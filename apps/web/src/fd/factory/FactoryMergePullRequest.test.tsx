@@ -53,6 +53,7 @@ vi.mock("./state", async () => {
       rejectPlan: command("rejectPlan"),
       runOnModel: command("runOnModel"),
       closeItemOnMerge: command("closeItemOnMerge"),
+      merge: command("factoryMerge"),
     },
   };
 });
@@ -222,7 +223,7 @@ afterEach(async () => {
 
 const fleetRow = () => (
   <FactoryFleetListRow
-    row={row}
+    row={host.fleetRows[0] as FactoryFleetRow}
     section="needsYou"
     metaParts={[]}
     sinceTitle=""
@@ -333,6 +334,28 @@ describe.each([
     await press(buttons(dialog()!, "Merge")[0]);
     expect(host.sent).toEqual([]);
     expect(host.ran).toEqual([{ action: "merge", method: "squash" }]);
+  });
+
+  it("has Factory merge every pull request of a delivery across several repositories", async () => {
+    host.takesDone = true;
+    host.fleetRows = [{ ...row, severalRepositories: true }];
+    await mount(surfaceOf);
+    await press(buttons(root(), "Merge")[0]);
+    expect(textOf(dialog()!)).toContain("Merge every pull request of this delivery?");
+    expect(textOf(dialog()!)).toContain(
+      "Factory merges each in the project's order, none unless all can, and marks FD-12 done when they land.",
+    );
+    await press(buttons(dialog()!, "Merge")[0]);
+    // Never the host's merge of the one pull request shown, which could leave the others open.
+    expect(host.ran).toEqual([
+      { action: "closeItemOnMerge", method: undefined },
+      { action: "factoryMerge", method: undefined },
+    ]);
+    expect(host.sent).toEqual([
+      ["closeItemOnMerge", { environmentId, input: { deliveryId: "delivery-a" } }],
+      ["factoryMerge", { environmentId, input: { deliveryId: "delivery-a" } }],
+    ]);
+    expect(host.toasts).toEqual([]);
   });
 });
 

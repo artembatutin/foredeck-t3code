@@ -52,6 +52,7 @@ export const FACTORY_WS_METHODS = {
   factoryDeliveriesResume: "factory.deliveries.resume",
   factoryDeliveriesCancel: "factory.deliveries.cancel",
   factoryDeliveriesCloseItemOnMerge: "factory.deliveries.closeItemOnMerge",
+  factoryDeliveriesMerge: "factory.deliveries.merge",
   factoryDeliveriesRunOnModel: "factory.deliveries.runOnModel",
   factoryDeliveriesGet: "factory.deliveries.get",
   factoryDeliveriesList: "factory.deliveries.list",
@@ -165,6 +166,15 @@ const WsFactoryDeliveriesCloseItemOnMergeRpc = Rpc.make(
   },
 );
 /**
+ * The owner's merge through Factory of every open pull request of a delivery across several
+ * repositories: none merges unless all can, and they merge in the project's order.
+ */
+const WsFactoryDeliveriesMergeRpc = Rpc.make(FACTORY_WS_METHODS.factoryDeliveriesMerge, {
+  payload: FactoryDeliveryRefInput,
+  success: FactoryDelivery,
+  error: FactoryRpcError,
+});
+/**
  * The owner's choice to run a stage waiting for its model's usage limit on another model now.
  * Only a server that sends a delivery's `limitWait` serves it.
  */
@@ -247,6 +257,7 @@ export const FactoryRpcs = [
   WsFactoryDeliveriesResumeRpc,
   WsFactoryDeliveriesCancelRpc,
   WsFactoryDeliveriesCloseItemOnMergeRpc,
+  WsFactoryDeliveriesMergeRpc,
   WsFactoryDeliveriesRunOnModelRpc,
   WsFactoryDeliveriesGetRpc,
   WsFactoryDeliveriesListRpc,
@@ -286,6 +297,7 @@ export const FACTORY_CLIENT_GUARDED_RPC_SCOPES = {
   [FACTORY_WS_METHODS.factoryDeliveriesResume]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesCancel]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge]: AuthOrchestrationOperateScope,
+  [FACTORY_WS_METHODS.factoryDeliveriesMerge]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesRunOnModel]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryPlanUpdate]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryPlanApprove]: AuthOrchestrationOperateScope,

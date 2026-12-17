@@ -334,6 +334,8 @@ const StoredDeliveryState = Schema.Struct({
       }),
     ),
   ),
+  // Added with ordered merges: a workspace delivery stored before them merges by name.
+  mergeOrder: Schema.optionalKey(Schema.Array(Schema.String)),
   threads: Schema.Struct({
     planner: Schema.optionalKey(ThreadId),
     author: Schema.optionalKey(ThreadId),
