@@ -35,8 +35,11 @@ import {
   workCommentPreview,
   workCommentRuns,
   workCommentsShown,
+  type WorkCommentThread,
+  workCommentThreads,
   workItemKeyLabel,
   workReplyQuote,
+  workReplyQuoted,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type {
@@ -720,9 +723,15 @@ function LoadedItem({
   };
   const commentAge = (comment: WorkComment) =>
     gt`${{ time: relativeTime(comment.createdAt, undefined, m) }} ago`;
-  const renderComment = (comment: WorkComment) => {
+  /** `under` heads the thread a reply is set in under; a reply quoting it drops the quote. */
+  const renderComment = (comment: WorkComment, under?: WorkComment) => {
     const actions = commentMenu(comment);
     const author = authorOf(comment);
+    const replied = under === undefined ? undefined : workReplyQuoted(comment.body, [under]);
+    const text =
+      replied?.quoted === under && replied !== undefined && replied.rest.length > 0
+        ? replied.rest
+        : workCommentDisplayText(comment.body);
     return (
       <View key={comment.id} className="gap-1 px-4 py-3">
         <View className="flex-row items-center gap-2">
@@ -754,13 +763,30 @@ function LoadedItem({
           ) : null}
         </View>
         <SelectableMarkdownText
-          markdown={workCommentDisplayText(comment.body)}
+          markdown={text}
           textStyle={markdownStyles.nativeTextStyle}
           onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
         />
       </View>
     );
   };
+
+  /** A conversation: its first comment, and the replies set in under it, oldest first. */
+  const renderThread = ({ root, replies }: WorkCommentThread<WorkComment>) =>
+    replies.length === 0 ? (
+      renderComment(root)
+    ) : (
+      <View key={root.id}>
+        {renderComment(root)}
+        <View
+          accessibilityLabel={gt`Replies to ${{ author: authorOf(root) }}`}
+          className="ml-4 border-l-2 border-border"
+        >
+          {replies.map((reply) => renderComment(reply, root))}
+        </View>
+      </View>
+    );
+  const threads = new Map(workCommentThreads(comments).map((thread) => [thread.root.id, thread]));
 
   const renderLinkRow = ({ link, name }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
     const shell = shellById.get(link.threadId);
@@ -1221,17 +1247,18 @@ function LoadedItem({
                   </Text>
                 </View>
               ) : null}
-              {workCommentRuns(comments).map((run) => {
+              {workCommentRuns([...threads.values()].map(({ root }) => root)).map((run) => {
                 const [first] = run;
                 const last = run.at(-1);
                 if (!first || !last) return null;
-                if (run.length === 1) return renderComment(first);
+                const runThreads = run.flatMap(({ id }) => threads.get(id) ?? []);
+                if (run.length === 1) return runThreads.map(renderThread);
                 return (
                   <WorkCommentFold
                     key={first.id}
                     summary={`${workCommentDisplayText(last.body)} · ${commentAge(last)}`}
                   >
-                    {run.map(renderComment)}
+                    {runThreads.map(renderThread)}
                   </WorkCommentFold>
                 );
               })}
