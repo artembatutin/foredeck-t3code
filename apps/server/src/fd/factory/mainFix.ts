@@ -33,6 +33,23 @@ const repositoryLines = (repositories: ReadonlyArray<MainCheckRepository>) =>
     ({ name, commit }) => `- ${name === "" ? "the project folder" : `\`${name}\``}: ${commit}`,
   );
 
+type LogTail = { readonly text: string; readonly cut: boolean } | undefined;
+
+const endedLine = (code: number | null, timedOut: boolean) =>
+  timedOut
+    ? "It timed out."
+    : code === null
+      ? "It ended without an exit code."
+      : `It exited with code ${code}.`;
+
+/** The end of a check's log in a fence, credentials removed; undefined without one. */
+const logLines = (tail: LogTail) => {
+  if (tail === undefined) return undefined;
+  const text = withoutSecrets(tail.text);
+  const fence = fenceFor(text);
+  return ["", tail.cut ? "The end of its log:" : "Its log:", "", `${fence}text`, text, fence];
+};
+
 /**
  * The fix item's input: titled with the command and commit (or the repositories, each listed with
  * its commit), priority high, the queue label when the project starts items by itself, and the
@@ -45,7 +62,7 @@ export const mainFixInput = (input: {
   readonly commit: string;
   readonly code: number | null;
   readonly timedOut: boolean;
-  readonly tail: { readonly text: string; readonly cut: boolean } | undefined;
+  readonly tail: LogTail;
   readonly automatic: boolean;
   readonly clientRequestId: string;
   /** Each repository of a project of several, with the commit the check ran on. */
@@ -57,11 +74,7 @@ export const mainFixInput = (input: {
     repositories === undefined ? `on ${shortCommit(commit)}` : "across the project's repositories";
   const fixedTitle = `Fix main: the main check fails ${where}`;
   const title = firstPublishable([`Fix main: ${command} fails ${where}`], fixedTitle);
-  const ended = timedOut
-    ? "It timed out."
-    : code === null
-      ? "It ended without an exit code."
-      : `It exited with code ${code}.`;
+  const ended = endedLine(code, timedOut);
   const opening =
     repositories === undefined
       ? [
@@ -77,21 +90,7 @@ export const mainFixInput = (input: {
           "Make the main check pass on the repositories' default branches. Fix the cause, not the check.",
         ];
   const withCommand = [...opening, "", `Command: \`${command}\``, ended];
-  const log =
-    tail === undefined
-      ? undefined
-      : (() => {
-          const text = withoutSecrets(tail.text);
-          const fence = fenceFor(text);
-          return [
-            "",
-            tail.cut ? "The end of its log:" : "Its log:",
-            "",
-            `${fence}text`,
-            text,
-            fence,
-          ];
-        })();
+  const log = logLines(tail);
   const body = firstPublishable(
     [...(log === undefined ? [] : [[...withCommand, ...log].join("\n")]), withCommand.join("\n")],
     [...opening, "", ended].join("\n"),
@@ -118,3 +117,35 @@ export const mainFixClosedNote = (
         "",
         ...repositoryLines(repositories),
       ].join("\n");
+
+/**
+ * The comment a kept fix item gets when main fails on another commit than it was written for: the
+ * new commit (or each repository's), how the check ended and the end of its log, cut and cleaned
+ * as in the item's description. Falls back to the text without the log when that fails the
+ * publish check.
+ */
+export const mainFixFailedAgainNote = (input: {
+  readonly commit: string;
+  readonly code: number | null;
+  readonly timedOut: boolean;
+  readonly tail: LogTail;
+  readonly repositories?: ReadonlyArray<MainCheckRepository> | undefined;
+}) => {
+  const { commit, repositories } = input;
+  const opening = [
+    ...(repositories === undefined
+      ? [`Factory's main check failed again, now on commit ${commit}, after running once more.`]
+      : [
+          "Factory's main check failed again on the project's repositories together, now at these commits, after running once more:",
+          "",
+          ...repositoryLines(repositories),
+          "",
+        ]),
+    endedLine(input.code, input.timedOut),
+  ];
+  const log = logLines(input.tail);
+  return firstPublishable(
+    log === undefined ? [] : [[...opening, ...log].join("\n")],
+    opening.join("\n"),
+  );
+};
