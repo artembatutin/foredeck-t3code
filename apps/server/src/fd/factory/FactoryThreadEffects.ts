@@ -1735,21 +1735,14 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * Reconciles a replayed launch's new worktree with Git, since an interrupted preparation can
-   * leave the branch without its worktree and asking core again would collide with that branch.
-   * A recorded worktree must be Git's checkout of the branch, never the project's; otherwise reuse,
-   * attach or create it as core's preparation would, recorded only if the workspace is unchanged.
+   * Claims a replayed launch's thread for recovery: one deleted, or holding messages or runs, is
+   * refused before any checkout changes. Core checks the message count and runs atomically,
+   * including messages outside a bounded projection.
    */
-  const recoverWorktree = Effect.fn("FactoryThreadEffects.recoverWorktree")(function* (input: {
-    readonly threadId: ThreadId;
-    readonly root: string;
-    readonly branch: string;
-    readonly baseRef: string;
-    /** The worktree settings core's preparation creates a worktree with. */
-    readonly options: GitVcsDriver.CreateWorktreeOptions;
-    readonly commandId: CommandId;
-  }) {
-    const { threadId, root, branch } = input;
+  const claimRecovery = Effect.fn("FactoryThreadEffects.claimRecovery")(function* (
+    threadId: ThreadId,
+    commandId: CommandId,
+  ) {
     const afterSequence = yield* threads.getThreadEventSequence(threadId);
     const { thread, runs } = yield* projections.getThreadRecords(threadId, ["runs"]);
     if (thread.deletedAt !== null) {
@@ -1765,15 +1758,54 @@ const make = Effect.gen(function* () {
       });
     }
     const recorded = thread.worktreePath;
-    // Core checks actual message count and runs atomically, including messages outside a
-    // bounded projection. Refuse owner-used threads before any checkout mutation or setup.
     yield* threads.dispatch({
       type: "thread.metadata.update",
-      commandId: CommandId.make(`${input.commandId}:recover:${afterSequence}`),
+      commandId: CommandId.make(`${commandId}:recover:${afterSequence}`),
       threadId,
       expectedEmpty: true,
       expectedWorktreePath: recorded,
     });
+    return { afterSequence, recorded };
+  });
+
+  /** Records a recovered worktree on its thread, only if the thread is as the claim found it. */
+  const recordRecovered = (input: {
+    readonly threadId: ThreadId;
+    readonly commandId: CommandId;
+    readonly branch: string;
+    readonly afterSequence: number;
+    readonly recorded: string | null;
+    readonly worktreePath: string;
+  }) =>
+    input.worktreePath === input.recorded
+      ? Effect.void
+      : threads.dispatch({
+          type: "thread.metadata.update",
+          commandId: CommandId.make(`${input.commandId}:worktree:${input.afterSequence}`),
+          threadId: input.threadId,
+          branch: input.branch,
+          worktreePath: input.worktreePath,
+          expectedWorktreePath: input.recorded,
+          expectedEmpty: true,
+        });
+
+  /**
+   * Reconciles a replayed launch's new worktree with Git, since an interrupted preparation can
+   * leave the branch without its worktree and asking core again would collide with that branch.
+   * A recorded worktree must be Git's checkout of the branch, never the project's; otherwise reuse,
+   * attach or create it as core's preparation would, recorded only if the workspace is unchanged.
+   */
+  const recoverWorktree = Effect.fn("FactoryThreadEffects.recoverWorktree")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly root: string;
+    readonly branch: string;
+    readonly baseRef: string;
+    /** The worktree settings core's preparation creates a worktree with. */
+    readonly options: GitVcsDriver.CreateWorktreeOptions;
+    readonly commandId: CommandId;
+  }) {
+    const { threadId, root, branch } = input;
+    const { afterSequence, recorded } = yield* claimRecovery(threadId, input.commandId);
     const checkedOut = yield* branchWorktree(root, branch);
     const recordedExists = recorded !== null && (yield* exists(recorded));
     if (
@@ -1809,17 +1841,75 @@ const make = Effect.gen(function* () {
             },
         input.options,
       )).worktree.path;
-    if (worktreePath !== recorded) {
-      yield* threads.dispatch({
-        type: "thread.metadata.update",
-        commandId: CommandId.make(`${input.commandId}:worktree:${afterSequence}`),
-        threadId,
-        branch,
-        worktreePath,
-        expectedWorktreePath: recorded,
-        expectedEmpty: true,
-      });
+    yield* recordRecovered({ ...input, afterSequence, recorded, worktreePath });
+    return worktreePath;
+  });
+
+  /**
+   * The workspace of a project of several repositories that a restart cut short while core laid
+   * it out, made whole on `branch`: the folder the thread records, else the one a repository has
+   * the branch checked out in, completed with every repository; with none, laid out afresh. A
+   * repository whose checkout cannot be made is named.
+   */
+  const recoverWorkspace = Effect.fn("FactoryThreadEffects.recoverWorkspace")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly projectId: ProjectId;
+    readonly branch: string;
+    readonly repositories: ReadonlyArray<{ readonly path: string; readonly baseRef: string }>;
+    readonly commandId: CommandId;
+  }) {
+    const { threadId, branch, repositories } = input;
+    const refuse = (reason: string) => new FactoryWorkspacePreparationError({ threadId, reason });
+    if (taskFolders === undefined) return yield* refuse("this server lays out no workspace");
+    const { afterSequence, recorded } = yield* claimRecovery(threadId, input.commandId);
+    const findFolder = (target: string) =>
+      taskFolders.find(target).pipe(Effect.orElseSucceed(() => null));
+    let folder = recorded === null ? null : yield* findFolder(recorded);
+    for (const repository of repositories) {
+      if (folder !== null) break;
+      const { worktreePath } = yield* branchWorktree(repository.path, branch);
+      if (worktreePath === null) continue;
+      folder = yield* findFolder(worktreePath);
+      if (folder === null) {
+        return yield* refuse(
+          `branch ${branch} of repository ${path.basename(repository.path)} is checked out at ${worktreePath}, outside a workspace`,
+        );
+      }
     }
+    const named = (cause: { readonly detail: string }) => refuse(cause.detail);
+    if (folder === null) {
+      const plan = yield* taskFolders.plan({ projectId: input.projectId, repositories });
+      if (plan === null) return yield* refuse("the project no longer tracks its repositories");
+      const created = yield* taskFolders
+        .create({
+          plan,
+          branch,
+          projectStart: { refName: "HEAD", baseRefName: "HEAD" },
+          repositoryStarts: repositories,
+          startFromOrigin: true,
+          projectCommands: "permitted",
+        })
+        .pipe(Effect.mapError(named));
+      if (created.branch !== branch) {
+        yield* taskFolders
+          .remove({
+            root: created.taskFolder.root,
+            force: true,
+            forget: true,
+            projectCommands: "permitted",
+            deleteBranch: created.branch,
+          })
+          .pipe(Effect.ignoreCause({ log: true }));
+        return yield* refuse(`branch ${branch} appeared in a repository meanwhile`);
+      }
+      folder = created.taskFolder;
+    } else {
+      folder = yield* taskFolders
+        .complete({ root: folder.root, branch, repositories })
+        .pipe(Effect.mapError(named));
+    }
+    const worktreePath = folder.projectPath;
+    yield* recordRecovered({ ...input, afterSequence, recorded, worktreePath });
     return worktreePath;
   });
 
@@ -2219,17 +2309,26 @@ const make = Effect.gen(function* () {
                   : snapshot !== null && releasable(snapshot),
               );
               const { branch, baseRef } = runless.workspace;
-              const worktreePath = yield* recoverWorktree({
-                threadId,
-                root: project.workspaceRoot,
-                branch,
-                baseRef,
-                options: {
-                  worktreesDirectory: resolved.worktreesDirectory,
-                  submodules: resolved.worktreeSubmodules,
-                },
-                commandId,
-              });
+              const worktreePath =
+                several === undefined
+                  ? yield* recoverWorktree({
+                      threadId,
+                      root: project.workspaceRoot,
+                      branch,
+                      baseRef,
+                      options: {
+                        worktreesDirectory: resolved.worktreesDirectory,
+                        submodules: resolved.worktreeSubmodules,
+                      },
+                      commandId,
+                    })
+                  : yield* recoverWorkspace({
+                      threadId,
+                      projectId,
+                      branch,
+                      repositories: several,
+                      commandId,
+                    });
               if (runless.setup !== undefined) yield* runless.setup(worktreePath);
               yield* authorizeOpening;
               // Releasing through the same still-running core preparation would leave the new

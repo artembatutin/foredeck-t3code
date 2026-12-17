@@ -1474,3 +1474,98 @@ describe("a reviewed delivery's resume, on the server's real stack", () => {
     ),
   );
 });
+
+describe("a resume of a delivery across several repositories, on the server's real stack", () => {
+  /**
+   * A delivery in a project of `api` and `web`, stopped while its author committed in both: it
+   * waits at verify, then loses web's worktree, and with `branchToo` web's branch as well.
+   */
+  const stoppedLosingWeb = (world: DeliveryHarness.World, branchToo: boolean) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const factory = yield* Factory.FactoryService.FactoryService;
+      const author = yield* world.start;
+      yield* factory.stop(author.deliveryId);
+      const web = path.join(author.worktreePath, "web");
+      yield* DeliveryHarness.authorCommits(
+        path.join(author.worktreePath, "api"),
+        "feat: add the export endpoint",
+      );
+      yield* DeliveryHarness.authorCommits(web, "feat: add the export button");
+      const webHead = yield* harnessGit(web, ["rev-parse", "HEAD"]);
+      yield* world.endRun(author.runId, "completed");
+      const stopped = yield* harnessStateOf(author.deliveryId);
+      assert.strictEqual(stopped.status, "stopped");
+      assert.strictEqual(stopped.checkpoint, "verify");
+      const repository = path.join(world.root, "web");
+      yield* harnessGit(repository, ["worktree", "remove", "--force", web]);
+      if (branchToo) yield* harnessGit(repository, ["branch", "-D", stopped.branch]);
+      assert.isFalse(yield* world.exists(web));
+      return { author, stopped, web, webHead };
+    });
+
+  const inSeveral = <A, E>(
+    body: (world: DeliveryHarness.World) => Effect.Effect<A, E, DeliveryHarness.Services>,
+  ) =>
+    withProject(verifyCommands.passes, body, { repositories: { names: ["api", "web"] } }).pipe(
+      Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
+      Effect.orDie,
+    );
+
+  it.live(
+    "puts back a repository's lost worktree from its branch, then verifies the workspace",
+    () =>
+      inSeveral((world) =>
+        Effect.gen(function* () {
+          const factory = yield* Factory.FactoryService.FactoryService;
+          const { author, stopped, web, webHead } = yield* stoppedLosingWeb(world, false);
+
+          yield* factory.resume(author.deliveryId);
+          yield* drainFactory;
+
+          // web is back on the delivery's branch, with the author's commit.
+          assert.strictEqual(yield* harnessGit(web, ["branch", "--show-current"]), stopped.branch);
+          assert.strictEqual(yield* harnessGit(web, ["rev-parse", "HEAD"]), webHead);
+          // The whole workspace was verified once, and its review runs.
+          const state = yield* harnessStateOf(author.deliveryId);
+          assert.isNull(state.block);
+          assert.strictEqual(state.receipts.length, 1);
+          assert.deepStrictEqual(
+            state.receipts[0]?.repositories?.map(({ path, headSha }) => [path, headSha]),
+            [
+              ["api", yield* harnessGit(`${author.worktreePath}/api`, ["rev-parse", "HEAD"])],
+              ["web", webHead],
+            ],
+          );
+          assert.strictEqual(state.stage, "review");
+          if (state.awaiting?.type === "run") {
+            yield* runReached(state.awaiting.runId, ["starting", ...ended]);
+          }
+          yield* drainOrchestration;
+        }),
+      ),
+  );
+
+  it.live("blocks naming the repository whose worktree and branch are both gone", () =>
+    inSeveral((world) =>
+      Effect.gen(function* () {
+        const factory = yield* Factory.FactoryService.FactoryService;
+        const { author, stopped, web } = yield* stoppedLosingWeb(world, true);
+
+        const resumed = yield* factory.resume(author.deliveryId);
+        yield* drainFactory;
+
+        assert.deepStrictEqual(resumed.state.block, {
+          reason: "unsettled",
+          problems: [
+            `In repository web: its worktree and branch ${stopped.branch} are both gone, so Factory cannot put its work back.`,
+          ],
+        });
+        const state = yield* harnessStateOf(author.deliveryId);
+        assert.strictEqual(state.status, "blocked");
+        assert.deepStrictEqual(state.receipts, []);
+        assert.isFalse(yield* world.exists(web));
+      }),
+    ),
+  );
+});

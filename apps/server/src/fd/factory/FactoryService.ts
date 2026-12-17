@@ -111,6 +111,7 @@ import {
   type ProjectStartBaseError,
 } from "./git/startBase.ts";
 import { makeDeliveryCheckouts, readDeliveryWorkspace } from "./git/deliveryWorkspace.ts";
+import { restoreWorkspace } from "./git/restoreWorkspace.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import { readChangedPaths } from "./git/changedPaths.ts";
@@ -136,6 +137,7 @@ import {
   type FactoryEvent,
   type FactoryLaunchEffect,
   type FactoryResumeCheck,
+  type FactorySettleResult,
   type FactoryReviewedAllowances,
   followUpReviewerThread,
   isTerminal,
@@ -2750,7 +2752,24 @@ const make = Effect.gen(function* () {
         ...answered,
       } satisfies FactoryResumeCheck;
     }
-    const settle = yield* readSettle(state, checkoutsOf).pipe(Effect.provideContext(gitContext));
+    // A workspace's repository whose worktree is gone comes back from its branch first.
+    const unrestored =
+      taskFolders === undefined
+        ? []
+        : yield* checkoutsOf(state).pipe(
+            Effect.flatMap((checkouts) =>
+              checkouts === null
+                ? Effect.succeed([])
+                : restoreWorkspace(taskFolders, state, checkouts),
+            ),
+            Effect.catchTags({ FactoryBranchReadError: () => Effect.succeed([]) }),
+            Effect.provideContext(gitContext),
+            Effect.provideService(Path.Path, path),
+          );
+    const settle: FactorySettleResult =
+      unrestored.length > 0
+        ? { status: "unrepairable", problems: unrestored }
+        : yield* readSettle(state, checkoutsOf).pipe(Effect.provideContext(gitContext));
     // A worktree that cannot be read does not settle, and is never the approved commit. A
     // workspace of several repositories is read as one, as its receipts record it.
     const { worktreePath } = state;

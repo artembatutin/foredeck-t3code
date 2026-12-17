@@ -237,6 +237,16 @@ export class TaskFolders extends Context.Service<
       readonly branch: string;
       readonly recreate: (checkout: TaskFolderCheckout) => Effect.Effect<void, E>;
     }) => Effect.Effect<void, TaskFolderError | TaskFolderCheckoutBlockedError | E>;
+    /**
+     * Finishes the folder at `root` that a restart cut short while it was laid out: each of
+     * `repositories` without its worktree gets one on `branch`, checked out where the branch is
+     * already, else started at its `baseRef`. A checkout there on another branch fails.
+     */
+    readonly complete: (input: {
+      readonly root: string;
+      readonly branch: string;
+      readonly repositories: ReadonlyArray<{ readonly path: string; readonly baseRef: string }>;
+    }) => Effect.Effect<TaskFolder, TaskFolderError>;
     /** The project's layout commands as its `t3.json` holds them now, and whether each is approved. */
     readonly layoutCommands: (
       projectId: ProjectId,
@@ -1803,6 +1813,77 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const complete: TaskFolders["Service"]["complete"] = Effect.fn("TaskFolders.complete")(
+    function* (input) {
+      const found = yield* requireTaskFolder("create", input.root);
+      return yield* locked(
+        found,
+        Effect.gen(function* () {
+          const taskFolder = yield* requireTaskFolder("create", found.root);
+          const completeFailed = fail("create", "Could not complete the worktrees");
+          if (!(yield* exists(taskFolder.projectPath))) {
+            if (taskFolder.projectIsWorktree) {
+              return yield* new TaskFolderError({
+                operation: "create",
+                detail: `The project folder's worktree at ${taskFolder.projectPath} is missing.`,
+              });
+            }
+            const project = yield* readProject("create", taskFolder.projectId);
+            const tracked = yield* Effect.filter(
+              (yield* trackedFolders(project)).map((folder) => path.resolve(folder.path)),
+              isRepository,
+            );
+            yield* linkFolder(taskFolder.projectRoot, taskFolder.projectPath, tracked).pipe(
+              Effect.mapError(completeFailed),
+            );
+          }
+          const repositories = [...taskFolder.repositories];
+          for (const repository of input.repositories) {
+            const repositoryPath = path.resolve(repository.path);
+            if (repositories.some((entry) => entry.repositoryPath === repositoryPath)) continue;
+            const checkout = { repositoryPath, worktreePath: mapped(taskFolder, repositoryPath) };
+            if (yield* isRepository(checkout.worktreePath)) {
+              const reason = yield* unadoptable(checkout, input.branch);
+              if (reason !== null)
+                return yield* new TaskFolderError({ operation: "create", detail: reason });
+            } else {
+              // A link the project folder holds in its place gives way to the worktree.
+              if (
+                Option.isSome(yield* fileSystem.readLink(checkout.worktreePath).pipe(Effect.option))
+              ) {
+                yield* fileSystem
+                  .remove(checkout.worktreePath)
+                  .pipe(Effect.mapError(completeFailed));
+              }
+              yield* fileSystem
+                .makeDirectory(path.dirname(checkout.worktreePath), { recursive: true })
+                .pipe(Effect.mapError(completeFailed));
+              const branched = (yield* git
+                .listLocalBranchNames(repositoryPath)
+                .pipe(Effect.mapError(completeFailed))).includes(input.branch);
+              yield* git
+                .createWorktree(
+                  branched
+                    ? { cwd: repositoryPath, refName: input.branch, path: checkout.worktreePath }
+                    : {
+                        cwd: repositoryPath,
+                        refName: repository.baseRef,
+                        newRefName: input.branch,
+                        baseRefName: repository.baseRef,
+                        path: checkout.worktreePath,
+                      },
+                )
+                .pipe(Effect.mapError(completeFailed));
+            }
+            repositories.push({ ...checkout, name: path.basename(repositoryPath) });
+            yield* store.put({ ...taskFolder, repositories });
+          }
+          return { ...taskFolder, repositories };
+        }),
+      );
+    },
+  );
+
   const layoutCommands: TaskFolders["Service"]["layoutCommands"] = Effect.fn(
     "TaskFolders.layoutCommands",
   )(function* (projectId) {
@@ -1831,6 +1912,7 @@ const make = Effect.gen(function* () {
     removeIfTaskFolder,
     renameBranch,
     restore,
+    complete,
     layoutCommands,
   });
 });

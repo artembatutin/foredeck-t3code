@@ -5,6 +5,7 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RunStatus,
   type OrchestrationV2StoredEvent,
+  CommandId,
   ProjectId,
   RunId,
   ThreadId,
@@ -24,6 +25,9 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../../config.ts";
+import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
+import * as TaskFolderStore from "../../workspace/TaskFolderStore.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
@@ -55,6 +59,7 @@ import type {
 } from "./pipeline/state.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
 import { requireRoleModel } from "./testkit/roleModel.ts";
+import * as DeliveryHarness from "./testkit/deliveryHarness.ts";
 
 /**
  * The boot sweep over deliveries in every status a previous server could leave behind. The
@@ -805,6 +810,180 @@ describe("FactoryReactor boot sweep of deliveries awaiting nothing", () => {
         assert.deepStrictEqual(yield* Effect.forEach(untouched, rowsOf), before);
         assert.deepStrictEqual(world.calls, []);
       }),
+    ),
+  );
+});
+
+describe("a restart while a delivery's workspace of several repositories is laid out", () => {
+  /**
+   * Stores a delivery in a project of `api` and `web` awaiting its author's launch, with what a
+   * restart leaves once core's task folder made api's worktree and not yet web's: the thread
+   * without a message or worktree, the folder recorded with no checkout, api's worktree on the
+   * branch, and web without the branch.
+   */
+  const cutAfterFirstWorktree = (world: DeliveryHarness.World, branch: string) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const api = path.join(world.root, "api");
+      const web = path.join(world.root, "web");
+      const repositories = [
+        { path: api, baseRef: "HEAD" },
+        { path: web, baseRef: "HEAD" },
+      ];
+      const deliveryId = FactoryDeliveryId.make("delivery-cut-short");
+      const state = advance(queuedDeliveryState({ branch, baseRef: "HEAD", repositories }), {
+        type: "start",
+      }).delivery;
+      const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+      yield* store.insert({
+        deliveryId,
+        projectId: world.projectId,
+        itemRef: world.itemRef,
+        state,
+      });
+      const threadId = FactoryThreadEffects.launchThreadId(deliveryId, 1);
+      yield* (yield* ThreadManagement.ThreadManagementService).dispatch({
+        type: "thread.create",
+        commandId: CommandId.make(`factory-launch:${deliveryId}:1`),
+        threadId,
+        projectId: world.projectId,
+        title: `${world.itemKey}: ${world.itemTitle}`,
+        modelSelection: { instanceId: DeliveryHarness.instanceId, model: "test-model" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch,
+        worktreePath: null,
+        createdBy: "system",
+        creationSource: "server",
+      });
+      const taskFolders = yield* TaskFolders.TaskFolders;
+      const plan = yield* taskFolders.plan({ projectId: world.projectId, repositories });
+      if (plan === null) return assert.fail("The project lays out no workspace.");
+      const { taskFolder } = yield* taskFolders.create({
+        plan,
+        branch,
+        projectStart: { refName: "HEAD", baseRefName: "HEAD" },
+        repositoryStarts: repositories,
+        startFromOrigin: false,
+        projectCommands: "permitted",
+      });
+      const webCheckout = taskFolder.repositories.find(
+        ({ repositoryPath }) => repositoryPath === web,
+      );
+      if (webCheckout === undefined) return assert.fail("The workspace holds no web worktree.");
+      yield* DeliveryHarness.git(web, ["worktree", "remove", "--force", webCheckout.worktreePath]);
+      yield* DeliveryHarness.git(web, ["branch", "-D", branch]);
+      // As `create` recorded the folder before any checkout.
+      yield* (yield* TaskFolderStore.TaskFolderStore).put({ ...taskFolder, repositories: [] });
+      return { deliveryId, threadId, api, web, folder: taskFolder };
+    }).pipe(
+      Effect.provide(Layer.merge(DeliveryHarness.realTaskFolders, TaskFolderStore.layer), {
+        local: true,
+      }),
+      Effect.orDie,
+    );
+
+  it.live("completes the workspace on the delivery's branch, and the author runs once", () =>
+    DeliveryHarness.withProject(
+      DeliveryHarness.verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const factory = yield* Factory.FactoryService.FactoryService;
+          const branch = "feature/cut-short";
+          const cut = yield* cutAfterFirstWorktree(world, branch);
+          const apiStart = (yield* DeliveryHarness.git(cut.api, ["rev-parse", "HEAD"])).trim();
+          const webStart = (yield* DeliveryHarness.git(cut.web, ["rev-parse", "HEAD"])).trim();
+
+          yield* world.boot(
+            Effect.gen(function* () {
+              // The boot sweep blocks the launch the restart interrupted, as for one repository.
+              const blocked = yield* DeliveryHarness.stateOf(cut.deliveryId);
+              assert.strictEqual(blocked.status, "blocked");
+              assert.strictEqual(blocked.block?.reason, "effect_failed");
+
+              yield* factory.resume(cut.deliveryId).pipe(Effect.orDie);
+              const author = yield* world.launched(cut.deliveryId);
+
+              // The same thread, in the folder the interrupted layout claimed, now whole.
+              assert.strictEqual(author.threadId, cut.threadId);
+              assert.strictEqual(author.worktreePath, cut.folder.projectPath);
+              for (const [name, start] of [
+                ["api", apiStart],
+                ["web", webStart],
+              ] as const) {
+                const checkout = path.join(author.worktreePath, name);
+                assert.strictEqual(
+                  (yield* DeliveryHarness.git(checkout, ["branch", "--show-current"])).trim(),
+                  branch,
+                );
+                assert.strictEqual(
+                  (yield* DeliveryHarness.git(checkout, ["rev-parse", "HEAD"])).trim(),
+                  start,
+                );
+              }
+              const state = yield* DeliveryHarness.stateOf(cut.deliveryId);
+              assert.strictEqual(state.worktreePath, author.worktreePath);
+              assert.deepStrictEqual(state.repositories, [
+                { path: cut.api, baseRef: "HEAD", baseline: apiStart },
+                { path: cut.web, baseRef: "HEAD", baseline: webStart },
+              ]);
+              // One author turn, on one thread.
+              const thread = yield* DeliveryHarness.threadProjection(cut.threadId).pipe(
+                Effect.orDie,
+              );
+              assert.deepStrictEqual(
+                thread.runs.map(({ id }) => id),
+                [author.runId],
+              );
+              assert.deepStrictEqual(
+                world.provider.started.map(({ runId }) => runId),
+                [author.runId],
+              );
+            }),
+          );
+        }).pipe(
+          Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
+        ),
+      { manualReactor: true, repositories: { names: ["api", "web"] } },
+    ),
+  );
+
+  it.live("blocks naming the repository whose worktree cannot be made, starting no author", () =>
+    DeliveryHarness.withProject(
+      DeliveryHarness.verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const factory = yield* Factory.FactoryService.FactoryService;
+          const branch = "feature/cut-short";
+          const cut = yield* cutAfterFirstWorktree(world, branch);
+          // Where web's worktree belongs, a checkout of web on another branch.
+          const webPath = path.join(cut.folder.root, path.relative(cut.folder.anchor, cut.web));
+          const fileSystem = yield* FileSystem.FileSystem;
+          assert.isFalse(yield* fileSystem.exists(path.join(webPath, ".git")));
+          yield* DeliveryHarness.git(cut.web, ["worktree", "add", "-b", "elsewhere", webPath]);
+
+          yield* world.boot(
+            Effect.gen(function* () {
+              yield* factory.resume(cut.deliveryId).pipe(Effect.orDie);
+              yield* DeliveryHarness.drainFactory;
+
+              const state = yield* DeliveryHarness.stateOf(cut.deliveryId);
+              assert.strictEqual(state.status, "blocked");
+              const detail = state.block?.reason === "effect_failed" ? state.block.detail : "";
+              assert.include(
+                detail,
+                `Factory could not prepare the workspace of thread ${cut.threadId}`,
+              );
+              assert.include(detail, `${webPath} is not on the branch ${branch}`);
+              assert.deepStrictEqual(world.provider.started, []);
+            }),
+          );
+        }).pipe(
+          Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
+        ),
+      { manualReactor: true, repositories: { names: ["api", "web"] } },
     ),
   );
 });
