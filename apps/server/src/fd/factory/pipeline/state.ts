@@ -490,11 +490,37 @@ export interface FactoryNamedPullRequest {
  * the workspace's order; empty for a delivery of one repository, whose one is `pullRequest`.
  */
 export const workspacePullRequests = (
-  delivery: Pick<FactoryDeliveryState, "repositories">,
+  delivery: Pick<FactoryDeliveryState, "repositories" | "submodules">,
 ): ReadonlyArray<{ readonly repository: string; readonly pullRequest: FactoryOpenedPullRequest }> =>
-  (delivery.repositories ?? []).flatMap(({ name, path, pullRequest }) =>
-    pullRequest === undefined ? [] : [{ repository: name ?? path, pullRequest }],
+  otherPullRequests(delivery).map(({ repository, pullRequest }) => ({ repository, pullRequest }));
+
+/**
+ * Each pull request a workspace's repositories and then its submodules opened, with its place
+ * among them: a repository's in `repositories`, a submodule's after every repository.
+ */
+export const otherPullRequests = (
+  delivery: Pick<FactoryDeliveryState, "repositories" | "submodules">,
+): ReadonlyArray<{
+  readonly repository: string;
+  readonly position: number;
+  readonly pullRequest: FactoryOpenedPullRequest;
+}> => {
+  const repositories = delivery.repositories ?? [];
+  return [
+    ...repositories.map(({ name, path, pullRequest }, position) => ({
+      repository: name ?? path,
+      position,
+      pullRequest,
+    })),
+    ...(delivery.submodules ?? []).map(({ name, pullRequest }, index) => ({
+      repository: name,
+      position: repositories.length + index,
+      pullRequest,
+    })),
+  ].flatMap(({ pullRequest, ...each }) =>
+    pullRequest === undefined ? [] : [{ ...each, pullRequest }],
   );
+};
 
 /**
  * A workspace's repositories in the order their pull requests merge: those its `mergeOrder` names,
@@ -517,12 +543,16 @@ export const workspaceMergeOrder = (
     });
 };
 
+/** Whether the delivery opened a pull request in a submodule, which Factory leaves its owner to merge. */
+export const publishedSubmodule = (delivery: Pick<FactoryDeliveryState, "submodules">) =>
+  (delivery.submodules ?? []).some(({ pullRequest }) => pullRequest !== undefined);
+
 /**
  * The pull requests the delivery follows: every one a workspace of several repositories opened,
  * else its one, merged or closed ones included.
  */
 export const deliveryPullRequests = (
-  delivery: Pick<FactoryDeliveryState, "repositories" | "pullRequest">,
+  delivery: Pick<FactoryDeliveryState, "repositories" | "submodules" | "pullRequest">,
 ): ReadonlyArray<FactoryOpenedPullRequest> => {
   const each = workspacePullRequests(delivery).map(({ pullRequest }) => pullRequest);
   if (each.length > 0) return each;
@@ -955,6 +985,10 @@ export type FactoryEvent =
         readonly pullRequest?: FactoryOpenedPullRequest;
         /** Its parent's branch, once the stage moved its base onto it (see `baseRef`). */
         readonly baseRef?: string;
+        /** A submodule's: the name of the repository that pins it. */
+        readonly submoduleOf?: string;
+        /** A submodule's: the branch its pull request targets. */
+        readonly baseBranch?: string;
       }>;
     }
   /**
@@ -1338,6 +1372,11 @@ export interface FactoryDeliveryState {
    * merges keep (see `workspaceMergeOrder`); absent for a single repository.
    */
   readonly mergeOrder?: ReadonlyArray<string>;
+  /**
+   * With `repositories`, each submodule checked out in the workspace that the PR stage published,
+   * with its pull request; absent until one is.
+   */
+  readonly submodules?: ReadonlyArray<FactoryDeliverySubmodule>;
   /** The latest thread of each role. */
   readonly threads: Partial<Readonly<Record<FactoryRole, ThreadId>>>;
   /**
@@ -1585,6 +1624,21 @@ export interface FactoryDeliveryRepository {
   readonly name?: string;
   /** The pull request the PR stage opened in it, recorded as it opens; absent for one unchanged. */
   readonly pullRequest?: FactoryOpenedPullRequest;
+}
+
+/**
+ * A submodule checked out in a delivery's workspace that its PR stage published to its own remote
+ * (see `FactoryDeliveryState.submodules`).
+ */
+export interface FactoryDeliverySubmodule {
+  /** Its name in the workspace, `/`-separated (see `FactoryWorkspaceCheckout`). */
+  readonly name: string;
+  /** The name of the repository, or submodule, that pins it. */
+  readonly submoduleOf: string;
+  /** The pull request the PR stage opened in it. */
+  readonly pullRequest?: FactoryOpenedPullRequest;
+  /** The branch that pull request targets, as its host reported it. */
+  readonly baseBranch?: string;
 }
 
 export const queuedDeliveryState = (input: {

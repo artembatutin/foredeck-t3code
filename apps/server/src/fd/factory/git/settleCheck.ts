@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import type { FactoryDeliveryState, FactorySettleResult } from "../pipeline/state.ts";
-import { type FactoryBranchFacts, readBranchFacts } from "./branchFacts.ts";
+import { type FactoryBranchFacts, readBranchFacts, readSubmoduleWork } from "./branchFacts.ts";
 import type { FactoryDeliveryCheckouts, FactoryWorkspaceCheckout } from "./deliveryWorkspace.ts";
 import { evaluateSettle } from "./settle.ts";
 import { readWorkspaceBranchFacts, repositoryLabel } from "./workspaceState.ts";
@@ -54,7 +54,24 @@ const readRepositoriesSettle = (
       ),
     );
   }
-  return readWorkspaceBranchFacts(
+  // A submodule counts only once it holds work of the delivery; until then it sits detached at
+  // its pin, which its repository's own settle judges.
+  return Effect.filter(checkouts, (checkout) =>
+    checkout.submoduleOf === undefined
+      ? Effect.succeed(true)
+      : readSubmoduleWork({
+          worktreePath: checkout.path,
+          baselineSha: checkout.baseline ?? "",
+          branch: state.branch,
+        }),
+  ).pipe(Effect.flatMap((judged) => readJudgedSettle(state, judged)));
+};
+
+const readJudgedSettle = (
+  state: FactoryDeliveryState,
+  checkouts: ReadonlyArray<FactoryWorkspaceCheckout>,
+) =>
+  readWorkspaceBranchFacts(
     checkouts.map(({ path, baseline }) => ({ path, baselineSha: baseline ?? "" })),
   ).pipe(
     Effect.map((read) =>
@@ -68,7 +85,6 @@ const readRepositoriesSettle = (
       ),
     ),
   );
-};
 
 /**
  * Reads the delivery's branch and evaluates the settle rules against it, for the settle check

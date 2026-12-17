@@ -152,6 +152,11 @@ export const readSubmoduleCommits = Effect.fn("FactoryBranchFacts.submodules")(f
   readonly worktreePath: string;
   readonly baselineSha: string;
   readonly headSha: string;
+  /**
+   * Submodules the delivery publishes to their own remote before this repository, by path here,
+   * each with the commit it publishes: a move to that very commit is not counted.
+   */
+  readonly publishing?: ReadonlyMap<string, string>;
 }) {
   const git = yield* GitVcsDriver.GitVcsDriver;
   const { worktreePath: path } = input;
@@ -190,6 +195,7 @@ export const readSubmoduleCommits = Effect.fn("FactoryBranchFacts.submodules")(f
     const [, newMode, , newId] = fields[index]!.split(" ");
     const submodule = fields[index + 1]!;
     if (newMode !== "160000" || newId === undefined || !OBJECT_ID.test(newId)) continue;
+    if (input.publishing?.get(submodule) === newId) continue;
     if (yield* madeHereOnly(path, submodule, newId)) moved.push(submodule);
   }
   return moved;
@@ -230,6 +236,55 @@ const madeHereOnly = Effect.fn("FactoryBranchFacts.submoduleCommit")(function* (
     return yield* new FactoryBranchReadError({ operation: "submodules", path: worktreePath });
   }
   return tracking.stdout.trim() === "";
+});
+
+/**
+ * Whether the submodule checked out at `worktreePath` holds work of the delivery: its HEAD, or
+ * `headSha` when given, is not the commit it was pinned at, and no remote-tracking branch holds it
+ * but the delivery's own `branch`. A submodule moved to a commit its remote already holds, as by
+ * `git submodule update --remote`, holds none: its pin is a change of the repository that pins it.
+ */
+export const readSubmoduleWork = Effect.fn("FactoryBranchFacts.submoduleWork")(function* (input: {
+  readonly worktreePath: string;
+  readonly baselineSha: string;
+  readonly branch: string;
+  readonly headSha?: string;
+}) {
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const path = input.worktreePath;
+  const run = (args: ReadonlyArray<string>) =>
+    git
+      .execute({
+        operation: "FactoryBranchFacts.submoduleWork",
+        cwd: path,
+        args,
+        timeoutMs: 30_000,
+        maxOutputBytes: MAX_OUTPUT_BYTES,
+      })
+      .pipe(
+        Effect.flatMap((result) =>
+          result.stdoutTruncated
+            ? Effect.fail(new FactoryBranchReadError({ operation: "submodules", path }))
+            : Effect.succeed(result.stdout),
+        ),
+        Effect.catchTags({
+          GitCommandError: (cause) =>
+            Effect.fail(new FactoryBranchReadError({ operation: "submodules", path, cause })),
+        }),
+      );
+  const head = input.headSha ?? (yield* run(["rev-parse", "--verify", "HEAD^{commit}"])).trim();
+  if (!OBJECT_ID.test(head)) return yield* new FactoryBranchReadError({ operation: "head", path });
+  if (head === input.baselineSha) return false;
+  const holders = (yield* run([
+    "for-each-ref",
+    "--format=%(refname)",
+    "--contains",
+    head,
+    "refs/remotes",
+  ]))
+    .split("\n")
+    .filter((ref) => ref.length > 0 && !ref.endsWith(`/${input.branch}`));
+  return holders.length === 0;
 });
 
 /** A failed read's output and arguments can hold a remote's URL, so only which read is logged. */

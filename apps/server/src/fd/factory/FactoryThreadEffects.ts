@@ -953,9 +953,10 @@ const make = Effect.gen(function* () {
     const { worktreePath } = delivery.state;
     const checkouts = yield* checkoutsOf(delivery.state);
     if (checkouts === null || worktreePath === null) return undefined;
-    return checkouts.map(({ name, path: checkout }) => ({
+    return checkouts.map(({ name, path: checkout, submoduleOf }) => ({
       name,
       path: fromProject(worktreePath, checkout),
+      ...(submoduleOf === undefined ? {} : { submoduleOf }),
     }));
   });
   /** Each repository a review of a workspace judges; undefined for a single repository. */

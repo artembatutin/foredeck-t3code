@@ -1,12 +1,12 @@
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 import type { TaskFolder, TaskFolderRepository } from "@t3tools/contracts";
 
-import type * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
+import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
 import type { FactoryDeliveryState } from "../pipeline/state.ts";
 import type { FactoryReviewedRepository } from "../prompts/repositories.ts";
@@ -21,8 +21,13 @@ export interface FactoryWorkspaceCheckout {
   readonly name: string;
   /** Its worktree in the workspace. */
   readonly path: string;
-  /** The commit its branch started at; null before its worktree was recorded. */
+  /**
+   * The commit its branch started at; null before its worktree was recorded. A submodule's is the
+   * commit the repository that pins it pinned at that repository's baseline.
+   */
   readonly baseline: string | null;
+  /** A submodule checked out in the workspace: the name of the repository that pins it. */
+  readonly submoduleOf?: string;
 }
 
 /**
@@ -86,7 +91,91 @@ export const trackedStarts = <A extends { readonly path: string }>(
 export const makeDeliveryCheckouts = Effect.gen(function* () {
   const taskFolders = Option.getOrUndefined(yield* Effect.serviceOption(TaskFolders.TaskFolders));
   const path = yield* Path.Path;
-  return Effect.fn("FactoryDeliveryWorkspace.checkouts")(function* (state: FactoryDeliveryState) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const run = (cwd: string, operation: string, args: ReadonlyArray<string>) =>
+    git
+      .execute({
+        operation: `FactoryDeliveryWorkspace.${operation}`,
+        cwd,
+        args,
+        timeoutMs: 30_000,
+        maxOutputBytes: 1_000_000,
+      })
+      .pipe(
+        Effect.flatMap((result) =>
+          result.stdoutTruncated
+            ? Effect.fail(new FactoryBranchReadError({ operation: "submodules", path: cwd }))
+            : Effect.succeed(result.stdout),
+        ),
+        Effect.catchTags({
+          GitCommandError: (cause) =>
+            Effect.fail(new FactoryBranchReadError({ operation: "submodules", path: cwd, cause })),
+        }),
+      );
+  /** The commit `repository` pinned at `relative` in its `commit`; null when none was pinned there. */
+  const pinnedAt = (repository: string, commit: string, relative: string) =>
+    run(repository, "pinned", ["ls-tree", "-z", commit, "--", relative]).pipe(
+      Effect.map((stdout) => {
+        // `<mode> <type> <id>\t<path>\0`, one entry for the path asked about.
+        const [mode, type, id] = (stdout.split("\0")[0] ?? "").split("\t")[0]!.split(" ");
+        return mode === "160000" && type === "commit" && id !== undefined ? id : null;
+      }),
+    );
+  /**
+   * Each submodule checked out in `repository`'s checkout, nested ones included, after the one
+   * that pins it. One its pinning repository did not pin at its baseline, as one the delivery
+   * adds, is not a repository of the delivery: its pin is judged as any other change.
+   */
+  const submodulesOf = Effect.fn("FactoryDeliveryWorkspace.submodules")(function* (
+    repository: FactoryWorkspaceCheckout,
+  ) {
+    const declared = yield* fileSystem
+      .exists(path.join(repository.path, ".gitmodules"))
+      .pipe(Effect.orElseSucceed(() => false));
+    if (!declared) return [];
+    // Git lists each checked-out one, outer before inner, by its path from `repository`.
+    const listed = (yield* run(repository.path, "listSubmodules", [
+      "submodule",
+      "foreach",
+      "--quiet",
+      "--recursive",
+      'printf "%s\\0" "$displaypath"',
+    ]))
+      .split("\0")
+      .filter((entry) => entry.length > 0);
+    const found: Array<FactoryWorkspaceCheckout> = [];
+    const skipped: Array<string> = [];
+    for (const relative of listed) {
+      // One inside a submodule that is no repository of the delivery is not one either.
+      if (skipped.some((outer) => relative.startsWith(`${outer}/`))) continue;
+      const owner =
+        found.findLast(({ path: at }) =>
+          relative.startsWith(`${path.relative(repository.path, at)}/`),
+        ) ?? repository;
+      const within =
+        owner === repository
+          ? relative
+          : relative.slice(path.relative(repository.path, owner.path).length + 1);
+      const baseline =
+        owner.baseline === null ? null : yield* pinnedAt(owner.path, owner.baseline, within);
+      if (owner.baseline !== null && baseline === null) {
+        skipped.push(relative);
+        continue;
+      }
+      found.push({
+        name: repository.name === "" ? relative : `${repository.name}/${relative}`,
+        path: path.join(repository.path, relative),
+        baseline,
+        submoduleOf: owner.name,
+      });
+    }
+    return found;
+  });
+
+  return Effect.fn("FactoryDeliveryWorkspace.checkouts")(function* (
+    state: FactoryDeliveryState,
+  ): Effect.fn.Return<ReadonlyArray<FactoryWorkspaceCheckout> | null, FactoryBranchReadError> {
     const { repositories, worktreePath } = state;
     if (repositories === undefined) return null;
     const unreadable = (at: string) =>
@@ -103,7 +192,7 @@ export const makeDeliveryCheckouts = Effect.gen(function* () {
         ),
       );
     if (folder === null) return yield* unreadable(worktreePath);
-    return yield* Effect.forEach(repositories, (repository) => {
+    const own = yield* Effect.forEach(repositories, (repository) => {
       const checkout = taskFolderCheckout(folder, repository.path);
       if (checkout === undefined) return Effect.fail(unreadable(repository.path));
       return Effect.succeed({
@@ -112,6 +201,9 @@ export const makeDeliveryCheckouts = Effect.gen(function* () {
         baseline: repository.baseline ?? null,
       } satisfies FactoryWorkspaceCheckout);
     });
+    // After every repository, so each keeps its place in `repositories`.
+    const submodules = yield* Effect.forEach(own, submodulesOf);
+    return [...own, ...submodules.flat()];
   });
 });
 
@@ -158,9 +250,19 @@ export const reviewedRepositories = (
   checkouts: ReadonlyArray<FactoryWorkspaceCheckout>,
   receipt: Pick<FactoryVerifyReceipt, "repositories">,
 ): ReadonlyArray<FactoryReviewedRepository> =>
-  checkouts.flatMap(({ name, path, baseline }) => {
+  checkouts.flatMap(({ name, path, baseline, submoduleOf }) => {
     const headSha = receipt.repositories?.find((verified) => verified.path === name)?.headSha;
-    return baseline === null || headSha === undefined ? [] : [{ name, path, baseline, headSha }];
+    return baseline === null || headSha === undefined
+      ? []
+      : [
+          {
+            name,
+            path,
+            baseline,
+            headSha,
+            ...(submoduleOf === undefined ? {} : { submoduleOf }),
+          },
+        ];
   });
 
 /**

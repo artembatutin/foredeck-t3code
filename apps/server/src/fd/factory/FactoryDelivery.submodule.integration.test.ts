@@ -12,13 +12,12 @@ import {
   withProject,
   type World,
 } from "./testkit/deliveryHarness.ts";
-import { awaitedRun, passingReview, reviewPasses } from "./testkit/followThrough.ts";
-import * as Factory from "./index.ts";
+import { awaitedRun, reviewPasses } from "./testkit/followThrough.ts";
 
 /**
- * A commit made inside a submodule exists only on this machine, and Factory pushes none, so a
- * branch that points a submodule at one is never published, in a project of one repository or of
- * several. A submodule moved to, or added at, a commit its own remote holds publishes as before.
+ * In a project of one repository, a commit made inside a submodule exists only on this machine,
+ * and Factory pushes none, so a branch that points a submodule at one is never published. A
+ * submodule moved to, or added at, a commit its own remote holds publishes as before.
  */
 
 const identity = ["-c", "user.name=Ada Lovelace", "-c", "user.email=ada@example.com"];
@@ -89,39 +88,33 @@ describe("Factory with a commit made inside a submodule", () => {
     ),
   );
 
-  it.live("blocks before publishing in any repository of a workspace, naming both", () =>
+  // In a workspace the submodule is a repository of the delivery (see
+  // `FactoryDelivery.submodulePullRequest.integration.test.ts`): its commit belongs on the
+  // delivery's branch inside it, and one made off it is the author's to fix before anything else.
+  it.live("sends a submodule commit made off the branch in a workspace back, naming it", () =>
     withProject(
       verifyCommands.passes,
       (world) =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
-          const factory = yield* Factory.FactoryService.FactoryService;
           yield* addSubmodule(world, path.join(world.root, "web"));
           const { deliveryId, runId, worktreePath } = yield* world.start;
           yield* authorCommits(path.join(worktreePath, "api"), "feat: add the export endpoint");
           yield* commitInSubmodule(path.join(worktreePath, "web"));
           yield* world.endRun(runId, "completed");
-          const reviewer = yield* awaitedRun(deliveryId);
-          yield* factory.submitReview({
-            threadId: reviewer.threadId,
-            review: {
-              ...passingReview(),
-              acceptance: passingReview().acceptance.map((criterion) => ({
-                ...criterion,
-                paths: ["api/export.ts"],
-              })),
-            },
-          });
-          yield* world.endRun(reviewer.runId, "completed");
+          const fixCommit = yield* awaitedRun(deliveryId);
+          yield* world.endRun(fixCommit.runId, "completed");
           yield* drainFactory;
 
           const blocked = yield* stateOf(deliveryId);
           assert.strictEqual(blocked.status, "blocked");
-          assert.include(
-            blockDetail(blocked),
-            'Nothing was published: in repository web, its commits move submodule "lib" to a commit made inside it, which Factory cannot publish yet.',
+          assert.strictEqual(blocked.stage, "author");
+          const problems = blocked.block?.reason === "unsettled" ? blocked.block.problems : [];
+          assert.isTrue(
+            problems.some((problem) => problem.startsWith("In repository web/lib: ")),
+            problems.join("\n"),
           );
-          // Judged before the first push: not even the other repository's went out.
+          assert.deepStrictEqual(blocked.receipts, []);
           assert.deepStrictEqual(world.pullRequestCalls, []);
           for (const name of ["api", "web"]) {
             assert.strictEqual(

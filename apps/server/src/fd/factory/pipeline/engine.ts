@@ -22,6 +22,7 @@ import {
   nextChild,
   ownsWake,
   planAtGate,
+  publishedSubmodule,
   receiptFailed,
   reviewPasses,
   runsStages,
@@ -36,6 +37,7 @@ import type {
   FactoryBaseRefresh,
   FactoryBlock,
   FactoryDeliveryRepository,
+  FactoryDeliverySubmodule,
   FactoryDeliveryState,
   FactoryEffect,
   FactoryEvent,
@@ -1030,6 +1032,15 @@ const leftOpenInWorkspace = (
         ? { ...repository, pullRequest: { ...repository.pullRequest, outcome } }
         : repository,
     ),
+    ...(delivery.submodules === undefined
+      ? {}
+      : {
+          submodules: delivery.submodules.map((submodule) =>
+            submodule.pullRequest !== undefined && same(submodule.pullRequest)
+              ? { ...submodule, pullRequest: { ...submodule.pullRequest, outcome } }
+              : submodule,
+          ),
+        }),
     pullRequest:
       delivery.pullRequest !== null && same(delivery.pullRequest)
         ? { ...delivery.pullRequest, outcome }
@@ -1395,11 +1406,31 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       ) {
         return unchanged(delivery);
       }
+      // A submodule is recorded once the stage publishes it, by its name in the workspace.
+      const submodules: Array<FactoryDeliverySubmodule> = [...(delivery.submodules ?? [])];
+      for (const { name, submoduleOf, pullRequest, baseBranch } of event.repositories) {
+        if (submoduleOf === undefined) continue;
+        const at = submodules.findIndex((each) => each.name === name);
+        const known = submodules[at];
+        const opened = pullRequest ?? known?.pullRequest;
+        const base = baseBranch ?? known?.baseBranch;
+        const entry = {
+          name,
+          submoduleOf,
+          ...(opened === undefined ? {} : { pullRequest: opened }),
+          ...(base === undefined ? {} : { baseBranch: base }),
+        };
+        if (at === -1) submodules.push(entry);
+        else submodules[at] = entry;
+      }
       return {
         delivery: {
           ...delivery,
+          ...(submodules.length === 0 ? {} : { submodules }),
           repositories: delivery.repositories.map((repository) => {
-            const reported = event.repositories.find(({ path }) => path === repository.path);
+            const reported = event.repositories.find(
+              ({ path, submoduleOf }) => submoduleOf === undefined && path === repository.path,
+            );
             if (reported === undefined) return repository;
             const pullRequest = reported.pullRequest ?? repository.pullRequest;
             return {
@@ -2001,8 +2032,11 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       if (next.followThrough?.watchEnded === true) {
         return blocked(next, { reason: "watch_ended" });
       }
-      // Its reviews passed to get here, so a pipeline that merges by itself merges it now.
-      if (deliveryPipeline(next).merge === "automatic") return issue(next, { type: "merge_pr" });
+      // Its reviews passed to get here, so a pipeline that merges by itself merges it now. One
+      // that published a submodule waits for its owner to merge, as Factory does not merge them.
+      if (deliveryPipeline(next).merge === "automatic" && !publishedSubmodule(next)) {
+        return issue(next, { type: "merge_pr" });
+      }
       return adoptPending(next) ?? step(next);
     }
 

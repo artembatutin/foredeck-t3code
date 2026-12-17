@@ -349,6 +349,17 @@ const StoredDeliveryState = Schema.Struct({
   ),
   // Added with ordered merges: a workspace delivery stored before them merges by name.
   mergeOrder: Schema.optionalKey(Schema.Array(Schema.String)),
+  // Added with a pull request in each changed submodule: absent until one is published.
+  submodules: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        submoduleOf: Schema.String,
+        pullRequest: Schema.optionalKey(StoredOpenedPullRequest),
+        baseBranch: Schema.optionalKey(Schema.String),
+      }),
+    ),
+  ),
   threads: Schema.Struct({
     planner: Schema.optionalKey(ThreadId),
     author: Schema.optionalKey(ThreadId),
