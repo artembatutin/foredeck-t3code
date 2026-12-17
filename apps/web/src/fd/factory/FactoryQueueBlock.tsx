@@ -1,5 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   FACTORY_QUEUE_TEXT,
+  factoryAutomaticStartScope,
+  factoryAutomaticStartSettings,
   factoryDeliveryInProgress,
   factoryDeliveriesInProgress,
   factoryNextStatusFromMainCheck,
@@ -13,14 +16,18 @@ import { workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL, type FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import type { WorkItemDetail, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { Button } from "../../components/ui/button";
+import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkWritable, workCommands } from "../work-management";
+import { confirmFactoryDeliver } from "./confirmNeedsOwner";
+import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { FactorySettingsLink } from "./FactorySettingsLink";
+import { useFactoryDeliverState, useFactoryStart, useFactoryUpNext } from "./hooks";
 import { factoryEnvironment } from "./state";
 import { FdInlineError } from "../states";
 
@@ -40,6 +47,8 @@ interface FactoryQueueProps {
   readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
   /** Whether a linked thread of the item is open, which Factory waits on before it starts it. */
   readonly openThread?: boolean;
+  /** Opens the item's start dialog, where Deliver now goes when its start is refused for setup. */
+  readonly onStart?: (() => void) | undefined;
 }
 
 /** What the queue block's line says, and whether it ends with the Factory settings link. */
@@ -89,6 +98,7 @@ function useFactoryQueueLine(
     queued,
     line,
     settingsLink: state === "off" || (fromMainCheck && !openThread),
+    refreshSettings: settings.refresh,
   };
 }
 
@@ -104,37 +114,23 @@ export function useFactoryQueueHeader(props: FactoryQueueProps, enabled: boolean
 /**
  * Queues the item for Factory's automatic start, or takes it out, by its autopilot label, and says
  * what a queued item waits for. While the project does not start deliveries by itself it offers no
- * queue, and a queued item says it will not start and opens the Factory settings; it sits inside
- * the item's Factory section.
+ * queue, and a queued item says it will not start and offers to deliver it now, to turn automatic
+ * start on, or to take it out of the queue; it sits inside the item's Factory section.
  */
 export function FactoryQueueBlock(props: FactoryQueueProps) {
   const { environmentId, projectId, item } = props;
   const messages = useMessages();
-  const { state, queued, line, settingsLink } = useFactoryQueueLine(props);
+  const { state, queued, line, settingsLink, refreshSettings } = useFactoryQueueLine(props);
   const updateItem = useAtomCommand(workCommands.updateItem);
   const writable = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"label" | "deliver" | "automatic" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (state === "none") return null;
-  if (state === "off") {
-    return (
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <p className="min-w-0 flex-1 text-muted-foreground text-xs">
-          {messages(FACTORY_QUEUE_TEXT.queuedOff)}
-        </p>
-        <FactorySettingsLink
-          environmentId={environmentId}
-          projectId={projectId}
-          section="factory-pipeline"
-        />
-      </div>
-    );
-  }
 
   const labelsAllowed = item.capabilities?.fields.includes("labels") === true;
   const changeLabel = async () => {
-    setPending(true);
+    setPending("label");
     setError(null);
     const label = [FACTORY_AUTOPILOT_LABEL];
     const outcome = workWriteOutcome(
@@ -146,9 +142,25 @@ export function FactoryQueueBlock(props: FactoryQueueProps) {
         },
       }),
     );
-    setPending(false);
+    setPending(null);
     if (outcome._tag === "failed" || outcome._tag === "stale") setError(outcome.message);
   };
+  const removeAllowed = labelsAllowed && writable && (item.invalid ?? null) === null;
+  if (state === "off") {
+    return (
+      <QueuedOffBlock
+        {...props}
+        pending={pending}
+        setPending={setPending}
+        error={error}
+        setError={setError}
+        removeAllowed={removeAllowed}
+        remove={() => void changeLabel()}
+        refreshSettings={refreshSettings}
+      />
+    );
+  }
+
   return (
     <div className="space-y-1 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -160,12 +172,16 @@ export function FactoryQueueBlock(props: FactoryQueueProps) {
           <Button
             size="xs"
             variant="outline"
-            disabled={pending || !writable || (item.invalid ?? null) !== null}
+            disabled={pending !== null || !writable || (item.invalid ?? null) !== null}
             onClick={() => void changeLabel()}
           >
             {queued
-              ? messages(pending ? FACTORY_QUEUE_TEXT.removing : FACTORY_QUEUE_TEXT.remove)
-              : messages(pending ? FACTORY_QUEUE_TEXT.queuing : FACTORY_QUEUE_TEXT.queue)}
+              ? messages(
+                  pending === "label" ? FACTORY_QUEUE_TEXT.removing : FACTORY_QUEUE_TEXT.remove,
+                )
+              : messages(
+                  pending === "label" ? FACTORY_QUEUE_TEXT.queuing : FACTORY_QUEUE_TEXT.queue,
+                )}
           </Button>
         ) : null}
       </div>
@@ -174,6 +190,132 @@ export function FactoryQueueBlock(props: FactoryQueueProps) {
           {messages(FACTORY_QUEUE_TEXT.labelsUnsupported)}
         </p>
       )}
+      {error !== null ? <FdInlineError>{error}</FdInlineError> : null}
+    </div>
+  );
+}
+
+/**
+ * A queued item of a project whose automatic start is off: the line keeps saying it does not start,
+ * ending with a text link to the setting, and offers Deliver now, turning automatic start on for
+ * the whole project, and Remove from queue, each only where this session may use it.
+ */
+function QueuedOffBlock({
+  environmentId,
+  projectId,
+  item,
+  onStart,
+  pending,
+  setPending,
+  error,
+  setError,
+  removeAllowed,
+  remove,
+  refreshSettings,
+}: FactoryQueueProps & {
+  readonly pending: "label" | "deliver" | "automatic" | null;
+  readonly setPending: (pending: "label" | "deliver" | "automatic" | null) => void;
+  readonly error: string | null;
+  readonly setError: (error: string | null) => void;
+  readonly removeAllowed: boolean;
+  readonly remove: () => void;
+  readonly refreshSettings: () => void;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const target = { environmentId, projectId, itemRef: item.ref };
+  const { destination } = useFactoryDeliverState(target);
+  const start = useFactoryStart();
+  const read = useAtomCommand(factoryEnvironment.readSettings, { reportFailure: false });
+  const save = useAtomCommand(factoryEnvironment.setSettings, { reportFailure: false });
+  const settingsWritable = useAtomValue(
+    factoryEnvironment.setSettings.permissionAtom(environmentId),
+  );
+  const project = useProjects().find(
+    (candidate) => candidate.environmentId === environmentId && candidate.id === projectId,
+  );
+  const upNext = useFactoryUpNext(settingsWritable ? [{ environmentId, projectId }] : []);
+  const list = upNext.find((entry) => entry.projectId === projectId);
+  const deliverAllowed = factoryDeliverable({ ...destination, environmentId, itemRef: item.ref });
+
+  const deliver = async () => {
+    if (!(await confirmFactoryDeliver(item, gt`This item waits on you. Deliver anyway?`))) return;
+    setPending("deliver");
+    setError(null);
+    const failure = factoryStartRefusalText(await start(target), onStart);
+    setPending(null);
+    if (failure !== null) setError(failure);
+  };
+  // A save replaces the whole object, so it starts from the server's copy, as the setup fix does.
+  const turnOnAutomatic = async () => {
+    setPending("automatic");
+    setError(null);
+    const fresh = await read({ environmentId, input: { projectId } });
+    const stored =
+      fresh._tag === "Failure"
+        ? fresh
+        : await save({
+            environmentId,
+            input: { projectId, settings: factoryAutomaticStartSettings(fresh.value) },
+          });
+    setPending(null);
+    if (stored._tag === "Failure") setError(factoryErrorText(stored.cause));
+    else refreshSettings();
+  };
+
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="text-muted-foreground text-xs">
+        {messages(FACTORY_QUEUE_TEXT.queuedOff)}{" "}
+        <FactorySettingsLink
+          environmentId={environmentId}
+          projectId={projectId}
+          section="factory-pipeline"
+          text
+        />
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {deliverAllowed ? (
+          <Button size="xs" disabled={pending !== null} onClick={() => void deliver()}>
+            {messages(
+              pending === "deliver" ? FACTORY_QUEUE_TEXT.delivering : FACTORY_QUEUE_TEXT.deliverNow,
+            )}
+          </Button>
+        ) : null}
+        {settingsWritable ? (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={pending !== null}
+            onClick={() => void turnOnAutomatic()}
+          >
+            {messages(
+              pending === "automatic"
+                ? FACTORY_QUEUE_TEXT.turningOnAutomatic
+                : FACTORY_QUEUE_TEXT.turnOnAutomatic,
+            )}
+          </Button>
+        ) : null}
+        {removeAllowed ? (
+          <Button size="xs" variant="outline" disabled={pending !== null} onClick={remove}>
+            {messages(
+              pending === "label" ? FACTORY_QUEUE_TEXT.removing : FACTORY_QUEUE_TEXT.remove,
+            )}
+          </Button>
+        ) : null}
+      </div>
+      {settingsWritable && project !== undefined ? (
+        <p className="text-muted-foreground text-xs">
+          {factoryAutomaticStartScope(
+            {
+              project: project.title,
+              queued: list === undefined ? null : list.rows.length,
+              more: list?.more ?? false,
+            },
+            messages,
+          )}
+        </p>
+      ) : null}
       {error !== null ? <FdInlineError>{error}</FdInlineError> : null}
     </div>
   );

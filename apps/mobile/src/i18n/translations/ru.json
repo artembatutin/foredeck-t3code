@@ -6327,6 +6327,31 @@
   "2362b407329a3358": "Запустится, когда будут завершены элементы, которые его блокируют.",
   "1fc0701c013bf711": "Этот источник не позволяет Foredeck менять метки.",
   "b4314f884ef8b688": "В очереди, но автоматический запуск выключен, поэтому он не запустится.",
+  "309b41cb75948fe6": "Delivering…",
+  "823e065e2d161027": "Turn on automatic start",
+  "3a9d9e3ceb1a5c3d": "Turning on…",
+  "08a6b81d5c8c1f4b": ["Factory then starts every queued item of ", ["project"], " by itself."],
+  "1759df57cfb938c0": [
+    "Factory then starts every queued item of ",
+    ["project"],
+    " by itself, over ",
+    ["queued"],
+    " of them."
+  ],
+  "aaceb542d85be09a": [
+    "Factory then starts ",
+    [
+      "queued",
+      "plural",
+      {
+        "one": ["the ", ["queued"], " queued item"],
+        "other": ["all ", ["queued"], " queued items"]
+      }
+    ],
+    " of ",
+    ["project"],
+    " by itself."
+  ],
   "9e587f71b046ef83": "Модель планировщика",
   "3319e8b3f7dfc9cc": "Модель автора",
   "7183c9128b366d76": "Модель ревьюера",

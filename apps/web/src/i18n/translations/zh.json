@@ -5087,6 +5087,31 @@
   "2362b407329a3358": "阻塞它的事项完成后，它就会启动。",
   "1fc0701c013bf711": "此来源不允许 Foredeck 更改标签。",
   "b4314f884ef8b688": "已加入队列，但自动开始已关闭，因此不会开始。",
+  "309b41cb75948fe6": "交付中…",
+  "823e065e2d161027": "Turn on automatic start",
+  "3a9d9e3ceb1a5c3d": "Turning on…",
+  "08a6b81d5c8c1f4b": ["Factory then starts every queued item of ", ["project"], " by itself."],
+  "1759df57cfb938c0": [
+    "Factory then starts every queued item of ",
+    ["project"],
+    " by itself, over ",
+    ["queued"],
+    " of them."
+  ],
+  "aaceb542d85be09a": [
+    "Factory then starts ",
+    [
+      "queued",
+      "plural",
+      {
+        "one": ["the ", ["queued"], " queued item"],
+        "other": ["all ", ["queued"], " queued items"]
+      }
+    ],
+    " of ",
+    ["project"],
+    " by itself."
+  ],
   "9e587f71b046ef83": "规划者模型",
   "3319e8b3f7dfc9cc": "作者模型",
   "7183c9128b366d76": "审查者模型",
@@ -20566,7 +20591,6 @@
   "6daa3c9d7835052a": "正在加载 Factory…",
   "babcd4b974e6ebd8": "打开 PR",
   "ec7ea4b11b2d8383": "更多交付操作",
-  "309b41cb75948fe6": "交付中…",
   "aa9bd35439d94b81": "此交付接下来需要什么",
   "80bf071a846679dd": "交付计数",
   "7432e8cf2bf1ca82": "回执和审查",
