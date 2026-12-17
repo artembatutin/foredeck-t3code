@@ -728,7 +728,8 @@ export class FactoryPullRequest extends Context.Service<
     ) => Effect.Effect<void>;
     /**
      * Pushes the commits of an ended delivery's branch that its remote lacks, through the PR stage's
-     * gate, never forced and without a pull request. Not for a child, whose branch is its parent's,
+     * gate, never forced and without a pull request; for a cancelled workspace, in each repository
+     * whose branch holds commits of its own. Not for a child, whose branch is its parent's,
      * nor a cancelled delivery unless the settings push one. Never fails: a refusal is logged.
      */
     readonly pushEnded: (
@@ -2578,55 +2579,94 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const endedPushFailed = (cause: Cause.Cause<unknown>) => {
+    if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
+    const error = Cause.squash(cause);
+    return isFactoryPublicationRefusedError(error)
+      ? Effect.logWarning(`factory did not push an ended delivery's branch: ${error.message}`)
+      : Effect.logWarning("factory could not push an ended delivery's branch", cause);
+  };
+
+  /**
+   * Pushes what one checkout of an ended delivery holds past `baseline` that its remote lacks,
+   * through the PR stage's gate. A checkout with nothing of its own pushes nothing.
+   */
+  const pushEndedCheckout = Effect.fn("FactoryPullRequest.pushEndedCheckout")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    checkout: { readonly path: string; readonly baseline: string | null },
+    actionKey: string,
+  ) {
+    const { deliveryId, projectId, state } = delivery;
+    const { headSha } = yield* readWorktreeState(checkout.path).pipe(
+      Effect.provideContext(context),
+    );
+    if (headSha === checkout.baseline) return;
+    const facts = yield* publicationFacts(delivery, {
+      worktreePath: checkout.path,
+      approvedSha: headSha,
+      baseline: checkout.baseline,
+    });
+    if (facts.commits.length === 0 || facts.outgoing?.length === 0) return;
+    yield* requirePublishable(
+      delivery,
+      evaluatePublication({ facts, expectedBranch: state.branch }),
+    );
+    const target = yield* checkedTarget(delivery, facts);
+    const actionId = `factory-end-push:${deliveryId}:${actionKey}${headSha}`;
+    yield* refusedOffTarget(
+      delivery,
+      gitWorkflow.runStackedAction(
+        {
+          actionId,
+          cwd: checkout.path,
+          action: "push",
+          ...(state.threads.author === undefined ? {} : { threadId: state.threads.author }),
+          projectId,
+          expectedHeadSha: headSha,
+        },
+        { actionId, expectedPushTarget: target },
+      ),
+    );
+    yield* Effect.logInfo("factory pushed an ended delivery's branch");
+  });
+
   const pushEnded: FactoryPullRequest["Service"]["pushEnded"] = Effect.fn(
     "FactoryPullRequest.pushEnded",
   )(
     function* (delivery) {
-      const { deliveryId, projectId, state } = delivery;
+      const { projectId, state } = delivery;
       const { worktreePath } = state;
-      if (delivery.parentId !== null || worktreePath === null || state.baseline === null) return;
+      if (delivery.parentId !== null || worktreePath === null) return;
+      if (state.repositories === undefined && state.baseline === null) return;
       if (
         state.status === "cancelled" &&
         (yield* settings.get(projectId)).cleanup.onCancel !== "push"
       ) {
         return;
       }
-      const { headSha } = yield* readWorktreeState(worktreePath).pipe(
-        Effect.provideContext(context),
+      const checkouts = yield* checkoutsOf(state);
+      if (checkouts === null) {
+        yield* pushEndedCheckout(delivery, { path: worktreePath, baseline: state.baseline }, "");
+        return;
+      }
+      // Only a cancel pushes a workspace; an ended one keeps what its remotes lack instead (see
+      // `removeEndedWorktree`). Each repository it changed on its own: a refusal stops no other.
+      if (state.status !== "cancelled") return;
+      yield* Effect.forEach(
+        checkouts,
+        (checkout, position) =>
+          checkout.baseline === null
+            ? Effect.void
+            : pushEndedCheckout(delivery, checkout, `${position}:`).pipe(
+                Effect.catchCause((cause) => endedPushFailed(cause)),
+                Effect.annotateLogs({ repository: checkout.name }),
+              ),
+        { discard: true },
       );
-      const facts = yield* publicationFacts(delivery, { worktreePath, approvedSha: headSha });
-      if (facts.commits.length === 0 || facts.outgoing?.length === 0) return;
-      yield* requirePublishable(
-        delivery,
-        evaluatePublication({ facts, expectedBranch: state.branch }),
-      );
-      const target = yield* checkedTarget(delivery, facts);
-      const actionId = `factory-end-push:${deliveryId}:${headSha}`;
-      yield* refusedOffTarget(
-        delivery,
-        gitWorkflow.runStackedAction(
-          {
-            actionId,
-            cwd: worktreePath,
-            action: "push",
-            ...(state.threads.author === undefined ? {} : { threadId: state.threads.author }),
-            projectId,
-            expectedHeadSha: headSha,
-          },
-          { actionId, expectedPushTarget: target },
-        ),
-      );
-      yield* Effect.logInfo("factory pushed an ended delivery's branch");
     },
     (effect, delivery) =>
       effect.pipe(
-        Effect.catchCause((cause) => {
-          if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
-          const error = Cause.squash(cause);
-          return isFactoryPublicationRefusedError(error)
-            ? Effect.logWarning(`factory did not push an ended delivery's branch: ${error.message}`)
-            : Effect.logWarning("factory could not push an ended delivery's branch", cause);
-        }),
+        Effect.catchCause((cause) => endedPushFailed(cause)),
         Effect.annotateLogs({ deliveryId: delivery.deliveryId }),
       ),
   );

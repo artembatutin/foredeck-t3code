@@ -1688,3 +1688,97 @@ describe("a cancelled delivery's threads on the server's real stack", () => {
     ).pipe(Effect.orDie),
   );
 });
+
+describe("a cancelled delivery across several repositories, on the server's real stack", () => {
+  it.live("pushes the repositories it changed only, when its project pushes on cancel", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const factory = yield* Factory.FactoryService.FactoryService;
+          const author = yield* world.start;
+          const api = path.join(author.worktreePath, "api");
+          // The author commits in api; web keeps the commit it started at.
+          yield* authorCommits(api, "feat: add the export endpoint");
+          const authored = yield* git(api, ["rev-parse", "HEAD"]);
+
+          const cancelled = yield* factory.cancel(author.deliveryId);
+          assert.strictEqual(cancelled.state.status, "cancelled");
+          yield* drainFactory;
+          yield* world.endRun(author.runId, "cancelled");
+          yield* drainFactory;
+
+          const { branch } = cancelled.state;
+          assert.deepStrictEqual(
+            world.pullRequestCalls.map(({ input, branch }) => [
+              input.action,
+              input.cwd,
+              input.expectedHeadSha,
+              branch,
+            ]),
+            [["push", api, authored, branch]],
+          );
+          const remoteHeadOf = (name: string) =>
+            git(path.dirname(world.root), [
+              "ls-remote",
+              path.join(path.dirname(world.root), `${name}.git`),
+              `refs/heads/${branch}`,
+            ]).pipe(Effect.map((line) => line.split("\t")[0] ?? ""));
+          assert.strictEqual(yield* remoteHeadOf("api"), authored);
+          assert.strictEqual(yield* remoteHeadOf("web"), "");
+          assert.deepStrictEqual(yield* harnessStateOf(author.deliveryId), cancelled.state);
+        }).pipe(
+          Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
+        ),
+      { ...pushesOnCancel, repositories: { names: ["api", "web"] } },
+    ).pipe(Effect.orDie),
+  );
+
+  it.live(
+    "delivers the item again on a branch free in every repository, leaving the old workspace",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const path = yield* Path.Path;
+            const factory = yield* Factory.FactoryService.FactoryService;
+            const first = yield* world.start;
+            // Work only its local branch holds keeps the cancelled workspace.
+            yield* authorCommits(
+              path.join(first.worktreePath, "web"),
+              "feat: add the export button",
+            );
+            const kept = yield* git(path.join(first.worktreePath, "web"), ["rev-parse", "HEAD"]);
+            const cancelled = yield* factory.cancel(first.deliveryId);
+            yield* drainFactory;
+            yield* world.endRun(first.runId, "cancelled");
+            yield* drainFactory;
+
+            const next = yield* world.start;
+            const nextState = yield* harnessStateOf(next.deliveryId);
+            assert.strictEqual(nextState.branch, `${cancelled.state.branch}-2`);
+            assert.notStrictEqual(next.worktreePath, first.worktreePath);
+            for (const name of ["api", "web"]) {
+              assert.strictEqual(
+                yield* git(path.join(next.worktreePath, name), ["branch", "--show-current"]),
+                nextState.branch,
+              );
+              // The old workspace is as the cancel left it.
+              assert.strictEqual(
+                yield* git(path.join(first.worktreePath, name), ["branch", "--show-current"]),
+                cancelled.state.branch,
+              );
+            }
+            assert.strictEqual(
+              yield* git(path.join(first.worktreePath, "web"), ["rev-parse", "HEAD"]),
+              kept,
+            );
+          }).pipe(
+            Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
+          ),
+        { repositories: { names: ["api", "web"] } },
+      ).pipe(Effect.orDie),
+  );
+});
