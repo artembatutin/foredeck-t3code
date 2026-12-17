@@ -53,6 +53,21 @@ const layerServices = (asked: Array<unknown>) =>
               uses: [{ kind: "thread" as const, label: "Fix it", id: "t", active: false }],
               keep: ["unmerged" as const, "unpushed" as const],
             },
+            {
+              repository: "web",
+              scope: "local" as const,
+              remote: null,
+              name: "feature/web",
+              sha,
+              ahead: 0,
+              behind: 0,
+              merged: true,
+              unpushed: false,
+              committedAt: null,
+              subject: "feat: web",
+              uses: [],
+              keep: [],
+            },
           ],
           nextOffset: null,
           pullRequests: "known" as const,
@@ -72,6 +87,14 @@ const layerServices = (asked: Array<unknown>) =>
               name: `feature/${index}`,
               sha,
             })),
+            {
+              kind: "branch",
+              repository: "web",
+              scope: "remote",
+              remote: "origin",
+              name: "feature/web",
+              sha,
+            },
           ],
           propose: [],
           kept: [{ reason: "checked_out" as const, count: 3 }],
@@ -136,6 +159,12 @@ it.effect("lists the calling thread's project, with what uses a branch and why i
       uses: ["thread: Fix it"],
       keep: ["unmerged", "unpushed"],
     });
+    assert.notProperty((result as { branches: ReadonlyArray<object> }).branches[0], "repository");
+    // A branch of one of the project's several repositories says which one.
+    assert.deepInclude((result as { branches: ReadonlyArray<object> }).branches[1], {
+      repository: "web",
+      name: "feature/web",
+    });
   });
 });
 
@@ -154,7 +183,7 @@ it.effect("previews a large cleanup with capped names and whole totals", () => {
     assert.deepEqual(remove["worktrees"], { total: 1, names: ["/w/done"] });
     assert.equal(remove["localBranches"]?.total, 250);
     assert.lengthOf(remove["localBranches"]?.names ?? [], 100);
-    assert.equal(remove["remoteBranches"]?.total, 0);
+    assert.deepEqual(remove["remoteBranches"], { total: 1, names: ["web: feature/web"] });
     assert.deepEqual(kept, [{ reason: "checked_out", count: 3 }]);
   });
 });

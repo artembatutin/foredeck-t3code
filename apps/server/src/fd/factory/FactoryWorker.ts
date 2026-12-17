@@ -606,7 +606,10 @@ const make = Effect.gen(function* () {
           yield* pullRequests.removeEndedWorktree(earlier);
         }
       }
-      yield* branchCleanup.ended(delivery, done ? yield* pullRequests.mergedHead(delivery) : null);
+      yield* branchCleanup.ended(
+        delivery,
+        done ? yield* pullRequests.mergedHeads(delivery) : new Map<string, string>(),
+      );
     },
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)

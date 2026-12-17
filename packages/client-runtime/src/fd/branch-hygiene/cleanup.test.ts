@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import type { CleanupPreview, CleanupTarget } from "@t3tools/contracts/fd/branch-hygiene";
 
 import {
+  branchLabel,
   cleanupBatches,
   cleanupChoices,
   cleanupTargetKey,
@@ -81,5 +82,18 @@ describe("firmKeepReason", () => {
   it("names what no confirmation lifts", () => {
     expect(firmKeepReason(["unmerged", "checked_out"])).toBe("checked_out");
     expect(firmKeepReason(["unmerged", "unpushed"])).toBeUndefined();
+  });
+});
+
+describe("a branch of one of several repositories", () => {
+  const inWeb: CleanupTarget = { ...branch("a"), repository: "web" };
+
+  it("is its own row, named with its repository, and restored there", () => {
+    expect(cleanupTargetKey(inWeb)).not.toBe(cleanupTargetKey(branch("a")));
+    expect(branchLabel({ name: "a", repository: "web" })).toBe("web · a");
+    expect(branchLabel({ name: "a" })).toBe("a");
+    expect(deletedBranches([{ target: inWeb, outcome: "removed", reason: null }])).toEqual([
+      { repository: "web", scope: "local", remote: null, name: "a", sha: "a".repeat(40) },
+    ]);
   });
 });

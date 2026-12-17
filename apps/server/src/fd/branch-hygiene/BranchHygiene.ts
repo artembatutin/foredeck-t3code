@@ -63,6 +63,12 @@ const DAY_MS = 24 * 60 * 60_000;
 
 export type BranchTarget = Extract<CleanupTarget, { readonly kind: "branch" }>;
 
+/** One of a project's repositories: its tracked folder's name, absent for the project's own. */
+export interface ProjectRepository {
+  readonly name: string | undefined;
+  readonly root: string;
+}
+
 export interface RemoveOptions {
   /**
    * Tips a host merged by squash or rebase, whose commits the base never holds as such. A branch
@@ -86,9 +92,20 @@ export class BranchHygiene extends Context.Service<
     readonly preview: (
       input: BranchProjectInput,
     ) => Effect.Effect<CleanupPreview, BranchHygieneError>;
-    /** Where the named branches point, here and on the project's own remote as last fetched. */
+    /**
+     * The repositories the other methods cover: the project's own folder when it is one, then
+     * each tracked folder that is a Git repository.
+     */
+    readonly repositories: (
+      projectId: ProjectId,
+    ) => Effect.Effect<ReadonlyArray<ProjectRepository>, BranchHygieneError>;
+    /**
+     * Where the named branches point, here and on the repository's own remote as last fetched. In
+     * `repository`, by its name, else in the project's own folder.
+     */
     readonly tips: (input: {
       readonly projectId: ProjectId;
+      readonly repository?: string | undefined;
       readonly names: ReadonlyArray<string>;
     }) => Effect.Effect<ReadonlyArray<BranchTarget>, BranchHygieneError>;
     readonly fetch: (input: BranchFetchInput) => Effect.Effect<void, BranchHygieneError>;
@@ -108,6 +125,8 @@ interface Located extends WorktreeRow {
 
 /** Everything that decides whether something may go, read together. */
 interface Facts {
+  /** The repository's name, absent for the project's own folder. */
+  readonly name: string | undefined;
   readonly repository: Repository;
   readonly patterns: ReadonlyArray<string>;
   readonly pullRequests: OpenPullRequestsRead;
@@ -119,6 +138,8 @@ interface Facts {
 }
 
 interface Candidate {
+  /** The repository's name, absent for the project's own folder. */
+  readonly repository: string | undefined;
   readonly scope: BranchScope;
   readonly remote: string | null;
   readonly name: string;
@@ -129,16 +150,27 @@ const prefixOf = (scope: BranchScope, remote: string | null) =>
   scope === "local" ? "refs/heads/" : `refs/remotes/${remote}/`;
 
 const candidatesOf = (
+  repository: string | undefined,
   scope: BranchScope,
   remote: string | null,
   rows: ReadonlyArray<RefRow>,
 ): ReadonlyArray<Candidate> => {
   const prefix = prefixOf(scope, remote);
-  return rows.map((row) => ({ scope, remote, name: row.ref.slice(prefix.length), row }));
+  return rows.map((row) => ({
+    repository,
+    scope,
+    remote,
+    name: row.ref.slice(prefix.length),
+    row,
+  }));
 };
 
-const targetOf = ({ scope, remote, name, row }: Candidate): BranchTarget => ({
+/** The repository's name as a target or entry carries it: none for the project's own folder. */
+const named = (repository: string | undefined) => (repository === undefined ? {} : { repository });
+
+const targetOf = ({ repository, scope, remote, name, row }: Candidate): BranchTarget => ({
   kind: "branch",
+  ...named(repository),
   scope,
   remote,
   name,
@@ -242,12 +274,65 @@ const make = Effect.gen(function* () {
   const locks = yield* KeyedLock.make<string>();
   const refCache = new Map<string, { readonly stamp: string; rows: ReadonlyArray<RefRow> }>();
 
-  const open = Effect.fn("BranchHygiene.open")(function* (projectId: ProjectId) {
+  const repositories: BranchHygiene["Service"]["repositories"] = Effect.fn(
+    "BranchHygiene.repositories",
+  )(function* (projectId) {
     const project = yield* projects
       .get(projectId)
       .pipe(Effect.mapError(() => hygieneError("unavailable")));
     if (Option.isNone(project)) return yield* hygieneError("project_missing");
-    return yield* openRepository(git, project.value.workspaceRoot);
+    const { workspaceRoot, trackedFolders = [] } = project.value;
+    const own = path.resolve(workspaceRoot);
+    const seen = new Set<string>();
+    return [
+      { name: undefined, root: workspaceRoot },
+      ...trackedFolders.flatMap((folder) => {
+        // A name is how a caller picks the repository, so a second one with it is left out.
+        if (path.resolve(folder.path) === own || seen.has(folder.name)) return [];
+        seen.add(folder.name);
+        return [{ name: folder.name, root: folder.path }];
+      }),
+    ];
+  });
+
+  /** The repository by its name, or the project's own folder. */
+  const open = Effect.fn("BranchHygiene.open")(function* (
+    projectId: ProjectId,
+    name?: string | undefined,
+  ) {
+    const found = (yield* repositories(projectId)).find((one) => one.name === name);
+    if (found === undefined) return yield* hygieneError("not_a_repository");
+    return yield* openRepository(git, found.root);
+  });
+
+  /**
+   * The project's repositories that open, or only the one named. The project's own folder may be
+   * no repository when it tracks some; a tracked folder that does not open is left out.
+   */
+  const openAll = Effect.fn("BranchHygiene.openAll")(function* (
+    projectId: ProjectId,
+    only?: string | undefined,
+  ) {
+    const all = yield* repositories(projectId);
+    if (only !== undefined || all.length === 1) {
+      return [{ name: only, repository: yield* open(projectId, only) }];
+    }
+    const opened = yield* Effect.forEach(
+      all,
+      ({ name, root }) =>
+        openRepository(git, root).pipe(
+          Effect.map((repository) => [{ name, repository }]),
+          Effect.catch((error) =>
+            Effect.logDebug("a project folder is no repository to clean up", {
+              repository: name ?? "",
+              code: error.code,
+            }).pipe(Effect.as([])),
+          ),
+        ),
+      { concurrency: 4 },
+    );
+    const found = opened.flat();
+    return found.length === 0 ? yield* hygieneError("not_a_repository") : found;
   });
 
   /** Refs with divergence, read again only when a ref or the base moved. */
@@ -284,7 +369,7 @@ const make = Effect.gen(function* () {
 
   const readFacts = Effect.fn("BranchHygiene.readFacts")(function* (
     projectId: ProjectId,
-    repository: Repository,
+    { name, repository }: { readonly name: string | undefined; readonly repository: Repository },
     options: { readonly fresh: boolean },
   ) {
     const unavailable = Effect.mapError(() => hygieneError("unavailable"));
@@ -312,6 +397,7 @@ const make = Effect.gen(function* () {
       { concurrency: "unbounded" },
     );
     return {
+      name,
       repository,
       patterns: resolveProjectSettings(current, projectId).settings.branchProtection.patterns,
       pullRequests,
@@ -324,53 +410,91 @@ const make = Effect.gen(function* () {
   });
 
   const list: BranchHygiene["Service"]["list"] = Effect.fn("BranchHygiene.list")(function* (input) {
-    const repository = yield* open(input.projectId);
-    const remote = input.scope === "local" ? null : (input.remote ?? repository.own);
-    if (input.scope === "remote" && (remote === null || !repository.remotes.includes(remote))) {
-      return yield* hygieneError("unknown_remote");
-    }
-    const prefix = prefixOf(input.scope, remote);
-    const [facts, rows, names] = yield* Effect.all(
-      [
-        readFacts(input.projectId, repository, { fresh: false }),
-        cachedRefs(repository, prefix),
-        readGit(git, repository.root, [
-          "for-each-ref",
-          "--format=%(refname)%(if)%(symref)%(then) alias%(end)",
-          "refs/heads/",
-          "refs/remotes/",
-        ]),
-      ],
-      { concurrency: "unbounded" },
-    );
-    const refs = names.split("\n").filter((name) => name !== "" && !name.endsWith(" alias"));
+    const opened = yield* openAll(input.projectId, input.repository);
+    const read = (yield* Effect.forEach(
+      opened,
+      (one) =>
+        Effect.gen(function* () {
+          const { repository } = one;
+          const remote = input.scope === "local" ? null : (input.remote ?? repository.own);
+          if (
+            input.scope === "remote" &&
+            (remote === null || !repository.remotes.includes(remote))
+          ) {
+            return [];
+          }
+          const [facts, rows, names] = yield* Effect.all(
+            [
+              readFacts(input.projectId, one, { fresh: false }),
+              cachedRefs(repository, prefixOf(input.scope, remote)),
+              readGit(git, repository.root, [
+                "for-each-ref",
+                "--format=%(refname)%(if)%(symref)%(then) alias%(end)",
+                "refs/heads/",
+                "refs/remotes/",
+              ]),
+            ],
+            { concurrency: "unbounded" },
+          );
+          const refs = names.split("\n").filter((name) => name !== "" && !name.endsWith(" alias"));
+          return [
+            {
+              repository,
+              facts,
+              remote,
+              refs,
+              all: candidatesOf(one.name, input.scope, remote, rows),
+            },
+          ];
+        }),
+      { concurrency: 4 },
+    )).flat();
+    const first = read[0];
+    if (first === undefined) return yield* hygieneError("unknown_remote");
     const query = input.query?.trim().toLowerCase() ?? "";
-    const all = candidatesOf(input.scope, remote, rows);
+    const all = read.flatMap((one) => one.all.map((candidate) => ({ one, candidate })));
     const matching = all.filter(
-      ({ name, row }) =>
+      ({ candidate: { name, row } }) =>
         (input.status === "all" || row.merged === (input.status === "merged")) &&
         (name.toLowerCase().includes(query) || row.subject.toLowerCase().includes(query)),
     );
     const end = input.offset + input.limit;
     const page = matching.slice(input.offset, end);
-    const counted = yield* withDivergence(
-      git,
-      repository,
-      page.map(({ row }) => row),
-    );
+    const counted = new Map<Candidate, RefRow>();
+    for (const one of read) {
+      const own = page.filter((entry) => entry.one === one).map(({ candidate }) => candidate);
+      const rows = yield* withDivergence(
+        git,
+        one.repository,
+        own.map(({ row }) => row),
+      );
+      own.forEach((candidate, index) => counted.set(candidate, rows[index] ?? candidate.row));
+    }
+    const remotes = new Map<string, { branchCount: number; deletable: boolean }>();
+    for (const { repository, refs } of read) {
+      for (const name of repository.remotes) {
+        const known = remotes.get(name);
+        const branchCount = refs.filter((ref) => ref.startsWith(`refs/remotes/${name}/`)).length;
+        const deletable = name === repository.own && repository.ownDeletable;
+        remotes.set(name, {
+          branchCount: (known?.branchCount ?? 0) + branchCount,
+          deletable: (known?.deletable ?? true) && deletable,
+        });
+      }
+    }
     return {
-      base: repository.base.label,
-      remotes: repository.remotes.map((name) => ({
-        name,
-        branchCount: refs.filter((ref) => ref.startsWith(`refs/remotes/${name}/`)).length,
-        deletable: name === repository.own && repository.ownDeletable,
-      })),
-      localCount: refs.filter((ref) => ref.startsWith("refs/heads/")).length,
+      base: first.repository.base.label,
+      remotes: [...remotes].map(([name, remote]) => ({ name, ...remote })),
+      localCount: read.reduce(
+        (sum, { refs }) => sum + refs.filter((ref) => ref.startsWith("refs/heads/")).length,
+        0,
+      ),
       total: matching.length,
-      mergedCount: all.filter(({ row }) => row.merged).length,
-      entries: page.map((candidate, index): BranchEntry => {
-        const row = counted[index] ?? candidate.row;
+      mergedCount: all.filter(({ candidate }) => candidate.row.merged).length,
+      entries: page.map(({ one: { facts, remote }, candidate }): BranchEntry => {
+        const row = counted.get(candidate) ?? candidate.row;
         return {
+          ...named(candidate.repository),
           scope: candidate.scope,
           remote,
           name: candidate.name,
@@ -389,7 +513,7 @@ const make = Effect.gen(function* () {
         };
       }),
       nextOffset: end < matching.length ? end : null,
-      pullRequests: facts.pullRequests.knowledge,
+      pullRequests: first.facts.pullRequests.knowledge,
     };
   });
 
@@ -447,6 +571,7 @@ const make = Effect.gen(function* () {
     if (orphaned) keep.push("unpushed");
     if (threads.some((thread) => thread.open)) keep.push("open_thread");
     return {
+      ...named(facts.name),
       path: worktree.path,
       branch: worktree.branch,
       sha,
@@ -467,103 +592,131 @@ const make = Effect.gen(function* () {
 
   const worktrees: BranchHygiene["Service"]["worktrees"] = Effect.fn("BranchHygiene.worktrees")(
     function* ({ projectId }) {
-      const repository = yield* open(projectId);
-      const facts = yield* readFacts(projectId, repository, { fresh: false });
-      return { base: repository.base.label, worktrees: yield* inspectWorktrees(facts) };
+      const opened = yield* openAll(projectId);
+      const each = yield* Effect.forEach(opened, (one) =>
+        readFacts(projectId, one, { fresh: false }).pipe(Effect.flatMap(inspectWorktrees)),
+      );
+      return { base: opened[0]!.repository.base.label, worktrees: each.flat() };
     },
   );
 
   const preview: BranchHygiene["Service"]["preview"] = Effect.fn("BranchHygiene.preview")(
     function* ({ projectId }) {
-      const repository = yield* open(projectId);
-      const [facts, local, remote] = yield* Effect.all(
-        [
-          readFacts(projectId, repository, { fresh: true }),
-          cachedRefs(repository, "refs/heads/"),
-          repository.own === null
-            ? Effect.succeed([])
-            : cachedRefs(repository, prefixOf("remote", repository.own)),
-        ],
-        { concurrency: "unbounded" },
-      );
-      const branches = [
-        ...candidatesOf("local", null, local),
-        ...candidatesOf("remote", repository.own, remote),
-      ];
+      const opened = yield* openAll(projectId);
+      const each = yield* Effect.forEach(opened, (one) => previewOne(projectId, one));
       const kept = new Map<BranchKeepReason, number>();
-      const keep = (reason: BranchKeepReason) => kept.set(reason, (kept.get(reason) ?? 0) + 1);
-      const remove: CleanupTarget[] = [];
-      const freed = new Set<string>();
-      const rootOf = new Map(facts.worktrees.map((worktree) => [worktree.path, worktree.root]));
-      for (const worktree of yield* inspectWorktrees(facts)) {
-        const { branch } = worktree;
-        // A detached checkout is some tool's scratch, or a commit someone is looking at.
-        if (!worktree.merged || worktree.main || branch === null) continue;
-        if (branch === repository.base.name || protects(facts, branch, true)) continue;
-        const reason = worktree.keep[0];
-        if (reason !== undefined) {
-          keep(reason);
-          continue;
-        }
-        freed.add(rootOf.get(worktree.path) ?? worktree.path);
-        remove.push({ kind: "worktree", path: worktree.path, branch, sha: worktree.sha });
-      }
-
-      const now = DateTime.toEpochMillis(yield* DateTime.now);
-      const finished = new Set(
-        facts.claims.filter(({ status }) => status === "done").map(({ workKey }) => workKey),
-      );
-      const isLeftover = ({ status, workKey, endedAt }: BranchClaim) =>
-        endedAt !== null &&
-        status !== "active" &&
-        ((status === "cancelled" && finished.has(workKey)) ||
-          (facts.proposeAfterDays !== null &&
-            now - Date.parse(endedAt) >= facts.proposeAfterDays * DAY_MS));
-      const leftovers = new Map(
-        facts.claims.filter(isLeftover).map((claim) => [claim.branch, claim]),
-      );
-      const propose: CleanupProposal[] = [];
-      for (const candidate of branches) {
-        const { name, row } = candidate;
-        const reasons = branchReasons(facts, candidate, row.merged, freed);
-        if (row.merged) {
-          const reason = reasons[0];
-          if (reason === undefined) remove.push(targetOf(candidate));
-          else if (reason !== "default_branch" && reason !== "protected") keep(reason);
-          continue;
-        }
-        const claim = leftovers.get(name);
-        if (claim?.endedAt == null || holding(reasons, new Set(reasons)).length > 0) continue;
-        propose.push({
-          target: targetOf(candidate),
-          keep: reasons,
-          ahead: row.ahead,
-          subject: row.subject,
-          delivery: claim.label,
-          endedAt: claim.endedAt,
-        });
+      for (const [reason, count] of each.flatMap((one) => [...one.kept])) {
+        kept.set(reason, (kept.get(reason) ?? 0) + count);
       }
       return {
-        base: repository.base.label,
-        pullRequests: facts.pullRequests.knowledge,
-        remove,
-        propose,
+        base: opened[0]!.repository.base.label,
+        pullRequests: each[0]!.pullRequests,
+        remove: each.flatMap((one) => one.remove),
+        propose: each.flatMap((one) => one.propose),
         kept: [...kept].map(([reason, count]) => ({ reason, count })),
       };
     },
   );
 
+  const previewOne = Effect.fnUntraced(function* (
+    projectId: ProjectId,
+    one: { readonly name: string | undefined; readonly repository: Repository },
+  ) {
+    const { repository } = one;
+    const [facts, local, remote] = yield* Effect.all(
+      [
+        readFacts(projectId, one, { fresh: true }),
+        cachedRefs(repository, "refs/heads/"),
+        repository.own === null
+          ? Effect.succeed([])
+          : cachedRefs(repository, prefixOf("remote", repository.own)),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const branches = [
+      ...candidatesOf(one.name, "local", null, local),
+      ...candidatesOf(one.name, "remote", repository.own, remote),
+    ];
+    const kept = new Map<BranchKeepReason, number>();
+    const keep = (reason: BranchKeepReason) => kept.set(reason, (kept.get(reason) ?? 0) + 1);
+    const remove: CleanupTarget[] = [];
+    const freed = new Set<string>();
+    const rootOf = new Map(facts.worktrees.map((worktree) => [worktree.path, worktree.root]));
+    for (const worktree of yield* inspectWorktrees(facts)) {
+      const { branch } = worktree;
+      // A detached checkout is some tool's scratch, or a commit someone is looking at.
+      if (!worktree.merged || worktree.main || branch === null) continue;
+      if (branch === repository.base.name || protects(facts, branch, true)) continue;
+      const reason = worktree.keep[0];
+      if (reason !== undefined) {
+        keep(reason);
+        continue;
+      }
+      freed.add(rootOf.get(worktree.path) ?? worktree.path);
+      remove.push({
+        kind: "worktree",
+        ...named(one.name),
+        path: worktree.path,
+        branch,
+        sha: worktree.sha,
+      });
+    }
+
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const finished = new Set(
+      facts.claims.filter(({ status }) => status === "done").map(({ workKey }) => workKey),
+    );
+    const isLeftover = ({ status, workKey, endedAt }: BranchClaim) =>
+      endedAt !== null &&
+      status !== "active" &&
+      ((status === "cancelled" && finished.has(workKey)) ||
+        (facts.proposeAfterDays !== null &&
+          now - Date.parse(endedAt) >= facts.proposeAfterDays * DAY_MS));
+    const leftovers = new Map(
+      facts.claims.filter(isLeftover).map((claim) => [claim.branch, claim]),
+    );
+    const propose: CleanupProposal[] = [];
+    for (const candidate of branches) {
+      const { name, row } = candidate;
+      const reasons = branchReasons(facts, candidate, row.merged, freed);
+      if (row.merged) {
+        const reason = reasons[0];
+        if (reason === undefined) remove.push(targetOf(candidate));
+        else if (reason !== "default_branch" && reason !== "protected") keep(reason);
+        continue;
+      }
+      const claim = leftovers.get(name);
+      if (claim?.endedAt == null || holding(reasons, new Set(reasons)).length > 0) continue;
+      propose.push({
+        target: targetOf(candidate),
+        keep: reasons,
+        ahead: row.ahead,
+        subject: row.subject,
+        delivery: claim.label,
+        endedAt: claim.endedAt,
+      });
+    }
+    return { pullRequests: facts.pullRequests.knowledge, remove, propose, kept };
+  });
+
   const tips: BranchHygiene["Service"]["tips"] = Effect.fn("BranchHygiene.tips")(function* ({
     projectId,
+    repository,
     names,
   }) {
-    const { root, own } = yield* open(projectId);
-    const wanted = new Map<string, Pick<BranchTarget, "scope" | "remote" | "name">>(
+    const { root, own } = yield* open(projectId, repository);
+    const at = named(repository);
+    const wanted = new Map<string, Omit<BranchTarget, "kind" | "sha">>(
       names.flatMap((name) => [
-        [`refs/heads/${name}`, { scope: "local", remote: null, name }] as const,
+        [`refs/heads/${name}`, { ...at, scope: "local", remote: null, name }] as const,
         ...(own === null
           ? []
-          : [[`refs/remotes/${own}/${name}`, { scope: "remote", remote: own, name }] as const]),
+          : [
+              [
+                `refs/remotes/${own}/${name}`,
+                { ...at, scope: "remote", remote: own, name },
+              ] as const,
+            ]),
       ]),
     );
     const listed = yield* readGit(git, root, [
@@ -581,24 +734,33 @@ const make = Effect.gen(function* () {
 
   const fetch: BranchHygiene["Service"]["fetch"] = Effect.fn("BranchHygiene.fetch")(
     function* (input) {
-      const repository = yield* open(input.projectId);
-      const remote = input.remote ?? repository.own;
-      if (remote === null || !repository.remotes.includes(remote)) {
-        return yield* hygieneError("unknown_remote");
-      }
-      yield* git
-        .execute({
-          operation: "BranchHygiene.fetch",
-          cwd: repository.root,
-          args: ["fetch", "--prune", "--quiet", "--no-write-fetch-head", "--", remote],
-          env: UNATTENDED,
-          timeoutMs: PUSH_TIMEOUT_MS,
-        })
-        .pipe(
-          Effect.tapError((error) => Effect.logWarning("could not fetch a remote", { error })),
-          Effect.mapError(() => hygieneError("git_failed")),
-        );
-      yield* git.invalidateRefs(repository.root);
+      const fetching = (yield* openAll(input.projectId, input.repository)).flatMap(
+        ({ repository }) => {
+          const remote = input.remote ?? repository.own;
+          return remote === null || !repository.remotes.includes(remote)
+            ? []
+            : [{ repository, remote }];
+        },
+      );
+      if (fetching.length === 0) return yield* hygieneError("unknown_remote");
+      yield* Effect.forEach(
+        fetching,
+        ({ repository, remote }) =>
+          git
+            .execute({
+              operation: "BranchHygiene.fetch",
+              cwd: repository.root,
+              args: ["fetch", "--prune", "--quiet", "--no-write-fetch-head", "--", remote],
+              env: UNATTENDED,
+              timeoutMs: PUSH_TIMEOUT_MS,
+            })
+            .pipe(
+              Effect.tapError((error) => Effect.logWarning("could not fetch a remote", { error })),
+              Effect.mapError(() => hygieneError("git_failed")),
+              Effect.andThen(git.invalidateRefs(repository.root)),
+            ),
+        { concurrency: 4, discard: true },
+      );
     },
   );
 
@@ -727,16 +889,44 @@ const make = Effect.gen(function* () {
     return after;
   });
 
+  /** Each target in the repository it names, judged and removed there. */
   const remove: BranchHygiene["Service"]["remove"] = Effect.fn("BranchHygiene.remove")(function* (
     { projectId, targets },
     options,
   ) {
-    const repository = yield* open(projectId);
+    const outcomes = new Map<CleanupTarget, CleanupOutcome>();
+    const names = [...new Set(targets.map(({ target }) => target.repository))];
+    for (const name of names) {
+      const own = targets.filter(({ target }) => target.repository === name);
+      const opened = yield* open(projectId, name).pipe(
+        Effect.map((repository) => ({ name, repository })),
+        // A repository that is gone or no longer tracked keeps what it held.
+        Effect.orElseSucceed(() => undefined),
+      );
+      if (opened === undefined) continue;
+      const { outcomes: done } = yield* removeIn(projectId, opened, own, options);
+      for (const outcome of done) outcomes.set(outcome.target, outcome);
+    }
+    return {
+      outcomes: targets.map(
+        ({ target }) =>
+          outcomes.get(target) ?? { target, outcome: "failed" as const, reason: null },
+      ),
+    };
+  });
+
+  const removeIn = Effect.fnUntraced(function* (
+    projectId: ProjectId,
+    one: { readonly name: string | undefined; readonly repository: Repository },
+    targets: CleanupRemoveInput["targets"],
+    options: RemoveOptions | undefined,
+  ) {
+    const { repository } = one;
     return yield* locks.withLock(
       repository.root,
       Effect.gen(function* () {
         const outcomes = new Map<CleanupTarget, CleanupOutcome>();
-        const facts = yield* readFacts(projectId, repository, { fresh: true });
+        const facts = yield* readFacts(projectId, one, { fresh: true });
         for (const { target, confirmed } of targets) {
           if (target.kind !== "worktree") continue;
           outcomes.set(target, yield* removeWorktree(facts, target, new Set(confirmed)));
@@ -752,7 +942,7 @@ const make = Effect.gen(function* () {
           wanted.some(({ target }) => target.scope === scope && target.remote === remote)
             ? readRefs(git, repository, prefixOf(scope, remote)).pipe(
                 Effect.map((rows) =>
-                  candidatesOf(scope, remote, rows).map(
+                  candidatesOf(one.name, scope, remote, rows).map(
                     (candidate) => [candidate.name, candidate] as const,
                   ),
                 ),
@@ -821,8 +1011,8 @@ const make = Effect.gen(function* () {
   });
 
   const restore: BranchHygiene["Service"]["restore"] = Effect.fn("BranchHygiene.restore")(
-    function* ({ projectId, scope, remote, name, sha }) {
-      const repository = yield* open(projectId);
+    function* ({ projectId, repository: repositoryName, scope, remote, name, sha }) {
+      const repository = yield* open(projectId, repositoryName);
       const { root, own } = repository;
       const run = (
         args: ReadonlyArray<string>,
@@ -874,7 +1064,16 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return BranchHygiene.of({ list, worktrees, preview, tips, fetch, remove, restore });
+  return BranchHygiene.of({
+    repositories,
+    list,
+    worktrees,
+    preview,
+    tips,
+    fetch,
+    remove,
+    restore,
+  });
 });
 
 export const layer = Layer.effect(BranchHygiene, make);

@@ -24,7 +24,12 @@ const usesOf = (uses: BranchEntry["uses"]) =>
   uses.length === 0 ? {} : { uses: uses.map(({ kind, label }) => `${kind}: ${label}`) };
 const keepOf = (keep: BranchEntry["keep"]) => (keep.length === 0 ? {} : { keep });
 
+/** The repository a row is in, for a project that tracks several; none for the project's own. */
+const repositoryOf = (row: { readonly repository?: string }) =>
+  row.repository === undefined ? {} : { repository: row.repository };
+
 const branchRow = (entry: BranchEntry) => ({
+  ...repositoryOf(entry),
   name: entry.name,
   sha: entry.sha.slice(0, 12),
   merged: entry.merged,
@@ -38,6 +43,7 @@ const branchRow = (entry: BranchEntry) => ({
 });
 
 const worktreeRow = (entry: WorktreeEntry) => ({
+  ...repositoryOf(entry),
   path: entry.path,
   branch: entry.branch,
   state: entry.state,
@@ -50,7 +56,13 @@ const group = (targets: ReadonlyArray<CleanupTarget>) => ({
   total: targets.length,
   names: targets
     .slice(0, PREVIEW_NAMES)
-    .map((target) => (target.kind === "worktree" ? target.path : target.name)),
+    .map((target) =>
+      target.kind === "worktree"
+        ? target.path
+        : target.repository === undefined
+          ? target.name
+          : `${target.repository}: ${target.name}`,
+    ),
 });
 
 const previewAnswer = (preview: CleanupPreview) => ({
@@ -70,6 +82,7 @@ const previewAnswer = (preview: CleanupPreview) => ({
     branches: preview.propose
       .slice(0, PREVIEW_NAMES)
       .map(({ target, keep, ahead, subject, delivery, endedAt }) => ({
+        ...repositoryOf(target),
         ...(target.kind === "branch"
           ? { name: target.name, remote: target.remote }
           : { path: target.path }),

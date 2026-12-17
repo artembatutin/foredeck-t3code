@@ -1,5 +1,6 @@
 export { createBranchHygieneEnvironmentAtoms } from "./atoms.ts";
 export {
+  branchLabel,
   cleanupBatches,
   type CleanupChoice,
   cleanupChoices,

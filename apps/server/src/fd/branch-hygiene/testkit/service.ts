@@ -42,16 +42,16 @@ export interface World {
   readonly ran: Array<ReadonlyArray<string>>;
 }
 
-const layerOf = (root: string, world: World) => {
+const layerOf = (
+  root: string,
+  world: World,
+  trackedFolders: ReadonlyArray<{ readonly name: string; readonly path: string }> = [],
+) => {
+  const project = { projectId, workspaceRoot: root, trackedFolders } as unknown as ProjectRow;
   const reads = Layer.mergeAll(
     Layer.mock(ProjectStore.ProjectStoreV2)({
-      get: (id) =>
-        Effect.succeed(
-          id === projectId
-            ? Option.some({ projectId, workspaceRoot: root } as ProjectRow)
-            : Option.none(),
-        ),
-      list: () => Effect.succeed([{ projectId, workspaceRoot: root } as ProjectRow]),
+      get: (id) => Effect.succeed(id === projectId ? Option.some(project) : Option.none()),
+      list: () => Effect.succeed([project]),
     }),
     Layer.mock(ProjectionStore.ProjectionStoreV2)({
       getShellSnapshot: () =>
@@ -125,6 +125,44 @@ const layerOf = (root: string, world: World) => {
   );
 };
 
+const emptyWorld = (initial: Partial<World>): World => ({
+  open: [],
+  knowledge: "known",
+  claims: [],
+  proposeAfterDays: null,
+  threads: [],
+  patterns: null,
+  oldGit: false,
+  ran: [],
+  ...initial,
+});
+
+/**
+ * Runs `body` with the service over a project folder that is no repository and tracks two
+ * scratch repositories, `api` and `web`, each with its own bare origin.
+ */
+export const withTwoRepositories = <A, E>(
+  body: (input: {
+    readonly api: Effect.Success<typeof makeScratchRepository>;
+    readonly web: Effect.Success<typeof makeScratchRepository>;
+    readonly world: World;
+    readonly service: BranchHygiene.BranchHygiene["Service"];
+  }) => Effect.Effect<A, E>,
+  initial: Partial<World> = {},
+) =>
+  Effect.gen(function* () {
+    const api = yield* makeScratchRepository;
+    const web = yield* makeScratchRepository;
+    const world = emptyWorld(initial);
+    const tracked = [
+      { name: "api", path: api.root },
+      { name: "web", path: web.root },
+    ];
+    return yield* Effect.flatMap(BranchHygiene.BranchHygiene, (service) =>
+      body({ api, web, world, service }),
+    ).pipe(Effect.provide(layerOf(api.folder, world, tracked)));
+  }).pipe(Effect.scoped);
+
 /** Runs `body` with the service over a scratch repository. */
 export const withBranches = <A, E>(
   body: (input: {
@@ -136,17 +174,7 @@ export const withBranches = <A, E>(
 ) =>
   Effect.gen(function* () {
     const repo = yield* makeScratchRepository;
-    const world: World = {
-      open: [],
-      knowledge: "known",
-      claims: [],
-      proposeAfterDays: null,
-      threads: [],
-      patterns: null,
-      oldGit: false,
-      ran: [],
-      ...initial,
-    };
+    const world = emptyWorld(initial);
     return yield* Effect.flatMap(BranchHygiene.BranchHygiene, (service) =>
       body({ repo, world, service }),
     ).pipe(Effect.provide(layerOf(repo.root, world)));

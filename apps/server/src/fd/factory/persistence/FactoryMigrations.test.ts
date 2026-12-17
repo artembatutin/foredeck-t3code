@@ -13,6 +13,7 @@ import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as Work from "../../work-management/index.ts";
 import * as Factory from "../index.ts";
 import * as FactoryAutomaticTurnStore from "./FactoryAutomaticTurnStore.ts";
+import * as FactoryBranchStore from "./FactoryBranchStore.ts";
 import * as FactoryMigrations from "./FactoryMigrations.ts";
 import * as FactorySettingsStore from "./FactorySettingsStore.ts";
 import * as FactoryTurnSelectionStore from "./FactoryTurnSelectionStore.ts";
@@ -141,6 +142,7 @@ describe("runFactoryMigrations", () => {
         [12, "FactoryAutomaticTurns"],
         [13, "FactoryMainChecks"],
         [14, "FactoryBranchCleanups"],
+        [15, "FactoryBranchCleanupRepositories"],
       ]);
       assert.deepStrictEqual(
         (yield* schemaObjects).filter(
@@ -209,6 +211,7 @@ describe("runFactoryMigrations", () => {
           [12, "FactoryAutomaticTurns"],
           [13, "FactoryMainChecks"],
           [14, "FactoryBranchCleanups"],
+          [15, "FactoryBranchCleanupRepositories"],
         ]);
         assert.deepStrictEqual(yield* sql`SELECT * FROM fd_factory_turn_selections`, saved);
         assert.deepStrictEqual(yield* coreLedger, core);
@@ -261,12 +264,14 @@ describe("Factory migration 12, automatic turns", () => {
         [12, "FactoryAutomaticTurns"],
         [13, "FactoryMainChecks"],
         [14, "FactoryBranchCleanups"],
+        [15, "FactoryBranchCleanupRepositories"],
       ]);
       assert.deepStrictEqual(yield* factoryLedger, [
         ...before,
         [12, "FactoryAutomaticTurns"],
         [13, "FactoryMainChecks"],
         [14, "FactoryBranchCleanups"],
+        [15, "FactoryBranchCleanupRepositories"],
       ]);
       assert.deepStrictEqual(yield* factoryLedger, factoryManifest);
       assert.deepStrictEqual(yield* sql`SELECT * FROM fd_factory_deliveries`, deliveries);
@@ -396,6 +401,63 @@ describe("Factory migration ledger guard", () => {
       assert.deepStrictEqual(yield* factoryLedger, [[1, "OtherBuildTables"]]);
       assert.deepStrictEqual(yield* factoryObjects, [["table", "fd_factory_migrations"]]);
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+  );
+});
+
+describe("Factory migration 15, branch cleanups by repository", () => {
+  it.effect("keeps every row stored before and reads it as the project's one repository", () =>
+    Effect.gen(function* () {
+      yield* migrateThrough(14);
+      const sql = yield* SqlClient.SqlClient;
+      const deliveryUuid = "0b9a3a3e-7d1c-4f1e-9c51-1f2b3c4d5e6f";
+      const sourceUuid = "5d6c1b0a-2e3f-4a5b-8c7d-9e0f1a2b3c4d";
+      yield* sql`INSERT INTO fd_factory_branch_cleanups (
+          project_id, branch, delivery_id, source_id, item_id, ended, merged_head,
+          local_state, remote_state, sha, reason, updated_at
+        ) VALUES
+          ('project-alpha', 'feature/a', ${deliveryUuid}, ${sourceUuid}, 'item-a', 'done', 'abc',
+            'kept', 'deleted', 'abc', 'unmerged', '2026-12-01T00:00:00.000Z'),
+          ('project-alpha', 'release/x', NULL, ${sourceUuid}, 'item-x', 'done', NULL,
+            'waiting', 'waiting', NULL, NULL, '2026-11-01T00:00:00.000Z')`;
+
+      assert.deepStrictEqual(yield* FactoryMigrations.runFactoryMigrations(), [
+        [15, "FactoryBranchCleanupRepositories"],
+      ]);
+      assert.deepStrictEqual(yield* factoryLedger, factoryManifest);
+
+      const branches = yield* FactoryBranchStore.FactoryBranchStore;
+      const pending = yield* branches.listPending(alpha);
+      assert.deepStrictEqual(
+        pending.map(({ repository, branch, local, remote, reason }) => [
+          repository,
+          branch,
+          local,
+          remote,
+          reason,
+        ]),
+        [
+          ["", "feature/a", "kept", "deleted", "unmerged"],
+          ["", "release/x", "waiting", "waiting", null],
+        ],
+      );
+      const delivery = FactoryDeliveryId.make(deliveryUuid);
+      const first = pending[0] ?? assert.fail("No row was kept.");
+      const kept = (yield* branches.listByDeliveries([delivery])).get(delivery);
+      assert.deepStrictEqual(kept, [first]);
+
+      // The same branch in another repository is a row of its own; the old one stays as it was.
+      yield* branches.put({ ...first, repository: "/work/web", local: "waiting" });
+      assert.deepStrictEqual(
+        (yield* branches.listByDeliveries([delivery]))
+          .get(delivery)
+          ?.map(({ repository, local }) => [repository, local])
+          .toSorted(),
+        [
+          ["", "kept"],
+          ["/work/web", "waiting"],
+        ],
+      );
+    }).pipe(Effect.provide(FactoryBranchStore.layer.pipe(Layer.provideMerge(coreAndWork)))),
   );
 });
 

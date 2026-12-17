@@ -1,5 +1,6 @@
 import {
   branchKeepReasonText,
+  branchLabel,
   cleanupTargetKey,
   type CleanupChoice,
   type DeletedBranch,
@@ -343,7 +344,7 @@ function MoreBranches({
 function BranchRows({ page, disabled, onDelete }: RowsProps & { page: BranchListResult }) {
   return page.entries.map((entry) => (
     <BranchRow
-      key={`${entry.scope}:${entry.remote}:${entry.name}`}
+      key={`${entry.repository ?? ""}:${entry.scope}:${entry.remote}:${entry.name}`}
       entry={entry}
       disabled={disabled}
       onDelete={onDelete}
@@ -365,7 +366,7 @@ function BranchRow({
       : gt`${{ ahead: entry.ahead }} ahead, ${{ behind: entry.behind }} behind`;
   return (
     <HygieneRow
-      name={entry.name}
+      name={branchLabel(entry)}
       merged={entry.merged}
       facts={[
         position,
@@ -381,6 +382,7 @@ function BranchRow({
           choice: {
             target: {
               kind: "branch",
+              ...(entry.repository === undefined ? {} : { repository: entry.repository }),
               scope: entry.scope,
               remote: entry.remote,
               name: entry.name,
@@ -450,6 +452,7 @@ function WorktreeRow({
           choice: {
             target: {
               kind: "worktree",
+              ...(worktree.repository === undefined ? {} : { repository: worktree.repository }),
               path: worktree.path,
               branch: worktree.branch,
               sha: worktree.sha,
@@ -580,7 +583,11 @@ function ConfirmDelete({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
             <span className="block break-all font-mono">
-              {target === undefined ? "" : target.kind === "worktree" ? target.path : target.name}
+              {target === undefined
+                ? ""
+                : target.kind === "worktree"
+                  ? target.path
+                  : branchLabel(target)}
             </span>
             <span className="mt-2 block">{effect}</span>
             {reasons.length === 0 ? null : (
@@ -630,7 +637,7 @@ function Deleted({
           className="flex items-center justify-between gap-3 py-1"
         >
           <span className="min-w-0 break-all">
-            <span className="font-mono">{branch.name}</span>{" "}
+            <span className="font-mono">{branchLabel(branch)}</span>{" "}
             <span className="text-muted-foreground">
               <Var>
                 {branch.remote ?? gt({ context: "a branch or worktree on this machine" })`Here`}

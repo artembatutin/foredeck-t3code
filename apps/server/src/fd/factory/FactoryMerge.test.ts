@@ -1206,7 +1206,12 @@ const deliverWorkspace = (world: World) =>
     const pullRequestOf = (name: string) =>
       state.repositories?.find((each) => each.name === name)?.pullRequest ??
       assert.fail(`No pull request in ${name}.`);
-    const headOf = (name: string) => git(repository(name), ["rev-parse", "HEAD"]);
+    // As verified: with a pipeline that merges by itself the workspace is gone by now.
+    const headOf = (name: string) =>
+      Effect.succeed(
+        state.receipts.at(-1)?.repositories?.find((each) => each.path === name)?.headSha ??
+          assert.fail(`No verified head in ${name}.`),
+      );
     return {
       ...author,
       state,

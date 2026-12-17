@@ -1,5 +1,6 @@
 import {
   branchKeepReasonText,
+  branchLabel,
   type CleanupChoice,
   cleanupChoices,
   cleanupTargetKey,
@@ -184,7 +185,7 @@ function PullRequestNotice({ preview }: { preview: CleanupPreview }) {
 }
 
 const targetName = (target: CleanupTarget) =>
-  target.kind === "worktree" ? target.path : target.name;
+  target.kind === "worktree" ? target.path : branchLabel(target);
 
 function MergedGroups({
   preview,

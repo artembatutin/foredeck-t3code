@@ -10,7 +10,7 @@ import type {
 } from "@t3tools/contracts/fd/branch-hygiene";
 import * as Effect from "effect/Effect";
 
-import { projectId, withBranches } from "./testkit/service.ts";
+import { projectId, withBranches, withTwoRepositories } from "./testkit/service.ts";
 
 const local = (name: string, sha: string): CleanupTarget => ({
   kind: "branch",
@@ -554,6 +554,161 @@ describe("restoring", () => {
         }
         assert.strictEqual(repo.git("rev-parse", "feature/new"), sha);
         assert.strictEqual(repo.at(repo.origin, "rev-parse", "feature/new"), sha);
+      }),
+    ),
+  );
+});
+
+describe("a project that tracks several repositories", () => {
+  const inRepository = (repository: string, target: CleanupTarget): CleanupTarget => ({
+    ...target,
+    repository,
+  });
+
+  it.effect("lists each repository's branches and says which one a branch is in", () =>
+    withTwoRepositories(({ api, web, service }) =>
+      Effect.gen(function* () {
+        api.branch("feature/api");
+        web.branch("feature/web", { push: false });
+
+        const listed = yield* service.list({ ...listing, scope: "local" });
+
+        assert.deepStrictEqual(
+          listed.entries.map(({ repository, name, unpushed }) => [repository, name, unpushed]),
+          [
+            ["api", "feature/api", false],
+            ["api", "main", false],
+            ["web", "feature/web", true],
+            ["web", "main", false],
+          ],
+        );
+        assert.strictEqual(listed.localCount, 4);
+        assert.deepStrictEqual(listed.remotes, [
+          { name: "origin", branchCount: 3, deletable: true },
+        ]);
+        const onlyWeb = yield* service.list({ ...listing, scope: "local", repository: "web" });
+        assert.deepStrictEqual(
+          onlyWeb.entries.map(({ repository, name }) => `${repository}:${name}`).toSorted(),
+          ["web:feature/web", "web:main"],
+        );
+        const worktrees = yield* service.worktrees({ projectId });
+        assert.deepStrictEqual(
+          worktrees.worktrees.map(({ repository, path }) => [repository, path]),
+          [
+            ["api", api.root],
+            ["web", web.root],
+          ],
+        );
+      }),
+    ),
+  );
+
+  it.effect("cleans up the merged branch of each, here and on its own origin", () =>
+    withTwoRepositories(({ api, web, service }) =>
+      Effect.gen(function* () {
+        const apiSha = api.branch("feature/export");
+        const webSha = web.branch("feature/export");
+        api.merge("feature/export");
+        web.merge("feature/export");
+
+        const preview = yield* service.preview({ projectId });
+        assert.deepStrictEqual(preview.remove, [
+          inRepository("api", local("feature/export", apiSha)),
+          inRepository("api", remote("feature/export", apiSha)),
+          inRepository("web", local("feature/export", webSha)),
+          inRepository("web", remote("feature/export", webSha)),
+        ]);
+        const result = yield* service.remove(remove(preview.remove));
+
+        assert.deepStrictEqual(outcomes(result), ["removed", "removed", "removed", "removed"]);
+        for (const repo of [api, web]) {
+          assert.deepStrictEqual(repo.branches(), ["main"]);
+          assert.deepStrictEqual(repo.branches(repo.origin), ["main"]);
+        }
+        // The owner's own checkouts stay where they were.
+        assert.strictEqual(api.git("branch", "--show-current"), "main");
+        assert.strictEqual(web.git("branch", "--show-current"), "main");
+      }),
+    ),
+  );
+
+  it.effect("keeps a branch with an unpushed commit in the second, and goes on in the first", () =>
+    withTwoRepositories(({ api, web, service }) =>
+      Effect.gen(function* () {
+        const apiSha = api.branch("feature/export");
+        const webSha = web.branch("feature/export");
+        api.merge("feature/export");
+        web.merge("feature/export");
+        web.git("switch", "--quiet", "feature/export");
+        const later = web.commit("later.txt");
+        web.git("switch", "--quiet", "main");
+
+        const targets = [
+          inRepository("api", local("feature/export", apiSha)),
+          inRepository("web", local("feature/export", later)),
+          inRepository("web", remote("feature/export", webSha)),
+        ];
+        const result = yield* service.remove(remove(targets));
+
+        assert.deepStrictEqual(outcomes(result), ["removed", "unmerged", "removed"]);
+        assert.deepStrictEqual(api.branches(), ["main"]);
+        assert.deepStrictEqual(web.branches(), ["feature/export", "main"]);
+        assert.strictEqual(web.git("rev-parse", "feature/export"), later);
+      }),
+    ),
+  );
+
+  it.effect("judges and deletes a branch only in the repository a target names", () =>
+    withTwoRepositories(({ api, web, service }) =>
+      Effect.gen(function* () {
+        const apiSha = api.branch("feature/same", { commits: 0 });
+        const webSha = web.branch("feature/same", { commits: 0 });
+        assert.strictEqual(apiSha, api.git("rev-parse", "main"));
+
+        const result = yield* service.remove(
+          remove([inRepository("api", local("feature/same", apiSha))]),
+        );
+
+        assert.deepStrictEqual(outcomes(result), ["removed"]);
+        assert.deepStrictEqual(api.branches(), ["main"]);
+        assert.deepStrictEqual(web.branches(), ["feature/same", "main"]);
+        assert.strictEqual(web.git("rev-parse", "feature/same"), webSha);
+        // The project's own folder holds no repository, so a target naming none finds nothing.
+        assert.deepStrictEqual(
+          outcomes(yield* service.remove(remove([local("feature/same", webSha)]))),
+          ["failed"],
+        );
+        assert.deepStrictEqual(web.branches(), ["feature/same", "main"]);
+      }),
+    ),
+  );
+
+  it.effect("reads tips and restores a deleted branch in the repository named", () =>
+    withTwoRepositories(({ web, service }) =>
+      Effect.gen(function* () {
+        const sha = web.branch("feature/back");
+        web.merge("feature/back");
+        const tips = yield* service.tips({
+          projectId,
+          repository: "web",
+          names: ["feature/back"],
+        });
+        assert.deepStrictEqual(tips, [
+          inRepository("web", local("feature/back", sha)),
+          inRepository("web", remote("feature/back", sha)),
+        ] as ReadonlyArray<unknown>);
+        yield* service.remove(remove(tips));
+        assert.deepStrictEqual(web.branches(), ["main"]);
+
+        yield* service.restore({
+          projectId,
+          repository: "web",
+          scope: "local",
+          remote: null,
+          name: "feature/back",
+          sha,
+        });
+        assert.deepStrictEqual(web.branches(), ["feature/back", "main"]);
       }),
     ),
   );

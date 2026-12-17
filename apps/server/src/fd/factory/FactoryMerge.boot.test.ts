@@ -293,8 +293,11 @@ describe("Factory's boot sweep of open pull requests", () => {
           const numberOf = (name: string) =>
             state.repositories?.find((each) => each.name === name)?.pullRequest?.number ??
             assert.fail(`No pull request in ${name}.`);
-          const headOf = (name: string) =>
-            git(path.join(opened.worktreePath, name), ["rev-parse", "HEAD"]);
+          // Read now: once every one merged, the workspace is removed.
+          const heads = {
+            api: yield* git(path.join(opened.worktreePath, "api"), ["rev-parse", "HEAD"]),
+            docs: yield* git(path.join(opened.worktreePath, "docs"), ["rev-parse", "HEAD"]),
+          };
 
           // It began the merge and stopped once the host merged `web`, the first, before it
           // stored anything.
@@ -308,8 +311,8 @@ describe("Factory's boot sweep of open pull requests", () => {
           // Server 2 reads each first and merges only `api`, then `docs`.
           yield* world.boot(Effect.void);
           assert.deepStrictEqual(world.hostedMerges, [
-            { number: numberOf("api"), expectedHeadSha: yield* headOf("api") },
-            { number: numberOf("docs"), expectedHeadSha: yield* headOf("docs") },
+            { number: numberOf("api"), expectedHeadSha: heads.api },
+            { number: numberOf("docs"), expectedHeadSha: heads.docs },
           ]);
           const done = yield* stateOf(opened.deliveryId);
           assert.strictEqual(done.status, "done");

@@ -28,7 +28,10 @@ const failureText = (result: Parameters<typeof squashAtomCommandFailure>[0]) => 
 };
 
 const sameBranch = (left: DeletedBranch, right: DeletedBranch) =>
-  left.scope === right.scope && left.remote === right.remote && left.name === right.name;
+  left.repository === right.repository &&
+  left.scope === right.scope &&
+  left.remote === right.remote &&
+  left.name === right.name;
 
 /** Deleting, restoring and fetching in one project, with what this client deleted so far. */
 export function useBranchActions({ environmentId, projectId }: BranchProject) {
