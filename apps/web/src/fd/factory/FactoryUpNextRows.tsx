@@ -67,8 +67,9 @@ export function FactoryUpNextRows({
 }) {
   const ready = rows.filter(({ item }) => !item.blocked);
   const waiting = rows.filter(({ item }) => item.blocked);
-  const readyCut = useFdListCut(ready, SHOWN_ROWS);
-  const waitingCut = useFdListCut(waiting, SHOWN_ROWS);
+  const place = `${environmentId}:${projectId}`;
+  const readyCut = useFdListCut(ready, SHOWN_ROWS, `factory-cut|ready|${place}`);
+  const waitingCut = useFdListCut(waiting, SHOWN_ROWS, `factory-cut|waiting|${place}`);
   const keyOf = (ref: WorkItemRef) =>
     rows.find(({ item }) => item.ref.sourceId === ref.sourceId && item.ref.itemId === ref.itemId)
       ?.item.key;
@@ -108,6 +109,7 @@ export function FactoryUpNextRows({
           secondary={secondary(true)}
           action={settings}
           defaultOpen
+          keptAs={`factory-fold|ready|${place}`}
         >
           <div className="space-y-1">
             <FdListRowGrid>

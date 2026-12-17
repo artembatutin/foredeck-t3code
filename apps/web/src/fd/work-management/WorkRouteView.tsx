@@ -137,6 +137,7 @@ import {
   type FdTone,
   FdToneBadge,
 } from "../list-rows";
+import { rememberWorkSearch, useKeptState } from "../kept-place";
 import { FdInlineError, FdListGhost } from "../states";
 import { MenuItem } from "../../components/ui/menu";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -405,6 +406,7 @@ function focusWorkItem(root: HTMLElement | null, ref: string) {
   target?.focus();
 }
 
+const NO_FOLDS = {};
 const NO_GROUP_HINT = () => null;
 const NO_LABELS: ReadonlyArray<string> = [];
 
@@ -451,6 +453,8 @@ const rememberProjectFilters = (key: string, search: WorkSearch) =>
 export function WorkRouteView(props: WorkRouteViewProps) {
   const { search } = props;
   const navigate = useNavigate();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the page's link for the sidebar, the palette and the shortcut to come back to
+  useEffect(() => rememberWorkSearch(search), [search]);
   const projects = useWorkProjects();
   const projectsKnown = useAllEnvironmentShellsBootstrapped();
   const several = projects.length > 1;
@@ -559,7 +563,11 @@ function WorkProjectView({
     readonly listKey: string;
   } | null>(null);
   // A header's fold once clicked; until then Done is folded unless it holds the open item.
-  const [groupOpen, setGroupOpen] = useState<Partial<Record<WorkListGroup, boolean>>>({});
+  const placeKey = projectKey ?? undefined;
+  const [groupOpen, setGroupOpen] = useKeptState<Partial<Record<WorkListGroup, boolean>>>(
+    placeKey && `work-groups|${placeKey}`,
+    NO_FOLDS,
+  );
   // Held here so a chip under the toolbar can open the Filter menu at its field.
   const [filterView, setFilterView] = useState<WorkFilterMenuView>(null);
   // Where the toolbar is narrow the search is an icon; pressed, the field shows until it blurs.
@@ -665,7 +673,11 @@ function WorkProjectView({
   // Everything the list shows but its search, whose rows a new search narrows while it is read.
   const listScope = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${layout}|${JSON.stringify([labels, assigneeFilter, types, statusNames, fixVersions])}`;
   const listKey = `${listScope}|${term ?? ""}`;
-  const [paging, setPaging] = useState({ key: listKey, pageCount: 1, closedPageCount: 1 });
+  const [paging, setPaging] = useKeptState(placeKey && `work-pages|${placeKey}`, {
+    key: listKey,
+    pageCount: 1,
+    closedPageCount: 1,
+  });
   const pageCount = paging.key === listKey ? paging.pageCount : 1;
   const closedPageCount = paging.key === listKey ? paging.closedPageCount : 1;
   const loadMore = () => setPaging({ key: listKey, pageCount: pageCount + 1, closedPageCount });
@@ -764,7 +776,10 @@ function WorkProjectView({
   const boardColumns = board ? statusColumns() : [];
   // The board's done and cancelled columns once clicked; until then they open only for the item
   // open beside them, as Done does in the list.
-  const [boardOpen, setBoardOpen] = useState<ReadonlySet<string> | null>(null);
+  const [boardOpen, setBoardOpen] = useKeptState<ReadonlySet<string> | null>(
+    placeKey && `work-columns|${placeKey}`,
+    null,
+  );
   const openColumns =
     boardOpen ??
     new Set(
@@ -1408,6 +1423,7 @@ function WorkProjectView({
   const renderBoard = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) =>
     selectedProject === undefined ? null : (
       <WorkBoard
+        keptAs={`work-board|${placeKey}`}
         environmentId={selectedProject.environmentId}
         columns={boardColumns}
         entries={rowEntries}
@@ -1623,6 +1639,7 @@ function WorkProjectView({
         >
           <WorkPageFrame
             board={board}
+            keptAs={placeKey && `work|${layout}|${placeKey}`}
             title={
               <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
                 {onProjects === undefined ? (

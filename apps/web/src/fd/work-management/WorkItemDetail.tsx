@@ -54,6 +54,7 @@ import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   isWorkNativeStatus,
   type WorkItemDetail as WorkItemDetailValue,
+  workItemRefString,
   type WorkItemPatch,
   type WorkItemRef,
   type WorkItemSummary,
@@ -92,6 +93,7 @@ import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { useKeptScroll } from "../kept-place";
 import { FdCard, FdExternalLinkIcon, FdFold, FdRelativeTime, FdToneBadge } from "../list-rows";
 import { FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { LinkThreadDialog } from "./LinkThreadDialog";
@@ -313,6 +315,8 @@ function LoadedWorkItem({
   onFullRefresh: () => void;
   onClose: () => void;
 }) {
+  const scrollRef = useRef<HTMLElement>(null);
+  useKeptScroll(scrollRef, `work-item|${environmentId}|${workItemRefString(item.ref)}`);
   const gt = useGT();
   const messages = useMessages();
   const toasts = useWorkToasts();
@@ -969,6 +973,7 @@ function LoadedWorkItem({
 
   return (
     <aside
+      ref={scrollRef}
       className="flex min-h-0 flex-col overflow-y-auto"
       aria-label={gt`${{ key: item.key }} details`}
     >

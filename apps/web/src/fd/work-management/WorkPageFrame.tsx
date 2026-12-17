@@ -1,7 +1,8 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
 import { cn } from "../../lib/utils";
+import { useKeptScroll } from "../kept-place";
 import { FdPageHeader } from "../page-header";
 
 /**
@@ -11,18 +12,24 @@ import { FdPageHeader } from "../page-header";
  */
 export function WorkPageFrame({
   board,
+  keptAs,
   controls,
   children,
   ...header
 }: Omit<ComponentProps<typeof FdPageHeader>, "wide"> & {
   readonly board: boolean;
+  /** Names what the page lists, so coming back to it lands where it was scrolled. */
+  readonly keptAs?: string | undefined;
   readonly controls: ReactNode;
   readonly children: ReactNode;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useKeptScroll(scrollRef, keptAs);
   return (
     <>
       <FdPageHeader {...header} wide />
       <div
+        ref={scrollRef}
         className={cn(
           "scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto",
           board && "flex flex-col",

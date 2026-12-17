@@ -24,11 +24,12 @@ import {
 import { Atom } from "effect/reactivity";
 import { plural, part, T, useGT, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
+import { useKeptScroll, useKeptState } from "../kept-place";
 import { FdPageHeader } from "../page-header";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
@@ -93,6 +94,9 @@ export function WorkProjectsPage({
 }) {
   const gt = useGT();
   useEscapeToGoBack();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useKeptScroll(scrollRef, "work-projects");
+  const [foldOpen, setFoldOpen] = useKeptState("work-projects-fold", false);
   const { environments } = useEnvironments();
   const environmentLabels = new Map(
     environments.map((environment) => [environment.environmentId, environment.label]),
@@ -142,7 +146,7 @@ export function WorkProjectsPage({
             </WorkspaceBreadcrumb>
           }
         />
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
           <WorkspacePageContainer width="expanded" className="gap-4">
             <div className="space-y-0.5">
               {withSources.length === 0 ? null : <WorkProjectCountsHeader />}
@@ -152,6 +156,8 @@ export function WorkProjectsPage({
               {count === 0 ? null : (
                 <FdFold
                   inset
+                  open={foldOpen}
+                  onOpenChange={setFoldOpen}
                   className="pt-2"
                   summary={gt`${plural({ count }, { one: part`${{ count }} project without Work sources`, other: part`${{ count }} projects without Work sources` })}`}
                 >

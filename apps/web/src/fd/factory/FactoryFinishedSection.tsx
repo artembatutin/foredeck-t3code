@@ -27,7 +27,11 @@ import { FactoryItemRow, useFactoryOpenItem } from "./FactoryItemRow";
  * pull request only while its row is cut off, so it never repeats the row under it.
  */
 export function FinishedRecently({ finished }: { finished: FactoryFinished }) {
-  const { shown, cut, more } = useFdListCut(finished.rows, FACTORY_FINISHED_SHOWN);
+  const { shown, cut, more } = useFdListCut(
+    finished.rows,
+    FACTORY_FINISHED_SHOWN,
+    "factory-cut|finished",
+  );
   const newestShown = shown.some(
     (row) => row.outcome !== "cancelled" && row.pullRequest !== undefined,
   );
@@ -38,6 +42,7 @@ export function FinishedRecently({ finished }: { finished: FactoryFinished }) {
         (part) => part !== "",
       )}
       defaultOpen
+      keptAs="factory-fold|finished"
     >
       <div className="space-y-1">
         <FinishedRows rows={shown} />

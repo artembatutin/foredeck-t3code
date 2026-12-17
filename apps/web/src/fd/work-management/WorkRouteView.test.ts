@@ -304,6 +304,7 @@ vi.mock("./state", () => ({
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { Badge } from "../../components/ui/badge";
 import { FactoryWorkRowSignal } from "../factory";
+import { forgetKeptValues } from "../kept-place";
 import { useWorkCommentDrafts } from "./commentDraft";
 import { WorkStatusBadge } from "./shared";
 import {
@@ -509,6 +510,7 @@ afterEach(async () => {
   await act(async () => {
     for (const view of views) view.unmount();
   });
+  forgetKeptValues();
   views = [];
   vi.useRealTimers();
   vi.resetAllMocks();
@@ -2387,6 +2389,24 @@ describe("grouping the list by whose move it is", () => {
       { header: "Not started2", open: true },
       { header: "Done", open: false },
     ]);
+  });
+
+  it("comes back with its folds as they were left, after another page was open", async () => {
+    const toggle = (view: ReactTestRenderer, name: string) =>
+      act(async () =>
+        groups(view)
+          .find((group) => group.name === name)!
+          .toggle(),
+      );
+    const left = await open({ project: "env-a:project-a" });
+    await toggle(left, "Needs you");
+    await toggle(left, "Done");
+    const folds = summary(left).map(({ open }) => open);
+    expect(folds).toEqual([false, true, true, true]);
+    await act(async () => left.unmount());
+    views = [];
+    const back = await open({ project: "env-a:project-a" });
+    expect(summary(back).map(({ open }) => open)).toEqual(folds);
   });
 
   it("opens on All, Needs you first, with no stored view", async () => {

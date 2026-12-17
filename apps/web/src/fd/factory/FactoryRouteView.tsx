@@ -24,7 +24,7 @@ import {
 import { FACTORY_AUTOPILOT_LABEL, factoryMainCheckCommand } from "@t3tools/contracts/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { FactoryIcon } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -41,6 +41,7 @@ import { isEditableFocused } from "../../lib/editableFocus";
 import { cn } from "../../lib/utils";
 import { FdListColumnsMenu, FdListTable } from "../list-rows";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
+import { lastWorkSearch, rememberFactorySearch, useKeptScroll, useKeptState } from "../kept-place";
 import { FdPageHeader, FdPageRefreshButton } from "../page-header";
 import {
   useOpenProjectSettings,
@@ -73,6 +74,7 @@ import {
   useRefreshFactoryFleet,
 } from "./hooks";
 import {
+  FACTORY_ALL_PROJECTS,
   factoryChosenProject,
   factoryProjectChips,
   type FactorySearch,
@@ -80,7 +82,6 @@ import {
   readRememberedFactoryProject,
   rememberFactoryProject,
 } from "./projectFilter";
-import { useFactoryPageScroll } from "./pageScroll";
 import { factoryMainCheckOnHold, factoryMainCheckText } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
@@ -93,11 +94,11 @@ import { factoryEnvironment } from "./state";
 // The delivery column says when a delivery moved, so the item's own last change beside it would be
 // the same time twice; and a column nobody is assigned in would stand blank down the page.
 const WITHOUT_UPDATED = ["updated"] as const;
+const NONE_OPEN: ReadonlySet<string> = new Set();
 const WITHOUT_ASSIGNEE = ["updated", "assignee"] as const;
 
 export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const navigate = useNavigate();
-  const { restore: restoreScroll, onScroll } = useFactoryPageScroll();
   const gt = useGT();
   const messages = useMessages();
   const fleet = useFactoryFleet();
@@ -139,6 +140,10 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     titles: projectTitles,
   });
   const chosen = factoryChosenProject(chips, search.project, readRememberedFactoryProject());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the page's link for the sidebar, the palette and the shortcut to come back to
+  useEffect(() => rememberFactorySearch(search), [search]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useKeptScroll(scrollRef, `factory|${chosen ?? FACTORY_ALL_PROJECTS}`);
   const choose = (project: string) => {
     rememberFactoryProject(project);
     void navigate({ to: "/factory", search: { project } });
@@ -175,8 +180,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     fleet.environments
       .find((entry) => entry.environmentId === list.environmentId)
       ?.deliveries?.filter((delivery) => delivery.projectId === list.projectId) ?? null;
-  // Kept here, not in each list, so a fold stays as it was while the screen is open.
-  const [waitingOpen, setWaitingOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const [waitingOpen, setWaitingOpen] = useKeptState("factory-fold|waiting", NONE_OPEN);
   const toasts = useWorkToasts();
   // Nothing runs and nothing is queued: the line says what one project's open items wait on.
   const idle = rows.length === 0 && !fleet.loading && notices.empty !== null && upNext.length === 0;
@@ -193,7 +197,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   );
   // The chosen chip's project list; with every project shown, the projects page.
   const openWork = () =>
-    void navigate(chosen === null ? { to: "/work" } : { to: "/work", search: { project: chosen } });
+    void navigate({ to: "/work", search: chosen === null ? {} : lastWorkSearch(chosen) });
   const projectTitle = (list: FactoryUpNextList) =>
     projectTitles.get(scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))) ??
     list.projectId;
@@ -293,14 +297,12 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
             title={upNext.length > 1 ? projectTitle(list) : undefined}
             toasts={toasts}
             waitingOpen={waitingOpen.has(key)}
-            onWaitingOpenChange={(open) =>
-              setWaitingOpen((current) => {
-                const next = new Set(current);
-                if (open) next.add(key);
-                else next.delete(key);
-                return next;
-              })
-            }
+            onWaitingOpenChange={(open) => {
+              const next = new Set(waitingOpen);
+              if (open) next.add(key);
+              else next.delete(key);
+              setWaitingOpen(next);
+            }}
           />
         );
       })}
@@ -385,7 +387,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
                   }
             }
           />
-          <div ref={restoreScroll} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
             <WorkspacePageContainer width="expanded" className="gap-4">
               {notices.available ? (
                 <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />

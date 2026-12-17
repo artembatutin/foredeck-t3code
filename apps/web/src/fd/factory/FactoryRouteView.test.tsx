@@ -16,6 +16,8 @@ import {
 } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { forgetKeptValues } from "../kept-place";
+
 // GT is initialized only in the browser; this resolves its hooks to English like `m()` does.
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
@@ -240,6 +242,7 @@ let renderer: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = undefined;
+  forgetKeptValues();
   page.fleet = {};
   page.showsFinished = true;
   page.showsUpNext = true;
@@ -378,7 +381,7 @@ describe("FactoryRouteView", () => {
       renderer = create(<FactoryRouteView search={{ project: "all" }} />);
     });
     openWork();
-    expect(page.navigate).toHaveBeenLastCalledWith({ to: "/work" });
+    expect(page.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
     // With every project shown, the line reads no project's items.
     expect(page.idleProjects).toEqual([]);
   });

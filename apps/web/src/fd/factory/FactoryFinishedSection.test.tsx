@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { forgetKeptValues } from "../kept-place";
+
 // GT is initialized only in the browser; its <T> renders the English source here.
 vi.mock("gt-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("gt-react")>()),
@@ -83,6 +85,7 @@ let renderer: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = undefined;
+  forgetKeptValues();
   navigation.navigate = () => {};
 });
 

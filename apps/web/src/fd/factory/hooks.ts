@@ -54,6 +54,7 @@ import {
   type FactoryOpenItem,
   factoryPaletteActions,
 } from "./palette";
+import { lastFactorySearch } from "../kept-place";
 import { factoryEnvironment } from "./state";
 
 /** The deliveries starts in this session returned, shared by every Deliver entry point. */
@@ -406,7 +407,7 @@ export function useFactoryPaletteActions() {
     {
       supported,
       open: async () => {
-        await navigate({ to: "/factory" });
+        await navigate({ to: "/factory", search: lastFactorySearch() });
       },
     },
     messages,

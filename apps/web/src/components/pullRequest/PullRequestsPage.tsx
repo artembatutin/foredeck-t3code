@@ -106,6 +106,7 @@ import { isTerminalFocused } from "~/lib/terminalFocus";
 import { PanelLayoutControls, RightPanelMaximizeControl } from "../chat/PanelLayoutControls";
 import { Button } from "../ui/button";
 import { SidebarInset, useMobileSidebarSheetMounted } from "../ui/sidebar";
+import { keepValue, keptValue, useKeptScroll, useKeptState } from "~/fd/kept-place";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useOpenPanelPullRequestUrl } from "~/hooks/useOpenPanelPullRequestUrl";
@@ -197,6 +198,35 @@ function usePendingListEntries(
       }),
     ),
   );
+}
+
+interface PullRequestListPage {
+  key: string;
+  size: number;
+  cursors: Readonly<Record<string, PullRequestListCursors>> | null;
+  /**
+   * An environment can say it has more without saying where to carry on from — its provider has
+   * no cursor to give — and a continuation naming only the others would strand its rows on the
+   * host forever.
+   */
+  regrown: ReadonlyArray<string>;
+  /** The turn refreshes a continuation was read under; a later turn makes its cursors stale. */
+  turn: string;
+  /** Reads that failed before this page, kept as they were asked so Retry can repeat them. */
+  failed: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>>;
+}
+
+interface PullRequestListOrder {
+  key: string;
+  source: MergedPullRequestList;
+  entries: ReadonlyArray<EnvironmentPullRequestEntry>;
+}
+
+/** The rows and continuation the page was left with, for the one list they answer. */
+const KEPT_LIST = "pull-requests-list";
+interface KeptPullRequestList {
+  readonly page: PullRequestListPage;
+  readonly ordered: PullRequestListOrder;
 }
 
 export function PullRequestsPage() {
@@ -317,6 +347,7 @@ export function PullRequestsPage() {
       state: patch.state ?? search.state,
     });
     writePullRequestListPreferences(currentPreferences);
+    setKeptList(null);
     updateSearch(patch);
   };
 
@@ -344,42 +375,28 @@ export function PullRequestsPage() {
   const scopeKey = `${environmentKey}:${assignmentKey}:${search.state}:${search.involvement}:${scopedProjectId ?? ""}:${search.host ?? ""}:${search.draft ?? ""}:${search.review ?? ""}:${search.checks ?? ""}:${search.author ?? ""}:${search.labels?.join("\u0000") ?? ""}`;
   const filterKey = `${scopeKey}:${sentQuery}`;
   const statsScope: PullRequestStatsScope = { key: filterKey, policy: statsPolicy };
-  const [page, setPage] = useState<{
-    key: string;
-    size: number;
-    cursors: Readonly<Record<string, PullRequestListCursors>> | null;
-    /**
-     * An environment can say it has more without saying where to carry on from — its provider has
-     * no cursor to give — and a continuation naming only the others would strand its rows on the
-     * host forever.
-     */
-    regrown: ReadonlyArray<string>;
-    /** The turn refreshes a continuation was read under; a later turn makes its cursors stale. */
-    turn: string;
-    /** Reads that failed before this page, kept as they were asked so Retry can repeat them. */
-    failed: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>>;
-  }>({
+  // fd: a list left with more than its first page comes back with them, until its scope changes.
+  const [keptList, setKeptList] = useState(() =>
+    keptValue<KeptPullRequestList | null>(KEPT_LIST, null),
+  );
+  const restoredList =
+    keptList?.page.key === filterKey && keptList.page.cursors !== null ? keptList : null;
+  const openingPage = restoredList?.page ?? {
     key: filterKey,
     size: PAGE_SIZE,
     cursors: null,
     regrown: [],
     turn: turnRefreshToken,
     failed: [],
-  });
+  };
+  const [page, setPage] = useState<PullRequestListPage>(openingPage);
   const pageSize = page.key === filterKey ? page.size : PAGE_SIZE;
   const sentCursors = page.key === filterKey ? page.cursors : null;
   const sentRegrown = page.key === filterKey ? page.regrown : [];
   const sentFailed = page.key === filterKey ? page.failed : [];
 
   if (page.key !== filterKey) {
-    setPage({
-      key: filterKey,
-      size: PAGE_SIZE,
-      cursors: null,
-      regrown: [],
-      turn: turnRefreshToken,
-      failed: [],
-    });
+    setPage(openingPage);
   }
 
   const listTargetsFor = (queries: typeof environmentQueries) =>
@@ -505,11 +522,9 @@ export function PullRequestsPage() {
     data: MergedPullRequestList;
     partitions?: PullRequestPartitionsSnapshot;
   } | null>(null);
-  const [ordered, setOrdered] = useState<{
-    key: string;
-    source: MergedPullRequestList;
-    entries: ReadonlyArray<EnvironmentPullRequestEntry>;
-  } | null>(null);
+  const [ordered, setOrdered] = useState<PullRequestListOrder | null>(
+    restoredList?.ordered ?? null,
+  );
   const [overrides, setOverrides] = useState<ReadonlyMap<string, PullRequestListOverride>>(
     () => new Map(),
   );
@@ -678,6 +693,9 @@ export function PullRequestsPage() {
     );
   }
 
+  // After the answer above, which would otherwise order the first page alone.
+  if (page.key !== filterKey && restoredList !== null) setOrdered(restoredList.ordered);
+
   // From this question's own answer, never from the rows being held while it travels: a
   // continuation is a boundary in one listing, and carrying one across a search would ask the new
   // question to start where the old one stopped — skipping its newest matches entirely.
@@ -735,6 +753,11 @@ export function PullRequestsPage() {
   // Every list read refetches itself when a turn completes, but a continuation would refetch only
   // its later page and strand the rows before it, so the whole loaded list is asked for again.
   if (sentCursors !== null && page.turn !== turnRefreshToken) setPage(collapsedPage());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the pages loaded for when the page is opened again
+  useEffect(() => {
+    if (page.key !== filterKey || ordered?.key !== filterKey) return;
+    keepValue(KEPT_LIST, { page, ordered });
+  }, [filterKey, page, ordered]);
 
   const refreshList = (includeRelated = false, actedEnvironmentId?: EnvironmentId) => {
     const related = (
@@ -799,6 +822,7 @@ export function PullRequestsPage() {
   const shownHeldAuthored = usePendingListEntries(overlayInput, heldPartitions?.authored);
   const shownHeldReviewing = usePendingListEntries(overlayInput, heldPartitions?.reviewing);
   const scrollRef = useRef<HTMLDivElement>(null);
+  useKeptScroll(scrollRef, "pull-requests");
   const {
     entries,
     listedPullRequestTabStatuses,
@@ -1150,12 +1174,12 @@ export function PullRequestsPage() {
   );
   const rightPanelAvailable = selectedPullRequestSurface !== null;
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
-  const [maximized, setMaximized] = useState(false);
+  const [maximized, setMaximized] = useKeptState("pull-requests-maximized", false);
   const rightPanelMaximized = rightPanelState.isOpen && maximized;
   if (!rightPanelState.isOpen && maximized) setMaximized(false);
   const toggleRightPanelMaximized = () => {
     if (rightPanelState.isOpen) {
-      setMaximized((value) => !value);
+      setMaximized(!maximized);
       return;
     }
     // A closed panel opens straight into maximized.

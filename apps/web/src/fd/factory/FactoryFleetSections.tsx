@@ -23,6 +23,7 @@ export function FactoryFleetSections<Row extends { readonly key: string }>({
     <>
       {groups.needsYou.length > 0 ? (
         <FleetSection
+          keptAs="factory-fold|needsYou"
           label={<T>Needs you</T>}
           rows={groups.needsYou}
           renderRow={(row) => renderRow(row, "needsYou")}
@@ -30,6 +31,7 @@ export function FactoryFleetSections<Row extends { readonly key: string }>({
       ) : null}
       {groups.running.length > 0 ? (
         <FleetSection
+          keptAs="factory-fold|running"
           label={<T>Running</T>}
           rows={groups.running}
           renderRow={(row) => renderRow(row, "running")}
@@ -40,16 +42,18 @@ export function FactoryFleetSections<Row extends { readonly key: string }>({
 }
 
 function FleetSection<Row extends { readonly key: string }>({
+  keptAs,
   label,
   rows,
   renderRow,
 }: {
+  keptAs: string;
   label: ReactNode;
   rows: ReadonlyArray<Row>;
   renderRow: (row: Row) => ReactNode;
 }) {
   return (
-    <FdListSection label={label} count={rows.length} defaultOpen>
+    <FdListSection label={label} count={rows.length} defaultOpen keptAs={keptAs}>
       <FdListRowGrid>
         {rows.map((row) => (
           <Fragment key={row.key}>{renderRow(row)}</Fragment>
