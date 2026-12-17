@@ -248,7 +248,7 @@ describe("a cancelled delivery's branch", () => {
   );
 });
 
-/** A delivery across `api` and `web` in a project folder, which only tests may start. */
+/** A delivery across `api` and `web` in a project folder. */
 const inWorkspace = <A, E>(
   body: (world: World) => Effect.Effect<A, E, Services>,
   options: Omit<NonNullable<Parameters<typeof withProject>[2]>, "repositories"> = {},
@@ -256,7 +256,7 @@ const inWorkspace = <A, E>(
   withProject(verifyCommands.passes, body, {
     ...options,
     repositories: { names: ["api", "web"] },
-  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+  });
 
 /** Reviews of a workspace cite a file by its repository. */
 const workspaceReview = {

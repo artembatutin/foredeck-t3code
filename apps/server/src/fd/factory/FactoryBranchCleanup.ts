@@ -147,12 +147,14 @@ const make = Effect.gen(function* () {
     let changed = false;
     for (const repository of new Set(pending.map((cleanup) => cleanup.repository))) {
       const rows = pending.filter((cleanup) => cleanup.repository === repository);
-      // Branch cleanup knows a repository by its tracked folder's name.
-      const name =
+      // Branch cleanup knows a repository by its tracked folder's name, and the project folder's
+      // own, a workspace's first when it is a repository, by none.
+      const found =
         repository === ""
           ? undefined
-          : tracked.find(({ root }) => path.resolve(root) === path.resolve(repository))?.name;
-      if (repository !== "" && name === undefined) {
+          : tracked.find(({ root }) => path.resolve(root) === path.resolve(repository));
+      const name = found?.name;
+      if (repository !== "" && found === undefined) {
         yield* Effect.logInfo(
           "factory left an ended delivery's branch in an untracked repository",
           {

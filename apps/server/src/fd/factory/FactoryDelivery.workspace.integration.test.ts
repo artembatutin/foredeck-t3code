@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import * as Factory from "./index.ts";
 import { git } from "./testkit/gitCommand.ts";
 import {
   authorCommits,
@@ -21,8 +20,7 @@ import {
 
 /**
  * Settle, verify, review and their repairs of a delivery in a project folder that holds two
- * repositories, on the server's real stack with core's real task folders. Such a start is refused outside
- * tests, so each case turns it on.
+ * repositories, on the server's real stack with core's real task folders.
  */
 
 const inWorkspace = <A, E>(
@@ -33,7 +31,7 @@ const inWorkspace = <A, E>(
   withProject(verifyCommand, body, {
     repositories: { names: ["api", "web"] },
     ...(limits === undefined ? {} : { limits }),
-  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+  });
 
 const head = (cwd: string) => git(cwd, ["rev-parse", "HEAD"]).pipe(Effect.map((out) => out.trim()));
 
@@ -432,6 +430,6 @@ describe("Factory delivery in a workspace of several repositories", () => {
             );
           }),
         { repositories: { names: ["api"], beside: ["shared"] } },
-      ).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true)),
+      ),
   );
 });

@@ -1728,9 +1728,7 @@ describe("a cancelled delivery across several repositories, on the server's real
           assert.strictEqual(yield* remoteHeadOf("api"), authored);
           assert.strictEqual(yield* remoteHeadOf("web"), "");
           assert.deepStrictEqual(yield* harnessStateOf(author.deliveryId), cancelled.state);
-        }).pipe(
-          Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
-        ),
+        }),
       { ...pushesOnCancel, repositories: { names: ["api", "web"] } },
     ).pipe(Effect.orDie),
   );
@@ -1775,9 +1773,7 @@ describe("a cancelled delivery across several repositories, on the server's real
               yield* git(path.join(first.worktreePath, "web"), ["rev-parse", "HEAD"]),
               kept,
             );
-          }).pipe(
-            Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
-          ),
+          }),
         { repositories: { names: ["api", "web"] } },
       ).pipe(Effect.orDie),
   );

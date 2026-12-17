@@ -357,15 +357,18 @@ export const ParentStartsForTests = Context.Reference<boolean>(
 );
 
 /**
- * A project folder that is no repository but tracks repositories: Factory cannot deliver one yet.
- * Nothing was written.
+ * A start a project of several repositories cannot take yet: one reviewed in the project assistant,
+ * whose review judged a single repository, or an item under a parent, whose branch is made in one
+ * repository only. Nothing was written.
  */
 export class FactorySeveralRepositoriesError extends Schema.TaggedError<FactorySeveralRepositoriesError>()(
   "FactorySeveralRepositoriesError",
-  { projectId: ProjectId },
+  { projectId: ProjectId, reason: Schema.Literals(["reviewed", "parent"]) },
 ) {
   override get message(): string {
-    return "Factory cannot yet deliver a project of several repositories.";
+    return this.reason === "reviewed"
+      ? "Nothing started: a start reviewed in the project assistant cannot yet run in a project of several repositories. Deliver the item from Factory instead."
+      : "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.";
   }
 }
 
@@ -397,15 +400,6 @@ export class FactoryRepositoryUnreadyError extends Schema.TaggedError<FactoryRep
       : `Nothing started: the project's repository ${this.repository} has no Git remote, and Factory needs one to open its pull request. Add one with \`git remote add origin <url>\`, push its main branch, then deliver again.`;
   }
 }
-
-/**
- * Off in the server, which refuses a project of several repositories until its delivery is
- * built. Tests of that delivery's steps turn it on.
- */
-export const SeveralRepositoryStartsForTests = Context.Reference<boolean>(
-  "t3/fd/factory/SeveralRepositoryStartsForTests",
-  { defaultValue: () => false },
-);
 
 /** No delivery id could be minted; nothing was written. */
 export class FactoryDeliveryIdError extends Schema.TaggedError<FactoryDeliveryIdError>()(
@@ -695,8 +689,10 @@ export type FactoryQueueSkip = { readonly item: WorkItemSummary } & (
   /** The project itself refuses every start; see `FactoryService.start`. */
   | {
       readonly reason: "project_refused";
-      readonly error: FactorySeveralRepositoriesError | ThreadLaunch.ThreadLaunchNotRepositoryError;
+      readonly error: ThreadLaunch.ThreadLaunchNotRepositoryError;
     }
+  /** The project refuses this item's start, as one under a parent; see `FactoryService.start`. */
+  | { readonly reason: "item_refused"; readonly error: FactorySeveralRepositoriesError }
 );
 
 /** The queue a next start with a label would walk, as `startNext` lists it, starting nothing. */
@@ -1291,9 +1287,9 @@ const make = Effect.gen(function* () {
 
   /**
    * Refuses a project no delivery can work in, before anything reads Git in its folder: a folder
-   * that is no repository but tracks repositories, as core lays one out (see `TaskFolders.plan`),
-   * and one that is no repository at all. A folder that is a repository passes, whatever it tracks.
-   * Where a test lets such a project start, its tracked repositories, which one delivery spans.
+   * that is no repository and tracks none. Else the repositories one delivery spans, as core lays
+   * them out (see `TaskFolders.plan`): the project folder's own first when it is one, then each it
+   * tracks. Undefined for a project of one repository.
    */
   const requireDeliverableProject = Effect.fn("FactoryService.requireDeliverableProject")(
     function* (project: Pick<ProjectStore.ProjectRow, "projectId" | "title" | "workspaceRoot">) {
@@ -1318,10 +1314,13 @@ const make = Effect.gen(function* () {
           folder = parent;
         }
       }
-      if (plan.projectIsRepository) return;
-      if (plan.trackedRepositories.length === 0) return yield* notRepository;
-      if (yield* SeveralRepositoryStartsForTests) return plan.trackedRepositories;
-      return yield* new FactorySeveralRepositoriesError({ projectId: project.projectId });
+      if (plan.trackedRepositories.length === 0) {
+        return plan.projectIsRepository ? undefined : yield* notRepository;
+      }
+      return {
+        projectRoot: plan.projectIsRepository ? plan.projectRoot : undefined,
+        tracked: plan.trackedRepositories,
+      };
     },
   );
 
@@ -1743,12 +1742,23 @@ const make = Effect.gen(function* () {
       if (project === undefined) {
         return yield* new FactoryThreadEffects.FactoryProjectMissingError({ projectId });
       }
-      const several = yield* requireDeliverableProject(project);
-      if (several !== undefined && several.length > TASK_FOLDER_DEFAULT_REPOSITORIES_MAX) {
+      const spanned = yield* requireDeliverableProject(project);
+      if (spanned !== undefined && spanned.tracked.length > TASK_FOLDER_DEFAULT_REPOSITORIES_MAX) {
         return yield* new FactoryTooManyRepositoriesError({
-          count: several.length,
+          count: spanned.tracked.length,
           max: TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
         });
+      }
+      const several =
+        spanned === undefined
+          ? undefined
+          : [
+              ...(spanned.projectRoot === undefined ? [] : [spanned.projectRoot]),
+              ...spanned.tracked,
+            ];
+      // A review judged a single repository's start.
+      if (reviewed !== undefined && several !== undefined) {
+        return yield* new FactorySeveralRepositoriesError({ projectId, reason: "reviewed" });
       }
       if (reviewed !== undefined) {
         if (reviewed.repository.projectId !== projectId) {
@@ -1763,6 +1773,10 @@ const make = Effect.gen(function* () {
         yield* threads.requireRoleModel(project, "author");
       }
       const item = yield* work.getItem(itemReader, { ref: itemRef });
+      // Its parent's branch would be made and pushed in one repository only.
+      if (several !== undefined && item.parent) {
+        return yield* new FactorySeveralRepositoriesError({ projectId, reason: "parent" });
+      }
 
       // From reading the item's earlier deliveries to storing this one, no other start of the
       // item runs: a delivery stored meanwhile, then cancelled before its launch made its
@@ -1791,7 +1805,9 @@ const make = Effect.gen(function* () {
                 Effect.gen(function* () {
                   const unready = (reason: FactoryRepositoryUnreadyError["reason"]) =>
                     new FactoryRepositoryUnreadyError({
-                      repository: path.relative(project.workspaceRoot, repositoryPath),
+                      repository:
+                        path.relative(project.workspaceRoot, repositoryPath) ||
+                        path.basename(repositoryPath),
                       reason,
                     });
                   if (yield* hasNoCommit(repositoryPath)) return yield* unready("no_commit");
@@ -1820,10 +1836,13 @@ const make = Effect.gen(function* () {
         ) {
           return yield* new FactoryRemoteMissingError({ workspaceRoot: project.workspaceRoot });
         }
-        // An item with a parent starts on its parent's branch, made and pushed if it is new. The
-        // workspace of several has no base of its own: each repository keeps its own.
+        // An item with a parent starts on its parent's branch, made and pushed if it is new. A
+        // workspace's project folder starts from its own repository's base when it is one; a plain
+        // one has no base: each repository keeps its own.
         const baseRef =
-          repositories === undefined ? yield* workBase(project.workspaceRoot) : "HEAD";
+          repositories === undefined
+            ? yield* workBase(project.workspaceRoot)
+            : (repositories.find(({ path }) => path === spanned?.projectRoot)?.baseRef ?? "HEAD");
         const workspace = { type: "worktree", baseRef, branch } as const;
         yield* launches.checkWorktreeBase({ projectId, workspaceStrategy: workspace });
 
@@ -2209,10 +2228,21 @@ const make = Effect.gen(function* () {
         incomplete: listed.incomplete,
       };
     }
+    const several =
+      project !== undefined &&
+      (yield* requireDeliverableProject(project).pipe(
+        Effect.map((spanned) => spanned !== undefined),
+        Effect.orElseSucceed(() => false),
+      ));
     const ready: Array<WorkItemSummary> = [];
     const open: Array<FactoryQueueSkip> = [];
     const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
     for (const item of listed.candidates.slice(0, limit)) {
+      if (several && item.parent) {
+        const error = new FactorySeveralRepositoriesError({ projectId, reason: "parent" });
+        open.push({ item, reason: "item_refused", error });
+        continue;
+      }
       const failure = failureHolding(item, nowMillis);
       if (failure !== undefined) {
         open.push({ item, reason: "start_failed", failure });
@@ -2317,7 +2347,7 @@ const make = Effect.gen(function* () {
         return yield* new FactoryThreadEffects.FactoryProjectMissingError({ projectId });
       }
       // Every item would be refused for this, so none is read or tried.
-      yield* requireDeliverableProject(project);
+      const spanned = yield* requireDeliverableProject(project);
       // Every start would be refused without these, so a scheduled run hears it even with nothing
       // Ready.
       const deliverySettings = yield* settings.requireDeliverySettings(projectId);
@@ -2356,6 +2386,8 @@ const make = Effect.gen(function* () {
         if (fixOnly !== undefined && workItemRefString(item.ref) !== workItemRefString(fixOnly)) {
           continue;
         }
+        // A start would refuse it, and the items behind it go on.
+        if (spanned !== undefined && item.parent) continue;
         // Checked in pick order, so only the items tried read their links.
         if (failureHolding(item, nowMillis) !== undefined) continue;
         if (Option.isSome(yield* openThreadOf(item.ref))) continue;

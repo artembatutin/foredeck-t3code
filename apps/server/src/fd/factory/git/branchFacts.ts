@@ -142,6 +142,55 @@ export const readBranchFacts = Effect.fn("FactoryBranchFacts.read")(function* (i
   } satisfies FactoryBranchFacts;
 });
 
+/**
+ * The submodules whose pointer the commits from `baselineSha` to `headSha` move to a commit, by
+ * path, `/`-separated. Such a commit was made inside the submodule, which Factory never pushes.
+ */
+export const readSubmoduleCommits = Effect.fn("FactoryBranchFacts.submodules")(function* (input: {
+  readonly worktreePath: string;
+  readonly baselineSha: string;
+  readonly headSha: string;
+}) {
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const { worktreePath: path } = input;
+  if (!OBJECT_ID.test(input.baselineSha) || !OBJECT_ID.test(input.headSha)) {
+    return yield* new FactoryBranchReadError({ operation: "submodules", path });
+  }
+  const diff = yield* git
+    .execute({
+      operation: "FactoryBranchFacts.submodules",
+      cwd: path,
+      args: [
+        "diff",
+        "--raw",
+        "-z",
+        "--no-renames",
+        "--no-abbrev",
+        input.baselineSha,
+        input.headSha,
+      ],
+      timeoutMs: 30_000,
+      maxOutputBytes: MAX_OUTPUT_BYTES,
+    })
+    .pipe(
+      Effect.catchTags({
+        GitCommandError: (cause) =>
+          Effect.fail(new FactoryBranchReadError({ operation: "submodules", path, cause })),
+      }),
+    );
+  if (diff.stdoutTruncated) {
+    return yield* new FactoryBranchReadError({ operation: "submodules", path });
+  }
+  // `:<old mode> <new mode> <old id> <new id> <status>\0<path>\0`, one pair per changed path.
+  const fields = diff.stdout.split("\0");
+  const moved: Array<string> = [];
+  for (let index = 0; index + 1 < fields.length; index += 2) {
+    const newMode = fields[index]!.split(" ")[1];
+    if (newMode === "160000") moved.push(fields[index + 1]!);
+  }
+  return moved;
+});
+
 /** A failed read's output and arguments can hold a remote's URL, so only which read is logged. */
 const cannotTell = ({ operation }: { readonly operation: string }) =>
   Effect.logWarning(`factory could not read where a push goes or what it holds: ${operation}`).pipe(

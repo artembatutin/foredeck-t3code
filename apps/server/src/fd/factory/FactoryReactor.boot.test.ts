@@ -942,9 +942,7 @@ describe("a restart while a delivery's workspace of several repositories is laid
               );
             }),
           );
-        }).pipe(
-          Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
-        ),
+        }),
       { manualReactor: true, repositories: { names: ["api", "web"] } },
     ),
   );
@@ -980,9 +978,7 @@ describe("a restart while a delivery's workspace of several repositories is laid
               assert.deepStrictEqual(world.provider.started, []);
             }),
           );
-        }).pipe(
-          Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true),
-        ),
+        }),
       { manualReactor: true, repositories: { names: ["api", "web"] } },
     ),
   );

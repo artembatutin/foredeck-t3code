@@ -1960,10 +1960,12 @@ export const withProject = <A, E>(
     /**
      * Makes the project a plain folder of these repositories, each on `main` with a commit and its
      * own bare `origin`, laid out by core's task folders. `bare` ones have no commit, `local` ones
-     * no remote, and `beside` ones sit next to the project folder, which tracks them.
+     * no remote, and `beside` ones sit next to the project folder, which tracks them. With
+     * `root`, the project folder is a repository too, on `main` with its own `alpha.git` origin.
      */
     readonly repositories?: {
       readonly names: ReadonlyArray<string>;
+      readonly root?: boolean;
       readonly beside?: ReadonlyArray<string>;
       readonly bare?: ReadonlyArray<string>;
       readonly local?: ReadonlyArray<string>;
@@ -2035,16 +2037,23 @@ export const withProject = <A, E>(
 
     return yield* Effect.gen(function* () {
       const several = options.repositories;
-      if (several === undefined) {
+      // The project folder is a repository of its own, tracking none or `several`.
+      const rootIsRepository = several === undefined || several.root === true;
+      if (rootIsRepository) {
         // The project's remote: a bare repository the fake PR service pushes to.
-        const origin = path.join(parent, "origin.git");
-        yield* git(parent, ["init", "--bare", origin]);
+        if (several === undefined) {
+          yield* git(parent, ["init", "--bare", path.join(parent, "origin.git")]);
+        } else {
+          yield* git(parent, ["init", "--bare", "-b", "main", path.join(parent, "alpha.git")]);
+        }
+        const origin = path.join(parent, several === undefined ? "origin.git" : "alpha.git");
         yield* git(root, ["init", "-b", "main"]);
         yield* git(root, ["remote", "add", "origin", origin]);
         yield* fileSystem.writeFileString(path.join(root, "README.md"), "# Alpha\n");
         yield* git(root, ["add", "-A"]);
         yield* git(root, [...identity, "commit", "--no-verify", "-m", "chore: initial commit"]);
-      } else {
+      }
+      if (several !== undefined) {
         for (const name of [...several.names, ...(several.beside ?? [])]) {
           const repository = several.beside?.includes(name)
             ? path.join(parent, name)
@@ -2100,14 +2109,14 @@ export const withProject = <A, E>(
         title: options.itemTitle ?? "Add the export button",
         ...(options.itemBody === undefined ? {} : { body: options.itemBody }),
       });
-      if (several === undefined) {
+      if (rootIsRepository) {
         yield* git(root, ["add", "-A"]);
         yield* git(root, [...identity, "commit", "--no-verify", "-m", "docs: add the export task"]);
       }
       // A project that merges by itself verifies each delivery on its base, which its remote holds;
       // each repository of a workspace pushed its own as it was made.
-      if (options.merge === "automatic" && several === undefined) {
-        yield* git(root, ["push", "origin", "main"]);
+      if (rootIsRepository && (options.merge === "automatic" || several !== undefined)) {
+        yield* git(root, ["push", "--quiet", "origin", "main"]);
       }
 
       const settings = yield* Factory.FactorySettings.FactorySettings;
@@ -2235,10 +2244,9 @@ export const withProject = <A, E>(
             Effect.andThen(Effect.suspend(() => Effect.provideContext(after, server.context()))),
           );
 
-      const rootStatus =
-        several === undefined
-          ? yield* git(root, ["status", "--porcelain=v1", "--untracked-files=all"])
-          : "";
+      const rootStatus = rootIsRepository
+        ? yield* git(root, ["status", "--porcelain=v1", "--untracked-files=all"])
+        : "";
       return yield* body({
         provider,
         projectId,

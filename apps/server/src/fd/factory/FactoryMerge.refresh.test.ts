@@ -402,7 +402,7 @@ const inWorkspace = <A, E>(
   withProject(command, body, {
     ...keepsRemoteBranch,
     repositories: { names: ["api", "web"] },
-  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+  });
 
 /** Someone lands `file` on the remote main of the project's repository `name`; its new tip. */
 const workspaceBaseMoves = (world: World, name: string, file = "base.txt") =>

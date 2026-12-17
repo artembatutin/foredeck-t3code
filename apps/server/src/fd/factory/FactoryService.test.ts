@@ -606,6 +606,18 @@ describe("FactoryService.start", () => {
     ),
   );
 
+  /** What core plans for a project folder that tracks `tracked`, each a repository. */
+  const plannedFolder = (projectIsRepository: boolean, tracked: ReadonlyArray<string>) => ({
+    projectId,
+    projectRoot: workspaceRoot,
+    projectIsRepository,
+    anchor: workspaceRoot,
+    repositories: tracked.map((path) => ({ name: path.split("/").at(-1)!, path })),
+    trackedRepositories: tracked,
+    laysOutFolder: false,
+  });
+  const twoRepositories = [`${workspaceRoot}/api`, `${workspaceRoot}/web`];
+
   describe("with a reviewed execution", () => {
     const reviewed = {
       receiptId: "receipt-1",
@@ -731,6 +743,26 @@ describe("FactoryService.start", () => {
       ),
     );
 
+    it.effect.each([
+      { name: "a plain folder of two repositories", plan: plannedFolder(false, twoRepositories) },
+      { name: "a repository that tracks two more", plan: plannedFolder(true, twoRepositories) },
+    ])("refuses a review's start in $name", ({ plan }) =>
+      withWorld(
+        (world) =>
+          Effect.gen(function* () {
+            const error = yield* Effect.flip(startWith(reviewed));
+            assert.instanceOf(error, FactoryService.FactorySeveralRepositoriesError);
+            assert.strictEqual(
+              error.message,
+              "Nothing started: a start reviewed in the project assistant cannot yet run in a project of several repositories. Deliver the item from Factory instead.",
+            );
+            assert.deepStrictEqual(world.reads, []);
+            yield* assertNothingStarted(world);
+          }),
+        plan,
+      ),
+    );
+
     it.effect("runs on the review's limits and ceiling, with no settings to read", () =>
       withWorld(() =>
         Effect.gen(function* () {
@@ -815,63 +847,66 @@ describe("FactoryService.start", () => {
     ),
   );
 
-  /** What core plans for a project folder that tracks `tracked`, each a repository. */
-  const plannedFolder = (projectIsRepository: boolean, tracked: ReadonlyArray<string>) => ({
-    projectId,
-    projectRoot: workspaceRoot,
-    projectIsRepository,
-    anchor: workspaceRoot,
-    repositories: tracked.map((path) => ({ name: path.split("/").at(-1)!, path })),
-    trackedRepositories: tracked,
-    laysOutFolder: false,
-  });
-  const twoRepositories = [`${workspaceRoot}/api`, `${workspaceRoot}/web`];
-
-  it.effect("refuses a plain folder with two repositories before reading the item or Git", () =>
-    withWorld(
-      (world) =>
-        Effect.gen(function* () {
-          yield* useVerify;
-          const error = yield* Effect.flip(start(canonicalRef));
-          assert.instanceOf(error, FactoryService.FactorySeveralRepositoriesError);
-          assert.strictEqual(
-            error.message,
-            "Factory cannot yet deliver a project of several repositories.",
-          );
-          assert.deepStrictEqual(world.reads, []);
-          assert.deepStrictEqual(world.refReads, []);
-          assert.deepStrictEqual(world.checks, []);
-          yield* assertNothingStarted(world);
-        }),
-      plannedFolder(false, twoRepositories),
-    ),
-  );
-
-  it.effect("starts a plain folder with two repositories when a test turns that on", () =>
-    withWorld(
-      () =>
-        Effect.gen(function* () {
-          yield* useVerify;
-          const started = yield* start(canonicalRef).pipe(
-            Effect.provideService(FactoryService.SeveralRepositoryStartsForTests, true),
-          );
-          assert.strictEqual(started.state.status, "running");
-        }),
-      plannedFolder(false, twoRepositories),
-    ),
-  );
-
-  it.effect("starts a project folder that is a repository, whatever else it tracks", () =>
+  it.effect("starts a plain folder with two repositories as one delivery spanning both", () =>
     withWorld(
       (world) =>
         Effect.gen(function* () {
           yield* useVerify;
           const started = yield* start(canonicalRef);
+          assert.strictEqual(started.state.status, "running");
+          assert.deepStrictEqual(
+            started.state.repositories?.map(({ path }) => path),
+            twoRepositories,
+          );
+          // A plain project folder has no base of its own.
+          assert.strictEqual(started.state.baseRef, "HEAD");
+          yield* drain;
+          assert.lengthOf(world.launches, 1);
+        }),
+      plannedFolder(false, twoRepositories),
+    ),
+  );
+
+  it.effect("starts a project folder that is a repository with those it tracks, itself first", () =>
+    withWorld(
+      (world) =>
+        Effect.gen(function* () {
+          yield* useVerify;
+          world.behindUpstream = true;
+          const started = yield* start(canonicalRef);
           assert.strictEqual(started.state.branch, branch);
+          assert.deepStrictEqual(started.state.repositories, [
+            { path: workspaceRoot, baseRef: "refs/remotes/origin/main" },
+            { path: `${workspaceRoot}/api`, baseRef: "refs/remotes/origin/main" },
+            { path: `${workspaceRoot}/web`, baseRef: "refs/remotes/origin/main" },
+          ]);
+          // The project folder's own worktree starts from its repository's base.
+          assert.strictEqual(started.state.baseRef, "refs/remotes/origin/main");
           yield* drain;
           assert.lengthOf(world.launches, 1);
         }),
       plannedFolder(true, twoRepositories),
+    ),
+  );
+
+  it.effect("refuses an item under a parent in a project of several repositories", () =>
+    withWorld(
+      (world) =>
+        Effect.gen(function* () {
+          yield* useVerify;
+          world.itemParent = parentItem.ref.itemId;
+          const error = yield* Effect.flip(start(canonicalRef));
+          assert.instanceOf(error, FactoryService.FactorySeveralRepositoriesError);
+          assert.strictEqual(
+            error.message,
+            "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.",
+          );
+          // No parent branch was made or pushed anywhere.
+          assert.deepStrictEqual(world.pushes, []);
+          assert.deepStrictEqual(world.refReads, []);
+          yield* assertNothingStarted(world);
+        }),
+      plannedFolder(false, twoRepositories),
     ),
   );
 

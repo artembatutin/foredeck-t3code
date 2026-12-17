@@ -115,6 +115,8 @@ import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
 import {
   makeDeliveryCheckouts,
   reviewedRepositories,
+  taskFolderCheckout,
+  trackedStarts,
   workspaceRepositoryName,
 } from "./git/deliveryWorkspace.ts";
 import { classifyOnce } from "./review/criteriaClasses.ts";
@@ -1856,16 +1858,21 @@ const make = Effect.gen(function* () {
     readonly projectId: ProjectId;
     readonly branch: string;
     readonly repositories: ReadonlyArray<{ readonly path: string; readonly baseRef: string }>;
+    /** The project folder, resolved; one of `repositories` when it is a repository itself. */
+    readonly projectRoot: string;
     readonly commandId: CommandId;
   }) {
-    const { threadId, branch, repositories } = input;
+    const { threadId, branch } = input;
+    const repositories = trackedStarts(input.repositories, input.projectRoot);
+    const projectBase =
+      input.repositories.find(({ path }) => path === input.projectRoot)?.baseRef ?? "HEAD";
     const refuse = (reason: string) => new FactoryWorkspacePreparationError({ threadId, reason });
     if (taskFolders === undefined) return yield* refuse("this server lays out no workspace");
     const { afterSequence, recorded } = yield* claimRecovery(threadId, input.commandId);
     const findFolder = (target: string) =>
       taskFolders.find(target).pipe(Effect.orElseSucceed(() => null));
     let folder = recorded === null ? null : yield* findFolder(recorded);
-    for (const repository of repositories) {
+    for (const repository of input.repositories) {
       if (folder !== null) break;
       const { worktreePath } = yield* branchWorktree(repository.path, branch);
       if (worktreePath === null) continue;
@@ -1884,7 +1891,7 @@ const make = Effect.gen(function* () {
         .create({
           plan,
           branch,
-          projectStart: { refName: "HEAD", baseRefName: "HEAD" },
+          projectStart: { refName: projectBase, baseRefName: projectBase },
           repositoryStarts: repositories,
           startFromOrigin: true,
           projectCommands: "permitted",
@@ -1967,9 +1974,7 @@ const make = Effect.gen(function* () {
         ? null
         : yield* taskFolders.find(worktreePath).pipe(Effect.orElseSucceed(() => null));
     return yield* Effect.forEach(repositories, (repository) => {
-      const checkout = folder?.repositories.find(
-        ({ repositoryPath }) => repositoryPath === repository.path,
-      );
+      const checkout = folder === null ? undefined : taskFolderCheckout(folder, repository.path);
       return checkout === undefined
         ? Effect.fail(new FactoryBaselineError({ path: repository.path, ref: "HEAD" }))
         : Effect.succeed(checkout);
@@ -2200,9 +2205,12 @@ const make = Effect.gen(function* () {
                 baseRef: workspace.baseRef,
                 branch: workspace.branch,
                 // Each repository from the base its start chose; one retried from the stored
-                // run, without them, from its own default branch freshly fetched.
+                // run, without them, from its own default branch freshly fetched. The project
+                // folder's own repository starts from the workspace's base.
                 startFromOrigin: true,
-                repositories: several.map(({ path, baseRef }) => ({ path, baseRef })),
+                repositories: trackedStarts(several, path.resolve(project.workspaceRoot)).map(
+                  ({ path, baseRef }) => ({ path, baseRef }),
+                ),
               },
       createdBy: "system",
       creationSource: "server",
@@ -2327,6 +2335,7 @@ const make = Effect.gen(function* () {
                       projectId,
                       branch,
                       repositories: several,
+                      projectRoot: path.resolve(project.workspaceRoot),
                       commandId,
                     });
               if (runless.setup !== undefined) yield* runless.setup(worktreePath);

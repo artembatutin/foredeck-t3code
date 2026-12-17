@@ -123,10 +123,12 @@ const queueAs = (caller: Caller, params: Record<string, unknown>) =>
 interface Task {
   readonly id: string;
   readonly title: string;
-  readonly status?: "todo" | "in_progress";
+  readonly status?: "todo" | "in_progress" | "done";
   readonly labels?: string;
   readonly blockedBy?: string;
   readonly priority?: "high" | "medium" | "low";
+  /** The id of the item it sits under. */
+  readonly parent?: string;
 }
 
 /** Writes task files into the harness's Markdown source, commits them and drops Work's caches. */
@@ -143,6 +145,7 @@ const writeTasks = (world: World, tasks: ReadonlyArray<Task>) =>
         ...(task.labels === undefined ? [] : [`labels: ${task.labels}`]),
         ...(task.blockedBy === undefined ? [] : [`blocked_by: ${task.blockedBy}`]),
         ...(task.priority === undefined ? [] : [`priority: ${task.priority}`]),
+        ...(task.parent === undefined ? [] : [`parent: ${task.parent}`]),
         "created: 2000-01-01T00:00:00.000Z",
         "---",
         "",
@@ -175,39 +178,51 @@ const queuedKeys = (world: World) =>
 const OWNER_STARTS =
   "Queued. Nothing starts until the owner starts one, or factory_deliver is called with next.";
 
-const SEVERAL_REPOSITORIES = {
+const UNDER_A_PARENT = {
   reason: "several_repositories",
-  message: "Factory cannot yet deliver a project of several repositories.",
+  message:
+    "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.",
 } as const;
 
 describe("factory_queue", () => {
-  it.live("answers each item queued in a project of several repositories with the reason", () =>
-    withProject(
-      verifyCommands.passes,
-      (world) =>
-        Effect.gen(function* () {
-          yield* writeTasks(world, [
-            { id: "fd-s00001", title: "First" },
-            { id: "fd-s00002", title: "Second" },
-          ]);
+  it.live(
+    "answers an item under a parent queued in a project of several repositories with the reason",
+    () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            yield* writeTasks(world, [
+              { id: "fd-s00000", title: "Epic", status: "done" },
+              { id: "fd-s00001", title: "First" },
+              { id: "fd-s00002", title: "Second", parent: "fd-s00000" },
+            ]);
 
-          const answer = yield* queueAs(threadIn(world.projectId), {
-            items: ["fd-s00001", "fd-s00002"],
-            action: "add",
-          });
+            const answer = yield* queueAs(threadIn(world.projectId), {
+              items: ["fd-s00001", "fd-s00002"],
+              action: "add",
+            });
 
-          assert.deepStrictEqual(answer, {
-            items: ["fd-s00001", "fd-s00002"].map((itemId) => ({
-              item: workItemRefString(refIn(world, itemId)),
-              key: itemId,
-              queued: true,
-              ...SEVERAL_REPOSITORIES,
-            })),
-            message: OWNER_STARTS,
-          });
-        }),
-      { projectPlan: plainFolderPlan(["api", "web"]) },
-    ),
+            assert.deepStrictEqual(answer, {
+              items: [
+                {
+                  item: workItemRefString(refIn(world, "fd-s00001")),
+                  key: "fd-s00001",
+                  queued: true,
+                  position: 1,
+                },
+                {
+                  item: workItemRefString(refIn(world, "fd-s00002")),
+                  key: "fd-s00002",
+                  queued: true,
+                  ...UNDER_A_PARENT,
+                },
+              ],
+              message: OWNER_STARTS,
+            });
+          }),
+        { projectPlan: plainFolderPlan(["api", "web"]) },
+      ),
   );
 
   it.live("queues two todo items in pick order, and a next start starts the first", () =>

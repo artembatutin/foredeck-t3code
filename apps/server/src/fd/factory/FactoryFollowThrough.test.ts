@@ -1284,7 +1284,7 @@ const inWorkspace = <A, E>(
   withProject(verifyCommands.passes, body, {
     ...options,
     repositories: { names: ["api", "docs", "web"] },
-  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+  });
 
 describe("Factory follow-through across several repositories", () => {
   it.live("watches each pull request, and a comment on the second wakes a round", () =>

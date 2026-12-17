@@ -28,6 +28,13 @@ T3 Code automatically discovers every Git repository inside the project folder�
 - **Turn diffs**: Each turn groups changed files by repository. In the Diff pane (web/desktop), **Uncommitted**, **Changes**, and **Commits** read one repository at a time via the repository picker. See [Review turn changes](./source-control.md#review-turn-changes).
 - **Git actions**: Commit, push, and PR actions run per repository—expand a repository in the thread details panel (web/desktop) or open **Git controls** (mobile). Use **Other repositories…** to include untouched repos. PRs link under their own repository.
 
+## Factory
+
+One [Factory](./factory.md) delivery covers every repository of the project, with one verify run
+and one review, and opens a pull request in each repository it changed. See
+[Projects with several repositories](./factory.md#projects-with-several-repositories) for what the
+verify command has to cover and how the pull requests merge.
+
 ## Worktree threads
 
 **New worktree** creates a thread folder matching the project layout, giving each selected repository its own worktree on the thread's branch.
