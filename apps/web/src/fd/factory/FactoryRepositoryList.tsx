@@ -1,5 +1,5 @@
 import type { FactoryRepositoryRow } from "@t3tools/client-runtime/fd/factory";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
 
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
@@ -73,7 +73,7 @@ export function FactoryPullRequestsMenu({ rows }: { rows: ReadonlyArray<FactoryR
           />
         }
       >
-        {gt`${{ count }} PRs`}
+        {gt`${plural({ count }, { one: part`${{ count }} PR`, other: part`${{ count }} PRs` })}`}
         <ChevronDownIcon aria-hidden className="size-3" />
       </MenuTrigger>
       <MenuPopup align="start">

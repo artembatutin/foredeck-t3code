@@ -22273,7 +22273,16 @@
   "7a933a56ad941db4": "unknown",
   "9108f337a7e85b00": "Pull requests by repository",
   "a64d37bc7fc51225": "Pull requests of this delivery",
-  "722d917bac0829fc": [["count"], " PRs"],
+  "c8fb00dedf618f0c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " PR"],
+        "other": [["count"], " PRs"]
+      }
+    ]
+  ],
   "399998f7ef2e4730": "Show review",
   "4bf7edf61602629b": "Show JSON",
   "4337f1828110da57": ["High severity (", ["count"], ")"],
