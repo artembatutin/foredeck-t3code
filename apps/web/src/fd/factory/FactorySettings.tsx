@@ -32,6 +32,7 @@ import {
   factoryMainCheckCommand,
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
+import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useLocale, useMessages, Var, type Msg } from "gt-react";
 import { useEffect, useId, useState } from "react";
@@ -49,6 +50,7 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { useClientSettings } from "../../hooks/useSettings";
+import { filesystemEnvironment } from "../../state/filesystem";
 import { cn } from "../../lib/utils";
 import { useServerConfigs } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
@@ -208,6 +210,7 @@ export function FactorySettings({
       <SettingsEditor
         key={JSON.stringify([target.environmentId, target.projectId])}
         target={target}
+        workspaceRoot={project.workspaceRoot}
         access={access}
         providers={providers}
       />
@@ -281,10 +284,12 @@ function MainCheckStatus({
 
 function SettingsEditor({
   target,
+  workspaceRoot,
   access,
   providers,
 }: {
   target: FactorySettingsTarget;
+  workspaceRoot: string;
   access: FactorySettingsAccess;
   providers: ServerConfig["providers"];
 }) {
@@ -355,6 +360,20 @@ function SettingsEditor({
       current = false;
     };
   }, [commandSetup, discover, environmentId, projectId]);
+  // The project's repositories by path in its folder; a project of several orders their merges.
+  const folders = useEnvironmentQuery(
+    access.connected
+      ? filesystemEnvironment.listFolders({ environmentId, input: { projectId } })
+      : null,
+  ).data;
+  const repositories =
+    folders === null || folders === undefined
+      ? null
+      : folders.folders.flatMap((folder) => {
+          if (folder.state !== "git") return [];
+          const relative = workspaceRelativeFilePath(folder.path, workspaceRoot);
+          return relative === null ? [] : [relative === "." ? "" : relative];
+        });
   const server = query.data;
   const startDraft = (settings: FactoryProjectSettings) => {
     const kept = takeFactorySettingsDraft(target);
@@ -583,6 +602,7 @@ function SettingsEditor({
             void navigate({ to: "/settings/scheduled-tasks", search: { environmentId } })
           }
           onDraft={setDraft}
+          repositories={repositories}
         />
       ) : null}
       <BranchesEditor draft={draft} errors={errors} disabled={disabled} onDraft={setDraft} />

@@ -1,4 +1,8 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import {
+  factoryRepositoriesInMergeOrder,
+  type FactoryRepositoryRow,
+} from "@t3tools/client-runtime/fd/factory";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
@@ -52,6 +56,8 @@ export interface FactoryMergeDelivery {
    * the project's order and none unless all can, instead of the host merging the one shown.
    */
   readonly severalRepositories?: boolean | undefined;
+  /** With `severalRepositories`, each repository it changed; the merge orders them as it merges. */
+  readonly repositories?: ReadonlyArray<FactoryRepositoryRow> | undefined;
 }
 
 /**
@@ -75,6 +81,21 @@ export function useFactoryMerge(input: {
     factoryEnvironment.merge.permissionAtom(environmentId),
   );
   const several = delivery?.severalRepositories === true;
+  const mergeOrder = useEnvironmentQuery(
+    several ? factoryEnvironment.settings({ environmentId, input: { projectId } }) : null,
+  ).data?.repositoryMergeOrder;
+  const repositories = factoryRepositoriesInMergeOrder(
+    delivery?.repositories ?? [],
+    mergeOrder ?? [],
+  );
+  // What one Merge asks for, in the order Factory merges them.
+  const toMerge = repositories
+    .flatMap((row) =>
+      row.state === "open" && row.pullRequest !== null
+        ? [`${row.name ?? row.key} #${row.pullRequest.number}`]
+        : [],
+    )
+    .join(", then ");
   const closeItemPermitted = useAtomValue(
     factoryEnvironment.closeItemOnMerge.permissionAtom(environmentId),
   );
@@ -201,8 +222,8 @@ export function useFactoryMerge(input: {
           <AlertDialogDescription>
             {several
               ? markDone === undefined
-                ? gt`Factory merges each in the project's order, and none unless all can.`
-                : gt`Factory merges each in the project's order, none unless all can, and marks ${{ key: markDone.itemKey }} done when they land.`
+                ? gt`Factory merges ${{ pullRequests: toMerge }}, in that order and none unless all can. If one fails to merge, Factory stops there and the rest stay open.`
+                : gt`Factory merges ${{ pullRequests: toMerge }}, in that order and none unless all can, and marks ${{ key: markDone.itemKey }} done when they land. If one fails to merge, Factory stops there and the rest stay open.`
               : markDone === undefined
                 ? gt`This merges #${{ number }} using ${select(
                     { method: methodKey },
@@ -254,6 +275,8 @@ export function useFactoryMerge(input: {
       if (detail !== null && mergeable) setArmed({ head: detail.headSha });
     },
     dialog,
+    /** With `severalRepositories`, each repository in the order they merge; else none. */
+    repositories: several ? repositories : [],
   };
 }
 

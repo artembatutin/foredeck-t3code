@@ -21,6 +21,7 @@ import {
 import { FactoryItemRow } from "./FactoryItemRow";
 import type { FactoryFleetSection } from "./FactoryFleetSections";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
+import { FactoryPullRequestsMenu } from "./FactoryRepositoryList";
 import { type FactoryFleetMetaPart, factoryFleetRowBadge } from "./fleetView";
 import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
@@ -73,6 +74,7 @@ export function FactoryFleetListRow({
       itemRef: row.itemRef,
       itemKey: row.itemKey,
       severalRepositories: row.severalRepositories,
+      repositories: row.repositories,
     },
   });
   const actions = useFactoryFleetRowActions({ row, connected, onOpen, onError: setError });
@@ -156,7 +158,10 @@ export function FactoryFleetListRow({
         onPress={onOpen}
       />
       {/* A pull request waiting on its owner is named by the line under the row already. */}
-      {row.pullRequest === undefined || row.pullRequestLine !== undefined ? null : (
+      {row.pullRequest === undefined ||
+      row.pullRequestLine !== undefined ? null : row.severalRepositories ? (
+        <FactoryPullRequestsMenu rows={merge.repositories} />
+      ) : (
         <a
           href={row.pullRequest.url}
           target="_blank"

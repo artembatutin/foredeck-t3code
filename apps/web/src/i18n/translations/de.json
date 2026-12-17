@@ -22478,11 +22478,17 @@
   "39c0bc4b0e137bc0": [["key"], " wird beim Mergen nicht als erledigt markiert"],
   "cf828a3d130c6246": "Merge every pull request of this delivery?",
   "75085049da5ef929": ["Pull Request #", ["number"], " mergen?"],
-  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
-  "0774a5c3481bdb52": [
-    "Factory merges each in the project's order, none unless all can, and marks ",
+  "7ac8c2502ed94c8b": [
+    "Factory merges ",
+    ["pullRequests"],
+    ", in that order and none unless all can. If one fails to merge, Factory stops there and the rest stay open."
+  ],
+  "de34a581e16925d0": [
+    "Factory merges ",
+    ["pullRequests"],
+    ", in that order and none unless all can, and marks ",
     ["key"],
-    " done when they land."
+    " done when they land. If one fails to merge, Factory stops there and the rest stay open."
   ],
   "aa311678e6f4be9a": [
     "Mergt #",
@@ -22646,6 +22652,14 @@
     ]
   ],
   "b06efae1e6ac160c": "Alle",
+  "c83de02fbce8032a": "open",
+  "8a8fed3a286513a8": "merged",
+  "55dd27c798809fa0": "closed without merging",
+  "62f81b2f5851cfb7": "not opened yet",
+  "7a933a56ad941db4": "unknown",
+  "9108f337a7e85b00": "Pull requests by repository",
+  "a64d37bc7fc51225": "Pull requests of this delivery",
+  "722d917bac0829fc": [["count"], " PRs"],
   "399998f7ef2e4730": "Review anzeigen",
   "4bf7edf61602629b": "JSON anzeigen",
   "4337f1828110da57": ["Hohe Schwere (", ["count"], ")"],
@@ -22868,6 +22882,10 @@
   "6edade769f9f5e9c": "Wartet, bis du jedes Element startest.",
   "91c4e1d79568c0b1": "Der Projektassistent gibt sie im Rahmen der Grenzen des Projekts frei. Ein Vorschlag, der die eigenen Prüfungen oder Einstellungen von Factory ändert, wartet weiterhin auf dich.",
   "8b53ef388cb44af5": "Wartet, bis du jeden Vorschlag des Bewerters freigibst.",
+  "a93812138fb959fe": "Merge order",
+  "451c14e7ed350bea": "A delivery's pull requests merge in this order. If one fails to merge, the rest stay open.",
+  "1b54cca513ad1303": ["Move ", ["name"], " earlier"],
+  "afa0454dd9a8e1de": ["Move ", ["name"], " later"],
   "eb605b38a0fb61ea": ["Reviewer ", ["position"]],
   "916287535ebfd8bc": [["title"], " nach vorne verschieben"],
   "b30804b640cf193a": [["title"], " nach hinten verschieben"],

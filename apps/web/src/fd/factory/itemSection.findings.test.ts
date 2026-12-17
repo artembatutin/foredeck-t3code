@@ -48,6 +48,7 @@ vi.mock("./state", async () => {
       resume: command,
       cancel: command,
       closeItemOnMerge: command,
+      merge: command,
       updatePlan: command,
       approvePlan: command,
       rejectPlan: command,
