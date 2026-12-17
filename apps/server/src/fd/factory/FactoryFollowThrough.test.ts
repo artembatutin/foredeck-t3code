@@ -4,6 +4,7 @@ import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 
 import * as CommandReceiptStore from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
@@ -12,6 +13,7 @@ import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
+import { toFactoryDelivery } from "./snapshot.ts";
 import {
   authorCommits,
   drainFactory,
@@ -23,6 +25,7 @@ import {
   stateOf,
   verifyCommands,
   withProject,
+  type Services,
   type World,
   threadProjection,
 } from "./testkit/deliveryHarness.ts";
@@ -39,6 +42,7 @@ import {
   passingReview,
   reviewPasses,
   settleThread,
+  statusWrites,
   syncPullRequest,
   threadShell,
   unarchiveThread,
@@ -1222,6 +1226,317 @@ describe("Factory merging a pull request by itself", () => {
           ]);
         }),
       { merge: "automatic" },
+    ),
+  );
+});
+
+/** Reviews of a workspace cite a file by its repository. */
+const workspaceReview = {
+  ...passingReview(),
+  acceptance: passingReview().acceptance.map((criterion) => ({
+    ...criterion,
+    paths: ["api/export.ts"],
+  })),
+};
+
+/**
+ * A delivery across `api`, `web` and `docs` run to its open pull requests: the author commits in
+ * `api` and `web`, so each has one, and `docs` none.
+ */
+const openWorkspace = (world: World) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const factory = yield* service;
+    const author = yield* world.start;
+    const repository = (name: string) => path.join(author.worktreePath, name);
+    yield* authorCommits(
+      repository("api"),
+      "feat: add the export endpoint",
+      "export const a = 1;\n",
+    );
+    yield* authorCommits(repository("web"), "feat: add the export page", "export const w = 1;\n");
+    yield* world.endRun(author.runId, "completed");
+    const reviewer = yield* awaitedRun(author.deliveryId);
+    yield* factory.submitReview({ threadId: reviewer.threadId, review: workspaceReview });
+    yield* world.endRun(reviewer.runId, "completed");
+    const state = yield* stateOf(author.deliveryId);
+    assert.strictEqual(state.status, "pr_open");
+    const pullRequestOf = (name: string) =>
+      state.repositories?.find((each) => each.name === name)?.pullRequest ??
+      assert.fail(`No pull request in ${name}.`);
+    return { ...author, repository, state, api: pullRequestOf("api"), web: pullRequestOf("web") };
+  }).pipe(Effect.orDie);
+
+/** The workspace's reviewer the delivery awaits passes it. */
+const reviewPassesIn = (world: World, deliveryId: FactoryDeliveryId) =>
+  Effect.gen(function* () {
+    const reviewer = yield* awaitedRun(deliveryId);
+    yield* Effect.flatMap(service, (factory) =>
+      factory.submitReview({ threadId: reviewer.threadId, review: workspaceReview }),
+    );
+    yield* world.endRun(reviewer.runId, "completed");
+  }).pipe(Effect.orDie);
+
+const inWorkspace = <A, E>(
+  body: (world: World) => Effect.Effect<A, E, Services>,
+  options: Omit<NonNullable<Parameters<typeof withProject>[2]>, "repositories"> = {},
+) =>
+  withProject(verifyCommands.passes, body, {
+    ...options,
+    repositories: { names: ["api", "docs", "web"] },
+  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+
+describe("Factory follow-through across several repositories", () => {
+  it.live("watches each pull request, and a comment on the second wakes a round", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const { deliveryId, threadId: author, state, api, web } = yield* openWorkspace(world);
+        assert.notStrictEqual(api.url, web.url);
+        assert.isUndefined(state.repositories?.find(({ name }) => name === "docs")?.pullRequest);
+        // Both are watched on the author's thread.
+        assert.isDefined((yield* linkOf(author, api.number, api.url)).watch);
+        assert.isDefined((yield* linkOf(author, web.number, web.url)).watch);
+
+        const wakeRun = yield* wakeThread(
+          author,
+          yield* linkOf(author, web.number, web.url),
+          "remarks",
+        );
+        yield* started(wakeRun);
+        yield* drainFactory;
+        const adopted = yield* stateOf(deliveryId);
+        assert.strictEqual(adopted.status, "running");
+        assert.strictEqual(adopted.stage, "follow_through");
+        assert.deepStrictEqual(adopted.awaiting, { type: "run", threadId: author, runId: wakeRun });
+        assert.deepStrictEqual(adopted.followThrough?.runs, [wakeRun]);
+      }),
+    ),
+  );
+
+  it.live(
+    "takes comments on two at once as one round, which pushes the moved one and opens a third",
+    () =>
+      inWorkspace((world) =>
+        Effect.gen(function* () {
+          const opened = yield* openWorkspace(world);
+          const { deliveryId, threadId: author, repository, api, web } = opened;
+          const calls = world.pullRequestCalls.length;
+          const apiHead = yield* git(repository("api"), ["rev-parse", "HEAD"]);
+
+          // Comments on both come together: the second waits behind the first's run.
+          const first = yield* wakeThread(
+            author,
+            yield* linkOf(author, api.number, api.url),
+            "remarks",
+          );
+          const second = yield* wakeThread(
+            author,
+            yield* linkOf(author, web.number, web.url),
+            "remarks",
+          );
+          yield* started(first);
+          yield* drainFactory;
+          const waiting = yield* stateOf(deliveryId);
+          assert.deepStrictEqual(waiting.awaiting, { type: "run", threadId: author, runId: first });
+          assert.deepStrictEqual(waiting.followThrough?.pending, [second]);
+
+          // The author answers them in `web` and, for the first time, `docs`.
+          yield* authorCommits(
+            repository("web"),
+            "fix: label the export page",
+            "export const w = 2;\n",
+          );
+          yield* authorCommits(
+            repository("docs"),
+            "docs: describe the export",
+            "export const d = 1;\n",
+          );
+          yield* world.endRun(first, "completed");
+          yield* started(second);
+          yield* drainFactory;
+          assert.deepStrictEqual((yield* stateOf(deliveryId)).awaiting, {
+            type: "run",
+            threadId: author,
+            runId: second,
+          });
+          yield* world.endRun(second, "completed");
+
+          // One verify and one review of the whole workspace for both.
+          const reviewing = yield* stateOf(deliveryId);
+          assert.strictEqual(reviewing.stage, "review");
+          assert.strictEqual(reviewing.receipts.length, opened.state.receipts.length + 1);
+          const reviewer = yield* awaitedRun(deliveryId);
+          yield* Effect.flatMap(service, (factory) =>
+            factory.submitReview({ threadId: reviewer.threadId, review: workspaceReview }),
+          );
+          yield* world.endRun(reviewer.runId, "completed");
+
+          const reopened = yield* stateOf(deliveryId);
+          assert.strictEqual(reopened.status, "pr_open");
+          assert.strictEqual(reopened.reviews.length, opened.state.reviews.length + 1);
+          // `web` moved and is pushed to its pull request; `api` did not and is left alone;
+          // `docs` gets its pull request now.
+          const published = world.pullRequestCalls.slice(calls);
+          assert.deepStrictEqual(
+            published.map(({ input }) => [input.action, input.cwd]),
+            [
+              ["push", repository("web")],
+              ["create_pr", repository("docs")],
+            ],
+          );
+          assert.strictEqual(
+            yield* git(repository("web"), ["rev-parse", "@{upstream}"]),
+            yield* git(repository("web"), ["rev-parse", "HEAD"]),
+          );
+          assert.strictEqual(yield* git(repository("api"), ["rev-parse", "@{upstream}"]), apiHead);
+          const docs =
+            reopened.repositories?.find(({ name }) => name === "docs")?.pullRequest ??
+            assert.fail("No pull request in docs.");
+          assert.deepStrictEqual(
+            reopened.repositories?.map(({ name, pullRequest }) => [name, pullRequest?.number]),
+            [
+              ["api", api.number],
+              ["docs", docs.number],
+              ["web", web.number],
+            ],
+          );
+          // Each now lists the other two, the new one included, and it is watched too.
+          for (const [own, others] of [
+            [api, [docs, web]],
+            [docs, [api, web]],
+            [web, [api, docs]],
+          ] as const) {
+            const body = world.hostedPullRequestBody(own.number);
+            for (const other of others) assert.include(body, other.url);
+          }
+          assert.isDefined((yield* linkOf(author, docs.number, docs.url)).watch);
+        }),
+      ),
+  );
+
+  it.live("leaves the item open while one of two is merged, and closes it once both are", () => {
+    const statuses = statusWrites();
+    return inWorkspace(
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author, api, web } = yield* openWorkspace(world);
+          const factory = yield* service;
+          const doneWrites = () =>
+            statuses.written.filter(
+              ({ ref, status }) => status === "done" && ref.itemId === world.itemRef.itemId,
+            );
+
+          yield* syncPullRequest(author, yield* linkOf(author, web.number, web.url), "merged");
+          const one = yield* stateOf(deliveryId);
+          assert.strictEqual(one.status, "pr_open");
+          assert.notStrictEqual(yield* itemStatus(world.itemRef), "done");
+          assert.deepStrictEqual(doneWrites(), []);
+          // The owner sees which merged and which is still open.
+          const shown = toFactoryDelivery(Option.getOrThrow(yield* factory.get(deliveryId)));
+          assert.deepStrictEqual(
+            shown.repositories?.map(({ path, pullRequest }) => [
+              path,
+              pullRequest?.outcome ?? null,
+            ]),
+            [
+              ["api", null],
+              ["docs", null],
+              ["web", "merged"],
+            ],
+          );
+          // The other is still followed: a comment on it starts a round.
+          assert.isDefined((yield* linkOf(author, api.number, api.url)).watch);
+
+          yield* syncPullRequest(author, yield* linkOf(author, api.number, api.url), "merged");
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+          assert.strictEqual(doneWrites().length, 1);
+          // Their watches ended with the merges.
+          assert.isUndefined((yield* linkOf(author, api.number, api.url)).watch);
+          assert.isUndefined((yield* linkOf(author, web.number, web.url)).watch);
+        }),
+      { work: statuses.work },
+    );
+  });
+
+  it.live("shows the one still open, not a finished delivery, once the first opened merges", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const { deliveryId, threadId: author, state, api, web } = yield* openWorkspace(world);
+        const factory = yield* service;
+        // `api` is the one the delivery recorded first.
+        assert.strictEqual(state.pullRequest?.number, api.number);
+        yield* syncPullRequest(author, yield* linkOf(author, api.number, api.url), "merged");
+
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "pr_open");
+        const shown = toFactoryDelivery(Option.getOrThrow(yield* factory.get(deliveryId)));
+        assert.strictEqual(shown.status, "pr_open");
+        assert.strictEqual(shown.pullRequest?.number, web.number);
+        assert.strictEqual(shown.pullRequest?.url, web.url);
+        assert.isUndefined(shown.pullRequest?.outcome);
+        assert.deepStrictEqual(
+          shown.repositories?.map(({ path, pullRequest }) => [path, pullRequest?.outcome ?? null]),
+          [
+            ["api", "merged"],
+            ["docs", null],
+            ["web", null],
+          ],
+        );
+      }),
+    ),
+  );
+
+  it.live("cancels when one closes with none merged, and blocks naming both once one merged", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const { deliveryId, threadId: author, api, web } = yield* openWorkspace(world);
+        const factory = yield* service;
+        world.setHostedPullRequestState(api.number, "merged");
+        yield* syncPullRequest(author, yield* linkOf(author, api.number, api.url), "merged");
+        world.setHostedPullRequestState(web.number, "closed");
+        yield* syncPullRequest(author, yield* linkOf(author, web.number, web.url), "closed");
+        const blocked = yield* stateOf(deliveryId);
+        assert.strictEqual(blocked.status, "blocked");
+        assert.deepStrictEqual(blocked.block, {
+          reason: "pull_request_closed",
+          merged: [{ repository: "api", number: api.number }],
+          closed: [{ repository: "web", number: web.number }],
+        });
+        assert.strictEqual(
+          toFactoryDelivery(Option.getOrThrow(yield* factory.get(deliveryId))).needsYou,
+          `Pull request #${web.number} in repository web was closed without merging, but #${api.number} in repository api merged, so the work is only part landed.`,
+        );
+        assert.notStrictEqual(yield* itemStatus(world.itemRef), "done");
+
+        // Resume verifies and reviews again, then opens a new pull request in `web` only.
+        yield* factory.resume(deliveryId);
+        yield* drainFactory;
+        yield* reviewPassesIn(world, deliveryId);
+        const reopened = yield* stateOf(deliveryId);
+        assert.strictEqual(reopened.status, "pr_open");
+        const again = reopened.repositories?.find(({ name }) => name === "web")?.pullRequest;
+        assert.isDefined(again);
+        assert.notStrictEqual(again?.number, web.number);
+        assert.isUndefined(again?.outcome);
+        assert.deepStrictEqual(
+          reopened.repositories?.find(({ name }) => name === "api")?.pullRequest,
+          { ...api, outcome: "merged" },
+        );
+      }),
+    ).pipe(
+      Effect.andThen(
+        inWorkspace((world) =>
+          Effect.gen(function* () {
+            const { deliveryId, threadId: author, api, web } = yield* openWorkspace(world);
+            yield* syncPullRequest(author, yield* linkOf(author, web.number, web.url), "closed");
+            const cancelled = yield* stateOf(deliveryId);
+            assert.strictEqual(cancelled.status, "cancelled");
+            // The other's watch Factory started is released with it.
+            assert.isUndefined((yield* linkOf(author, api.number, api.url)).watch);
+          }),
+        ),
+      ),
     ),
   );
 });

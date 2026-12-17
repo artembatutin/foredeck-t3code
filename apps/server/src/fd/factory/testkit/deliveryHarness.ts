@@ -763,6 +763,9 @@ type HostedMergeability = "mergeable" | "conflicting" | "unknown";
  */
 const hostedPullRequests = () => {
   const byBranch = new Map<string, HostedPullRequest>();
+  /** Every pull request the host ever held, a replaced one included. */
+  const everyOne: Array<readonly [string, HostedPullRequest]> = [];
+  let numbered = 0;
   const merges: Array<{ readonly number: number; readonly expectedHeadSha?: string }> = [];
   /** How the fake host answers the next merges, one each, before merging as it would. */
   const mergeAnswers: Array<Effect.Effect<void, PullRequestService.PullRequestError>> = [];
@@ -774,33 +777,41 @@ const hostedPullRequests = () => {
     mergeabilityOf: (number: number) => mergeability.get(number) ?? "unknown",
     /** Takes a merge in without merging, as a merge queue does; the pull request stays open. */
     queuesMerges: false,
-    of: (branch: string) => {
-      const known = byBranch.get(branch);
-      if (known !== undefined) return known;
-      const number = fakePullRequest.number + byBranch.size;
+    /** The branch's pull request in `repository`, the project's own (`alpha`) by default. */
+    of: (branch: string, repository = "alpha") => {
+      const key = `${repository}\0${branch}`;
+      const known = byBranch.get(key);
+      // As a host does, a branch whose pull request closed gets a new one.
+      if (known !== undefined && known.state !== "closed") return known;
+      const number = fakePullRequest.number + numbered;
+      numbered += 1;
       const hosted: HostedPullRequest = {
         number,
-        url: `https://github.com/acme/alpha/pull/${number}`,
+        url: `https://github.com/acme/${repository}/pull/${number}`,
         title: "",
         body: "",
         state: "open",
       };
-      byBranch.set(branch, hosted);
+      byBranch.set(key, hosted);
+      everyOne.push([key, hosted]);
       return hosted;
     },
-    byNumber: (number: number) => [...byBranch].find(([, hosted]) => hosted.number === number),
+    byNumber: (number: number) =>
+      everyOne
+        .map(([key, hosted]) => [key.slice(key.indexOf("\0") + 1), hosted] as const)
+        .find(([, hosted]) => hosted.number === number),
     /** Those `create_pr` opened: a branch only pushed has none. */
     open: () =>
       [...byBranch]
         .filter(([, { state, title }]) => state === "open" && title !== "")
-        .map(([headBranch, { number }]) => ({ headBranch, number })),
+        .map(([key, { number }]) => ({ headBranch: key.slice(key.indexOf("\0") + 1), number })),
     reword: (number: number, title: string) => {
-      for (const hosted of byBranch.values()) {
+      for (const [, hosted] of everyOne) {
         if (hosted.number === number) hosted.title = title;
       }
     },
     setState: (number: number, state: PullRequestState) => {
-      for (const hosted of byBranch.values()) {
+      for (const [, hosted] of everyOne) {
         if (hosted.number === number) hosted.state = state;
       }
     },
@@ -930,7 +941,13 @@ const fakePullRequests = (
               ]);
               yield* read(input.cwd, ["branch", "--set-upstream-to", `origin/${branch}`]);
             }
-            const pullRequest = hosted.of(branch);
+            // A workspace's repositories each push to their own `<name>.git`.
+            const origin = (yield* read(input.cwd, ["remote", "get-url", "origin"])).replace(
+              /\.git$/,
+              "",
+            );
+            const repository = origin.slice(origin.lastIndexOf("/") + 1);
+            const pullRequest = hosted.of(branch, repository === "origin" ? "alpha" : repository);
             if (input.action === "create_pr") {
               pullRequest.title = input.prTitle ?? "";
               pullRequest.body = input.prBody ?? "";
@@ -978,6 +995,13 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
             providers: [{ configured: true }],
           }) as unknown as PullRequestListResult,
       ),
+    // Only the list of a workspace's other pull requests rewrites a body.
+    update: ({ number, body }) =>
+      Effect.sync(() => {
+        const [, saved] =
+          hosted.byNumber(number) ?? assert.fail(`The host holds no pull request #${number}.`);
+        if (body !== undefined) saved.body = body;
+      }),
     runAction: ({ action, number, expectedHeadSha }) =>
       Effect.suspend(() => {
         if (action !== "merge") return assert.fail(`The fake host takes no ${action}.`);
@@ -1725,6 +1749,8 @@ export interface World {
   /** Every stacked action the fake PR service ran, in order. */
   readonly pullRequestCalls: ReadonlyArray<PullRequestCall>;
   /** Rewords a pull request on the fake host, as someone could there at any time. */
+  /** The body the fake host holds for pull request `number` now. */
+  readonly hostedPullRequestBody: (number: number) => string;
   readonly rewordPullRequest: (number: number, title: string) => void;
   /** Merges or closes a pull request on the fake host only, as a merge outside T3 does. */
   readonly setHostedPullRequestState: (number: number, state: PullRequestState) => void;
@@ -2222,6 +2248,7 @@ export const withProject = <A, E>(
         hostEnvironment,
         pullRequestCalls,
         rewordPullRequest: hosted.reword,
+        hostedPullRequestBody: (number: number) => hosted.byNumber(number)?.[1].body ?? "",
         setHostedPullRequestState: hosted.setState,
         setHostedMergeability: hosted.setMergeability,
         hostedMerges: hosted.merges,

@@ -137,6 +137,11 @@ const everyBlock = {
   },
   reviewed_refused: { reason: "reviewed_refused", detail: "The review no longer holds." },
   merge_conflict: { reason: "merge_conflict", files: ["src/a.ts"] },
+  pull_request_closed: {
+    reason: "pull_request_closed",
+    merged: [{ repository: "api", number: 7 }],
+    closed: [{ repository: "web", number: 8 }],
+  },
   done_refused: { reason: "done_refused", summary },
   owner_decision: {
     reason: "owner_decision",

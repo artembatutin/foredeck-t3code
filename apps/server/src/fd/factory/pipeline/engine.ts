@@ -26,6 +26,7 @@ import {
   runsStages,
   unrecordedAuthorLaunch,
   unrecordedPlannerLaunch,
+  workspacePullRequests,
 } from "./state.ts";
 import type {
   FactoryAcceptedPlan,
@@ -976,7 +977,8 @@ const isEffectOf = <T extends FactoryEffect["type"]>(
 /** The awaited effect when a worker result of `type` names it; undefined when the result is stale. */
 /**
  * The delivery once its open pull request merged, on to its close-out, or closed without merging,
- * ended with its worktree, branch and commits kept. Unchanged without an open pull request.
+ * ended with its worktree, branch and commits kept; in a workspace of several repositories, see
+ * `leftOpenInWorkspace`. Unchanged without an open pull request.
  */
 const leftOpen = (
   delivery: FactoryDeliveryState,
@@ -985,6 +987,9 @@ const leftOpen = (
   const { pullRequest } = delivery;
   if (isTerminal(delivery) || pullRequest === null || pullRequest.outcome !== undefined) {
     return unchanged(delivery);
+  }
+  if (workspacePullRequests(delivery).length > 0) {
+    return leftOpenInWorkspace(delivery, pullRequest, outcome);
   }
   const following = {
     ...delivery,
@@ -996,6 +1001,79 @@ const leftOpen = (
   return outcome === "merged"
     ? issue({ ...following, status: "pr_open" }, { type: "close_out" })
     : step({ ...releasingWatch(following), status: "cancelled", awaiting: null });
+};
+
+/**
+ * One of the pull requests of a workspace of several repositories left `open`. The delivery is
+ * done only once every one merged: until then it goes on as it was, its merged ones recorded. One
+ * closed without merging ends it as a single item's would while none merged; once one has, the
+ * work is part landed, and it blocks naming which merged and which closed.
+ */
+const leftOpenInWorkspace = (
+  delivery: FactoryDeliveryState,
+  left: Pick<FactoryOpenedPullRequest, "number" | "url">,
+  outcome: FactoryPullRequestOutcome,
+): FactoryAdvance => {
+  const same = (pullRequest: FactoryOpenedPullRequest | null | undefined) =>
+    pullRequest?.number === left.number && pullRequest.url === left.url;
+  const each = workspacePullRequests(delivery);
+  if (!each.some(({ pullRequest }) => same(pullRequest) && pullRequest.outcome === undefined)) {
+    return unchanged(delivery);
+  }
+  const recorded: FactoryDeliveryState = {
+    ...delivery,
+    repositories: (delivery.repositories ?? []).map((repository) =>
+      repository.pullRequest !== undefined && same(repository.pullRequest)
+        ? { ...repository, pullRequest: { ...repository.pullRequest, outcome } }
+        : repository,
+    ),
+    pullRequest:
+      delivery.pullRequest !== null && same(delivery.pullRequest)
+        ? { ...delivery.pullRequest, outcome }
+        : delivery.pullRequest,
+  };
+  const now = workspacePullRequests(recorded);
+  const named = (wanted: FactoryPullRequestOutcome) =>
+    now
+      .filter(({ pullRequest }) => pullRequest.outcome === wanted)
+      .map(({ repository, pullRequest }) => ({ repository, number: pullRequest.number }));
+  const merged = named("merged");
+  const closed = named("closed");
+  // The delivery's pull request names one still open while any is, so it never reads as finished.
+  const stillOpen = now.find(({ pullRequest }) => pullRequest.outcome === undefined)?.pullRequest;
+  const following = stillOpen === undefined ? recorded : { ...recorded, pullRequest: stillOpen };
+  if (closed.length > 0 && merged.length === 0) {
+    return step({
+      ...releasingWatch({
+        ...recorded,
+        stage: standardStages.follow_through.name,
+        block: null,
+        checkpoint: null,
+      }),
+      status: "cancelled",
+      awaiting: null,
+    });
+  }
+  if (closed.length > 0) {
+    return blocked(
+      { ...following, stage: standardStages.follow_through.name, checkpoint: null },
+      { reason: "pull_request_closed", merged, closed },
+    );
+  }
+  if (merged.length < now.length) return step(following);
+  // Every one merged: on to the close-out, with the one the delivery recorded merged too.
+  const { pullRequest } = recorded;
+  return issue(
+    {
+      ...recorded,
+      stage: standardStages.follow_through.name,
+      status: "pr_open",
+      block: null,
+      checkpoint: null,
+      pullRequest: pullRequest === null ? null : { ...pullRequest, outcome: "merged" },
+    },
+    { type: "close_out" },
+  );
 };
 
 const awaitedEffect = <T extends FactoryEffect["type"]>(
@@ -1312,17 +1390,24 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       // Only the pull request the delivery opened, and only once: with its outcome recorded, a
       // later report of either changes nothing. Taken in a follow-through round too, whatever it
       // awaits: what the round would publish no longer matters to a pull request that left open.
+      const outcome = event.type === "pr.merged" ? "merged" : "closed";
+      if (workspacePullRequests(delivery).length > 0) {
+        return isTerminal(delivery)
+          ? unchanged(delivery)
+          : leftOpenInWorkspace(delivery, event, outcome);
+      }
       const { pullRequest } = delivery;
       return pullRequest?.number !== event.number || pullRequest.url !== event.url
         ? unchanged(delivery)
-        : leftOpen(delivery, event.type === "pr.merged" ? "merged" : "closed");
+        : leftOpen(delivery, outcome);
     }
     case "pr.merge_requested": {
       // A merge the watch reported first already took the delivery on to its close-out.
       if (awaitedEffect(delivery, event.effectId, "merge_pr") === undefined) {
         return unchanged(delivery);
       }
-      if (event.merged) return leftOpen(delivery, "merged");
+      // The merge effect has resolved, whatever is left open.
+      if (event.merged) return leftOpen({ ...delivery, awaiting: null }, "merged");
       const queued = { ...delivery, awaiting: null };
       return adoptPending(queued) ?? step(queued);
     }
@@ -1859,7 +1944,14 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         return blocked(next, { reason: "watch_ended" });
       }
       // Its reviews passed to get here, so a pipeline that merges by itself merges it now.
-      if (deliveryPipeline(next).merge === "automatic") return issue(next, { type: "merge_pr" });
+      // `merge_pr` merges one repository's approved commit: a workspace of several repositories
+      // waits for its owner to merge each pull request, whatever the pipeline says.
+      if (
+        deliveryPipeline(next).merge === "automatic" &&
+        workspacePullRequests(next).length === 0
+      ) {
+        return issue(next, { type: "merge_pr" });
+      }
       return adoptPending(next) ?? step(next);
     }
 

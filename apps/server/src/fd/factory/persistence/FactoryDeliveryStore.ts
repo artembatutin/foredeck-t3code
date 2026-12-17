@@ -178,6 +178,9 @@ const StoredAwaiting = Schema.Union([
   Schema.Struct({ type: Schema.Literal("child"), deliveryId: FactoryDeliveryId }),
 ]);
 
+/** A workspace repository's pull request, by the repository's name there, as a block names it. */
+const StoredNamedPullRequest = Schema.Struct({ repository: Schema.String, number: PositiveInt });
+
 const StoredBlock = Schema.Union([
   Schema.Struct({
     reason: Schema.Literal("run_ended"),
@@ -264,6 +267,12 @@ const StoredBlock = Schema.Union([
     questions: Problems,
     // Added with author-reviewer disagreements.
     disagreement: Schema.optionalKey(Schema.Literal(true)),
+  }),
+  // Added with follow-through across several repositories.
+  Schema.Struct({
+    reason: Schema.Literal("pull_request_closed"),
+    merged: Schema.Array(StoredNamedPullRequest),
+    closed: Schema.Array(StoredNamedPullRequest),
   }),
 ]);
 

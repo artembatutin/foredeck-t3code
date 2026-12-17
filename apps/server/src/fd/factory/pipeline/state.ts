@@ -171,7 +171,7 @@ export type FactoryEffectRequest =
   | { readonly type: "open_pr" }
   /**
    * A pipeline that merges by itself: merge the delivery's open pull request at the commit its
-   * task was approved for.
+   * task was approved for. Never issued for a workspace of several repositories.
    */
   | { readonly type: "merge_pr" }
   /**
@@ -458,6 +458,35 @@ export interface FactoryOpenedPullRequest {
   readonly outcome?: FactoryPullRequestOutcome;
 }
 
+/** A workspace repository's pull request, by the repository's name there. */
+export interface FactoryNamedPullRequest {
+  readonly repository: string;
+  readonly number: number;
+}
+
+/**
+ * Each pull request of a delivery across several repositories, with its repository's name, in
+ * the workspace's order; empty for a delivery of one repository, whose one is `pullRequest`.
+ */
+export const workspacePullRequests = (
+  delivery: Pick<FactoryDeliveryState, "repositories">,
+): ReadonlyArray<{ readonly repository: string; readonly pullRequest: FactoryOpenedPullRequest }> =>
+  (delivery.repositories ?? []).flatMap(({ name, path, pullRequest }) =>
+    pullRequest === undefined ? [] : [{ repository: name ?? path, pullRequest }],
+  );
+
+/**
+ * The pull requests the delivery follows: every one a workspace of several repositories opened,
+ * else its one, merged or closed ones included.
+ */
+export const deliveryPullRequests = (
+  delivery: Pick<FactoryDeliveryState, "repositories" | "pullRequest">,
+): ReadonlyArray<FactoryOpenedPullRequest> => {
+  const each = workspacePullRequests(delivery).map(({ pullRequest }) => pullRequest);
+  if (each.length > 0) return each;
+  return delivery.pullRequest === null ? [] : [delivery.pullRequest];
+};
+
 /** A pull request that is no longer open: merged, or closed without merging. */
 export type FactoryPullRequestOutcome = "merged" | "closed";
 
@@ -580,7 +609,7 @@ export interface FactoryPullRequestWake {
 
 /**
  * Whether the wake is the delivery's own: on its linked thread (`followedThread`), after its first
- * watch command, of the open pull request it recorded. A cancelled delivery owns only the wakes of
+ * watch command, of an open pull request it recorded. A cancelled delivery owns only the wakes of
  * Factory's watch (by pull request and start: another can start the same moment) or its end. The
  * engine judges whether it already took the wake.
  */
@@ -607,12 +636,12 @@ export const ownsWake = (delivery: FactoryDeliveryState, wake: FactoryPullReques
           followThrough.heldUntil === wake.linkSequence))
     );
   }
+  // In a workspace of several repositories, a wake of any of its pull requests still open.
   return (
     !isTerminal(delivery) &&
-    pullRequest !== null &&
-    pullRequest.outcome === undefined &&
-    pullRequest.number === wake.number &&
-    pullRequest.url === wake.url
+    deliveryPullRequests(delivery).some(
+      (open) => open.outcome === undefined && open.number === wake.number && open.url === wake.url,
+    )
   );
 };
 
@@ -1156,6 +1185,15 @@ export type FactoryBlock =
    * conflicts are spent; `files` are the conflicted paths Factory could read.
    */
   | { readonly reason: "merge_conflict"; readonly files: ReadonlyArray<string> }
+  /**
+   * In a workspace of several repositories, a pull request closed without merging while another
+   * had merged: the work is part landed, which only its owner can settle.
+   */
+  | {
+      readonly reason: "pull_request_closed";
+      readonly merged: ReadonlyArray<FactoryNamedPullRequest>;
+      readonly closed: ReadonlyArray<FactoryNamedPullRequest>;
+    }
   /** At record, the worktree no longer held the verified, reviewed commit on a clean tree. */
   | {
       readonly reason: "record_mismatch";

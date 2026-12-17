@@ -510,6 +510,8 @@ describe("a blocked delivery's next step", () => {
       "Resume allows as many follow-through rounds again, or cancel it. A new comment from a person on the pull request still starts a round.",
     watch_ended:
       "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
+    pull_request_closed:
+      "Resume verifies and reviews the workspace again, then opens a pull request again in each repository whose pull request closed. Or finish the rest yourself and cancel it.",
     // The server's sentence ends in its own instruction.
     allowance_exhausted: null,
     owner_decision: null,

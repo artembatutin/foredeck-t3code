@@ -40,6 +40,7 @@ import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import {
   type FactoryEvent,
   type FactoryThreadEvent,
+  deliveryPullRequests,
   followedThread,
   isTerminal,
   isTerminalRunStatus,
@@ -202,8 +203,9 @@ const make = Effect.gen(function* () {
   });
 
   /** Whether the delivery recorded its pull request, and has not taken its merge or close. */
+  // In a workspace of several repositories, while any of its pull requests is open.
   const followsPullRequest = ({ state }: FactoryDeliveryStore.StoredFactoryDelivery) =>
-    state.pullRequest !== null && state.pullRequest.outcome === undefined;
+    deliveryPullRequests(state).some(({ outcome }) => outcome === undefined);
 
   /**
    * Steps the deliveries with an open pull request linked to the thread with the link's merge or
@@ -290,16 +292,18 @@ const make = Effect.gen(function* () {
   const catchUpPullRequest = Effect.fn("FactoryReactor.catchUpPullRequest")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
   ) {
-    const { pullRequest } = delivery.state;
     if (!followsPullRequest(delivery)) return;
     const threadId = yield* pullRequestThread(delivery);
-    if (pullRequest === null || threadId === undefined) return;
+    if (threadId === undefined) return;
     const shell = yield* projections.getThreadShell(threadId);
-    const link = shell?.pullRequests?.find(
-      (candidate) => candidate.number === pullRequest.number && candidate.url === pullRequest.url,
-    );
-    const event = link === undefined ? undefined : pullRequestEnded(link);
-    if (event !== undefined) yield* worker.step(delivery.deliveryId, event);
+    for (const pullRequest of deliveryPullRequests(delivery.state)) {
+      if (pullRequest.outcome !== undefined) continue;
+      const link = shell?.pullRequests?.find(
+        (candidate) => candidate.number === pullRequest.number && candidate.url === pullRequest.url,
+      );
+      const event = link === undefined ? undefined : pullRequestEnded(link);
+      if (event !== undefined) yield* worker.step(delivery.deliveryId, event);
+    }
   });
 
   /**
