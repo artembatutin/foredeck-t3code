@@ -162,7 +162,9 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
 - **A start reviewed in the project assistant** lists each repository with where a push and a pull
   request from it would go. The delivery publishes only to those: if a repository was added since
   the review, or one now pushes or opens its pull request elsewhere, it stops before its next step
-  and names that repository. Restore it or review again.
+  and names that repository. Restore it or review again. A review never lists a submodule, so a
+  reviewed delivery that changed one publishes nothing and names the submodule; deliver such a
+  change from Factory without a review.
 - **Not yet supported:** an item under a parent, such as a ticket under an epic, is refused in such
   a project. Deliver an item with no parent from Factory instead.
 - **A submodule is a repository of the delivery too.** In a project of several repositories, a
