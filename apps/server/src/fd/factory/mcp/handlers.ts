@@ -10,6 +10,7 @@ import {
   FactoryDeliveryId,
   type FactoryErrorReason,
   FactoryMcpFailure,
+  factoryMainCheckCommand,
 } from "@t3tools/contracts/fd/factory";
 import {
   workItemHeld,
@@ -314,6 +315,7 @@ const projectStatus = Effect.fn("handlers.projectStatus")(function* (requested?:
       queueLabel: FACTORY_AUTOPILOT_LABEL,
       verifyCommandSet: settings.verifyCommand !== null,
       mainCheckCommandSet: settings.mainCheckCommand !== null,
+      mainCheckRuns: factoryMainCheckCommand(settings) !== null,
     },
     active: active.slice(0, STATUS_ACTIVE_MAX).map(toFactoryDelivery),
     activeTruncated: active.length > STATUS_ACTIVE_MAX,
