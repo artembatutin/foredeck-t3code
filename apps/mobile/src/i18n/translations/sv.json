@@ -5633,6 +5633,31 @@
   "2362b407329a3358": "Det startar när objekten som blockerar det är klara.",
   "1fc0701c013bf711": "Den här källan låter inte Foredeck ändra etiketter.",
   "b4314f884ef8b688": "Köad, men automatisk start är av, så den startar inte.",
+  "309b41cb75948fe6": "Delivering…",
+  "823e065e2d161027": "Turn on automatic start",
+  "3a9d9e3ceb1a5c3d": "Turning on…",
+  "08a6b81d5c8c1f4b": ["Factory then starts every queued item of ", ["project"], " by itself."],
+  "1759df57cfb938c0": [
+    "Factory then starts every queued item of ",
+    ["project"],
+    " by itself, over ",
+    ["queued"],
+    " of them."
+  ],
+  "aaceb542d85be09a": [
+    "Factory then starts ",
+    [
+      "queued",
+      "plural",
+      {
+        "one": ["the ", ["queued"], " queued item"],
+        "other": ["all ", ["queued"], " queued items"]
+      }
+    ],
+    " of ",
+    ["project"],
+    " by itself."
+  ],
   "9e587f71b046ef83": "Planerarens modell",
   "3319e8b3f7dfc9cc": "Författarens modell",
   "7183c9128b366d76": "Granskarens modell",
@@ -7936,6 +7961,7 @@
   "fb76e91f79908d64": [["author"], " skrev:"],
   "99336c2af1808c7a": "redigerad",
   "07fb08ec6b154632": ["Åtgärder för kommentaren från ", ["author"]],
+  "6e71ab593c8b6929": ["Replies to ", ["author"]],
   "8f6dba89bf72fc44": "Tråd",
   "9681a5809aa2fd0c": "Skicka uppdatering till tråden",
   "943a74ae98731f35": ["Flytta tillbaka ", ["key"], " till Att göra"],

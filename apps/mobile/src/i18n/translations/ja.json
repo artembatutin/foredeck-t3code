@@ -5372,6 +5372,31 @@
   "2362b407329a3358": "ブロックしている項目が完了すると開始されます。",
   "1fc0701c013bf711": "このソースでは Foredeck がラベルを変更できません。",
   "b4314f884ef8b688": "キューに追加済みですが、自動開始がオフのため開始されません。",
+  "309b41cb75948fe6": "Delivering…",
+  "823e065e2d161027": "Turn on automatic start",
+  "3a9d9e3ceb1a5c3d": "Turning on…",
+  "08a6b81d5c8c1f4b": ["Factory then starts every queued item of ", ["project"], " by itself."],
+  "1759df57cfb938c0": [
+    "Factory then starts every queued item of ",
+    ["project"],
+    " by itself, over ",
+    ["queued"],
+    " of them."
+  ],
+  "aaceb542d85be09a": [
+    "Factory then starts ",
+    [
+      "queued",
+      "plural",
+      {
+        "one": ["the ", ["queued"], " queued item"],
+        "other": ["all ", ["queued"], " queued items"]
+      }
+    ],
+    " of ",
+    ["project"],
+    " by itself."
+  ],
   "9e587f71b046ef83": "プランナーのモデル",
   "3319e8b3f7dfc9cc": "作成者のモデル",
   "7183c9128b366d76": "レビュアーのモデル",
@@ -7583,6 +7608,7 @@
   "fb76e91f79908d64": [["author"], " さんのコメント:"],
   "99336c2af1808c7a": "編集済み",
   "07fb08ec6b154632": [["author"], " のコメントの操作"],
+  "6e71ab593c8b6929": ["Replies to ", ["author"]],
   "8f6dba89bf72fc44": "スレッド",
   "9681a5809aa2fd0c": "更新内容をスレッドに送信",
   "943a74ae98731f35": [["key"], " を未着手に戻す"],

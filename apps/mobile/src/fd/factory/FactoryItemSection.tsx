@@ -338,6 +338,7 @@ function ItemSection({
       deliveries={deliveries}
       standalone={standalone}
       openThread={threadOpen}
+      onStart={onStart}
     />
   );
   if (section === null) {

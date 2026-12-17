@@ -5273,6 +5273,31 @@
   "2362b407329a3358": "이 항목을 막고 있는 항목이 완료되면 시작됩니다.",
   "1fc0701c013bf711": "이 소스에서는 Foredeck이 라벨을 변경할 수 없습니다.",
   "b4314f884ef8b688": "대기열에 추가되었지만 자동 시작이 꺼져 있어 시작되지 않습니다.",
+  "309b41cb75948fe6": "전달 중…",
+  "823e065e2d161027": "Turn on automatic start",
+  "3a9d9e3ceb1a5c3d": "Turning on…",
+  "08a6b81d5c8c1f4b": ["Factory then starts every queued item of ", ["project"], " by itself."],
+  "1759df57cfb938c0": [
+    "Factory then starts every queued item of ",
+    ["project"],
+    " by itself, over ",
+    ["queued"],
+    " of them."
+  ],
+  "aaceb542d85be09a": [
+    "Factory then starts ",
+    [
+      "queued",
+      "plural",
+      {
+        "one": ["the ", ["queued"], " queued item"],
+        "other": ["all ", ["queued"], " queued items"]
+      }
+    ],
+    " of ",
+    ["project"],
+    " by itself."
+  ],
   "9e587f71b046ef83": "플래너 모델",
   "3319e8b3f7dfc9cc": "작성자 모델",
   "7183c9128b366d76": "리뷰어 모델",
@@ -20996,7 +21021,6 @@
   "6daa3c9d7835052a": "Factory 불러오는 중…",
   "babcd4b974e6ebd8": "풀 리퀘스트 열기",
   "ec7ea4b11b2d8383": "전달의 기타 작업",
-  "309b41cb75948fe6": "전달 중…",
   "aa9bd35439d94b81": "이 전달에 다음으로 필요한 것",
   "80bf071a846679dd": "전달 집계",
   "7432e8cf2bf1ca82": "기록 및 검토",
