@@ -178,51 +178,43 @@ const queuedKeys = (world: World) =>
 const OWNER_STARTS =
   "Queued. Nothing starts until the owner starts one, or factory_deliver is called with next.";
 
-const UNDER_A_PARENT = {
-  reason: "several_repositories",
-  message:
-    "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.",
-} as const;
-
 describe("factory_queue", () => {
-  it.live(
-    "answers an item under a parent queued in a project of several repositories with the reason",
-    () =>
-      withProject(
-        verifyCommands.passes,
-        (world) =>
-          Effect.gen(function* () {
-            yield* writeTasks(world, [
-              { id: "fd-s00000", title: "Epic", status: "done" },
-              { id: "fd-s00001", title: "First" },
-              { id: "fd-s00002", title: "Second", parent: "fd-s00000" },
-            ]);
+  it.live("queues an item under a parent in a project of several repositories like any other", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          yield* writeTasks(world, [
+            { id: "fd-s00000", title: "Epic", status: "done" },
+            { id: "fd-s00001", title: "First" },
+            { id: "fd-s00002", title: "Second", parent: "fd-s00000" },
+          ]);
 
-            const answer = yield* queueAs(threadIn(world.projectId), {
-              items: ["fd-s00001", "fd-s00002"],
-              action: "add",
-            });
+          const answer = yield* queueAs(threadIn(world.projectId), {
+            items: ["fd-s00001", "fd-s00002"],
+            action: "add",
+          });
 
-            assert.deepStrictEqual(answer, {
-              items: [
-                {
-                  item: workItemRefString(refIn(world, "fd-s00001")),
-                  key: "fd-s00001",
-                  queued: true,
-                  position: 1,
-                },
-                {
-                  item: workItemRefString(refIn(world, "fd-s00002")),
-                  key: "fd-s00002",
-                  queued: true,
-                  ...UNDER_A_PARENT,
-                },
-              ],
-              message: OWNER_STARTS,
-            });
-          }),
-        { projectPlan: plainFolderPlan(["api", "web"]) },
-      ),
+          assert.deepStrictEqual(answer, {
+            items: [
+              {
+                item: workItemRefString(refIn(world, "fd-s00001")),
+                key: "fd-s00001",
+                queued: true,
+                position: 1,
+              },
+              {
+                item: workItemRefString(refIn(world, "fd-s00002")),
+                key: "fd-s00002",
+                queued: true,
+                position: 2,
+              },
+            ],
+            message: OWNER_STARTS,
+          });
+        }),
+      { projectPlan: plainFolderPlan(["api", "web"]) },
+    ),
   );
 
   it.live("queues two todo items in pick order, and a next start starts the first", () =>

@@ -173,8 +173,8 @@ const make = Effect.gen(function* () {
   /**
    * Whether HEAD is the refresh round's merge commit: its first parent the commit last approved
    * (the reviewed one, or an earlier refresh's merge of it), its second the base tip it merged.
-   * In a workspace, each repository whose base moved holds such a merge of its approved commit,
-   * read from the receipt that approval verified, and every other one that commit unchanged.
+   * In a workspace, each moved base's repository holds such a merge, every other one its approved
+   * commit; in a round of pins, each repository moved only by commits that pin its submodules.
    */
   const isRefreshOf = Effect.fn("FactoryRecord.isRefreshOf")(function* (
     delivery: StoredFactoryDelivery,
@@ -201,14 +201,57 @@ const make = Effect.gen(function* () {
             (parents) => parents.length === 3 && parents[1] === approved && parents[2] === base,
           ),
         );
-    if (!("repositories" in refresh))
-      return yield* mergesOnto(worktreePath, approvedSha, refresh.base);
+    if ("base" in refresh) return yield* mergesOnto(worktreePath, approvedSha, refresh.base);
     const approved = receipts.findLast(({ headSha }) => headSha === approvedSha)?.repositories;
     if (approved === undefined || repositories === undefined) return false;
+    const headOf = (name: string) => repositories.find((each) => each.name === name)?.headSha;
+    /** Whether every commit from `approved` to HEAD only moves a pin to the checkout's head. */
+    const pinsOnto = Effect.fnUntraced(function* (name: string, cwd: string, approved: string) {
+      const run = (args: ReadonlyArray<string>) =>
+        git
+          .execute({
+            operation: "FactoryRecord.pins",
+            cwd,
+            args,
+            allowNonZeroExit: true,
+            timeoutMs: 30_000,
+            maxOutputBytes: 1_000_000,
+          })
+          .pipe(Effect.catchTags({ GitCommandError: () => Effect.succeed(null) }));
+      const commits = yield* run(["rev-list", "--parents", `${approved}..HEAD`]);
+      const onto = yield* run(["merge-base", "--is-ancestor", approved, "HEAD"]);
+      const diff = yield* run([
+        "diff",
+        "--raw",
+        "-z",
+        "--no-renames",
+        "--no-abbrev",
+        approved,
+        "HEAD",
+      ]);
+      if (commits?.exitCode !== 0 || onto?.exitCode !== 0 || diff?.exitCode !== 0) return false;
+      if (commits.stdout.split("\n").some((line) => line.trim().split(" ").length > 2))
+        return false;
+      // `:<old mode> <new mode> <old id> <new id> <status>\0<path>\0`, one pair per changed path.
+      const fields = diff.stdout.split("\0");
+      for (let index = 0; index + 1 < fields.length; index += 2) {
+        const [, newMode, , newId] = fields[index]!.split(" ");
+        const submodule = fields[index + 1]!;
+        const checkout = name === "" ? submodule : `${name}/${submodule}`;
+        if (newMode !== "160000" || newId === undefined || headOf(checkout) !== newId) return false;
+      }
+      return true;
+    });
     for (const { name, path, headSha } of repositories) {
       const approvedHead = approved.find((verified) => verified.path === name)?.headSha;
-      const moved = refresh.repositories.find((each) => each.name === name);
       if (approvedHead === undefined) return false;
+      if ("pins" in refresh) {
+        if (headSha === approvedHead) continue;
+        const pinned = refresh.pins.some((pin) => pin.submodule === name && pin.commit === headSha);
+        if (!pinned && !(yield* pinsOnto(name, path, approvedHead))) return false;
+        continue;
+      }
+      const moved = refresh.repositories.find((each) => each.name === name);
       if (
         moved === undefined
           ? headSha !== approvedHead

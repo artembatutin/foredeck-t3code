@@ -1,5 +1,5 @@
 /** The branch a base ref names, without its remote: `refs/remotes/origin/release/a` is `release/a`. */
-const branchOfRef = (ref: string) => ref.replace(/^refs\/(?:remotes\/[^/]+|heads)\//, "");
+export const branchOfRef = (ref: string) => ref.replace(/^refs\/(?:remotes\/[^/]+|heads)\//, "");
 
 /**
  * The parent item's own branch a delivery started from, or undefined when it started from a

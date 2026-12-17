@@ -77,6 +77,7 @@ import {
   retryingHostFailures,
   retryingHostRequest,
 } from "./git/hostRetry.ts";
+import { commitPins, readMergedPin } from "./git/submodulePins.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import { repositoryLabel } from "./git/workspaceState.ts";
 import {
@@ -84,6 +85,8 @@ import {
   readDeliveryWorkspace,
   taskFolderCheckouts,
 } from "./git/deliveryWorkspace.ts";
+import { branchOfRef } from "./git/parentBranch.ts";
+import { itemWorkBaseRef, parentBranchName, type ParentChainItem } from "./git/startBase.ts";
 import { openParentPullRequest } from "./parentPullRequest.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -92,7 +95,6 @@ import {
   acceptedReview,
   deliveryPullRequests,
   otherPullRequests,
-  publishedSubmodule,
   leftCriteria,
   followedThread,
   MERGE_CONFLICT_TEXT,
@@ -102,6 +104,7 @@ import {
 import type {
   FactoryBaseRefresh,
   FactoryDeliveryState,
+  FactoryMovedPin,
   FactoryMovedRepositoryBase,
   FactoryEffect,
   FactoryEvent,
@@ -317,6 +320,54 @@ export class FactoryPublicationRefusedError extends Schema.TaggedError<FactoryPu
 export const isFactoryPublicationRefusedError = Schema.is(FactoryPublicationRefusedError);
 
 /**
+ * In a workspace of several repositories, a child's pull request in `repository` targets its
+ * parent's branch there, and that branch could not be fetched, made or pushed. Nothing was
+ * published; it never falls back to the default branch.
+ */
+export class FactoryParentBranchUnpublishedError extends Schema.TaggedError<FactoryParentBranchUnpublishedError>()(
+  "FactoryParentBranchUnpublishedError",
+  {
+    deliveryId: FactoryDeliveryId,
+    repository: Schema.String,
+    reason: Schema.Literals([
+      "unreadable",
+      "cycle",
+      "too_deep",
+      "fetch_failed",
+      "create_failed",
+      "push_failed",
+      "start_base",
+    ]),
+    parent: Schema.String,
+    branch: Schema.String,
+    remote: Schema.optionalKey(Schema.String),
+  },
+) {
+  override get message(): string {
+    const remote = this.remote === undefined ? "" : ` on remote ${this.remote}`;
+    const problem = (() => {
+      switch (this.reason) {
+        case "unreadable":
+          return `parent ${this.parent} could not be read`;
+        case "cycle":
+          return `its parents loop back to ${this.parent}`;
+        case "too_deep":
+          return `it has too many levels of parents (the climb stopped at ${this.parent})`;
+        case "fetch_failed":
+          return `parent ${this.parent}'s branch ${this.branch} could not be fetched${remote}`;
+        case "create_failed":
+          return `parent ${this.parent}'s branch ${this.branch} could not be made`;
+        case "push_failed":
+          return `parent ${this.parent}'s new branch ${this.branch} could not be pushed${remote}`;
+        case "start_base":
+          return `where parent ${this.parent}'s branch ${this.branch} would be made from could not be found or fetched`;
+      }
+    })();
+    return `Nothing was published: in repository ${repositoryLabel(this.repository)}, the item's pull request targets its parent's branch, and ${problem}. It never falls back to the default branch. Fix the remote, then Resume.`;
+  }
+}
+
+/**
  * The branch the stacked action published does not hold the approved commit (or Factory could
  * not read it), so the pull request it opened carries code no approval covers.
  */
@@ -497,6 +548,23 @@ export class FactoryPullRequestBaseMergeError extends Schema.TaggedError<Factory
 }
 
 /**
+ * Factory could not commit a merged submodule's new pin in the repository that pins it; every
+ * repository of the round was put back at its approved commit.
+ */
+export class FactoryPullRequestPinError extends Schema.TaggedError<FactoryPullRequestPinError>()(
+  "FactoryPullRequestPinError",
+  {
+    deliveryId: FactoryDeliveryId,
+    repository: Schema.String,
+    submodules: Schema.Array(Schema.String),
+  },
+) {
+  override get message(): string {
+    return `Factory could not pin ${this.submodules.map((name) => `submodule ${name}`).join(", ")} to its merged commit in repository ${repositoryLabel(this.repository)}; every repository is back at its approved commit. Resume to try again.`;
+  }
+}
+
+/**
  * Every pull request of a delivery across several repositories is open, but Factory could not read
  * or rewrite the list of the others in one of them. Nothing else was changed.
  */
@@ -510,19 +578,6 @@ export class FactoryPullRequestCrossLinkError extends Schema.TaggedError<Factory
 ) {
   override get message(): string {
     return `Factory opened every pull request of delivery ${this.deliveryId}, but could not list the others in pull request #${this.number}. Resume to try again.`;
-  }
-}
-
-/**
- * The delivery opened a pull request in a submodule, which Factory does not merge yet: its owner
- * merges each, the submodule's first. Nothing was merged.
- */
-export class FactoryPullRequestSubmoduleMergeError extends Schema.TaggedError<FactoryPullRequestSubmoduleMergeError>()(
-  "FactoryPullRequestSubmoduleMergeError",
-  { deliveryId: FactoryDeliveryId, submodules: Schema.Array(Schema.String) },
-) {
-  override get message(): string {
-    return `Factory does not merge a pull request in a submodule yet, and this delivery opened one in ${this.submodules.map((name) => `submodule ${name}`).join(", ")}. Nothing was merged: merge each pull request yourself, the submodule's before the one that pins it.`;
   }
 }
 
@@ -601,13 +656,15 @@ export type FactoryPullRequestError =
   | FactoryPullRequestConflictError
   | FactoryPullRequestBaseUnreadableError
   | FactoryPullRequestBaseMergeError
+  | FactoryPullRequestPinError
   | FactoryPullRequestUnwatchableError
   | FactoryPullRequestUnapprovedError
   | FactoryPullRequestNotOpenedError
   | FactoryPullRequestCrossLinkError
-  | FactoryPullRequestSubmoduleMergeError
   | FactoryPublicationRefusedError
   | FactoryReviewedExecutionRefusedError
+  | FactoryParentBranchUnpublishedError
+  | FactorySettings.FactorySettingsStorageError
   | FactoryPullRequestPublishedUnapprovedError
   | FactoryWorktreeMissingError
   | FactoryBranchReadError
@@ -1284,6 +1341,102 @@ const make = Effect.gen(function* () {
       );
 
   /**
+   * A child's pull request in each repository targets its parent's branch there. A repository
+   * that started from another base, as one does where the branch did not exist yet, has it made
+   * and pushed now, from where an item with no parent starts, and its branch's recorded base and
+   * stored `baseRef` moved onto it; only `repositories`, those this child changed, are touched.
+   */
+  const onParentBranches = Effect.fn("FactoryPullRequest.onParentBranches")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    item: ParentChainItem,
+    repositories: ReadonlyArray<{
+      readonly path: string;
+      readonly name: string;
+      readonly repository: string;
+      readonly position: number;
+    }>,
+    report: (progress: FactoryRepositoryProgress) => Effect.Effect<void, FactoryStoreError>,
+  ) {
+    if (repositories.length === 0 || !item.parent) return;
+    const { deliveryId, projectId, state } = delivery;
+    const reader = itemReader(deliveryId);
+    const read = (ref: WorkItemRef) => work.getItem(reader, { ref });
+    const { branches } = yield* settings.get(projectId);
+    const parent = yield* read({ sourceId: delivery.itemRef.sourceId, itemId: item.parent });
+    const parentBranch = parentBranchName(branches.parentBranchPattern, parent);
+    const moved: Array<FactoryRepositoryProgress[number]> = [];
+    for (const repository of repositories) {
+      const unpublished = (
+        detail: Pick<FactoryParentBranchUnpublishedError, "reason" | "parent" | "branch"> & {
+          readonly remote?: string | undefined;
+        },
+      ) =>
+        new FactoryParentBranchUnpublishedError({
+          deliveryId,
+          repository: repository.name,
+          reason: detail.reason,
+          parent: detail.parent,
+          branch: detail.branch,
+          ...(detail.remote === undefined ? {} : { remote: detail.remote }),
+        });
+      const base = yield* itemWorkBaseRef({
+        cwd: repository.repository,
+        branches,
+        item,
+        read,
+      }).pipe(
+        withHosts,
+        Effect.provideService(GitVcsDriver.GitVcsDriver, git),
+        Effect.catchTags({
+          ParentBranchError: (error) => Effect.fail(unpublished(error)),
+          ProjectStartBaseError: () =>
+            Effect.fail(
+              unpublished({ reason: "start_base", parent: parent.key, branch: parentBranch }),
+            ),
+        }),
+      );
+      if (base === state.repositories?.[repository.position]?.baseRef) continue;
+      // Read by core's `create_pr` for the pull request's base, as a new worktree's branch records it.
+      const record = (key: string, value: string) =>
+        git
+          .execute({
+            operation: "FactoryPullRequest.parentBase",
+            cwd: repository.path,
+            args: ["config", `branch.${state.branch}.${key}`, value],
+            allowNonZeroExit: true,
+            timeoutMs: 30_000,
+          })
+          .pipe(
+            Effect.catchTags({ GitCommandError: () => Effect.succeed({ exitCode: 1 }) }),
+            Effect.flatMap(({ exitCode }) =>
+              exitCode === 0
+                ? Effect.void
+                : Effect.fail(
+                    unpublished({
+                      reason: "create_failed",
+                      parent: parent.key,
+                      branch: parentBranch,
+                    }),
+                  ),
+            ),
+          );
+      yield* record("t3-merge-base", branchOfRef(base));
+      yield* record("t3-merge-base-ref", base);
+      moved.push({ path: repository.repository, name: repository.name, baseRef: base });
+    }
+    if (moved.length > 0) yield* report(moved);
+  });
+
+  const withHosts = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Option.isSome(hosts)
+      ? Effect.provideService(
+          effect,
+          SourceControlProviderRegistry.SourceControlProviderRegistry,
+          hosts.value,
+        )
+      : effect;
+
+  /**
    * One open pull request in each repository a workspace's commits changed, gated before any push
    * and recorded as each opens; a round pushes those whose branch lacks the approved commit, and
    * opens one where none is open yet. A merged one is left alone. Each body lists the others.
@@ -1398,6 +1551,17 @@ const make = Effect.gen(function* () {
 
     const item = yield* work.getItem(itemReader(deliveryId), { ref: delivery.itemRef });
     const expectedBranch = state.branch;
+    // A submodule is no repository the delivery started, so its pull request keeps its own base.
+    if (item.parent) {
+      yield* onParentBranches(
+        delivery,
+        item,
+        changed.filter(
+          ({ recorded, submoduleOf }) => recorded === undefined && submoduleOf === undefined,
+        ),
+        report,
+      );
+    }
     const prBody = renderPullRequestBody({
       item,
       tasks: [{ ...basis.task, title: basis.task.title ?? item.title }],
@@ -2628,6 +2792,15 @@ const make = Effect.gen(function* () {
       const identity = yield* identities.resolve(project.workspaceRoot);
       const outcome = yield* openParentPullRequest({
         cwd: project.workspaceRoot,
+        // Every repository of the workspace: another child may have changed one this one did not.
+        ...(delivery.state.repositories === undefined
+          ? {}
+          : {
+              repositories: delivery.state.repositories.map((repository) => ({
+                cwd: repository.path,
+                name: repository.name ?? path.basename(repository.path),
+              })),
+            }),
         child: delivery.itemRef,
         childPullRequestUrl: delivery.state.pullRequest?.url ?? null,
         projectRepository: sourceControlDefinitions.repositorySelector(
@@ -2637,12 +2810,20 @@ const make = Effect.gen(function* () {
         work,
         actor: itemWriter(delivery.deliveryId),
         noteKey: `factory:${delivery.deliveryId}`,
-        pullRequestOf: (ref) =>
+        pullRequestOf: (ref, repository) =>
           deliveries.listByItem(ref).pipe(
             Effect.map((stored) => {
-              const merged = stored.findLast(
-                ({ state }) => state.status === "done" && state.pullRequest !== null,
-              )?.state.pullRequest;
+              const merged =
+                repository === undefined
+                  ? stored.findLast(
+                      ({ state }) => state.status === "done" && state.pullRequest !== null,
+                    )?.state.pullRequest
+                  : stored
+                      .filter(({ state }) => state.status === "done")
+                      .flatMap(({ state }) => state.repositories ?? [])
+                      .findLast(
+                        (each) => each.path === repository && each.pullRequest !== undefined,
+                      )?.pullRequest;
               return merged == null ? undefined : { number: merged.number, url: merged.url };
             }),
             Effect.orElseSucceed(() => undefined),
@@ -2830,10 +3011,9 @@ const make = Effect.gen(function* () {
       );
 
   /**
-   * Merges a workspace's open pull requests one after another in `workspaceMergeOrder`, each at
-   * its repository's approved commit, after reading every one first: one merged already is not
-   * asked for again, and unless all the rest can merge, none is asked for. A refusal stops the
-   * merges there.
+   * Merges a workspace's open pull requests at their approved commits, submodules innermost first
+   * then `workspaceMergeOrder`, after reading each: none unless all can, a refusal stops there. A
+   * repository whose merged submodule's base lacks its pin is not merged; its pins are reported.
    */
   const mergeWorkspace = Effect.fn("FactoryPullRequest.mergeWorkspace")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
@@ -2845,14 +3025,27 @@ const make = Effect.gen(function* () {
     const checkouts = yield* checkoutsOf(state);
     if (checkouts === null) return yield* missing;
     const { receipt } = basis.task;
-    const ordered = yield* Effect.forEach(
-      workspaceMergeOrder(state).flatMap(({ position, pullRequest }) =>
+    const depth = (name: string): number => {
+      const owner = checkouts.find((checkout) => checkout.name === name)?.submoduleOf;
+      return owner === undefined ? 0 : 1 + depth(owner);
+    };
+    const submodules = (state.submodules ?? [])
+      .flatMap(({ name, pullRequest }) =>
         pullRequest === undefined || pullRequest.outcome === "closed"
           ? []
-          : [{ position, pullRequest }],
-      ),
-      ({ position, pullRequest }) => {
-        const checkout = checkouts[position];
+          : [{ checkout: checkouts.find((checkout) => checkout.name === name), pullRequest }],
+      )
+      .toSorted((a, b) => depth(b.checkout?.name ?? "") - depth(a.checkout?.name ?? ""));
+    const ordered = yield* Effect.forEach(
+      [
+        ...submodules,
+        ...workspaceMergeOrder(state).flatMap(({ position, pullRequest }) =>
+          pullRequest === undefined || pullRequest.outcome === "closed"
+            ? []
+            : [{ checkout: checkouts[position], pullRequest }],
+        ),
+      ],
+      ({ checkout, pullRequest }) => {
         const approvedSha = receipt.repositories?.find(
           ({ path }) => path === checkout?.name,
         )?.headSha;
@@ -2861,6 +3054,7 @@ const make = Effect.gen(function* () {
           : Effect.succeed({
               repository: checkout.name,
               cwd: checkout.path,
+              submoduleOf: checkout.submoduleOf,
               pullRequest,
               approvedSha,
             });
@@ -2921,28 +3115,32 @@ const make = Effect.gen(function* () {
       });
     }
     // Verified as a whole, the workspace merges only on top of everything each base holds. Once
-    // one of its pull requests merged, a base that moved since holds the delivery's own work.
-    if (options.verifiesOnBase && merged.length === 0) {
-      const bases = yield* Effect.forEach(rest, (each) =>
-        Effect.gen(function* () {
-          const base =
-            each.saved === null
-              ? null
-              : yield* readBaseConflict({
-                  worktreePath: each.cwd,
-                  branch: state.branch,
-                  baseBranch: each.saved.baseBranch,
-                }).pipe(Effect.provideContext(context));
-          const held =
-            base === null ? null : yield* holdsCommit(each.cwd, each.approvedSha, base.sha);
-          if (base === null || held === null) {
-            return yield* new FactoryPullRequestBaseUnreadableError({
-              deliveryId,
-              number: each.pullRequest.number,
-            });
-          }
-          return { ...each, base, held };
-        }),
+    // one of its repositories merged, a base that moved since holds the delivery's own work. A
+    // submodule's base is brought in by its merge, and its repository's new pin is verified then,
+    // so a merged submodule leaves every repository's base to check.
+    if (options.verifiesOnBase && merged.every(({ submoduleOf }) => submoduleOf !== undefined)) {
+      const bases = yield* Effect.forEach(
+        rest.filter(({ submoduleOf }) => submoduleOf === undefined),
+        (each) =>
+          Effect.gen(function* () {
+            const base =
+              each.saved === null
+                ? null
+                : yield* readBaseConflict({
+                    worktreePath: each.cwd,
+                    branch: state.branch,
+                    baseBranch: each.saved.baseBranch,
+                  }).pipe(Effect.provideContext(context));
+            const held =
+              base === null ? null : yield* holdsCommit(each.cwd, each.approvedSha, base.sha);
+            if (base === null || held === null) {
+              return yield* new FactoryPullRequestBaseUnreadableError({
+                deliveryId,
+                number: each.pullRequest.number,
+              });
+            }
+            return { ...each, base, held };
+          }),
       );
       const moved = bases.filter(({ held }) => !held);
       const [conflicting] = moved.filter(({ base }) => base.files.length > 0);
@@ -2966,8 +3164,55 @@ const make = Effect.gen(function* () {
         } as const;
       }
     }
+    // Each merged submodule's base, as its host reported it, with the commit that merged it.
+    const mergedSubmodules = new Map(
+      merged.flatMap(({ repository, saved }) => (saved === null ? [] : [[repository, saved]])),
+    );
+    /** The pins of `owner` to move to a commit its merged submodules' bases hold. */
+    const pinsOf = Effect.fnUntraced(function* (owner: (typeof rest)[number]) {
+      const pins: Array<FactoryMovedPin> = [];
+      for (const submodule of ordered) {
+        const saved = mergedSubmodules.get(submodule.repository);
+        if (submodule.submoduleOf !== owner.repository || saved === undefined) continue;
+        const pin = yield* readMergedPin({
+          ownerPath: owner.cwd,
+          ownerCommit: owner.approvedSha,
+          relative:
+            owner.repository === ""
+              ? submodule.repository
+              : submodule.repository.slice(owner.repository.length + 1),
+          submodulePath: submodule.cwd,
+          branch: state.branch,
+          baseBranch: saved.baseBranch,
+          mergeCommit: saved.mergeCommitSha,
+          approvedSha: submodule.approvedSha,
+        }).pipe(Effect.provideContext(context));
+        if (pin === null) {
+          return yield* new FactoryPullRequestBaseUnreadableError({
+            deliveryId,
+            number: submodule.pullRequest.number,
+          });
+        }
+        if (pin.type === "moved") {
+          pins.push({
+            name: owner.repository,
+            submodule: submodule.repository,
+            commit: pin.commit,
+            reviewed: pin.reviewed,
+          });
+        }
+      }
+      return pins;
+    });
     let allMerged = true;
     for (const [at, each] of rest.entries()) {
+      // A repository merges only once it pins its merged submodules where their bases hold them,
+      // so its pins never name a commit only the delivery's branch held.
+      const pins = yield* pinsOf(each);
+      if (pins.length > 0) {
+        const later = yield* Effect.forEach(rest.slice(at + 1), pinsOf);
+        return { type: "base_moved", pins: [...pins, ...later.flat()] } as const;
+      }
       const stopped = (cause: unknown) =>
         new FactoryWorkspaceMergeStoppedError({
           deliveryId,
@@ -3002,7 +3247,13 @@ const make = Effect.gen(function* () {
         mergedAlready,
       ).pipe(Effect.mapError(stopped));
       const saved = yield* readSaved(delivery, each.pullRequest, basis.author, each.cwd);
-      if (saved?.state !== "merged") allMerged = false;
+      if (saved?.state === "merged" && each.submoduleOf !== undefined) {
+        mergedSubmodules.set(each.repository, saved);
+      } else if (saved?.state !== "merged") {
+        // Its repository waits for it: a pin is moved only once the commit it merged is known.
+        if (each.submoduleOf !== undefined) return { type: "merged", merged: false } as const;
+        allMerged = false;
+      }
     }
     return { type: "merged", merged: allMerged } as const;
   });
@@ -3013,14 +3264,6 @@ const make = Effect.gen(function* () {
       const { pullRequest } = state;
       if (pullRequest === null)
         return yield* new FactoryPullRequestBasisMissingError({ deliveryId });
-      if (publishedSubmodule(state)) {
-        return yield* new FactoryPullRequestSubmoduleMergeError({
-          deliveryId,
-          submodules: (state.submodules ?? []).flatMap(({ name, pullRequest }) =>
-            pullRequest === undefined ? [] : [name],
-          ),
-        });
-      }
       if (state.repositories !== undefined) return yield* mergeWorkspace(delivery, options);
       const basis =
         state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
@@ -3227,10 +3470,121 @@ const make = Effect.gen(function* () {
     return current.headSha;
   });
 
+  /**
+   * A round of pins: each merged submodule checked out at its new commit and committed in the
+   * repository that pins it, then each such repository's new commit in the one that pins it in
+   * turn, innermost first, one commit in each, every one checked at its approved commit first.
+   * When one cannot commit, every repository and submodule of the round is put back.
+   */
+  const refreshPins = Effect.fn("FactoryPullRequest.refreshPins")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    pins: ReadonlyArray<FactoryMovedPin>,
+  ) {
+    const { deliveryId, state } = delivery;
+    const missing = new FactoryPullRequestBasisMissingError({ deliveryId });
+    const basis = yield* basisOf(delivery);
+    const checkouts = yield* checkoutsOf(state);
+    if (checkouts === null) return yield* missing;
+    const approvedOf = (name: string) =>
+      basis.task.receipt.repositories?.find(({ path }) => path === name)?.headSha;
+    const relativeIn = (owner: string, name: string) =>
+      owner === "" ? name : name.slice(owner.length + 1);
+    const depth = (name: string): number => {
+      const owner = checkouts.find((checkout) => checkout.name === name)?.submoduleOf;
+      return owner === undefined ? 0 : 1 + depth(owner);
+    };
+    // Each repository pinning a merged submodule, and each pinning one of those in turn.
+    const owners = new Set<string>();
+    const addOwner = (name: string) => {
+      owners.add(name);
+      const owner = checkouts.find((checkout) => checkout.name === name)?.submoduleOf;
+      if (owner !== undefined) addOwner(owner);
+    };
+    for (const pin of pins) addOwner(pin.name);
+    const located = <A extends { readonly name: string }>(each: A, name = each.name) => {
+      const checkout = checkouts.find((at) => at.name === name);
+      const approvedSha = approvedOf(name);
+      return checkout === undefined || approvedSha === undefined
+        ? Effect.fail(missing)
+        : Effect.succeed({
+            ...each,
+            path: checkout.path,
+            approvedSha,
+            submoduleOf: checkout.submoduleOf,
+          });
+    };
+    const targets = (yield* Effect.forEach([...owners], (name) => located({ name }))).toSorted(
+      (a, b) => depth(b.name) - depth(a.name),
+    );
+    const moved = yield* Effect.forEach(pins, (pin) => located(pin, pin.submodule));
+    for (const target of targets) {
+      yield* requireApproved(
+        deliveryId,
+        { worktreePath: target.path, approvedSha: target.approvedSha },
+        target.name,
+      );
+    }
+    const putBack = Effect.forEach(
+      [
+        ...targets.map(({ path, approvedSha }) => ({
+          path,
+          args: ["reset", "--hard", "--quiet", approvedSha],
+        })),
+        ...moved.map(({ path, approvedSha }) => ({
+          path,
+          args: ["checkout", "--quiet", "--detach", approvedSha],
+        })),
+      ],
+      ({ path, args }) =>
+        git.execute({
+          operation: "FactoryPullRequest.refreshPins.putBack",
+          cwd: path,
+          args,
+          allowNonZeroExit: true,
+          timeoutMs: 30_000,
+        }),
+      { discard: true },
+    );
+    for (const [at, target] of targets.entries()) {
+      const moving = moved.filter((pin) => pin.name === target.name);
+      const children = targets
+        .slice(0, at)
+        .filter(({ submoduleOf }) => submoduleOf === target.name);
+      const committed = yield* commitPins({
+        ownerPath: target.path,
+        moving: moving.map(({ path, commit }) => ({ submodulePath: path, commit })),
+        relatives: [
+          ...moving.map(({ submodule }) => submodule),
+          ...children.map(({ name }) => name),
+        ].map((name) => relativeIn(target.name, name)),
+      }).pipe(
+        Effect.provideContext(context),
+        Effect.catchTags({ GitCommandError: () => Effect.succeed(false) }),
+      );
+      if (committed) continue;
+      yield* putBack;
+      return yield* new FactoryPullRequestPinError({
+        deliveryId,
+        repository: target.name,
+        submodules: moving.map(({ submodule }) => submodule),
+      });
+    }
+    const current = yield* readDeliveryWorkspace(basis.worktreePath, checkouts).pipe(
+      Effect.provideContext(context),
+    );
+    yield* Effect.logInfo("Pinned each merged submodule to its merged commit; verifying again", {
+      deliveryId,
+      submodules: pins.map(({ submodule }) => submodule),
+      headSha: current.headSha,
+    });
+    return current.headSha;
+  });
+
   const refreshBase: FactoryPullRequest["Service"]["refreshBase"] = Effect.fn(
     "FactoryPullRequest.refreshBase",
   )(
     function* (delivery, effect) {
+      if ("pins" in effect) return yield* refreshPins(delivery, effect.pins);
       if ("repositories" in effect) {
         return yield* refreshWorkspace(delivery, effect.repositories);
       }
@@ -3262,7 +3616,11 @@ const make = Effect.gen(function* () {
               new FactoryPullRequestBaseMergeError({
                 deliveryId: delivery.deliveryId,
                 baseBranch:
-                  "repositories" in effect ? (effect.repositories[0]?.branch ?? "") : effect.branch,
+                  "pins" in effect
+                    ? ""
+                    : "repositories" in effect
+                      ? (effect.repositories[0]?.branch ?? "")
+                      : effect.branch,
                 conflicted: false,
               }),
             ),

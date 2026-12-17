@@ -165,8 +165,13 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
   and names that repository. Restore it or review again. A review never lists a submodule, so a
   reviewed delivery that changed one publishes nothing and names the submodule; deliver such a
   change from Factory without a review.
-- **Not yet supported:** an item under a parent, such as a ticket under an epic, is refused in such
-  a project. Deliver an item with no parent from Factory instead.
+- **An item under a parent** starts each repository from the parent's branch where it exists, and
+  from the repository's own base where it does not yet. The parent's branch is made and pushed in a
+  repository only when the item's pull request there is opened, so a repository no child changes
+  never gets one; each of the item's pull requests targets the parent's branch of its repository.
+  When that branch cannot be made or pushed, the delivery blocks naming the repository. Once every
+  child is done, Factory opens one pull request from the parent's branch in each repository where
+  it has commits its base lacks, each naming the others, and one note on the parent links them all.
 - **A submodule is a repository of the delivery too.** In a project of several repositories, a
   submodule checked out in one of them is verified and reviewed with the rest. To change it, the
   author commits inside it on the delivery's branch, then commits its new pin in the repository
@@ -174,9 +179,12 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
   first, then the one that pins it, and each lists the others. A submodule the delivery did not
   change, or only moved to a commit its remote already holds, gets nothing. A changed submodule
   with no remote Factory can push to blocks before anything is published, naming it.
-- **Factory does not merge a delivery that changed a submodule yet**, even when the pipeline merges
-  automatically. Merge its pull requests yourself, the submodule's before the one that pins it;
-  Factory finishes the delivery once all of them merged.
+- **A submodule's pull request merges first.** When its host gives the merged work a new commit,
+  as a squash merge does, Factory pins that commit in the repository that holds the submodule,
+  verifies the workspace again, then merges that repository. A clone of the merged repositories
+  with `--recurse-submodules` then finds every pinned commit. If the submodule's merged files
+  differ from those reviewed, because its base moved meanwhile, the workspace is reviewed again
+  first.
 
 In a project of one repository, Factory never pushes a commit made inside a submodule: a branch
 that moves a submodule to a commit made there, and not yet on the submodule's remote, blocks

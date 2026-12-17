@@ -94,7 +94,6 @@ const startCode = (error: DeliverError, reason: FactoryErrorReason): FactoryMcpF
       return "no_remote";
     case "FactoryParentRetiredError":
       return "unsupported_source";
-    case "FactorySeveralRepositoriesError":
     case "FactoryTooManyRepositoriesError":
       return "several_repositories";
     case "FactoryRepositoryUnreadyError":
@@ -265,8 +264,7 @@ const skipReasonOf = (skip: FactoryService.FactoryQueueSkip) => {
         retryAt: skip.failure.retryAt,
       };
     // Named as a start of the item would be refused.
-    case "project_refused":
-    case "item_refused": {
+    case "project_refused": {
       const { code, message } = startFailure(skip.error);
       return { reason: code, message };
     }

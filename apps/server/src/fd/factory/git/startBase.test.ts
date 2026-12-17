@@ -575,3 +575,95 @@ describe("itemWorkBaseRef with a parent", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 });
+
+/** `startItem` as a repository of a project of several starts: it makes no parent branch. */
+const startInWorkspace = (cwd: string, key: string) =>
+  itemWorkBaseRef({ cwd, branches, item: items.get(key)!, read, parentBranches: "existing" });
+
+describe("itemWorkBaseRef across the repositories of one project", () => {
+  it.effect(
+    "starts each from the parent's branch where it exists, and makes it only where work is published",
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const [alpha, beta, gamma] = yield* Effect.all([repositories, repositories, repositories]);
+        const all = [alpha, beta, gamma];
+        const hasParentBranch = (remote: string) =>
+          Effect.map(remoteBranches(remote), (listed) => listed.has("release/KEY-5"));
+
+        // KEY-6 starts in every repository: none has the epic's branch, so each starts from its
+        // own base and nothing is made.
+        for (const { checkout } of all) {
+          assert.strictEqual(
+            yield* startInWorkspace(checkout, "KEY-6"),
+            "refs/remotes/origin/main",
+          );
+        }
+        for (const { remote } of all) assert.isFalse(yield* hasParentBranch(remote));
+
+        // KEY-6 changed alpha only: publishing makes the branch there, from main, and lands on it.
+        assert.strictEqual(
+          yield* startItem(alpha.checkout, "KEY-6"),
+          "refs/remotes/origin/release/KEY-5",
+        );
+        const alphaHost = path.join(alpha.root, "host");
+        yield* git(alphaHost, ["fetch", "--quiet", "origin"]);
+        yield* git(alphaHost, [
+          "checkout",
+          "--quiet",
+          "-b",
+          "release/KEY-5",
+          "origin/release/KEY-5",
+        ]);
+        yield* commit(alphaHost, "feat(KEY-6): merged into the epic");
+        yield* git(alphaHost, ["push", "--quiet", "origin", "release/KEY-5"]);
+        const merged = yield* head(alphaHost);
+        assert.isFalse(yield* hasParentBranch(beta.remote));
+
+        // KEY-7 starts on the epic's branch in alpha, with KEY-6 on it, and from main elsewhere.
+        const alphaBase = yield* startInWorkspace(alpha.checkout, "KEY-7");
+        assert.strictEqual(alphaBase, "refs/remotes/origin/release/KEY-5");
+        assert.strictEqual(yield* git(alpha.checkout, ["rev-parse", alphaBase]), merged);
+        assert.strictEqual(
+          yield* startInWorkspace(beta.checkout, "KEY-7"),
+          "refs/remotes/origin/main",
+        );
+        assert.strictEqual(
+          yield* startInWorkspace(gamma.checkout, "KEY-7"),
+          "refs/remotes/origin/main",
+        );
+
+        // KEY-7 changed alpha and beta: beta's branch is made now, from main, recording main.
+        assert.strictEqual(yield* startItem(alpha.checkout, "KEY-7"), alphaBase);
+        assert.strictEqual(
+          yield* startItem(beta.checkout, "KEY-7"),
+          "refs/remotes/origin/release/KEY-5",
+        );
+        assert.strictEqual(
+          (yield* remoteBranches(beta.remote)).get("release/KEY-5"),
+          (yield* remoteBranches(beta.remote)).get("main"),
+        );
+        assert.strictEqual(
+          yield* configOf(beta.checkout, "branch.release/KEY-5.t3-merge-base"),
+          "main",
+        );
+        // The epic's branch in alpha keeps what landed on it.
+        assert.strictEqual((yield* remoteBranches(alpha.remote)).get("release/KEY-5"), merged);
+        // No child changed gamma: its remote never gets the epic's branch.
+        assert.isFalse(yield* hasParentBranch(gamma.remote));
+      }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("starts from a grandparent's branch while the parent's does not exist yet", () =>
+    Effect.gen(function* () {
+      const { remote, checkout } = yield* repositories;
+      // KEY-6 made the epic's branch; KEY-9's story KEY-8 has none yet.
+      assert.strictEqual(yield* startItem(checkout, "KEY-6"), "refs/remotes/origin/release/KEY-5");
+      assert.strictEqual(
+        yield* startInWorkspace(checkout, "KEY-9"),
+        "refs/remotes/origin/release/KEY-5",
+      );
+      assert.isFalse((yield* remoteBranches(remote)).has("release/KEY-8"));
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+});
