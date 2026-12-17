@@ -202,14 +202,26 @@ export const reviewDestinationFacts = (
   { repository, source, sourcesOmitted, item }: AssistantReviewSnapshot["target"],
   resolve: M = mFallback,
 ): ReadonlyArray<ReviewFact> => [
-  {
-    key: "repository",
-    label: resolve(msg("Repository")),
-    value:
-      repository === null
-        ? resolve(msg("Could not be resolved"))
-        : `${repository.repository ?? repository.workspaceRoot} (${repository.provider})`,
-  },
+  ...(repository?.repositories === undefined
+    ? [
+        {
+          key: "repository",
+          label: resolve(msg("Repository")),
+          value:
+            repository === null
+              ? resolve(msg("Could not be resolved"))
+              : `${repository.repository ?? repository.workspaceRoot} (${repository.provider})`,
+        },
+      ]
+    : // Each of several by its name, where a push goes and the pull request it would open.
+      repository.repositories.map((each) => ({
+        key: `repository:${each.name}`,
+        label: resolve(msg("Repository")),
+        value: `${each.name || repository.workspaceRoot}: ${[
+          each.push.join(", "),
+          ...(each.repository === null ? [] : [each.repository]),
+        ].join(" → ")} (${each.provider})`,
+      }))),
   ...(source === null
     ? []
     : [

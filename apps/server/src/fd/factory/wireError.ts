@@ -26,7 +26,6 @@ export type FactoryServiceError =
   | FactorySettings.FactoryBranchPatternInvalidError
   | FactorySettings.FactoryVerifyCommandMissingError
   | FactoryService.FactoryParentRetiredError
-  | FactoryService.FactorySeveralRepositoriesError
   | FactoryService.FactoryTooManyRepositoriesError
   | FactoryService.FactoryRepositoryUnreadyError
   | FactoryService.FactoryDeliveryIdError
@@ -210,8 +209,6 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
         reason: "not_found",
         message: "The item's project is not on this environment.",
       });
-    // An existing reason, so a client that predates it shows the sentence.
-    case "FactorySeveralRepositoriesError":
     // Each names the setting or the repository, from the project's folder, and no Git text.
     case "FactoryTooManyRepositoriesError":
     case "FactoryRepositoryUnreadyError":

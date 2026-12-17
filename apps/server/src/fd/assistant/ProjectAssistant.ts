@@ -993,7 +993,8 @@ const make = Effect.gen(function* () {
                 const project = yield* projects.getById(input.projectId);
                 if (Option.isNone(project) || project.value.deletedAt !== null)
                   return yield* failure("The destination project is unavailable.");
-                if ((project.value.repositories?.length ?? 0) > 1)
+                // Factory lays out a project of several repositories; another worker cannot.
+                if (executor !== "factory" && (project.value.repositories?.length ?? 0) > 1)
                   return yield* failure(
                     "Multi-repository projects cannot currently create isolated worktrees. No worker was launched.",
                   );

@@ -351,13 +351,6 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
     const blockers: Array<{ readonly code: string; readonly message: string }> = [];
     const blockedManager = managerBlocker(manager, input.managerThreadId, input.projectId);
     if (blockedManager !== undefined) blockers.push(blockedManager);
-    if ((project.repositories?.length ?? 0) > 1) {
-      blockers.push({
-        code: "multi_repository",
-        message:
-          "Multi-repository projects cannot currently create isolated worktrees, so nothing can start here.",
-      });
-    }
     if (brief.goal.trim() === "" || brief.acceptanceCriteria.length === 0) {
       blockers.push({
         code: "incomplete_brief",
@@ -470,6 +463,12 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
         repository?.workspaceRoot,
         repository?.publication.provider,
         repository?.publication.repository,
+        ...(repository?.repositories ?? []).flatMap(({ name, publication }) => [
+          name,
+          publication.provider,
+          publication.repository,
+          ...publication.push,
+        ]),
       ].some((text) => (text?.length ?? 0) > REVIEW_LIMITS.line) ||
       usedRoles.some((role) => exceedsRole(preview.roles[role])) ||
       exceedsCommand(preview.verifyCommand) ||
@@ -709,6 +708,18 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
                 workspaceRoot: clip.text(execution.repository.workspaceRoot),
                 provider: clip.text(execution.repository.publication.provider),
                 repository: clip.optional(execution.repository.publication.repository),
+                ...(execution.repository.repositories === undefined
+                  ? {}
+                  : {
+                      repositories: execution.repository.repositories.map(
+                        ({ name, publication }) => ({
+                          name: clip.text(name),
+                          push: publication.push.map((url) => clip.text(url)),
+                          provider: clip.text(publication.provider),
+                          repository: clip.optional(publication.repository),
+                        }),
+                      ),
+                    }),
               },
         kind: observed.kind,
         kindFixed: observed.kindFixed,
@@ -883,11 +894,7 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
       return yield* refusal(STALE);
     }
     const project = Option.getOrUndefined(yield* projects.getById(input.projectId));
-    if (
-      project === undefined ||
-      project.deletedAt !== null ||
-      (project.repositories?.length ?? 0) > 1
-    ) {
+    if (project === undefined || project.deletedAt !== null) {
       return yield* refusal(STALE);
     }
     const attempts = yield* admission.ideaAttempts({

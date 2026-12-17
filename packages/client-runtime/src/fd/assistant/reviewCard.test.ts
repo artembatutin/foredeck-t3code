@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  reviewDestinationFacts,
   reviewDraftChanged,
   reviewDraftOf,
   reviewEditable,
@@ -321,5 +322,52 @@ describe("what the review shows of its settings", () => {
     expect(availability.blockers).toEqual(["No verify command."]);
     expect(availability.reasons).toHaveLength(2);
     expect(availability.action).toBe("Resume delivery");
+  });
+
+  describe("where a start publishes", () => {
+    const target = {
+      repository: {
+        workspaceRoot: "/projects/alpha",
+        provider: "github",
+        repository: "github.com/owner/alpha",
+      },
+      kind: "single" as const,
+      kindFixed: false,
+      source: null,
+      sources: [],
+      sourcesOmitted: 0,
+      item: null,
+    };
+
+    it("names one repository's pull request target, as before", () => {
+      expect(reviewDestinationFacts(target)[0]).toEqual({
+        key: "repository",
+        label: "Repository",
+        value: "github.com/owner/alpha (github)",
+      });
+    });
+
+    it("lists each of several repositories with its push and its pull request target", () => {
+      const facts = reviewDestinationFacts({
+        ...target,
+        repository: {
+          ...target.repository,
+          repositories: [
+            {
+              name: "",
+              push: ["git@github.com:owner/alpha.git"],
+              provider: "github",
+              repository: "github.com/owner/alpha",
+            },
+            { name: "docs", push: ["/srv/docs.git"], provider: "unknown", repository: null },
+          ],
+        },
+      }).filter(({ label }) => label === "Repository");
+      expect(facts.map(({ value }) => value)).toEqual([
+        "/projects/alpha: git@github.com:owner/alpha.git → github.com/owner/alpha (github)",
+        "docs: /srv/docs.git (unknown)",
+      ]);
+      expect(new Set(facts.map(({ key }) => key)).size).toBe(2);
+    });
   });
 });
