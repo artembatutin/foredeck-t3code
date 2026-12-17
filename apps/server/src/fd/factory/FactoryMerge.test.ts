@@ -1,7 +1,15 @@
 import { assert, describe, it } from "@effect/vitest";
-import { AuthWorkReadScope, AuthWorkWriteScope, type ProjectId } from "@t3tools/contracts";
+import {
+  AuthWorkReadScope,
+  AuthWorkWriteScope,
+  type ProjectId,
+  PullRequestOperationError,
+  SourceControlProviderKind,
+} from "@t3tools/contracts";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
+import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -11,17 +19,21 @@ import * as Path from "effect/Path";
 import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as Factory from "./index.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
-import { isTerminalRunStatus } from "./pipeline/state.ts";
+import { type FactoryBlock, isTerminalRunStatus } from "./pipeline/state.ts";
 import {
+  authorCommits,
   drainFactory,
   fakePullRequest,
   git,
   stateOf,
+  type Services,
   threadProjection,
   verifyCommands,
   withProject,
+  type World,
 } from "./testkit/deliveryHarness.ts";
 import {
+  awaitedRun,
   itemStatus,
   linkOf,
   linkPullRequest,
@@ -29,6 +41,7 @@ import {
   editTaskFile,
   openParent,
   openSingle,
+  passingReview,
   settleThread,
   statusWrites,
   syncPullRequest,
@@ -1118,4 +1131,189 @@ describe("Factory's close-out reads what is there now", () => {
       { work: writes.work },
     );
   });
+});
+
+/** A host's refusal of one merge for a reason of its own: a required check has not passed. */
+const checksRefusal = new PullRequestOperationError({
+  operation: "runAction",
+  detail: "GitHub could not merge the pull request.",
+  cause: new PullRequestProviderError({
+    provider: SourceControlProviderKind.make("github"),
+    operation: "mergeChangeRequest",
+    reason: "failed",
+    detail: "GitHub could not merge the pull request.",
+    cause: new GitHubRequestPolicy.GitHubApiResponseError({
+      host: "github.com",
+      operation: "mergePullRequest",
+      status: 405,
+      githubErrors: ["Required status check is expected"],
+    }),
+  }),
+});
+
+/** Reviews of a workspace cite a file by its repository. */
+const workspaceReview = {
+  ...passingReview(),
+  acceptance: passingReview().acceptance.map((criterion) => ({
+    ...criterion,
+    paths: ["api/export.ts"],
+  })),
+};
+
+/** The project's merge order, saved before its delivery starts. */
+const saveMergeOrder = (projectId: ProjectId, repositoryMergeOrder: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const settings = yield* Factory.FactorySettings.FactorySettings;
+    const current = yield* settings.get(projectId);
+    yield* settings.set(projectId, { ...current, repositoryMergeOrder });
+  }).pipe(Effect.orDie);
+
+/** The delivery's reviewer passes the round it awaits. */
+const workspaceReviewPasses = (world: World, deliveryId: FactoryDeliveryId) =>
+  Effect.gen(function* () {
+    const reviewer = yield* awaitedRun(deliveryId);
+    yield* Effect.flatMap(service, (factory) =>
+      factory.submitReview({ threadId: reviewer.threadId, review: workspaceReview }),
+    );
+    yield* world.endRun(reviewer.runId, "completed");
+    yield* drainFactory;
+  }).pipe(Effect.orDie);
+
+/**
+ * A delivery across `api`, `docs` and `web`, with the merge order `web` then `api` saved as it
+ * starts and changed after, run until its three pull requests are open and, with a pipeline that
+ * merges by itself, past its merge.
+ */
+const deliverWorkspace = (world: World) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    yield* saveMergeOrder(world.projectId, ["web", "api"]);
+    const author = yield* world.start;
+    // The delivery keeps the order it started with.
+    yield* saveMergeOrder(world.projectId, ["docs"]);
+    const repository = (name: string) => path.join(author.worktreePath, name);
+    for (const name of ["api", "docs", "web"]) {
+      yield* authorCommits(
+        repository(name),
+        `feat: add the ${name} export`,
+        `export const ${name[0]} = 1;\n`,
+      );
+    }
+    yield* world.endRun(author.runId, "completed");
+    yield* drainFactory;
+    yield* workspaceReviewPasses(world, author.deliveryId);
+    const state = yield* stateOf(author.deliveryId);
+    const pullRequestOf = (name: string) =>
+      state.repositories?.find((each) => each.name === name)?.pullRequest ??
+      assert.fail(`No pull request in ${name}.`);
+    const headOf = (name: string) => git(repository(name), ["rev-parse", "HEAD"]);
+    return {
+      ...author,
+      state,
+      api: pullRequestOf("api"),
+      docs: pullRequestOf("docs"),
+      web: pullRequestOf("web"),
+      heads: { api: yield* headOf("api"), docs: yield* headOf("docs"), web: yield* headOf("web") },
+    };
+  }).pipe(Effect.orDie);
+
+const inWorkspace = <A, E>(
+  body: (world: World) => Effect.Effect<A, E, Services>,
+  options: Omit<NonNullable<Parameters<typeof withProject>[2]>, "repositories"> = {},
+) =>
+  withProject(verifyCommands.passes, body, {
+    ...options,
+    repositories: { names: ["api", "docs", "web"] },
+  }).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true));
+
+const detailOf = (state: { readonly block?: FactoryBlock | null }) =>
+  state.block?.reason === "effect_failed" ? state.block.detail : assert.fail("No failed effect.");
+
+describe("Factory merging a delivery's pull requests across several repositories", () => {
+  it.live("merges each at its reviewed commit in the order the delivery started with", () =>
+    inWorkspace(
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, api, docs, web, heads } = yield* deliverWorkspace(world);
+          // `web` and `api` as saved, then `docs`, which the order does not name.
+          assert.deepStrictEqual(world.hostedMerges, [
+            { number: web.number, expectedHeadSha: heads.web },
+            { number: api.number, expectedHeadSha: heads.api },
+            { number: docs.number, expectedHeadSha: heads.docs },
+          ]);
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.deepStrictEqual(
+            done.repositories?.map(({ name, pullRequest }) => [name, pullRequest?.outcome]),
+            [
+              ["api", "merged"],
+              ["docs", "merged"],
+              ["web", "merged"],
+            ],
+          );
+          assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+        }),
+      { merge: "automatic" },
+    ),
+  );
+
+  it.live("merges none when the second cannot merge at the start, and says which and why", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const factory = yield* service;
+        const { deliveryId, api } = yield* deliverWorkspace(world);
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "pr_open");
+        world.setHostedMergeability(api.number, "conflicting");
+
+        // The owner's merge.
+        yield* factory.merge(deliveryId).pipe(Effect.orDie);
+        yield* drainFactory;
+        assert.deepStrictEqual(world.hostedMerges, []);
+        const blocked = yield* stateOf(deliveryId);
+        assert.strictEqual(blocked.status, "blocked");
+        assert.strictEqual(
+          detailOf(blocked),
+          `Factory could not merge the pull request. No pull request was merged, as not every one can merge at its reviewed commit: #${api.number} in repository api conflicts with its base branch. Resume once each can.`,
+        );
+      }),
+    ),
+  );
+
+  it.live("stops when the host refuses the second, leaving the third open, and goes on after", () =>
+    inWorkspace((world) =>
+      Effect.gen(function* () {
+        const factory = yield* service;
+        const { deliveryId, api, docs, web, heads } = yield* deliverWorkspace(world);
+        world.hostMergeAnswers.push(Effect.void, Effect.fail(checksRefusal));
+
+        yield* factory.merge(deliveryId).pipe(Effect.orDie);
+        yield* drainFactory;
+        assert.deepStrictEqual(
+          world.hostedMerges.map(({ number }) => number),
+          [web.number, api.number],
+        );
+        const blocked = yield* stateOf(deliveryId);
+        assert.strictEqual(blocked.status, "blocked");
+        const detail = detailOf(blocked);
+        assert.include(detail, `#${api.number} in repository api was not merged:`);
+        assert.include(detail, "Required status check is expected");
+        assert.include(detail, `Merged: #${web.number} in repository web.`);
+        assert.include(detail, `Not tried: #${docs.number} in repository docs.`);
+        assert.notStrictEqual(yield* itemStatus(world.itemRef), "done");
+
+        // After a resume, the merge reads each first and asks only for those not merged yet.
+        yield* factory.resume(deliveryId).pipe(Effect.orDie);
+        yield* drainFactory;
+        const resumed = yield* stateOf(deliveryId);
+        assert.strictEqual(resumed.status, "pr_open");
+        yield* factory.merge(deliveryId).pipe(Effect.orDie);
+        yield* drainFactory;
+        assert.deepStrictEqual(world.hostedMerges.slice(2), [
+          { number: api.number, expectedHeadSha: heads.api },
+          { number: docs.number, expectedHeadSha: heads.docs },
+        ]);
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+      }),
+    ),
+  );
 });

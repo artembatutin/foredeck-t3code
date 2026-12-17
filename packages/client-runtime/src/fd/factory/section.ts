@@ -420,15 +420,14 @@ const factoryControlsNote = (input: {
 export type FactoryMergeDecider = FactoryPipelineSettings["merge"];
 
 /**
- * Whether a delivery's open pull request merges by itself under its project's pipeline. Factory
- * merges none of a workspace of several repositories' pull requests, so its owner merges each.
+ * Whether a delivery's open pull request merges by itself under its project's pipeline; in a
+ * workspace of several repositories, every one of them, one after another.
  */
 const mergesAutomatically = (
-  delivery: Pick<FactoryDelivery, "status" | "pullRequest" | "repositories">,
+  delivery: Pick<FactoryDelivery, "status" | "pullRequest">,
   merge: FactoryMergeDecider | undefined,
 ) =>
   merge === "automatic" &&
-  delivery.repositories === undefined &&
   delivery.status === "pr_open" &&
   delivery.pullRequest !== undefined &&
   delivery.pullRequest.outcome === undefined;
@@ -516,10 +515,7 @@ export interface FactoryDeliveryView {
   readonly ended: boolean;
   /** What it comes to now, for the top of the delivery. */
   readonly nextAction: FactoryNextActionView;
-  /**
-   * Whether its open pull request merges by itself, as the project's pipeline says; never for a
-   * workspace of several repositories, whose owner merges each.
-   */
+  /** Whether its open pull requests merge by themselves, as the project's pipeline says. */
   readonly mergesAutomatically: boolean;
   /**
    * Its one line of facts while its pull request waits for its owner, or once done; undefined

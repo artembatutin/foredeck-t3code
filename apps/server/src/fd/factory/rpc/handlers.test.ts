@@ -290,6 +290,7 @@ describe("Factory RPC errors", () => {
       resume: () => unexpected,
       cancel: () => unexpected,
       closeItemOnMerge: () => unexpected,
+      merge: () => unexpected,
       runOnModel: () => unexpected,
       redispatch: () => unexpected,
       ensureDeferred: () => unexpected,

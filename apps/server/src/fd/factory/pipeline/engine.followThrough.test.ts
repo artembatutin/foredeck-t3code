@@ -1474,7 +1474,7 @@ describe("Factory engine: the pull requests of a workspace of several repositori
       },
     } as const satisfies FactoryDeliveryState;
 
-    it("merges none of a workspace's pull requests itself, so its owner merges each", () => {
+    it("merges every pull request of a workspace in one merge once they open", () => {
       const publishing: FactoryDeliveryState = {
         ...automatic,
         status: "approved",
@@ -1488,24 +1488,36 @@ describe("Factory engine: the pull requests of a workspace of several repositori
         pullRequest,
         watch: watch(200),
       });
-      expect(opened.effects).toEqual([]);
+      expect(opened.effects).toEqual([{ id: 8, type: "merge_pr" }]);
       expect(opened.delivery.status).toBe("pr_open");
-      expect(opened.delivery.awaiting).toBeNull();
-      // Feedback on either starts a round at once.
-      expect(advance(opened.delivery, webWake).delivery.stage).toBe("follow_through");
     });
 
-    it("awaits nothing once a merge it asked for resolves, with another still open", () => {
+    it("takes every one as merged once its merge resolves merged, and closes out", () => {
       const merging: FactoryDeliveryState = {
         ...automatic,
         effectsIssued: 7,
         awaiting: { type: "effect", effect: { id: 7, type: "merge_pr" } },
       };
       const step = advance(merging, { type: "pr.merge_requested", effectId: 7, merged: true });
+      expect(step.effects).toEqual([{ id: 8, type: "close_out" }]);
+      expect(step.delivery.repositories?.map((each) => each.pullRequest?.outcome)).toEqual([
+        "merged",
+        undefined,
+        "merged",
+      ]);
+      expect(step.delivery.pullRequest).toEqual({ ...web, outcome: "merged" });
+    });
+
+    it("awaits nothing once a merge the host only took in resolves, with others still open", () => {
+      const merging: FactoryDeliveryState = {
+        ...automatic,
+        effectsIssued: 7,
+        awaiting: { type: "effect", effect: { id: 7, type: "merge_pr" } },
+      };
+      const step = advance(merging, { type: "pr.merge_requested", effectId: 7, merged: false });
       expect(step.effects).toEqual([]);
       expect(step.delivery.status).toBe("pr_open");
       expect(step.delivery.awaiting).toBeNull();
-      expect(step.delivery.pullRequest).toEqual(web);
       expect(advance(step.delivery, webWake).delivery.awaiting).toEqual({
         type: "run",
         threadId: author,

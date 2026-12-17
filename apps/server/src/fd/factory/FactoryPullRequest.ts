@@ -83,6 +83,7 @@ import {
   followedThread,
   MERGE_CONFLICT_TEXT,
   receiptFailed,
+  workspaceMergeOrder,
 } from "./pipeline/state.ts";
 import type {
   FactoryDeliveryState,
@@ -364,6 +365,58 @@ export class FactoryPullRequestMergeError extends Schema.TaggedError<FactoryPull
   }
 }
 
+/** A workspace's pull request, by its repository's name there. */
+const WorkspacePullRequest = Schema.Struct({ repository: Schema.String, number: Schema.Number });
+
+const listed = (pullRequests: ReadonlyArray<typeof WorkspacePullRequest.Type>) =>
+  pullRequests.length === 0
+    ? "none"
+    : pullRequests
+        .map(({ repository, number }) => `#${number} in repository ${repository}`)
+        .join(", ");
+
+/**
+ * Before any merge, a workspace's open pull requests did not all read as able to merge at their
+ * approved commits, so none was asked for. `merged` are those that had merged before.
+ */
+export class FactoryWorkspaceMergeRefusedError extends Schema.TaggedError<FactoryWorkspaceMergeRefusedError>()(
+  "FactoryWorkspaceMergeRefusedError",
+  {
+    deliveryId: FactoryDeliveryId,
+    unmergeable: Schema.Array(
+      Schema.Struct({ ...WorkspacePullRequest.fields, why: Schema.String }),
+    ),
+    merged: Schema.Array(WorkspacePullRequest),
+  },
+) {
+  override get message(): string {
+    const each = this.unmergeable
+      .map(({ repository, number, why }) => `#${number} in repository ${repository} ${why}`)
+      .join("; ");
+    const before = this.merged.length === 0 ? "" : ` Merged before: ${listed(this.merged)}.`;
+    return `No pull request was merged, as not every one can merge at its reviewed commit: ${each}.${before} Resume once each can.`;
+  }
+}
+
+/**
+ * The host refused one of a workspace's merges, or could not be asked, after `merged` merged:
+ * the merges stopped there, and `untried` were not asked for.
+ */
+export class FactoryWorkspaceMergeStoppedError extends Schema.TaggedError<FactoryWorkspaceMergeStoppedError>()(
+  "FactoryWorkspaceMergeStoppedError",
+  {
+    deliveryId: FactoryDeliveryId,
+    failed: WorkspacePullRequest,
+    cause: Schema.Defect(),
+    merged: Schema.Array(WorkspacePullRequest),
+    untried: Schema.Array(WorkspacePullRequest),
+  },
+) {
+  override get message(): string {
+    return `${listed([this.failed])} was not merged: ${describeHostFailure(this.cause)}. Merged: ${listed(this.merged)}. Not tried: ${listed(this.untried)}. Merge the rest yourself, or Resume to try again.`;
+  }
+}
+
 /**
  * The host refused to merge because the branch conflicts with its base, or reported the pull
  * request as not mergeable, so Factory did not ask. `files` are the conflicted paths it could read.
@@ -493,6 +546,8 @@ export type FactoryPullRequestRecovery =
 export type FactoryPullRequestError =
   | FactoryPullRequestBasisMissingError
   | FactoryPullRequestMergeError
+  | FactoryWorkspaceMergeRefusedError
+  | FactoryWorkspaceMergeStoppedError
   | FactoryPullRequestConflictError
   | FactoryPullRequestBaseUnreadableError
   | FactoryPullRequestBaseMergeError
@@ -2473,12 +2528,122 @@ const make = Effect.gen(function* () {
         Effect.catchTags({ GitCommandError: () => Effect.succeed(null) }),
       );
 
+  /**
+   * Merges a workspace's open pull requests one after another in `workspaceMergeOrder`, each at
+   * its repository's approved commit, after reading every one first: one merged already is not
+   * asked for again, and unless all the rest can merge, none is asked for. A refusal stops the
+   * merges there.
+   */
+  const mergeWorkspace = Effect.fn("FactoryPullRequest.mergeWorkspace")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+  ) {
+    const { deliveryId, state } = delivery;
+    const missing = new FactoryPullRequestBasisMissingError({ deliveryId });
+    const basis = yield* basisOf(delivery);
+    const checkouts = yield* checkoutsOf(state);
+    if (checkouts === null) return yield* missing;
+    const { receipt } = basis.task;
+    const ordered = yield* Effect.forEach(
+      workspaceMergeOrder(state).flatMap(({ position, pullRequest }) =>
+        pullRequest === undefined || pullRequest.outcome === "closed"
+          ? []
+          : [{ position, pullRequest }],
+      ),
+      ({ position, pullRequest }) => {
+        const checkout = checkouts[position];
+        const approvedSha = receipt.repositories?.find(
+          ({ path }) => path === checkout?.name,
+        )?.headSha;
+        return checkout === undefined || approvedSha === undefined
+          ? Effect.fail(missing)
+          : Effect.succeed({
+              repository: checkout.name,
+              cwd: checkout.path,
+              pullRequest,
+              approvedSha,
+            });
+      },
+    );
+    const named = ({ repository, pullRequest }: (typeof ordered)[number]) => ({
+      repository,
+      number: pullRequest.number,
+    });
+    // Every one is read first: a merge a restart cut short is found merged and left alone.
+    const read = yield* Effect.forEach(ordered, (each) =>
+      readSaved(delivery, each.pullRequest, basis.author, each.cwd).pipe(
+        Effect.map((saved) => ({ ...each, saved })),
+      ),
+    );
+    const merged = read.filter(({ saved }) => saved?.state === "merged");
+    const rest = read.filter(({ saved }) => saved?.state !== "merged");
+    const unmergeable = rest.flatMap(({ saved, approvedSha, ...each }) => {
+      const why =
+        saved === null
+          ? "could not be read from its host"
+          : saved.state !== "open"
+            ? "is closed"
+            : saved.mergeability === "conflicting"
+              ? "conflicts with its base branch"
+              : saved.headSha !== undefined && saved.headSha !== approvedSha
+                ? "no longer holds the reviewed commit"
+                : undefined;
+      return why === undefined ? [] : [{ ...named({ ...each, approvedSha }), why }];
+    });
+    if (unmergeable.length > 0) {
+      return yield* new FactoryWorkspaceMergeRefusedError({
+        deliveryId,
+        unmergeable,
+        merged: merged.map(named),
+      });
+    }
+    let allMerged = true;
+    for (const [at, each] of rest.entries()) {
+      const stopped = (cause: unknown) =>
+        new FactoryWorkspaceMergeStoppedError({
+          deliveryId,
+          failed: named(each),
+          cause,
+          merged: [...merged, ...rest.slice(0, at)].map(named),
+          untried: rest.slice(at + 1).map(named),
+        });
+      const key = yield* pullRequestKey(basis.author, each.pullRequest, each.cwd).pipe(
+        Effect.orElseSucceed(() => null),
+      );
+      if (key === null) {
+        return yield* stopped(new FactoryPullRequestUnwatchableError({ deliveryId }));
+      }
+      // Asked again only once a read shows it did not merge, as a single pull request's merge.
+      const mergedAlready = readSavedOnce(delivery, each.pullRequest, basis.author, each.cwd).pipe(
+        Effect.flatMap((saved) =>
+          saved === null
+            ? Effect.fail(new FactoryPullRequestUnwatchableError({ deliveryId }))
+            : Effect.succeed(saved.state === "merged" ? Option.some(undefined) : Option.none()),
+        ),
+      );
+      yield* retryingHostRequest(
+        pullRequestDetails.runAction({
+          projectId: delivery.projectId,
+          host: key.host,
+          repository: key.repository,
+          number: each.pullRequest.number,
+          action: "merge",
+          expectedHeadSha: each.approvedSha,
+        }),
+        mergedAlready,
+      ).pipe(Effect.mapError(stopped));
+      const saved = yield* readSaved(delivery, each.pullRequest, basis.author, each.cwd);
+      if (saved?.state !== "merged") allMerged = false;
+    }
+    return { type: "merged", merged: allMerged } as const;
+  });
+
   const merge: FactoryPullRequest["Service"]["merge"] = Effect.fn("FactoryPullRequest.merge")(
     function* (delivery, options) {
       const { deliveryId, state } = delivery;
       const { pullRequest } = state;
       if (pullRequest === null)
         return yield* new FactoryPullRequestBasisMissingError({ deliveryId });
+      if (state.repositories !== undefined) return yield* mergeWorkspace(delivery);
       const basis =
         state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
       // A merge a restart cut short before its result was stored is not asked for again.

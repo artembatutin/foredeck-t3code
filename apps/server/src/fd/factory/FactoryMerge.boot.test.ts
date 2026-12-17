@@ -3,6 +3,7 @@ import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
+import * as Path from "effect/Path";
 
 import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as Factory from "./index.ts";
@@ -10,16 +11,20 @@ import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import { advance } from "./pipeline/engine.ts";
 import {
+  authorCommits,
   drainFactory,
   fakePullRequest,
+  git,
   stateOf,
   verifyCommands,
   withProject,
 } from "./testkit/deliveryHarness.ts";
 import {
+  awaitedRun,
   closedComment,
   linkOf,
   openSingle,
+  passingReview,
   statusWrites,
   syncPullRequest,
 } from "./testkit/followThrough.ts";
@@ -239,4 +244,85 @@ describe("Factory's boot sweep of open pull requests", () => {
       { manualReactor: true, work: writes.work },
     );
   });
+
+  it.live("goes on after a restart between two of a workspace's merges, with only the rest", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const settings = yield* Factory.FactorySettings.FactorySettings;
+          const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+          const current = yield* settings.get(world.projectId).pipe(Effect.orDie);
+          yield* settings
+            .set(world.projectId, { ...current, repositoryMergeOrder: ["web", "api"] })
+            .pipe(Effect.orDie);
+
+          // Server 1 opens a pull request in each of the three repositories.
+          const opened = yield* world.boot(
+            Effect.gen(function* () {
+              const factory = yield* Factory.FactoryService.FactoryService;
+              const author = yield* world.start;
+              for (const name of ["api", "docs", "web"]) {
+                yield* authorCommits(
+                  path.join(author.worktreePath, name),
+                  `feat: add the ${name} export`,
+                  `export const ${name[0]} = 1;\n`,
+                );
+              }
+              yield* world.endRun(author.runId, "completed");
+              yield* drainFactory;
+              const reviewer = yield* awaitedRun(author.deliveryId);
+              yield* factory.submitReview({
+                threadId: reviewer.threadId,
+                review: {
+                  ...passingReview(),
+                  acceptance: passingReview().acceptance.map((criterion) => ({
+                    ...criterion,
+                    paths: ["api/export.ts"],
+                  })),
+                },
+              });
+              yield* world.endRun(reviewer.runId, "completed");
+              yield* drainFactory;
+              return author;
+            }).pipe(Effect.orDie),
+          );
+          const state = yield* stateOf(opened.deliveryId);
+          assert.strictEqual(state.status, "pr_open");
+          const numberOf = (name: string) =>
+            state.repositories?.find((each) => each.name === name)?.pullRequest?.number ??
+            assert.fail(`No pull request in ${name}.`);
+          const headOf = (name: string) =>
+            git(path.join(opened.worktreePath, name), ["rev-parse", "HEAD"]);
+
+          // It began the merge and stopped once the host merged `web`, the first, before it
+          // stored anything.
+          const merging = advance(state, { type: "merge.requested" });
+          assert.deepStrictEqual(merging.effects, [
+            { id: state.effectsIssued + 1, type: "merge_pr" },
+          ]);
+          yield* deliveries.update(opened.deliveryId, merging.delivery).pipe(Effect.orDie);
+          world.setHostedPullRequestState(numberOf("web"), "merged");
+
+          // Server 2 reads each first and merges only `api`, then `docs`.
+          yield* world.boot(Effect.void);
+          assert.deepStrictEqual(world.hostedMerges, [
+            { number: numberOf("api"), expectedHeadSha: yield* headOf("api") },
+            { number: numberOf("docs"), expectedHeadSha: yield* headOf("docs") },
+          ]);
+          const done = yield* stateOf(opened.deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.deepStrictEqual(
+            done.repositories?.map(({ name, pullRequest }) => [name, pullRequest?.outcome]),
+            [
+              ["api", "merged"],
+              ["docs", "merged"],
+              ["web", "merged"],
+            ],
+          );
+        }),
+      { manualReactor: true, repositories: { names: ["api", "docs", "web"] } },
+    ).pipe(Effect.provideService(Factory.FactoryService.SeveralRepositoryStartsForTests, true)),
+  );
 });
