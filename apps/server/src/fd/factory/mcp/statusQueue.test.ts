@@ -140,37 +140,26 @@ const refIn = (world: World, itemId: string): WorkItemRef => ({
 });
 
 describe("factory_status for a project's queue", () => {
-  it.live(
-    "names why an item under a parent in a project of several repositories does not start",
-    () =>
-      withProject(
-        verifyCommands.passes,
-        (world) =>
-          Effect.gen(function* () {
-            yield* writeTasks(world, [
-              { id: "fd-s00000", title: "Epic", status: "done" },
-              { id: "fd-s00001", title: "First", labels: "autopilot", priority: "high" },
-              { id: "fd-s00002", title: "Second", labels: "autopilot", parent: "fd-s00000" },
-            ]);
+  it.live("queues an item under a parent in a project of several repositories like any other", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          yield* writeTasks(world, [
+            { id: "fd-s00000", title: "Epic", status: "done" },
+            { id: "fd-s00001", title: "First", labels: "autopilot", priority: "high" },
+            { id: "fd-s00002", title: "Second", labels: "autopilot", parent: "fd-s00000" },
+          ]);
 
-            const status = yield* queueStatus(world);
-            assert.deepStrictEqual(
-              (status.queue as ReadonlyArray<Record<string, unknown>>).map(({ key }) => key),
-              ["fd-s00001"],
-            );
-            assert.deepStrictEqual(status.notStarting, [
-              {
-                item: workItemRefString(refIn(world, "fd-s00002")),
-                key: "fd-s00002",
-                title: "Second",
-                reason: "several_repositories",
-                message:
-                  "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.",
-              },
-            ]);
-          }),
-        { projectPlan: plainFolderPlan(["api", "web"]) },
-      ),
+          const status = yield* queueStatus(world);
+          assert.deepStrictEqual(
+            (status.queue as ReadonlyArray<Record<string, unknown>>).map(({ key }) => key),
+            ["fd-s00001", "fd-s00002"],
+          );
+          assert.deepStrictEqual(status.notStarting, []);
+        }),
+      { projectPlan: plainFolderPlan(["api", "web"]) },
+    ),
   );
 
   it.live(

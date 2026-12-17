@@ -155,9 +155,15 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
   it stay merged, since a merge cannot be taken back, and the rest stay open. The delivery blocks
   naming what merged, what failed and why, and what was not tried. Fix the cause and **Resume**: the
   next merge takes only those not merged yet.
-- **Not yet supported:** an item under a parent, such as a ticket under an epic, and a start
-  reviewed in the project assistant are refused in such a project, each with its own reason.
-  Deliver an item with no parent from Factory instead.
+- **An item under a parent** starts each repository from the parent's branch where it exists, and
+  from the repository's own base where it does not yet. The parent's branch is made and pushed in a
+  repository only when the item's pull request there is opened, so a repository no child changes
+  never gets one; each of the item's pull requests targets the parent's branch of its repository.
+  When that branch cannot be made or pushed, the delivery blocks naming the repository. Once every
+  child is done, Factory opens one pull request from the parent's branch in each repository where
+  it has commits its base lacks, each naming the others, and one note on the parent links them all.
+- **Not yet supported:** a start reviewed in the project assistant is refused in such a project.
+  Deliver the item from Factory instead.
 
 In any project, Factory never pushes a commit made inside a submodule: a branch that moves a
 submodule to a commit made there, and not yet on the submodule's remote, blocks before anything is

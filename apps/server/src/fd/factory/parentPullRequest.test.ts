@@ -409,3 +409,282 @@ describe("openParentPullRequest", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 });
+
+/** A remote with `main`, the project's checkout of it and a host clone, under `root/name`. */
+const repositoryIn = (root: string, name: string) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const remote = path.join(root, `${name}.git`);
+    const checkout = path.join(root, name);
+    const host = path.join(root, `${name}-host`);
+    yield* git(root, ["init", "--bare", "-b", "main", remote]);
+    yield* git(root, ["clone", "--quiet", remote, host]);
+    yield* git(host, ["checkout", "-b", "main"]);
+    yield* commit(host, "chore: root");
+    yield* git(host, ["push", "--quiet", "origin", "main"]);
+    yield* git(root, ["clone", "--quiet", remote, checkout]);
+    /** Merges a child's pull request into the epic's branch on the host. */
+    const land = (subject: string) =>
+      Effect.gen(function* () {
+        yield* git(host, ["fetch", "--quiet", "origin"]);
+        yield* git(host, ["checkout", "--quiet", "-B", "release/KEY-5", "origin/release/KEY-5"]);
+        yield* commit(host, subject);
+        yield* git(host, ["push", "--quiet", "origin", "release/KEY-5"]);
+      });
+    const hasEpicBranch = Effect.map(
+      git(root, ["ls-remote", "--heads", remote, "refs/heads/release/KEY-5"]),
+      (listed) => listed.length > 0,
+    );
+    return { name, checkout, land, hasEpicBranch };
+  });
+
+/** A host per repository: each checkout's pull requests are its own, at `acme/<folder>`. */
+const makeHosts = () => {
+  const created: Array<HostedRequest & { readonly cwd: string }> = [];
+  const registry = SourceControlProviderRegistry.SourceControlProviderRegistry.of({
+    resolve: ({ cwd }: { readonly cwd: string }) =>
+      Effect.succeed({
+        listChangeRequests: ({ headSelector }: { readonly headSelector: string }) =>
+          Effect.sync(() =>
+            created.filter((pr) => pr.cwd === cwd && pr.headRefName === headSelector),
+          ),
+        createChangeRequest: (input: {
+          readonly baseRefName: string;
+          readonly headSelector: string;
+          readonly title: string;
+          readonly bodyFile: string;
+        }) =>
+          Effect.flatMap(FileSystem.FileSystem, (fileSystem) =>
+            fileSystem.readFileString(input.bodyFile),
+          ).pipe(
+            Effect.orDie,
+            Effect.map((body) => {
+              const number = 40 + created.length;
+              created.push({
+                cwd,
+                number,
+                url: `https://github.com/acme/${cwd.slice(cwd.lastIndexOf("/") + 1)}/pull/${number}`,
+                baseRefName: input.baseRefName,
+                headRefName: input.headSelector,
+                title: input.title,
+                body,
+                draft: false,
+              });
+            }),
+          ),
+      }),
+  } as unknown as SourceControlProviderRegistry.SourceControlProviderRegistry["Service"]);
+  return { created, registry };
+};
+
+describe("openParentPullRequest across the repositories of one project", () => {
+  it.effect(
+    "opens one pull request in each repository the children changed, each naming the others, and one note",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const root = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "fd-factory-parent-pr-several-",
+        });
+        const alpha = yield* repositoryIn(root, "alpha");
+        const beta = yield* repositoryIn(root, "beta");
+        const gamma = yield* repositoryIn(root, "gamma");
+        const { work, comments, done } = makeWork();
+        const { created, registry } = makeHosts();
+        const branches = {
+          topLevelStart: "default",
+          parentBranchPattern: "release/{key}",
+        } as const;
+        const epic: ParentChainItem = {
+          ref: refOf("KEY-5"),
+          kind: "jira",
+          key: "KEY-5",
+          title: "Item KEY-5",
+          parent: null,
+        };
+        const child = (key: string): ParentChainItem => ({
+          ...epic,
+          ref: refOf(key),
+          key,
+          title: `Item ${key}`,
+          parent: WorkItemId.make("KEY-5"),
+        });
+        /** A child's work published in `repository`, which makes the epic's branch there. */
+        const publish = (key: string, repository: { readonly checkout: string }) =>
+          itemWorkBaseRef({
+            cwd: repository.checkout,
+            branches,
+            item: child(key),
+            read: () => Effect.succeed(epic),
+          });
+        const merged: Record<string, Record<string, { number: number; url: string }>> = {
+          "KEY-6": {
+            [alpha.checkout]: { number: 11, url: "https://github.com/acme/alpha/pull/11" },
+          },
+          "KEY-7": {
+            [alpha.checkout]: { number: 12, url: "https://github.com/acme/alpha/pull/12" },
+            [beta.checkout]: { number: 3, url: "https://github.com/acme/beta/pull/3" },
+          },
+        };
+        const closeOutAcross = (key: string) =>
+          openParentPullRequest({
+            cwd: root,
+            repositories: [alpha, beta, gamma].map(({ checkout, name }) => ({
+              cwd: checkout,
+              name,
+            })),
+            child: refOf(key),
+            childPullRequestUrl: null,
+            projectRepository: null,
+            branches: { parentBranchPattern: "release/{key}", parentPullRequestDraft: false },
+            work,
+            actor,
+            noteKey: `factory:delivery-${key}`,
+            pullRequestOf: (ref, repository) =>
+              Effect.succeed(
+                repository === undefined ? undefined : merged[ref.itemId]?.[repository],
+              ),
+          }).pipe(
+            Effect.provideService(
+              SourceControlProviderRegistry.SourceControlProviderRegistry,
+              registry,
+            ),
+          );
+
+        // KEY-6 changed alpha only.
+        yield* publish("KEY-6", alpha);
+        yield* alpha.land("feat: KEY-6 lands");
+        done("KEY-6");
+        assert.strictEqual((yield* closeOutAcross("KEY-6")).type, "skipped");
+        assert.isFalse(yield* beta.hasEpicBranch);
+
+        // KEY-7 changed alpha and beta: the last child.
+        yield* publish("KEY-7", alpha);
+        yield* publish("KEY-7", beta);
+        yield* alpha.land("feat: KEY-7 lands in alpha");
+        yield* beta.land("feat: KEY-7 lands in beta");
+        done("KEY-7");
+        const outcome = yield* closeOutAcross("KEY-7");
+
+        assert.strictEqual(outcome.type, "repositories");
+        assert.deepStrictEqual(
+          outcome.type === "repositories"
+            ? outcome.repositories.map(({ name, outcome: each }) => [name, each.type])
+            : [],
+          [
+            ["alpha", "opened"],
+            ["beta", "opened"],
+            ["gamma", "skipped"],
+          ],
+        );
+        // Two pull requests, from the epic's branch into main, each naming the other repository.
+        assert.deepStrictEqual(
+          created.map(({ cwd, headRefName, baseRefName }) => [cwd, headRefName, baseRefName]),
+          [
+            [alpha.checkout, "release/KEY-5", "main"],
+            [beta.checkout, "release/KEY-5", "main"],
+          ],
+        );
+        const [inAlpha, inBeta] = created;
+        assert.include(inAlpha?.body, "also merges in, with one pull request each: beta.");
+        assert.include(inBeta?.body, "also merges in, with one pull request each: alpha.");
+        assert.include(
+          inAlpha?.body,
+          "KEY-6: Item KEY-6 (#11, https://github.com/acme/alpha/pull/11)",
+        );
+        assert.include(inBeta?.body, "KEY-6: Item KEY-6 (no pull request in this repository)");
+        assert.include(inBeta?.body, "KEY-7: Item KEY-7 (#3, https://github.com/acme/beta/pull/3)");
+        // One note on the epic links them both.
+        assert.lengthOf(comments, 1);
+        assert.strictEqual(comments[0]?.ref.itemId, "KEY-5");
+        assert.include(comments[0]?.body, `alpha: #${inAlpha?.number} ${inAlpha?.url}`);
+        assert.include(comments[0]?.body, `beta: #${inBeta?.number} ${inBeta?.url}`);
+        // No child changed gamma: its remote never got the epic's branch.
+        assert.isFalse(yield* gamma.hasEpicBranch);
+
+        // A repeat opens nothing more and writes no second note.
+        const again = yield* closeOutAcross("KEY-7");
+        assert.deepStrictEqual(
+          again.type === "repositories"
+            ? again.repositories.map(({ outcome: each }) => each.type)
+            : [],
+          ["already_open", "already_open", "skipped"],
+        );
+        assert.lengthOf(created, 2);
+        assert.lengthOf(comments, 1);
+      }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("opens the others and names the repository whose pull request cannot open", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "fd-factory-parent-pr-several-",
+      });
+      const alpha = yield* repositoryIn(root, "alpha");
+      const beta = yield* repositoryIn(root, "beta");
+      const { work, comments, done } = makeWork();
+      const { created, registry } = makeHosts();
+      const epic: ParentChainItem = {
+        ref: refOf("KEY-5"),
+        kind: "jira",
+        key: "KEY-5",
+        title: "Item KEY-5",
+        parent: null,
+      };
+      for (const repository of [alpha, beta]) {
+        yield* itemWorkBaseRef({
+          cwd: repository.checkout,
+          branches: { topLevelStart: "default", parentBranchPattern: "release/{key}" },
+          item: { ...epic, ref: refOf("KEY-6"), key: "KEY-6", parent: WorkItemId.make("KEY-5") },
+          read: () => Effect.succeed(epic),
+        });
+        yield* repository.land("feat: KEY-6 and KEY-7 land");
+      }
+      // alpha's checkout lost the record of the base its epic branch merges into.
+      yield* git(alpha.checkout, ["config", "--unset", "branch.release/KEY-5.t3-merge-base"]);
+      done("KEY-6");
+      done("KEY-7");
+
+      const outcome = yield* openParentPullRequest({
+        cwd: root,
+        repositories: [alpha, beta].map(({ checkout, name }) => ({ cwd: checkout, name })),
+        child: refOf("KEY-7"),
+        childPullRequestUrl: null,
+        projectRepository: null,
+        branches: { parentBranchPattern: "release/{key}", parentPullRequestDraft: false },
+        work,
+        actor,
+        noteKey: "factory:delivery-KEY-7",
+        pullRequestOf: () => Effect.undefined,
+      }).pipe(
+        Effect.provideService(
+          SourceControlProviderRegistry.SourceControlProviderRegistry,
+          registry,
+        ),
+      );
+
+      assert.deepStrictEqual(
+        outcome.type === "repositories"
+          ? outcome.repositories.map(({ name, outcome: each }) => [name, each.type])
+          : [],
+        [
+          ["alpha", "failed"],
+          ["beta", "opened"],
+        ],
+      );
+      assert.deepStrictEqual(
+        created.map(({ cwd }) => cwd),
+        [beta.checkout],
+      );
+      // beta's names no other, since only it opened.
+      assert.notInclude(created[0]?.body, "also merges in");
+      assert.lengthOf(comments, 2);
+      assert.include(comments[0]?.body, `beta: #${created[0]?.number} ${created[0]?.url}`);
+      assert.include(
+        comments[1]?.body,
+        "in alpha: Branch release/KEY-5 has no recorded base to merge into.",
+      );
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+});

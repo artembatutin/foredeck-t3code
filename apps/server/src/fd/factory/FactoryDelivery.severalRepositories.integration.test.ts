@@ -5,6 +5,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts";
+
+import { type WorkActor, WorkService } from "../work-management/index.ts";
+import type { GitVcsDriver } from "../../vcs/GitVcsDriver.ts";
 import * as Factory from "./index.ts";
 import {
   authorCommits,
@@ -204,6 +208,128 @@ const assertDeliveredAcross = (
       assert.deepStrictEqual(yield* tips(folderOf(name), branch), { local: null, remote: null });
     }
   });
+
+const owner: WorkActor = {
+  id: "session:owner",
+  grants: [AuthWorkReadScope, AuthWorkWriteScope],
+  label: "owner",
+};
+
+/** Puts the world's item under a new parent and returns the parent's branch name. */
+const underParent = (world: World) =>
+  Effect.gen(function* () {
+    const work = yield* WorkService.WorkService;
+    const parent = yield* work.createItem(owner, {
+      sourceId: world.itemRef.sourceId,
+      title: "Ship the export",
+    });
+    yield* work.updateItem(owner, { ref: world.itemRef, parent: parent.ref.itemId });
+    // Worked on through its children, so no start takes it.
+    yield* work.setStatus(owner, { ref: parent.ref, status: "in_progress" });
+    return `release/${parent.key}`;
+  }).pipe(Effect.orDie);
+
+/** The three-repository layout, `api` and `web` changed. */
+const threeRepositories = (world: World) =>
+  Effect.map(Path.Path, (path): Layout => ({
+    repositories: ["api", "docs", "web"].map((name) => ({
+      name,
+      folder: path.join(world.root, name),
+      at: name,
+    })),
+    changed: ["api", "web"],
+    repair: "web/fixed.ts",
+  }));
+
+describe("Factory delivers an item under a parent across a project of several repositories", () => {
+  it.live(
+    "makes the parent's branch only in the repositories it changed and targets it in each",
+    () =>
+      withProject(
+        verifiesOnce("web/fixed.ts"),
+        (world) =>
+          Effect.gen(function* () {
+            const path = yield* Path.Path;
+            const parentBranch = yield* underParent(world);
+            const layout = yield* threeRepositories(world);
+            const folder = (name: string) => path.join(world.root, name);
+            // What each changed repository's branch records as its pull request's base, read as
+            // the first pull request opens.
+            const targets: Record<string, string> = {};
+            const services = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver>();
+            world.publishHooks.push(
+              Effect.gen(function* () {
+                const [call] = world.pullRequestCalls;
+                for (const name of ["api", "web"]) {
+                  targets[name] = yield* git(folder(name), [
+                    "config",
+                    "--get",
+                    `branch.${call?.branch}.t3-merge-base-ref`,
+                  ]);
+                }
+              }).pipe(Effect.orDie, Effect.provideContext(services)),
+            );
+
+            const delivered = yield* deliverAcross(world, layout);
+            yield* assertDeliveredAcross(world, layout, delivered);
+            const tracking = `refs/remotes/origin/${parentBranch}`;
+            assert.deepStrictEqual(targets, { api: tracking, web: tracking });
+            // Each started from its own base (the project starts from its checkouts), the branch not
+            // existing yet; those changed moved onto it.
+            assert.deepStrictEqual(
+              delivered.done.repositories?.map(({ name, baseRef }) => ({ name, baseRef })),
+              [
+                { name: "api", baseRef: tracking },
+                { name: "docs", baseRef: "HEAD" },
+                { name: "web", baseRef: tracking },
+              ],
+            );
+            // Made from main and pushed where the work was published, and nowhere else.
+            for (const name of ["api", "web"]) {
+              const main = yield* git(folder(name), ["rev-parse", "main"]);
+              assert.strictEqual((yield* tips(folder(name), parentBranch)).remote, main);
+            }
+            assert.isNull((yield* tips(folder("docs"), parentBranch)).remote);
+          }),
+        { merge: "automatic", repositories: { names: ["api", "docs", "web"] } },
+      ),
+  );
+
+  it.live("blocks naming the repository whose parent branch cannot be pushed", () =>
+    withProject(
+      verifiesOnce("web/fixed.ts"),
+      (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const fileSystem = yield* FileSystem.FileSystem;
+          const parentBranch = yield* underParent(world);
+          const layout = yield* threeRepositories(world);
+          // web's remote refuses the parent's branch.
+          const hook = path.join(path.dirname(world.root), "web.git", "hooks", "pre-receive");
+          yield* fileSystem.writeFileString(
+            hook,
+            `#!/bin/sh\nif grep -q 'refs/heads/${parentBranch}$'; then echo refused >&2; exit 1; fi\n`,
+          );
+          yield* fileSystem.chmod(hook, 0o755);
+
+          const delivered = yield* deliverAcross(world, layout);
+          const { done } = delivered;
+          assert.strictEqual(done.status, "blocked");
+          const detail = done.block?.reason === "effect_failed" ? done.block.detail : "";
+          assert.include(detail, "in repository web");
+          assert.include(detail, parentBranch);
+          assert.include(detail, "never falls back to the default branch");
+          // Nothing was opened, and web's branch records no base it would fall back to.
+          assert.lengthOf(
+            world.pullRequestCalls.filter(({ input }) => input.action === "create_pr"),
+            0,
+          );
+          assert.isNull((yield* tips(path.join(world.root, "web"), parentBranch)).remote);
+        }),
+      { merge: "automatic", repositories: { names: ["api", "docs", "web"] } },
+    ),
+  );
+});
 
 describe("Factory delivers an item across a project of several repositories", () => {
   it.live("from the queue to done in a plain folder of three, two of them changed", () =>

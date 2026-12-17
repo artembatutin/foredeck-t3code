@@ -265,8 +265,7 @@ const skipReasonOf = (skip: FactoryService.FactoryQueueSkip) => {
         retryAt: skip.failure.retryAt,
       };
     // Named as a start of the item would be refused.
-    case "project_refused":
-    case "item_refused": {
+    case "project_refused": {
       const { code, message } = startFailure(skip.error);
       return { reason: code, message };
     }

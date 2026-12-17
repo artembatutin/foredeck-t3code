@@ -953,6 +953,8 @@ export type FactoryEvent =
         readonly path: string;
         readonly name: string;
         readonly pullRequest?: FactoryOpenedPullRequest;
+        /** Its parent's branch, once the stage moved its base onto it (see `baseRef`). */
+        readonly baseRef?: string;
       }>;
     }
   /**
