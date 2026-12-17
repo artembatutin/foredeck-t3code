@@ -18,7 +18,7 @@ import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import * as CliService from "./service.ts";
 
-/** How other devices reach this machine now. Foredeck has no T3 Connect, only pairing. */
+/** How other devices reach this machine now. */
 interface Setup {
   readonly service: BootService.BootServiceStatus;
   readonly lan: boolean;

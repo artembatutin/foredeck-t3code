@@ -15,13 +15,14 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as RpcHttp from "../rpc/http.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
+import * as DpopSigner from "../authorization/dpopSigner.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { fetchRemoteSessionState } from "../authorization/remote.ts";
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
   BearerConnectionRegistration,
+  type ConnectionRegistration,
   PrimaryConnectionRegistration,
 } from "./catalog.ts";
 import * as Connectivity from "./connectivity.ts";
@@ -173,6 +174,7 @@ function layerPairingOnboarding(
   calls: Array<{ readonly url: string; readonly init: RequestInit }> = [],
   provision?: ClientCapabilities.SshEnvironmentGateway["Service"]["provision"],
   savedCredential?: BearerConnectionCredential,
+  registered: Array<ConnectionRegistration> = [],
 ) {
   const dependencies = Layer.mergeAll(
     layerClientPresentation,
@@ -182,7 +184,7 @@ function layerPairingOnboarding(
       listDisabled: Effect.succeed([]),
     }),
     Layer.mock(Persistence.ConnectionRegistrationStore)({
-      register: () => Effect.void,
+      register: (registration) => Effect.sync(() => void registered.push(registration)),
       setEnabled: () => Effect.void,
     }),
     Layer.mock(Persistence.EnvironmentCacheStore)({}),
@@ -648,29 +650,45 @@ describe("connection onboarding", () => {
     }).pipe(Effect.provide(layerPairingOnboarding({ grantScopes: scopes }))),
   );
 
-  it.effect.each([
-    { name: "a host that renews, with a device key", renews: true, signer: true, dpop: true },
-    { name: "a host that renews, without a device key", renews: true, signer: false, dpop: false },
-    { name: "an older host, with a device key", renews: false, signer: true, dpop: false },
-  ])("pairs with $name as DPoP: $dpop", ({ renews, signer, dpop }) =>
-    Effect.gen(function* () {
-      const registration = yield* preparePairingRegistration({
-        host: "remote.example.test",
-        pairingCode: "pairing-token",
-      });
-      expect(registration.credential).toMatchObject(
-        dpop
-          ? { _tag: "DpopConnectionCredential", accessToken: "dpop-token" }
-          : { _tag: "BearerConnectionCredential", token: "bearer-token" },
-      );
+  it.effect.each(
+    ["http://100.101.102.103:3773", "https://mac.tail1234.ts.net"].flatMap((host) => [
+      { name: `${host} with a device key`, host, renews: true, signer: true, dpop: true },
+      { name: `${host} without a device key`, host, renews: true, signer: false, dpop: false },
+      {
+        name: `an older ${host} with a device key`,
+        host,
+        renews: false,
+        signer: true,
+        dpop: false,
+      },
+    ]),
+  )("pairs with $name and saves DPoP: $dpop", ({ host, renews, signer, dpop }) => {
+    const registered: Array<ConnectionRegistration> = [];
+    return Effect.gen(function* () {
+      const onboarding = yield* Onboarding.ConnectionOnboarding;
+      yield* onboarding.registerPairing({ host, pairingCode: "pairing-token" });
+      expect(registered).toMatchObject([
+        {
+          profile: { httpBaseUrl: `${host}/` },
+          credential: dpop
+            ? { _tag: "DpopConnectionCredential", accessToken: "dpop-token" }
+            : { _tag: "BearerConnectionCredential", token: "bearer-token" },
+        },
+      ]);
     }).pipe(
       Effect.provide(
         Layer.merge(
-          layerPairingOnboarding({ accessTokenRenewal: renews }),
+          layerPairingOnboarding(
+            { accessTokenRenewal: renews },
+            [],
+            undefined,
+            undefined,
+            registered,
+          ),
           signer
             ? Layer.succeed(
-                ManagedRelay.ManagedRelayDpopSigner,
-                ManagedRelay.ManagedRelayDpopSigner.of({
+                DpopSigner.DpopSigner,
+                DpopSigner.DpopSigner.of({
                   thumbprint: Effect.succeed("device-key"),
                   createProof: (proof) => Effect.succeed(`proof:${proof.url}`),
                 }),
@@ -678,8 +696,8 @@ describe("connection onboarding", () => {
             : Layer.empty,
         ),
       ),
-    ),
-  );
+    );
+  });
 
   const layerDpopPairing = (failExchangeDpopReason?: DpopFailureReason) =>
     Layer.merge(
@@ -689,8 +707,8 @@ describe("connection onboarding", () => {
         ...(failExchangeDpopReason !== undefined ? { failExchangeDpopReason } : {}),
       }),
       Layer.succeed(
-        ManagedRelay.ManagedRelayDpopSigner,
-        ManagedRelay.ManagedRelayDpopSigner.of({
+        DpopSigner.DpopSigner,
+        DpopSigner.DpopSigner.of({
           thumbprint: Effect.succeed("device-key"),
           createProof: (proof) => Effect.succeed(`proof:${proof.url}`),
         }),
@@ -709,7 +727,6 @@ describe("connection onboarding", () => {
         reason: "authentication",
         failureCause: "clock_skew",
         hop: "server",
-        via: "direct",
         traceId: "trace-pairing-test",
       });
       expect(error.message).toContain(

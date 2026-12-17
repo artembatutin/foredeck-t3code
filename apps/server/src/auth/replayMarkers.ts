@@ -11,7 +11,7 @@ import * as ServerConfig from "../config.ts";
 import { forkParked } from "../serverActivation.ts";
 import { DPOP_REPLAY_MARKER_PREFIX } from "./dpop.ts";
 
-// Markers an earlier T3 Connect link left behind are still pruned.
+// Markers a retired sign-in path left behind are still pruned.
 const CLOUD_REPLAY_MARKER_PREFIXES = [
   "cloud-mint-nonce-",
   "cloud-mint-jti-",

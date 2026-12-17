@@ -5,13 +5,12 @@ import {
   GuestMessageId,
   GuestShareId,
   IsoDateTime,
-  ThreadId,
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
 
 /**
- * A guest share lets one unauthenticated browser watch a thread over T3 Connect and propose
+ * A guest share lets one unauthenticated browser watch a thread and propose
  * messages the owner must send or dismiss. The thread projection holds this public state; the
  * credentials are derived from the share id with a server key and never stored.
  */
@@ -38,7 +37,7 @@ export type ThreadGuestMessage = typeof ThreadGuestMessage.Type;
 
 export const ThreadGuestShare = Schema.Struct({
   id: GuestShareId,
-  /** The T3 Connect tunnel hostname the link points at. Guest routes require it to still serve. */
+  /** The hostname the link points at. */
   host: TrimmedNonEmptyString,
   createdAt: IsoDateTime,
   expiresAt: IsoDateTime,
@@ -50,40 +49,6 @@ export type ThreadGuestShare = typeof ThreadGuestShare.Type;
 
 export const pendingGuestMessageCount = (share: ThreadGuestShare | null | undefined): number =>
   share?.messages.filter((message) => message.status === "pending").length ?? 0;
-
-export const GuestShareCreateInput = Schema.Struct({ threadId: ThreadId });
-export type GuestShareCreateInput = typeof GuestShareCreateInput.Type;
-
-export const GuestShareCreateResult = Schema.Struct({
-  url: TrimmedNonEmptyString,
-  share: ThreadGuestShare,
-});
-export type GuestShareCreateResult = typeof GuestShareCreateResult.Type;
-
-const GUEST_SHARE_CREATE_MESSAGES = {
-  disabled: "Guest links are off. Turn them on in Settings > Labs.",
-  connect_unavailable: "Guest links need a running T3 Connect tunnel.",
-  thread_unavailable: "This thread cannot be shared.",
-  read_failed: "Failed to read the shared thread.",
-  changed: "The guest link changed while it was being created.",
-} as const;
-
-export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateError>()(
-  "GuestShareCreateError",
-  {
-    reason: Schema.Literals([
-      "disabled",
-      "connect_unavailable",
-      "thread_unavailable",
-      "read_failed",
-      "changed",
-    ]),
-  },
-) {
-  override get message(): string {
-    return GUEST_SHARE_CREATE_MESSAGES[this.reason];
-  }
-}
 
 // The name lands in the agent's attribution line, so it must stay one plain line, and the owner
 // reads it, so direction overrides cannot make it look like another name.

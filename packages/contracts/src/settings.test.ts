@@ -584,6 +584,13 @@ describe("voice settings", () => {
   });
 });
 
+it("loads stored settings that still hold a removed key", () => {
+  const stored = { requireConnectDeviceApproval: false, enablePreviewTunnel: false };
+  const settings = decodeServerSettings(stored);
+  expect(settings.enablePreviewTunnel).toBe(false);
+  expect(settings).not.toHaveProperty("requireConnectDeviceApproval");
+});
+
 describe("server model preferences", () => {
   it("distinguishes unmigrated lists from deliberately cleared lists", () => {
     expect(decodeServerSettings({})).toMatchObject({

@@ -4,6 +4,13 @@ Each connection joins a client to one environment over HTTP and WebSocket. Direc
 and SSH change how the client reaches the server; they do not introduce a different
 execution model.
 
+There is no hosted relay, managed tunnel or account sign-in, so nothing brokers a connection between
+two machines. Hosts that used one before must keep working:
+
+- Secrets an earlier relay link wrote stay in the secret store and are never read.
+- Guest links are gone, but stored guest share events must still decode.
+- Webhooks reach the host's own address only, and nothing holds a delivery while the host is offline.
+
 ## Identity is independent of the route
 
 - An environment keeps its ID across restarts and endpoint changes. Repository identity can

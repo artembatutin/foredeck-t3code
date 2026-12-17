@@ -56,9 +56,8 @@ function alertOnFailure(failureTitle: string, result: AtomCommandResult<unknown,
 }
 
 /**
- * Owner controls for a guest link, above the composer: who the link is for and a way to stop
- * sharing. Links are created from the thread's menu, see `ThreadGuestShareSheet`. Waiting
- * messages show in the feed, see `ThreadGuestPendingMessage`.
+ * Owner controls for a guest link saved on the thread, above the composer: who the link is for
+ * and a way to stop sharing. Waiting messages show in the feed, see `ThreadGuestPendingMessage`.
  */
 export function ThreadGuestShareBar(props: {
   readonly threadRef: ScopedThreadRef | null;

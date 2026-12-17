@@ -11,9 +11,8 @@ const { Children } = vi.hoisted(() => ({
 vi.mock("react-native", () => ({ View: Children }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("expo-application", () => ({ nativeBuildVersion: "1" }));
-// A build with a relay URL is the one that used to offer crash reports.
 vi.mock("expo-constants", () => ({
-  default: { expoConfig: { version: "1.0.0", extra: { relay: { url: "https://relay.test" } } } },
+  default: { expoConfig: { version: "1.0.0" } },
 }));
 vi.mock("expo-updates", () => ({ isEnabled: false, readLogEntriesAsync: async () => [] }));
 vi.mock("@effect/atom-react", () => ({

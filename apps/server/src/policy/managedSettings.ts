@@ -50,6 +50,9 @@ const OVERRIDDEN_BY: ReadonlyArray<readonly [overridden: string, by: string]> = 
   ["storageCleanup.worktree", "worktreeCleanup"],
 ];
 
+/** Settings that no longer exist. Existing policies may hold them, and refusing one drops the whole policy. */
+const RETIRED_KEYS: ReadonlySet<string> = new Set(["requireConnectDeviceApproval"]);
+
 type Segments = ReadonlyArray<string>;
 
 /**
@@ -291,6 +294,7 @@ export function makeManagedSettings(
     if (head === undefined || segments.some((segment) => segment.length === 0)) {
       return { _tag: "Invalid", reason: `"${path}" is not a settings path` };
     }
+    if (RETIRED_KEYS.has(head)) continue;
     if (!(head in ServerSettings.fields) || UNMANAGEABLE_KEYS.has(head)) {
       return { _tag: "Invalid", reason: `"${path}" is not a setting this version can manage` };
     }

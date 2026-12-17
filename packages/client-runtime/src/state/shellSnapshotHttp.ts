@@ -10,7 +10,7 @@ import { HttpClient, HttpClientError, type HttpClientResponse } from "effect/htt
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
+import * as DpopSigner from "../authorization/dpopSigner.ts";
 import {
   executeAuthenticatedEnvironmentHttpRequest,
   withOrchestrationProtocolHeader,
@@ -44,7 +44,7 @@ export const fetchEnvironmentShellSnapshot = Effect.fn(
 )(function* (
   input: {
     readonly prepared: PreparedConnection;
-    readonly signer: Option.Option<ManagedRelay.ManagedRelayDpopSigner["Service"]>;
+    readonly signer: Option.Option<DpopSigner.DpopSigner["Service"]>;
     readonly remoteAuthorization?: Option.Option<
       RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization["Service"]
     >;
@@ -129,9 +129,9 @@ export const layer: Layer.Layer<ShellSnapshotLoader, never, HttpClient.HttpClien
   ShellSnapshotLoader,
   Effect.gen(function* () {
     const httpClient = yield* HttpClient.HttpClient;
-    // Resolve the DPoP signer optionally: it is only needed for relay/DPoP
+    // Resolve the DPoP signer optionally: it is only needed for DPoP
     // connections, so the loader must not hard-require it.
-    const signer = yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner);
+    const signer = yield* Effect.serviceOption(DpopSigner.DpopSigner);
     const remoteAuthorization = yield* Effect.serviceOption(
       RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
     );

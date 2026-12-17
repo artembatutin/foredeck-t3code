@@ -1,4 +1,4 @@
-import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { buildPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
@@ -48,6 +48,20 @@ describe("extractPairingUrlFromQrPayload", () => {
 });
 
 describe("parsePairingUrl", () => {
+  it.each(["t3code", "t3code-dev", "t3code-preview"])(
+    "splits a pasted %s app link, as the host prints it beside the QR code",
+    (scheme) => {
+      const link = buildPairingAppLink("http://100.82.53.91:3773/pair#token=pairing-token").replace(
+        "t3code:",
+        `${scheme}:`,
+      );
+      expect(parsePairingUrl(link)).toEqual({
+        host: "http://100.82.53.91:3773",
+        code: "pairing-token",
+      });
+    },
+  );
+
   it("reads hosted pairing links into backend host fields", () => {
     expect(
       parsePairingUrl(

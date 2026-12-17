@@ -801,13 +801,7 @@ describe("pull request list answers across a reload", () => {
     listAnswers.set(local, Atom.make(AsyncResult.success(answer([listEntry(1)]))));
     listAnswers.set(
       remote,
-      Atom.make(
-        AsyncResult.failure(
-          Cause.fail(
-            new Error("Relay could not reach the environment endpoint (endpoint_request_failed)."),
-          ),
-        ),
-      ),
+      Atom.make(AsyncResult.failure(Cause.fail(new Error("Could not reach the environment.")))),
     );
 
     const view = usePullRequestList([
@@ -818,7 +812,7 @@ describe("pull request list answers across a reload", () => {
     expect(view.data?.entries.map((row) => [row.environmentId, row.number])).toEqual([[local, 1]]);
     expect(view.error).toEqual({
       environmentId: remote,
-      message: "Relay could not reach the environment endpoint (endpoint_request_failed).",
+      message: "Could not reach the environment.",
     });
   });
 

@@ -11,7 +11,7 @@ import {
   BearerConnectionTarget,
   ConnectionTransientError,
   PrimaryConnectionTarget,
-  RelayConnectionTarget,
+  SshConnectionTarget,
   type SupervisorConnectionState,
 } from "./model.ts";
 import {
@@ -58,7 +58,7 @@ function supervisorState(overrides: Partial<SupervisorConnectionState>): Supervi
 }
 
 describe("connection presentation", () => {
-  it("copies the T3 Connect MCP address first, then the route this device is connected over", () => {
+  it("copies the MCP address of the route this device is connected over, else the first one", () => {
     const route = (connectionId: string, httpBaseUrl: string): ConnectionRoute => {
       const target = new BearerConnectionTarget({ ...TARGET, connectionId });
       return {
@@ -88,38 +88,25 @@ describe("connection presentation", () => {
       "http://100.115.1.44:3773/mcp",
     );
     expect(environmentMcpUrl({ entry })).toBe("http://192.168.4.53:3773/mcp");
-    expect(
-      environmentMcpUrl({
-        entry,
-        connectedTarget: lan.target,
-        relayHttpBaseUrl: "https://tunnel.example.test",
-      }),
-    ).toBe("https://tunnel.example.test/mcp");
   });
 
-  // regression: #16909 Copy MCP URL falls back to an alternate route when the relay route has no address
+  // regression: #16909 Copy MCP URL falls back to an alternate route when the connected route has no address
   it("passes over routes without an address of their own", () => {
-    const relay = new RelayConnectionTarget({
+    const ssh = new SshConnectionTarget({
       environmentId: TARGET.environmentId,
       label: TARGET.label,
+      connectionId: "ssh-1",
     });
     const entry: ConnectionCatalogEntry = {
       ...ENTRY,
-      target: relay,
+      target: ssh,
       profile: Option.none(),
       alternateRoutes: [{ target: ENTRY.target, profile: ENTRY.profile }],
     };
 
-    expect(environmentMcpUrl({ entry, connectedTarget: relay })).toBe(
+    expect(environmentMcpUrl({ entry, connectedTarget: ssh })).toBe(
       "https://environment.example.test/mcp",
     );
-    expect(
-      environmentMcpUrl({
-        entry,
-        connectedTarget: relay,
-        relayHttpBaseUrl: "https://tunnel.example.test",
-      }),
-    ).toBe("https://tunnel.example.test/mcp");
   });
 
   it("offers loopback and https, but never a plain-http LAN address", () => {
@@ -172,46 +159,25 @@ describe("connection presentation", () => {
       error: "Socket closed.",
       traceId: "trace-previous",
     });
-    expect(
-      presentConnectionState(
-        supervisorState({
-          phase: "backoff",
-          attempt: 2,
-          retryAt: 1,
-          lastFailure: new ConnectionTransientError({
-            reason: "transport",
-            detail: "Disconnected.",
-            traceId: "trace-1",
-          }),
+    const retrying = presentConnectionState(
+      supervisorState({
+        phase: "backoff",
+        attempt: 2,
+        retryAt: 1,
+        lastFailure: new ConnectionTransientError({
+          reason: "transport",
+          detail: "Disconnected.",
+          traceId: "trace-1",
         }),
-      ),
-    ).toEqual({
+      }),
+    );
+    expect(retrying).toEqual({
       phase: "reconnecting",
       error: "Disconnected.",
       traceId: "trace-1",
     });
-    const awaitingApproval = presentConnectionState(
-      supervisorState({
-        phase: "backoff",
-        attempt: 1,
-        retryAt: 1,
-        lastFailure: new ConnectionTransientError({
-          reason: "approval-pending",
-          detail: "Approve this device on Mac mini. It shows code K7QM-2XFD.",
-          traceId: "trace-2",
-        }),
-      }),
-    );
-    expect(awaitingApproval).toEqual({
-      phase: "reconnecting",
-      error: "Approve this device on Mac mini. It shows code K7QM-2XFD.",
-      traceId: "trace-2",
-      awaitingApproval: true,
-    });
-    expect(connectionStatusText(awaitingApproval)).toBe(
-      "Approve this device on Mac mini. It shows code K7QM-2XFD.",
-    );
-    expect(connectionStatusTitle(awaitingApproval)).toBe("Waiting for approval");
+    expect(connectionStatusText(retrying)).toContain("Disconnected.");
+    expect(connectionStatusTitle(retrying)).not.toContain("Disconnected.");
   });
 
   it("preserves an explicitly available environment while offline", () => {

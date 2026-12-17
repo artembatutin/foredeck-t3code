@@ -33,17 +33,6 @@ vi.mock("@react-navigation/native", () => ({
   useRoute: () => ({ name: "ConnectionsNew" }),
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
-// A build that still carries the account and relay keys an upstream build would have.
-vi.mock("expo-constants", () => ({
-  default: {
-    expoConfig: {
-      extra: {
-        relay: { url: "https://relay.example.test" },
-        clerk: { publishableKey: "pk_test_example", jwtTemplate: "relay" },
-      },
-    },
-  },
-}));
 vi.mock("expo-camera", () => ({
   CameraView: () => null,
   useCameraPermissions: () => [null, vi.fn()],
@@ -161,7 +150,7 @@ it("splits a pasted pairing link and preserves the code during address edits", (
   }
 });
 
-it("offers pairing and no account sign-in, even in a build with account keys", () => {
+it("offers pairing by address and code", () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("__DEV__", false);
   harness.pendingConnectionError = null;
@@ -173,7 +162,6 @@ it("offers pairing and no account sign-in, even in a build with account keys", (
     expect(container.querySelector('input[aria-label="Address"]')).not.toBeNull();
     expect(container.querySelector('input[aria-label="Code"]')).not.toBeNull();
     expect(container.textContent).toContain("t3 pair");
-    expect(container.textContent).not.toMatch(/sign in|T3 Connect|managed relay/i);
   } finally {
     act(() => root.unmount());
   }

@@ -18,17 +18,6 @@ vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
-// A build that still carries the relay and account keys an upstream build would have.
-vi.mock("expo-constants", () => ({
-  default: {
-    expoConfig: {
-      extra: {
-        relay: { url: "https://relay.example.test" },
-        clerk: { publishableKey: "pk_test_example", jwtTemplate: "relay" },
-      },
-    },
-  },
-}));
 vi.mock("expo-notifications", () => notifications);
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
@@ -69,7 +58,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("turning on notifications registers nothing with a relay", async () => {
+it("turning on notifications registers no push token", async () => {
   act(() => root.render(<SettingsNotificationsRouteScreen />));
 
   // Turn on everything the page offers, as a user enabling notifications would.

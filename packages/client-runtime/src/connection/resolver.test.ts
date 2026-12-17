@@ -14,13 +14,16 @@ import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import {
   BearerConnectionCredential,
+  BearerConnectionProfile,
   type ConnectionCatalogEntry,
+  DpopConnectionCredential,
   SshConnectionProfile,
   type ConnectionCredential,
   type ConnectionProfile,
 } from "./catalog.ts";
 import * as ConnectionCredentialStore from "./credentialStore.ts";
 import {
+  BearerConnectionTarget,
   ConnectionTransientError,
   PrimaryConnectionTarget,
   SshConnectionTarget,
@@ -35,10 +38,6 @@ import {
 } from "./pullRequestRoutingPermissions.ts";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
-const ENDPOINT = {
-  httpBaseUrl: "https://environment.example.test",
-  wsBaseUrl: "wss://environment.example.test",
-};
 const SSH_TARGET: DesktopSshEnvironmentTarget = {
   alias: "development",
   hostname: "development.example.test",
@@ -58,7 +57,7 @@ const makeDependencies = Effect.fn("TestConnectionResolver.makeDependencies")((o
   readonly profileStore?: ConnectionProfileStore.ConnectionProfileStore["Service"];
   readonly credentials?: ReadonlyArray<readonly [string, ConnectionCredential]>;
   readonly authorizeBearer?: RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization["Service"]["authorizeBearer"];
-  readonly authorizeDpop?: RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization["Service"]["authorizeDpop"];
+  readonly authorizeDirectDpop?: RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization["Service"]["authorizeDirectDpop"];
   readonly primaryBearerToken?: string;
   readonly prepareSsh?: ClientCapabilities.SshEnvironmentGateway["Service"]["prepare"];
   readonly descriptorProtocolVersion?: number | null | undefined;
@@ -93,22 +92,7 @@ const makeDependencies = Effect.fn("TestConnectionResolver.makeDependencies")((o
             token: input.bearerToken,
           },
         })),
-    authorizeDpop:
-      options?.authorizeDpop ??
-      ((input) =>
-        Effect.succeed({
-          environmentId: input.expectedEnvironmentId,
-          label: "Authorized relay environment",
-          httpBaseUrl: ENDPOINT.httpBaseUrl,
-          socketUrl: "wss://authorized.example.test/ws?wsTicket=dpop",
-          httpAuthorization: {
-            _tag: "Dpop" as const,
-            accessToken: "dpop-access-token",
-            expiresAtEpochMs: Number.MAX_SAFE_INTEGER,
-          },
-        })),
-    authorizeDpopHttp: () => Effect.die("unused"),
-    authorizeDirectDpop: () => Effect.die("unused"),
+    authorizeDirectDpop: options?.authorizeDirectDpop ?? (() => Effect.die("unused")),
     authorizeDirectDpopHttp: () => Effect.die("unused"),
     rememberCheckedDescriptor: () => Effect.void,
     renewDpopBeforeExpiry: () => Effect.die("unused"),
@@ -218,6 +202,60 @@ describe("ConnectionResolver", () => {
           capabilities: { repositoryIdentity: true },
         },
       });
+    }),
+  );
+
+  it.effect("connects a learned LAN route with the token paired over Tailscale's address", () =>
+    Effect.gen(function* () {
+      const pairedId = "bearer:environment-1:https://mac.tail1234.ts.net";
+      const connectionId = `learned:${ENVIRONMENT_ID}:https://192.168.1.10:3773@${pairedId}`;
+      const address = {
+        httpBaseUrl: "https://192.168.1.10:3773/",
+        wsBaseUrl: "wss://192.168.1.10:3773/",
+      };
+      const requests: Array<unknown> = [];
+      const layerBroker = yield* makeDependencies({
+        credentials: [
+          [
+            pairedId,
+            new DpopConnectionCredential({ accessToken: "paired", expiresAtEpochMs: 1_000_000 }),
+          ],
+        ],
+        authorizeDirectDpop: (input) =>
+          Effect.sync(() => {
+            requests.push(input);
+            return {
+              environmentId: input.expectedEnvironmentId,
+              label: "Mac",
+              httpBaseUrl: input.httpBaseUrl,
+              socketUrl: "wss://192.168.1.10:3773/ws",
+              httpAuthorization: {
+                _tag: "Dpop" as const,
+                accessToken: "paired",
+                expiresAtEpochMs: 1_000_000,
+                directConnection: {
+                  connectionId: input.connectionId,
+                  httpBaseUrl: input.httpBaseUrl,
+                },
+              },
+            };
+          }),
+      });
+      const broker = yield* ConnectionResolver.ConnectionResolver.pipe(Effect.provide(layerBroker));
+      const identity = { environmentId: ENVIRONMENT_ID, label: "Mac", connectionId };
+      const target = new BearerConnectionTarget(identity);
+
+      const prepared = yield* broker.prepare(
+        catalogEntry(
+          target,
+          Option.some(new BearerConnectionProfile({ ...identity, ...address, learned: true })),
+        ),
+      );
+
+      expect(prepared.target).toBe(target);
+      expect(requests).toEqual([
+        { expectedEnvironmentId: ENVIRONMENT_ID, connectionId: pairedId, ...address },
+      ]);
     }),
   );
 

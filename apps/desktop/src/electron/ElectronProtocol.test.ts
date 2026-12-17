@@ -95,15 +95,9 @@ describe("ElectronProtocol", () => {
             ),
           );
           assert.equal(yield* Effect.promise(() => response.text()), "ok");
-          // Foredeck has no account sign-in, so no Clerk or Cloudflare challenge host can run scripts.
           assert.include(
             response.headers.get("content-security-policy") ?? "",
             "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';",
-          );
-          assert.notInclude(response.headers.get("content-security-policy") ?? "", "clerk");
-          assert.notInclude(
-            response.headers.get("content-security-policy") ?? "",
-            "challenges.cloudflare.com",
           );
           assert.include(
             response.headers.get("content-security-policy") ?? "",

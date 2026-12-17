@@ -2,13 +2,35 @@
 
 Drive T3 Code from your phone, browser (`app.t3.codes`), or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
 
-## No account needed
+To connect a device, you [pair](#pair-over-a-lan-or-private-network) it with the host over your local network or Tailscale. For a phone that should work away from home, follow [Connect your phone over Tailscale](#connect-your-phone-over-tailscale).
 
-Foredeck has no T3 Code account and offers no T3 Connect sign-in. Phones, browsers and other desktop apps connect to the host by [pairing](#pair-over-a-lan-or-private-network) over your LAN or Tailscale; the mobile app has no account sign-in either. A host that was linked to T3 Connect before starts normally and shows no link.
+## Connect your phone over Tailscale
+
+You need the desktop app on your Mac or PC, and the mobile app and Tailscale on your phone.
+
+1. Install [Tailscale](https://tailscale.com/download) on the computer and the phone, sign both in to the same tailnet, and leave it connected on both.
+2. On the computer, open **Settings → Sharing & access**, turn on **Network access**, and choose **Restart and enable**.
+3. Back in **Sharing & access**, go to **Authorized clients → Create link**, then **Create link** again.
+4. Under **Reach this machine via**, pick the address that fits where the phone is:
+   - **On the same Wi-Fi as the computer**: keep the local network address. The phone also learns the Tailscale address when it connects, so it goes direct at home and over Tailscale elsewhere.
+   - **Anywhere else**: pick **Tailscale IP**. The phone then always connects over Tailscale, at home too.
+5. On the phone, open **Settings → Environments**, tap **+** (**Add environment**), and scan the QR code. You can also type the address and code.
+
+The phone now reaches the computer from any network while both are connected to Tailscale.
+
+### Use Tailscale only
+
+**Network access** also lets devices on your local network reach the computer. To accept connections through Tailscale alone:
+
+1. With **Network access** on, turn on **Tailscale HTTPS** and choose **Restart and enable**. If it does not stay on, enable HTTPS certificates in the [Tailscale admin console](https://login.tailscale.com/admin/dns) and try again.
+2. Turn **Network access** off and choose **Restart and disable**.
+3. Create a link. It now uses the Tailscale HTTPS address. If a phone you paired over **Tailscale IP** does not reconnect, pair it again with this link.
+
+Turn on **Network access** first: until then, the **Tailscale HTTPS** switch is not shown.
 
 ## Pair over a LAN or private network
 
-- **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts desktop) and create a one-time pairing link.
+- **Desktop host**: Enable **Settings → Sharing & access → Network access** (T3 Code restarts) and create a one-time pairing link under **Authorized clients**.
 - **CLI host**: Run `t3 up --lan` (background service) or `t3 serve --lan` (foreground), then run `t3 pair` to generate a QR code / pairing URL (`t3code://pair` opens directly in the desktop app).
 - **Hosted web app (`app.t3.codes`)**: Requires an HTTPS endpoint (Tailscale HTTPS). For plain HTTP on a LAN, open the direct pairing URL in a local browser or pair from the desktop/mobile app. For custom CAs on Android, install the CA certificate in Android security settings.
 - **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
@@ -21,7 +43,7 @@ A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH). T3 Code 
 
 Join both devices to a tailnet with [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) enabled (on Linux, grant [operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission)).
 
-- **Desktop**: Enable **Settings → Sharing & access → Tailscale HTTPS**.
+- **Desktop**: Enable **Settings → Sharing & access → Tailscale HTTPS** (T3 Code restarts). The switch appears once **Network access** is on, and Tailscale HTTPS keeps working if you turn **Network access** off again.
 - **CLI**: Run `t3 serve --tailscale-serve` or `t3 pair --tailscale` (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
 
 ### Balance new threads across machines
@@ -90,7 +112,7 @@ Over a link with less than full access, the thread arrives limited the way that 
 
 Manage pairing links and active client sessions in **Settings → Sharing & access** or via `t3 auth --help`.
 
-- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `t3 pair`, `t3 auth pairing create`, or `t3 auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`, `relay:configure`). Re-pair with a fresh link to change an existing client's scopes.
+- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `t3 pair`, `t3 auth pairing create`, or `t3 auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes.
 - Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.
 
 ## Desktop app as a remote only

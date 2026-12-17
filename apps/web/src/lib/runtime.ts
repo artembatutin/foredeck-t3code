@@ -4,39 +4,20 @@ import * as Layer from "effect/Layer";
 import * as Socket from "effect/socket/Socket";
 
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
-import * as RelayTracing from "@t3tools/shared/relayTracing";
 import * as PrimaryEnvironmentHttpClient from "../environments/primary/httpClient";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 
-import * as Dpop from "../cloud/dpop";
-import * as ManagedRelayLayer from "../cloud/managedRelayLayer";
-import { relayTelemetryEnabled, resolveRelayTracingConfig } from "../cloud/publicConfig";
+import * as Dpop from "../connection/dpop";
 import * as ClientTracer from "../observability/clientTracer";
 
-// Foredeck has no T3 Connect account. Connections still need a relay client service, and one
-// built without an HTTPS relay URL fails every call without sending a request.
-const NO_RELAY_URL = "";
-
 const layerHttpClient = layerRemoteHttpClient((input, init) => globalThis.fetch(input, init));
-const layerRelayTracing = RelayTracing.layer(
-  resolveRelayTracingConfig(),
-  {
-    serviceName: "t3code-web",
-    serviceVersion: import.meta.env.APP_VERSION,
-    runtime: "browser",
-    serviceInstanceId: ClientTracer.serviceInstanceId,
-    client: typeof window !== "undefined" && window.desktopBridge ? "desktop" : "web",
-  },
-  { isEnabled: () => relayTelemetryEnabled() === true },
-).pipe(Layer.provide(layerHttpClient));
 
 type RuntimeLayerSource =
   | typeof layerHttpClient
   | typeof Dpop.layer
   | typeof Socket.layerWebSocketConstructorGlobal
-  | typeof layerRelayTracing
-  | typeof ClientTracer.layer
-  | ReturnType<typeof ManagedRelayLayer.layer>;
+  | typeof Dpop.layerSigner
+  | typeof ClientTracer.layer;
 
 const primaryHttpRuntime = ManagedRuntime.make(
   PrimaryEnvironmentHttpClient.layer.pipe(Layer.provide(PrimaryEnvironmentHttpLayer.layer)),
@@ -62,15 +43,13 @@ export function __setPrimaryHttpRunnerForTests(runner?: PrimaryHttpEffectRunner)
 const layerRuntime = Layer.mergeAll(
   layerHttpClient,
   Dpop.layer,
+  // Pairing looks this up as optional: without it a device falls back to a plain bearer token.
+  Dpop.layerSigner,
   Socket.layerWebSocketConstructorGlobal,
   ClientTracer.layer,
-  layerRelayTracing,
-  ManagedRelayLayer.layer(NO_RELAY_URL).pipe(
-    Layer.provide(Layer.mergeAll(layerHttpClient, Dpop.layer)),
-  ),
 );
 
-export const runtime: ManagedRuntime.ManagedRuntime<
+const runtime: ManagedRuntime.ManagedRuntime<
   Layer.Success<RuntimeLayerSource>,
   Layer.Error<RuntimeLayerSource>
 > = ManagedRuntime.make(layerRuntime);

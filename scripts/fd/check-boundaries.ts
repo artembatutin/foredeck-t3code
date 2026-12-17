@@ -79,8 +79,6 @@ function importTarget(file: string, specifier: string) {
   if (source.startsWith("~/") && file.startsWith("apps/web/"))
     return NodePath.posix.normalize(`apps/web/src/${source.slice(2)}`);
   if (source === "t3" || source.startsWith("t3/")) return `apps/server/src/${source.slice(3)}`;
-  if (source === "t3code-relay" || source.startsWith("t3code-relay/"))
-    return `infra/relay/src/${source.slice(13)}`;
   const match = source.match(/^@t3tools\/([^/]+)(?:\/(.*))?$/);
   if (!match) return undefined;
   const [, name, subpath = ""] = match;

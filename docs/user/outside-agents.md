@@ -6,7 +6,7 @@ Connect external agents (Claude Code or Codex in your terminal, ChatGPT, or any 
 
 Copy the environment's **MCP URL** from **Settings → Sharing & access** and add it to your app.
 
-- Cloud assistants (like ChatGPT or Claude) need a public address for the environment, which Foredeck, with no T3 Connect account, does not set up.
+- Cloud assistants (like ChatGPT or Claude) need a public address for the environment, which you set up yourself, for example with your own HTTPS proxy.
 - To also reach other machines through the same connection, enable **Settings → Labs → Linked environments** and [link them](./remote-access.md#link-another-environment).
 - To copy the raw MCP endpoint (`https://<environment-address>/mcp`) of the machine you are on, use **MCP URL** in **Settings → Sharing & access**: it is a `localhost` or `https://` address. For a saved remote environment, open its menu in **Settings → Environments → Copy MCP URL**. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses cannot complete OAuth).
 

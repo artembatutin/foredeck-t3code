@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { MCP_APPS, mcpHandoffAction } from "./mcpApps";
 
-const MCP_URL = "https://prod-a1.t3coderelay.com/mcp?x=1&y=two words";
+const MCP_URL = "https://studio.tail1234.ts.net/mcp?x=1&y=two words";
 
 describe("MCP app links", () => {
   it("fill in T3 Code and the encoded URL", () => {

@@ -78,7 +78,7 @@ vp run dev --home-dir "$PWD/.t3" --host 127.0.0.1
 [t3.json](../../t3.json) runs the same setup action automatically when T3 creates
 a worktree and supplies `T3CODE_PROJECT_ROOT`. The script installs with a frozen
 lockfile, preserves existing real env files, links the primary checkout's `.env`
-and `infra/relay/.env` if present, and warms the web dependency cache. A lockfile
+if present, and warms the web dependency cache. A lockfile
 mismatch must fail; deliberately regenerate the lockfile only for a dependency change.
 
 The ignored `dev.command` and `.git/local-tools` in the original checkout are
@@ -87,14 +87,13 @@ directory; linked worktrees have a `.git` file. Use the commands above. If inspe
 shared Git metadata, resolve it with `git rev-parse --path-format=absolute --git-common-dir`.
 Do not copy tools or credentials into version control.
 
-Start without env files for the ordinary cloud-disabled path. **Do not copy
-`.env.example` wholesale**: it enables upstream production Clerk and relay services.
+Start without env files; none is required.
 Root `.env.local` overrides `.env`, and inherited process values override both;
 the setup action does not share `.env.local`. Inspect which settings are present
 without printing secrets. A linked env file shares edits with the primary checkout;
 use a real worktree env file for different settings. `T3CODE_DEV_AUTH_TOKEN` is an
 optional reusable administrative credential, not required for startup. Follow the
-[development runbook](development.md#reusable-dev-credential) before enabling it.
+[development runbook](00_development.md#reusable-dev-credential) before enabling it.
 
 Always use the explicit `.t3` home above, including in the primary clone. Never
 start against live `~/.t3/userdata`, symlink live data, or set `VITE_HTTP_URL` or
@@ -335,8 +334,7 @@ the published fork automatically.
 Use **`fd`** as the code namespace. The product remains Foredeck / foredeck-t3.
 Put new fork implementation in the owning workspace's `src/fd/<feature>/`:
 server behavior in `apps/server`, shared client behavior in `packages/client-runtime`,
-presentation in `apps/web` or `apps/mobile`, shell behavior in `apps/desktop`, and
-relay behavior in `infra/relay`. Keep provider-specific work in its existing adapter
+presentation in `apps/web` or `apps/mobile`, and shell behavior in `apps/desktop`. Keep provider-specific work in its existing adapter
 package. Expose each feature through its own `index.ts` or `index.tsx`; imports within
 that feature can use private files. Do not create a global fd barrel or move existing
 upstream code into fd. Tests live with the feature.
@@ -399,18 +397,18 @@ they cannot prove correctness, minimal scope, or prevent someone with repository
 write access from disabling them. Do not disable hooks or broaden exceptions just
 to pass a check. Keep focused behavior tests and the integration-cost review above.
 
-| Concern                                        | Integration boundary                                                                                                                                                 |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Execution, authorization, files, durable state | Server services; thin HTTP/RPC/MCP handlers. The pure orchestrator decides events, EventSink commits, EffectWorker performs I/O.                                     |
-| Shared client behavior                         | `packages/client-runtime` connection, state, and operation services; platform composition supplies credentials, storage, and lifecycle.                              |
-| Wire compatibility                             | `packages/contracts`; advertise capabilities and handle absent fields/capabilities on old clients and servers.                                                       |
-| Provider behavior                              | Provider packages and `apps/server/src/orchestration-v2/Adapters`; capability decisions per provider, not scattered UI conditions.                                   |
-| Presentation                                   | Web features and existing UI variants; Electron shell/IPC for desktop-only work; React Native navigation and native modules for mobile.                              |
-| Remote access                                  | Shared connection runtime for direct/SSH/tunnel routes; `infra/relay` for identity/link/tunnel brokerage. Relay credentials never replace environment authorization. |
+| Concern                                        | Integration boundary                                                                                                                    |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Execution, authorization, files, durable state | Server services; thin HTTP/RPC/MCP handlers. The pure orchestrator decides events, EventSink commits, EffectWorker performs I/O.        |
+| Shared client behavior                         | `packages/client-runtime` connection, state, and operation services; platform composition supplies credentials, storage, and lifecycle. |
+| Wire compatibility                             | `packages/contracts`; advertise capabilities and handle absent fields/capabilities on old clients and servers.                          |
+| Provider behavior                              | Provider packages and `apps/server/src/orchestration-v2/Adapters`; capability decisions per provider, not scattered UI conditions.      |
+| Presentation                                   | Web features and existing UI variants; Electron shell/IPC for desktop-only work; React Native navigation and native modules for mobile. |
+| Remote access                                  | Shared connection runtime for direct (LAN, Tailscale) and SSH routes. No route replaces environment authorization.                      |
 
-Read [architecture](../internals/overview.md), [Effect services](../internals/effect-services.md),
-[connection runtime](../internals/connection-runtime.md), [provider guidance](../internals/providers.md),
-[environment auth](../internals/environment-auth.md), and [T3 Connect](../internals/t3-connect.md)
+Read [architecture](../internals/01_architecture.md), [Effect services](../internals/02_effect-services.md),
+[connection runtime](../internals/09_connection-runtime.md), [provider guidance](../internals/03_providers.md),
+and [environment auth](../internals/04_environment-auth.md)
 at the relevant boundary. Follow the existing guarded RPC command pattern and server
 permission checks. A UI preference must not become authority over another environment.
 
@@ -474,7 +472,7 @@ Create another dependency fork only when our changes require owning its source.
   rebuild/reinstall native clients for native changes. Expo Go is insufficient.
 - Electron, node-pty, keyring, sharp, accessibility/passkey helpers, platform tools,
   and Rust crates need platform binaries/toolchains. `ensure:electron` repairs the
-  Electron runtime. See [desktop prerequisites](development.md#desktop-artifacts)
+  Electron runtime. See [desktop prerequisites](00_development.md#desktop-artifacts)
   and [mobile setup](../../apps/mobile/README.md). Rust crates have Cargo lockfiles;
   use `--locked`. Native builds are distinct from TypeScript checks.
 - Brand assets and license notices have existing generators (`icons:export`,
@@ -512,7 +510,7 @@ machine-local hook initialization before committing.
 
 Publishing/deployment entry jobs, the upstream hygiene webhook, and upstream vouch
 automation require `github.repository == 'pingdotgg/t3code'`. This covers release/npm,
-desktop previews/signing, Vercel previews, relay deployment, AUR, EAS build/submit/OTA,
+desktop previews/signing, Vercel previews, AUR, EAS build/submit/OTA,
 Play APK mirroring, and store screenshot jobs. Guarded entry jobs block their dependent
 jobs. CI, fingerprint checks, diff-size labels, and transfer report definitions are retained.
 Re-audit new upstream workflows during every update.
@@ -529,16 +527,16 @@ creating another fork; the YAML guards are a second layer.
 Source development is ready to isolate; distributable foredeck-t3 app identity is not
 defined. Before installing or shipping a fork artifact, resolve these boundaries:
 
-| Boundary               | Current behavior and required decision                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop identity/state | Packaging uses Foredeck display names, but retains `com.t3tools.t3code`, `t3code`/`t3code-dev` schemes and upstream Linux identifiers. Normal state lives under `.t3`; a fork can collide with upstream. Choose coherent app, protocol, keychain, installer, and data identities. `--home-dir` isolates development, not an installed product.                                                                               |
-| Desktop updates        | Packaging bakes in no update feed, whatever `T3CODE_DESKTOP_UPDATE_REPOSITORY` or `GITHUB_REPOSITORY` say, and the desktop uses the fd updates layer, which never checks, polls or downloads; the update menu items, sidebar banner, Settings update controls and update-track dialog are gone. Foredeck updates by reinstalling from its own repository.                                                                    |
-| CLI/services/SSH       | `t3` and `@t3code/t3-*` are upstream package names. `t3 update` downloads nothing, the server answers no npm release lookup, and pinned-runtime installs (service install, server self-update) use only a runtime already on disk. SSH provisioning still installs `t3` from upstream's GitHub releases (`packages/shared/src/cliRelease.ts`); a fork release design would replace it.                                       |
-| Mobile identity/OTA    | `app.config.ts` uses upstream bundle IDs, URL schemes and Clerk relying party; `eas.json` includes store submission IDs. Over-the-air updates are off in every build, with no owner or EAS project, so the app runs the bundle it was installed with, and mobile scripts set `EXPO_NO_TELEMETRY=1`. Do not distribute until app IDs, signing and push are ours. Personal Team overrides alone do not replace all identities. |
-| Cloud/hosted web       | Empty config disables Connect. `.env.example` opts into upstream Clerk and `relay.t3.codes`; hosted auth defaults to `app.t3.codes`. Decide whether cloud services are needed, then configure owned origins, OAuth/passkeys, relay/tunnel domains and infrastructure together. Direct pairing remains server-owned.                                                                                                          |
-| Analytics/diagnostics  | The server has no product analytics or feedback reports to send. Relay, mobile and OTLP trace export are removed, so nothing configures a trace receiver. Decide consent and receivers before distribution; do not embed private service credentials.                                                                                                                                                                        |
+| Boundary               | Current behavior and required decision                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop identity/state | Packaging uses Foredeck display names, but retains `com.t3tools.t3code`, `t3code`/`t3code-dev` schemes and upstream Linux identifiers. Normal state lives under `.t3`; a fork can collide with upstream. Choose coherent app, protocol, keychain, installer, and data identities. `--home-dir` isolates development, not an installed product.                                                          |
+| Desktop updates        | Packaging bakes in no update feed, whatever `T3CODE_DESKTOP_UPDATE_REPOSITORY` or `GITHUB_REPOSITORY` say, and the desktop uses the fd updates layer, which never checks, polls or downloads; the update menu items, sidebar banner, Settings update controls and update-track dialog are gone. Foredeck updates by reinstalling from its own repository.                                               |
+| CLI/services/SSH       | `t3` and `@t3code/t3-*` are upstream package names. `t3 update` downloads nothing, the server answers no npm release lookup, and pinned-runtime installs (service install, server self-update) use only a runtime already on disk. SSH provisioning still installs `t3` from upstream's GitHub releases (`packages/shared/src/cliRelease.ts`); a fork release design would replace it.                  |
+| Mobile identity/OTA    | `app.config.ts` uses upstream bundle IDs and URL schemes; `eas.json` includes store submission IDs. Over-the-air updates are off in every build, with no owner or EAS project, so the app runs the bundle it was installed with, and mobile scripts set `EXPO_NO_TELEMETRY=1`. Do not distribute until app IDs, signing and push are ours. Personal Team overrides alone do not replace all identities. |
+| Hosted web             | There is no relay, tunnel or account sign-in, and no build carries their settings. The hosted pairing page still defaults to `app.t3.codes`; configure an owned origin before relying on it. Direct pairing remains server-owned.                                                                                                                                                                       |
+| Analytics/diagnostics  | The server has no product analytics or feedback reports to send. Relay, mobile and OTLP trace export are removed, so nothing configures a trace receiver. Decide consent and receivers before distribution; do not embed private service credentials.                                                                                                                                                   |
 
-See [release operations](release.md) and [Connect setup](connect-setup.md) for mechanisms,
+See [release operations](03_release.md) for mechanisms,
 not authorization to publish upstream identities. No production secrets, replacement
 domains, speculative product features, or empty customization packages are needed for
 this foundation. The next product decision is which foredeck-t3 behavior to add and

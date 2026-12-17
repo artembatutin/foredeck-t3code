@@ -27,7 +27,7 @@ const cleanTree = {
   "apps/server/src/orchestration-v2/testkit/fixtures/a.ts":
     '"https://www.google.com/s2/favicons"\n',
   "apps/marketing/src/page.ts": 'const app = "https://app.t3.codes";\n',
-  "infra/relay/src/index.ts": 'const relay = "relay.t3.codes";\n',
+  "infra/task-cache/src/index.ts": 'const relay = "relay.t3.codes";\n',
   ".repos/effect/x.ts": 'const axiom = "api.axiom.co";\n',
 };
 

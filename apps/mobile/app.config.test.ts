@@ -1,7 +1,7 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/hostedApp";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
@@ -13,7 +13,6 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
   loadRepoEnv: () => ({
     APP_VARIANT: process.env.APP_VARIANT,
     // app.config.ts copies the env into process.env, where undefined would become "undefined".
-    ...(process.env.T3CODE_RELAY_URL ? { T3CODE_RELAY_URL: process.env.T3CODE_RELAY_URL } : {}),
     ...(process.env.T3CODE_MOBILE_UPDATES_ENABLED
       ? { T3CODE_MOBILE_UPDATES_ENABLED: process.env.T3CODE_MOBILE_UPDATES_ENABLED }
       : {}),
@@ -49,7 +48,7 @@ it.each([
   expect(config.android?.package).toBe(identifier);
   // Copied thread links open this app only while app.t3.codes lists it.
   const host = new URL(DEFAULT_HOSTED_APP_URL).host;
-  expect(config.ios?.associatedDomains).toContain(`applinks:${host}`);
+  expect(config.ios?.associatedDomains).toEqual([`applinks:${host}`]);
   expect(appleAppSiteAssociation.applinks.details[0]?.appIDs).toContain(
     `${config.ios?.appleTeamId}.${identifier}`,
   );
@@ -77,8 +76,7 @@ it.each([
   expect(resolved).not.toMatch(/axiom|traces\.example\.com|mobile-traces|xaat-secret|v1\/traces/);
 });
 
-it("sends no crash or error reports, even when a relay is built in", async () => {
-  vi.stubEnv("T3CODE_RELAY_URL", "https://relay.test");
+it("sends no crash or error reports", async () => {
   const config = await loadConfig("production");
   const plugins = (config.plugins ?? []).map((plugin) =>
     Array.isArray(plugin) ? plugin[0] : plugin,
@@ -181,31 +179,23 @@ it("has prebuild turn off Expo usage data for Xcode's bundle phase", async () =>
   expect(NodeFS.existsSync(NodePath.join(import.meta.dirname, plugin))).toBe(true);
 });
 
-it("builds in no account sign-in or relay URL, even with their keys in the build environment", async () => {
-  vi.stubEnv("T3CODE_RELAY_URL", "https://relay.test");
-  buildEnv.tracing = {
-    EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_example",
-    EXPO_PUBLIC_CLERK_JWT_TEMPLATE: "relay",
-    EXPO_PUBLIC_CLERK_GOOGLE_WEB_CLIENT_ID: "google-web-client",
-  };
+it("lets a paired phone reach a host over plain HTTP on the local network and tailnet", async () => {
   const config = await loadConfig("production");
-  const plugins = (config.plugins ?? []).map((plugin) =>
-    Array.isArray(plugin) ? plugin[0] : plugin,
-  );
-  expect(plugins.filter((name) => String(name).includes("clerk"))).toEqual([]);
-  expect(config.extra).not.toHaveProperty("clerk");
-  expect(config.extra).not.toHaveProperty("relay");
-  expect(JSON.stringify(config.extra)).not.toMatch(/pk_test_example|google-web-client|relay\.test/);
+  expect(config.ios?.infoPlist?.NSAppTransportSecurity).toMatchObject({
+    NSAllowsArbitraryLoads: true,
+  });
+  expect(config.ios?.infoPlist?.NSLocalNetworkUsageDescription).toEqual(expect.any(String));
+  expect(config.plugins).toContain("./plugins/withAndroidNetworkSecurityConfig.cjs");
 });
 
-it("leaves no app source signing in to an account or registering with the relay", () => {
+it("leaves no app source registering for remote pushes", () => {
   const sources = (
     NodeFS.readdirSync(NodePath.join(import.meta.dirname, "src"), {
       recursive: true,
     }) as string[]
   ).filter((file) => /\.(ts|tsx|js|jsx)$/.test(file) && !/\.test\.tsx?$/.test(file));
   const importers = sources.filter((file) =>
-    /@clerk\/|\.registerDevice\(|\.registerLiveActivity\(|getDevicePushTokenAsync/.test(
+    /\.registerDevice\(|\.registerLiveActivity\(|getDevicePushTokenAsync/.test(
       NodeFS.readFileSync(NodePath.join(import.meta.dirname, "src", file), "utf8"),
     ),
   );
@@ -217,6 +207,6 @@ it("offers only widgets that the app fills from local data", async () => {
   const widgetsPlugin = (config.plugins ?? []).find(
     (plugin) => Array.isArray(plugin) && plugin[0] === "expo-widgets",
   ) as [string, { readonly widgets: ReadonlyArray<{ readonly name: string }> }] | undefined;
-  // Only the relay fed the Agent Activity widget, so it would show a stale or empty state.
+  // Nothing feeds the Agent Activity widget, so it would show a stale or empty state.
   expect(widgetsPlugin?.[1].widgets.map((widget) => widget.name)).toEqual(["SubscriptionUsage"]);
 });
