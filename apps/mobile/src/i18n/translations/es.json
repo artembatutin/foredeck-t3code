@@ -5489,6 +5489,7 @@
   "a7fa3bb3284419c4": "Sin asignar",
   "453dfba31f6299d7": "Entrega de Factory",
   "49633541fa3524b0": "Sin iniciar",
+  "b219b77048878583": "project folder",
   "87a6270ebb11307a": ["Criterion ", ["criterion"], " left for you to check"],
   "e2bd8031929b1608": ["Criterion ", ["criterion"], " checked in the pull request"],
   "e946f877aa3779e8": ["Criterio ", ["criterion"], " ", ["status"]],
@@ -5609,6 +5610,10 @@
     ["criterion"],
     "."
   ],
+  "c9c131ad015b923c": [["repositories"], " closed without merging"],
+  "68984831190834ac": [["repositories"], " open"],
+  "1054a8a8caac7e71": [["merged"], " of ", ["total"], " merged"],
+  "27df23cce57a4d0e": [["repositories"], " not opened yet"],
   "bf4958d9d5641181": [
     "Las tareas programadas ",
     ["titles"],
@@ -5871,6 +5876,7 @@
   "d7211fd17b744bf2": "Remove the worktree",
   "9b963f84afda1760": "A cancelled delivery's branch",
   "999fff6c4021c969": "Propose old branches for deletion",
+  "51330c97f11e2739": "Repository merge order",
   "79e6565235a1f62c": "Activado",
   "426602b704f7645a": "Desactivado",
   "2e6f385545eadb77": [["value"], " (no disponible)"],
