@@ -1564,7 +1564,7 @@ describe("the Work filter toolbar", () => {
     expect(controlsOf(plain).filter((control) => control.includes("Assigned to me"))).toEqual([]);
   });
 
-  it("keeps every control on one row at 730 px, the sort naming its order until the search folds", async () => {
+  it("keeps every control on one row at 730 px, the sort naming its order until it runs short of room", async () => {
     const view = await open({ project: "env-a:project-a" });
     const row = controlsRow(view);
     const classes = String(row.props.className).split(/\s+/);
@@ -1587,11 +1587,13 @@ describe("the Work filter toolbar", () => {
     );
     expect(sort.props["aria-label"]).toBe("Sort: Updated");
     expect(textOf(sort)).toBe("Updated");
-    // The order's name gives way at the width the search does, leaving the icon and its label.
+    // The order's name gives way before the search does, leaving the icon and its label.
     const name = sort.find((node) => node.type === "span" && textOf(node) === "Updated");
-    expect(String(name.props.className).split(/\s+/)).toContain(
-      `@max-[${fold![1]}rem]/work-toolbar:hidden`,
+    const unnamed = /@max-\[(\d+(?:\.\d+)?)rem\]\/work-toolbar:hidden/.exec(
+      String(name.props.className),
     );
+    expect(Number(unnamed![1])).toBeGreaterThan(Number(fold![1]));
+    expect(Number(unnamed![1]) * 16).toBeLessThan(730);
     const choices = row.find(
       (node) => node.props["data-menu-choices"] === true && node.props.value === "updated",
     );

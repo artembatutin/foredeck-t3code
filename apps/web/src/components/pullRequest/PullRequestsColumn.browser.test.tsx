@@ -311,6 +311,8 @@ describe("PullRequestChecksPopover", () => {
 
 describe("PullRequestsPage shortcuts", () => {
   it("ignores right panel shortcuts while a menu is open", async () => {
+    // Narrower, the open pull request covers the list and its toolbar.
+    await page.viewport(1280, 800);
     useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
     useRightPanelStore.getState().openPullRequest(PULL_REQUESTS_PANEL_REF, {
       environmentId: "env-1",

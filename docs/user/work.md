@@ -16,14 +16,16 @@ with its **New item** dialog on the project you used last.
 On web and desktop, Work opens on your projects. Each shows its sources and how many of its open
 items need you, are in progress and are still to do, counted as its list groups them; a count
 ending in `+` has more items than Work reads by itself. A source that needs a token says so there.
-Choose a project to see its items from every source, in the layout you used last. **Projects** at
-the top, or Escape when no item is open, takes you back. With only one project, Work opens it
+Choose a project to see its items from every source, in the layout you used last. The project menu at
+the start of the toolbar switches project and shows how many items need you in each; its **All
+projects**, or Escape when no item is open, takes you back. With only one project, Work opens it
 directly, and a link to a project or an item opens that project. The mobile app picks the project
 from a menu instead.
 A project's items are one list, grouped by whose move it is: **Needs you**, **In progress**,
 **Queued**, **Not started** and **Done**, each header with its count. Done starts folded and reads
-its items only when you unfold it. A search or filter shows one flat list of what it finds, and
-clearing it brings the groups back. A row is marked when its item waits on you: a
+its items only when you unfold it. A search or filter keeps the groups, each counting
+its matches, and opens a folded one that holds the only matches. The arrow keys move between items and
+Enter opens one; F2 or a double-click renames it, and clicking its round mark changes its status. A row is marked when its item waits on you: a
 linked thread needs your input, its last run or delivery finished, failed or
 stopped, or a thread or delivery worked on the item and none is open while it is in progress. Select an item to read, edit, comment, change its status, start
 work on it or link a thread. **Add to prompt** opens a new thread in the item's project
@@ -66,14 +68,14 @@ under one **Settled** line that says whether it was delivered or cancelled. A pr
 missing verify command or author model and saves it as it delivers. Where the project's Factory
 [starts items automatically](./factory.md#deliver-automatically), the item's Factory section
 offers **Queue** on a `todo` item and says what a queued item is waiting for.
-The list shows queued items under **Queued** in the order Factory will start them, the
-first marked **Next**; an item another item blocks comes last, after that item.
+The list shows queued items under **Queued** in the order Factory will start them, each
+saying its place; an item another item blocks comes last, after that item.
 
 Search by title, label or key. Typing an item's key, such as `PROJ-12` or `12` in a Jira project,
 `#123` or `123` in a GitHub repository, or a task's id in a Markdown folder, lists that item first,
 whatever its status and whatever filters are on.
 
-**Filter** narrows the list by:
+**Filters** narrows the list by:
 
 - **Assignee**: **Me**, a person you find by name, or **Unassigned**. **Me** uses the signed-in
   GitHub or Jira account, or the Sentry token's; Markdown sources have free-text assignees, so they
@@ -88,15 +90,15 @@ whatever its status and whatever filters are on.
 - **Labels**: items carrying every label you add.
 
 Each applied filter shows as a chip under the toolbar and can be removed on its own. A source that
-cannot apply a filter is left out of the list while that filter is on, and Filter offers only what
+cannot apply a filter is left out of the list while that filter is on, and Filters offers only what
 the project's sources can apply. Once the whole list is read, Type and Status show how many of its
 items have each. Mobile keeps its label and **Assigned to me** filters.
 
-Type in the field at the top of Filter to find a status, version, type or assignee: every section
+Type in the field at the top of Filters to find a status, version, type or assignee: every section
 keeps only what contains the text, folded ones included. The arrow keys and Enter pick a row;
 Escape clears the text, and a second Escape closes the menu.
 
-A project keeps its filters, search and sort while the app is open: go to **Projects** and back,
+A project keeps its filters, search and sort while the app is open: go to **All projects** and back,
 and they are as you left them. **Clear filters** clears its filters and search.
 
 Sort the list by last update, creation or priority. It keeps its order while you edit items,
