@@ -159,9 +159,15 @@ tracks more than 8 refuses to start until you leave some out with `ignoreReposit
   repository at the latest commit of the branch its checkout tracks, run from the project folder
   like verify. It is skipped when no repository moved since a check that passed. A failure's fix item lists the
   commit of each repository.
-- **Not yet supported:** an item under a parent, such as a ticket under an epic, and a start
-  reviewed in the project assistant are refused in such a project, each with its own reason.
-  Deliver an item with no parent from Factory instead.
+- **An item under a parent** starts each repository from the parent's branch where it exists, and
+  from the repository's own base where it does not yet. The parent's branch is made and pushed in a
+  repository only when the item's pull request there is opened, so a repository no child changes
+  never gets one; each of the item's pull requests targets the parent's branch of its repository.
+  When that branch cannot be made or pushed, the delivery blocks naming the repository. Once every
+  child is done, Factory opens one pull request from the parent's branch in each repository where
+  it has commits its base lacks, each naming the others, and one note on the parent links them all.
+- **Not yet supported:** a start reviewed in the project assistant is refused in such a project.
+  Deliver the item from Factory instead.
 - **A submodule is a repository of the delivery too.** In a project of several repositories, a
   submodule checked out in one of them is verified and reviewed with the rest. To change it, the
   author commits inside it on the delivery's branch, then commits its new pin in the repository

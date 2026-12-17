@@ -84,6 +84,8 @@ import {
   readDeliveryWorkspace,
   taskFolderCheckouts,
 } from "./git/deliveryWorkspace.ts";
+import { branchOfRef } from "./git/parentBranch.ts";
+import { itemWorkBaseRef, parentBranchName, type ParentChainItem } from "./git/startBase.ts";
 import { openParentPullRequest } from "./parentPullRequest.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -314,6 +316,54 @@ export class FactoryPublicationRefusedError extends Schema.TaggedError<FactoryPu
 }
 
 export const isFactoryPublicationRefusedError = Schema.is(FactoryPublicationRefusedError);
+
+/**
+ * In a workspace of several repositories, a child's pull request in `repository` targets its
+ * parent's branch there, and that branch could not be fetched, made or pushed. Nothing was
+ * published; it never falls back to the default branch.
+ */
+export class FactoryParentBranchUnpublishedError extends Schema.TaggedError<FactoryParentBranchUnpublishedError>()(
+  "FactoryParentBranchUnpublishedError",
+  {
+    deliveryId: FactoryDeliveryId,
+    repository: Schema.String,
+    reason: Schema.Literals([
+      "unreadable",
+      "cycle",
+      "too_deep",
+      "fetch_failed",
+      "create_failed",
+      "push_failed",
+      "start_base",
+    ]),
+    parent: Schema.String,
+    branch: Schema.String,
+    remote: Schema.optionalKey(Schema.String),
+  },
+) {
+  override get message(): string {
+    const remote = this.remote === undefined ? "" : ` on remote ${this.remote}`;
+    const problem = (() => {
+      switch (this.reason) {
+        case "unreadable":
+          return `parent ${this.parent} could not be read`;
+        case "cycle":
+          return `its parents loop back to ${this.parent}`;
+        case "too_deep":
+          return `it has too many levels of parents (the climb stopped at ${this.parent})`;
+        case "fetch_failed":
+          return `parent ${this.parent}'s branch ${this.branch} could not be fetched${remote}`;
+        case "create_failed":
+          return `parent ${this.parent}'s branch ${this.branch} could not be made`;
+        case "push_failed":
+          return `parent ${this.parent}'s new branch ${this.branch} could not be pushed${remote}`;
+        case "start_base":
+          return `where parent ${this.parent}'s branch ${this.branch} would be made from could not be found or fetched`;
+      }
+    })();
+    return `Nothing was published: in repository ${repositoryLabel(this.repository)}, the item's pull request targets its parent's branch, and ${problem}. It never falls back to the default branch. Fix the remote, then Resume.`;
+  }
+}
 
 /**
  * The branch the stacked action published does not hold the approved commit (or Factory could
@@ -606,6 +656,8 @@ export type FactoryPullRequestError =
   | FactoryPullRequestCrossLinkError
   | FactoryPullRequestSubmoduleMergeError
   | FactoryPublicationRefusedError
+  | FactoryParentBranchUnpublishedError
+  | FactorySettings.FactorySettingsStorageError
   | FactoryPullRequestPublishedUnapprovedError
   | FactoryWorktreeMissingError
   | FactoryBranchReadError
@@ -1282,6 +1334,102 @@ const make = Effect.gen(function* () {
       );
 
   /**
+   * A child's pull request in each repository targets its parent's branch there. A repository
+   * that started from another base, as one does where the branch did not exist yet, has it made
+   * and pushed now, from where an item with no parent starts, and its branch's recorded base and
+   * stored `baseRef` moved onto it; only `repositories`, those this child changed, are touched.
+   */
+  const onParentBranches = Effect.fn("FactoryPullRequest.onParentBranches")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    item: ParentChainItem,
+    repositories: ReadonlyArray<{
+      readonly path: string;
+      readonly name: string;
+      readonly repository: string;
+      readonly position: number;
+    }>,
+    report: (progress: FactoryRepositoryProgress) => Effect.Effect<void, FactoryStoreError>,
+  ) {
+    if (repositories.length === 0 || !item.parent) return;
+    const { deliveryId, projectId, state } = delivery;
+    const reader = itemReader(deliveryId);
+    const read = (ref: WorkItemRef) => work.getItem(reader, { ref });
+    const { branches } = yield* settings.get(projectId);
+    const parent = yield* read({ sourceId: delivery.itemRef.sourceId, itemId: item.parent });
+    const parentBranch = parentBranchName(branches.parentBranchPattern, parent);
+    const moved: Array<FactoryRepositoryProgress[number]> = [];
+    for (const repository of repositories) {
+      const unpublished = (
+        detail: Pick<FactoryParentBranchUnpublishedError, "reason" | "parent" | "branch"> & {
+          readonly remote?: string | undefined;
+        },
+      ) =>
+        new FactoryParentBranchUnpublishedError({
+          deliveryId,
+          repository: repository.name,
+          reason: detail.reason,
+          parent: detail.parent,
+          branch: detail.branch,
+          ...(detail.remote === undefined ? {} : { remote: detail.remote }),
+        });
+      const base = yield* itemWorkBaseRef({
+        cwd: repository.repository,
+        branches,
+        item,
+        read,
+      }).pipe(
+        withHosts,
+        Effect.provideService(GitVcsDriver.GitVcsDriver, git),
+        Effect.catchTags({
+          ParentBranchError: (error) => Effect.fail(unpublished(error)),
+          ProjectStartBaseError: () =>
+            Effect.fail(
+              unpublished({ reason: "start_base", parent: parent.key, branch: parentBranch }),
+            ),
+        }),
+      );
+      if (base === state.repositories?.[repository.position]?.baseRef) continue;
+      // Read by core's `create_pr` for the pull request's base, as a new worktree's branch records it.
+      const record = (key: string, value: string) =>
+        git
+          .execute({
+            operation: "FactoryPullRequest.parentBase",
+            cwd: repository.path,
+            args: ["config", `branch.${state.branch}.${key}`, value],
+            allowNonZeroExit: true,
+            timeoutMs: 30_000,
+          })
+          .pipe(
+            Effect.catchTags({ GitCommandError: () => Effect.succeed({ exitCode: 1 }) }),
+            Effect.flatMap(({ exitCode }) =>
+              exitCode === 0
+                ? Effect.void
+                : Effect.fail(
+                    unpublished({
+                      reason: "create_failed",
+                      parent: parent.key,
+                      branch: parentBranch,
+                    }),
+                  ),
+            ),
+          );
+      yield* record("t3-merge-base", branchOfRef(base));
+      yield* record("t3-merge-base-ref", base);
+      moved.push({ path: repository.repository, name: repository.name, baseRef: base });
+    }
+    if (moved.length > 0) yield* report(moved);
+  });
+
+  const withHosts = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Option.isSome(hosts)
+      ? Effect.provideService(
+          effect,
+          SourceControlProviderRegistry.SourceControlProviderRegistry,
+          hosts.value,
+        )
+      : effect;
+
+  /**
    * One open pull request in each repository a workspace's commits changed, gated before any push
    * and recorded as each opens; a round pushes those whose branch lacks the approved commit, and
    * opens one where none is open yet. A merged one is left alone. Each body lists the others.
@@ -1384,6 +1532,17 @@ const make = Effect.gen(function* () {
 
     const item = yield* work.getItem(itemReader(deliveryId), { ref: delivery.itemRef });
     const expectedBranch = state.branch;
+    // A submodule is no repository the delivery started, so its pull request keeps its own base.
+    if (item.parent) {
+      yield* onParentBranches(
+        delivery,
+        item,
+        changed.filter(
+          ({ recorded, submoduleOf }) => recorded === undefined && submoduleOf === undefined,
+        ),
+        report,
+      );
+    }
     const prBody = renderPullRequestBody({
       item,
       tasks: [{ ...basis.task, title: basis.task.title ?? item.title }],
@@ -2614,6 +2773,15 @@ const make = Effect.gen(function* () {
       const identity = yield* identities.resolve(project.workspaceRoot);
       const outcome = yield* openParentPullRequest({
         cwd: project.workspaceRoot,
+        // Every repository of the workspace: another child may have changed one this one did not.
+        ...(delivery.state.repositories === undefined
+          ? {}
+          : {
+              repositories: delivery.state.repositories.map((repository) => ({
+                cwd: repository.path,
+                name: repository.name ?? path.basename(repository.path),
+              })),
+            }),
         child: delivery.itemRef,
         childPullRequestUrl: delivery.state.pullRequest?.url ?? null,
         projectRepository: sourceControlDefinitions.repositorySelector(
@@ -2623,12 +2791,20 @@ const make = Effect.gen(function* () {
         work,
         actor: itemWriter(delivery.deliveryId),
         noteKey: `factory:${delivery.deliveryId}`,
-        pullRequestOf: (ref) =>
+        pullRequestOf: (ref, repository) =>
           deliveries.listByItem(ref).pipe(
             Effect.map((stored) => {
-              const merged = stored.findLast(
-                ({ state }) => state.status === "done" && state.pullRequest !== null,
-              )?.state.pullRequest;
+              const merged =
+                repository === undefined
+                  ? stored.findLast(
+                      ({ state }) => state.status === "done" && state.pullRequest !== null,
+                    )?.state.pullRequest
+                  : stored
+                      .filter(({ state }) => state.status === "done")
+                      .flatMap(({ state }) => state.repositories ?? [])
+                      .findLast(
+                        (each) => each.path === repository && each.pullRequest !== undefined,
+                      )?.pullRequest;
               return merged == null ? undefined : { number: merged.number, url: merged.url };
             }),
             Effect.orElseSucceed(() => undefined),

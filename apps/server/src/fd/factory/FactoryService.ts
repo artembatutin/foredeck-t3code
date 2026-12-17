@@ -358,17 +358,14 @@ export const ParentStartsForTests = Context.Reference<boolean>(
 
 /**
  * A start a project of several repositories cannot take yet: one reviewed in the project assistant,
- * whose review judged a single repository, or an item under a parent, whose branch is made in one
- * repository only. Nothing was written.
+ * whose review judged a single repository. Nothing was written.
  */
 export class FactorySeveralRepositoriesError extends Schema.TaggedError<FactorySeveralRepositoriesError>()(
   "FactorySeveralRepositoriesError",
-  { projectId: ProjectId, reason: Schema.Literals(["reviewed", "parent"]) },
+  { projectId: ProjectId, reason: Schema.Literals(["reviewed"]) },
 ) {
   override get message(): string {
-    return this.reason === "reviewed"
-      ? "Nothing started: a start reviewed in the project assistant cannot yet run in a project of several repositories. Deliver the item from Factory instead."
-      : "Nothing started: an item under a parent cannot yet be delivered in a project of several repositories, since its parent's branch is not made in each repository. Deliver an item with no parent instead.";
+    return "Nothing started: a start reviewed in the project assistant cannot yet run in a project of several repositories. Deliver the item from Factory instead.";
   }
 }
 
@@ -691,8 +688,6 @@ export type FactoryQueueSkip = { readonly item: WorkItemSummary } & (
       readonly reason: "project_refused";
       readonly error: ThreadLaunch.ThreadLaunchNotRepositoryError;
     }
-  /** The project refuses this item's start, as one under a parent; see `FactoryService.start`. */
-  | { readonly reason: "item_refused"; readonly error: FactorySeveralRepositoriesError }
 );
 
 /** The queue a next start with a label would walk, as `startNext` lists it, starting nothing. */
@@ -1773,10 +1768,6 @@ const make = Effect.gen(function* () {
         yield* threads.requireRoleModel(project, "author");
       }
       const item = yield* work.getItem(itemReader, { ref: itemRef });
-      // Its parent's branch would be made and pushed in one repository only.
-      if (several !== undefined && item.parent) {
-        return yield* new FactorySeveralRepositoriesError({ projectId, reason: "parent" });
-      }
 
       // From reading the item's earlier deliveries to storing this one, no other start of the
       // item runs: a delivery stored meanwhile, then cancelled before its launch made its
@@ -1794,8 +1785,17 @@ const make = Effect.gen(function* () {
           taken: earlier.map(({ state }) => state.branch),
         }).pipe(Effect.provideContext(gitContext));
         const { branches, repositoryMergeOrder } = yield* settings.get(projectId);
+        // Across several repositories a parent's branch is made only where the item's work is
+        // published (see `FactoryPullRequest.open`); until then a repository without it starts
+        // from its own base.
         const workBase = (cwd: string) =>
-          itemWorkBase({ cwd, branches, item, read: (ref) => work.getItem(itemReader, { ref }) });
+          itemWorkBase({
+            cwd,
+            branches,
+            item,
+            read: (ref) => work.getItem(itemReader, { ref }),
+            ...(several === undefined ? {} : { parentBranches: "existing" as const }),
+          });
         // One workspace holds every repository, each on the branch from its own base, as a
         // single repository's (see `TaskFolders.create`).
         const repositories =
@@ -2228,21 +2228,10 @@ const make = Effect.gen(function* () {
         incomplete: listed.incomplete,
       };
     }
-    const several =
-      project !== undefined &&
-      (yield* requireDeliverableProject(project).pipe(
-        Effect.map((spanned) => spanned !== undefined),
-        Effect.orElseSucceed(() => false),
-      ));
     const ready: Array<WorkItemSummary> = [];
     const open: Array<FactoryQueueSkip> = [];
     const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
     for (const item of listed.candidates.slice(0, limit)) {
-      if (several && item.parent) {
-        const error = new FactorySeveralRepositoriesError({ projectId, reason: "parent" });
-        open.push({ item, reason: "item_refused", error });
-        continue;
-      }
       const failure = failureHolding(item, nowMillis);
       if (failure !== undefined) {
         open.push({ item, reason: "start_failed", failure });
@@ -2347,7 +2336,7 @@ const make = Effect.gen(function* () {
         return yield* new FactoryThreadEffects.FactoryProjectMissingError({ projectId });
       }
       // Every item would be refused for this, so none is read or tried.
-      const spanned = yield* requireDeliverableProject(project);
+      yield* requireDeliverableProject(project);
       // Every start would be refused without these, so a scheduled run hears it even with nothing
       // Ready.
       const deliverySettings = yield* settings.requireDeliverySettings(projectId);
@@ -2386,8 +2375,6 @@ const make = Effect.gen(function* () {
         if (fixOnly !== undefined && workItemRefString(item.ref) !== workItemRefString(fixOnly)) {
           continue;
         }
-        // A start would refuse it, and the items behind it go on.
-        if (spanned !== undefined && item.parent) continue;
         // Checked in pick order, so only the items tried read their links.
         if (failureHolding(item, nowMillis) !== undefined) continue;
         if (Option.isSome(yield* openThreadOf(item.ref))) continue;
