@@ -31,6 +31,7 @@ import {
   WorkStartThreadInput,
   WorkStatus,
   WorkItemDetail,
+  WorkTimeTracking,
   workItemScopeChanged,
   WorkGitHubSourceConfig,
   WorkItemSummary,
@@ -665,6 +666,37 @@ describe("WorkItemDetail", () => {
       at,
     });
     expect(decode({ ...item, held: { outcome: "finished" } }).held).toBeUndefined();
+  });
+});
+
+describe("WorkTimeTracking", () => {
+  const decode = Schema.decodeUnknownSync(WorkTimeTracking);
+  const older = {
+    originalEstimate: null,
+    originalEstimateSeconds: null,
+    timeSpent: "1h",
+    timeSpentSeconds: 3600,
+    remaining: null,
+    remainingSeconds: null,
+    logs: [],
+    logsTruncated: false,
+  };
+
+  it("reads an older server's time, which has no totals per person", () => {
+    const read = decode(older);
+    expect(read.people).toBeUndefined();
+    expect(read.peopleLatest).toBeUndefined();
+    expect(read.timeSpentSeconds).toBe(3600);
+  });
+
+  it("reads totals per person and how many logs they cover", () => {
+    const people = [
+      { person: { id: "a", label: "Ann" }, seconds: 3600, logs: 4, mine: false },
+      { person: null, seconds: 900, logs: 1, mine: true },
+    ];
+    const read = decode({ ...older, people, peopleLatest: 1000 });
+    expect(read.people).toEqual(people);
+    expect(read.peopleLatest).toBe(1000);
   });
 });
 

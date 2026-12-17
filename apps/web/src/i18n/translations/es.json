@@ -23445,12 +23445,24 @@
   "c8b22b121609b702": "Tiempo registrado",
   "a232a5c9bff77b5c": "Estimación original",
   "0f1ed9e5a9a90380": "Estimación restante",
+  "fca055ac2902e16e": "Time per person",
+  "3955aea8ce51ded0": "You",
+  "e74296a8fb2785b1": "Desconocido",
+  "5db00fd77fd1f49f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " log"],
+        "other": [["count"], " logs"]
+      }
+    ]
+  ],
   "25e7c02cf250de03": "Tiempo invertido",
   "17ba6ed7c75413a2": "Día trabajado",
   "151f1e3ccfe9d513": "Nota del registro de trabajo",
   "8bac4d5e7934ce47": "Qué se hizo (opcional)",
   "70ed64672fa8c140": "Registros de trabajo",
-  "e74296a8fb2785b1": "Desconocido",
   "a30bcf7211c51dec": ["Editar el registro de trabajo de ", ["duration"]],
   "b9882f22a24d0292": ["Eliminar el registro de trabajo de ", ["duration"]],
   "cb665894d6e12505": "Registrar tiempo",
@@ -23460,7 +23472,31 @@
   "96f3483609aad37c": "Guardando…",
   "6346ed62e1e6e9b4": "Guardar",
   "aa33273b1d18f56d": "Quitar",
+  "4d6bdf52d3225251": [
+    "These totals count the latest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " work logs."
+  ],
   "e5db0789d159823b": "Registrar",
+  "7121f5ab2b7cadc4": [
+    "Hide work logs (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "a1522e36be6288b6": [
+    "Show work logs (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
   "6c5f15315ee79554": "Guardar",
   "4b180ca8bb829e74": "No se muestran los registros de trabajo más antiguos.",
   "fe4e36f770912d86": [

@@ -23117,12 +23117,24 @@
   "c8b22b121609b702": "Time logged",
   "a232a5c9bff77b5c": "Original estimate",
   "0f1ed9e5a9a90380": "Remaining estimate",
+  "fca055ac2902e16e": "Time per person",
+  "3955aea8ce51ded0": "You",
+  "e74296a8fb2785b1": "Unknown",
+  "5db00fd77fd1f49f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " log"],
+        "other": [["count"], " logs"]
+      }
+    ]
+  ],
   "25e7c02cf250de03": "Time spent",
   "17ba6ed7c75413a2": "Day worked",
   "151f1e3ccfe9d513": "Work log note",
   "8bac4d5e7934ce47": "What was done (optional)",
   "70ed64672fa8c140": "Work logs",
-  "e74296a8fb2785b1": "Unknown",
   "a30bcf7211c51dec": ["Edit ", ["duration"], " work log"],
   "b9882f22a24d0292": ["Delete ", ["duration"], " work log"],
   "cb665894d6e12505": "Log time",
@@ -23132,7 +23144,31 @@
   "96f3483609aad37c": "Saving…",
   "6346ed62e1e6e9b4": "Save",
   "aa33273b1d18f56d": "Clear",
+  "4d6bdf52d3225251": [
+    "These totals count the latest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " work logs."
+  ],
   "e5db0789d159823b": "Log",
+  "7121f5ab2b7cadc4": [
+    "Hide work logs (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "a1522e36be6288b6": [
+    "Show work logs (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
   "6c5f15315ee79554": "Save",
   "4b180ca8bb829e74": "Older work logs are not shown.",
   "fe4e36f770912d86": [

@@ -55,9 +55,12 @@ export {
 } from "./mentions.ts";
 export {
   workDurationLabel,
+  workDurationSeconds,
   workLocalDay,
   workTimeFigure,
+  workTimeLogCount,
   workTimeOverEstimate,
+  workTimePeople,
   workTimeProgress,
   workTimeStartedAt,
 } from "./time.ts";

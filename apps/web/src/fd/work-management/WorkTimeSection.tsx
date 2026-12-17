@@ -1,8 +1,11 @@
 import {
   workDurationLabel,
+  workDurationSeconds,
   workLocalDay,
   workTimeFigure,
+  workTimeLogCount,
   workTimeOverEstimate,
+  workTimePeople,
   workTimeProgress,
   workTimeStartedAt,
   type WorkWriteOutcome,
@@ -18,7 +21,7 @@ import {
   type WorkTimeTracking,
 } from "@t3tools/contracts/fd/work-management";
 import { PencilIcon, Trash2Icon } from "lucide-react";
-import { T, useGT, Var } from "gt-react";
+import { part, plural, T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -64,7 +67,10 @@ const editChanged = (edit: {
   );
 };
 
-/** The item panel's Time: its totals, a bar of what is logged, and its latest logs. */
+/**
+ * The item panel's Time: its totals, a bar of what is logged, the time per person, and its latest
+ * logs behind one control.
+ */
 export function WorkTimeSection({
   environmentId,
   itemKey,
@@ -104,6 +110,15 @@ export function WorkTimeSection({
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [showLogs, setShowLogs] = useState(false);
+  // Seconds of each log written here, on the owner's row until a new read of `time` holds them.
+  const [added, setAdded] = useState<{
+    readonly base: WorkTimeTracking;
+    readonly logs: ReadonlyMap<string, number>;
+  } | null>(null);
+  const people = workTimePeople(time, added?.base === time ? [...added.logs.values()] : []);
+  const logCount = workTimeLogCount(time, people);
+  const logCountLabel = `${logCount.count}${logCount.more ? "+" : ""}`;
 
   const spent = workTimeFigure(time.timeSpentSeconds, time.timeSpent) ?? "0m";
   const remaining = workTimeFigure(time.remainingSeconds, time.remaining);
@@ -138,6 +153,14 @@ export function WorkTimeSection({
     return outcome;
   };
 
+  const forgetAdded = (logId: string) =>
+    setAdded((current) => {
+      if (current === null || !current.logs.has(logId)) return current;
+      const logs = new Map(current.logs);
+      logs.delete(logId);
+      return { ...current, logs };
+    });
+
   const removeLog = (
     logId: string,
     restoreRemaining?: string | null,
@@ -157,7 +180,10 @@ export function WorkTimeSection({
         ),
       "write",
       showError,
-    );
+    ).then((outcome) => {
+      if (outcome._tag === "success") forgetAdded(logId);
+      return outcome;
+    });
 
   const logAmount = async (
     logged: string,
@@ -166,6 +192,7 @@ export function WorkTimeSection({
     control?: string,
   ) => {
     const remainingBefore = time.remaining;
+    const base = time;
     const outcome = await run(
       async () =>
         workWriteOutcome(
@@ -184,6 +211,13 @@ export function WorkTimeSection({
     );
     if (outcome._tag !== "success") return false;
     const { logId } = outcome.value;
+    const seconds = workDurationSeconds(logged);
+    if (seconds !== null) {
+      setAdded((current) => ({
+        base,
+        logs: new Map(current?.base === base ? current.logs : []).set(logId, seconds),
+      }));
+    }
     toasts.add({
       type: "success",
       title: gt`${{ duration: logged }} logged on ${{ key: itemKey }}`,
@@ -445,6 +479,40 @@ export function WorkTimeSection({
             </div>
           </div>
         )}
+        {people === null || people.length === 0 ? null : (
+          <ul className="space-y-1" aria-label={gt`Time per person`}>
+            {people.map((row) => (
+              <li
+                key={row.person?.id ?? (row.mine ? "mine" : "unknown")}
+                className="flex items-baseline gap-2 text-sm"
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {row.person?.label ??
+                    (row.mine
+                      ? gt({ context: "the signed-in person's own time" })`You`
+                      : gt({ context: "unknown work log author" })`Unknown`)}
+                </span>
+                <span className="font-medium">{workDurationLabel(row.seconds)}</span>
+                <span className="w-16 text-right text-muted-foreground text-xs">
+                  {gt`${plural(
+                    { count: row.logs },
+                    {
+                      one: part`${{ count: row.logs }} log`,
+                      other: part`${{ count: row.logs }} logs`,
+                    },
+                  )}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {time.peopleLatest === undefined ? null : (
+          <p className="text-muted-foreground text-xs">
+            <T>
+              These totals count the latest <Var>{time.peopleLatest}</Var> work logs.
+            </T>
+          </p>
+        )}
         {logging ? (
           <div
             className="space-y-2 border-t pt-2"
@@ -507,6 +575,29 @@ export function WorkTimeSection({
           </p>
         )}
         {time.logs.length === 0 ? null : (
+          <div>
+            <Button
+              size="xs"
+              variant="ghost"
+              aria-expanded={showLogs}
+              onClick={() => {
+                if (showLogs) closeEdit();
+                setShowLogs(!showLogs);
+              }}
+            >
+              {showLogs ? (
+                <T>
+                  Hide work logs (<Var>{logCountLabel}</Var>)
+                </T>
+              ) : (
+                <T>
+                  Show work logs (<Var>{logCountLabel}</Var>)
+                </T>
+              )}
+            </Button>
+          </div>
+        )}
+        {!showLogs || time.logs.length === 0 ? null : (
           <ul className="-mx-2 -mb-2 divide-y border-t" aria-label={gt`Work logs`}>
             {time.logs.map((log) =>
               editing?.log.id === log.id ? (
@@ -608,7 +699,7 @@ export function WorkTimeSection({
             )}
           </ul>
         )}
-        {time.logsTruncated ? (
+        {showLogs && time.logsTruncated ? (
           <p className="pt-2 text-muted-foreground text-xs">
             <T>Older work logs are not shown.</T>
           </p>

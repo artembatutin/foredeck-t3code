@@ -7808,15 +7808,30 @@
   "d0521157ca7adc7f": "その時間は Jira の残り見積もりに戻ります。",
   "a644afc6427b44b4": "作業ログを削除",
   "83093e2a58aed05c": "時間を記録",
+  "fca055ac2902e16e": "Time per person",
+  "a5f253bc57ddad36": ["These totals count the latest ", ["count"], " work logs."],
+  "3955aea8ce51ded0": "You",
+  "e74296a8fb2785b1": "不明",
+  "5db00fd77fd1f49f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " log"],
+        "other": [["count"], " logs"]
+      }
+    ]
+  ],
   "25e7c02cf250de03": "作業時間",
   "b9a7d0111130198f": "例: 30m、1h 30m、1d。",
   "17ba6ed7c75413a2": "作業日",
   "6c9cfc833e7e8c8d": "作業日を変更",
   "151f1e3ccfe9d513": "作業ログのメモ",
   "8bac4d5e7934ce47": "作業内容（任意）",
+  "1f70d50f6f97d43a": ["Hide work logs (", ["count"], ")"],
+  "763676bad45ceb27": ["Show work logs (", ["count"], ")"],
   "70ed64672fa8c140": "作業ログ",
   "f3d61399c05167f4": "古い作業ログは表示されません。",
-  "e74296a8fb2785b1": "不明",
   "b9882f22a24d0292": [["duration"], " の作業ログを削除"],
   "9e2a6a2ccc4cc17d": "今日",
   "fe349f73b8ba0ce5": "昨日",

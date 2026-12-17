@@ -9140,15 +9140,30 @@
   "d0521157ca7adc7f": "Jego czas wraca do pozostałego oszacowania w Jira.",
   "a644afc6427b44b4": "Usuń wpis czasu pracy",
   "83093e2a58aed05c": "Zaloguj czas",
+  "fca055ac2902e16e": "Time per person",
+  "a5f253bc57ddad36": ["These totals count the latest ", ["count"], " work logs."],
+  "3955aea8ce51ded0": "You",
+  "e74296a8fb2785b1": "Nieznany",
+  "5db00fd77fd1f49f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " log"],
+        "other": [["count"], " logs"]
+      }
+    ]
+  ],
   "25e7c02cf250de03": "Poświęcony czas",
   "b9a7d0111130198f": "Na przykład 30m, 1h 30m lub 1d.",
   "17ba6ed7c75413a2": "Dzień pracy",
   "6c9cfc833e7e8c8d": "Zmień dzień pracy",
   "151f1e3ccfe9d513": "Notatka do wpisu pracy",
   "8bac4d5e7934ce47": "Co zostało zrobione (opcjonalnie)",
+  "1f70d50f6f97d43a": ["Hide work logs (", ["count"], ")"],
+  "763676bad45ceb27": ["Show work logs (", ["count"], ")"],
   "70ed64672fa8c140": "Wpisy pracy",
   "f3d61399c05167f4": "Starsze wpisy pracy nie są wyświetlane.",
-  "e74296a8fb2785b1": "Nieznany",
   "b9882f22a24d0292": ["Usuń wpis pracy ", ["duration"]],
   "9e2a6a2ccc4cc17d": "Dzisiaj",
   "fe349f73b8ba0ce5": "Wczoraj",

@@ -371,8 +371,15 @@ const withMyLog = {
     },
   ],
 } as unknown as WorkTimeTracking;
+const openLogs = () =>
+  act(async () =>
+    view.root
+      .find((node) => node.type === "button" && textOf(node).startsWith("Show work logs"))
+      .props.onClick(),
+  );
 const openLogEdit = async () => {
   await render(withMyLog);
+  await openLogs();
   const pencil = view.root.find(
     (node) => node.type === "button" && node.props["aria-label"] === "Edit 1h work log",
   );
@@ -384,6 +391,7 @@ const editForm = () =>
 it("says inside the delete dialog why a work log delete failed, and lets it be tried again", async () => {
   mocks.other.mockResolvedValue({ _tag: "Failure", cause: Cause.fail(new Error("Jira is down.")) });
   await render(withMyLog);
+  await openLogs();
   const openDelete = () =>
     act(async () =>
       view.root
@@ -408,6 +416,7 @@ it("says a work log delete is running and lets neither button be pressed until i
   let finish!: (value: unknown) => void;
   mocks.other.mockReturnValue(new Promise((resolve) => (finish = resolve)));
   await render(withMyLog);
+  await openLogs();
   await act(async () =>
     view.root
       .find((node) => node.type === "button" && node.props["aria-label"] === "Delete 1h work log")
@@ -549,4 +558,148 @@ it("leaves out what is left when nothing is, and says it when something is", asy
   expect(textOf(view.root)).not.toContain("left");
   await render({ ...time, remaining: "1h", remainingSeconds: 3_600 });
   expect(textOf(view.root)).toContain("1h left");
+});
+
+describe("time per person", () => {
+  const log = (index: number, author: { id: string; label: string }, mine: boolean) => ({
+    id: `log-${index}`,
+    author,
+    timeSpent: "15m",
+    seconds: 900,
+    startedAt: new Date(Date.UTC(2026, 11, 1) + index * 3_600_000).toISOString(),
+    note: "Morning stand up",
+    mine,
+  });
+  const ann = { id: "a", label: "Ann" };
+  const bob = { id: "b", label: "Bob" };
+  const me = { id: "m", label: "Me" };
+  /** Thirty stand-up logs from three people, of which the latest twenty are listed. */
+  const standUps = {
+    ...time,
+    timeSpent: "7h 30m",
+    timeSpentSeconds: 27_000,
+    logs: Array.from({ length: 20 }, (_, index) =>
+      log(29 - index, [ann, bob, me][index % 3]!, index % 3 === 2),
+    ),
+    logsTruncated: true,
+    people: [
+      { person: ann, seconds: 10_800, logs: 12, mine: false },
+      { person: me, seconds: 9_000, logs: 10, mine: true },
+      { person: bob, seconds: 7_200, logs: 8, mine: false },
+    ],
+  } as unknown as WorkTimeTracking;
+  const personRows = () =>
+    view.root
+      .findAll((node) => node.type === "ul" && node.props["aria-label"] === "Time per person")
+      .flatMap((list) => list.findAll((node) => node.type === "li"))
+      .map(textOf);
+  const logRows = () =>
+    view.root.findAll((node) => node.type === "ul" && node.props["aria-label"] === "Work logs");
+  const logsControl = () =>
+    view.root.find((node) => node.type === "button" && node.props["aria-expanded"] !== undefined);
+
+  it("opens on one row per person, most time first, and no work log", async () => {
+    await render(standUps);
+    expect(personRows()).toEqual(["Ann3h12 logs", "Me2h 30m10 logs", "Bob2h8 logs"]);
+    expect(logRows()).toHaveLength(0);
+    expect(textOf(logsControl())).toBe("Show work logs (30)");
+    expect(logsControl().props["aria-expanded"]).toBe(false);
+    expect(
+      view.root.findAll((node) => textOf(node) === "Older work logs are not shown."),
+    ).toHaveLength(0);
+  });
+
+  it("opens the work logs with their edit and delete, and closes them with the same control", async () => {
+    await render(standUps);
+    await act(async () => logsControl().props.onClick());
+    expect(logsControl().props["aria-expanded"]).toBe(true);
+    expect(logRows()[0]!.findAll((node) => node.type === "li")).toHaveLength(20);
+    expect(
+      view.root.findAll(
+        (node) => node.type === "button" && node.props["aria-label"] === "Edit 15m work log",
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      view.root.findAll(
+        (node) => node.type === "p" && textOf(node) === "Older work logs are not shown.",
+      ),
+    ).toHaveLength(1);
+
+    await act(async () => logsControl().props.onClick());
+    expect(logRows()).toHaveLength(0);
+    expect(textOf(logsControl())).toBe("Show work logs (30)");
+  });
+
+  it("raises the owner's row by a log just added, open or closed, and lowers it on its undo", async () => {
+    mocks.other
+      .mockResolvedValueOnce({ _tag: "Success", value: { logId: "new-1" } })
+      .mockResolvedValueOnce({ _tag: "Success", value: { logId: "new-2" } });
+    await render(standUps);
+    await act(async () => quick("15m").props.onClick());
+    expect(personRows()).toEqual(["Ann3h12 logs", "Me2h 45m11 logs", "Bob2h8 logs"]);
+    expect(textOf(logsControl())).toBe("Show work logs (31)");
+
+    await act(async () => logsControl().props.onClick());
+    await act(async () => quick("30m").props.onClick());
+    expect(personRows()[0]).toBe("Me3h 15m12 logs");
+
+    mocks.other.mockResolvedValue({ _tag: "Success", value: undefined });
+    await act(async () => {
+      await lastToast().undo.run();
+    });
+    expect(personRows()).toEqual(["Ann3h12 logs", "Me2h 45m11 logs", "Bob2h8 logs"]);
+  });
+
+  it("drops what it added once a new read of the item arrives", async () => {
+    mocks.other.mockResolvedValue({ _tag: "Success", value: { logId: "new-1" } });
+    await render(standUps);
+    await act(async () => quick("15m").props.onClick());
+    await act(async () =>
+      view.update(
+        <WorkTimeSection
+          environmentId={environmentId}
+          itemKey="PROJ-4"
+          itemRef={ref}
+          time={{ ...standUps } as WorkTimeTracking}
+        />,
+      ),
+    );
+    expect(personRows()[1]).toBe("Me2h 30m10 logs");
+  });
+
+  it("says the totals count only the latest logs when the tracker holds more", async () => {
+    await render({ ...standUps, peopleLatest: 1000 } as WorkTimeTracking);
+    expect(
+      view.root.findAll(
+        (node) =>
+          node.type === "p" && textOf(node) === "These totals count the latest 1000 work logs.",
+      ),
+    ).toHaveLength(1);
+    expect(textOf(logsControl())).toBe("Show work logs (30+)");
+  });
+
+  it("shows an older server's time as the summary and the closed list control only", async () => {
+    const { people: _people, ...older } = standUps;
+    await render(older as WorkTimeTracking);
+    expect(personRows()).toEqual([]);
+    expect(logRows()).toHaveLength(0);
+    expect(textOf(logsControl())).toBe("Show work logs (20+)");
+    expect(textOf(view.root)).toBe(
+      "+15m+30m+1h+2hLog time7h 30m logged of 8h, 4h leftShow work logs (20+)",
+    );
+    await act(async () => logsControl().props.onClick());
+    expect(logRows()).toHaveLength(1);
+  });
+
+  it("edits the estimate with the work logs open", async () => {
+    await render(standUps);
+    await act(async () => logsControl().props.onClick());
+    await act(async () => button("Change estimate").props.onClick());
+    await type("Original estimate", "2d");
+    await act(async () => button("Save").props.onClick());
+    expect(mocks.setEstimate).toHaveBeenCalledWith({
+      environmentId,
+      input: { ref, estimate: "2d" },
+    });
+  });
 });

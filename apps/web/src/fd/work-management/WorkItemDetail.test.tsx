@@ -1291,9 +1291,17 @@ const trackedTime = {
 };
 const timeSections = (view: ReactTestRenderer) =>
   view.root.findAll((node) => node.type === "section" && node.props["aria-label"] === "Time");
+/** Time keeps its work logs closed until asked. */
+const openWorkLogs = (view: ReactTestRenderer) =>
+  act(async () =>
+    view.root
+      .find((node) => node.type === "button" && textOf(node).startsWith("Show work logs"))
+      .props.onClick(),
+  );
 
 it("shows a Time section for a Jira item that tracks time and none for a Markdown item", async () => {
   const jira = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(jira);
   const time = section(jira, "Time");
   expect(textOf(time)).toContain("3h logged of 8h, 5h left");
   expect(time.findAll((node) => node.props.role === "meter")[0]!.props["aria-valuenow"]).toBe(38);
@@ -1417,6 +1425,7 @@ it("reads every figure in Time the same way: minutes under an hour, then hours a
       },
     }),
   );
+  await openWorkLogs(view);
   const text = textOf(section(view, "Time"));
   expect(text).toContain("15m logged of 1h 30m, 45m left");
   expect(text).not.toContain("0.25h");
@@ -1470,6 +1479,7 @@ it("deletes a log of the account's own only after a confirmation naming its dura
   atomCommand.mockReset();
   atomCommand.mockResolvedValue({ _tag: "Success", value: undefined });
   const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(view);
   const remove = view.root.find(
     (node) => node.type === "button" && node.props["aria-label"] === "Delete 2h work log",
   );
@@ -1490,6 +1500,7 @@ it("edits a log of the account's own in place and offers an Undo that puts it ba
   atomCommand.mockResolvedValue({ _tag: "Success", value: untrackedTime });
   toastsAdded.mockReset();
   const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(view);
   const time = () => section(view, "Time");
   const field = (label: string) =>
     time().find((node) => node.props["aria-label"] === label && node.props.onChange);
@@ -1542,6 +1553,7 @@ it("moves an edited log to a new day at its own time of day, and Cancel sends no
   atomCommand.mockReset();
   atomCommand.mockResolvedValue({ _tag: "Success", value: untrackedTime });
   const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(view);
   const time = () => section(view, "Time");
   const field = (label: string) =>
     time().find((node) => node.props["aria-label"] === label && node.props.onChange);
