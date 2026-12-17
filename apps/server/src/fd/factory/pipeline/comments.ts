@@ -2,7 +2,12 @@ import type { FactoryDeliveryStatus } from "@t3tools/contracts/fd/factory";
 
 import { carriesAiAttribution, namesAiTool } from "../git/publishedText.ts";
 import { needsYou } from "../snapshot.ts";
-import { type FactoryBlock, type FactoryDeliveryState, leftCriteria } from "./state.ts";
+import {
+  type FactoryBlock,
+  type FactoryDeliveryState,
+  type FactoryEvent,
+  leftCriteria,
+} from "./state.ts";
 
 /**
  * The Work comment a delivery's transition posts on its item, so a tracker shows what Factory
@@ -11,14 +16,13 @@ import { type FactoryBlock, type FactoryDeliveryState, leftCriteria } from "./st
  */
 
 /**
- * The statuses whose entry is announced: blocked and waiting need the owner; the others report.
- * Cancelled is announced however it came, so each item's last Factory comment says how its
- * delivery ended: a parent's cancel cancels its children, each on its own item. Done is the merge,
- * closed out.
+ * The statuses whose entry is announced. Cancelled is announced however it came, so each item's
+ * last Factory comment says how its delivery ended. Running only when an unsettled block lifts by
+ * itself, so the block's "needs you" is not the item's last word.
  */
 export type FactoryCommentedStatus = Extract<
   FactoryDeliveryStatus,
-  "blocked" | "waiting" | "approved" | "pr_open" | "cancelled" | "done"
+  "blocked" | "waiting" | "approved" | "pr_open" | "cancelled" | "done" | "running"
 >;
 
 export interface FactoryTransitionComment {
@@ -197,16 +201,28 @@ const blockedBodies = (after: FactoryDeliveryState, block: FactoryBlock | null) 
 };
 
 /**
- * The comment for moving from `before` to `after`: one for entering a commented status from another,
- * except approved for a delivery that is not a child, whose pull request comment carries it. A
- * blocked comment keeps the reason's fixed text when it drops the facts.
+ * The comment for moving from `before` to `after` on `event`: one for entering a commented status
+ * from another, except approved for a delivery that is not a child, whose pull request comment
+ * carries it, and running only when the author's later run lifted an unsettled block. A blocked
+ * comment keeps the reason's fixed text when it drops the facts.
  */
 export const transitionComment = (
   before: FactoryDeliveryState,
   after: FactoryDeliveryState,
+  event?: FactoryEvent,
 ): FactoryTransitionComment | undefined => {
   if (after.status === before.status) return undefined;
   switch (after.status) {
+    case "running":
+      // An owner's resume lifts a block too, and needs no word back.
+      return event?.type === "branch.settled" &&
+        before.status === "blocked" &&
+        before.block?.reason === "unsettled"
+        ? {
+            status: "running",
+            body: "The branch on this item settled after the author's later run, so Factory is carrying on with the delivery; nothing is needed from you.",
+          }
+        : undefined;
     case "blocked": {
       const { block } = after;
       return {

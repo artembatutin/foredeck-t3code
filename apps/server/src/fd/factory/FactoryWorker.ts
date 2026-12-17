@@ -1075,7 +1075,7 @@ const make = Effect.gen(function* () {
     const evidence = evidenceOf(event, before);
     // Only the step that stores a transition announces it, and records its comment with it: a
     // repeated event changes nothing, and a restart posts only what no process has attempted.
-    const comment = transitionComment(before, next.delivery);
+    const comment = transitionComment(before, next.delivery, event);
     // The approval freezes the plan: its tasks are stored with it, so no approved parent lacks
     // them and none is stored twice.
     const approvedTasks =
