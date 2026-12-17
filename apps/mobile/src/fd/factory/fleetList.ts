@@ -1,5 +1,6 @@
 import {
   FACTORY_FACT_NOT_READ,
+  factoryDeliveryRepositories,
   factoryFleet,
   type FactoryFleetEnvironment,
   factoryFleetGroups,
@@ -7,6 +8,7 @@ import {
   factoryFleetRowElapsed,
   factoryFleetRowLine,
   factoryFleetRowStage,
+  factoryRepositoriesLine,
   type FactoryStageStep,
   factorySummaryParts,
   type FactorySummaryPart,
@@ -45,6 +47,11 @@ export interface MobileFleetRow {
   readonly elapsed: string;
   /** The line the web row says too, in the same order; see `factoryFleetRowLine`. */
   readonly line: string | undefined;
+  /**
+   * A delivery across several repositories' pull requests in one line, as the item's section
+   * lists them; see `factoryRepositoriesLine`. Undefined for one repository.
+   */
+  readonly repositories: string | undefined;
   /** Whether that line waits on its owner, not on a slot. */
   readonly forYou: boolean;
   /** A blocked delivery's step for its reason, under that reason; for Answer, the reply line. */
@@ -182,6 +189,18 @@ const mobileFleetRowNamer = (
       stages: row.stages,
       elapsed: factoryFleetRowElapsed(row, nowMs, resolve).text,
       line: factoryFleetRowLine(row, resolve),
+      repositories: factoryRepositoriesLine(
+        factoryDeliveryRepositories(
+          {
+            repositories: row.repositories,
+            pullRequest: row.pullRequest,
+            branchCleanup: undefined,
+          },
+          [],
+          resolve,
+        ),
+        resolve,
+      ),
       forYou: row.needsYou !== undefined || row.pullRequestLine !== undefined,
       // A row whose move is Answer says that a reply answers it, on a line of its own.
       nextStep: row.answer?.reply ?? row.nextAction.step,

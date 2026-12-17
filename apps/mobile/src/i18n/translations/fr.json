@@ -5633,6 +5633,13 @@
   "68984831190834ac": [["repositories"], " open"],
   "1054a8a8caac7e71": [["merged"], " of ", ["total"], " merged"],
   "27df23cce57a4d0e": [["repositories"], " not opened yet"],
+  "abc28caf17d304e3": "Did not merge",
+  "9955202f5011daa3": "Not tried",
+  "61163334f64bc1dc": "Not opened yet",
+  "f14189af07d5a28b": "Open",
+  "cf851a97a4e958ec": "Merged",
+  "e722a665aafc0738": "Closed without merging",
+  "f0e95e1d64d48759": "Unknown",
   "bf4958d9d5641181": [
     "Les tâches planifiées ",
     ["titles"],
@@ -7814,6 +7821,7 @@
     }
   ],
   "6d9d3cb2e12af0d4": "Chemins de preuve",
+  "b6bcd5a674924f68": "Pull requests",
   "399998f7ef2e4730": "Afficher la revue",
   "4bf7edf61602629b": "Afficher le JSON",
   "4337f1828110da57": ["Gravité élevée (", ["count"], ")"],
@@ -7961,13 +7969,20 @@
   "30d0d8a5d9453748": ["Retirer ", ["key"], " de la file"],
   "a0af5fd28cff54d3": "L’annulation n’a pas abouti. Remettez l’élément en file depuis Work.",
   "87d2014222080543": "Factory n’a pas pu traiter la demande. Réessayez.",
+  "1da1a30d6b4e1dd2": "and",
   "cf828a3d130c6246": "Merge every pull request of this delivery?",
-  "0774a5c3481bdb52": [
-    "Factory merges each in the project's order, none unless all can, and marks ",
+  "0897fdece7d1f642": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, none unless all can, and marks ",
     ["key"],
     " done when they land."
   ],
-  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
+  "f5f15bfc64f9c476": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, and none unless all can."
+  ],
   "75085049da5ef929": ["Fusionner la pull request #", ["number"], " ?"],
   "aa311678e6f4be9a": [
     "Fusionne #",
@@ -11405,7 +11420,6 @@
   "61bff5d05f92355b": "Générer les titres des fils",
   "7baeba88b961ec4c": "Paramètre propre à l’environnement. Sélectionnez Tous les projets pour le modifier.",
   "a0d4151ed3c7354d": "Nomme les nouveaux fils avec le modèle de génération de texte, qui reçoit le premier message. Désactivé, les fils gardent leur premier message comme titre.",
-  "b6bcd5a674924f68": "Pull requests",
   "e2c145d54ad3df58": "Retirer les crédits d’agent lors de la fusion",
   "a3fb8ed4e97fd182": "Retire les crédits d’agent reconnus des messages de fusion et de squash sur les hébergeurs qui le permettent, en gardant les co-auteurs humains. Inclut la fusion automatique. Exclut les files de fusion, les fusions de pile et les commits existants.",
   "35aeafc51ae40ad1": "Branche par défaut",

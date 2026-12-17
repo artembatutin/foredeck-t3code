@@ -105,7 +105,7 @@ export function FactoryFleetRow({
       itemKey: fleet.itemKey ?? fleet.title,
       // Without its source read, the item is never marked done on merge.
       invalid: fleet.itemKey === undefined,
-      severalRepositories: fleet.severalRepositories,
+      ...(fleet.repositories === undefined ? {} : { repositories: fleet.repositories }),
     },
   });
 
@@ -258,6 +258,7 @@ export function FactoryFleetRow({
                 row.stage,
                 row.elapsed,
                 row.line,
+                row.repositories,
                 row.nextStep,
                 row.facts,
               ]
@@ -316,6 +317,12 @@ export function FactoryFleetRow({
                     numberOfLines={2}
                   >
                     {row.line}
+                  </Text>
+                ) : null}
+                {row.repositories !== undefined ? (
+                  // One line at every text size: it ellipsizes rather than push the row's move down.
+                  <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+                    {row.repositories}
                   </Text>
                 ) : null}
                 {row.nextStep !== undefined ? (

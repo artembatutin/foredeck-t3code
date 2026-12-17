@@ -5318,6 +5318,13 @@
   "68984831190834ac": [["repositories"], " open"],
   "1054a8a8caac7e71": [["merged"], " of ", ["total"], " merged"],
   "27df23cce57a4d0e": [["repositories"], " not opened yet"],
+  "abc28caf17d304e3": "Did not merge",
+  "9955202f5011daa3": "Not tried",
+  "61163334f64bc1dc": "Not opened yet",
+  "f14189af07d5a28b": "Open",
+  "cf851a97a4e958ec": "Merged",
+  "e722a665aafc0738": "Closed without merging",
+  "f0e95e1d64d48759": "Unknown",
   "bf4958d9d5641181": [
     "スケジュールタスク ",
     ["titles"],
@@ -7352,6 +7359,7 @@
     }
   ],
   "6d9d3cb2e12af0d4": "根拠のパス",
+  "b6bcd5a674924f68": "プルリクエスト",
   "399998f7ef2e4730": "レビューを表示",
   "4bf7edf61602629b": "JSON を表示",
   "4337f1828110da57": ["重要度: 高 (", ["count"], ")"],
@@ -7497,13 +7505,20 @@
   "30d0d8a5d9453748": [["key"], " をキューから外す"],
   "a0af5fd28cff54d3": "元に戻せませんでした。Work から項目をもう一度キューに追加してください。",
   "87d2014222080543": "Factory はリクエストを完了できませんでした。もう一度お試しください。",
+  "1da1a30d6b4e1dd2": "and",
   "cf828a3d130c6246": "Merge every pull request of this delivery?",
-  "0774a5c3481bdb52": [
-    "Factory merges each in the project's order, none unless all can, and marks ",
+  "0897fdece7d1f642": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, none unless all can, and marks ",
     ["key"],
     " done when they land."
   ],
-  "f29cf060f477d9e5": "Factory merges each in the project's order, and none unless all can.",
+  "f5f15bfc64f9c476": [
+    "Factory merges ",
+    ["repositories"],
+    " in that order, and none unless all can."
+  ],
   "75085049da5ef929": ["プルリクエスト #", ["number"], " をマージしますか？"],
   "aa311678e6f4be9a": [
     "#",
@@ -10754,7 +10769,6 @@
   "61bff5d05f92355b": "スレッドのタイトルを生成",
   "7baeba88b961ec4c": "環境全体の設定です。変更するには「すべてのプロジェクト」を選択してください。",
   "a0d4151ed3c7354d": "新しいスレッドにテキスト生成モデルで名前を付けます。モデルは最初のメッセージを受け取ります。オフの場合、スレッドのタイトルは最初のメッセージのままになります。",
-  "b6bcd5a674924f68": "プルリクエスト",
   "e2c145d54ad3df58": "マージ時にエージェントのクレジットを削除",
   "a3fb8ed4e97fd182": "対応しているホストでは、マージとスカッシュのメッセージから認識されたエージェントのクレジットを削除し、人間の共同作成者は残します。自動マージにも適用されます。マージキュー、スタックのマージ、既存のコミットは対象外です。",
   "35aeafc51ae40ad1": "デフォルトブランチ",

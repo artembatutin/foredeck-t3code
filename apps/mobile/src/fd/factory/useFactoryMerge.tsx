@@ -2,7 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
-import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import { factoryDeliveryRepositories } from "@t3tools/client-runtime/fd/factory";
+import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { AsyncResult } from "effect/reactivity";
@@ -27,6 +28,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkReadable, workEnvironment } from "../work-management";
 import { factoryEnvironment } from "./state";
 
+/** "a", "a and b", "a, b and c". */
+const listed = (parts: ReadonlyArray<string>, and: string) =>
+  parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} ${and} ${parts.at(-1)}`;
+
 /** What a failed command squashes to; null when it succeeded. */
 const failureOf = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
   AsyncResult.isFailure(result) ? { cause: squashAtomCommandFailure(result) } : null;
@@ -39,10 +44,11 @@ export interface FactoryMergeDelivery {
   /** Whether the item is read-only because its record cannot be read; it is then never marked done. */
   readonly invalid: boolean;
   /**
-   * Whether it spans several repositories: Factory then merges every one of its pull requests, in
-   * the project's order and none unless all can, instead of the host merging the one shown.
+   * Each repository of its workspace, for a delivery across several: Factory then merges every
+   * open pull request, in the project's order and none unless all can, instead of the host merging
+   * the one shown. Absent for a project of one repository.
    */
-  readonly severalRepositories?: boolean;
+  readonly repositories?: FactoryDelivery["repositories"];
 }
 
 export interface FactoryMerge {
@@ -81,7 +87,7 @@ export function useFactoryMerge(input: {
     factoryEnvironment.merge.permissionAtom(environmentId),
   );
   const workReadable = useWorkReadable(environmentId);
-  const several = delivery?.severalRepositories === true;
+  const several = delivery?.repositories !== undefined;
   const asked =
     (several ? factoryMergePermitted : permitted) && reference !== null && delivery !== null;
   const sources = useEnvironmentQuery(
@@ -101,6 +107,19 @@ export function useFactoryMerge(input: {
             ...(reference.host ? { host: reference.host } : {}),
           },
         };
+  const { data: settings } = useEnvironmentQuery(
+    asked && several ? factoryEnvironment.settings({ environmentId, input: { projectId } }) : null,
+  );
+  // Those Factory merges, in the order it merges them; the ones merged before are left alone.
+  const toMerge =
+    delivery?.repositories === undefined
+      ? []
+      : factoryDeliveryRepositories(
+          { repositories: delivery.repositories, pullRequest: undefined, branchCleanup: undefined },
+          settings?.repositoryMergeOrder,
+        )
+          .filter(({ state }) => state === "open")
+          .map(({ name, key }) => name ?? key);
   const { data: detail } = useEnvironmentQuery(
     asked && target !== null ? composerPullRequests.detail(target) : null,
   );
@@ -174,11 +193,15 @@ export function useFactoryMerge(input: {
     const number = detail.number;
     const key = delivery.itemKey;
     if (several) {
+      const repositories = listed(
+        toMerge,
+        gt({ context: "joins the last two names of a list" })`and`,
+      );
       Alert.alert(
         gt`Merge every pull request of this delivery?`,
         marksDone
-          ? gt`Factory merges each in the project's order, none unless all can, and marks ${{ key }} done when they land.`
-          : gt`Factory merges each in the project's order, and none unless all can.`,
+          ? gt`Factory merges ${{ repositories }} in that order, none unless all can, and marks ${{ key }} done when they land.`
+          : gt`Factory merges ${{ repositories }} in that order, and none unless all can.`,
         [
           { text: gt`Cancel`, style: "cancel" },
           {

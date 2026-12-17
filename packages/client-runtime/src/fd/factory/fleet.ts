@@ -112,6 +112,8 @@ export interface FactoryFleetRow {
   readonly pullRequest: FactoryDelivery["pullRequest"];
   /** Whether it spans several repositories, whose pull requests Factory merges together. */
   readonly severalRepositories: boolean;
+  /** Each repository of its workspace, for a project of several; see `factoryDeliveryRepositories`. */
+  readonly repositories: FactoryDelivery["repositories"];
   /** The threads it runs or links: its planner, author and reviewer, and its pull request's. */
   readonly threadIds: ReadonlyArray<ThreadId>;
   /** Its author's thread, once one started. */
@@ -293,6 +295,7 @@ const row =
       branch: delivery.branch,
       pullRequest: delivery.pullRequest,
       severalRepositories: delivery.repositories !== undefined,
+      repositories: delivery.repositories,
       threadIds: [
         delivery.threads.planner,
         delivery.threads.author,

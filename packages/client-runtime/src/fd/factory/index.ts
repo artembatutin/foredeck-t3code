@@ -181,7 +181,14 @@ export {
   type FactoryOutcomeTone,
   type FactoryTimelineRow,
 } from "./section.ts";
-export { type FactoryRepositoryRow, type FactoryRepositoryState } from "./repositories.ts";
+export {
+  factoryDeliveryRepositories,
+  factoryRepositoriesLine,
+  factoryRepositoryMergeStop,
+  factoryRepositoryStateLabel,
+  type FactoryRepositoryRow,
+  type FactoryRepositoryState,
+} from "./repositories.ts";
 export {
   addFactoryReviewer,
   chooseFactoryRoleModel,

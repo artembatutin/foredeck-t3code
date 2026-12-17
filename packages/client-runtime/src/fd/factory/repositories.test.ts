@@ -7,7 +7,12 @@ import {
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
-import { factoryDeliveryRepositories, factoryRepositoriesLine } from "./repositories.ts";
+import {
+  factoryDeliveryRepositories,
+  factoryRepositoriesLine,
+  factoryRepositoryMergeStop,
+  factoryRepositoryStateLabel,
+} from "./repositories.ts";
 import { factoryDeliveryView } from "./section.ts";
 
 const itemRef = {
@@ -189,5 +194,72 @@ describe("the delivery view's repositories", () => {
     expect(shown?.repositories[0]?.pullRequest?.number).toBe(8);
     expect(shown?.repositoriesLine).toBeUndefined();
     expect(shown?.summary).toBe("PR #8");
+  });
+});
+
+describe("a merge of several repositories that stopped part way", () => {
+  // Factory merged shared, then could not merge api, so it never asked web.
+  const halfMerged = delivery({
+    status: "blocked",
+    blockReason: "effect_failed",
+    needsYou:
+      "Factory could not merge the pull request: #2 in repository api was not merged: required checks have not passed. Merged: #1 in repository shared. Not tried: #3 in repository web.",
+    pullRequest: pr("api", 2),
+    repositories: [
+      repository("web", { pullRequest: pr("web", 3) }),
+      repository("api", { pullRequest: pr("api", 2) }),
+      repository("shared", { pullRequest: pr("shared", 1, "merged") }),
+    ],
+  });
+  const order = ["shared", "api", "web"];
+  const labels = (shown: FactoryDelivery) => {
+    const rows = factoryDeliveryRepositories(shown, order);
+    const stop = factoryRepositoryMergeStop(shown, rows);
+    return rows.map((row) => [row.name, factoryRepositoryStateLabel(row, stop)]);
+  };
+
+  it("says which merged, which did not and which were not tried, in merge order", () => {
+    expect(labels(halfMerged)).toEqual([
+      ["shared", "Merged"],
+      ["api", "Did not merge"],
+      ["web", "Not tried"],
+    ]);
+    expect(
+      factoryRepositoryMergeStop(halfMerged, factoryDeliveryRepositories(halfMerged, order)),
+    ).toEqual({ failed: "api", untried: ["web"] });
+  });
+
+  it("reads open pull requests as open while nothing stopped the merge", () => {
+    const waiting = { ...halfMerged, status: "pr_open" as const };
+    delete (waiting as { blockReason?: unknown }).blockReason;
+    expect(labels(waiting)).toEqual([
+      ["shared", "Merged"],
+      ["api", "Open"],
+      ["web", "Open"],
+    ]);
+    // Blocked before any merged: nothing was half merged.
+    const noneMerged = delivery({
+      status: "blocked",
+      blockReason: "effect_failed",
+      repositories: [
+        repository("api", { pullRequest: pr("api", 2) }),
+        repository("web", { pullRequest: pr("web", 3) }),
+      ],
+    });
+    expect(
+      factoryRepositoryMergeStop(noneMerged, factoryDeliveryRepositories(noneMerged)),
+    ).toBeNull();
+  });
+
+  it("labels every state a pull request can be in", () => {
+    const rows = factoryDeliveryRepositories(workspace);
+    expect(rows.map((row) => factoryRepositoryStateLabel(row, null))).toEqual([
+      "Merged",
+      "Closed without merging",
+      "Open",
+    ]);
+    expect(factoryRepositoryStateLabel(factoryDeliveryRepositories(delivery())[0]!, null)).toBe(
+      "Not opened yet",
+    );
   });
 });
