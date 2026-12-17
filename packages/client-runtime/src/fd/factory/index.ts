@@ -151,6 +151,8 @@ export {
   factoryNoteFolds,
   factoryPullRequestThreadId,
   factoryQueuedItemLine,
+  factoryAutomaticStartScope,
+  factoryAutomaticStartSettings,
   factoryQueueState,
   factoryStageGroups,
   factoryStageStrip,
