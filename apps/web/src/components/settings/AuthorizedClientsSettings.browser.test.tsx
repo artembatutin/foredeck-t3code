@@ -1,11 +1,15 @@
+import { AUTH_SCOPE_OPTIONS } from "@t3tools/shared/authScopeOptions";
 import {
+  AuthFilesystemWriteScope,
+  AuthOrchestrationOperateScope,
   AuthStandardClientScopes,
+  type AuthGrantScope,
   EnvironmentId,
   managedCapabilityDenial,
   type ManagedPolicySummary,
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -66,6 +70,30 @@ const renderHeader = (environmentId: EnvironmentId) =>
     />,
   );
 
+const renderStandardHeader = () =>
+  render(
+    <AuthorizedClientsHeaderAction
+      environmentId={localId}
+      onPairingLinkCreated={() => {}}
+      clientSessions={null}
+      isRevokingOtherClients={false}
+      onRevokeOtherClients={() => {}}
+      delegatableScopes={[...AuthStandardClientScopes]}
+    />,
+  );
+
+// The scope checkboxes are spans inside their label, so they carry no accessible name;
+// find one by its place among the standard scopes the dialog lists.
+const scopeCheckbox = (scope: AuthGrantScope) =>
+  page
+    .getByRole("dialog")
+    .getByRole("checkbox")
+    .nth(
+      AUTH_SCOPE_OPTIONS.filter((option) =>
+        AuthStandardClientScopes.includes(option.scope),
+      ).findIndex((option) => option.scope === scope),
+    );
+
 describe("AuthorizedClientsHeaderAction", () => {
   const denial = managedCapabilityDenial(remoteClientsOff, "remoteClients")!;
 
@@ -115,5 +143,36 @@ describe("AuthorizedClientsHeaderAction", () => {
     expect(state.createPairingCredential).toHaveBeenCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ label: "iPad" }) }),
     );
+  });
+
+  it("forgets the typed label when Cancel closes the dialog", async () => {
+    setup([]);
+    await using screen = await renderStandardHeader();
+    await screen.getByRole("button", { name: "Create link" }).click();
+    await userEvent.keyboard("Kitchen tablet");
+    await expect
+      .element(screen.getByPlaceholder("e.g. Living room iPad"))
+      .toHaveValue("Kitchen tablet");
+
+    await screen.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Create link" }).click();
+
+    await expect.element(screen.getByPlaceholder("e.g. Living room iPad")).toHaveValue("");
+  });
+
+  it("restores the standard permissions when Cancel closes the dialog", async () => {
+    setup([]);
+    await using screen = await renderStandardHeader();
+    await screen.getByRole("button", { name: "Create link" }).click();
+    await screen.getByRole("button", { name: "Read only" }).click();
+    await expect.element(scopeCheckbox(AuthOrchestrationOperateScope)).not.toBeChecked();
+
+    await screen.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Create link" }).click();
+
+    await expect.element(scopeCheckbox(AuthOrchestrationOperateScope)).toBeChecked();
+    await expect.element(scopeCheckbox(AuthFilesystemWriteScope)).toBeChecked();
   });
 });
