@@ -3,7 +3,11 @@ import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { newTaskFlowKey } from "../threads/new-task-flow-state";
-import { chooserDraftKey, resolveAddProjectEnvironment } from "./AddProjectScreen.logic";
+import {
+  addProjectCreateRowState,
+  chooserDraftKey,
+  resolveAddProjectEnvironment,
+} from "./AddProjectScreen.logic";
 
 const ENVIRONMENT_A = EnvironmentId.make("environment-a");
 const ENVIRONMENT_B = EnvironmentId.make("environment-b");
@@ -46,5 +50,46 @@ describe("chooserDraftKey", () => {
 
   it("picks no draft when Add project opened outside the chooser", () => {
     expect(chooserDraftKey([home, draftRoute, ...addProject], readFlowDraftKey)).toBeNull();
+  });
+});
+
+describe("addProjectCreateRowState", () => {
+  const cannotAddSubtitle = "This connection cannot add projects.";
+  const rows = [
+    { row: "New project", subtitle: "Start a new Git repository from a name" },
+    { row: "Local folder", subtitle: "Browse a folder on disk" },
+  ];
+
+  it.each(rows)("disables $row with the reason on a connection that cannot add projects", (row) => {
+    expect(
+      addProjectCreateRowState({
+        connected: true,
+        mayCreate: false,
+        subtitle: row.subtitle,
+        cannotAddSubtitle,
+      }),
+    ).toEqual({ enabled: false, subtitle: cannotAddSubtitle });
+  });
+
+  it.each(rows)("offers $row with its own subtitle when the connection may add projects", (row) => {
+    expect(
+      addProjectCreateRowState({
+        connected: true,
+        mayCreate: true,
+        subtitle: row.subtitle,
+        cannotAddSubtitle,
+      }),
+    ).toEqual({ enabled: true, subtitle: row.subtitle });
+  });
+
+  it.each(rows)("disables $row on a disconnected environment", (row) => {
+    expect(
+      addProjectCreateRowState({
+        connected: false,
+        mayCreate: true,
+        subtitle: row.subtitle,
+        cannotAddSubtitle,
+      }).enabled,
+    ).toBe(false);
   });
 });
