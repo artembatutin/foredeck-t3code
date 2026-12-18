@@ -98,7 +98,7 @@ import {
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
 import { parseStatusActionId, statusActionId } from "./actions";
-import { MenuRow, Rows, STATUS_LABELS, STATUS_SYMBOLS } from "./shared";
+import { MenuRow, Rows, STATUS_LABELS } from "./shared";
 import {
   useWorkItem,
   useWorkShellsKnown,
@@ -113,6 +113,7 @@ import { useOpenWorkThread } from "./useOpenWorkThread";
 import type { WorkEditField } from "./WorkEditSheet";
 import { workTimeSummary } from "./WorkTimeSheet";
 import { WorkParentRow } from "./WorkParentRow";
+import { useWorkStatusWorkflows, WorkStatusMark } from "./WorkStatusMark";
 import { useWorkRelatedRows } from "./useWorkRelatedRows";
 
 export type { WorkItemParams };
@@ -301,6 +302,8 @@ function LoadedItem({
   const openDetail = useOpenWorkspaceDetail();
   const shells = useThreadShells();
   const shellsKnown = useWorkShellsKnown(environmentId);
+  const statusWorkflow =
+    useWorkStatusWorkflows(environmentId, [item.ref.sourceId]).get(item.ref.sourceId) ?? null;
   const markdownStyles = useMarkdownPreviewStyles();
   const setStatus = useAtomCommand(workCommands.setStatus);
   const updateItem = useAtomCommand(workCommands.updateItem);
@@ -342,6 +345,7 @@ function LoadedItem({
     navigation.dispatch(StackActions.push("WorkItem", { ...params, itemId }));
   const relatedRows = useWorkRelatedRows({
     item,
+    workflow: statusWorkflow,
     editable: { parent: can("parent"), blockedBy: can("blockedBy") },
     onEdit: edit,
     onOpenItem: openItem,
@@ -1134,6 +1138,7 @@ function LoadedItem({
               )}
               <WorkParentRow
                 item={item}
+                workflow={statusWorkflow}
                 editable={can("parent")}
                 onEdit={() => edit("parent")}
                 onOpenItem={openItem}
@@ -1206,11 +1211,7 @@ function LoadedItem({
                   <ListRow
                     key={child.itemId}
                     leading={
-                      <SymbolView
-                        name={STATUS_SYMBOLS[child.status].icon}
-                        size={20}
-                        tintColorClassName={STATUS_SYMBOLS[child.status].tint}
-                      />
+                      <WorkStatusMark status={child.status} workflow={statusWorkflow} size={20} />
                     }
                     label={child.title}
                     description={`${child.key} · ${m(STATUS_LABELS[child.status])}`}

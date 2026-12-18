@@ -640,7 +640,7 @@ it("shows a blocker the read gave no status for, and an item this one blocks, as
   const [blocker] = buttonsNamed(relationships, "fd-aaaaaa");
   expect(statusMarks(blocker!)).toEqual([]);
   const [blocked] = buttonsNamed(relationships, "fd-st0013");
-  expect(statusMarks(blocked!)).toEqual(["progress-half"]);
+  expect(statusMarks(blocked!)).toEqual(["progress-1/2"]);
   await act(async () => blocked!.props.onClick());
   expect(onOpenItem).toHaveBeenCalledWith({
     sourceId: ref.sourceId,
@@ -2262,7 +2262,7 @@ describe("the status menu", () => {
       "To Do: todo",
       "Backlog: draft",
       "In Review: review",
-      "Refinement: progress-half",
+      "Refinement: progress-1/2",
       "Done: done",
     ]);
     await act(async () => view.unmount());
@@ -2289,7 +2289,7 @@ describe("the status menu", () => {
       columns: [
         "To Do1: todo",
         "Backlog0: draft",
-        "Refinement0: progress-half",
+        "Refinement0: progress-1/2",
         "In Review0: review",
         "Done0: done",
       ],
@@ -2298,7 +2298,7 @@ describe("the status menu", () => {
         "To Do: todo",
         "Backlog: draft",
         "In Review: review",
-        "Refinement: progress-half",
+        "Refinement: progress-1/2",
         "Done: done",
       ],
     });

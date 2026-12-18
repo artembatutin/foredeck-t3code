@@ -1,5 +1,6 @@
-import { workItemOwningProject } from "@t3tools/client-runtime/fd/work-management";
+import { workItemOwningProject, workItemStatus } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { WorkThreadLink } from "@t3tools/contracts/fd/work-management";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { Alert, Pressable, View } from "react-native";
@@ -10,9 +11,10 @@ import { Menu } from "../../components/ui/Menu";
 import { useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { STATUS_LABELS, STATUS_SYMBOLS, workCommandError } from "./shared";
+import { STATUS_LABELS, workCommandError } from "./shared";
 import { ThreadProposalRow } from "./ThreadProposalRow";
 import { useWorkReadable, useWorkWritable, workCommands, workEnvironment } from "./state";
+import { useWorkStatusWorkflows, WorkStatusMark } from "./WorkStatusMark";
 
 /**
  * The Work items linked to a thread, above its feed, with a way to link another where the
@@ -129,11 +131,7 @@ function LinkedWorkItems(props: {
                 });
               }}
             >
-              <SymbolView
-                name={STATUS_SYMBOLS[link.snapshot.status].icon}
-                size={13}
-                tintColorClassName={STATUS_SYMBOLS[link.snapshot.status].tint}
-              />
+              <LinkedItemMark environmentId={props.environmentId} link={link} />
               <Text
                 className="shrink text-xs font-t3-medium text-foreground-muted"
                 numberOfLines={1}
@@ -168,5 +166,29 @@ function LinkedWorkItems(props: {
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * A linked item's status mark, as its list row draws it: the item's current tracker status in its
+ * source's workflow. The link's snapshot holds only the Work status it was linked in, so it shows
+ * only until the item is read.
+ */
+function LinkedItemMark(props: {
+  readonly environmentId: EnvironmentId;
+  readonly link: WorkThreadLink;
+}) {
+  const { ref, snapshot } = props.link;
+  const item = useEnvironmentQuery(
+    workEnvironment.detail({ environmentId: props.environmentId, input: { ref } }),
+  ).data;
+  const workflow =
+    useWorkStatusWorkflows(props.environmentId, [ref.sourceId]).get(ref.sourceId) ?? null;
+  return (
+    <WorkStatusMark
+      status={item == null ? snapshot.status : workItemStatus(item)}
+      workflow={workflow}
+      size={13}
+    />
   );
 }

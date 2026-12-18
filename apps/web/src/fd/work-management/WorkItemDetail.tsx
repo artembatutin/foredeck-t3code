@@ -61,6 +61,7 @@ import {
   type WorkPerson,
   type WorkThreadLink,
   type WorkTransition,
+  type WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -378,10 +379,11 @@ function LoadedWorkItem({
     }),
   );
   const priorities = workflow.priorities.get(sourceId) ?? null;
-  const columns = workBoardColumns(
-    [{ sourceId, statuses: workBoardWorkflow(item, workflow.statuses.get(sourceId) ?? null) }],
-    { workStatusColumns: !workflowSupported },
-  );
+  // The source's own statuses in its order, which every status mark here is chosen from.
+  const statuses = workBoardWorkflow(item, workflow.statuses.get(sourceId) ?? null);
+  const columns = workBoardColumns([{ sourceId, statuses }], {
+    workStatusColumns: !workflowSupported,
+  });
   const columnName = (column: WorkBoardColumn) =>
     column.own ? messages(STATUS_LABELS[column.status]) : column.name;
   const statusMove = workMoveTargets(
@@ -390,6 +392,7 @@ function LoadedWorkItem({
     workBoardColumnOf(columns, item),
     item.capabilities.transitions ? item.transitions : null,
     columnName,
+    statuses,
   );
   const shellOf = (threadId: ThreadId) => shellById.get(threadId);
   const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
@@ -673,7 +676,7 @@ function LoadedWorkItem({
         {gt`Add link`}
       </Button>
     ) : null;
-  const parentLink = <WorkParentLink item={item} workflow={columns} onOpenItem={onOpenItem} />;
+  const parentLink = <WorkParentLink item={item} workflow={statuses} onOpenItem={onOpenItem} />;
 
   const sentryFacts = workSentryFactsText(item, { firstSeen: true }, messages);
   const backMove = workBackToTodoMove(item);
@@ -1076,7 +1079,7 @@ function LoadedWorkItem({
             >
               {pendingStatus === null ? (
                 <>
-                  <WorkStatusMark status={workItemStatus(item)} workflow={columns} />
+                  <WorkStatusMark status={workItemStatus(item)} workflow={statuses} />
                   {item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status])}
                 </>
               ) : (
@@ -1362,7 +1365,7 @@ function LoadedWorkItem({
             environmentId={environmentId}
             item={item}
             kinds={linkKinds}
-            workflow={columns}
+            workflow={statuses}
             startOpen={relationshipsOpen}
             onEmptyClose={() => setRelationshipsOpen(false)}
             onOpenItem={onOpenItem}
@@ -1467,9 +1470,10 @@ function WorkParentLink({
   onOpenItem,
 }: {
   item: WorkItemDetailValue;
-  workflow: ReadonlyArray<WorkBoardColumn>;
+  workflow: ReadonlyArray<WorkWorkflowStatus>;
   onOpenItem: ((ref: WorkItemRef) => void) | undefined;
 }) {
+  const messages = useMessages();
   const parent = item.parentSummary;
   if (!parent) return null;
   const text = `${parent.key} ${parent.title}`;
@@ -1484,6 +1488,7 @@ function WorkParentLink({
           ...(parent.statusName === undefined ? {} : { name: parent.statusName }),
         }}
         workflow={workflow}
+        label={parent.statusName ?? messages(STATUS_LABELS[parent.status])}
       />
       {parent.inSource && parentId && onOpenItem ? (
         <button

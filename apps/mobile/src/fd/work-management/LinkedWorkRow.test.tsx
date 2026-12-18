@@ -13,6 +13,10 @@ const harness = vi.hoisted(() => ({
   setLink: vi.fn(),
   sourcesRead: vi.fn(),
   alert: vi.fn(),
+  workflow: [
+    { id: "1", name: "Backlog", status: "todo" },
+    { id: "2", name: "In Draft", status: "todo" },
+  ],
 }));
 
 // Native views as the browser elements a press and a screen reader act on.
@@ -69,9 +73,24 @@ vi.mock("../../state/entities", () => ({
 }));
 vi.mock("./ThreadProposalRow", () => ({ ThreadProposalRow: () => null }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => harness.setLink }));
+// Status marks draw through react-native-svg, which these tests do not load: a mark here is the
+// one client-runtime chooses, in the source's workflow.
+vi.mock("./WorkStatusMark", async () => {
+  const { workStatusMark } = await import("@t3tools/client-runtime/fd/work-management");
+  return {
+    WorkStatusMark: ({
+      status,
+      workflow,
+    }: {
+      status: Parameters<typeof workStatusMark>[0];
+      workflow?: Parameters<typeof workStatusMark>[1];
+    }) => <i data-mark={workStatusMark(status, workflow)} />,
+    useWorkStatusWorkflows: (_environmentId: unknown, sourceIds: ReadonlyArray<string>) =>
+      new Map(sourceIds.map((id) => [id, harness.workflow])),
+  };
+});
 vi.mock("./shared", () => ({
   STATUS_LABELS: { todo: "To do" },
-  STATUS_SYMBOLS: { todo: { icon: "circle", tint: "text-foreground" } },
   workCommandError: () => "failed",
 }));
 vi.mock("./state", () => ({
@@ -80,6 +99,7 @@ vi.mock("./state", () => ({
   workCommands: { setLink: "set-link" },
   workEnvironment: {
     links: () => linksAtom,
+    detail: () => detailAtom,
     sources: (request: object) => {
       harness.sourcesRead(request);
       return sourcesAtom;
@@ -105,6 +125,10 @@ const link = {
 };
 
 const linksAtom = Atom.make(AsyncResult.success({ links: [link] })).pipe(Atom.keepAlive);
+// The item as it reads now: moved from the snapshot's plain To do into the tracker's In Draft.
+const detailAtom = Atom.make<AsyncResult.AsyncResult<object, Error>>(AsyncResult.initial()).pipe(
+  Atom.keepAlive,
+);
 const sourcesAtom = Atom.make<AsyncResult.AsyncResult<typeof ownedSources, Error>>(
   AsyncResult.initial(),
 ).pipe(Atom.keepAlive);
@@ -141,6 +165,22 @@ afterEach(() => {
 });
 
 describe("a mounted linked item", () => {
+  it("draws the item's current status as its list row does, the snapshot only until it is read", () => {
+    const mark = () => container.querySelector("[data-mark]")?.getAttribute("data-mark");
+    expect(mark()).toBe("todo");
+    act(() =>
+      registry.set(
+        detailAtom,
+        AsyncResult.success({
+          ...link.snapshot,
+          status: "todo",
+          nativeStatus: { name: "In Draft" },
+        }),
+      ),
+    );
+    expect(mark()).toBe("draft-1");
+  });
+
   it("opens the project of its source once the sources arrive", () => {
     expect(harness.sourcesRead).toHaveBeenCalledWith({
       environmentId,

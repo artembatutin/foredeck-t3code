@@ -42,12 +42,12 @@ vi.mock("../../components/ui/ListRow", () => ({
   ),
 }));
 vi.mock("../../i18n/messages", () => ({ m: (message: string) => message }));
+// Status marks draw through react-native-svg, which these tests do not load: a mark is its status.
+vi.mock("./WorkStatusMark", () => ({
+  WorkStatusMark: ({ status }: { status: { status: string } }) => <i data-symbol={status.status} />,
+}));
 vi.mock("./shared", () => ({
   STATUS_LABELS: { done: "Done", in_progress: "In progress" },
-  STATUS_SYMBOLS: {
-    done: { icon: "checkmark.circle", tint: "done" },
-    in_progress: { icon: "circle.inset.filled", tint: "progress" },
-  },
 }));
 
 import { useWorkRelatedRows } from "./useWorkRelatedRows";
@@ -107,8 +107,8 @@ describe("the related rows", () => {
       false,
     );
     expect(rows()).toEqual([
-      { label: "Blocked by", text: "fd-h6e1n3 · Done", symbol: "checkmark.circle" },
-      { label: "Blocked by", text: "fd-web5z8 · Done", symbol: "checkmark.circle" },
+      { label: "Blocked by", text: "fd-h6e1n3 · Done", symbol: "done" },
+      { label: "Blocked by", text: "fd-web5z8 · Done", symbol: "done" },
     ]);
     act(() => button("row fd-web5z8 · Done")!.click());
     expect(onOpenItem).toHaveBeenCalledWith(id("fd-web5z8"));
@@ -125,7 +125,7 @@ describe("the related rows", () => {
       true,
     );
     expect(rows()).toEqual([
-      { label: "Blocked by", text: "fd-h6e1n3 · Done", symbol: "checkmark.circle" },
+      { label: "Blocked by", text: "fd-h6e1n3 · Done", symbol: "done" },
       { label: "Blocking", text: "fd-st0013", symbol: null },
     ]);
     act(() => button("row fd-h6e1n3 · Done")!.click());

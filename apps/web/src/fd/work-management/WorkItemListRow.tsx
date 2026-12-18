@@ -1,4 +1,5 @@
 import {
+  WORK_STATUS_LABELS,
   type WorkRowMetaPart,
   workItemKeyLabel,
   workItemStatus,
@@ -11,6 +12,7 @@ import type {
   WorkSource,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
+import { useMessages } from "gt-react";
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
 
 import { cn } from "../../lib/utils";
@@ -98,8 +100,9 @@ export function useWorkItemListRow({
 }
 
 /**
- * The item's status as its mark, with a delivery's state as a small dot in its tone at its corner; the
- * state's word is in the row's meta, so the dot only marks it.
+ * The item's status as its mark, which names the status on hover, with a delivery's state as a
+ * small dot in its tone at its corner; the state's word is in the row's meta, so the dot only
+ * marks it.
  */
 export function WorkItemGlyph({
   status,
@@ -110,9 +113,16 @@ export function WorkItemGlyph({
   workflow?: ReadonlyArray<WorkWorkflowStatus> | null | undefined;
   tone?: FdTone | null | undefined;
 }) {
+  const messages = useMessages();
+  const shown = typeof status === "string" ? { status } : status;
   return (
     <span className="relative flex">
-      <WorkStatusMark status={status} workflow={workflow} className="size-4" />
+      <WorkStatusMark
+        status={status}
+        workflow={workflow}
+        label={shown.name ?? messages(WORK_STATUS_LABELS[shown.status])}
+        className="size-4"
+      />
       {tone == null ? null : (
         <span
           aria-hidden

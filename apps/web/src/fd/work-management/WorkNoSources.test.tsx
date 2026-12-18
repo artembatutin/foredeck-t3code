@@ -52,6 +52,7 @@ vi.mock("./state", () => ({
   // A connection that may not change sources, where settings show the no-sources line.
   useWorkWritable: () => false,
   useWorkSupport: () => new Map(),
+  useWorkStatusWorkflow: () => null,
   workCommands: { saveSource: "saveSource", setLink: "setLink" },
   workEnvironment: { sources: () => null, list: () => null },
 }));

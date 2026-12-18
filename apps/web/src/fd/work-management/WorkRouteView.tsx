@@ -1121,6 +1121,7 @@ function WorkProjectView({
           workBoardColumnOf(columns, item),
           null,
           statusMoves.columnName,
+          workflows.statuses.get(item.ref.sourceId) ?? null,
         ),
         loading: false,
         onMove: (key) => void statusMoves.move(environmentId, source, item, columns, key),
@@ -1410,6 +1411,7 @@ function WorkProjectView({
       <WorkBoard
         environmentId={selectedProject.environmentId}
         columns={boardColumns}
+        workflowOf={(sourceId) => workflows.statuses.get(sourceId) ?? null}
         entries={rowEntries}
         canMove={canSetStatus}
         compact={selectedRef !== undefined}

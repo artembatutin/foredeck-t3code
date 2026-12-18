@@ -6,7 +6,11 @@ import {
   workColumnStatus,
   workStatusMark,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { WorkSourceId, WorkTransition } from "@t3tools/contracts/fd/work-management";
+import type {
+  WorkSourceId,
+  WorkTransition,
+  WorkWorkflowStatus,
+} from "@t3tools/contracts/fd/work-management";
 import { T } from "gt-react";
 import { CheckIcon } from "lucide-react";
 
@@ -22,7 +26,7 @@ import { WorkStatusMark } from "./shared";
 export interface WorkMoveTarget {
   readonly key: string;
   readonly name: string;
-  /** The mark the row shows, by the status's name and place in the board's workflow. */
+  /** The mark the row shows, by the status's name and place in the item's source's workflow. */
   readonly mark: WorkStatusMarkKind;
 }
 
@@ -45,7 +49,8 @@ export interface WorkMoveRows {
 
 /**
  * The statuses an item of `sourceId` sitting in `from` can move to among `columns`; `transitions`
- * are null for a source without them or before they are read.
+ * are null for a source without them or before they are read. `workflow` is that source's own,
+ * which marks each status as its list rows do.
  */
 export const workMoveTargets = (
   columns: ReadonlyArray<WorkBoardColumn>,
@@ -53,11 +58,12 @@ export const workMoveTargets = (
   from: WorkBoardColumn | null,
   transitions: ReadonlyArray<WorkTransition> | null,
   nameOf: (column: WorkBoardColumn) => string,
+  workflow: ReadonlyArray<WorkWorkflowStatus> | null = null,
 ): WorkMoveTargets => {
   const target = (column: WorkBoardColumn): WorkMoveTarget => ({
     key: column.key,
     name: nameOf(column),
-    mark: workStatusMark(workColumnStatus(column), columns),
+    mark: workStatusMark(workColumnStatus(column), workflow),
   });
   return {
     current: from === null ? null : target(from),

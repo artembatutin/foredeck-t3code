@@ -27,13 +27,17 @@ export {
   type WorkShownPriority,
 } from "./priority.ts";
 export {
-  WORK_STATUS_MARKS,
+  WORK_STATUS_FAMILIES,
+  WORK_STATUS_FAMILY_MARKS,
   workColumnStatus,
   workItemStatus,
   workStatusMark,
+  workStatusMarkParts,
   type WorkShownStatus,
+  type WorkStatusFamily,
   type WorkStatusMark,
 } from "./status.ts";
+export { type WorkStatusMarkShape, workStatusMarkShapes } from "./statusMarkShapes.ts";
 export {
   workCommentActions,
   workCommentPreview,

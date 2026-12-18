@@ -446,7 +446,7 @@ it("lists statuses in the board's column order, at the first level and in the wh
 it("draws each status's mark beside it, in the menu and on its chip", async () => {
   const statusMarks = new Map([
     ["Backlog", "draft"],
-    ["In Progress", "progress-quarter"],
+    ["In Progress", "progress-1/4"],
     ["In Review", "review"],
   ] as const);
   await using _screen = await render(
@@ -465,7 +465,7 @@ it("draws each status's mark beside it, in the menu and on its chip", async () =
   expect(rows.map((row) => [row.textContent, markOf(row)])).toEqual([
     ["In Review", "review"],
     ["Backlog", "draft"],
-    ["In Progress", "progress-quarter"],
+    ["In Progress", "progress-1/4"],
   ]);
 });
 
