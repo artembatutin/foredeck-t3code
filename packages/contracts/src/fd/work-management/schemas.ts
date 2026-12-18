@@ -808,12 +808,26 @@ const WorkTimeTotalsFields = {
 export const WorkTimeTotals = Schema.Struct(WorkTimeTotalsFields);
 export type WorkTimeTotals = typeof WorkTimeTotals.Type;
 
+/** One person's share of an item's logged time. */
+export const WorkTimePersonTotal = Schema.Struct({
+  person: Schema.NullOr(WorkPerson),
+  seconds: NonNegativeInt,
+  logs: NonNegativeInt,
+  /** The source's signed-in account logged it. */
+  mine: Schema.Boolean,
+});
+export type WorkTimePersonTotal = typeof WorkTimePersonTotal.Type;
+
 /** An item's time where its source tracks time; each total is null while it has none. */
 export const WorkTimeTracking = Schema.Struct({
   ...WorkTimeTotalsFields,
   /** The latest, newest first, at most `WORK_TIME_LOGS_MAX`. */
   logs: ForwardCompatibleArray(WorkTimeLog),
   logsTruncated: Schema.Boolean,
+  /** Time per person over all of the item's logs, most first. Absent from older servers. */
+  people: Schema.optionalKey(ForwardCompatibleArray(WorkTimePersonTotal)),
+  /** Set when `people` counts only this many latest logs, the tracker holding more than are read. */
+  peopleLatest: Schema.optionalKey(NonNegativeInt),
 });
 export type WorkTimeTracking = typeof WorkTimeTracking.Type;
 export const WORK_TIME_LOGS_MAX = 20;

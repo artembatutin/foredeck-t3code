@@ -7,6 +7,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -2054,6 +2055,10 @@ describe("JiraSource", () => {
             },
           ],
           logsTruncated: false,
+          people: [
+            { person: { id: "acc-1", label: "Ann" }, seconds: 3600, logs: 1, mine: false },
+            { person: { id: "me-1", label: "Me" }, seconds: 3600, logs: 1, mine: true },
+          ],
         });
         const issueRead = fake.seen.find((seen) => seen.path === "/rest/api/3/issue/PROJ-4");
         assert.include(issueRead?.query.fields ?? "", "timetracking");
@@ -2062,32 +2067,148 @@ describe("JiraSource", () => {
       }),
     );
 
-    it.effect("reads the last page of the work logs when the issue holds only some", () =>
+    /** The work log endpoint over `all`, oldest first, paged as Jira pages it, capped at `cap`. */
+    const paged =
+      (all: ReadonlyArray<ReturnType<typeof worklog>>, cap = Infinity) =>
+      (seen: { readonly query: Record<string, string> }) => {
+        const startAt = Number(seen.query.startAt);
+        const size = Math.min(Number(seen.query.maxResults), cap);
+        return { startAt, total: all.length, worklogs: all.slice(startAt, startAt + size) };
+      };
+    const readingPaged = (
+      fields: Record<string, unknown>,
+      page: (seen: { readonly query: Record<string, string> }) => unknown,
+    ) =>
+      fakeJira((seen) => {
+        if (seen.path.endsWith("/comment")) return { body: { comments: [] } };
+        if (seen.path === "/rest/api/3/search/jql") return { body: { issues: [] } };
+        if (seen.path === "/rest/api/3/myself") return { body: { accountId: "me-1" } };
+        if (seen.path.endsWith("/worklog")) return { body: page(seen) };
+        return { body: issueJson("PROJ-4", fields) };
+      });
+    /** `count` logs, oldest first, a day apart, each by the next of `authors` in turn. */
+    const logsBy = (count: number, authors: ReadonlyArray<string>) =>
+      Array.from({ length: count }, (_, index) => ({
+        ...worklog(
+          String(1000 + index),
+          DateTime.formatIso(
+            DateTime.makeUnsafe(Date.UTC(2026, 0, 1) + index * 86_400_000),
+          ).replace("Z", "+0000"),
+          authors[index % authors.length]!,
+          "15m",
+        ),
+        author: {
+          accountId: authors[index % authors.length]!,
+          displayName: `Person ${authors[index % authors.length]!}`,
+        },
+        timeSpentSeconds: 900 * (1 + (index % authors.length)),
+      }));
+
+    it.effect("totals every log per person while it lists only the latest twenty", () =>
       Effect.gen(function* () {
-        const page = Array.from({ length: 20 }, (_, index) =>
-          worklog(
-            String(200 + index),
-            `2026-11-${String(index + 1).padStart(2, "0")}T09:00:00.000+0000`,
-            "acc-1",
-          ),
+        const all = logsBy(30, ["acc-1", "acc-2", "me-1"]);
+        const fake = readingPaged(
+          { ...tracked, worklog: { startAt: 0, total: 30, worklogs: all.slice(0, 20) } },
+          paged(all),
         );
-        const fake = reading(
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-4"));
+        const logsRead = fake.seen.filter((seen) => seen.path.endsWith("/worklog"));
+        // The issue's field held the first twenty, so the rest are read from there on.
+        assert.deepStrictEqual(
+          logsRead.map((seen) => seen.query),
+          [{ startAt: "20", maxResults: "1000" }],
+        );
+        assert.strictEqual(read.time?.logs.length, 20);
+        assert.strictEqual(read.time?.logs[0]?.id, "1029");
+        assert.isTrue(read.time?.logsTruncated);
+        assert.deepStrictEqual(read.time?.people, [
+          { person: { id: "me-1", label: "Person me-1" }, seconds: 27_000, logs: 10, mine: true },
           {
-            ...tracked,
-            worklog: { startAt: 0, total: 45, worklogs: page.slice(0, 5) },
+            person: { id: "acc-2", label: "Person acc-2" },
+            seconds: 18_000,
+            logs: 10,
+            mine: false,
           },
-          { startAt: 25, total: 45, worklogs: page },
+          { person: { id: "acc-1", label: "Person acc-1" }, seconds: 9_000, logs: 10, mine: false },
+        ]);
+        const people = read.time?.people ?? [];
+        assert.strictEqual(
+          people.reduce((sum, person) => sum + person.logs, 0),
+          30,
+        );
+        assert.strictEqual(
+          people.reduce((sum, person) => sum + person.seconds, 0),
+          all.reduce((sum, log) => sum + log.timeSpentSeconds, 0),
+        );
+        assert.notProperty(read.time, "peopleLatest");
+      }),
+    );
+
+    it.effect("reads every page of a site that pages below the size asked for", () =>
+      Effect.gen(function* () {
+        const all = logsBy(45, ["acc-1", "me-1"]);
+        const fake = readingPaged({ ...tracked }, paged(all, 20));
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-4"));
+        const logsRead = fake.seen.filter((seen) => seen.path.endsWith("/worklog"));
+        assert.deepStrictEqual(
+          logsRead.map((seen) => seen.query.startAt),
+          ["0", "20", "40"],
+        );
+        assert.strictEqual(read.time?.logs[0]?.id, "1044");
+        assert.deepStrictEqual(
+          read.time?.people?.map((person) => person.logs),
+          [22, 23],
+        );
+        assert.notProperty(read.time, "peopleLatest");
+      }),
+    );
+
+    it.effect("reads the newest logs when ten small pages cannot reach them all", () =>
+      Effect.gen(function* () {
+        const all = logsBy(300, ["acc-1", "me-1"]);
+        const fake = readingPaged(
+          { ...tracked, worklog: { startAt: 0, total: 300, worklogs: all.slice(0, 20) } },
+          paged(all, 20),
+        );
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-4"));
+        const logsRead = fake.seen.filter((seen) => seen.path.endsWith("/worklog"));
+        // The first page shows the site's page size; the nine left read the newest 180.
+        assert.deepStrictEqual(
+          logsRead.map((seen) => seen.query.startAt),
+          ["20", "120", "140", "160", "180", "200", "220", "240", "260", "280"],
+        );
+        assert.deepStrictEqual(
+          read.time?.logs.map((log) => log.id),
+          Array.from({ length: 20 }, (_, index) => String(1299 - index)),
+        );
+        assert.strictEqual(read.time?.peopleLatest, 180);
+        assert.strictEqual(
+          read.time?.people?.reduce((sum, person) => sum + person.logs, 0),
+          180,
+        );
+      }),
+    );
+
+    it.effect("totals only the latest thousand logs and says so, past that many", () =>
+      Effect.gen(function* () {
+        const all = logsBy(1500, ["acc-1"]);
+        const fake = readingPaged(
+          { ...tracked, worklog: { startAt: 0, total: 1500, worklogs: all.slice(0, 20) } },
+          paged(all),
         );
         const adapter = yield* adapterWith(fake);
         const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-4"));
         const logsRead = fake.seen.filter((seen) => seen.path.endsWith("/worklog"));
         assert.deepStrictEqual(
           logsRead.map((seen) => seen.query),
-          [{ startAt: "25", maxResults: "20" }],
+          [{ startAt: "500", maxResults: "1000" }],
         );
-        assert.strictEqual(read.time?.logs.length, 20);
-        assert.strictEqual(read.time?.logs[0]?.id, "219");
-        assert.isTrue(read.time?.logsTruncated);
+        assert.strictEqual(read.time?.logs[0]?.id, "2499");
+        assert.strictEqual(read.time?.people?.[0]?.logs, 1000);
+        assert.strictEqual(read.time?.peopleLatest, 1000);
       }),
     );
 

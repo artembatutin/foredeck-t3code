@@ -4,7 +4,6 @@ import {
   type WorkLabelsPatch,
   type WorkSourceConfig,
   type WorkWorkflowStatus,
-  WORK_TIME_LOGS_MAX,
   workJiraMoveStatus,
 } from "@t3tools/contracts/fd/work-management";
 import * as Clock from "effect/Clock";
@@ -108,6 +107,9 @@ const COMMENTS_PAGE = 100;
 const COMMENT_WALKS = 3;
 const PREFERRED_TYPES = ["task", "story"];
 const CHILDREN_MAX = 50;
+/** The most work logs an issue's totals per person count, read as one page where the site allows. */
+const WORKLOGS_READ_MAX = 1000;
+const WORKLOGS_PAGES_MAX = 10;
 const CHILD_TYPES_MAX = 12;
 /** `WorkSourceTypes` carries at most this many. */
 const CREATABLE_TYPES_MAX = 100;
@@ -358,7 +360,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         ),
         tracking === null || tracking === undefined
           ? Effect.undefined
-          : latestWorklogs(runtime, key, issue.fields.worklog).pipe(
+          : allWorklogs(runtime, key, issue.fields.worklog).pipe(
               Effect.flatMap((page) =>
                 (page.worklogs.length === 0
                   ? Effect.undefined
@@ -404,30 +406,42 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       operation: "jira.worklogs",
       kind: "read",
       path: `/rest/api/3/issue/${encodeURIComponent(key)}/worklog`,
-      query: { startAt: String(startAt), maxResults: String(WORK_TIME_LOGS_MAX) },
+      query: { startAt: String(startAt), maxResults: String(WORKLOGS_READ_MAX) },
       itemId: key,
     }).pipe(
       Effect.flatMap((response) => decodeWorklogs(response.body).pipe(Effect.mapError(unexpected))),
     );
 
   /**
-   * The issue's latest logs: the issue's own field when it holds them all, otherwise the last page
-   * of the work log endpoint, which lists them oldest first.
+   * The issue's logs, for its totals per person: the issue's own field when it holds them all,
+   * otherwise the latest `WORKLOGS_READ_MAX` from the work log endpoint, which lists them oldest
+   * first. A `total` above the logs read says the rest were left out.
    */
-  const latestWorklogs = Effect.fn("JiraSource.latestWorklogs")(function* (
+  const allWorklogs = Effect.fn("JiraSource.allWorklogs")(function* (
     runtime: WorkSourceRuntime,
     key: string,
     field: WorklogPageJson | null | undefined,
   ) {
-    const lastPage = (total: number) =>
-      readWorklogs(runtime, key, Math.max(0, total - WORK_TIME_LOGS_MAX));
-    if (field !== null && field !== undefined) {
-      const total = field.total ?? field.worklogs.length;
-      return total <= field.worklogs.length ? field : yield* lastPage(total);
-    }
-    const first = yield* readWorklogs(runtime, key, 0);
+    const first =
+      field === null || field === undefined ? yield* readWorklogs(runtime, key, 0) : field;
     const total = first.total ?? first.worklogs.length;
-    return total <= first.worklogs.length ? first : yield* lastPage(total);
+    if (total <= first.worklogs.length) return first;
+    let startAt = Math.max(0, total - WORKLOGS_READ_MAX);
+    let worklogs = (first.startAt ?? 0) === startAt ? [...first.worklogs] : [];
+    for (let pages = 0; pages < WORKLOGS_PAGES_MAX && startAt + worklogs.length < total; pages++) {
+      const page = yield* readWorklogs(runtime, key, startAt + worklogs.length);
+      if (page.worklogs.length === 0) break;
+      worklogs.push(...page.worklogs);
+      // A site may cap its pages below the size asked for. When its first page shows the pages
+      // left cannot reach the newest log, read the newest they can instead, so the count stays
+      // the latest logs.
+      const reach = page.worklogs.length * (WORKLOGS_PAGES_MAX - pages - 1);
+      if (pages === 0 && total - (startAt + worklogs.length) > reach) {
+        startAt = total - reach;
+        worklogs = [];
+      }
+    }
+    return { startAt, total, worklogs };
   });
 
   /** The account a source signs in as, read once per site and email. */
