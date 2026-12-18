@@ -1091,7 +1091,8 @@ function WebhookDeliveriesDialog({
                 {selected.body || gt`(empty)`}
               </DeliveryBlock>
             </div>
-          ) : selectedId !== null ? null : deliveries === null ? (
+          ) : selectedId !== null ||
+            (deliveries === null && deliveriesQuery.error) ? null : deliveries === null ? (
             <p className="text-sm text-muted-foreground" role="status">
               <T>Loading deliveries…</T>
             </p>
