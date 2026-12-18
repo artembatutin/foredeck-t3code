@@ -91,7 +91,12 @@ import { threadHasQueuedMessages } from "../../state/use-thread-outbox";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
-import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
+import {
+  environmentSession,
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+  readEnvironmentScope,
+} from "../../state/session";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
@@ -616,6 +621,10 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
     selectedEnvironment?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
+  const createProjectRefused = useEnvironmentScopeDenied(
+    selectedEnvironment?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
   const isConnected = canCreateProjectInEnvironment(selectedEnvironment?.connectionState);
   const canCloneProject = isConnected && canWriteSourceControl && canCreateProject;
   const discoveryState = useEnvironmentQuery(
@@ -633,12 +642,14 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
   const newProjectRow = addProjectCreateRowState({
     connected: isConnected,
     mayCreate: canCreateProject,
+    refused: createProjectRefused,
     subtitle: gt`Start a new Git repository from a name`,
     cannotAddSubtitle,
   });
   const localFolderRow = addProjectCreateRowState({
     connected: isConnected,
     mayCreate: canCreateProject,
+    refused: createProjectRefused,
     subtitle: gt`Browse a folder on disk`,
     cannotAddSubtitle,
   });
@@ -1232,6 +1243,10 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
     environment?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
+  const createProjectRefused = useEnvironmentScopeDenied(
+    environment?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
   const createNew = useAtomCommand(projectEnvironment.createNew, { reportFailure: false });
   const checkPublishedAppAccess = useAtomCommand(sourceControlEnvironment.checkAppAccess, {
     reportFailure: false,
@@ -1263,6 +1278,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
   const createAction = addProjectCreateRowState({
     connected: environment !== null,
     mayCreate: canCreateProject,
+    refused: createProjectRefused,
     subtitle: "",
     cannotAddSubtitle: gt`This connection cannot add projects.`,
   });
@@ -1525,6 +1541,10 @@ export function AddProjectLocalFolderScreen(props: {
     environment?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
+  const createProjectRefused = useEnvironmentScopeDenied(
+    environment?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
   const navigation = useNavigation();
   const createProject = useCreateProject(environment);
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
@@ -1594,7 +1614,7 @@ export function AddProjectLocalFolderScreen(props: {
       {error ? <ErrorBanner message={error} /> : null}
       {environment ? (
         <>
-          {!canCreateProject ? (
+          {createProjectRefused ? (
             <ErrorBanner
               message={
                 workspace

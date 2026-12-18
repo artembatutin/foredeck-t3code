@@ -4,7 +4,12 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
 const { harness, stub } = vi.hoisted(() => ({
-  harness: { appBars: [] as Array<{ menus?: Array<{ items: Array<{ id: string }> }> }> },
+  harness: {
+    appBars: [] as Array<{ menus?: Array<{ items: Array<{ id: string }> }> }>,
+    emptyStates: [] as Array<{ title: string; actionLabel?: string; onAction?: () => void }>,
+    readError: null as string | null,
+    readRefreshes: 0,
+  },
   stub: () => null,
 }));
 
@@ -35,7 +40,15 @@ vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (atom: unknown) =>
     atom === "metadata"
       ? { data: { kind: "file" }, error: null, isSuccess: true, failure: null }
-      : { data: null, error: null, isSuccess: false, failure: null, refresh: async () => {} },
+      : {
+          data: null,
+          error: harness.readError,
+          isSuccess: false,
+          failure: null,
+          refresh: async () => {
+            harness.readRefreshes += 1;
+          },
+        },
 }));
 vi.mock("../../state/presentation", () => ({
   useEnvironmentPresentation: () => ({ isReady: true, presentation: null }),
@@ -47,6 +60,24 @@ vi.mock("../../state/use-thread-selection", () => ({
   useThreadSelection: () => ({
     selectedThread: { environmentId: "env" },
     selectedThreadProject: { title: "App", workspaceRoot: "/repo" },
+  }),
+}));
+vi.mock("../../fd/multirepo", () => ({
+  RepositorySelector: stub,
+  useRepositoryFileWorkspace: (
+    params: { environmentId: string; threadId: string },
+    path: string,
+  ) => ({
+    cwd: "/repo",
+    environmentId: params.environmentId,
+    threadId: params.threadId,
+    selectedThread: { environmentId: params.environmentId },
+    projectId: "project",
+    projectName: "App",
+    repositoryTarget: undefined,
+    repositoryId: undefined,
+    repositoryWorkspace: null,
+    relativePath: path,
   }),
 }));
 vi.mock("../../state/use-selected-thread-worktree", () => ({
@@ -93,7 +124,12 @@ vi.mock("../../components/ui/AppBar", () => ({
   },
 }));
 vi.mock("../../components/ui/useBarInset", () => ({ useContentTopInset: () => 0 }));
-vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: stub }));
+vi.mock("../../components/ui/EmptyState", () => ({
+  EmptyState: (props: (typeof harness.emptyStates)[number]) => {
+    harness.emptyStates.push(props);
+    return null;
+  },
+}));
 vi.mock("../../components/ui/FilePreviewModal", () => ({ FilePreviewModal: stub }));
 vi.mock("../../components/LoadingScreen", () => ({ LoadingScreen: stub }));
 vi.mock("../../lib/attachmentDocument", () => ({
@@ -116,22 +152,41 @@ vi.mock("./WorkspaceFileWebPreview", () => ({ WorkspaceFileWebPreview: stub }));
 
 import { ThreadFileScreen } from "./ThreadFilesRouteScreen";
 
-function fileMenuIds(path: readonly string[]) {
+function renderFileScreen(path: readonly string[]) {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  harness.appBars.length = 0;
   try {
     const route = { params: { environmentId: "env", threadId: "thread", path: [...path] } };
     const props = { route } as unknown as Parameters<typeof ThreadFileScreen>[0];
     act(() => root.render(<ThreadFileScreen {...props} />));
-    return harness.appBars.at(-1)?.menus?.[0]?.items.map((item) => item.id) ?? [];
   } finally {
     act(() => root.unmount());
     container.remove();
   }
 }
 
+function fileMenuIds(path: readonly string[]) {
+  harness.appBars.length = 0;
+  renderFileScreen(path);
+  return harness.appBars.at(-1)?.menus?.[0]?.items.map((item) => item.id) ?? [];
+}
+
 it("offers Open PDF for a workspace PDF with # in its name", () => {
   expect(fileMenuIds(["docs", "Invoice #42.pdf"])).toContain("open-pdf");
+});
+
+it("offers Try again on a workspace file that failed to read, reading it again", () => {
+  harness.emptyStates.length = 0;
+  harness.readError = "Environment disconnected";
+  harness.readRefreshes = 0;
+  try {
+    renderFileScreen(["src", "main.ts"]);
+  } finally {
+    harness.readError = null;
+  }
+  const unavailable = harness.emptyStates.findLast((state) => state.title === "File unavailable");
+  expect(unavailable?.actionLabel).toBe("Try again");
+  unavailable?.onAction?.();
+  expect(harness.readRefreshes).toBe(1);
 });
