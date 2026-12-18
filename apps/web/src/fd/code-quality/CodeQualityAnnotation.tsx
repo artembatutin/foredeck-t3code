@@ -62,6 +62,12 @@ function IssueCard({
   const [error, setError] = useState<string | null>(null);
   const mayTriage = canTriage && permitted;
 
+  const ask = (action: Exclude<CodeQualityTriageAction, "reopen"> | null, initial = "") => {
+    setAsking(action);
+    setReason(initial);
+    setError(null);
+  };
+
   const apply = async (action: CodeQualityTriageAction, why?: string) => {
     setPending(true);
     setError(null);
@@ -164,7 +170,7 @@ function IssueCard({
               ? gt({ context: "verb, accepts a SonarQube issue as won't fix" })`Accept`
               : gt`Mark false positive`}
           </Button>
-          <Button type="button" size="xs" variant="outline" onClick={() => setAsking(null)}>
+          <Button type="button" size="xs" variant="outline" onClick={() => ask(null)}>
             <T>Cancel</T>
           </Button>
         </form>
@@ -188,22 +194,14 @@ function IssueCard({
                 <T>Apply proposal</T>
               </Button>
             ) : null}
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setAsking("accept")}
-            >
+            <Button size="xs" variant="ghost" disabled={pending} onClick={() => ask("accept")}>
               <T context="verb, accepts a SonarQube issue as won't fix">Accept</T>
             </Button>
             <Button
               size="xs"
               variant="ghost"
               disabled={pending}
-              onClick={() => {
-                setReason(issue.proposal?.reason ?? "");
-                setAsking("false_positive");
-              }}
+              onClick={() => ask("false_positive", issue.proposal?.reason)}
             >
               <T>False positive</T>
             </Button>
