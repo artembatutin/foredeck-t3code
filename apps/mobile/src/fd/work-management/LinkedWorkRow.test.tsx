@@ -90,7 +90,7 @@ vi.mock("./WorkStatusMark", async () => {
   };
 });
 vi.mock("./shared", () => ({
-  STATUS_LABELS: { todo: "To do" },
+  STATUS_LABELS: { todo: "To do", done: "Done" },
   workCommandError: () => "failed",
 }));
 vi.mock("./state", () => ({
@@ -179,6 +179,34 @@ describe("a mounted linked item", () => {
       ),
     );
     expect(mark()).toBe("draft-1");
+  });
+
+  it("names the item's current status beside its mark once read, the snapshot's until then", () => {
+    publishSources(AsyncResult.success(ownedSources));
+    expect(row().getAttribute("aria-label")).toBe("Work item fd-aaaaaa, To do");
+    expect(row().textContent).toBe("fd-aaaaaa · To do");
+
+    act(() =>
+      registry.set(
+        detailAtom,
+        AsyncResult.success({ ...link.snapshot, status: "done", nativeStatus: null }),
+      ),
+    );
+    expect(container.querySelector("[data-mark]")?.getAttribute("data-mark")).toBe("done");
+    expect(row().getAttribute("aria-label")).toBe("Work item fd-aaaaaa, Done");
+    expect(row().textContent).toBe("fd-aaaaaa · Done");
+  });
+
+  it("says the project is unavailable even once the item is read", () => {
+    act(() =>
+      registry.set(
+        detailAtom,
+        AsyncResult.success({ ...link.snapshot, status: "done", nativeStatus: null }),
+      ),
+    );
+    publishSources(AsyncResult.success({ sources: [] }));
+    expect(row().getAttribute("aria-label")).toBe("Work item fd-aaaaaa, Project unavailable");
+    expect(row().textContent).toBe("fd-aaaaaa · Project unavailable");
   });
 
   it("opens the project of its source once the sources arrive", () => {
