@@ -68,6 +68,8 @@ const state = vi.hoisted(() => ({
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,
   upsert: vi.fn(),
+  deliveries: null as null | { data: unknown; error: string | null },
+  refreshDeliveries: vi.fn(),
 }));
 const secondaryId = EnvironmentId.make("secondary");
 const permissions = new Map<string, Atom.Writable<boolean>>();
@@ -91,6 +93,8 @@ function setup() {
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
   state.upsert.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.deliveries = null;
+  state.refreshDeliveries.mockReset();
   permissions.clear();
   taskLists.clear();
   permissions.set(environmentId, Atom.make(true));
@@ -152,6 +156,7 @@ vi.mock(import("../../state/server"), async (original) => {
         run: state.remove,
       },
       providersValueAtom: (() => state.providers) as never,
+      scheduledTaskWebhookDeliveries: (() => deliveriesRead) as never,
       scheduledTasksLive: (({ environmentId }: { environmentId: string }) =>
         taskList(environmentId)) as never,
       upsertScheduledTask: {
@@ -169,18 +174,27 @@ vi.mock(import("../../state/threads"), async (original) => {
     threadFamilies: { ...actual.threadFamilies, familyAtom: (() => threadFamilyRead) as never },
   };
 });
+// Stands in for the webhook deliveries read; its answer is state.deliveries.
+const deliveriesRead = { deliveries: true };
 // Mirrors the real query: a null request (disconnected environment) has no data.
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
-  useEnvironmentQuery: ((request: unknown) => ({
-    data:
-      request === null || request === threadFamilyRead
-        ? request
-        : { tasks: state.tasksLoaded ? state.tasks : [] },
-    error: null,
-    isPending: false,
-    refresh: vi.fn(),
-  })) as never,
+  useEnvironmentQuery: ((request: unknown) =>
+    request === deliveriesRead && state.deliveries
+      ? {
+          ...state.deliveries,
+          isPending: state.deliveries.data === null && state.deliveries.error === null,
+          refresh: state.refreshDeliveries,
+        }
+      : {
+          data:
+            request === null || request === threadFamilyRead
+              ? request
+              : { tasks: state.tasksLoaded ? state.tasks : [] },
+          error: null,
+          isPending: false,
+          refresh: vi.fn(),
+        }) as never,
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
@@ -496,5 +510,53 @@ describe("ScheduledTasksSettings", () => {
 
     await expect.element(dialog).toHaveAttribute("data-open");
     await expect.element(name).toHaveValue("My draft");
+  });
+
+  describe("webhook deliveries", () => {
+    const webhookTask: ScheduledTask = {
+      ...task,
+      schedule: { type: "webhook", signature: null },
+    };
+
+    async function openDeliveries() {
+      await userEvent.click(page.getByRole("button", { name: "Actions for Review issues" }));
+      await userEvent.click(page.getByRole("menuitem", { name: "Deliveries" }));
+      return page.getByRole("dialog");
+    }
+
+    it("shows a failed first load's error without claiming to load", async () => {
+      setup();
+      state.tasks = [webhookTask];
+      state.deliveries = { data: null, error: "Environment is disconnected." };
+      await using _screen = await render(<ScheduledTasksSettings />);
+      const dialog = await openDeliveries();
+
+      await expect.element(dialog.getByText("Environment is disconnected.")).toBeVisible();
+      expect(dialog.element().textContent).not.toContain("Loading deliveries…");
+
+      await userEvent.click(dialog.getByRole("button", { name: "Refresh" }));
+      expect(state.refreshDeliveries).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows the loading line while the first load runs", async () => {
+      setup();
+      state.tasks = [webhookTask];
+      state.deliveries = { data: null, error: null };
+      await using _screen = await render(<ScheduledTasksSettings />);
+      const dialog = await openDeliveries();
+
+      await expect.element(dialog.getByRole("status")).toHaveTextContent("Loading deliveries…");
+      expect(dialog.element().textContent).not.toContain("disconnected");
+    });
+
+    it("still says there are no requests for an empty list", async () => {
+      setup();
+      state.tasks = [webhookTask];
+      state.deliveries = { data: { deliveries: [] }, error: null };
+      await using _screen = await render(<ScheduledTasksSettings />);
+      const dialog = await openDeliveries();
+
+      await expect.element(dialog.getByText("No requests yet.")).toBeVisible();
+    });
   });
 });

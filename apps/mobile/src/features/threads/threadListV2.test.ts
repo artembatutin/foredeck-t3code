@@ -49,6 +49,7 @@ import {
   threadListV2RowAccessibilityLabel,
   threadListV2ShowMoreAccessibilityLabel,
   threadHasUnseenCompletion,
+  threadLatestRunCanMarkUnread,
   type ThreadListV2ListItem,
 } from "./threadListV2";
 
@@ -331,6 +332,33 @@ describe("resolveThreadListV2Status", () => {
       expect(threadHasUnseenCompletion(thread)).toBe(false);
     },
   );
+
+  it.each([
+    { label: "an interrupted run", status: "interrupted", completed: true, expected: false },
+    { label: "a cancelled run", status: "cancelled", completed: true, expected: false },
+    { label: "a run that has not completed", status: "running", completed: false, expected: false },
+    {
+      label: "a run that finished by itself",
+      status: "completed",
+      completed: true,
+      expected: true,
+    },
+  ] as const)("offers Mark unread for $label: $expected", ({ status, completed, expected }) => {
+    const thread = presentThreadShell(
+      environmentId,
+      makeRawThreadShell({
+        latestRunId: RunId.make("run-mark-unread"),
+        status,
+        ...(completed ? { latestRunCompletedAt: DateTime.makeUnsafe(NOW) } : {}),
+      }),
+    );
+
+    expect(threadLatestRunCanMarkUnread(thread)).toBe(expected);
+  });
+
+  it("does not offer Mark unread without a latest run", () => {
+    expect(threadLatestRunCanMarkUnread({ latestRun: null })).toBe(false);
+  });
 });
 
 describe("threadListV2ShowMoreAccessibilityLabel", () => {

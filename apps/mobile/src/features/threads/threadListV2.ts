@@ -269,13 +269,19 @@ export function threadListV2LayoutTime(input: {
 export const THREAD_LIST_V2_SETTLED_INITIAL_COUNT = 10;
 export const THREAD_LIST_V2_SETTLED_PAGE_COUNT = 25;
 
+/** A stopped run never reads as unread, so only a run that finished by itself can be marked unread. */
+export function threadLatestRunCanMarkUnread(
+  thread: Pick<EnvironmentThreadShell, "latestRun">,
+): boolean {
+  const run = thread.latestRun;
+  return run?.completedAt != null && run.status !== "interrupted" && run.status !== "cancelled";
+}
+
 export function threadHasUnseenCompletion(
   thread: Pick<EnvironmentThreadShell, "latestRun" | "lastVisitedAt">,
 ): boolean {
   const completedAt = thread.latestRun?.completedAt;
-  if (!completedAt) return false;
-  const status = thread.latestRun?.status;
-  if (status === "interrupted" || status === "cancelled") return false;
+  if (!completedAt || !threadLatestRunCanMarkUnread(thread)) return false;
   const completedAtMs = Date.parse(completedAt);
   if (Number.isNaN(completedAtMs)) return false;
   if (!thread.lastVisitedAt) return false;
