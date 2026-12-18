@@ -33,7 +33,13 @@ import { useOpenProjectSettings } from "./projectSettingsLink";
 import { WorkStatusBadge, workCommandError } from "./shared";
 import { WorkNoSourcesText } from "./WorkNoSources";
 import { WorkSearchList } from "./WorkSearchPicker";
-import { useWorkReadable, useWorkWritable, workCommands, workEnvironment } from "./state";
+import {
+  useWorkReadable,
+  useWorkStatusWorkflow,
+  useWorkWritable,
+  workCommands,
+  workEnvironment,
+} from "./state";
 
 /**
  * Which thread has the link-work-item dialog open. Set by any entry point (palette, thread
@@ -91,6 +97,7 @@ export function LinkWorkItemDialog({
   const setLink = useAtomCommand(workCommands.setLink);
   const canLink = useWorkWritable(environmentId, workCommands.setLink, "links");
   const selected = sourceId ?? available[0]?.sourceId ?? null;
+  const statusWorkflow = useWorkStatusWorkflow(environmentId, selected);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounce timer for the search query
   useEffect(() => {
@@ -190,7 +197,9 @@ export function LinkWorkItemDialog({
                       {item.key}
                     </span>
                   ),
-                  detail: <WorkStatusBadge status={workItemStatus(item)} />,
+                  detail: (
+                    <WorkStatusBadge status={workItemStatus(item)} workflow={statusWorkflow} />
+                  ),
                   item,
                 }))}
                 query={search}

@@ -1,8 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { WORK_STATUS_LABELS, workItemStatus } from "@t3tools/client-runtime/fd/work-management";
+import {
+  WORK_STATUS_LABELS,
+  workItemStatus,
+  workWorkflowQuery,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { type WorkItemSummary, workItemRefString } from "@t3tools/contracts/fd/work-management";
+import {
+  type WorkItemSummary,
+  type WorkWorkflowStatus,
+  workItemRefString,
+} from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -14,7 +22,7 @@ import type { CommandPaletteGroup } from "../../components/CommandPalette.logic"
 import { ITEM_ICON_CLASS } from "../../components/CommandPalette.logic";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { WorkStatusMark } from "./shared";
-import { workEnvironment } from "./state";
+import { workEnvironment, workSupportAtom } from "./state";
 import { WORK_SEARCH_DEBOUNCE_MS } from "./useWorkSearchInput";
 import { useWorkProjects } from "./workProjects";
 
@@ -33,6 +41,8 @@ interface PaletteProject {
 interface PaletteMatch {
   readonly project: PaletteProject;
   readonly item: WorkItemSummary;
+  /** The item's source's own statuses, which choose its status mark as its list row's. */
+  readonly workflow: ReadonlyArray<WorkWorkflowStatus> | null;
 }
 
 interface PaletteSearch {
@@ -71,10 +81,28 @@ const matchesFamily = Atom.family((key: string) => {
           pageCount: 1,
         }),
       );
-      for (const { pages } of lists) {
+      const found = lists.flatMap(({ pages }) => {
         if (pages.waiting) pending = true;
-        if (pages.failed) continue;
-        for (const item of pages.items) matches.push({ project, item });
+        return pages.failed ? [] : pages.items;
+      });
+      if (found.length === 0) continue;
+      // Read only once the project has a match; a source not read yet marks as it would unread.
+      const sourceIds = listed.sources.map(({ sourceId }) => sourceId);
+      const workflows = get(
+        workEnvironment.workflows({
+          environmentId: project.environmentId,
+          sourceIds,
+          supported:
+            workWorkflowQuery(get(workSupportAtom).get(project.environmentId), sourceIds[0]!) !==
+            undefined,
+        }),
+      );
+      for (const item of found) {
+        matches.push({
+          project,
+          item,
+          workflow: workflows.statuses.get(item.ref.sourceId) ?? null,
+        });
       }
     }
     const folded = term.toLowerCase();
@@ -106,7 +134,7 @@ function workPaletteItemGroup(input: {
   return {
     value: input.value,
     label: input.label,
-    items: input.matches.map(({ project, item }) => ({
+    items: input.matches.map(({ project, item, workflow }) => ({
       kind: "action",
       value: `work-item:${project.environmentId}:${workItemRefString(item.ref)}`,
       searchTerms: [item.key, item.title],
@@ -117,6 +145,7 @@ function workPaletteItemGroup(input: {
       icon: (
         <WorkStatusMark
           status={workItemStatus(item)}
+          workflow={workflow}
           label={item.nativeStatus?.name ?? m(WORK_STATUS_LABELS[item.status])}
           className={ITEM_ICON_CLASS}
         />

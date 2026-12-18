@@ -17,7 +17,7 @@ import { useDebouncedValue } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Field, Rows, STATUS_LABELS, workCommandError, WorkSheet } from "./shared";
-import { WorkStatusMark } from "./WorkStatusMark";
+import { useWorkStatusWorkflows, WorkStatusMark } from "./WorkStatusMark";
 import {
   useWorkItem,
   useWorkWritable,
@@ -129,6 +129,11 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
           },
         }),
   );
+  const workflows = useWorkStatusWorkflows(
+    environmentId,
+    source === undefined ? [] : [source.sourceId],
+  );
+  const statusWorkflow = source === undefined ? null : (workflows.get(source.sourceId) ?? null);
   const linked = useEnvironmentQuery(workEnvironment.links({ environmentId, input: { threadId } }));
   const taken = new Set(
     (linked.data?.links ?? []).map((link) => `${link.ref.sourceId}:${link.ref.itemId}`),
@@ -202,7 +207,13 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
             {items.map((item) => (
               <ListActionRow
                 key={item.ref.itemId}
-                leading={<WorkStatusMark status={workItemStatus(item)} size={20} />}
+                leading={
+                  <WorkStatusMark
+                    status={workItemStatus(item)}
+                    workflow={statusWorkflow}
+                    size={20}
+                  />
+                }
                 label={item.title}
                 description={`${item.key} · ${item.nativeStatus?.name ?? m(STATUS_LABELS[item.status])}`}
                 disabled={!canLink}
