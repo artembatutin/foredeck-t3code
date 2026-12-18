@@ -816,7 +816,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
             <Button
               variant="outline"
               disabled={isCreatingPairingLink}
-              onClick={() => setDialogOpen(false)}
+              onClick={() => handlePairingDialogOpenChange(false)}
             >
               <T>Cancel</T>
             </Button>
