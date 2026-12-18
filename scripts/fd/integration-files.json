@@ -1585,8 +1585,9 @@
     "apps/web/src/components/pullRequest/PullRequestListRow.tsx": "Shows a row's time without \"ago\", as the fd lists do.",
     "apps/web/src/components/RelativeTime.tsx": "Takes `short`, which leaves out \"ago\", for list rows.",
     "apps/web/src/components/pullRequest/PullRequestListGroups.tsx": "Gives the group headings and counts the readable muted text colour. Draws each group as the fd list section, and hands each row its reason and short repository name.",
-    "apps/mobile/src/features/projects/AddProjectScreen.tsx": "Disables New project and its Create project button, with the reason Local folder already shows, on a connection without the permission to add projects, so a read-only pairing is not refused only after a name is typed.",
-    "apps/mobile/src/features/projects/AddProjectScreen.logic.ts": "Adds the shared rule for whether a create-project row is enabled and which subtitle it shows, used by New project, Local folder and Create project.",
-    "apps/mobile/src/features/projects/AddProjectScreen.logic.test.ts": "Checks the create-project row rule for a connection without the permission, with it, and a disconnected environment."
+    "apps/mobile/src/features/projects/AddProjectScreen.tsx": "Disables New project and its Create project button, with the reason Local folder already shows, on a connection without the permission to add projects, so a read-only pairing is not refused only after a name is typed; the reason shows only once the host has refused, not while its answer is unknown.",
+    "apps/mobile/src/features/projects/AddProjectScreen.logic.ts": "Adds the shared rule for whether a create-project row is enabled and which subtitle it shows, used by New project, Local folder and Create project, showing the reason only when the host has refused.",
+    "apps/mobile/src/features/projects/AddProjectScreen.logic.test.ts": "Checks the create-project row rule for a connection that refused the permission, one whose answer is not known yet, one with it, and a disconnected environment.",
+    "apps/mobile/src/features/projects/AddProjectScreen.test.ts": "Mocks the session hook that says whether the host refused a permission, which the screens now read."
   }
 }

@@ -60,15 +60,28 @@ describe("addProjectCreateRowState", () => {
     { row: "Local folder", subtitle: "Browse a folder on disk" },
   ];
 
-  it.each(rows)("disables $row with the reason on a connection that cannot add projects", (row) => {
+  it.each(rows)("disables $row with the reason once the host has refused", (row) => {
     expect(
       addProjectCreateRowState({
         connected: true,
         mayCreate: false,
+        refused: true,
         subtitle: row.subtitle,
         cannotAddSubtitle,
       }),
     ).toEqual({ enabled: false, subtitle: cannotAddSubtitle });
+  });
+
+  it.each(rows)("disables $row with its own subtitle while the permission is not known", (row) => {
+    expect(
+      addProjectCreateRowState({
+        connected: true,
+        mayCreate: false,
+        refused: false,
+        subtitle: row.subtitle,
+        cannotAddSubtitle,
+      }),
+    ).toEqual({ enabled: false, subtitle: row.subtitle });
   });
 
   it.each(rows)("offers $row with its own subtitle when the connection may add projects", (row) => {
@@ -76,17 +89,31 @@ describe("addProjectCreateRowState", () => {
       addProjectCreateRowState({
         connected: true,
         mayCreate: true,
+        refused: false,
         subtitle: row.subtitle,
         cannotAddSubtitle,
       }),
     ).toEqual({ enabled: true, subtitle: row.subtitle });
   });
 
-  it.each(rows)("disables $row on a disconnected environment", (row) => {
+  it.each(rows)("disables $row with its own subtitle on a disconnected environment", (row) => {
+    expect(
+      addProjectCreateRowState({
+        connected: false,
+        mayCreate: false,
+        refused: false,
+        subtitle: row.subtitle,
+        cannotAddSubtitle,
+      }),
+    ).toEqual({ enabled: false, subtitle: row.subtitle });
+  });
+
+  it.each(rows)("disables $row on a disconnected environment that allowed it", (row) => {
     expect(
       addProjectCreateRowState({
         connected: false,
         mayCreate: true,
+        refused: false,
         subtitle: row.subtitle,
         cannotAddSubtitle,
       }).enabled,
