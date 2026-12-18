@@ -23,6 +23,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { ProjectFavicon } from "../ProjectFavicon";
+import { ArchiveLoadError, ArchiveRetryButton } from "~/fd/archive-load-error";
 
 import { msg, T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -314,6 +315,13 @@ export function ArchivedThreadsPanel() {
 
   return (
     <SettingsPageContainer>
+      {archiveError && archivedGroups.length > 0 ? (
+        <ArchiveLoadError
+          message={archiveError}
+          onRetry={refreshArchivedThreads}
+          retrying={isLoadingArchive}
+        />
+      ) : null}
       {archivedGroups.length === 0 ? (
         <SettingsSection
           id={isLoadingArchive ? undefined : searchableSetting("archive").id}
@@ -338,6 +346,11 @@ export function ArchivedThreadsPanel() {
               isLoadingArchive
                 ? gt`Checking connected environments.`
                 : (archiveError ?? gt`Archived threads will appear here.`)
+            }
+            control={
+              archiveError && !isLoadingArchive ? (
+                <ArchiveRetryButton onRetry={refreshArchivedThreads} retrying={false} />
+              ) : undefined
             }
           />
         </SettingsSection>
