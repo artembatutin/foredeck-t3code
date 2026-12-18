@@ -196,12 +196,31 @@ const CLASS_HEADINGS: ReadonlyArray<readonly [FactoryClassedCriterion["check"], 
 const CLASSED_CRITERIA =
   "one entry per criterion Factory classed above, numbered as listed there, with the `checked_at` of its class";
 
+/**
+ * The item's classed criteria, listed under their classes, and which criteria the review's
+ * `acceptance` covers; with none classed, the item's own, as its description numbers them.
+ */
+export const classedCriteriaSections = (
+  classed: ReadonlyArray<FactoryClassedCriterion>,
+): { readonly sections: ReadonlyArray<string>; readonly criteria: string | undefined } =>
+  classed.length === 0
+    ? { sections: [], criteria: undefined }
+    : {
+        sections: [
+          [
+            `Factory classed this item's criteria when the delivery started. Those classes are fixed: give each acceptance entry the \`checked_at\` of its class.`,
+            ...classedCriteriaLines(classed, CLASS_HEADINGS),
+          ].join("\n"),
+        ],
+        criteria: CLASSED_CRITERIA,
+      };
+
 export const renderReviewPrompt = (
   input: FactoryReviewPromptInput,
   rulesOverride?: string,
 ): string => {
   const { item, receipt } = input;
-  const classed = input.criteria ?? [];
+  const classed = classedCriteriaSections(input.criteria ?? []);
   const range = `${input.baseline}..${receipt.headSha}`;
   const sections = itemSections(item, `Factory review of Work item ${item.key}: ${item.title}`);
   sections.push(
@@ -217,20 +236,9 @@ export const renderReviewPrompt = (
       : [
           `This review is the project reviewer "${input.reviewer.name}". Besides the rules below, judge the work by its instructions:\n\n${input.reviewer.instructions}`,
         ]),
-    ...(classed.length === 0
-      ? []
-      : [
-          [
-            `Factory classed this item's criteria when the delivery started. Those classes are fixed: give each acceptance entry the \`checked_at\` of its class.`,
-            ...classedCriteriaLines(classed, CLASS_HEADINGS),
-          ].join("\n"),
-        ]),
+    ...classed.sections,
     "Optional: if you have the `factory_ask` tool, you may ask the author why something was done, or another reviewer about its finding, before you file a finding. An answer is a claim: check it in the code.",
-    ...reviewInstructionSections(
-      classed.length === 0 ? undefined : CLASSED_CRITERIA,
-      rulesOverride,
-      input.repositories,
-    ),
+    ...reviewInstructionSections(classed.criteria, rulesOverride, input.repositories),
   );
   return sections.join("\n\n");
 };

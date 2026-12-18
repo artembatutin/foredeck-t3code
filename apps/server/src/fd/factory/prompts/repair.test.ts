@@ -531,6 +531,52 @@ describe("renderReviewFollowUpPrompt", () => {
       }),
     ).toContain(`Your previous review of ${"a".repeat(40)} had no findings.`);
   });
+
+  const classedSentence =
+    "one entry per criterion Factory classed above, numbered as listed there, with the `checked_at` of its class";
+  const itemSentence =
+    "one entry per acceptance criterion of the item, numbered from 1 in the order its description gives them. When it lists none, infer them yourself";
+
+  it("lists the classed criteria again and asks for one entry per classed criterion", () => {
+    const criteria = [
+      { criterion: 1, text: "An empty table exports a header row.", check: "review" as const },
+      { criterion: 2, text: "The pull request names the format.", check: "pull_request" as const },
+      { criterion: 3, text: "The owner opens the export.", check: "owner" as const },
+    ];
+    const classed = renderReviewFollowUpPrompt({
+      round: 2,
+      branch,
+      baseline,
+      receipt: repaired,
+      previous: { headSha: "a".repeat(40), findings: [emptyTable] },
+      authorResponse: reply,
+      criteria,
+    });
+    expect(classed).toContain(classedSentence);
+    expect(classed).toContain("Factory classed this item's criteria when the delivery started.");
+    for (const { criterion, text } of criteria) {
+      expect(classed).toContain(`${criterion}. ${text}`);
+    }
+    expect(classed).not.toContain("infer them yourself");
+    expect(classed).not.toContain("in the order its description gives them");
+  });
+
+  it("asks for the item's own criteria when none were classed", () => {
+    for (const criteria of [undefined, []]) {
+      const unclassed = renderReviewFollowUpPrompt({
+        round: 2,
+        branch,
+        baseline,
+        receipt: repaired,
+        previous: { headSha: "a".repeat(40), findings: [emptyTable] },
+        authorResponse: reply,
+        criteria,
+      });
+      expect(unclassed).toContain(itemSentence);
+      expect(unclassed).not.toContain(classedSentence);
+      expect(unclassed).not.toContain("Factory classed this item's criteria");
+    }
+  });
 });
 
 describe("repair turns across repositories", () => {
