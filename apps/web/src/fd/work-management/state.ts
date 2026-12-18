@@ -2,13 +2,17 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   createWorkCommands,
   factoryOwnsThread,
+  type WorkBoardWorkflows,
   WORK_READ_SCOPE,
+  workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type {
   WorkManagementFeature,
   WorkManagementSupport,
+  WorkSourceId,
   WorkThreadLink,
+  WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { Atom } from "effect/reactivity";
 
@@ -17,7 +21,7 @@ import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { threadLinksAtom, workEnvironment, workSupportAtom } from "../work-thread-links";
 
-export { workEnvironment };
+export { workEnvironment, workSupportAtom };
 export const workCommands = createWorkCommands(connectionAtomRuntime);
 
 const EMPTY_LINKS: ReadonlyArray<WorkThreadLink> = [];
@@ -40,6 +44,30 @@ export function useReadableWorkEnvironments(): ReadonlyArray<EnvironmentId> {
 /** Whether any environment advertises Work: the gate for entry points (sidebar, palette). */
 export function useWorkSupported(): boolean {
   return useWorkSupport().size > 0;
+}
+
+const NO_WORKFLOWS = Atom.make((): WorkBoardWorkflows => ({
+  statuses: new Map(),
+  priorities: new Map(),
+  waiting: false,
+}));
+
+/** A source's own statuses, which choose its status marks; null until read or where it has none. */
+export function useWorkStatusWorkflow(
+  environmentId: EnvironmentId,
+  sourceId: WorkSourceId | null,
+): ReadonlyArray<WorkWorkflowStatus> | null {
+  const support = useWorkSupport();
+  const workflows = useAtomValue(
+    sourceId === null
+      ? NO_WORKFLOWS
+      : workEnvironment.workflows({
+          environmentId,
+          sourceIds: [sourceId],
+          supported: workWorkflowQuery(support.get(environmentId), sourceId) !== undefined,
+        }),
+  );
+  return sourceId === null ? null : (workflows.statuses.get(sourceId) ?? null);
 }
 
 /** Whether Work can be shown for this environment; passive surfaces render nothing otherwise. */

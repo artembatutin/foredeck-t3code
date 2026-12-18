@@ -23300,12 +23300,24 @@
   "c8b22b121609b702": "Loggad tid",
   "a232a5c9bff77b5c": "Ursprunglig uppskattning",
   "0f1ed9e5a9a90380": "Återstående uppskattning",
+  "fca055ac2902e16e": "Time per person",
+  "3955aea8ce51ded0": "You",
+  "e74296a8fb2785b1": "Okänd",
+  "5db00fd77fd1f49f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " log"],
+        "other": [["count"], " logs"]
+      }
+    ]
+  ],
   "25e7c02cf250de03": "Lagd tid",
   "17ba6ed7c75413a2": "Arbetsdag",
   "151f1e3ccfe9d513": "Anteckning till arbetslogg",
   "8bac4d5e7934ce47": "Vad som gjordes (valfritt)",
   "70ed64672fa8c140": "Arbetsloggar",
-  "e74296a8fb2785b1": "Okänd",
   "a30bcf7211c51dec": ["Redigera arbetsloggen på ", ["duration"]],
   "b9882f22a24d0292": ["Ta bort arbetsloggen på ", ["duration"]],
   "cb665894d6e12505": "Logga tid",
@@ -23315,7 +23327,31 @@
   "96f3483609aad37c": "Sparar…",
   "6346ed62e1e6e9b4": "Spara",
   "aa33273b1d18f56d": "Rensa",
+  "4d6bdf52d3225251": [
+    "These totals count the latest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " work logs."
+  ],
   "e5db0789d159823b": "Logga",
+  "7121f5ab2b7cadc4": [
+    "Hide work logs (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "a1522e36be6288b6": [
+    "Show work logs (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
   "6c5f15315ee79554": "Spara",
   "4b180ca8bb829e74": "Äldre arbetsloggar visas inte.",
   "fe4e36f770912d86": [

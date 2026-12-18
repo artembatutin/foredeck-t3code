@@ -49,6 +49,7 @@ import {
   type WorkSource,
   type WorkSourceId,
   type WorkTransition,
+  type WorkWorkflowStatus,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
@@ -167,6 +168,10 @@ const columnCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
     : { x: next.left + (next.width - collisionRect.width) / 2, y: next.top + 8 };
 };
 
+/** The source whose workflow marks a column, as the first of several sources sharing it. */
+const firstSource = (column: WorkBoardColumn): WorkSourceId | undefined =>
+  column.statuses.keys().next().value;
+
 /**
  * Gives Load more its column: open items' to the first open column holding cards (else the first
  * open one), done items' to the unfolded Done column (else the first unfolded closed one, else the
@@ -275,10 +280,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   labelCountsOf,
   onNewItem,
   keptAs,
+  workflowOf,
 }: {
   environmentId: EnvironmentId;
   /** Every status's column, those not `shown` included, which only Move to offers. */
   columns: ReadonlyArray<WorkBoardColumn>;
+  /** A source's own statuses in its order, which mark its columns and cards as its list rows. */
+  workflowOf?: ((sourceId: WorkSourceId) => ReadonlyArray<WorkWorkflowStatus> | null) | undefined;
   entries: ReadonlyArray<Entry>;
   /** Whether this connection may write Work; without it the board only shows. */
   canMove: boolean;
@@ -401,6 +409,10 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   );
 
   const layout = workBoardLayout(columns, entries, (entry) => entry.item, pending);
+  const columnWorkflow = (column: WorkBoardColumn) => {
+    const sourceId = firstSource(column);
+    return sourceId === undefined ? null : (workflowOf?.(sourceId) ?? null);
+  };
   const openLayout = layout.filter(({ column }) => !column.closed);
   // Said only of the whole project: under a search or filter, it would mean no open match.
   const nothingOpen =
@@ -1055,7 +1067,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                 keptAs={keptAs && `${keptAs}|${column.key}`}
                 column={column}
                 name={columnName(column)}
-                mark={workStatusMark(workColumnStatus(column), columns)}
+                mark={workStatusMark(workColumnStatus(column), columnWorkflow(column))}
                 count={count}
                 folded={folded}
                 empty={shown.length === 0 && !widened.has(column.key)}
@@ -1092,7 +1104,10 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                                       ? columnName(own)
                                       : (entry.item.nativeStatus?.name ??
                                         messages(STATUS_LABELS[entry.item.status])),
-                                  mark: workStatusMark(workItemStatus(entry.item), columns),
+                                  mark: workStatusMark(
+                                    workItemStatus(entry.item),
+                                    workflowOf?.(entry.item.ref.sourceId) ?? null,
+                                  ),
                                 }
                               : undefined
                           }
@@ -1115,6 +1130,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                             own,
                             knownTransitions(entry),
                             columnName,
+                            workflowOf?.(entry.item.ref.sourceId) ?? null,
                           )}
                           reading={reading.has(keyOf(entry))}
                           onMenuOpen={() => {

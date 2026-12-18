@@ -8,6 +8,7 @@ import {
   workDraftChanged,
   workDraftConflictReady,
   workDraftPatch,
+  workItemStatus,
   type WorkRelationshipField,
   workVersionChoices,
   type WorkWriteOutcome,
@@ -26,7 +27,6 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
@@ -38,7 +38,7 @@ import { Notice } from "../../components/ui/Notice";
 import { useDebouncedValue } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { Field, Rows, STATUS_SYMBOLS, WorkSheet } from "./shared";
+import { Field, Rows, WorkSheet } from "./shared";
 import {
   useWorkItem,
   useWorkWritable,
@@ -46,6 +46,7 @@ import {
   workEnvironment,
   type WorkItemParams,
 } from "./state";
+import { useWorkStatusWorkflows, WorkStatusMark } from "./WorkStatusMark";
 import { WorkTimeSheet } from "./WorkTimeSheet";
 
 export type WorkEditField =
@@ -533,6 +534,8 @@ function RelationshipSheet(props: SheetProps & { field: WorkRelationshipField })
   );
   const excluded = new Set<string>([item.ref.itemId, ...linked]);
   const found = (list.data?.items ?? []).filter((entry) => !excluded.has(entry.ref.itemId));
+  const workflow =
+    useWorkStatusWorkflows(environmentId, [item.ref.sourceId]).get(item.ref.sourceId) ?? null;
   const keyOf = (itemId: WorkItemId) =>
     item.related?.find((entry) => entry.itemId === itemId)?.key ??
     (item.parentSummary && itemId === item.parent ? item.parentSummary.key : itemId);
@@ -604,11 +607,7 @@ function RelationshipSheet(props: SheetProps & { field: WorkRelationshipField })
               <ListActionRow
                 key={entry.ref.itemId}
                 leading={
-                  <SymbolView
-                    name={STATUS_SYMBOLS[entry.status].icon}
-                    size={20}
-                    tintColorClassName={STATUS_SYMBOLS[entry.status].tint}
-                  />
+                  <WorkStatusMark status={workItemStatus(entry)} workflow={workflow} size={20} />
                 }
                 label={entry.title}
                 description={entry.key}

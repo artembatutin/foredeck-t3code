@@ -4,6 +4,9 @@ import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { workStatusMark } from "@t3tools/client-runtime/fd/work-management";
+import type { ReactElement } from "react";
+
 import type { WorkPaletteGroups } from "./paletteItems";
 
 const fixture = vi.hoisted(() => ({
@@ -12,6 +15,10 @@ const fixture = vi.hoisted(() => ({
   items: [] as Array<Record<string, unknown>>,
   failed: false,
   waiting: false,
+  workflow: [
+    { id: "1", name: "Backlog", status: "todo" },
+    { id: "2", name: "In Draft", status: "todo" },
+  ],
   searches: [] as Array<string | undefined>,
   sourceReads: 0,
 }));
@@ -20,7 +27,14 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => fixture.navigate }
 vi.mock("./workProjects", () => ({ useWorkProjects: () => fixture.projects }));
 vi.mock("./shared", () => ({ WorkStatusMark: () => null }));
 vi.mock("./state", () => ({
+  workSupportAtom: Atom.make(new Map()),
   workEnvironment: {
+    workflows: () =>
+      Atom.make({
+        statuses: new Map([["source-a", fixture.workflow]]),
+        priorities: new Map(),
+        waiting: false,
+      }),
     sources: () => {
       fixture.sourceReads += 1;
       return Atom.make(
@@ -56,6 +70,11 @@ const item = (key: string, title: string) => ({
   status: "todo",
   nativeStatus: null,
 });
+
+const markOf = (props: {
+  status: Parameters<typeof workStatusMark>[0];
+  workflow?: Parameters<typeof workStatusMark>[1];
+}) => workStatusMark(props.status, props.workflow);
 
 let renderer: ReactTestRenderer | null = null;
 let groups: WorkPaletteGroups | null = null;
@@ -111,6 +130,20 @@ afterEach(() => {
 });
 
 describe("useWorkPaletteItems", () => {
+  it("marks each item's status as its source's workflow does, as its list row", () => {
+    fixture.items = [
+      { ...item("fd-draft01", "Backlog draft"), nativeStatus: { name: "Backlog" } },
+      { ...item("fd-draft02", "Written draft"), nativeStatus: { name: "In Draft" } },
+    ];
+    type("draft");
+    pause();
+    const marks = group?.items.map(({ icon }) => {
+      const { status, workflow } = (icon as ReactElement<Parameters<typeof markOf>[0]>).props;
+      return markOf({ status, workflow });
+    });
+    expect(marks).toEqual(["draft", "draft-1"]);
+  });
+
   it("leads the palette with the item named by the typed key and opens it in its project", async () => {
     type("fd-he4qwg");
     pause();

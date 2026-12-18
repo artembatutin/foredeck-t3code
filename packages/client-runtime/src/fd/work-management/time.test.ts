@@ -4,9 +4,12 @@ import * as DateTime from "effect/DateTime";
 
 import {
   workDurationLabel,
+  workDurationSeconds,
   workLocalDay,
   workTimeFigure,
+  workTimeLogCount,
   workTimeOverEstimate,
+  workTimePeople,
   workTimeProgress,
   workTimeStartedAt,
 } from "./time.ts";
@@ -91,5 +94,50 @@ describe("workDurationLabel", () => {
     expect(workTimeFigure(900, "0.25h")).toBe("15m");
     expect(workTimeFigure(null, "1d")).toBe("1d");
     expect(workTimeFigure(null, null)).toBeNull();
+  });
+});
+
+describe("workDurationSeconds", () => {
+  it("reads a duration by Jira's default day and week", () => {
+    expect(workDurationSeconds("15m")).toBe(900);
+    expect(workDurationSeconds(" 1h 30m ")).toBe(5_400);
+    expect(workDurationSeconds("1w 1d")).toBe(172_800);
+    expect(workDurationSeconds("an hour")).toBeNull();
+  });
+});
+
+describe("workTimePeople", () => {
+  const ann = { person: { id: "a", label: "Ann" }, seconds: 3_600, logs: 2, mine: false };
+  const me = { person: { id: "m", label: "Me" }, seconds: 1_800, logs: 1, mine: true };
+
+  it("is null from a server that sends no totals", () => {
+    expect(workTimePeople(time({}), [900])).toBeNull();
+  });
+
+  it("adds what the account just logged to its own row and keeps the most time first", () => {
+    expect(workTimePeople(time({ people: [ann, me] }), [])).toEqual([ann, me]);
+    expect(workTimePeople(time({ people: [ann, me] }), [900, 1_800])).toEqual([
+      { ...me, seconds: 4_500, logs: 3 },
+      ann,
+    ]);
+  });
+
+  it("gives the account a row of its own when it had logged nothing", () => {
+    expect(workTimePeople(time({ people: [ann] }), [900])).toEqual([
+      ann,
+      { person: null, seconds: 900, logs: 1, mine: true },
+    ]);
+  });
+});
+
+describe("workTimeLogCount", () => {
+  it("counts the logs the totals cover, else the ones listed", () => {
+    const people = [{ person: null, seconds: 60, logs: 30, mine: false }];
+    expect(workTimeLogCount(time({ people }), people)).toEqual({ count: 30, more: false });
+    expect(workTimeLogCount(time({ people, peopleLatest: 30 }), people)).toEqual({
+      count: 30,
+      more: true,
+    });
+    expect(workTimeLogCount(time({ logsTruncated: true }), null)).toEqual({ count: 0, more: true });
   });
 });

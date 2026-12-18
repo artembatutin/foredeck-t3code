@@ -32,12 +32,14 @@ import {
   workWaitingLink,
   workSettingsLinkLabel,
   workWaitsOnLabel,
+  workItemStatus,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   type WorkItemRef,
   type WorkItemSummary,
   type WorkSource,
+  type WorkWorkflowStatus,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { type StaticScreenProps, useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -72,7 +74,8 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { loadWorkListPreferences, saveWorkListPreferences } from "./preferences";
 import { type WorkListEntry, type WorkListHeader, workListEntries } from "./listEntries";
-import { STATUS_LABELS, STATUS_SYMBOLS, WorkRepairNotice, workCommandError } from "./shared";
+import { STATUS_LABELS, WorkRepairNotice, workCommandError } from "./shared";
+import { useWorkStatusWorkflows, WorkStatusMark } from "./WorkStatusMark";
 import {
   useReadableWorkEnvironments,
   useWorkShellsKnown,
@@ -215,6 +218,10 @@ export function WorkListScreen({
   const shownSources = useMemo(
     () => workFilterSources(selectedSources, filterAssignedToMe),
     [filterAssignedToMe, selectedSources],
+  );
+  const workflows = useWorkStatusWorkflows(
+    project?.environmentId ?? null,
+    shownSources.map((source) => source.sourceId),
   );
   // Pages loaded so far; any change to what the list shows starts again from the first page.
   const listKey = JSON.stringify([
@@ -689,6 +696,7 @@ export function WorkListScreen({
             row={entry}
             group={entry.group}
             environmentId={project.environmentId}
+            workflow={workflows.get(entry.item.ref.sourceId) ?? null}
             rowSignal={rowSignal}
             onPress={openItem}
           />
@@ -976,9 +984,12 @@ function WorkListRow({
   group,
   environmentId,
   rowSignal: RowSignal,
+  workflow,
   onPress,
 }: {
   row: Row;
+  /** The item's source's own statuses, which choose its status mark. */
+  workflow: ReadonlyArray<WorkWorkflowStatus> | null;
   /** The group header the row sits under; undefined in a flat list. */
   group: WorkListGroup | undefined;
   environmentId: EnvironmentId;
@@ -992,7 +1003,6 @@ function WorkListRow({
   // Under Needs you the row's state is what waits on the owner; the tracker's stays in the item.
   const status =
     group === "needs-you" ? null : (item.nativeStatus?.name ?? m(STATUS_LABELS[item.status]));
-  const symbol = STATUS_SYMBOLS[item.status];
   const Line = RowSignal?.Line;
   return (
     <Pressable
@@ -1013,7 +1023,7 @@ function WorkListRow({
       onPress={() => onPress(row)}
     >
       <View className="pt-2.5">
-        <SymbolView name={symbol.icon} size={20} tintColorClassName={symbol.tint} />
+        <WorkStatusMark status={workItemStatus(item)} workflow={workflow} size={20} />
       </View>
       <View className="min-w-0 flex-1 gap-1 border-b border-border-subtle py-2.5">
         <View className="flex-row items-center gap-1.5">

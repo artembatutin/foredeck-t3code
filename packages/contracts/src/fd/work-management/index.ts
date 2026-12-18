@@ -109,6 +109,7 @@ export {
   WorkTimeTotals,
   WorkSetEstimateInput,
   WorkTimeLog,
+  WorkTimePersonTotal,
   WorkTimeTracking,
   WORK_TIME_LOGS_MAX,
   WorkLinksQuery,

@@ -1,5 +1,4 @@
 import {
-  type WorkBoardColumn,
   workItemStatus,
   workWriteOutcome,
   type WorkWriteOutcome,
@@ -10,6 +9,7 @@ import type {
   WorkItemId,
   WorkItemRef,
   WorkItemSummary,
+  WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { PlusIcon, XIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
@@ -57,7 +57,7 @@ export function WorkRelationships({
   item: WorkItemDetailValue;
   /** The links the source and account can write; the rest show read-only. */
   kinds: ReadonlyArray<WorkLinkKind>;
-  workflow: ReadonlyArray<WorkBoardColumn>;
+  workflow: ReadonlyArray<WorkWorkflowStatus>;
   startOpen: boolean;
   onEmptyClose: () => void;
   onOpenItem: ((ref: WorkItemRef) => void) | undefined;
@@ -299,13 +299,14 @@ function WorkAddLinkPicker({
   item: WorkItemDetailValue;
   links: Links;
   kinds: ReadonlyArray<WorkLinkKind>;
-  workflow: ReadonlyArray<WorkBoardColumn>;
+  workflow: ReadonlyArray<WorkWorkflowStatus>;
   pending: boolean;
   startOpen: boolean;
   onClose: () => void;
   onPick: (kind: WorkLinkKind, item: WorkItemSummary) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const [open, setOpen] = useState(startOpen);
   const [chosen, setKind] = useState<WorkLinkKind>(
     kinds.includes("blockedBy") ? "blockedBy" : kinds[0]!,
@@ -341,7 +342,11 @@ function WorkAddLinkPicker({
       disabled: pending,
       lead: (
         <>
-          <WorkStatusMark status={workItemStatus(found)} workflow={workflow} />
+          <WorkStatusMark
+            status={workItemStatus(found)}
+            workflow={workflow}
+            label={found.nativeStatus?.name ?? messages(STATUS_LABELS[found.status])}
+          />
           <span className="shrink-0 font-mono text-muted-foreground text-xs">{found.key}</span>
         </>
       ),
@@ -446,7 +451,7 @@ function WorkRelatedChips({
 }: {
   item: WorkItemDetailValue;
   ids: ReadonlyArray<WorkItemRef["itemId"]>;
-  workflow: ReadonlyArray<WorkBoardColumn>;
+  workflow: ReadonlyArray<WorkWorkflowStatus>;
   onOpenItem: ((ref: WorkItemRef) => void) | undefined;
   removeLabel?: ((key: string) => string) | undefined;
   disabled?: boolean;
@@ -469,18 +474,24 @@ function WorkRelatedChips({
                 status: entry.status,
                 ...(entry.statusName === undefined ? {} : { name: entry.statusName }),
               };
+        const statusName =
+          entry === undefined
+            ? undefined
+            : (entry.statusName ?? messages(STATUS_LABELS[entry.status]));
         const content = (
           <>
-            {status === undefined ? null : <WorkStatusMark status={status} workflow={workflow} />}
+            {status === undefined ? null : (
+              <WorkStatusMark status={status} workflow={workflow} label={statusName} />
+            )}
             {key}
           </>
         );
-        // The mark is hidden from assistive tech, so the chip's name carries the status.
+        // The chip's own name carries the status for assistive tech; the mark names it on hover.
         const name =
-          entry === undefined
+          statusName === undefined
             ? key
             : gt({ context: "related work item key and its status" })`${{ key }}, ${{
-                status: entry.statusName ?? messages(STATUS_LABELS[entry.status]),
+                status: statusName,
               }}`;
         const chip = onOpenItem ? (
           <button

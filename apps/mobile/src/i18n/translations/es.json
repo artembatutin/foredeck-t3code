@@ -8279,15 +8279,30 @@
   "d0521157ca7adc7f": "Su tiempo vuelve a la estimación restante en Jira.",
   "a644afc6427b44b4": "Eliminar registro de trabajo",
   "83093e2a58aed05c": "Registrar tiempo",
+  "fca055ac2902e16e": "Time per person",
+  "a5f253bc57ddad36": ["These totals count the latest ", ["count"], " work logs."],
+  "3955aea8ce51ded0": "You",
+  "e74296a8fb2785b1": "Desconocido",
+  "5db00fd77fd1f49f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " log"],
+        "other": [["count"], " logs"]
+      }
+    ]
+  ],
   "25e7c02cf250de03": "Tiempo invertido",
   "b9a7d0111130198f": "Por ejemplo 30m, 1h 30m o 1d.",
   "17ba6ed7c75413a2": "Día trabajado",
   "6c9cfc833e7e8c8d": "Cambiar el día trabajado",
   "151f1e3ccfe9d513": "Nota del registro de trabajo",
   "8bac4d5e7934ce47": "Qué se hizo (opcional)",
+  "1f70d50f6f97d43a": ["Hide work logs (", ["count"], ")"],
+  "763676bad45ceb27": ["Show work logs (", ["count"], ")"],
   "70ed64672fa8c140": "Registros de trabajo",
   "f3d61399c05167f4": "No se muestran los registros de trabajo más antiguos.",
-  "e74296a8fb2785b1": "Desconocido",
   "b9882f22a24d0292": ["Eliminar el registro de trabajo de ", ["duration"]],
   "9e2a6a2ccc4cc17d": "Hoy",
   "fe349f73b8ba0ce5": "Ayer",

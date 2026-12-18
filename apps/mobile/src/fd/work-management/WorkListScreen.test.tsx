@@ -183,15 +183,15 @@ vi.mock("./preferences", () => ({
   loadWorkListPreferences: () => world.preferences,
   saveWorkListPreferences: world.savePreferences,
 }));
+// Status marks draw through react-native-svg, which these tests do not load.
+vi.mock("./WorkStatusMark", () => ({
+  WorkStatusMark: () => null,
+  useWorkStatusWorkflows: () => new Map(),
+}));
 vi.mock("./shared", () => ({
   WorkRepairNotice: () => null,
   workCommandError: (result: { cause: string }) => result.cause,
   STATUS_LABELS: { todo: "To do", in_progress: "In progress", done: "Done" },
-  STATUS_SYMBOLS: {
-    todo: { icon: "circle", tint: "" },
-    in_progress: { icon: "circle", tint: "" },
-    done: { icon: "circle", tint: "" },
-  },
 }));
 vi.mock("./state", () => ({
   useWorkSupport: () =>

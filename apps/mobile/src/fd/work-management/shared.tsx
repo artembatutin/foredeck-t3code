@@ -5,7 +5,7 @@ import { msg, useGT, type Msg } from "gt-react-native";
 import { Children, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 
-import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -22,18 +22,6 @@ export const STATUS_LABELS: Record<WorkStatus, string | Msg> = {
   done: msg({ context: "work item status" })`Done`,
   cancelled: msg({ context: "work item status" })`Cancelled`,
   unknown: msg({ context: "work item status" })`Unknown`,
-};
-
-/** The symbol a list row leads with for an item's status, as pull request rows do. */
-export const STATUS_SYMBOLS: Record<
-  WorkStatus,
-  { readonly icon: AppSymbolName; readonly tint: string }
-> = {
-  todo: { icon: "circle", tint: "accent-icon-muted" },
-  in_progress: { icon: "circle.inset.filled", tint: "accent-primary-text" },
-  done: { icon: "checkmark.circle", tint: "accent-adaptive-emerald-600-400" },
-  cancelled: { icon: "xmark.circle.fill", tint: "accent-icon-muted" },
-  unknown: { icon: "circle.dashed", tint: "accent-icon-muted" },
 };
 
 /** The message a failed Work command shows: the server's own text. */

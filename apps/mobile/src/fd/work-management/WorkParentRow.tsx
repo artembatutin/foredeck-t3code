@@ -1,4 +1,8 @@
-import type { WorkItemDetail, WorkItemId } from "@t3tools/contracts/fd/work-management";
+import type {
+  WorkItemDetail,
+  WorkItemId,
+  WorkWorkflowStatus,
+} from "@t3tools/contracts/fd/work-management";
 import { useGT } from "gt-react-native";
 import { Pressable } from "react-native";
 
@@ -6,7 +10,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
-import { STATUS_SYMBOLS } from "./shared";
+import { WorkStatusMark } from "./WorkStatusMark";
 
 /**
  * The item's Parent row, absent without a parent. With a parent summary it shows key and title, and opens the parent:
@@ -15,11 +19,14 @@ import { STATUS_SYMBOLS } from "./shared";
  */
 export function WorkParentRow({
   item,
+  workflow = null,
   editable,
   onEdit,
   onOpenItem,
 }: {
   item: Pick<WorkItemDetail, "parent" | "parentSummary">;
+  /** The item's source's own statuses, which choose the parent's status mark. */
+  workflow?: ReadonlyArray<WorkWorkflowStatus> | null;
   editable: boolean;
   onEdit: () => void;
   onOpenItem: (itemId: WorkItemId) => void;
@@ -47,10 +54,13 @@ export function WorkParentRow({
   }
 
   const leading = (
-    <SymbolView
-      name={STATUS_SYMBOLS[summary.status].icon}
+    <WorkStatusMark
+      status={{
+        status: summary.status,
+        ...(summary.statusName === undefined ? {} : { name: summary.statusName }),
+      }}
+      workflow={workflow}
       size={20}
-      tintColorClassName={STATUS_SYMBOLS[summary.status].tint}
     />
   );
   const description = `${summary.key} ${summary.title}`;

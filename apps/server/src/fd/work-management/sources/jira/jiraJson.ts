@@ -8,6 +8,7 @@ import {
   type WorkPriority,
   type WorkSourceId,
   type WorkTimeLog,
+  type WorkTimePersonTotal,
   type WorkTimeTotals,
   type WorkTimeTracking,
   type WorkTransition,
@@ -570,9 +571,37 @@ export const toTimeTotals = (
   remainingSeconds: seconds(tracking?.remainingEstimateSeconds),
 });
 
+/** Time per author over `page`'s logs, most first. */
+const timePerPerson = (
+  page: WorklogPageJson,
+  me: string | undefined,
+): Array<WorkTimePersonTotal> => {
+  const people = new Map<string, WorkTimePersonTotal>();
+  for (const log of page.worklogs) {
+    const id = log.author?.accountId ?? "";
+    const before = people.get(id);
+    people.set(id, {
+      person:
+        before?.person ??
+        (log.author === null || log.author === undefined
+          ? null
+          : { id, label: log.author.displayName ?? log.author.accountId ?? "Unknown" }),
+      seconds: (before?.seconds ?? 0) + (seconds(log.timeSpentSeconds) ?? 0),
+      logs: (before?.logs ?? 0) + 1,
+      mine: me !== undefined && id === me,
+    });
+  }
+  return [...people.values()].toSorted(
+    (left, right) =>
+      right.seconds - left.seconds ||
+      (left.person?.label ?? "").localeCompare(right.person?.label ?? ""),
+  );
+};
+
 /**
- * An issue's time: its three totals and the latest of `page`'s logs, newest first. `me` is the
- * account the source signs in as, whose logs are its own to delete.
+ * An issue's time: its three totals, the latest of `page`'s logs, newest first, and the time per
+ * person over all of `page`'s logs. `me` is the account the source signs in as, whose logs are its
+ * own to delete.
  */
 export const toTimeTracking = (
   tracking: typeof TimeTrackingJson.Type,
@@ -602,10 +631,13 @@ export const toTimeTracking = (
     .toSorted((left, right) => (right.at || 0) - (left.at || 0))
     .slice(0, WORK_TIME_LOGS_MAX)
     .map(({ at: _at, ...log }) => log);
+  const total = page.total ?? page.worklogs.length;
   return {
     ...toTimeTotals(tracking),
     logs,
-    logsTruncated: (page.total ?? page.worklogs.length) > logs.length,
+    logsTruncated: total > logs.length,
+    people: timePerPerson(page, me),
+    ...(total > page.worklogs.length ? { peopleLatest: page.worklogs.length } : {}),
   };
 };
 

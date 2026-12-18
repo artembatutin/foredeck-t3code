@@ -79,7 +79,6 @@ vi.mock("../../state/use-atom-command", () => ({
 vi.mock("./shared", () => ({
   Field: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Rows: ({ children }: { children?: ReactNode }) => <>{children}</>,
-  STATUS_SYMBOLS: { todo: { icon: "circle", tint: "" } },
   WorkSheet: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("./state", () => ({
@@ -91,6 +90,10 @@ vi.mock("./state", () => ({
     people: () => "people",
     list: ({ input }: { input: { search?: string } }) => ({ search: input.search ?? "" }),
   },
+}));
+vi.mock("./WorkStatusMark", () => ({
+  WorkStatusMark: () => null,
+  useWorkStatusWorkflows: () => new Map(),
 }));
 vi.mock("./WorkTimeSheet", () => ({ WorkTimeSheet: () => null }));
 

@@ -640,7 +640,7 @@ it("shows a blocker the read gave no status for, and an item this one blocks, as
   const [blocker] = buttonsNamed(relationships, "fd-aaaaaa");
   expect(statusMarks(blocker!)).toEqual([]);
   const [blocked] = buttonsNamed(relationships, "fd-st0013");
-  expect(statusMarks(blocked!)).toEqual(["progress-half"]);
+  expect(statusMarks(blocked!)).toEqual(["progress-1/2"]);
   await act(async () => blocked!.props.onClick());
   expect(onOpenItem).toHaveBeenCalledWith({
     sourceId: ref.sourceId,
@@ -1601,9 +1601,17 @@ const trackedTime = {
 };
 const timeSections = (view: ReactTestRenderer) =>
   view.root.findAll((node) => node.type === "section" && node.props["aria-label"] === "Time");
+/** Time keeps its work logs closed until asked. */
+const openWorkLogs = (view: ReactTestRenderer) =>
+  act(async () =>
+    view.root
+      .find((node) => node.type === "button" && textOf(node).startsWith("Show work logs"))
+      .props.onClick(),
+  );
 
 it("shows a Time section for a Jira item that tracks time and none for a Markdown item", async () => {
   const jira = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(jira);
   const time = section(jira, "Time");
   expect(textOf(time)).toContain("3h logged of 8h, 5h left");
   expect(time.findAll((node) => node.props.role === "meter")[0]!.props["aria-valuenow"]).toBe(38);
@@ -1727,6 +1735,7 @@ it("reads every figure in Time the same way: minutes under an hour, then hours a
       },
     }),
   );
+  await openWorkLogs(view);
   const text = textOf(section(view, "Time"));
   expect(text).toContain("15m logged of 1h 30m, 45m left");
   expect(text).not.toContain("0.25h");
@@ -1780,6 +1789,7 @@ it("deletes a log of the account's own only after a confirmation naming its dura
   atomCommand.mockReset();
   atomCommand.mockResolvedValue({ _tag: "Success", value: undefined });
   const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(view);
   const remove = view.root.find(
     (node) => node.type === "button" && node.props["aria-label"] === "Delete 2h work log",
   );
@@ -1800,6 +1810,7 @@ it("edits a log of the account's own in place and offers an Undo that puts it ba
   atomCommand.mockResolvedValue({ _tag: "Success", value: untrackedTime });
   toastsAdded.mockReset();
   const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(view);
   const time = () => section(view, "Time");
   const field = (label: string) =>
     time().find((node) => node.props["aria-label"] === label && node.props.onChange);
@@ -1852,6 +1863,7 @@ it("moves an edited log to a new day at its own time of day, and Cancel sends no
   atomCommand.mockReset();
   atomCommand.mockResolvedValue({ _tag: "Success", value: untrackedTime });
   const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(view);
   const time = () => section(view, "Time");
   const field = (label: string) =>
     time().find((node) => node.props["aria-label"] === label && node.props.onChange);
@@ -2250,7 +2262,7 @@ describe("the status menu", () => {
       "To Do: todo",
       "Backlog: draft",
       "In Review: review",
-      "Refinement: progress-half",
+      "Refinement: progress-1/2",
       "Done: done",
     ]);
     await act(async () => view.unmount());
@@ -2277,7 +2289,7 @@ describe("the status menu", () => {
       columns: [
         "To Do1: todo",
         "Backlog0: draft",
-        "Refinement0: progress-half",
+        "Refinement0: progress-1/2",
         "In Review0: review",
         "Done0: done",
       ],
@@ -2286,7 +2298,7 @@ describe("the status menu", () => {
         "To Do: todo",
         "Backlog: draft",
         "In Review: review",
-        "Refinement: progress-half",
+        "Refinement: progress-1/2",
         "Done: done",
       ],
     });
