@@ -44,7 +44,8 @@
     "apps/mobile/vite.config.ts": "Runs the fd Work screen, item screen, linked-row, proposed-items, Start sheet, New item sheet, edit sheet, Time sheet, comment sheet, Work sources, Factory thread group, Factory review notes, Factory merge, Factory list row and Factory pull request list tests in the jsdom project, where upstream lists its DOM tests; also the fd Agent review sheet, thread row and Review with agent tests. Runs the Diagnostics settings test that checks for no crash-report switch. Runs the render error boundary test that checks caught errors are logged on the device. Runs the Notifications settings test that checks turning on notifications registers nothing with a relay. Drops the remaining T3 Connect code.",
     "apps/mobile/src/components/brandAssets.ts": "Removed: the fd brand mark replaced its only importer, so nothing loads the upstream artwork module.",
     "apps/mobile/src/features/files/FileMarkdownPreview.tsx": "Carries the saved file repository into nested Markdown media and image authorization.",
-    "apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx": "Resolves saved file routes through fd bindings and supplies explicit targets to existing native file reads, previews and inspector navigation.",
+    "apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx": "Resolves saved file routes through fd bindings and supplies explicit targets to existing native file reads, previews and inspector navigation. Offers Try again on an unavailable file through its existing refresh.",
+    "apps/mobile/src/features/files/ThreadFilesRouteScreen.test.tsx": "Mocks the fd multirepo binding the screen imports and checks that an unavailable file offers Try again, which reads it again.",
     "apps/mobile/src/features/files/preload-workspace-file.ts": "Keys existing file preloads by repository target and sends that target with reads.",
     "apps/mobile/src/features/files/thread-file-navigator-pane.tsx": "Mounts fd repository selection and supplies its target to the existing native file tree and preloads.",
     "apps/mobile/src/features/files/useFileTreeEntries.ts": "Includes repository authority in existing bounded directory and search queries, refreshes and retained directory state.",
@@ -1586,8 +1587,9 @@
     "apps/web/src/components/pullRequest/PullRequestListRow.tsx": "Shows a row's time without \"ago\", as the fd lists do.",
     "apps/web/src/components/RelativeTime.tsx": "Takes `short`, which leaves out \"ago\", for list rows.",
     "apps/web/src/components/pullRequest/PullRequestListGroups.tsx": "Gives the group headings and counts the readable muted text colour. Draws each group as the fd list section, and hands each row its reason and short repository name.",
-    "apps/mobile/src/features/projects/AddProjectScreen.tsx": "Disables New project and its Create project button, with the reason Local folder already shows, on a connection without the permission to add projects, so a read-only pairing is not refused only after a name is typed.",
-    "apps/mobile/src/features/projects/AddProjectScreen.logic.ts": "Adds the shared rule for whether a create-project row is enabled and which subtitle it shows, used by New project, Local folder and Create project.",
-    "apps/mobile/src/features/projects/AddProjectScreen.logic.test.ts": "Checks the create-project row rule for a connection without the permission, with it, and a disconnected environment."
+    "apps/mobile/src/features/projects/AddProjectScreen.tsx": "Disables New project and its Create project button, with the reason Local folder already shows, on a connection without the permission to add projects, so a read-only pairing is not refused only after a name is typed; the reason shows only once the host has refused, not while its answer is unknown.",
+    "apps/mobile/src/features/projects/AddProjectScreen.logic.ts": "Adds the shared rule for whether a create-project row is enabled and which subtitle it shows, used by New project, Local folder and Create project, showing the reason only when the host has refused.",
+    "apps/mobile/src/features/projects/AddProjectScreen.logic.test.ts": "Checks the create-project row rule for a connection that refused the permission, one whose answer is not known yet, one with it, and a disconnected environment.",
+    "apps/mobile/src/features/projects/AddProjectScreen.test.ts": "Mocks the session hook that says whether the host refused a permission, which the screens now read."
   }
 }
