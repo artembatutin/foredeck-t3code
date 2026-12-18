@@ -1,0 +1,21 @@
+import { branchKeepReasonText, branchLabel } from "@t3tools/client-runtime/fd/branch-hygiene";
+import type { CleanupOutcome, CleanupTarget } from "@t3tools/contracts/fd/branch-hygiene";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "../../i18n/messages";
+
+export const targetName = (target: CleanupTarget) =>
+  target.kind === "worktree" ? target.path : branchLabel(target);
+
+/** Why a cleanup left its target, as the bulk dialog and a single Delete say it; null once removed. */
+export const cleanupOutcomeText = (
+  { outcome, reason }: Pick<CleanupOutcome, "outcome" | "reason">,
+  resolve: MessageResolver = m,
+): string | null => {
+  if (outcome === "removed") return null;
+  if (outcome === "failed") return resolve(msg("could not be deleted"));
+  const why =
+    (reason === null ? undefined : branchKeepReasonText(reason, resolve)) ??
+    resolve(msg("it changed since this was read"));
+  return resolve(msg`kept: ${{ reason: why }}`);
+};
