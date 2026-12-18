@@ -13,6 +13,7 @@ import { useContext, useState } from "react";
 
 import { m } from "../../i18n/messages";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { cleanupOutcomeText, targetName } from "./outcome";
 import { branchHygieneEnvironment, deletedBranchesAtom } from "./state";
 
 export interface BranchProject {
@@ -77,6 +78,14 @@ export function useBranchActions({ environmentId, projectId }: BranchProject) {
     return { outcomes, failure };
   };
 
+  /** One target's Delete: a target the server kept or could not delete says why in `error`. */
+  const removeOne = async (choice: CleanupChoice) => {
+    const { outcomes, failure } = await remove([choice]);
+    if (failure !== null) return;
+    const left = outcomes.find(({ outcome }) => outcome !== "removed");
+    if (left !== undefined) setError(`${targetName(left.target)} ${cleanupOutcomeText(left)}`);
+  };
+
   const restore = async (branch: DeletedBranch) => {
     setPending("restore");
     setError(null);
@@ -99,5 +108,5 @@ export function useBranchActions({ environmentId, projectId }: BranchProject) {
     changed();
   };
 
-  return { allowed, pending, error, deleted, remove, restore, fetch };
+  return { allowed, pending, error, deleted, remove, removeOne, restore, fetch };
 }
