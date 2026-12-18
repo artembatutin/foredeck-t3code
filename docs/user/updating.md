@@ -14,14 +14,10 @@ Foredeck asks neither the upstream release feeds nor npm about updates, from any
 
 ## Update a connected server manually
 
-| Situation                           | Action                                                                     |
-| ----------------------------------- | -------------------------------------------------------------------------- |
-| Desktop server                      | Reinstall Foredeck from its own repository on that machine.                |
-| Background service / installed `t3` | Reinstall from Foredeck's repository, then run `t3 service restart`.       |
-| `npx` server                        | Stop the server and relaunch with `npx t3@<version>` and your usual flags. |
-| Package manager (Nix, AUR)          | Update via your package manager.                                           |
-
-Each server checks npm/Homebrew/pnpm using its own local registry and proxy settings.
+| Situation                           | Action                                                               |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| Desktop server                      | Reinstall Foredeck from its own repository on that machine.          |
+| Background service / installed `t3` | Reinstall from Foredeck's repository, then run `t3 service restart`. |
 
 ## Update providers
 
@@ -30,11 +26,9 @@ Open **Settings → Providers** and click **Update now** on individual providers
 ## Mobile updates
 
 - Update providers of connected environments from **Settings → Environments** on mobile. The mobile app does not check for T3 Code releases; reinstall Foredeck on the environment's machine to update it.
-- Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
+- The mobile app never updates itself over the air; it runs the build it was installed with. To update it, install a newer build of Foredeck's mobile app.
 
 ## Troubleshooting
 
-- **Version mismatch**: Update whichever side (app or server) the connection notice names.
-- **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the T3 home directory.
-- **macOS Alpha → Beta**: Open `/Applications/T3 Code (Beta).app` manually and re-pin it to the Dock.
+- **Version mismatch**: Reinstall Foredeck on whichever side (app or server) the connection notice names.
 - **Desktop won't start**: Reinstall Foredeck from its own repository, or use **Copy details** in the recovery window for a bug report.
