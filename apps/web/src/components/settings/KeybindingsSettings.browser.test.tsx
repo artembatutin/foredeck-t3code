@@ -139,6 +139,37 @@ describe("Esc in a shortcut recorder", () => {
     await expect.element(field).toHaveValue("shift+esc");
     expect(onOpenChange).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { name: "the When condition", recordShortcut: false },
+    { name: "both the shortcut and the When condition", recordShortcut: true },
+  ])("discards an edit to $name of an existing binding", async ({ recordShortcut }) => {
+    await using screen = await render(<KeybindingsSettingsPanel />);
+    const whenTrigger = screen.getByRole("button", {
+      name: "Edit when clause for Sidebar: Toggle",
+    });
+    const save = screen.getByRole("button", { name: "Save" });
+    await expect.element(whenTrigger).toHaveTextContent("Always");
+
+    await whenTrigger.click();
+    await userEvent.type(screen.getByRole("textbox", { name: "When expression" }), "terminalFocus");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(whenTrigger).toHaveTextContent("terminalFocus");
+    await expect.element(save).toBeVisible();
+
+    await activate(existingField, "focus");
+    if (recordShortcut) {
+      await userEvent.keyboard("{Control>}k{/Control}");
+      await expect.element(existingField).not.toHaveValue("mod+b");
+      await activate(existingField, "focus");
+    }
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(save).not.toBeInTheDocument();
+    await expect.element(whenTrigger).toHaveTextContent("Always");
+    await expect.element(existingField).not.toBeInTheDocument();
+    await expect.element(existingPill).toHaveFocus();
+  });
 });
 
 it("unassigns a default shortcut and restores its condition when one is assigned again", async () => {
