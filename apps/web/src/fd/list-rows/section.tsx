@@ -2,6 +2,7 @@ import { T, Var } from "gt-react";
 import { Fragment, type ReactNode, useId, useState } from "react";
 
 import { cn } from "../../lib/utils";
+import { useKeptState } from "../kept-place";
 import { FdDisclosureChevron } from "./kit";
 
 /**
@@ -18,6 +19,7 @@ export function FdListSection({
   secondary = [],
   fold: controlled,
   defaultOpen,
+  keptAs,
   action,
   children,
 }: {
@@ -35,13 +37,15 @@ export function FdListSection({
   fold?: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void } | undefined;
   /** Without `fold`: the section folds and holds its own state, starting from this. */
   defaultOpen?: boolean;
+  /** Names the fold it holds itself, so the page comes back to it as it was left. */
+  keptAs?: string | undefined;
   /** At the heading's right end, outside its fold's button. */
   action?: ReactNode;
   children: ReactNode;
 }) {
   const headingId = useId();
   const bodyId = useId();
-  const [ownOpen, setOwnOpen] = useState(defaultOpen ?? true);
+  const [ownOpen, setOwnOpen] = useKeptState(keptAs, defaultOpen ?? true);
   const fold =
     controlled ??
     (defaultOpen === undefined ? undefined : { open: ownOpen, onOpenChange: setOwnOpen });
@@ -113,8 +117,10 @@ export function FdListSection({
 export function useFdListCut<Row>(
   rows: ReadonlyArray<Row>,
   limit: number,
+  /** Names the list, so the page comes back to it showing as many rows as it was left with. */
+  keptAs?: string,
 ): { readonly shown: ReadonlyArray<Row>; readonly cut: boolean; readonly more: ReactNode } {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useKeptState(keptAs, false);
   const hidden = rows.length - limit;
   if (hidden <= 0) return { shown: rows, cut: false, more: null };
   return {

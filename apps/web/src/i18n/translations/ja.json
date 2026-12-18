@@ -4855,6 +4855,12 @@
   "0cb3ef0a31d378bd": [["count"], "時間"],
   "1c5bbc27975de5fd": [["count"], "日"],
   "c43bf503e3b39e97": ["ブロック中 ", ["elapsed"]],
+  "eed5e0712426737e": "Asks you",
+  "410c918e598b5c44": "Ready to merge",
+  "e9d598b185476a2d": "Verify failed",
+  "dc4178052c085e1f": [["stage"], " stopped"],
+  "dcc544a76fc0c5a7": ["Stopped in ", ["stage"]],
+  "e90f1fd54ed336d4": "Plan ready",
   "11a79e2a909f81a2": [
     [
       "count",
@@ -5605,9 +5611,13 @@
   "c7eee0dc6ca34974": "キャンセル済み",
   "b677f985b6935ff9": "不明",
   "59abfaf45647c146": [["key"], " の前"],
+  "b96c50c3a1c4bc2b": [["place"], "st"],
+  "a5a93fe002ca36ff": [["place"], "nd"],
+  "5a034632618c94ec": [["place"], "rd"],
+  "94ca918eb444646b": [["place"], "th"],
   "c6b95b5e2277db08": "Waits on you",
-  "134892abcf853ebb": [["key"], " の後"],
-  "d09e51ec3cc7ad40": "次",
+  "1e46cba0dd8f2dd9": ["Waits on ", ["key"]],
+  "99f44a2fb3445996": ["Queued ", ["place"]],
   "316c51f5ae60085f": [["key"], " を待っています"],
   "7b316e4cbec18d27": [["key"], " ほか ", ["count"], " 件を待っています"],
   "5ce061e90923e7b0": ["Waits on ", ["keys"]],
@@ -7644,8 +7654,7 @@
   "6cf8e3fc407b9cd7": "ローカルストレージが利用できないか、いっぱいです。空き容量を確保するかストレージを許可してから、もう一度お試しください。",
   "58c9fc072b6ec7bd": "この保存済みビューは削除されました",
   "014ce9d78c4cf59d": "入力した名前は保持されています。新しいビューとして保存するか、キャンセルしてください。",
-  "d56ee365797fccd0": "ビュー",
-  "05ab80fdd16c028c": "変更されたビュー",
+  "14b4373cc4e23ae9": [["view"], " (modified)"],
   "9970a739c4907e43": [
     [
       "list",
@@ -14056,8 +14065,6 @@
   "f2fd6e03515d9abc": "関与で絞り込み",
   "e6ba20b59a594ac7": "ホストで絞り込み",
   "47d7e9df6c3317f4": "プルリクエストのパンくずリスト",
-  "d30468c73618914d": "プロバイダーで絞り込み",
-  "ab01f9bb26df7457": "すべて",
   "b665a3402d3b6132": "プルリクエストを更新",
   "3e68dc9ebf575f54": "プルリクエスト",
   "0105dde41a49394c": [
@@ -14082,7 +14089,7 @@
       }
     ]
   ],
-  "a29603c0eaad2794": "プルリクエストを検索、または label:bug",
+  "e46ba8360329ef8c": "Search by title or number, or label:bug",
   "15ee8bc75c1646fe": "先にプルリクエストを選択してください",
   "73b5306b70c02abc": "プルリクエストを読み込んでいます…",
   "7b70b87449bbc2ac": "プルリクエストを参照するには T3 Code サーバーを更新してください。",
@@ -14093,7 +14100,6 @@
   "3dc32bdc83646cfd": "このホストを読み取れませんでした。",
   "fa32ec58bd3d6125": "すべてのサーバー",
   "adb95d3bb4905033": "プルリクエストを並べ替え",
-  "096c369a6b22480b": "並べ替え",
   "78ed532fd774df56": "さらにプルリクエストを読み込む",
   "406cdde8249ecb16": "さらにプルリクエストを見つけるには検索を絞り込んでください。",
   "8101d1c902969bf7": "プルリクエストを読み込めませんでした",
@@ -21150,9 +21156,6 @@
   "30e5685f395a35b8": "プルリクエストを開く",
   "196fdbad371c6631": "項目を開く",
   "108445da994290ce": "再開しています…",
-  "fefdf312fff9e9f3": "再開",
-  "c473aaf93dfb864c": "プランを確認",
-  "74a70575448e22cd": "Answer",
   "9f8512c6e69a6f95": "Resume without an answer",
   "62fb42b638eaedc1": "このステージの後で停止",
   "5d4b16777d8d0444": "キャンセルしています…",
@@ -21164,6 +21167,7 @@
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Factory を読み込み中…",
   "babcd4b974e6ebd8": "プルリクエストを開く",
+  "fefdf312fff9e9f3": "再開",
   "ec7ea4b11b2d8383": "デリバリーのその他の操作",
   "aa9bd35439d94b81": "このデリバリーに次に必要なこと",
   "80bf071a846679dd": "デリバリーのカウント",
@@ -21328,48 +21332,6 @@
     }
   ],
   "af2c6bd3f18c418b": "根拠のパスを追加",
-  "7b6e51c2d3825063": "プロジェクト",
-  "3e18c56e9652931a": [
-    "すべて、",
-    [
-      "count",
-      "plural",
-      {
-        "other": ["デリバリー ", ["count"], " 件"]
-      }
-    ]
-  ],
-  "73336a63180e357d": [
-    ["title"],
-    "、",
-    [
-      "count",
-      "plural",
-      {
-        "other": ["デリバリー ", ["count"], " 件"]
-      }
-    ],
-    "、",
-    [
-      "waiting",
-      "plural",
-      {
-        "other": ["対応が必要 ", ["waiting"], " 件"]
-      }
-    ]
-  ],
-  "c48f93758f89a23b": [
-    ["title"],
-    "、",
-    [
-      "count",
-      "plural",
-      {
-        "other": ["デリバリー ", ["count"], " 件"]
-      }
-    ]
-  ],
-  "b06efae1e6ac160c": "すべて",
   "c83de02fbce8032a": "open",
   "8a8fed3a286513a8": "merged",
   "55dd27c798809fa0": "closed without merging",
@@ -21413,8 +21375,11 @@
   "8ef0fae8e374c375": "配信を読み込んでいます…",
   "1b351acea405d1d5": "Factory のパンくずリスト",
   "8700463ce147b077": "配信を更新",
+  "fdb7393d648a6667": "Search deliveries",
+  "94994c7b686dfe33": "you start each item",
   "04fa13268b1e6bd1": "Factory を利用できません",
   "a8176b7646549478": "Factory を提供しているサーバーに接続してください。",
+  "5ddda84a49710305": "Factory searches titles, keys and labels.",
   "80dfb3287e18cb1f": "Nothing running",
   "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "作業を開く",
@@ -21539,7 +21504,6 @@
     },
     " out"
   ],
-  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "デリバリー",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -21569,28 +21533,22 @@
   "91335fa292c762a8": "ほかにもキューに入っている項目があります。",
   "a6e1d478878588a5": "次に開始",
   "e89d61e474d27c04": "Waiting on other items",
-  "1cdbdb6e059110f2": "Waits on you",
-  "69961bb44d534f58": [
+  "76ac505cbf2f6e5e": [
+    "Waits on",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f674228bf2a4ae95": [
+    "and ",
     {
       "i": 1,
       "v": "v"
     },
-    " の後"
+    " more"
   ],
-  "fb6f256a0499a54f": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ほか ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " 件の後"
-  ],
-  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
-  "a124061a83d46f7b": [["key"], " のプルリクエストをマージ"],
   "b77abfc5df4e6a2c": "自分",
   "5b9452d8167d0e4b": "自動",
   "2379b305ed4cc424": "パイプライン",
@@ -21630,6 +21588,14 @@
   "6817c805eeb5398e": "Factory を開く",
   "8a590279df9fe1ee": "このステージの後で配信を停止",
   "f1043493ec1eab15": "作業項目をデリバリー",
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
+  "c473aaf93dfb864c": "プランを確認",
+  "a124061a83d46f7b": [["key"], " のプルリクエストをマージ"],
+  "74a70575448e22cd": "Answer",
+  "c4ae99ea865868c5": "適用中のフィルター",
+  "c298f16f40f8eff0": ["フィルターを削除: ", ["filter"]],
+  "91856fb9cdf4773e": "タイトル、キー、ラベルで検索",
+  "3fe9728594a7340c": "フィルターをクリア",
   "7dfddc44ebc6addf": "キャンセルすると何が終了するかを確認しています…",
   "ebcec93a4d919b01": [
     {
@@ -21639,11 +21605,11 @@
     " のデリバリーをキャンセルしますか？"
   ],
   "3060426f9f2a2610": "デリバリーをキャンセル",
-  "552ae1b4b2538872": "Status",
+  "adb575bbc4b57295": "State",
+  "4d4ee2add914ffb0": "Project",
   "9ca409a0fc81ab38": "Priority",
   "be7b96e8255dbe82": "Assignee",
   "08913452bb275c1b": "ラベル",
-  "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
   "dfd70c724f680ab4": "Show fewer",
@@ -21692,6 +21658,18 @@
   "48237d277d5101ef": "リポジトリのステータス",
   "37572cd48126e831": "チェックアウトのスナップショット",
   "5c980d63e0165a33": "リポジトリを読み取っています…",
+  "39b3d38f16fdd54e": ["Project: ", ["project"]],
+  "37b43c7895e8d09f": [["count"], "+ need you"],
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs you"],
+        "other": [["count"], " need you"]
+      }
+    ]
+  ],
   "f9e285c8f87d248f": ["コンテキスト ", ["context"], " · 最大出力トークン ", ["output"]],
   "e19c1bd7e346de6c": ["コンテキストトークン ", ["context"]],
   "9a77035f0b2733cd": ["最大出力トークン ", ["output"]],
@@ -21703,6 +21681,19 @@
       "v": "v"
     }
   ],
+  "4b4347a583a51a97": "Needs you",
+  "7c6f98e9f854cf67": "Waiting on others",
+  "58eefedd622a1ab3": ["State: ", ["value"]],
+  "27de724ade01fc62": ["Involvement: ", ["value"]],
+  "728b2e808d6ee4d9": ["Author: ", ["value"]],
+  "c0b7b015b5eabe29": ["ラベル: ", ["value"]],
+  "5b23566dffc9a6fb": ["Review: ", ["value"]],
+  "48ef6f113943c454": ["Checks: ", ["value"]],
+  "c3f9741d7bcc0ec9": ["Host: ", ["value"]],
+  "be6f84667b95d2e9": ["Server: ", ["value"]],
+  "157fff4c984665e4": "Checks failing",
+  "39e15c4269cce207": ["Conflicts with ", ["branch"]],
+  "cd5ecc149906cb2e": "Ready to merge",
   "1e4933883a9bc32f": "レビューの指摘",
   "be53fcb88a74fd09": "Edit",
   "38cff4f1fa314e4a": "元に戻す",
@@ -22079,10 +22070,7 @@
   "28406b260dd27b2b": "状態",
   "29e7930e8c30a0e0": "修正バージョン",
   "88e0ecb9c41a9081": ["リリース済み (", ["count"], ")"],
-  "c0b7b015b5eabe29": ["ラベル: ", ["value"]],
   "2e388bd6c8a6e169": [["field"], ": ", ["value"]],
-  "c4ae99ea865868c5": "適用中のフィルター",
-  "c298f16f40f8eff0": ["フィルターを削除: ", ["filter"]],
   "06112259dacac7e6": [
     [
       "count",
@@ -22119,7 +22107,6 @@
       }
     ]
   ],
-  "09e409a914e00842": "絞り込む",
   "41247340a35ef8e7": "More…",
   "623e08a9336bbcbc": "一覧の項目にラベルはありません。",
   "fd5eddd00ef5ee0c": [["key"], ": 修正バージョン ", ["version"], " を削除しました"],
@@ -22296,7 +22283,7 @@
   "fb40693aea388a7f": [["status"], " is not in this item's workflow."],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "a49da190d84e03d9": ["Title of ", ["key"]],
-  "83295048fb9a7ed8": ["Status of ", ["key"]],
+  "95fc595274fe6740": ["Status: ", ["status"]],
   "6738d52f5e7831f6": "Assignee",
   "cc3cd8e5d9a5be7c": "Find a person…",
   "ad11534ec878a1f3": "Status",
@@ -22316,16 +22303,14 @@
   "7cc0cd9b89a2ce75": "ブロック元",
   "1d96d3ae7365d101": "Blocking",
   "9ec2ab8913984e04": "関係",
+  "661b17413a470232": "Queued",
   "8bf6e089fb51b05d": "作業項目",
   "a8f0966637fdbc4a": "Nothing open",
   "189a56e81b75c8dd": "Nothing open matches this search",
   "2b49b73c23b4f900": "Nothing open matches these filters",
-  "7396d44bd1e6a2d7": "検索をクリア",
-  "edbf20fd9c940163": "フィルターをクリア",
   "305c6d9be41b94f6": [["time"], " に更新"],
   "a79fcdffa7d74d5d": "検索を開く",
   "e0cd72282aadea88": "作業を検索",
-  "91856fb9cdf4773e": "タイトル、キー、ラベルで検索",
   "91f16894fc129731": "レイアウト",
   "8542eed2eb4b7c54": "リスト",
   "8bd7c4a230951341": "ボード",
@@ -22349,8 +22334,6 @@
     },
     " は非表示になります。一覧が変わるまで表示されます。"
   ],
-  "0b1034cba43f1eb3": "さらに項目を読み込む",
-  "3fe9728594a7340c": "フィルターをクリア",
   "8a7c410410603e66": "作業のソースはありません",
   "9dc61c4d451ce179": "Markdown タスクのフォルダー、GitHub リポジトリ、Jira プロジェクト、または Sentry の Issue をこのプロジェクトに追加してください。",
   "2253352adc39d2b0": "このプロジェクトの作業を管理する",

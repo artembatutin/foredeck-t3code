@@ -53,6 +53,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowRightLeftIcon, PlusIcon } from "lucide-react";
+import { useKeptScroll } from "../kept-place";
 import { FdDisclosureChevron } from "../list-rows";
 import {
   type ComponentProps,
@@ -273,6 +274,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   suggestionsOf,
   labelCountsOf,
   onNewItem,
+  keptAs,
 }: {
   environmentId: EnvironmentId;
   /** Every status's column, those not `shown` included, which only Move to offers. */
@@ -333,6 +335,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   labelCountsOf?: ((sourceId: WorkSourceId) => ReadonlyMap<string, number>) | undefined;
   /** Opens New item, offered beside Nothing open; absent where this connection cannot create. */
   onNewItem?: (() => void) | undefined;
+  /** Names the board, so coming back to it lands where it and its columns were scrolled. */
+  keptAs?: string | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -382,6 +386,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   }>({ matchKey, columns: new Set() });
   const shutColumns = shut.matchKey === matchKey ? shut.columns : NO_COLUMNS;
   const boardRef = useRef<HTMLDivElement>(null);
+  useKeptScroll(boardRef, keptAs);
   // The board's scroll to a column while it runs: a toast raised meanwhile starts its timer after.
   const scrolling = useRef<{ readonly done: Promise<void>; readonly end: () => void } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cleanup only: a toast held for the board's scroll must not wait on a board that left
@@ -1047,6 +1052,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
             return (
               <WorkBoardColumnView
                 key={column.key}
+                keptAs={keptAs && `${keptAs}|${column.key}`}
                 column={column}
                 name={columnName(column)}
                 mark={workStatusMark(workColumnStatus(column), columns)}
@@ -1239,6 +1245,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
 }
 
 function WorkBoardColumnView({
+  keptAs,
   column,
   name,
   mark,
@@ -1252,6 +1259,7 @@ function WorkBoardColumnView({
   onToggle,
   children,
 }: {
+  keptAs: string | undefined;
   column: WorkBoardColumn;
   name: string;
   mark: WorkStatusMarkKind;
@@ -1271,6 +1279,8 @@ function WorkBoardColumnView({
   children: ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.key, disabled: !accepts });
+  const cardsRef = useRef<HTMLDivElement>(null);
+  useKeptScroll(cardsRef, folded ? undefined : keptAs);
   const narrow = !folded && empty && foot == null;
   const header = (
     <>
@@ -1315,7 +1325,10 @@ function WorkBoardColumnView({
         <h3 className="flex items-center gap-2 px-3 py-2 text-xs font-medium">{header}</h3>
       )}
       {folded ? null : (
-        <div className="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2">
+        <div
+          ref={cardsRef}
+          className="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2"
+        >
           {children}
           {foot}
         </div>
@@ -1520,7 +1533,7 @@ function WorkBoardCard({
         movable ? (listeners?.onPointerDown as PointerEventHandler | undefined) : undefined
       }
       onContextMenu={edits.onContextMenu}
-      onKeyDown={(event) => edits.onKeyDown(event, false)}
+      onKeyDown={edits.onKeyDown}
       className={cn("group/card group/work-item relative rounded-md", dragging && "opacity-40")}
     >
       <WorkBoardCardFace

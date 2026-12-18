@@ -63,12 +63,8 @@ vi.mock("../../components/ui/menu", () => {
   };
 });
 
-import { m } from "../../i18n/messages";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryFleetSections } from "./FactoryFleetSections";
-import { factoryFleetRowMeta } from "./fleetView";
-
-const nowMs = Date.parse("2026-12-11T09:00:00.000Z");
 
 const fleetRow = (key: string, overrides: Partial<FactoryDelivery>): FactoryFleetRow => {
   const [row] = factoryFleet([
@@ -130,12 +126,6 @@ const asksOwner = fleetRow("eeeeee", {
   ].join("\n"),
   updatedAt: "2026-12-11T06:00:00.000Z",
 });
-const readyToMerge = {
-  ...fleetRow("bbbbbb", { stage: { name: "pr", kind: "pr" } }),
-  action: "merge",
-  presentation: { word: "Ready to merge", tone: "yours", yours: true },
-} as FactoryFleetRow;
-
 const pullRequest = { number: 7, url: "https://example.test/pull/7" };
 const prOpen = fleetRow("cccccc", {
   status: "pr_open",
@@ -161,20 +151,7 @@ async function mountSections(needsYou: ReadonlyArray<FactoryFleetRow>) {
       <RegistryContext.Provider value={AtomRegistry.make()}>
         <FactoryFleetSections
           groups={{ needsYou, running: [] }}
-          renderRow={(row, section) => (
-            <FactoryFleetListRow
-              row={row}
-              section={section}
-              metaParts={factoryFleetRowMeta(row, {
-                project: "Alpha",
-                environment: undefined,
-                nowMs,
-                resolve: m,
-              })}
-              sinceTitle="since"
-              onOpen={() => undefined}
-            />
-          )}
+          renderRow={(row) => <FactoryFleetListRow row={row} onOpen={() => undefined} />}
         />
       </RegistryContext.Provider>,
     );
@@ -192,65 +169,60 @@ const asideOf = (row: ReactTestInstance) =>
 const part = (aside: ReactTestInstance, name: string) =>
   aside.find((node) => node.props["data-fd-row-aside-part"] === name);
 
-describe("a fleet row blocked on its owner's decision", () => {
-  it("says who asks and what, then that a reply answers it, each on a line, beside Answer", async () => {
-    const root = await mountSections([asksOwner]);
-    const [row] = rows(root);
-    const lineOf = (attribute: string) =>
-      textOf(row!.find((node) => node.type === "span" && node.props[attribute] === ""));
-    expect(lineOf("data-fd-row-reason")).toBe(`The author asks: ${question}`);
-    expect(lineOf("data-fd-row-reply")).toBe("A reply in its thread answers it.");
+const phraseOf = (row: ReactTestInstance) =>
+  textOf(row.find((node) => node.props["data-row-state-phrase"] === ""));
+
+describe("a fleet row's state", () => {
+  it("says what a decision asks, beside Answer", async () => {
+    const [row] = rows(await mountSections([asksOwner]));
+    expect(phraseOf(row!)).toBe("Asks you");
+    expect(textOf(row!.find((node) => node.props["data-row-state-reason"] === ""))).toBe(question);
     expect(textOf(part(asideOf(row!), "move"))).toBe("Answer");
   });
-});
 
-describe("a fleet row under Needs you", () => {
-  it("shows no Blocked badge and says blocked once, in its meta", async () => {
-    const root = await mountSections([blocked, readyToMerge]);
-    const [row, mergeRow] = rows(root);
-    // A badge the heading does not say stays.
-    expect(textOf(mergeRow!)).toContain("Ready to merge");
-    expect(textOf(row!)).not.toContain("Blocked");
-    expect(textOf(row!).match(/blocked/gi)).toEqual(["blocked"]);
-    expect(textOf(row!)).toContain("blocked 3h");
+  it("says which stage broke and why, once, beside Resume", async () => {
+    const [row] = rows(await mountSections([blocked]));
+    expect(phraseOf(row!)).toBe("Verify failed");
+    expect(textOf(row!.find((node) => node.props["data-row-state-reason"] === ""))).toBe(
+      "twice with the same failure.",
+    );
+    expect(textOf(part(asideOf(row!), "move"))).toBe("Resume");
   });
 
-  it("keeps the move beside the row and the menu last, the delivery's word in its meta", async () => {
-    const root = await mountSections([blocked, readyToMerge]);
-    const [resumeRow, mergeRow] = rows(root);
-    for (const [row, move, word] of [
-      [resumeRow!, "Resume", null],
-      [mergeRow!, "Merge", "Ready to merge"],
-    ] as const) {
-      const aside = asideOf(row);
-      // Outside the row's button, since a button cannot hold another.
-      // The row's own button, the outermost: it holds the title and the meta.
-      const rowButton = row.findAll((node) => node.type === "button")[0]!;
-      expect(rowButton.findAll((node) => node === aside)).toHaveLength(0);
-      expect(
-        aside.children.map((child) =>
-          typeof child === "string" ? child : child.props["data-fd-row-aside-part"],
-        ),
-      ).toEqual(["move", "menu"]);
-      expect(textOf(part(aside, "move"))).toBe(move);
-      const said = row.findAll((node) => node.props["data-row-delivery-state"] === "");
-      expect(said.map(textOf)).toEqual(word === null ? [] : [word]);
-      expect(rowButton.findAll((node) => said.includes(node))).toHaveLength(said.length);
-      expect(part(aside, "menu").findAll((node) => node.props["data-menu"] === "")).toHaveLength(1);
-    }
+  it("marks each step as a dot, in order", async () => {
+    const [row] = rows(await mountSections([blocked]));
+    const dots = row!.find((node) => node.props["data-stage-dots"] === "");
+    expect(
+      dots.findAll((node) => node.type === "span" && node.props["data-stage-state"] !== undefined)
+        .length,
+    ).toBe(blocked.stages.length);
   });
 });
 
 describe("a fleet row's pull request", () => {
-  it("is named once: by its line while it waits on its owner, else by its number", async () => {
-    expect(prOpen.pullRequestLine).toContain("PR #7");
-    expect(followingThrough.pullRequestLine).toBeUndefined();
+  it("is linked once, by its number", async () => {
     const root = await mountSections([prOpen, followingThrough]);
     const [waiting, following] = rows(root);
-    expect(textOf(waiting!).match(/#7/g)).toEqual(["#7"]);
-    expect(textOf(following!).match(/#7/g)).toEqual(["#7"]);
+    expect(phraseOf(waiting!)).toBe("Ready to merge");
+    for (const row of [waiting!, following!]) {
+      expect(
+        row.findAll((node) => node.type === "a" && node.props.href === pullRequest.url),
+      ).toHaveLength(1);
+    }
+  });
+});
+
+describe("a fleet row's controls", () => {
+  it("sit outside the button that opens it, the menu last", async () => {
+    const [row] = rows(await mountSections([blocked]));
+    const aside = asideOf(row!);
+    const opener = row!.find((node) => node.props["data-fd-row-open"] === "");
+    expect(opener.findAll((node) => node.type === "button")).toHaveLength(1);
     expect(
-      following!.findAll((node) => node.type === "a" && node.props.href === pullRequest.url),
-    ).toHaveLength(1);
+      aside.children.map((child) =>
+        typeof child === "string" ? child : child.props["data-fd-row-aside-part"],
+      ),
+    ).toEqual(["move", "menu"]);
+    expect(part(aside, "menu").findAll((node) => node.props["data-menu"] === "")).toHaveLength(1);
   });
 });

@@ -96,6 +96,8 @@ function createColumn(maximizedAway: boolean, scrollRef: RefObject<HTMLDivElemen
       sortMenu={null}
       filtersMenu={null}
       savedViewsMenu={null}
+      filterChips={null}
+      projectMenu={null}
       rightPanelControl={null}
       titlebarControls={null}
       rightPanelOpen={maximizedAway}
@@ -206,6 +208,8 @@ function CondensedSearchColumn({
         sortMenu={null}
         filtersMenu={null}
         savedViewsMenu={null}
+        filterChips={null}
+        projectMenu={null}
         rightPanelControl={null}
         titlebarControls={null}
         rightPanelOpen={false}
@@ -307,6 +311,8 @@ describe("PullRequestChecksPopover", () => {
 
 describe("PullRequestsPage shortcuts", () => {
   it("ignores right panel shortcuts while a menu is open", async () => {
+    // Narrower, the open pull request covers the list and its toolbar.
+    await page.viewport(1280, 800);
     useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
     useRightPanelStore.getState().openPullRequest(PULL_REQUESTS_PANEL_REF, {
       environmentId: "env-1",

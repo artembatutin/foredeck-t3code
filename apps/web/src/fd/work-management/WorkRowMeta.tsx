@@ -5,6 +5,7 @@ import type {
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { WorkPerson, WorkPriorityOption } from "@t3tools/contracts/fd/work-management";
 import { useGT, useMessages } from "gt-react";
+import { SignalIcon, UserPlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
@@ -65,6 +66,12 @@ const unset = (folded: boolean) => (folded ? UNSET_FOLDED : UNSET);
 
 const stopPointer = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
+/** A field's name on a list row too narrow for names, where its mark stands for it. */
+const NAME = "truncate @max-[56rem]/fd-list:sr-only";
+
+/** The mark of a field with nothing set, shown only where its name is not. */
+const UNSET_MARK = "hidden size-3.5 shrink-0 @max-[56rem]/fd-list:block";
+
 type MetaParts = ReadonlyArray<WorkRowMetaPart>;
 
 /**
@@ -94,10 +101,12 @@ export function WorkRowPriority({
   const name = priority === null ? gt`No priority` : workPriorityLabel(priority, messages);
   const shown = (
     <>
-      {priority === null ? null : (
+      {priority === null ? (
+        <SignalIcon aria-hidden className={UNSET_MARK} />
+      ) : (
         <WorkPriorityMark priority={priority} scheme={scheme} className="size-3 shrink-0" />
       )}
-      <span className="truncate">{name}</span>
+      <span className={NAME}>{name}</span>
     </>
   );
   if (!editable) {
@@ -124,7 +133,7 @@ export function WorkRowPriority({
           <button
             type="button"
             data-row-control="priority"
-            className={cn(CONTROL, priority === null && "text-muted-foreground/70")}
+            className={CONTROL}
             aria-label={gt`Priority: ${{ priority: name }}`}
           />
         }
@@ -156,7 +165,7 @@ export function WorkRowAssignee({
     return assignee === undefined ? null : (
       <span data-row-meta-assignee="" className="flex min-w-0 items-center gap-1.5">
         <Initials name={assignee.text} />
-        <span className="truncate">{assignee.text}</span>
+        <span className={NAME}>{assignee.text}</span>
       </span>
     );
   }
@@ -177,17 +186,15 @@ export function WorkRowAssignee({
         suggestions={picker.suggestions}
         open={picker.open}
         onOpenChange={picker.onOpenChange}
-        trigger={
-          <button
-            type="button"
-            data-row-control="assignee"
-            className={cn(CONTROL, unassigned && "text-muted-foreground/70")}
-          />
-        }
+        trigger={<button type="button" data-row-control="assignee" className={CONTROL} />}
         triggerContent={
           <>
-            {assignee === undefined ? null : <Initials name={assignee.text} />}
-            <span className="truncate">{assignee?.text ?? gt`Unassigned`}</span>
+            {assignee === undefined ? (
+              <UserPlusIcon aria-hidden className={UNSET_MARK} />
+            ) : (
+              <Initials name={assignee.text} />
+            )}
+            <span className={NAME}>{assignee?.text ?? gt`Unassigned`}</span>
           </>
         }
       />
@@ -207,28 +214,46 @@ function Initials({ name }: { name: string }) {
   );
 }
 
-const CHIP = "truncate rounded-full border px-1.5 leading-4.5 text-2xs";
+const CHIP = "truncate rounded-full border px-1.5 leading-4 text-2xs";
 
-/** The first labels as chips, the rest as a count that names them on hover. */
+/**
+ * The first labels as chips, the rest as a count that names them on hover: three on a card, two on
+ * a list row, and one where the row is narrow.
+ */
 function LabelChips({ list, folded }: { list: ReadonlyArray<string>; folded: boolean }) {
-  const shown = list.slice(0, folded ? 3 : 4);
+  const shown = list.slice(0, folded ? 3 : 2);
+  const more = (count: number, className: string) =>
+    count === 0 ? null : (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span className={cn("pointer-events-auto shrink-0 text-2xs tabular-nums", className)} />
+          }
+        >
+          +{count}
+        </TooltipTrigger>
+        <TooltipPopup>{list.slice(list.length - count).join(", ")}</TooltipPopup>
+      </Tooltip>
+    );
+  const rest = list.length - shown.length;
   return (
     <span data-row-labels="" className="flex min-w-0 items-center gap-1">
-      {shown.map((label) => (
-        <span key={label} className={CHIP}>
+      {shown.map((label, index) => (
+        <span
+          key={label}
+          className={cn(CHIP, !folded && index > 0 && "@max-[56rem]/fd-list:hidden")}
+        >
           {label}
         </span>
       ))}
-      {list.length > shown.length ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={<span className="pointer-events-auto shrink-0 text-2xs tabular-nums" />}
-          >
-            +{list.length - shown.length}
-          </TooltipTrigger>
-          <TooltipPopup>{list.slice(shown.length).join(", ")}</TooltipPopup>
-        </Tooltip>
-      ) : null}
+      {folded || shown.length < 2 ? (
+        more(rest, "")
+      ) : (
+        <>
+          {more(rest, "@max-[56rem]/fd-list:hidden")}
+          {more(rest + 1, "hidden @max-[56rem]/fd-list:inline")}
+        </>
+      )}
     </span>
   );
 }
@@ -260,7 +285,7 @@ export function WorkRowDetails({
   const editable = edit != null && edit.labels !== null;
   const labelled = details.some((part) => part.kind === "labels" || part.kind === "mention");
   if (details.length === 0 && !editable) return null;
-  const picker = (content: ReactNode, quiet: boolean) =>
+  const picker = (content: ReactNode) =>
     edit == null || edit.labels === null ? null : (
       <span className="flex min-w-0 items-center" onPointerDown={stopPointer}>
         <WorkLabelPicker
@@ -279,13 +304,7 @@ export function WorkRowDetails({
               { labels: labels.filter((entry) => entry !== label) },
             )
           }
-          trigger={
-            <button
-              type="button"
-              data-row-control="labels"
-              className={cn(CONTROL, quiet && "text-muted-foreground/70")}
-            />
-          }
+          trigger={<button type="button" data-row-control="labels" className={CONTROL} />}
           triggerLabel={gt`Labels of ${{ key: edit.item.key }}`}
           triggerContent={content}
         />
@@ -299,7 +318,7 @@ export function WorkRowDetails({
           const chips = <LabelChips list={part.list} folded={folded} />;
           return (
             <span key={part.kind} className="flex min-w-0">
-              {editable ? picker(chips, false) : chips}
+              {editable ? picker(chips) : chips}
             </span>
           );
         }
@@ -320,7 +339,7 @@ export function WorkRowDetails({
       })}
       {editable && !labelled ? (
         <span data-row-unlabelled="" className={cn(unset(folded), "shrink-0")}>
-          {picker(gt`Add label`, true)}
+          {picker(gt`Add label`)}
         </span>
       ) : null}
     </span>

@@ -4626,6 +4626,12 @@
   "0cb3ef0a31d378bd": [["count"], " 小时"],
   "1c5bbc27975de5fd": [["count"], " 天"],
   "c43bf503e3b39e97": ["已阻塞 ", ["elapsed"]],
+  "eed5e0712426737e": "Asks you",
+  "410c918e598b5c44": "Ready to merge",
+  "e9d598b185476a2d": "Verify failed",
+  "dc4178052c085e1f": [["stage"], " stopped"],
+  "dcc544a76fc0c5a7": ["Stopped in ", ["stage"]],
+  "e90f1fd54ed336d4": "Plan ready",
   "11a79e2a909f81a2": [
     [
       "count",
@@ -5281,9 +5287,13 @@
   "c7eee0dc6ca34974": "已取消",
   "b677f985b6935ff9": "未知",
   "59abfaf45647c146": ["在 ", ["key"], " 之前"],
+  "b96c50c3a1c4bc2b": [["place"], "st"],
+  "a5a93fe002ca36ff": [["place"], "nd"],
+  "5a034632618c94ec": [["place"], "rd"],
+  "94ca918eb444646b": [["place"], "th"],
   "c6b95b5e2277db08": "Waits on you",
-  "134892abcf853ebb": ["在 ", ["key"], " 之后"],
-  "d09e51ec3cc7ad40": "下一个",
+  "1e46cba0dd8f2dd9": ["Waits on ", ["key"]],
+  "99f44a2fb3445996": ["Queued ", ["place"]],
   "316c51f5ae60085f": ["等待 ", ["key"]],
   "7b316e4cbec18d27": ["等待 ", ["key"], " 及另外 ", ["count"], " 项"],
   "5ce061e90923e7b0": ["Waits on ", ["keys"]],
@@ -7266,8 +7276,7 @@
   "6cf8e3fc407b9cd7": "本地存储不可用或已满。请释放空间或允许存储后重试。",
   "58c9fc072b6ec7bd": "此已保存视图已被移除",
   "014ce9d78c4cf59d": "你输入的名称已保留。请将其另存为新视图，或取消。",
-  "d56ee365797fccd0": "视图",
-  "05ab80fdd16c028c": "已修改的视图",
+  "14b4373cc4e23ae9": [["view"], " (modified)"],
   "9970a739c4907e43": [
     [
       "list",
@@ -13645,8 +13654,6 @@
   "f2fd6e03515d9abc": "按参与方式筛选",
   "e6ba20b59a594ac7": "按托管平台筛选",
   "47d7e9df6c3317f4": "PR 面包屑",
-  "d30468c73618914d": "按提供方筛选",
-  "ab01f9bb26df7457": "全部",
   "b665a3402d3b6132": "刷新 PR",
   "3e68dc9ebf575f54": "PR",
   "0105dde41a49394c": [
@@ -13675,7 +13682,7 @@
     ],
     " 链接复制到剪贴板。"
   ],
-  "a29603c0eaad2794": "搜索 PR，或 label:bug",
+  "e46ba8360329ef8c": "Search by title or number, or label:bug",
   "15ee8bc75c1646fe": "请先选择一个 pull request",
   "73b5306b70c02abc": "正在加载 PR…",
   "7b70b87449bbc2ac": "更新你的 T3 Code 服务器以浏览 pull request。",
@@ -13686,7 +13693,6 @@
   "3dc32bdc83646cfd": "无法读取此托管平台。",
   "fa32ec58bd3d6125": "所有服务器",
   "adb95d3bb4905033": "排序 PR",
-  "096c369a6b22480b": "排序",
   "78ed532fd774df56": "加载更多 PR",
   "406cdde8249ecb16": "缩小搜索范围以找到更多 pull request。",
   "8101d1c902969bf7": "无法加载 pull request",
@@ -20576,9 +20582,6 @@
   "30e5685f395a35b8": "打开 PR",
   "196fdbad371c6631": "打开项",
   "108445da994290ce": "正在恢复…",
-  "fefdf312fff9e9f3": "恢复",
-  "c473aaf93dfb864c": "审阅计划",
-  "74a70575448e22cd": "Answer",
   "9f8512c6e69a6f95": "Resume without an answer",
   "62fb42b638eaedc1": "在此阶段后停止",
   "5d4b16777d8d0444": "正在取消…",
@@ -20590,6 +20593,7 @@
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "正在加载 Factory…",
   "babcd4b974e6ebd8": "打开 PR",
+  "fefdf312fff9e9f3": "恢复",
   "ec7ea4b11b2d8383": "更多交付操作",
   "aa9bd35439d94b81": "此交付接下来需要什么",
   "80bf071a846679dd": "交付计数",
@@ -20755,48 +20759,6 @@
     }
   ],
   "af2c6bd3f18c418b": "添加证据路径",
-  "7b6e51c2d3825063": "项目",
-  "3e18c56e9652931a": [
-    "全部，",
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个交付"]
-      }
-    ]
-  ],
-  "73336a63180e357d": [
-    ["title"],
-    "，",
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个交付"]
-      }
-    ],
-    "，",
-    [
-      "waiting",
-      "plural",
-      {
-        "other": [["waiting"], " 个需要你处理"]
-      }
-    ]
-  ],
-  "c48f93758f89a23b": [
-    ["title"],
-    "，",
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个交付"]
-      }
-    ]
-  ],
-  "b06efae1e6ac160c": "全部",
   "c83de02fbce8032a": "open",
   "8a8fed3a286513a8": "merged",
   "55dd27c798809fa0": "closed without merging",
@@ -20840,8 +20802,11 @@
   "8ef0fae8e374c375": "正在加载投递记录…",
   "1b351acea405d1d5": "Factory 导航路径",
   "8700463ce147b077": "刷新投递记录",
+  "fdb7393d648a6667": "Search deliveries",
+  "94994c7b686dfe33": "you start each item",
   "04fa13268b1e6bd1": "Factory 不可用",
   "a8176b7646549478": "请连接到提供 Factory 的服务器。",
+  "5ddda84a49710305": "Factory searches titles, keys and labels.",
   "80dfb3287e18cb1f": "Nothing running",
   "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "打开工作项",
@@ -20968,7 +20933,6 @@
     },
     " out"
   ],
-  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "交付",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -20994,30 +20958,22 @@
   "91335fa292c762a8": "还有更多项在排队。",
   "a6e1d478878588a5": "接下来",
   "e89d61e474d27c04": "Waiting on other items",
-  "1cdbdb6e059110f2": "Waits on you",
-  "69961bb44d534f58": [
-    "在 ",
+  "76ac505cbf2f6e5e": [
+    "Waits on",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f674228bf2a4ae95": [
+    "and ",
     {
       "i": 1,
       "v": "v"
     },
-    " 之后"
+    " more"
   ],
-  "fb6f256a0499a54f": [
-    "在 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 及另外 ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " 项之后"
-  ],
-  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
-  "a124061a83d46f7b": ["合并 ", ["key"], " 的拉取请求"],
   "b77abfc5df4e6a2c": "你",
   "5b9452d8167d0e4b": "自动",
   "2379b305ed4cc424": "流水线",
@@ -21057,6 +21013,14 @@
   "6817c805eeb5398e": "打开 Factory",
   "8a590279df9fe1ee": "在此阶段后停止交付",
   "f1043493ec1eab15": "交付工作项",
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
+  "c473aaf93dfb864c": "审阅计划",
+  "a124061a83d46f7b": ["合并 ", ["key"], " 的拉取请求"],
+  "74a70575448e22cd": "Answer",
+  "c4ae99ea865868c5": "已应用的筛选",
+  "c298f16f40f8eff0": ["移除筛选 ", ["filter"]],
+  "91856fb9cdf4773e": "按标题、键名或标签搜索",
+  "3fe9728594a7340c": "清除筛选",
   "7dfddc44ebc6addf": "正在检查取消它会结束哪些内容…",
   "ebcec93a4d919b01": [
     "要取消 ",
@@ -21067,11 +21031,11 @@
     " 的交付吗？"
   ],
   "3060426f9f2a2610": "取消交付",
-  "552ae1b4b2538872": "Status",
+  "adb575bbc4b57295": "State",
+  "4d4ee2add914ffb0": "Project",
   "9ca409a0fc81ab38": "Priority",
   "be7b96e8255dbe82": "Assignee",
   "08913452bb275c1b": "标签",
-  "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
   "dfd70c724f680ab4": "Show fewer",
@@ -21116,6 +21080,18 @@
   "48237d277d5101ef": "仓库状态",
   "37572cd48126e831": "检出快照",
   "5c980d63e0165a33": "正在读取仓库…",
+  "39b3d38f16fdd54e": ["Project: ", ["project"]],
+  "37b43c7895e8d09f": [["count"], "+ need you"],
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs you"],
+        "other": [["count"], " need you"]
+      }
+    ]
+  ],
   "f9e285c8f87d248f": [["context"], " 上下文 · ", ["output"], " 最大输出 token"],
   "e19c1bd7e346de6c": [["context"], " 上下文 token"],
   "9a77035f0b2733cd": [["output"], " 最大输出 token"],
@@ -21127,6 +21103,19 @@
       "v": "v"
     }
   ],
+  "4b4347a583a51a97": "Needs you",
+  "7c6f98e9f854cf67": "Waiting on others",
+  "58eefedd622a1ab3": ["State: ", ["value"]],
+  "27de724ade01fc62": ["Involvement: ", ["value"]],
+  "728b2e808d6ee4d9": ["Author: ", ["value"]],
+  "c0b7b015b5eabe29": ["标签：", ["value"]],
+  "5b23566dffc9a6fb": ["Review: ", ["value"]],
+  "48ef6f113943c454": ["Checks: ", ["value"]],
+  "c3f9741d7bcc0ec9": ["Host: ", ["value"]],
+  "be6f84667b95d2e9": ["Server: ", ["value"]],
+  "157fff4c984665e4": "Checks failing",
+  "39e15c4269cce207": ["Conflicts with ", ["branch"]],
+  "cd5ecc149906cb2e": "Ready to merge",
   "1e4933883a9bc32f": "审查意见",
   "be53fcb88a74fd09": "Edit",
   "38cff4f1fa314e4a": "恢复",
@@ -21494,10 +21483,7 @@
   "28406b260dd27b2b": "状态",
   "29e7930e8c30a0e0": "修复版本",
   "88e0ecb9c41a9081": ["已发布 (", ["count"], ")"],
-  "c0b7b015b5eabe29": ["标签：", ["value"]],
   "2e388bd6c8a6e169": [["field"], "：", ["value"]],
-  "c4ae99ea865868c5": "已应用的筛选",
-  "c298f16f40f8eff0": ["移除筛选 ", ["filter"]],
   "06112259dacac7e6": [
     [
       "count",
@@ -21534,7 +21520,6 @@
       }
     ]
   ],
-  "09e409a914e00842": "筛选",
   "41247340a35ef8e7": "More…",
   "623e08a9336bbcbc": "列表中的条目都没有标签。",
   "fd5eddd00ef5ee0c": [["key"], "：已移除修复版本 ", ["version"]],
@@ -21704,7 +21689,7 @@
   "fb40693aea388a7f": [["status"], " is not in this item's workflow."],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "a49da190d84e03d9": ["Title of ", ["key"]],
-  "83295048fb9a7ed8": ["Status of ", ["key"]],
+  "95fc595274fe6740": ["Status: ", ["status"]],
   "6738d52f5e7831f6": "Assignee",
   "cc3cd8e5d9a5be7c": "Find a person…",
   "ad11534ec878a1f3": "Status",
@@ -21724,16 +21709,14 @@
   "7cc0cd9b89a2ce75": "被阻塞于",
   "1d96d3ae7365d101": "Blocking",
   "9ec2ab8913984e04": "关系",
+  "661b17413a470232": "Queued",
   "8bf6e089fb51b05d": "工作项",
   "a8f0966637fdbc4a": "Nothing open",
   "189a56e81b75c8dd": "Nothing open matches this search",
   "2b49b73c23b4f900": "Nothing open matches these filters",
-  "7396d44bd1e6a2d7": "清除搜索",
-  "edbf20fd9c940163": "清除筛选",
   "305c6d9be41b94f6": ["刷新于 ", ["time"]],
   "a79fcdffa7d74d5d": "打开搜索",
   "e0cd72282aadea88": "搜索工作项",
-  "91856fb9cdf4773e": "按标题、键名或标签搜索",
   "91f16894fc129731": "布局",
   "8542eed2eb4b7c54": "列表",
   "8bd7c4a230951341": "看板",
@@ -21757,8 +21740,6 @@
     },
     "。在列表变化之前，它会一直显示在列表中。"
   ],
-  "0b1034cba43f1eb3": "加载更多项",
-  "3fe9728594a7340c": "清除筛选",
   "8a7c410410603e66": "没有工作项来源",
   "9dc61c4d451ce179": "为此项目添加 Markdown 任务文件夹、GitHub 仓库、Jira 项目或 Sentry issue。",
   "2253352adc39d2b0": "跟踪此项目的工作",

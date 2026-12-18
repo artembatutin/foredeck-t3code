@@ -319,6 +319,7 @@ Common reasons:
 every active delivery across projects and connected servers, with those that need you first.
 Opening one takes you to its item; on web and desktop you can also resume, merge or change the
 item's Work status from the row.
+On web and desktop its toolbar narrows the view to one project and searches titles, keys and labels.
 The view also lists what finished in the last 24 hours and names a project whose failed main
 check holds its queue.
 

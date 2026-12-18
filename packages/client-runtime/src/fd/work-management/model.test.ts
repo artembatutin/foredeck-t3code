@@ -48,7 +48,8 @@ import {
   workListGroup,
   workListGroupCount,
   workListGroups,
-  workRowAction,
+  workQueuePlaceLabel,
+  workRowMarksDone,
   workRowMeta,
   workShownLabels,
   workRunStatusLabel,
@@ -187,7 +188,7 @@ describe("compareWorkItems and holdWorkOrder", () => {
   });
 });
 
-describe("workRowAction", () => {
+describe("workRowMarksDone", () => {
   const todo = { status: "todo", blocked: false } as const;
   const inProgress = { status: "in_progress", blocked: false } as const;
   const blocked = { status: "in_progress", blocked: true } as const;
@@ -195,39 +196,31 @@ describe("workRowAction", () => {
   const cancelled = { status: "cancelled", blocked: false } as const;
 
   it.each([
-    [
-      "a finished run the panel offers to mark done",
-      inProgress,
-      "finished",
-      true,
-      null,
-      "mark-done",
-    ],
-    [
-      "a finished todo the panel offers to mark done",
-      todo,
-      "finished",
-      true,
-      undefined,
-      "mark-done",
-    ],
-    ["a delivery ready to merge", inProgress, null, false, "merge", "merge"],
-    ["Merge over Mark done", inProgress, "finished", true, "merge", "merge"],
-    ["a delivery Factory stopped that Resume moves", inProgress, null, false, "resume", "resume"],
-    ["a finished run the panel offers no Mark done for", inProgress, "finished", false, null, null],
-    ["a plan waiting on approval", todo, "finished", false, "delivery", null],
-    ["a delivery holding a finished run", inProgress, "finished", true, "delivery", null],
-    ["a blocked finished run", blocked, "finished", true, null, null],
-    ["a blocked delivery ready to merge", blocked, null, false, "merge", null],
-    ["a failed run", inProgress, "failed", true, null, null],
-    ["a run that needs input", inProgress, "needs-input", true, null, null],
-    ["a working thread", inProgress, "working", true, null, null],
-    ["an item nobody works on", inProgress, "unattended", true, null, null],
-    ["nothing to say", todo, null, true, null, null],
-    ["a done item", done, "finished", true, "merge", null],
-    ["a cancelled item", cancelled, "finished", true, "merge", null],
-  ] as const)("%s", (_name, item, signal, markDone, hint, expected) => {
-    expect(workRowAction({ item, signal, markDone, hint })).toBe(expected);
+    ["a finished run the panel offers to mark done", inProgress, "finished", true, false, true],
+    ["a finished todo the panel offers to mark done", todo, "finished", true, false, true],
+    ["a finished run the panel offers none for", inProgress, "finished", false, false, false],
+    ["a delivery holding a finished run", inProgress, "finished", true, true, false],
+    ["a blocked finished run", blocked, "finished", true, false, false],
+    ["a failed run", inProgress, "failed", true, false, false],
+    ["a run that needs input", inProgress, "needs-input", true, false, false],
+    ["nothing to say", todo, null, true, false, false],
+    ["a done item", done, "finished", true, false, false],
+    ["a cancelled item", cancelled, "finished", true, false, false],
+  ] as const)("%s", (_name, item, signal, markDone, held, expected) => {
+    expect(workRowMarksDone({ item, signal, markDone, held })).toBe(expected);
+  });
+});
+
+describe("workQueuePlaceLabel", () => {
+  it.each([
+    [{ kind: "next" }, "Queued 1st"],
+    [{ kind: "number", place: 2 }, "Queued 2nd"],
+    [{ kind: "number", place: 3, before: "fd-9" }, "Queued 3rd · before fd-9"],
+    [{ kind: "number", place: 12 }, "Queued 12th"],
+    [{ kind: "after", key: "fd-7" }, "Waits on fd-7"],
+    [{ kind: "owner" }, "Waits on you"],
+  ] as const)("%o", (place, expected) => {
+    expect(workQueuePlaceLabel(place)).toBe(expected);
   });
 });
 

@@ -178,12 +178,12 @@ describe("factoryQueuedPlaces", () => {
         undated("fd-nodate", { priority: "high" }),
       ]),
     ).toEqual([
-      "fd-high01 Next",
-      "fd-nodate 2",
-      "fd-ve64z8 3",
-      "fd-esz7fz 4",
-      "fd-low001 5",
-      "fd-none01 6",
+      "fd-high01 Queued 1st",
+      "fd-nodate Queued 2nd",
+      "fd-ve64z8 Queued 3rd",
+      "fd-esz7fz Queued 4th",
+      "fd-low001 Queued 5th",
+      "fd-none01 Queued 6th",
     ]);
   });
 
@@ -203,10 +203,10 @@ describe("factoryQueuedPlaces", () => {
         keyOf,
       ),
     ).toEqual([
-      "fd-free01 Next",
-      "fd-free02 2",
-      "fd-block1 after fd-known1",
-      "fd-block2 after id-unknown",
+      "fd-free01 Queued 1st",
+      "fd-free02 Queued 2nd",
+      "fd-block1 Waits on fd-known1",
+      "fd-block2 Waits on id-unknown",
     ]);
   });
 
@@ -225,18 +225,18 @@ describe("factoryQueuedPlaces", () => {
         (ref) => ref.itemId,
       ),
     ).toEqual([
-      "fd-low001 Next · before fd-high01",
-      "fd-medium 2",
-      "fd-low002 3 · before fd-mid001",
-      "fd-high01 after fd-low001",
-      "fd-mid001 after fd-low002",
+      "fd-low001 Queued 1st · before fd-high01",
+      "fd-medium Queued 2nd",
+      "fd-low002 Queued 3rd · before fd-mid001",
+      "fd-high01 Waits on fd-low001",
+      "fd-mid001 Waits on fd-low002",
     ]);
   });
 
-  it("names no Next when every queued item is blocked", () => {
+  it("numbers nothing when every queued item is blocked", () => {
     expect(
       places([item("fd-block1", { blocked: true, blockedBy: [WorkItemId.make("x")] })]),
-    ).toEqual(["fd-block1 after x"]);
+    ).toEqual(["fd-block1 Waits on x"]);
   });
 
   it("keeps an item waiting on its owner in place, unnumbered, and numbers the rest past it", () => {
@@ -250,13 +250,13 @@ describe("factoryQueuedPlaces", () => {
       ]),
     ).toEqual([
       "fd-owner1 Waits on you",
-      "fd-medium Next",
-      "fd-low001 2",
+      "fd-medium Queued 1st",
+      "fd-low001 Queued 2nd",
       "fd-owner2 Waits on you",
     ]);
   });
 
-  it("names no Next when every free queued item waits on its owner", () => {
+  it("numbers nothing when every free queued item waits on its owner", () => {
     expect(
       places([item("fd-owner1", { labels: [FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL] })]),
     ).toEqual(["fd-owner1 Waits on you"]);

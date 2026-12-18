@@ -6,6 +6,7 @@ import { FactoryIcon } from "lucide-react";
 import { Badge } from "../../components/ui/badge";
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from "../../components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
+import { lastFactorySearch } from "../kept-place";
 import { useFactoryFleet, useFactorySupported } from "./hooks";
 
 /** The sidebar's Factory entry, shown once any environment advertises Factory. */
@@ -42,7 +43,7 @@ function FactorySidebarButton() {
                 // Navigating again would drop the open item and filters from the URL.
                 if (active) return;
                 if (isMobile) setOpenMobile(false);
-                void navigate({ to: "/factory" });
+                void navigate({ to: "/factory", search: lastFactorySearch() });
               }}
             >
               <FactoryIcon />

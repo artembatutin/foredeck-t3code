@@ -196,6 +196,11 @@ vi.mock("../../components/ui/menu", () => ({
   MenuGroupLabel: world.passthrough,
   MenuCheckboxItem: (props: object) => createElement("div", props),
 }));
+vi.mock("../project-menu", () => ({
+  FdNeedsYouCount: () => null,
+  FdProjectMenu: ({ onChoose }: { onChoose: (key: string | null) => void }) =>
+    createElement("button", { type: "button", onClick: () => onChoose(null) }, "All projects"),
+}));
 vi.mock("../../components/ui/toggle-group", () => ({
   Toggle: world.passthrough,
   ToggleGroup: (props: object) => createElement("div", { ...props, "data-views": true }),
@@ -212,6 +217,7 @@ vi.mock("../../state/entities", () => ({
   useAllEnvironmentShellsBootstrapped: () => true,
   useProjects: () => world.projects,
   useThreadShells: () => world.shells,
+  useQuietThreadShell: () => null,
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (data: unknown) => ({ data, error: null, refresh: () => undefined }),
@@ -267,6 +273,7 @@ vi.mock("./WorkItemDetail", () => ({
 }));
 vi.mock("./shared", async (importOriginal) => ({
   workItemSignalTone: (await importOriginal<typeof import("./shared")>()).workItemSignalTone,
+  workStatusName: (await importOriginal<typeof import("./shared")>()).workStatusName,
   SOURCE_KIND_LABELS: { markdown: "Markdown" },
   WorkRepairNotice: () => null,
   WorkSourceGlyph: () => null,
@@ -304,14 +311,10 @@ vi.mock("./state", () => ({
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { Badge } from "../../components/ui/badge";
 import { FactoryWorkRowSignal } from "../factory";
+import { forgetKeptValues } from "../kept-place";
 import { useWorkCommentDrafts } from "./commentDraft";
-import { WorkStatusBadge } from "./shared";
-import {
-  newWorkItemSearch,
-  validateWorkSearch,
-  workListKeyStep,
-  WorkRouteView,
-} from "./WorkRouteView";
+import { WorkStatusBadge, WorkStatusMark } from "./shared";
+import { newWorkItemSearch, validateWorkSearch, WorkRouteView } from "./WorkRouteView";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
 const envA = EnvironmentId.make("env-a");
@@ -356,18 +359,28 @@ const labelOf = (children: unknown) =>
   isValidElement<{ children?: unknown }>(children) ? children.props.children : children;
 const linkTo = (itemId: string, environmentId: EnvironmentId = envA) =>
   workItemLinkTarget({ environmentId, projectId, ref: refOf(itemId) }).search;
+const openers = (root: ReactTestInstance) =>
+  root.findAll((node) => node.type === "button" && node.props["data-fd-row-open"] !== undefined);
+const deepTexts = (node: ReactTestInstance): Array<string> =>
+  node.children.flatMap((child) => (typeof child === "string" ? [child] : deepTexts(child)));
+/** A row's two lines from its opener: the key and title, then what its columns say. */
+const rowTexts = (opener: ReactTestInstance) => deepTexts(opener.parent!.parent!);
 const rows = (view: ReactTestRenderer) =>
-  view.root
-    .findAllByType("button")
-    .filter((node) => "aria-current" in node.props)
-    .map((node) => ({
-      current: node.props["aria-current"] === "true",
-      text: node
-        .findAllByType("span")
-        .flatMap((span) => span.children)
-        .filter((child) => typeof child === "string")
-        .join(" "),
-    }));
+  openers(view.root).map((node) => ({
+    current: node.props["aria-current"] === "true",
+    text: rowTexts(node).join(" "),
+  }));
+/** The two lines of the row that holds an item, by its key. */
+const rowText = (view: ReactTestRenderer, key: string) =>
+  rowTexts(
+    openers(
+      view.root.find(
+        (node) =>
+          node.props["data-work-item"] !== undefined &&
+          String(node.props["data-work-item"]).endsWith(`:${key}`),
+      ),
+    )[0]!,
+  ).join(" ");
 const groups = (view: ReactTestRenderer) =>
   view.root
     .findAll((node) => node.type === "section" && node.props["aria-labelledby"] !== undefined)
@@ -384,16 +397,7 @@ const groups = (view: ReactTestRenderer) =>
           .join(""),
         open: header.props["aria-expanded"] as boolean,
         toggle: () => header.props.onClick(),
-        rows: group
-          .findAllByType("button")
-          .filter((node) => "aria-current" in node.props)
-          .map(
-            (node) =>
-              node
-                .findAllByType("span")
-                .flatMap((span) => span.children)
-                .find((child) => typeof child === "string") as string,
-          ),
+        rows: openers(group).map((node) => rowTexts(node)[0]!),
       };
     });
 const details = (view: ReactTestRenderer) =>
@@ -408,7 +412,7 @@ const buttonLabelled = (view: ReactTestRenderer, label: string) =>
 /** The Clear filters under the toolbar, which is there only while something is applied. */
 const appliedClear = (view: ReactTestRenderer) =>
   view.root
-    .findAll((node) => node.props["data-work-applied"] === true)
+    .findAll((node) => node.props["data-fd-filters"] === "")
     .flatMap((applied) => applied.findAllByType("button"))
     .find((node) =>
       [node.props.children].flat().some((child) => labelOf(child) === "Clear filters"),
@@ -435,6 +439,7 @@ beforeEach(() => {
   stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "ready", assignedToMe: true })]]);
   setItem.mockImplementation((key: string, value: string) => void stored.set(key, value));
   vi.stubGlobal("window", {
+    addEventListener: () => undefined,
     setTimeout: globalThis.setTimeout.bind(globalThis),
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
     localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem },
@@ -509,6 +514,7 @@ afterEach(async () => {
   await act(async () => {
     for (const view of views) view.unmount();
   });
+  forgetKeptValues();
   views = [];
   vi.useRealTimers();
   vi.resetAllMocks();
@@ -900,11 +906,12 @@ describe("following a Work item link under a stored Ready view", () => {
     expect(groups(shown).find((group) => group.name === "Not started")?.rows).toEqual(["fd-open"]);
   });
 
-  it("reads further flat pages only while a filtered list comes up short", async () => {
+  it("reads a search's open matches to their end, and one page of its done ones", async () => {
     world.pageSize = 30;
     world.items = Array.from({ length: 90 }, (_, index) => item(`fd-first-${index}`));
     await open({ project: "env-a:project-a", q: "fd-first" });
-    expect(lastListRead()?.pageCount).toBe(1);
+    expect(lastListRead()).toMatchObject({ pageCount: 3, search: "fd-first" });
+    expect(lastClosedRead()).toMatchObject({ pageCount: 1, search: "fd-first" });
   });
 
   it.each([
@@ -1508,7 +1515,7 @@ describe("the Work filter toolbar", () => {
           `${node.type}:${node.props["data-filter-field"] ?? node.props["aria-label"] ?? textOf(node)}`,
       );
   const appliedRow = (view: ReactTestRenderer) =>
-    view.root.find((node) => node.props["data-work-applied"] === true);
+    view.root.findAll((node) => node.props["data-fd-filters"] === "")[0];
 
   beforeEach(() => {
     stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "ready", assignedToMe: false })]]);
@@ -1531,9 +1538,10 @@ describe("the Work filter toolbar", () => {
     const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
 
     expect(controlsOf(plain)).toEqual([
+      "button:All projects",
       "button:Open search",
       "input:Search work",
-      "button:Filter",
+      "button:Filters",
       "input:Find a filter",
       "button:assignee",
       "button:labels",
@@ -1544,7 +1552,7 @@ describe("the Work filter toolbar", () => {
     // Only the Filter button changes, to count the fields applied: the label, not the search.
     expect(controlsOf(filtered)).toEqual(
       controlsOf(plain).map((control) =>
-        control === "button:Filter" ? "button:Filter1" : control,
+        control === "button:Filters" ? "button:Filters1" : control,
       ),
     );
     const count = (view: ReactTestRenderer) =>
@@ -1556,7 +1564,7 @@ describe("the Work filter toolbar", () => {
     expect(controlsOf(plain).filter((control) => control.includes("Assigned to me"))).toEqual([]);
   });
 
-  it("keeps every control on one row at 730 px, the sort naming its order until the search folds", async () => {
+  it("keeps every control on one row at 730 px, the sort naming its order until it runs short of room", async () => {
     const view = await open({ project: "env-a:project-a" });
     const row = controlsRow(view);
     const classes = String(row.props.className).split(/\s+/);
@@ -1579,11 +1587,13 @@ describe("the Work filter toolbar", () => {
     );
     expect(sort.props["aria-label"]).toBe("Sort: Updated");
     expect(textOf(sort)).toBe("Updated");
-    // The order's name gives way at the width the search does, leaving the icon and its label.
+    // The order's name gives way before the search does, leaving the icon and its label.
     const name = sort.find((node) => node.type === "span" && textOf(node) === "Updated");
-    expect(String(name.props.className).split(/\s+/)).toContain(
-      `@max-[${fold![1]}rem]/work-toolbar:hidden`,
+    const unnamed = /@max-\[(\d+(?:\.\d+)?)rem\]\/work-toolbar:hidden/.exec(
+      String(name.props.className),
     );
+    expect(Number(unnamed![1])).toBeGreaterThan(Number(fold![1]));
+    expect(Number(unnamed![1]) * 16).toBeLessThan(730);
     const choices = row.find(
       (node) => node.props["data-menu-choices"] === true && node.props.value === "updated",
     );
@@ -1600,12 +1610,12 @@ describe("the Work filter toolbar", () => {
       node.findAllByType("button").filter((button) => textOf(button) === "Clear filters");
     const plain = await open({ project: "env-a:project-a" });
     expect(clearsIn(plain.root)).toEqual([]);
-    expect(appliedRow(plain).findAllByType("button")).toEqual([]);
+    expect(appliedRow(plain)).toBeUndefined();
 
     world.items = [item("fd-aaaaaa", { title: "Fix the box", labels: ["bug"] })];
     const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
     expect(clearsIn(controlsRow(filtered))).toEqual([]);
-    const applied = appliedRow(filtered);
+    const applied = appliedRow(filtered)!;
     expect(clearsIn(applied)).toHaveLength(1);
     expect(clearsIn(applied)[0]!.props.disabled).not.toBe(true);
     const order = applied.findAll(
@@ -1634,11 +1644,11 @@ describe("the Work filter toolbar", () => {
     expect(JSON.stringify(nothing.toJSON())).toContain("Nothing matches");
     expect(clears(nothing.root).map(textOf)).toEqual(["Clear search"]);
     // The empty list offers its own, so the row under the toolbar holds none.
-    expect(clears(appliedRow(nothing))).toEqual([]);
+    expect(appliedRow(nothing)).toBeUndefined();
 
     const found = await open({ project: "env-a:project-a", q: "login" });
     expect(clears(found.root).map(textOf)).toEqual(["Clear filters"]);
-    expect(clears(appliedRow(found))).toHaveLength(1);
+    expect(clears(appliedRow(found)!)).toHaveLength(1);
   });
 
   it("lists an applied label's chip outside the controls row", async () => {
@@ -1696,7 +1706,7 @@ describe("Work label and assignee filters", () => {
   });
 
   it("applies labels absent from the first page and resets pagination", async () => {
-    world.pageSize = 30;
+    world.pageSize = 6;
     world.items = [
       ...Array.from({ length: 35 }, (_, index) => item(`other-${index}`, { assignee: mine })),
       item("matching", { labels: ["later"], assignee: mine }),
@@ -1704,9 +1714,9 @@ describe("Work label and assignee filters", () => {
     const view = await open({ project: "env-a:project-a" });
     const more = view.root
       .findAllByType("button")
-      .find((node) => labelOf(node.props.children) === "Load more items")!;
+      .find((node) => labelOf(node.props.children) === "Load more open items")!;
     await act(async () => more.props.onClick());
-    expect(lastListRead()?.pageCount).toBe(2);
+    expect(lastListRead()?.pageCount).toBe(6);
     await openFilterField(view, "labels");
     const input = view.root.findByProps({ "aria-label": "Find a filter" });
     await act(async () => input.props.onChange({ target: { value: "lat" } }));
@@ -1812,7 +1822,7 @@ describe("the Work Filter menu", () => {
       } as Partial<TestItem>),
     ];
     const view = await open({ project: "env-a:project-a" });
-    const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filter");
+    const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filters");
     expect(menus).toHaveLength(1);
     expect(filterFields(view)).toEqual(["assignee", "type", "status", "labels"]);
     // The first level lists each field as a section of its top values, titled to open it.
@@ -2132,7 +2142,7 @@ describe("the Work Filter menu", () => {
         project(envA, "Other"),
       ];
       const reopen = async () => {
-        await act(async () => buttonLabelled(projectView, "Projects")!.props.onClick());
+        await act(async () => buttonLabelled(projectView, "All projects")!.props.onClick());
         expect(world.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
         await act(async () => projectView.unmount());
         const page = await open({});
@@ -2345,35 +2355,48 @@ describe("grouping the list by whose move it is", () => {
   it.each([
     ["a search", { q: "fd-" }],
     ["a label filter", { labels: ["work"] }],
-  ])("shows All as one flat list in one read while %s is on", async (_, filter) => {
+  ])("keeps the groups while %s is on, each counting its matches", async (_, filter) => {
     world.items = world.items.map((entry) => ({ ...entry, labels: ["work"] }));
     const view = await open({ project: "env-a:project-a", ...filter });
-    expect(groups(view)).toEqual([]);
-    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual([
-      "fd-done-1",
-      "fd-asks",
-      "fd-new",
-      "fd-runs",
-      "fd-gone",
-      "fd-later",
+    expect(summary(view)).toEqual([
+      { header: "Needs you1", open: true, rows: ["fd-asks"] },
+      { header: "In progress1", open: true, rows: ["fd-runs"] },
+      { header: "Not started2", open: true, rows: ["fd-new", "fd-later"] },
+      { header: "Done2", open: false, rows: [] },
     ]);
-    expect(listReads().every((input) => input.statuses === undefined)).toBe(true);
   });
 
-  it("lists the item a search names by its key first, then the rest in the list's order", async () => {
+  it("opens a folded group that holds the only matches, which can be folded again", async () => {
+    const view = await open({ project: "env-a:project-a", q: "fd-done" });
+    expect(summary(view)).toEqual([{ header: "Done1", open: true, rows: ["fd-done-1"] }]);
+    await act(async () => groups(view)[0]!.toggle());
+    expect(summary(view)).toEqual([{ header: "Done1", open: false, rows: [] }]);
+    await act(async () => groups(view)[0]!.toggle());
+    expect(summary(view)).toEqual([{ header: "Done1", open: true, rows: ["fd-done-1"] }]);
+  });
+
+  it("opens the folded group of the item a search names by its key", async () => {
+    world.items = [...world.items, item("fd-other", { title: "After fd-gone" })];
+    const view = await open({ project: "env-a:project-a", q: "fd-gone" });
+    expect(summary(view)).toEqual([
+      { header: "Not started1", open: true, rows: ["fd-other"] },
+      { header: "Done1", open: true, rows: ["fd-gone"] },
+    ]);
+  });
+
+  it("lists the item a search names by its key first in its group", async () => {
     world.items = [
       item("fd-newer", { title: "After fd-later", updatedAt: "2026-11-01T00:00:00.000Z" }),
       ...world.items,
     ];
     const view = await open({ project: "env-a:project-a", q: "fd-later" });
-    expect(groups(view)).toEqual([]);
-    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-later", "fd-newer"]);
+    expect(summary(view)).toEqual([
+      { header: "Not started2", open: true, rows: ["fd-later", "fd-newer"] },
+    ]);
   });
 
-  it("brings the groups and Done's fold back once the search is cleared", async () => {
+  it("brings every group and Done's fold back once the search is cleared", async () => {
     const view = await open({ project: "env-a:project-a", q: "fd-done" });
-    expect(groups(view)).toEqual([]);
-    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-done-1"]);
     await act(async () =>
       view.update(
         createElement(WorkRouteView, {
@@ -2387,6 +2410,24 @@ describe("grouping the list by whose move it is", () => {
       { header: "Not started2", open: true },
       { header: "Done", open: false },
     ]);
+  });
+
+  it("comes back with its folds as they were left, after another page was open", async () => {
+    const toggle = (view: ReactTestRenderer, name: string) =>
+      act(async () =>
+        groups(view)
+          .find((group) => group.name === name)!
+          .toggle(),
+      );
+    const left = await open({ project: "env-a:project-a" });
+    await toggle(left, "Needs you");
+    await toggle(left, "Done");
+    const folds = summary(left).map(({ open }) => open);
+    expect(folds).toEqual([false, true, true, true]);
+    await act(async () => left.unmount());
+    views = [];
+    const back = await open({ project: "env-a:project-a" });
+    expect(summary(back).map(({ open }) => open)).toEqual(folds);
   });
 
   it("opens on All, Needs you first, with no stored view", async () => {
@@ -2474,31 +2515,27 @@ describe("an item another item holds", () => {
   const held = (itemId: string) =>
     item(itemId, { blocked: true, blockedBy: ["fd-first"], updatedAt: "2026-10-30T00:00:00.000Z" });
   /** A row signal that hints `queued` for the keys given and places them as Factory does. */
-  const queueing = (queued: ReadonlyArray<string>, badge?: { key: string; text: string }) =>
-    Object.assign(
-      ({ item: shown, fallback }: { item: TestItem; fallback: ReactNode }) =>
-        badge?.key === shown.key ? createElement("span", null, badge.text) : fallback,
-      {
-        GroupHints: ({
-          children,
-        }: {
-          children: (hintOf: (entry: { key: string }) => string | null) => ReactNode;
-        }) => children((entry) => (queued.includes(entry.key) ? "queued" : null)),
-        queuePlaces: (
-          items: ReadonlyArray<TestItem>,
-          keyOf: (ref: { sourceId: string; itemId: string }) => string | undefined,
-        ) =>
-          items.map((entry) => ({
-            item: entry,
-            place: entry.blocked
-              ? {
-                  kind: "after",
-                  key: keyOf({ sourceId, itemId: entry.blockedBy[0]! }) ?? entry.blockedBy[0],
-                }
-              : { kind: "next" },
-          })),
-      },
-    );
+  const queueing = (queued: ReadonlyArray<string>) =>
+    Object.assign(({ fallback }: { item: TestItem; fallback: ReactNode }) => fallback, {
+      GroupHints: ({
+        children,
+      }: {
+        children: (hintOf: (entry: { key: string }) => string | null) => ReactNode;
+      }) => children((entry) => (queued.includes(entry.key) ? "queued" : null)),
+      queuePlaces: (
+        items: ReadonlyArray<TestItem>,
+        keyOf: (ref: { sourceId: string; itemId: string }) => string | undefined,
+      ) =>
+        items.map((entry) => ({
+          item: entry,
+          place: entry.blocked
+            ? {
+                kind: "after",
+                key: keyOf({ sourceId, itemId: entry.blockedBy[0]! }) ?? entry.blockedBy[0],
+              }
+            : { kind: "next" },
+        })),
+    });
   const show = async (raw: Record<string, unknown>, rowSignal?: unknown) => {
     let view!: ReactTestRenderer;
     await act(async () => {
@@ -2512,19 +2549,6 @@ describe("an item another item holds", () => {
     views.push(view);
     return view;
   };
-  /** Every text a row's button holds, its accessible name, however deep it sits. */
-  const deepText = (node: ReactTestInstance): string =>
-    node.children.map((child) => (typeof child === "string" ? child : deepText(child))).join(" ");
-  const rowOf = (view: ReactTestRenderer, key: string) =>
-    deepText(
-      view.root
-        .find(
-          (node) =>
-            node.props["data-work-item"] !== undefined &&
-            String(node.props["data-work-item"]).endsWith(`:${key}`),
-        )
-        .find((node) => node.type === "button" && "aria-current" in node.props),
-    );
   const occurrences = (text: string, part: string) => text.split(part).length - 1;
   const boardPlace = (view: ReactTestRenderer, key: string) => {
     const props = view.root.findAllByType("aside").find((node) => node.props["data-board"])!.props;
@@ -2542,17 +2566,16 @@ describe("an item another item holds", () => {
 
   it("says what its row waits on instead of Blocked", async () => {
     const view = await show({ project: "env-a:project-a" });
-    const text = rowOf(view, "fd-held");
+    const text = rowText(view, "fd-held");
     expect(text).not.toContain("Blocked");
     expect(text).toContain("waits on fd-first");
-    expect(rowOf(view, "fd-first")).not.toContain("waits on");
+    expect(rowText(view, "fd-first")).not.toContain("waits on");
   });
 
   it("names a queued row's blocker once, as its place", async () => {
     const view = await show({ project: "env-a:project-a" }, queueing(["fd-held"]));
-    const text = rowOf(view, "fd-held");
-    expect(occurrences(text, "after fd-first")).toBe(1);
-    expect(text).not.toContain("waits on");
+    const text = rowText(view, "fd-held");
+    expect(occurrences(text, "Waits on")).toBe(1);
     expect(text).not.toContain("Blocked");
   });
 
@@ -2563,18 +2586,8 @@ describe("an item another item holds", () => {
       queueing(["fd-queued"]),
     );
     expect(boardPlace(view, "fd-held")).toBe("waits on fd-first");
-    expect(boardPlace(view, "fd-queued")).toBe("after fd-first");
+    expect(boardPlace(view, "fd-queued")).toBe("Waits on fd-first");
     expect(boardPlace(view, "fd-first")).toBeUndefined();
-  });
-
-  it("keeps the Blocked mark of a delivery that waits on the owner", async () => {
-    world.items = [...world.items, item("fd-owner")];
-    const view = await show(
-      { project: "env-a:project-a" },
-      queueing([], { key: "fd-owner", text: "Blocked" }),
-    );
-    expect(rowOf(view, "fd-owner")).toContain("Blocked");
-    expect(rowOf(view, "fd-held")).not.toContain("Blocked");
   });
 });
 
@@ -2681,31 +2694,6 @@ describe("a new search while its read is out", () => {
       "fd-bbbbbb:todo",
       "fd-eeeeee:in_progress",
     ]);
-  });
-});
-
-describe("workListKeyStep", () => {
-  it("moves down and up one row inside the list", () => {
-    expect(workListKeyStep("ArrowDown", 1, 4)).toBe(2);
-    expect(workListKeyStep("ArrowUp", 1, 4)).toBe(0);
-  });
-
-  it("does nothing past either end", () => {
-    expect(workListKeyStep("ArrowDown", 3, 4)).toBeNull();
-    expect(workListKeyStep("ArrowUp", 0, 4)).toBeNull();
-  });
-
-  it("jumps to the ends with Home and End", () => {
-    expect(workListKeyStep("Home", 2, 4)).toBe(0);
-    expect(workListKeyStep("End", 1, 4)).toBe(3);
-    expect(workListKeyStep("Home", 0, 4)).toBeNull();
-    expect(workListKeyStep("End", 3, 4)).toBeNull();
-  });
-
-  it("ignores other keys", () => {
-    for (const key of ["Enter", " ", "Escape", "ArrowLeft", "ArrowRight", "Tab", "j"]) {
-      expect(workListKeyStep(key, 1, 4)).toBeNull();
-    }
   });
 });
 
@@ -2858,7 +2846,7 @@ describe("the board layout", () => {
     expect(JSON.stringify(view.toJSON())).toContain("Nothing matches");
     const clear = view.root
       .findAllByType("button")
-      .find((node) => [node.props.children].flat().includes("Clear search"))!;
+      .find((node) => deepTexts(node).includes("Clear search"))!;
     await act(async () => clear.props.onClick());
     expect(world.navigate).toHaveBeenLastCalledWith(
       expect.objectContaining({ search: expect.not.objectContaining({ q: expect.anything() }) }),
@@ -3009,7 +2997,7 @@ describe("the page of projects", () => {
     const view = await open({});
     expect(projectRows(view)).toEqual([]);
     expect(lastListRead()).toBeDefined();
-    expect(buttonLabelled(view, "Projects")).toBeUndefined();
+    expect(buttonLabelled(view, "All projects")).toBeUndefined();
   });
 
   it("opens the project a link names without the page", async () => {
@@ -3038,7 +3026,7 @@ describe("the page of projects", () => {
     expect(
       project.root.findAllByType("aside").find((node) => node.props["data-board"]),
     ).toBeDefined();
-    await act(async () => buttonLabelled(project, "Projects")!.props.onClick());
+    await act(async () => buttonLabelled(project, "All projects")!.props.onClick());
     expect(world.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
     world.navigate.mockClear();
     // Escape with no item open goes the same way.
@@ -3255,6 +3243,7 @@ describe("a row under Factory's group headers", () => {
     presentation: { word: delivery.word, tone: delivery.tone, yours: delivery.yours },
     deliveryStatus: delivery.status,
     stage: delivery.stage,
+    stages: [],
     needsYou,
     pullRequestLine: undefined,
     action: null,
@@ -3272,18 +3261,6 @@ describe("a row under Factory's group headers", () => {
     views.push(view);
     return view;
   };
-  const deepText = (node: ReactTestInstance): string =>
-    node.children.map((child) => (typeof child === "string" ? child : deepText(child))).join(" ");
-  const rowOf = (view: ReactTestRenderer, key: string) =>
-    deepText(
-      view.root
-        .find(
-          (node) =>
-            node.props["data-work-item"] !== undefined &&
-            String(node.props["data-work-item"]).endsWith(`:${key}`),
-        )
-        .find((node) => node.type === "button" && "aria-current" in node.props),
-    );
   const groupOf = (view: ReactTestRenderer, key: string) =>
     groups(view).find((group) => group.rows.includes(key))?.name;
   const occurrences = (text: string, part: string) => text.split(part).length - 1;
@@ -3310,16 +3287,18 @@ describe("a row under Factory's group headers", () => {
     ];
   });
 
-  it("shows a queued row's place under Queued without a Queued badge, and the badge in a search", async () => {
+  it("shows a queued row's place under Queued", async () => {
     const grouped = await show({});
     expect(groupOf(grouped, "fd-queued")).toBe("Queued");
-    const text = rowOf(grouped, "fd-queued");
-    expect(text).toContain("Next");
-    expect(text).not.toContain("Queued");
+    const text = rowText(grouped, "fd-queued");
+    expect(text).toContain("Queued 1st");
+  });
 
+  it("says a queued row a search finds is queued, with no place among its matches", async () => {
     const found = await show({ q: "Cache" });
-    expect(groups(found)).toEqual([]);
-    expect(rowOf(found, "fd-queued")).toContain("Queued");
+    expect(groupOf(found, "fd-queued")).toBe("Queued");
+    expect(rowText(found, "fd-queued")).toContain("Queued");
+    expect(rowText(found, "fd-queued")).not.toContain("1st");
   });
 
   /** A blocked delivery of an item, listed as Factory's fleet lists it. */
@@ -3348,7 +3327,7 @@ describe("a row under Factory's group headers", () => {
       },
     ])[0]!;
 
-  it("says Needs you and the owner's question on a row blocked on their decision", async () => {
+  it("says it asks you and the owner's question on a row blocked on their decision", async () => {
     world.items = [
       item("fd-ask", {
         title: "Run the workflow",
@@ -3368,8 +3347,8 @@ describe("a row under Factory's group headers", () => {
     ];
     const view = await show({});
     expect(groupOf(view, "fd-ask")).toBe("Needs you");
-    const text = rowOf(view, "fd-ask");
-    expect(text).toContain("Needs you");
+    const text = rowText(view, "fd-ask");
+    expect(text).toContain("Asks you");
     expect(text).toContain("Enable GitHub Actions on the repository and add the dependency secret");
     expect(text).not.toContain("needs your decision");
     // The tracker's status stays in the panel.
@@ -3410,13 +3389,13 @@ describe("a row under Factory's group headers", () => {
         ],
       }),
     ];
-    const text = rowOf(await show({}), "fd-review");
+    const text = rowText(await show({}), "fd-review");
     expect(text).toContain(ask);
-    expect(text).toContain("Needs you");
+    expect(text).toContain("Asks you");
     expect(text).not.toContain("stopped repairing");
   });
 
-  it("says Factory stopped and Blocked, not Needs you, on a row blocked with no ask", async () => {
+  it("says Blocked and why, not that it asks, on a row blocked with no ask", async () => {
     world.items = [item("fd-stopped", { title: "Fix login", status: "in_progress" })];
     world.fleetRows = [
       blockedRow("fd-stopped", {
@@ -3427,15 +3406,13 @@ describe("a row under Factory's group headers", () => {
     ];
     const view = await show({});
     expect(groupOf(view, "fd-stopped")).toBe("Needs you");
-    const text = rowOf(view, "fd-stopped");
-    expect(text).toContain(
-      "Factory stopped: The review blocked on the same findings after a repair",
-    );
+    const text = rowText(view, "fd-stopped");
+    expect(text).toContain("Blocked The review blocked on the same findings after a repair");
     expect(text).toContain("Blocked");
-    expect(text).not.toContain("Needs you");
+    expect(text).not.toContain("Asks you");
   });
 
-  it("says a delivery's state once, as a word and a glyph tone, its one badge the item's status", async () => {
+  it("says a delivery's state once, in words, with no badge", async () => {
     world.items = [item("fd-stopped", { title: "Fix login", status: "in_progress" })];
     world.fleetRows = [
       blockedRow("fd-stopped", {
@@ -3452,20 +3429,14 @@ describe("a row under Factory's group headers", () => {
     );
     const marked = (attribute: string) =>
       row.findAll((node) => typeof node.type === "string" && node.props[attribute] !== undefined);
-    expect(marked("data-row-delivery-state").map((node) => deepText(node).trim())).toEqual([
+    expect(marked("data-row-state-phrase").map((node) => deepTexts(node).join(""))).toEqual([
       "Blocked",
     ]);
-    expect(marked("data-row-glyph-tone").map((node) => node.props["data-row-glyph-tone"])).toEqual([
-      "attention",
-    ]);
-    // Its one badge is the item's own status; the delivery draws none.
-    expect(row.findAllByType(WorkStatusBadge).map((node) => node.props.status.status)).toEqual([
-      "in_progress",
-    ]);
+    expect(row.findAllByType(WorkStatusBadge)).toEqual([]);
     expect(row.findAllByType(Badge)).toEqual([]);
   });
 
-  it("shows each row's own status at the right under every group, as Factory's rows do", async () => {
+  it("marks each row with its own status under every group, as Factory's rows do", async () => {
     world.items = [
       item("fd-queued", { labels: [FACTORY_AUTOPILOT_LABEL], title: "Cache plans" }),
       item("fd-running", { title: "Port sync", status: "in_progress" }),
@@ -3479,7 +3450,7 @@ describe("a row under Factory's group headers", () => {
             node.props["data-work-item"] !== undefined &&
             String(node.props["data-work-item"]).endsWith(`:${key}`),
         )
-        .findAllByType(WorkStatusBadge)
+        .findAllByType(WorkStatusMark)
         .map((node) => node.props.status.status);
     expect(groupOf(view, "fd-queued")).toBe("Queued");
     expect(statusOf("fd-queued")).toEqual(["todo"]);
@@ -3514,7 +3485,7 @@ describe("a row under Factory's group headers", () => {
     });
   });
 
-  it("offers no Resume on a row that asks the owner first", async () => {
+  it("offers Resume on a row that asks its owner in a comment, as Factory's row does", async () => {
     world.items = [item("fd-ask", { title: "Run the workflow", status: "in_progress" })];
     world.fleetRows = [
       blockedRow("fd-ask", {
@@ -3523,17 +3494,13 @@ describe("a row under Factory's group headers", () => {
           "The author needs your decision to go on:\n- Pick the release channel\nAnswer in a comment on the item, then Resume.",
       }),
     ];
-    expect(resumeOf(await show({}), "fd-ask")).toBeUndefined();
+    expect(resumeOf(await show({}), "fd-ask")).toBeDefined();
   });
 
-  it("names a running delivery's stage once under In progress", async () => {
+  it("says a running delivery's stage once, grouped or found by a search", async () => {
     const view = await show({});
     expect(groupOf(view, "fd-running")).toBe("In progress");
-    const text = rowOf(view, "fd-running");
-    expect(occurrences(text, "Author")).toBe(1);
-    expect(text).not.toContain("Running");
-
-    const found = await show({ q: "Port" });
-    expect(rowOf(found, "fd-running")).toContain("Running · Author");
+    expect(occurrences(rowText(view, "fd-running"), "Author")).toBe(1);
+    expect(occurrences(rowText(await show({ q: "Port" }), "fd-running"), "Author")).toBe(1);
   });
 });

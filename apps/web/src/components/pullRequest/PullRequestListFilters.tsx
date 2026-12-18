@@ -119,7 +119,7 @@ export function PullRequestSearchInput({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <InputGroup className="min-w-0 flex-1 **:[input]:h-9 sm:**:[input]:h-8">
+    <InputGroup className="min-w-0 flex-1">
       <InputGroupAddon>
         {busy ? <Spinner aria-hidden /> : <SearchIcon aria-hidden />}
       </InputGroupAddon>
@@ -127,6 +127,8 @@ export function PullRequestSearchInput({
       <InputGroupInput
         type="text"
         role="searchbox"
+        data-workspace-focus-default=""
+        size="sm"
         value={draft ?? value}
         onFocus={() => setDraft(value)}
         onBlur={() => setDraft(null)}
@@ -166,7 +168,7 @@ export const pullRequestProjectKey = (project: {
   readonly environmentId: EnvironmentId;
 }) => JSON.stringify([project.environmentId, project.id]);
 
-const DRAFT_OPTIONS = [
+export const DRAFT_OPTIONS = [
   {
     value: UNFILTERED_VALUE,
     label: msg({ context: "pull request filter" })`All`,
@@ -176,7 +178,7 @@ const DRAFT_OPTIONS = [
   { value: "hide", label: msg("Hide drafts"), Icon: EyeOffIcon },
 ] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<string>>>;
 
-const REVIEW_OPTIONS = [
+export const REVIEW_OPTIONS = [
   {
     value: UNFILTERED_VALUE,
     label: msg({ context: "pull request filter" })`All`,
@@ -192,7 +194,7 @@ const REVIEW_OPTIONS = [
   { value: "none", label: msg("No reviews"), Icon: CircleSlashIcon },
 ] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<string>>>;
 
-const CHECKS_OPTIONS = [
+export const CHECKS_OPTIONS = [
   {
     value: UNFILTERED_VALUE,
     label: msg({ context: "pull request filter" })`All`,
@@ -640,7 +642,7 @@ export function PullRequestFiltersMenu({
   ];
   return (
     <Menu onOpenChange={onOpenChange}>
-      <MenuTrigger render={<Button variant="outline" />}>
+      <MenuTrigger render={<Button size="sm" variant="outline" />}>
         <ListFilterIcon className="size-4" />
         <span>
           <T>Filters</T>
@@ -723,17 +725,23 @@ export function PullRequestFiltersMenu({
             />
           </>
         ) : null}
-        <MenuSeparator />
-        <PullRequestFilterRadioSubmenu
-          label={gt({ context: "pull request filter" })`Project`}
-          value={projectValue}
-          options={projectOptions}
-          onChange={(next) => {
-            const project = projects.find((candidate) => pullRequestProjectKey(candidate) === next);
-            if (project) onProject(project.id, project.environmentId);
-            else if (projectId !== undefined) onProject(undefined, undefined);
-          }}
-        />
+        {projects.length === 0 ? null : (
+          <>
+            <MenuSeparator />
+            <PullRequestFilterRadioSubmenu
+              label={gt({ context: "pull request filter" })`Project`}
+              value={projectValue}
+              options={projectOptions}
+              onChange={(next) => {
+                const project = projects.find(
+                  (candidate) => pullRequestProjectKey(candidate) === next,
+                );
+                if (project) onProject(project.id, project.environmentId);
+                else if (projectId !== undefined) onProject(undefined, undefined);
+              }}
+            />
+          </>
+        )}
       </MenuPopup>
     </Menu>
   );

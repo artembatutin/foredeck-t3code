@@ -277,6 +277,7 @@ import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { useFactoryPaletteActions } from "../fd/factory";
+import { lastWorkSearch } from "../fd/kept-place";
 import { useAgentReviewPaletteActions } from "../fd/pull-request-review";
 import {
   newWorkItemSearch,
@@ -1824,7 +1825,7 @@ function OpenCommandPaletteDialog(props: {
         ? scopeThreadRef(activeThread.environmentId, activeThread.id)
         : null,
       openWork: async () => {
-        await navigate({ to: "/work" });
+        await navigate({ to: "/work", search: lastWorkSearch() });
       },
       newWorkItem: async () => {
         await navigate({ to: "/work", search: newWorkItemSearch(router.latestLocation) });

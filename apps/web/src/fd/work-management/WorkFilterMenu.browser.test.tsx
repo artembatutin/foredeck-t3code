@@ -89,6 +89,7 @@ function Harness({
         statusMarks={offers.statusMarks}
         onChange={change}
         onOpen={(field) => setView({ field })}
+        onClear={null}
       />
     </div>
   );
@@ -132,7 +133,7 @@ const jiraOffers = offers({
 const noFilters: WorkListFilters = { ...filters, types: [] };
 const findField = () => page.getByRole("textbox", { name: "Find a filter" });
 // The button's name ends with how many fields are applied, once any is.
-const menuButton = () => page.getByRole("button", { name: /^Filter\s*\d*$/ });
+const menuButton = () => page.getByRole("button", { name: /^Filters\s*\d*$/ });
 const openMenu = () => userEvent.click(menuButton());
 const fieldTitles = {
   assignee: "Assignee",

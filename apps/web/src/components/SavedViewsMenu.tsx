@@ -1,5 +1,5 @@
 import { T, useGT, useMessages, select } from "gt-react";
-import { BookmarkIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "lucide-react";
+import { BookmarkIcon, CheckIcon, PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 import type * as Schema from "effect/Schema";
 import {
@@ -8,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/saved-views";
 
 import { getLocalStorageItem, useLocalStorage } from "../hooks/useLocalStorage";
-import { randomUUID } from "../lib/utils";
+import { cn, randomUUID } from "../lib/utils";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -143,21 +143,28 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
     setEditor(null);
   }
 
+  const triggerLabel =
+    selectedView === undefined
+      ? savedViewsLabel
+      : modified
+        ? gt`${{ view: selectedView.name }} (modified)`
+        : selectedView.name;
   return (
     <>
       <Menu>
         <SharedTooltipTrigger
           render={
-            <MenuTrigger render={<Button variant="outline" />} aria-label={savedViewsLabel} />
+            <MenuTrigger
+              render={<Button size="icon-sm" variant="outline" />}
+              aria-label={triggerLabel}
+            />
           }
-          label={selectedView?.name ?? savedViewsLabel}
+          label={triggerLabel}
         >
-          <BookmarkIcon aria-hidden className="size-4" />
-          <span className="max-w-40 truncate">
-            {selectedView?.name ?? gt({ context: "saved filter views menu" })`Views`}
-          </span>
-          {modified ? <span aria-label={gt`Modified view`}>*</span> : null}
-          <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
+          <BookmarkIcon
+            aria-hidden
+            className={cn("size-4", selectedView !== undefined && !modified && "fill-current")}
+          />
         </SharedTooltipTrigger>
         <MenuPopup align="start">
           {views.map((view) => (

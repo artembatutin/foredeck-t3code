@@ -106,6 +106,16 @@ import { isTerminalFocused } from "~/lib/terminalFocus";
 import { PanelLayoutControls, RightPanelMaximizeControl } from "../chat/PanelLayoutControls";
 import { Button } from "../ui/button";
 import { SidebarInset, useMobileSidebarSheetMounted } from "../ui/sidebar";
+import { keepValue, keptValue, useKeptScroll, useKeptState } from "~/fd/kept-place";
+import { FdClearFilters } from "~/fd/list-filters";
+import { useFdEscapeClosesPanel, useFdListKeys } from "~/fd/list-keys";
+import {
+  clearPullRequestFilters,
+  PullRequestFilterChips,
+  PullRequestProjectMenu,
+  usePullRequestCoversList,
+  pullRequestSearchOnly,
+} from "~/fd/pull-request-list";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useOpenPanelPullRequestUrl } from "~/hooks/useOpenPanelPullRequestUrl";
@@ -197,6 +207,35 @@ function usePendingListEntries(
       }),
     ),
   );
+}
+
+interface PullRequestListPage {
+  key: string;
+  size: number;
+  cursors: Readonly<Record<string, PullRequestListCursors>> | null;
+  /**
+   * An environment can say it has more without saying where to carry on from — its provider has
+   * no cursor to give — and a continuation naming only the others would strand its rows on the
+   * host forever.
+   */
+  regrown: ReadonlyArray<string>;
+  /** The turn refreshes a continuation was read under; a later turn makes its cursors stale. */
+  turn: string;
+  /** Reads that failed before this page, kept as they were asked so Retry can repeat them. */
+  failed: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>>;
+}
+
+interface PullRequestListOrder {
+  key: string;
+  source: MergedPullRequestList;
+  entries: ReadonlyArray<EnvironmentPullRequestEntry>;
+}
+
+/** The rows and continuation the page was left with, for the one list they answer. */
+const KEPT_LIST = "pull-requests-list";
+interface KeptPullRequestList {
+  readonly page: PullRequestListPage;
+  readonly ordered: PullRequestListOrder;
 }
 
 export function PullRequestsPage() {
@@ -317,6 +356,7 @@ export function PullRequestsPage() {
       state: patch.state ?? search.state,
     });
     writePullRequestListPreferences(currentPreferences);
+    setKeptList(null);
     updateSearch(patch);
   };
 
@@ -344,42 +384,28 @@ export function PullRequestsPage() {
   const scopeKey = `${environmentKey}:${assignmentKey}:${search.state}:${search.involvement}:${scopedProjectId ?? ""}:${search.host ?? ""}:${search.draft ?? ""}:${search.review ?? ""}:${search.checks ?? ""}:${search.author ?? ""}:${search.labels?.join("\u0000") ?? ""}`;
   const filterKey = `${scopeKey}:${sentQuery}`;
   const statsScope: PullRequestStatsScope = { key: filterKey, policy: statsPolicy };
-  const [page, setPage] = useState<{
-    key: string;
-    size: number;
-    cursors: Readonly<Record<string, PullRequestListCursors>> | null;
-    /**
-     * An environment can say it has more without saying where to carry on from — its provider has
-     * no cursor to give — and a continuation naming only the others would strand its rows on the
-     * host forever.
-     */
-    regrown: ReadonlyArray<string>;
-    /** The turn refreshes a continuation was read under; a later turn makes its cursors stale. */
-    turn: string;
-    /** Reads that failed before this page, kept as they were asked so Retry can repeat them. */
-    failed: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>>;
-  }>({
+  // fd: a list left with more than its first page comes back with them, until its scope changes.
+  const [keptList, setKeptList] = useState(() =>
+    keptValue<KeptPullRequestList | null>(KEPT_LIST, null),
+  );
+  const restoredList =
+    keptList?.page.key === filterKey && keptList.page.cursors !== null ? keptList : null;
+  const openingPage = restoredList?.page ?? {
     key: filterKey,
     size: PAGE_SIZE,
     cursors: null,
     regrown: [],
     turn: turnRefreshToken,
     failed: [],
-  });
+  };
+  const [page, setPage] = useState<PullRequestListPage>(openingPage);
   const pageSize = page.key === filterKey ? page.size : PAGE_SIZE;
   const sentCursors = page.key === filterKey ? page.cursors : null;
   const sentRegrown = page.key === filterKey ? page.regrown : [];
   const sentFailed = page.key === filterKey ? page.failed : [];
 
   if (page.key !== filterKey) {
-    setPage({
-      key: filterKey,
-      size: PAGE_SIZE,
-      cursors: null,
-      regrown: [],
-      turn: turnRefreshToken,
-      failed: [],
-    });
+    setPage(openingPage);
   }
 
   const listTargetsFor = (queries: typeof environmentQueries) =>
@@ -505,11 +531,9 @@ export function PullRequestsPage() {
     data: MergedPullRequestList;
     partitions?: PullRequestPartitionsSnapshot;
   } | null>(null);
-  const [ordered, setOrdered] = useState<{
-    key: string;
-    source: MergedPullRequestList;
-    entries: ReadonlyArray<EnvironmentPullRequestEntry>;
-  } | null>(null);
+  const [ordered, setOrdered] = useState<PullRequestListOrder | null>(
+    restoredList?.ordered ?? null,
+  );
   const [overrides, setOverrides] = useState<ReadonlyMap<string, PullRequestListOverride>>(
     () => new Map(),
   );
@@ -678,6 +702,9 @@ export function PullRequestsPage() {
     );
   }
 
+  // After the answer above, which would otherwise order the first page alone.
+  if (page.key !== filterKey && restoredList !== null) setOrdered(restoredList.ordered);
+
   // From this question's own answer, never from the rows being held while it travels: a
   // continuation is a boundary in one listing, and carrying one across a search would ask the new
   // question to start where the old one stopped — skipping its newest matches entirely.
@@ -735,6 +762,11 @@ export function PullRequestsPage() {
   // Every list read refetches itself when a turn completes, but a continuation would refetch only
   // its later page and strand the rows before it, so the whole loaded list is asked for again.
   if (sentCursors !== null && page.turn !== turnRefreshToken) setPage(collapsedPage());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the pages loaded for when the page is opened again
+  useEffect(() => {
+    if (page.key !== filterKey || ordered?.key !== filterKey) return;
+    keepValue(KEPT_LIST, { page, ordered });
+  }, [filterKey, page, ordered]);
 
   const refreshList = (includeRelated = false, actedEnvironmentId?: EnvironmentId) => {
     const related = (
@@ -799,6 +831,8 @@ export function PullRequestsPage() {
   const shownHeldAuthored = usePendingListEntries(overlayInput, heldPartitions?.authored);
   const shownHeldReviewing = usePendingListEntries(overlayInput, heldPartitions?.reviewing);
   const scrollRef = useRef<HTMLDivElement>(null);
+  useKeptScroll(scrollRef, "pull-requests");
+  useFdListKeys(scrollRef, { follow: false });
   const {
     entries,
     listedPullRequestTabStatuses,
@@ -1031,6 +1065,7 @@ export function PullRequestsPage() {
   const {
     hosts,
     displayGroups,
+    reasons,
     shownCount,
     hostActionsOf,
     closeSweepRows,
@@ -1150,12 +1185,13 @@ export function PullRequestsPage() {
   );
   const rightPanelAvailable = selectedPullRequestSurface !== null;
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
-  const [maximized, setMaximized] = useState(false);
-  const rightPanelMaximized = rightPanelState.isOpen && maximized;
+  const [maximized, setMaximized] = useKeptState("pull-requests-maximized", false);
+  const { area: pageArea, narrow: panelCoversList } = usePullRequestCoversList();
+  const rightPanelMaximized = rightPanelState.isOpen && (maximized || panelCoversList);
   if (!rightPanelState.isOpen && maximized) setMaximized(false);
   const toggleRightPanelMaximized = () => {
     if (rightPanelState.isOpen) {
-      setMaximized((value) => !value);
+      if (!panelCoversList) setMaximized(!maximized);
       return;
     }
     // A closed panel opens straight into maximized.
@@ -1217,6 +1253,16 @@ export function PullRequestsPage() {
     useRightPanelStore.getState().show(rightPanelRef);
     selectSurfaceInUrl(selectedPullRequestSurface);
   };
+  useFdEscapeClosesPanel(
+    rightPanelState.isOpen && rightPanelAvailable
+      ? () => {
+          const row = scrollRef.current?.querySelector<HTMLElement>('button[aria-current="true"]');
+          toggleRightPanel();
+          // A covered list takes focus only once it is back.
+          requestAnimationFrame(() => row?.focus());
+        }
+      : null,
+  );
 
   const unavailableProjects = new Map(
     listErrors.map(
@@ -1247,7 +1293,7 @@ export function PullRequestsPage() {
     <PullRequestSearchInput
       value={search.q ?? ""}
       label={gt`Search pull requests`}
-      placeholder={gt`Search pull requests, or label:bug`}
+      placeholder={gt`Search by title or number, or label:bug`}
       busy={typedQuery.length > 0 && (!querySettled || showingCarried)}
       onChange={(query) => updateListScope({ q: query || undefined })}
       onSubmit={submitQuery}
@@ -1280,7 +1326,7 @@ export function PullRequestsPage() {
       )}
       data-workspace-titlebar-controls
     >
-      {rightPanelState.isOpen ? (
+      {rightPanelState.isOpen && !panelCoversList ? (
         <RightPanelMaximizeControl
           maximized={rightPanelMaximized}
           onToggle={toggleRightPanelMaximized}
@@ -1293,6 +1339,7 @@ export function PullRequestsPage() {
   const listError = listQuery.error
     ? `${environmentLabels.get(listQuery.error.environmentId) || gt`Environment`}: ${listQuery.error.message}`
     : null;
+  const clearFilters = clearPullRequestFilters(search, updateListScope);
   const carriedToNothing =
     shownCount === 0 &&
     typedQuery.length === 0 &&
@@ -1333,11 +1380,17 @@ export function PullRequestsPage() {
           canLoadMore={listData?.truncated === true && (canContinue || pageSize < MAX_PAGE_SIZE)}
           loadingMore={loadingMore}
           onClearQuery={() => updateListScope({ q: undefined })}
+          clearFilters={
+            clearFilters === null || pullRequestSearchOnly(search) ? undefined : (
+              <FdClearFilters onClick={clearFilters} />
+            )
+          }
           onLoadMore={loadMore}
         />
       ) : (
         <PullRequestListGroups
           groups={displayGroups}
+          reasons={reasons}
           environmentLabels={capableEnvironments.length > 1 ? environmentLabels : null}
           query={typedParsed.text}
           selected={selected}
@@ -1413,7 +1466,9 @@ export function PullRequestsPage() {
     <PullRequestCompactFilterMenu
       label={gt`Sort pull requests`}
       triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-      triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
+      triggerLabel={resolve(
+        (SORT_OPTIONS.find((option) => option.value === sort) ?? SORT_OPTIONS[0]).label,
+      )}
       outlined
       value={sort}
       options={resolveFilterOptions(SORT_OPTIONS, resolve)}
@@ -1421,7 +1476,7 @@ export function PullRequestsPage() {
     />
   );
   const filtersMenu = (
-    <PullRequestFiltersMenuInSidebarOrder
+    <PullRequestFiltersMenu
       onOpenChange={setFiltersOpen}
       state={search.state}
       stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
@@ -1454,16 +1509,27 @@ export function PullRequestsPage() {
       server={scopedEnvironmentId ?? undefined}
       serverOptions={serverMenuOptions}
       onServer={(server) => updateListScope({ environmentId: server, projectId: undefined })}
-      projects={scopedProjects}
-      projectId={scopedProjectId}
-      projectEnvironmentId={scopedProject?.environmentId}
+      projects={[]}
+      projectId={undefined}
+      projectEnvironmentId={undefined}
       unavailable={unavailableProjects}
-      onProject={(projectId, environmentId) =>
-        updateListScope(environmentId === undefined ? { projectId } : { projectId, environmentId })
+      onProject={() => {}}
+    />
+  );
+  const projectMenu = (
+    <PullRequestProjectMenuInSidebarOrder
+      projects={scopedProjects}
+      chosen={scopedProject ?? null}
+      groups={displayGroups}
+      unavailable={unavailableProjects}
+      // The server came with the project, so it goes with it.
+      onChoose={(project) =>
+        updateListScope({ projectId: project?.id, environmentId: project?.environmentId })
       }
     />
   );
   const columnProps = {
+    projectMenu,
     refreshing,
     onRefresh: () => void refreshFromHost(),
     searchValue: search.q ?? "",
@@ -1482,6 +1548,15 @@ export function PullRequestsPage() {
         kind={PULL_REQUEST_SAVED_VIEWS}
         preferences={search}
         onApply={(preferences) => updateListScope(pullRequestSavedViewPatch(preferences))}
+      />
+    ),
+    filterChips: (
+      <PullRequestFilterChips
+        search={search}
+        hosts={hostMenuOptions}
+        servers={serverMenuOptions}
+        clears={shownCount > 0}
+        onChange={updateListScope}
       />
     ),
     rightPanelControl: !pullRequestsSupported ? null : (
@@ -1642,7 +1717,7 @@ export function PullRequestsPage() {
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
-      <div className="relative flex min-h-0 flex-1">
+      <div ref={pageArea} className="relative flex min-h-0 flex-1">
         {pullRequestsSupported && rightPanelPresent ? openPanelControls : null}
         <PullRequestsColumn {...columnProps} />
 
@@ -1780,10 +1855,10 @@ export function PullRequestsPage() {
   );
 }
 
-function PullRequestFiltersMenuInSidebarOrder(
-  props: ComponentProps<typeof PullRequestFiltersMenu>,
+function PullRequestProjectMenuInSidebarOrder(
+  props: ComponentProps<typeof PullRequestProjectMenu>,
 ) {
   const sidebarProjectGroups = useSidebarProjectGroups();
   const projects = sortProjectsByGroupOrder(props.projects, sidebarProjectGroups);
-  return <PullRequestFiltersMenu {...props} projects={projects} />;
+  return <PullRequestProjectMenu {...props} projects={projects} />;
 }

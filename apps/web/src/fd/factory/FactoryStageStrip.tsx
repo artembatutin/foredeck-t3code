@@ -1,8 +1,6 @@
-import type { FactoryStageStep } from "@t3tools/client-runtime/fd/factory";
-import { useGT } from "gt-react";
-import type { CSSProperties, ReactNode } from "react";
+import type { FactoryRowStateTone, FactoryStageStep } from "@t3tools/client-runtime/fd/factory";
+import type { ReactNode } from "react";
 
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 
 /**
@@ -15,9 +13,6 @@ const lookOf = (step: FactoryStageStep, waitsOnOwner: boolean): StageLook =>
   step.state === "current" && waitsOnOwner ? "waiting" : step.state;
 
 const isAt = (step: FactoryStageStep) => step.state === "current" || step.state === "failed";
-
-/** A pipeline this long names only the step it is at on a row, whose column could not hold them all. */
-const NAMED_STEPS = 5;
 
 const HALO = (
   <>
@@ -88,127 +83,71 @@ export function StageMark({ look }: { look: StageLook }) {
 export const lineClass = (reached: boolean) =>
   reached ? "bg-muted-foreground/70" : "bg-muted-foreground/25";
 
-/**
- * A delivery's pipeline on one line of a list row, spans since a row is a button: the step the delivery
- * is at says its name, or `word` where its state says more, and its time. The other steps are named
- * too where the column has room; hovering lists every step with its time.
- */
-export function FactoryStageLine({
+const DOT: Record<FactoryRowStateTone, string> = {
+  yours: "bg-warning",
+  failed: "bg-destructive",
+  working: "bg-foreground",
+  idle: "bg-muted-foreground",
+};
+
+/** A delivery's pipeline on a list row: a dot a step, the one it is at in its state's colour. */
+export function FactoryStageDots({
   steps,
-  word,
-  waitsOnOwner = false,
-  elapsed,
-  sinceTitle,
-  onPress,
+  tone,
 }: {
   steps: ReadonlyArray<FactoryStageStep>;
-  /** What the delivery waits for, in place of the step's name, such as Ready to merge. */
-  word?: string | undefined;
-  waitsOnOwner?: boolean;
-  elapsed?: { readonly text: string; readonly since: string } | undefined;
-  /** The absolute time `elapsed` counts from. */
-  sinceTitle: string;
-  /** A click on the pipeline, which takes the pointer for its tooltip: what the row's click does. */
-  onPress?: (() => void) | undefined;
+  tone: FactoryRowStateTone;
 }) {
-  const gt = useGT();
   if (steps.length === 0) return null;
-  const named = steps.length <= NAMED_STEPS;
-  // Room for the marks, their lines and the one name every width shows.
-  const style = { minWidth: `${steps.length * 1.5 + 5}rem` } satisfies CSSProperties;
   return (
-    <span data-fd-cell-fill="" className="@container/stages flex flex-1" style={style}>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <span
-              role="list"
-              aria-label={gt`Delivery stages`}
-              className={cn("flex min-w-0 items-center", onPress && "pointer-events-auto")}
-              onClick={onPress}
-            />
-          }
-        >
-          {steps.map((step, index) => {
+    <span aria-hidden data-stage-dots="" className="flex shrink-0 items-center gap-0.75">
+      {steps.map((step) => (
+        <span
+          key={step.key}
+          data-stage-state={step.state}
+          className={cn(
+            "size-1.5 rounded-full",
+            isAt(step)
+              ? DOT[tone]
+              : step.state === "done"
+                ? "bg-muted-foreground"
+                : "ring-1 ring-muted-foreground/60 ring-inset",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** What hovering a row's state shows: why it waits, then every step with its time. */
+export function FactoryStageTooltip({
+  steps,
+  waitsOnOwner,
+  lines,
+}: {
+  steps: ReadonlyArray<FactoryStageStep>;
+  waitsOnOwner: boolean;
+  lines: ReadonlyArray<string>;
+}) {
+  return (
+    <span className="flex max-w-80 flex-col gap-1.5 py-0.5">
+      {lines.map((line) => (
+        <span key={line}>{line}</span>
+      ))}
+      {steps.length === 0 ? null : (
+        <span className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1">
+          {steps.map((step) => {
             const look = lookOf(step, waitsOnOwner);
             return (
-              <span
-                key={step.key}
-                role="listitem"
-                aria-current={step.state === "current" ? "step" : undefined}
-                className={cn(
-                  "flex items-center",
-                  // A name gives way before its mark and line do, and the current one never does.
-                  isAt(step) ? "shrink-0" : index === 0 ? "min-w-3.5" : "min-w-7.5",
-                )}
-              >
-                {index === 0 ? null : (
-                  <span
-                    aria-hidden
-                    className={cn("mx-1 h-px w-2 shrink-0", lineClass(step.state !== "pending"))}
-                  />
-                )}
+              <span key={step.key} className="col-span-full grid grid-cols-subgrid items-center">
                 <StageMark look={look} />
-                {isAt(step) ? (
-                  <>
-                    {word === undefined ? null : <span className="sr-only">{step.label}: </span>}
-                    <span
-                      data-stage-name=""
-                      {...(word === undefined ? {} : { "data-row-delivery-state": "" })}
-                      className={cn("ml-1 truncate", STAGE_TEXT_CLASS[look])}
-                    >
-                      {word ?? step.label}
-                    </span>
-                    {elapsed === undefined ? null : (
-                      <time
-                        dateTime={elapsed.since}
-                        className="ml-1.5 shrink-0 whitespace-nowrap tabular-nums"
-                      >
-                        {elapsed.text}
-                      </time>
-                    )}
-                  </>
-                ) : (
-                  <span
-                    data-stage-name=""
-                    className={cn(
-                      "sr-only",
-                      named &&
-                        "@min-[27.5rem]/stages:not-sr-only @min-[27.5rem]/stages:ml-1 @min-[27.5rem]/stages:truncate",
-                      STAGE_TEXT_CLASS[look],
-                    )}
-                  >
-                    {step.label}
-                  </span>
-                )}
+                <span className={STAGE_TEXT_CLASS[look]}>{step.label}</span>
+                <span className="text-muted-foreground tabular-nums">{step.note}</span>
               </span>
             );
           })}
-        </TooltipTrigger>
-        <TooltipPopup>
-          <span className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1 py-0.5">
-            {steps.map((step) => {
-              const look = lookOf(step, waitsOnOwner);
-              return (
-                <span key={step.key} className="col-span-full grid grid-cols-subgrid items-center">
-                  <StageMark look={look} />
-                  <span className={STAGE_TEXT_CLASS[look]}>{step.label}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {step.note ?? (isAt(step) ? elapsed?.text : null)}
-                  </span>
-                </span>
-              );
-            })}
-            {elapsed === undefined ? null : (
-              <span className="col-span-full text-muted-foreground">
-                {gt({
-                  context: "when a delivery's current stage started, or when it blocked",
-                })`Since ${{ time: sinceTitle }}`}
-              </span>
-            )}
-          </span>
-        </TooltipPopup>
-      </Tooltip>
+        </span>
+      )}
     </span>
   );
 }

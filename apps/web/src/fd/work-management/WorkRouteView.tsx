@@ -11,7 +11,6 @@ import {
   refreshWork,
   selectWorkProject,
   shouldAutoLoadOpenWorkPage,
-  shouldAutoLoadWorkPage,
   workAssigneeSuggestions,
   workItemSignalCancelled,
   workItemSignalLabel,
@@ -32,7 +31,7 @@ import {
   workSearchMention,
   workStatusMark,
   workItemSignal,
-  workRowAction,
+  workRowMarksDone,
   workRowMeta,
   workQueuePlaceLabel,
   workWaitsOnLabel,
@@ -48,7 +47,6 @@ import {
   type WorkListGroupHint,
   type WorkPagedSource,
   type WorkQueuePlace,
-  type WorkRowActionHint,
   type WorkSort,
   workGroupedReads,
   workListsUnknownStatus,
@@ -84,7 +82,6 @@ import {
   PlusIcon,
   SearchIcon,
   TriangleAlertIcon,
-  XIcon,
 } from "lucide-react";
 import {
   type ComponentType,
@@ -106,15 +103,6 @@ import {
 } from "../../components/WorkspaceBreadcrumb";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "../../components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../../components/ui/input-group";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Spinner } from "../../components/ui/spinner";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
@@ -129,18 +117,15 @@ import { cn } from "../../lib/utils";
 import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import {
-  FD_TONE_MARK,
-  FdListColumnsMenu,
-  FdListRowGrid,
-  FdListTable,
-  type FdTone,
-  FdToneBadge,
-} from "../list-rows";
-import { FdInlineError, FdListGhost } from "../states";
+import { FdListColumnsMenu, FdListTable, FdRowState, FdToneBadge } from "../list-rows";
+import { useFdListKeys } from "../list-keys";
+import { rememberWorkSearch, useKeptState } from "../kept-place";
+import { FdClearFilters, FdListSearch } from "../list-filters";
+import { FdProjectMenu } from "../project-menu";
+import { FdEmpty, FdInlineError, FdListGhost } from "../states";
 import { MenuItem } from "../../components/ui/menu";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-import { useWorkItemListRow, WorkItemListRowView } from "./WorkItemListRow";
+import { useWorkItemListRow, workItemOpener, WorkItemListRowView } from "./WorkItemListRow";
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 import { workCreatedCard, workFiltersHide } from "./createdWorkItem";
 import { WorkRepairNotice, workCommandError, workItemSignalTone } from "./shared";
@@ -188,7 +173,7 @@ import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { WorkBoard } from "./WorkBoard";
 import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
 import { WorkListFailure } from "./WorkListFailure";
-import { WorkProjectsPage } from "./WorkProjectsPage";
+import { WorkProjectNeedsYou, WorkProjectsPage } from "./WorkProjectsPage";
 import { WorkSourceHealthNotice } from "./WorkSourceHealth";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
@@ -302,10 +287,8 @@ export type WorkRowSignal = ComponentType<{
 }> & {
   /** What the same feature says of whose move each item is, for the list's group headers. */
   readonly GroupHints?: WorkRowGroupHints;
-  /** What the same feature says of a row's one action, with its own control for it. */
-  readonly Action?: WorkRowActionSlot;
-  /** What the same feature says of a list row's item, which the row shows once (`WorkRowState`). */
-  readonly State?: WorkRowStateSlot;
+  /** The same feature's delivery of a list row's item. */
+  readonly Delivery?: WorkRowDeliverySlot;
   /** The same feature's own actions on an item, menu items placed last in a row's menu. */
   readonly MenuItems?: WorkRowMenuItems;
   /** Labels the same feature shows as its own state, which the row and panel leave out. */
@@ -320,42 +303,26 @@ export type WorkRowSignal = ComponentType<{
   ) => ReadonlyArray<{ readonly item: Item; readonly place: WorkQueuePlace }>;
 };
 
-/**
- * Hands `children` the feature's hint for one row's action, the control it offers for Merge or
- * Resume, and the line the row's meta leads with while the item waits on the owner, so the row
- * places at most one button and imports no feature.
- */
-export type WorkRowActionSlot = ComponentType<{
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly item: WorkItemSummary;
-  readonly children: (
-    hint: WorkRowActionHint | null,
-    button: ReactNode,
-    line?: string | undefined,
-  ) => ReactNode;
-}>;
-
-/**
- * Another feature's state of an item, shown once on its list row as the Factory view's rows show a
- * delivery's: `tone` as a dot on the glyph, `word` in that tone after the item's meta, never as a
- * badge beside the item's status. A null word means the row's header says it.
- */
-export interface WorkRowState {
-  readonly tone: FdTone | null;
-  readonly word: { readonly text: string; readonly tone: FdTone } | null;
+/** A delivery another feature makes of an item, as that feature's own rows show it. */
+export interface WorkRowDelivery {
+  /** What it is doing, an `FdRowState`. */
+  readonly state: ReactNode;
+  /** The one button it offers its owner. */
+  readonly move: ReactNode;
+  /** Under the row: the button's dialog or failure. */
+  readonly below: ReactNode;
 }
 
 /**
- * Hands `children` the feature's state of one list row's item, or null when it says nothing, so
- * the row's thread badge shows instead.
+ * Hands `children` the delivery of one list row's item, or null without one, so both lists read
+ * its state and its button from the feature that owns them.
  */
-export type WorkRowStateSlot = ComponentType<{
+export type WorkRowDeliverySlot = ComponentType<{
   readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
   readonly item: WorkItemSummary;
-  readonly group?: WorkListGroup | undefined;
-  readonly children: (state: WorkRowState | null) => ReactNode;
+  /** Opens the row's item. */
+  readonly onOpen: () => void;
+  readonly children: (delivery: WorkRowDelivery | null) => ReactNode;
 }>;
 
 /** A feature's menu items for one row; a refusal is handed to `onError`, shown under the row. */
@@ -374,24 +341,6 @@ export type WorkRowGroupHints = ComponentType<{
   readonly children: (hintOf: (item: WorkOpenItem) => WorkListGroupHint | null) => ReactNode;
 }>;
 
-/** The row a list key moves focus to, or null when the key moves nothing (including at either end). */
-export function workListKeyStep(key: string, index: number, count: number): number | null {
-  const next =
-    key === "ArrowDown"
-      ? index + 1
-      : key === "ArrowUp"
-        ? index - 1
-        : key === "Home"
-          ? 0
-          : key === "End"
-            ? count - 1
-            : null;
-  return next === null || next < 0 || next >= count || next === index ? null : next;
-}
-
-const rowButton = (listItem: Element | null | undefined) =>
-  listItem?.querySelector<HTMLButtonElement>("button") ?? null;
-
 /**
  * Puts focus on an item's list row or board card, or on the list or board itself when the
  * item is not shown there, so focus never falls to the page body.
@@ -401,10 +350,12 @@ function focusWorkItem(root: HTMLElement | null, ref: string) {
   const shown = [...root.querySelectorAll("[data-work-item]")].find(
     (element) => element.getAttribute("data-work-item") === ref,
   );
-  const target = rowButton(shown) ?? root.querySelector<HTMLElement>("[data-work-items]");
+  const target = workItemOpener(shown) ?? root.querySelector<HTMLElement>("[data-work-items]");
   target?.focus();
 }
 
+const WITHOUT_PROJECT = ["project"] as const;
+const NO_FOLDS = {};
 const NO_GROUP_HINT = () => null;
 const NO_LABELS: ReadonlyArray<string> = [];
 
@@ -451,9 +402,15 @@ const rememberProjectFilters = (key: string, search: WorkSearch) =>
 export function WorkRouteView(props: WorkRouteViewProps) {
   const { search } = props;
   const navigate = useNavigate();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the page's link for the sidebar, the palette and the shortcut to come back to
+  useEffect(() => rememberWorkSearch(search), [search]);
   const projects = useWorkProjects();
   const projectsKnown = useAllEnvironmentShellsBootstrapped();
   const several = projects.length > 1;
+  const openProject = (key: string) => {
+    rememberWorkProject(key);
+    void navigate({ to: "/work", search: { ...projectFilters.get(key), project: key } });
+  };
   if (
     projectsKnown &&
     several &&
@@ -465,11 +422,9 @@ export function WorkRouteView(props: WorkRouteViewProps) {
       <WorkProjectsPage
         projects={projects}
         rowSignal={props.rowSignal}
-        onOpen={(project) => {
-          const key = scopedProjectKey(scopeProjectRef(project.environmentId, project.id));
-          rememberWorkProject(key);
-          void navigate({ to: "/work", search: { ...projectFilters.get(key), project: key } });
-        }}
+        onOpen={(project) =>
+          openProject(scopedProjectKey(scopeProjectRef(project.environmentId, project.id)))
+        }
       />
     );
   }
@@ -477,6 +432,7 @@ export function WorkRouteView(props: WorkRouteViewProps) {
     <WorkProjectView
       {...props}
       onProjects={several ? () => void navigate({ to: "/work", search: {} }) : undefined}
+      onProject={openProject}
     />
   );
 }
@@ -491,9 +447,11 @@ function WorkProjectView({
   threadSignal,
   threadDeliveries,
   onProjects,
+  onProject,
 }: WorkRouteViewProps & {
   /** Back to the page of projects; absent with a single project, which has no page. */
   onProjects: (() => void) | undefined;
+  onProject: (key: string) => void;
 }) {
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -559,7 +517,11 @@ function WorkProjectView({
     readonly listKey: string;
   } | null>(null);
   // A header's fold once clicked; until then Done is folded unless it holds the open item.
-  const [groupOpen, setGroupOpen] = useState<Partial<Record<WorkListGroup, boolean>>>({});
+  const placeKey = projectKey ?? undefined;
+  const [groupOpen, setGroupOpen] = useKeptState<Partial<Record<WorkListGroup, boolean>>>(
+    placeKey && `work-groups|${placeKey}`,
+    NO_FOLDS,
+  );
   // Held here so a chip under the toolbar can open the Filter menu at its field.
   const [filterView, setFilterView] = useState<WorkFilterMenuView>(null);
   // Where the toolbar is narrow the search is an icon; pressed, the field shows until it blurs.
@@ -659,13 +621,15 @@ function WorkProjectView({
   const term = search.q?.trim() || undefined;
   const narrowed = appliedFilters.length > 0;
   const filtering = labels.length > 0 || assignedToMe || narrowed || term !== undefined;
-  // Filtered, the list is flat, so nothing found sits in a folded group.
-  const grouped = board || !filtering;
   // Pages loaded so far; any change to what the list shows starts again from the first page.
   // Everything the list shows but its search, whose rows a new search narrows while it is read.
   const listScope = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${layout}|${JSON.stringify([labels, assigneeFilter, types, statusNames, fixVersions])}`;
   const listKey = `${listScope}|${term ?? ""}`;
-  const [paging, setPaging] = useState({ key: listKey, pageCount: 1, closedPageCount: 1 });
+  const [paging, setPaging] = useKeptState(placeKey && `work-pages|${placeKey}`, {
+    key: listKey,
+    pageCount: 1,
+    closedPageCount: 1,
+  });
   const pageCount = paging.key === listKey ? paging.pageCount : 1;
   const closedPageCount = paging.key === listKey ? paging.closedPageCount : 1;
   const loadMore = () => setPaging({ key: listKey, pageCount: pageCount + 1, closedPageCount });
@@ -694,16 +658,12 @@ function WorkProjectView({
           fixVersions,
         };
   const listsUnknown = environmentId !== null && workListsUnknownStatus(support.get(environmentId));
-  // Grouped views read their open items first and to their end; done ones wait for Done to open.
+  // The open items are read first and to their end; done ones wait for Done to open.
   const groupedReads = (closedPages: number) =>
     listBase === null
       ? null
       : workGroupedReads(listBase, { openPages: pageCount, closedPages, listsUnknown });
-  const openRead = grouped
-    ? (groupedReads(0)?.open ?? null)
-    : listBase === null
-      ? null
-      : { ...listBase, pageCount };
+  const openRead = groupedReads(0)?.open ?? null;
   const openAtom = openRead === null ? null : workEnvironment.pagedList(openRead);
   const openLists = useWorkSearchRows(
     `${listScope}|open`,
@@ -764,7 +724,10 @@ function WorkProjectView({
   const boardColumns = board ? statusColumns() : [];
   // The board's done and cancelled columns once clicked; until then they open only for the item
   // open beside them, as Done does in the list.
-  const [boardOpen, setBoardOpen] = useState<ReadonlySet<string> | null>(null);
+  const [boardOpen, setBoardOpen] = useKeptState<ReadonlySet<string> | null>(
+    placeKey && `work-columns|${placeKey}`,
+    null,
+  );
   const openColumns =
     boardOpen ??
     new Set(
@@ -772,11 +735,15 @@ function WorkProjectView({
         ? boardColumns.filter((column) => column.closed).map((column) => column.key)
         : [],
     );
+  // The group folded by hand while the search held it open: what the list shows, then the group.
+  const [foundFolded, setFoundFolded] = useState<string | null>(null);
   // A board search reads done items too, so a match in a folded column still shows.
   const doneOpen = board ? openColumns.size > 0 || filtering : (groupOpen.done ?? selectedDone);
-  // The board reads a first page of done items while its columns are folded, for their counts.
-  const closedRead = groupedReads(doneOpen ? closedPageCount : board ? 1 : 0)?.closed ?? null;
-  const closedAtom = !grouped || closedRead === null ? null : workEnvironment.pagedList(closedRead);
+  // The board reads a first page of done items while its columns are folded, for their counts, and
+  // a filter reads them for the matches a folded Done holds.
+  const closedRead =
+    groupedReads(doneOpen || filtering ? closedPageCount : board ? 1 : 0)?.closed ?? null;
+  const closedAtom = closedRead === null ? null : workEnvironment.pagedList(closedRead);
   const closedLists = useWorkSearchRows(
     `${listScope}|closed`,
     term,
@@ -816,7 +783,7 @@ function WorkProjectView({
     closedAtom !== null &&
     closedLists.length > 0 &&
     closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
-  const doneUnread = grouped && !closedLoaded;
+  const doneUnread = !closedLoaded;
   // Done's whole count where every source counts its matches; otherwise its loaded count is a part.
   const closedTotal =
     closedLoaded && closedLists.every(({ pages }) => pages.total !== null)
@@ -916,19 +883,9 @@ function WorkProjectView({
       statusNames,
       fixVersions,
     });
-  // The grouped list reads its open items to their end, and a filtered list that came up short
-  // reads further pages, both by themselves within a small budget. Adjusted during render: each
-  // step raises the page count, so it settles within the budget.
-  if (
-    grouped
-      ? shouldAutoLoadOpenWorkPage({ hasMore, waiting: openPending, pageCount })
-      : shouldAutoLoadWorkPage({
-          visible: listedItems.length,
-          hasMore,
-          waiting: pending,
-          pageCount,
-        })
-  ) {
+  // The open items are read to their end by themselves, within a small budget. Adjusted during
+  // render: each step raises the page count, so it settles within the budget.
+  if (shouldAutoLoadOpenWorkPage({ hasMore, waiting: openPending, pageCount })) {
     setPaging({ key: listKey, pageCount: pageCount + 1, closedPageCount });
   }
   // A read in flight again may still succeed, so only a settled failure is shown.
@@ -976,23 +933,22 @@ function WorkProjectView({
     sourcesRead: sourcesQuery.data !== null,
     sourcesFailed: sourcesQuery.error !== null,
     sourceCount: sources.length,
-    // A board search is empty only once its done items are read too.
-    listsWaiting: openPending || (board && filtering && !closedLoaded),
+    // A search is empty only once its done items are read too.
+    listsWaiting: openPending || (filtering && !closedLoaded),
     // Done unread still has a header to unfold once the open items are in; the board always has
     // its columns, unless a search or filter matches nothing.
-    itemCount: items.length + ((doneUnread && !openPending) || (board && !filtering) ? 1 : 0),
+    itemCount: items.length + (!filtering && ((doneUnread && !openPending) || board) ? 1 : 0),
   });
   // A list holding only done items says so above them, once every open item it could list is in.
   const nothingOpen =
     !board &&
     phase === "items" &&
-    !(grouped ? openPending : pending) &&
+    !openPending &&
     !hasMore &&
     openLists.every(({ pages }) => !pages.failed) &&
     !items.some(({ item }) => workItemOpen(item));
   // An empty list, or one with nothing open, offers its own clear button, so the toolbar's steps aside.
-  const toolbarClears =
-    filtering && !((phase === "empty" && empty.action !== null) || (nothingOpen && !grouped));
+  const toolbarClears = filtering && !((phase === "empty" && empty.action !== null) || nothingOpen);
   const clearFilters = () => {
     setQuery("");
     setSearch({
@@ -1167,6 +1123,13 @@ function WorkProjectView({
     toastAnchor: panelToastAnchor,
   });
   const isSelected = refMatches;
+  const listArea = useRef<HTMLDivElement>(null);
+  const openSearch = () => {
+    flushSync(() => setSearchOpen(true));
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  };
+  useFdListKeys(listArea, { find: openSearch });
   const workArea = useRef<HTMLDivElement>(null);
   // Mirrors the list's `@max-[52rem]/work:hidden` below, which hides it once an item opens.
   const openHidesList = () =>
@@ -1208,22 +1171,6 @@ function WorkProjectView({
         statusMenuOf={statusMenuOf}
       />
     );
-  // Group headers sit outside the list items, so only rows take part in the walk.
-  const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const listItems = [...event.currentTarget.querySelectorAll("[data-work-item]")];
-    const index = listItems.findIndex((element) => rowButton(element) === event.target);
-    if (index === -1) return;
-    const next = workListKeyStep(event.key, index, listItems.length);
-    if (next === null) return;
-    event.preventDefault();
-    const target = listItems[next];
-    rowButton(target)?.focus();
-    if (selectedRef === undefined) return;
-    const ref = target?.getAttribute("data-work-item");
-    const entry = rowEntries.find(({ item }) => workItemRefString(item.ref) === ref);
-    if (entry) selectItem(entry.item);
-  };
   const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented || search.item === undefined) return;
     if (isEditableFocused(event.target)) return;
@@ -1265,7 +1212,10 @@ function WorkProjectView({
   const rowPlace = (item: WorkItemSummary, place: WorkQueuePlace | undefined) =>
     place === undefined
       ? workWaitsOnLabel(item, openKeyOf, messages)
-      : workQueuePlaceLabel(place, messages);
+      : // What a filter lists is a part of the queue, so it cannot tell the item's number in it.
+        filtering && (place.kind === "next" || place.kind === "number")
+        ? gt({ context: "a work item waits in the queue" })`Queued`
+        : workQueuePlaceLabel(place, messages);
   const rowPlaceTitle = (item: WorkItemSummary, place: WorkQueuePlace | undefined) =>
     place === undefined ? workWaitsOnTitle(item, openKeyOf, messages) : undefined;
   const boardMeta = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => {
@@ -1310,29 +1260,29 @@ function WorkProjectView({
       openKeyOf,
     ).map(({ item, place }) => renderRow(item.entry, place, group));
   };
+  const isNamed = (item: WorkItemSummary) => item.key.toLowerCase() === term?.toLowerCase();
   const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
     <div
-      className={cn("outline-none", grouped ? "space-y-4" : "space-y-0.5")}
+      className="space-y-4 outline-none"
       role="list"
       data-work-items
       tabIndex={-1}
       aria-label={gt`Work items`}
-      onKeyDown={onListKeyDown}
     >
-      <FdListTable>
+      <FdListTable without={WITHOUT_PROJECT}>
         {nothingOpen ? (
           <div
             className="flex min-h-7 items-center gap-2 px-3 text-muted-foreground text-sm"
             data-work-nothing-open
           >
             <span>
-              {grouped
+              {!filtering
                 ? gt`Nothing open`
                 : empty.action === "clear-search"
                   ? gt`Nothing open matches this search`
                   : gt`Nothing open matches these filters`}
             </span>
-            {grouped ? (
+            {!filtering ? (
               createSource === null ? null : (
                 <Button size="xs" variant="outline" onClick={() => setCreating(createSource)}>
                   <PlusIcon />
@@ -1340,74 +1290,79 @@ function WorkProjectView({
                 </Button>
               )
             ) : (
-              <Button size="xs" variant="outline" onClick={clearFilters}>
-                <XIcon />
-                {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
-              </Button>
+              <FdClearFilters
+                size="xs"
+                searchOnly={empty.action === "clear-search"}
+                onClick={clearFilters}
+              />
             )}
           </div>
         ) : null}
         {/* With no open group to sit under, the open read's Load more leads the list. */}
-        {grouped && hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
+        {hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
           ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
           : null}
-        {grouped ? (
-          workListGroups(
-            rowEntries,
-            (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
-            doneUnread ? ["done"] : [],
-            (entry) => entry.item.blocked,
-          ).map(({ group, entries }, index, shown) => {
-            const open =
-              group === "done"
-                ? doneOpen ||
-                  (groupOpen.done === undefined && entries.some(({ item }) => isSelected(item)))
-                : (groupOpen[group] ?? true);
-            const { count, more } = workListGroupCount(group, entries.length, {
-              openMore: hasMore,
-              closedRead: closedLoaded,
-              closedMore,
-            });
-            const lastOpenGroup =
-              group !== "done" &&
-              (shown[index + 1] === undefined || shown[index + 1]!.group === "done");
-            return (
-              <Fragment key={group}>
-                <WorkListGroupSection
-                  group={group}
-                  count={count}
-                  more={more}
-                  total={group === "done" ? closedTotal : null}
-                  open={open}
-                  onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
-                  footer={
-                    group === "done" && closedMore
-                      ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
-                      : null
-                  }
-                >
-                  {renderGroupRows(group, entries)}
-                </WorkListGroupSection>
-                {lastOpenGroup && hasMore
-                  ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
-                  : null}
-              </Fragment>
-            );
-          })
-        ) : (
-          <FdListRowGrid role="presentation">
-            {rowEntries.map((entry) => renderRow(entry))}
-          </FdListRowGrid>
-        )}
+        {workListGroups(
+          rowEntries,
+          (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
+          doneUnread ? ["done"] : [],
+          (entry) => entry.item.blocked,
+        ).map(({ group, entries }, index, shown) => {
+          const unfolded =
+            group === "done"
+              ? doneOpen ||
+                (groupOpen.done === undefined && entries.some(({ item }) => isSelected(item)))
+              : (groupOpen[group] ?? true);
+          const found =
+            filtering &&
+            foundFolded !== `${listKey}|${group}` &&
+            entries.length > 0 &&
+            (entries.length === rowEntries.length || entries.some(({ item }) => isNamed(item)));
+          const open = unfolded || found;
+          const { count, more } = workListGroupCount(group, entries.length, {
+            openMore: hasMore,
+            closedRead: closedLoaded,
+            closedMore,
+          });
+          const lastOpenGroup =
+            group !== "done" &&
+            (shown[index + 1] === undefined || shown[index + 1]!.group === "done");
+          return (
+            <Fragment key={group}>
+              <WorkListGroupSection
+                group={group}
+                count={count}
+                more={more}
+                total={group === "done" ? closedTotal : null}
+                open={open}
+                onToggle={() => {
+                  setFoundFolded(open ? `${listKey}|${group}` : null);
+                  // Folding one only the search opened leaves the kept fold as it is.
+                  if (open === unfolded) setGroupOpen({ ...groupOpen, [group]: !open });
+                }}
+                footer={
+                  group === "done" && closedMore
+                    ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
+                    : null
+                }
+              >
+                {renderGroupRows(group, entries)}
+              </WorkListGroupSection>
+              {lastOpenGroup && hasMore
+                ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
+                : null}
+            </Fragment>
+          );
+        })}
       </FdListTable>
     </div>
   );
-  const GroupHints = grouped ? rowSignal?.GroupHints : undefined;
   // The board reads the same hints, so its queued cards say the place their list rows do.
-  const BoardHints = rowSignal?.GroupHints;
+  const GroupHints = rowSignal?.GroupHints;
   const renderBoard = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) =>
     selectedProject === undefined ? null : (
       <WorkBoard
+        keptAs={`work-board|${placeKey}`}
         environmentId={selectedProject.environmentId}
         columns={boardColumns}
         entries={rowEntries}
@@ -1455,38 +1410,26 @@ function WorkProjectView({
       />
     );
   const body = !supported ? (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <ListTodoIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>Work is not available</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>Connect to a server that offers Work.</T>
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <FdEmpty
+      icon={<ListTodoIcon />}
+      title={<T>Work is not available</T>}
+      description={<T>Connect to a server that offers Work.</T>}
+    />
   ) : !readable ? (
     <WorkRepairNotice />
   ) : !projectsKnown ? (
     <ListSkeleton />
   ) : projectUnavailable ? (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>Project unavailable</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>
-            This link names a project this client cannot read. Connect to its environment, or open
-            Work for another project.
-          </T>
-        </EmptyDescription>
-      </EmptyHeader>
-      {projects.length > 0 ? (
-        <EmptyContent>
+    <FdEmpty
+      title={<T>Project unavailable</T>}
+      description={
+        <T>
+          This link names a project this client cannot read. Connect to its environment, or open
+          Work for another project.
+        </T>
+      }
+      action={
+        projects.length > 0 ? (
           <Button
             size="sm"
             variant="outline"
@@ -1500,23 +1443,15 @@ function WorkProjectView({
           >
             <T>Open another project</T>
           </Button>
-        </EmptyContent>
-      ) : null}
-    </Empty>
+        ) : undefined
+      }
+    />
   ) : selectedProject === undefined ? (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <ListTodoIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>No projects</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>Add a project to track its work.</T>
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <FdEmpty
+      icon={<ListTodoIcon />}
+      title={<T>No projects</T>}
+      description={<T>Add a project to track its work.</T>}
+    />
   ) : phase === "loading" || (board && workflows.waiting) ? (
     <ListSkeleton />
   ) : phase === "no-sources" ? (
@@ -1565,34 +1500,27 @@ function WorkProjectView({
         </Alert>
       ) : null}
       {phase === "empty" ? (
-        <Empty>
-          <EmptyMedia variant="icon">
-            {empty.action === "clear-search" ? <SearchIcon /> : <ListTodoIcon />}
-          </EmptyMedia>
-          <EmptyHeader>
-            <EmptyTitle>{empty.title}</EmptyTitle>
-            <EmptyDescription>{empty.detail}</EmptyDescription>
-          </EmptyHeader>
-          {empty.action === null ? null : (
-            <EmptyContent>
-              <Button size="sm" variant="outline" onClick={clearFilters}>
-                <XIcon />
-                {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
-              </Button>
-            </EmptyContent>
-          )}
-        </Empty>
+        <FdEmpty
+          icon={empty.action === "clear-search" ? <SearchIcon /> : <ListTodoIcon />}
+          title={empty.title}
+          description={empty.detail}
+          action={
+            empty.action === null ? undefined : (
+              <FdClearFilters searchOnly={empty.action === "clear-search"} onClick={clearFilters} />
+            )
+          }
+        />
       ) : board ? (
-        BoardHints === undefined ? (
+        GroupHints === undefined ? (
           renderBoard(NO_GROUP_HINT)
         ) : (
-          <BoardHints
+          <GroupHints
             environmentId={selectedProject.environmentId}
             projectId={selectedProject.id}
             items={rowEntries.map(({ item }) => item)}
           >
             {renderBoard}
-          </BoardHints>
+          </GroupHints>
         )
       ) : GroupHints === undefined ? (
         renderList(NO_GROUP_HINT)
@@ -1605,7 +1533,6 @@ function WorkProjectView({
           {renderList}
         </GroupHints>
       )}
-      {!grouped && hasMore ? loadMoreRow(<T>Load more items</T>, loadMore, pending) : null}
     </>
   );
 
@@ -1614,6 +1541,7 @@ function WorkProjectView({
       <div ref={workArea} className="@container/work flex min-h-0 flex-1">
         {/* In a narrow Work area an open item replaces the list; closing it brings the list back. */}
         <div
+          ref={listArea}
           className={cn(
             "flex min-h-0 min-w-0 flex-1 flex-col bg-background",
             selectedRef !== undefined &&
@@ -1623,30 +1551,22 @@ function WorkProjectView({
         >
           <WorkPageFrame
             board={board}
+            keptAs={placeKey && `work|${layout}|${placeKey}`}
             title={
               <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
-                {onProjects === undefined ? (
-                  <WorkspaceBreadcrumbItem current={selectedProject === undefined}>
-                    <h1 className="truncate">
-                      <T context="title of the work items page">Work</T>
-                    </h1>
-                  </WorkspaceBreadcrumbItem>
-                ) : (
-                  <WorkspaceBreadcrumbItem>
-                    <Button size="sm" variant="ghost" className="-ms-2" onClick={onProjects}>
-                      <T>Projects</T>
-                    </Button>
-                  </WorkspaceBreadcrumbItem>
-                )}
-                {selectedProject === undefined ? null : (
+                <WorkspaceBreadcrumbItem
+                  current={onProjects !== undefined || selectedProject === undefined}
+                >
+                  <h1 className="truncate">
+                    <T context="title of the work items page">Work</T>
+                  </h1>
+                </WorkspaceBreadcrumbItem>
+                {/* With several projects the toolbar names the one shown. */}
+                {onProjects !== undefined || selectedProject === undefined ? null : (
                   <>
                     <WorkspaceBreadcrumbSeparator />
                     <WorkspaceBreadcrumbItem current>
-                      {onProjects === undefined ? (
-                        <WorkspaceBreadcrumbText>{selectedProject.title}</WorkspaceBreadcrumbText>
-                      ) : (
-                        <h1 className="truncate">{selectedProject.title}</h1>
-                      )}
+                      <WorkspaceBreadcrumbText>{selectedProject.title}</WorkspaceBreadcrumbText>
                     </WorkspaceBreadcrumbItem>
                   </>
                 )}
@@ -1681,10 +1601,26 @@ function WorkProjectView({
                   }
             }
             controls={
-              <>
-                {readable && selectedProject !== undefined ? (
+              readable && selectedProject !== undefined ? (
+                <>
                   <div className="@container/work-toolbar">
                     <div className="flex min-w-0 items-center gap-2" data-work-controls>
+                      {onProjects === undefined ? null : (
+                        <FdProjectMenu
+                          projects={projects.map((project) => ({
+                            key: scopedProjectKey(
+                              scopeProjectRef(project.environmentId, project.id),
+                            ),
+                            title: project.title,
+                            needsYou: (
+                              <WorkProjectNeedsYou project={project} rowSignal={rowSignal} />
+                            ),
+                          }))}
+                          chosen={projectKey}
+                          onChoose={(key) => (key === null ? onProjects() : onProject(key))}
+                          className={cn(searchShown && "@max-[34rem]/work-toolbar:hidden")}
+                        />
+                      )}
                       {/* Below the width the row needs, the search folds to an icon until it is used. */}
                       <Button
                         size="icon-sm"
@@ -1692,35 +1628,20 @@ function WorkProjectView({
                         aria-label={gt`Open search`}
                         className={cn(
                           "hidden",
-                          !searchShown && "@max-[38rem]/work-toolbar:inline-flex",
+                          !searchShown && "@max-[34rem]/work-toolbar:inline-flex",
                         )}
-                        onClick={() => {
-                          flushSync(() => setSearchOpen(true));
-                          searchRef.current?.focus();
-                        }}
+                        onClick={openSearch}
                       >
                         <SearchIcon aria-hidden />
                       </Button>
-                      <InputGroup
-                        className={cn(
-                          "min-w-0 flex-1",
-                          !searchShown && "@max-[38rem]/work-toolbar:hidden",
-                        )}
-                      >
-                        <InputGroupAddon>
-                          <SearchIcon aria-hidden />
-                        </InputGroupAddon>
-                        <InputGroupInput
-                          ref={searchRef}
-                          aria-label={gt`Search work`}
-                          placeholder={gt`Search by title, key or label`}
-                          type="search"
-                          size="sm"
-                          value={query}
-                          onChange={(event) => setQuery(event.target.value)}
-                          onBlur={() => setSearchOpen(false)}
-                        />
-                      </InputGroup>
+                      <FdListSearch
+                        ref={searchRef}
+                        className={cn(!searchShown && "@max-[34rem]/work-toolbar:hidden")}
+                        label={gt`Search work`}
+                        value={query}
+                        onChange={setQuery}
+                        onBlur={() => setSearchOpen(false)}
+                      />
                       {sources.length > 1 ? (
                         <WorkSourceMenu
                           sources={sources}
@@ -1742,7 +1663,7 @@ function WorkProjectView({
                           setSearch({ sortBy: next === "updated" ? undefined : next })
                         }
                       />
-                      {layout === "list" ? <FdListColumnsMenu /> : null}
+                      {layout === "list" ? <FdListColumnsMenu without={WITHOUT_PROJECT} /> : null}
                       <ToggleGroup
                         aria-label={gt({ context: "how the work page lays items out" })`Layout`}
                         value={[layout]}
@@ -1760,24 +1681,15 @@ function WorkProjectView({
                       </ToggleGroup>
                     </div>
                   </div>
-                ) : null}
-                {readable && selectedProject !== undefined ? (
-                  <div className="flex flex-wrap items-center gap-1 empty:hidden" data-work-applied>
-                    <WorkFilterChips
-                      filters={listFilters}
-                      statusMarks={statusMarks}
-                      onChange={setListFilters}
-                      onOpen={(field) => setFilterView({ field })}
-                    />
-                    {toolbarClears ? (
-                      <Button size="xs" variant="ghost" onClick={clearFilters}>
-                        <XIcon aria-hidden />
-                        <T>Clear filters</T>
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </>
+                  <WorkFilterChips
+                    filters={listFilters}
+                    statusMarks={statusMarks}
+                    onChange={setListFilters}
+                    onOpen={(field) => setFilterView({ field })}
+                    onClear={toolbarClears ? clearFilters : null}
+                  />
+                </>
+              ) : null
             }
           >
             {readable && environmentId !== null && fixVersions.length > 0 ? (
@@ -1889,66 +1801,56 @@ function NoSourcesEmpty({
   };
   if (!offered) {
     return (
-      <Empty>
-        <EmptyMedia variant="icon">
-          <ListTodoIcon />
-        </EmptyMedia>
-        <EmptyHeader>
-          <EmptyTitle>
-            <T>No Work sources</T>
-          </EmptyTitle>
-          <EmptyDescription>
-            <T>
-              Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues
-              to this project.
-            </T>
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
+      <FdEmpty
+        icon={<ListTodoIcon />}
+        title={<T>No Work sources</T>}
+        description={
+          <T>
+            Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to
+            this project.
+          </T>
+        }
+        action={
           <Button size="sm" onClick={onOtherSources}>
             <PlusIcon />
             <T>Add a source</T>
           </Button>
-        </EmptyContent>
-      </Empty>
+        }
+      />
     );
   }
   return (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <ListTodoIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>Track this project's work</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>Tasks are Markdown files in a folder of the repository. Factory delivers them.</T>
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        {error === null ? null : (
-          <Alert variant="error">
-            <CircleAlertIcon />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button size="sm" disabled={adding} onClick={() => void add()}>
-            {adding ? (
-              <T>Adding…</T>
-            ) : (
-              <T>
-                Use <Var>{WORK_DEFAULT_MARKDOWN_SOURCE.config.directory}</Var>
-              </T>
-            )}
-          </Button>
-          <Button size="sm" variant="outline" onClick={onOtherSources}>
-            {workSettingsLinkLabel("work-sources", messages)}
-          </Button>
-        </div>
-      </EmptyContent>
-    </Empty>
+    <FdEmpty
+      icon={<ListTodoIcon />}
+      title={<T>Track this project's work</T>}
+      description={
+        <T>Tasks are Markdown files in a folder of the repository. Factory delivers them.</T>
+      }
+      action={
+        <>
+          {error === null ? null : (
+            <Alert variant="error">
+              <CircleAlertIcon />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button size="sm" disabled={adding} onClick={() => void add()}>
+              {adding ? (
+                <T>Adding…</T>
+              ) : (
+                <T>
+                  Use <Var>{WORK_DEFAULT_MARKDOWN_SOURCE.config.directory}</Var>
+                </T>
+              )}
+            </Button>
+            <Button size="sm" variant="outline" onClick={onOtherSources}>
+              {workSettingsLinkLabel("work-sources", messages)}
+            </Button>
+          </div>
+        </>
+      }
+    />
   );
 }
 
@@ -2004,6 +1906,43 @@ function WorkItemSignalMark({
     />
   ) : (
     threadBadge
+  );
+}
+
+/** What an item's own threads say of it on its list row, as a delivery's state would. */
+function WorkItemSignalState({
+  environmentId,
+  projectId,
+  item,
+  signal,
+  rowSignal: RowSignal,
+  group,
+}: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId;
+  item: WorkItemSummary;
+  signal: WorkItemSignal;
+  rowSignal: WorkRowSignal | undefined;
+  group: WorkListGroup | undefined;
+}) {
+  const messages = useMessages();
+  const state = (
+    <FdRowState
+      tone={workItemSignalTone(signal, item)}
+      phrase={messages(workItemSignalLabel(signal, item))}
+    />
+  );
+  return RowSignal === undefined ? (
+    state
+  ) : (
+    <RowSignal
+      environmentId={environmentId}
+      projectId={projectId}
+      item={item}
+      group={group}
+      fallback={state}
+      deliveryCancelled={workItemSignalCancelled(signal, item)}
+    />
   );
 }
 
@@ -2116,105 +2055,57 @@ export const WorkItemRow = memo(function WorkItemRow({
             </>
           ),
   });
-  const actionFor = (hint: WorkRowActionHint | null, button: ReactNode) => {
-    switch (workRowAction({ item, signal, markDone, hint })) {
-      case "merge":
-      case "resume":
-        return button;
-      case "mark-done":
-        return (
-          <Button
-            size="xs"
-            disabled={marking}
-            aria-label={gt`Mark ${{ key: item.key }} done`}
-            onClick={async () => {
-              setMarking(true);
-              await onMarkDone(environmentId, item);
-              setMarking(false);
-            }}
-          >
-            <T>Mark done</T>
-          </Button>
-        );
-      case null:
-        return undefined;
-    }
-  };
-  const State = RowSignal?.State;
-  // A feature's state takes the glyph and the meta, so the thread badge shows only without it.
-  const view =
-    (state: WorkRowState | null) =>
-    (hint: WorkRowActionHint | null, button: ReactNode, line?: string) => (
+  const open = () => onSelect(item);
+  const view = (delivery: WorkRowDelivery | null) => (
+    <>
       <WorkItemListRowView
         edits={row.edits}
         item={item}
-        tone={state?.tone}
-        move={actionFor(hint, button)}
-        signals={
-          <>
-            <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
-            {state === null ? (
-              <WorkItemSignalMark
-                environmentId={environmentId}
-                projectId={projectId}
-                item={item}
-                signal={signal}
-                rowSignal={State === undefined ? RowSignal : undefined}
-                group={group}
-              />
-            ) : null}
-          </>
-        }
-        delivery={
-          state?.word == null ? undefined : (
-            <span
-              data-row-delivery-state=""
-              className={cn("shrink-0 font-medium", FD_TONE_MARK[state.word.tone].text)}
+        move={
+          workRowMarksDone({ item, signal, markDone, held: delivery !== null }) ? (
+            <Button
+              size="xs"
+              disabled={marking}
+              aria-label={gt`Mark ${{ key: item.key }} done`}
+              onClick={async () => {
+                setMarking(true);
+                await onMarkDone(environmentId, item);
+                setMarking(false);
+              }}
             >
-              {state.word.text}
-            </span>
+              <T>Mark done</T>
+            </Button>
+          ) : (
+            delivery?.move
           )
         }
-        deliveryText
-        deliveryBelow={
-          line === undefined || line === "" ? undefined : (
-            <span data-row-delivery-line="" className="flex min-w-0 flex-col opacity-80">
-              {/* A blocked delivery's action, then why it stopped, each on a line of its own. */}
-              {line.split("\n", 2).map((text) => (
-                <span key={text} className="truncate">
-                  {text}
-                </span>
-              ))}
-            </span>
-          )
+        signals={<WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />}
+        state={
+          delivery?.state ??
+          (signal === null || group === "queued" ? undefined : (
+            <WorkItemSignalState
+              environmentId={environmentId}
+              projectId={projectId}
+              item={item}
+              signal={signal}
+              rowSignal={RowSignal}
+              group={group}
+            />
+          ))
         }
         statusWorkflow={statusWorkflow}
         priorityScheme={priorityScheme}
         metaParts={workRowMeta(
-          {
-            item,
-            sourceLabel: source.label,
-            sourceCount,
-            ownedLabels,
-            place,
-            placeTitle,
-            mention,
-          },
+          { item, sourceLabel: source.label, sourceCount, ownedLabels, place, placeTitle, mention },
           messages,
         )}
         selected={selected}
-        onOpen={() => onSelect(item)}
+        onOpen={open}
       />
-    );
-  const Action = RowSignal?.Action;
-  const withAction = (state: WorkRowState | null) =>
-    Action ? (
-      <Action environmentId={environmentId} projectId={projectId} item={item}>
-        {view(state)}
-      </Action>
-    ) : (
-      view(state)(null, null)
-    );
+      {delivery?.below}
+    </>
+  );
+  const Delivery = RowSignal?.Delivery;
   return (
     <div
       {...row.listItemProps}
@@ -2222,12 +2113,12 @@ export const WorkItemRow = memo(function WorkItemRow({
       data-work-item={workItemRefString(item.ref)}
       className="group/work-item col-span-full grid grid-cols-subgrid"
     >
-      {State ? (
-        <State environmentId={environmentId} projectId={projectId} item={item} group={group}>
-          {withAction}
-        </State>
+      {Delivery === undefined ? (
+        view(null)
       ) : (
-        withAction(null)
+        <Delivery environmentId={environmentId} item={item} onOpen={open}>
+          {view}
+        </Delivery>
       )}
       {error === null ? null : (
         <FdInlineError className="col-span-full px-3">{error}</FdInlineError>

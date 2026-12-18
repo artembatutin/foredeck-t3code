@@ -23,8 +23,8 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { FACTORY_AUTOPILOT_LABEL, factoryMainCheckCommand } from "@t3tools/contracts/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { FactoryIcon } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { FactoryIcon, SearchIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -32,16 +32,18 @@ import { Button } from "../../components/ui/button";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { useClientSettings } from "../../hooks/useSettings";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
-import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
-import { isEditableFocused } from "../../lib/editableFocus";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { cn } from "../../lib/utils";
-import { FdListColumnsMenu, FdListTable } from "../list-rows";
+import { type FdListColumn, FdListColumnsMenu, FdListTable } from "../list-rows";
+import { useFdEscapeClosesPanel, useFdListKeys } from "../list-keys";
 import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
-import { FdPageHeader, FdPageRefreshButton } from "../page-header";
+import { lastWorkSearch, rememberFactorySearch, useKeptScroll, useKeptState } from "../kept-place";
+import { FdClearFilters, FdListSearch } from "../list-filters";
+import { FdPageControls, FdPageHeader, FdPageRefreshButton } from "../page-header";
+import { FdNeedsYouCount, FdProjectMenu } from "../project-menu";
 import {
   useOpenProjectSettings,
   useWorkToasts,
@@ -56,13 +58,12 @@ import { FactoryStartDialogAction } from "./FactoryStartDialogAction";
 import { FactoryThreadDeliveries } from "./FactoryThreadDeliveries";
 import { FactoryThreadSignal } from "./FactoryThreadSignal";
 import { CheckMainNow } from "./CheckMainNow";
-import { FinishedRecently } from "./FactoryFinishedSection";
+import { type FactoryProjectOf, FinishedRecently } from "./FactoryFinishedSection";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryFleetSections } from "./FactoryFleetSections";
-import { FactoryProjectChips } from "./FactoryProjectChips";
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import { FactoryRowEditingProvider, useFactoryOpenItem } from "./FactoryItemRow";
-import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowSince } from "./fleetView";
+import { factoryFleetNotices } from "./fleetView";
 import { FactoryUpNextRows } from "./FactoryUpNextRows";
 import {
   type FactoryUpNextList,
@@ -73,31 +74,28 @@ import {
   useRefreshFactoryFleet,
 } from "./hooks";
 import {
+  FACTORY_ALL_PROJECTS,
   factoryChosenProject,
-  factoryProjectChips,
+  factoryProjectChoices,
   type FactorySearch,
+  factorySearchMatch,
   narrowFactoryToProject,
   readRememberedFactoryProject,
   rememberFactoryProject,
 } from "./projectFilter";
-import { useFactoryPageScroll } from "./pageScroll";
 import { factoryMainCheckOnHold, factoryMainCheckText } from "./settingsSection";
 import { factoryEnvironment } from "./state";
+
+const NONE_OPEN: ReadonlySet<string> = new Set();
 
 /**
  * The Factory page: every active delivery across the connected environments that serve Factory,
  * headed by whose move it is, those that need you first; a Factory server that is not connected
  * is named instead. Each row opens its item in a panel beside the rows, as Work's rows do. Its
- * project chips narrow every section to one project.
+ * project menu and its search narrow every section.
  */
-// The delivery column says when a delivery moved, so the item's own last change beside it would be
-// the same time twice; and a column nobody is assigned in would stand blank down the page.
-const WITHOUT_UPDATED = ["updated"] as const;
-const WITHOUT_ASSIGNEE = ["updated", "assignee"] as const;
-
 export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const navigate = useNavigate();
-  const { restore: restoreScroll, onScroll } = useFactoryPageScroll();
   const gt = useGT();
   const messages = useMessages();
   const fleet = useFactoryFleet();
@@ -106,7 +104,6 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   useLiveRefresh(refreshFleet, { key: "factory-fleet" });
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
   const allFinished = useFactoryFinished(factoryFinishedSince(nowMs));
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const projects = useProjects();
   const { environments } = useEnvironments();
   const projectTitles = new Map(
@@ -132,16 +129,42 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       projectId: project.id,
     })),
   );
-  const chips = factoryProjectChips({
+  const choices = factoryProjectChoices({
     rows: allRows,
     upNext: allUpNext,
     finished: allFinished,
     titles: projectTitles,
   });
-  const chosen = factoryChosenProject(chips, search.project, readRememberedFactoryProject());
+  const chosen = factoryChosenProject(choices, search.project, readRememberedFactoryProject());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the page's link for the sidebar, the palette and the shortcut to come back to
+  useEffect(() => rememberFactorySearch(search), [search]);
+  const listArea = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useFdListKeys(listArea, {
+    find: () => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    },
+  });
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useKeptScroll(scrollRef, `factory|${chosen ?? FACTORY_ALL_PROJECTS}`);
+  const query = search.q ?? "";
+  // The link without its open item: what the list is narrowed to.
+  const listSearch: FactorySearch = {
+    ...(search.project === undefined ? {} : { project: search.project }),
+    ...(search.q === undefined ? {} : { q: search.q }),
+  };
+  const find = (q: string) => {
+    const { q: _, ...rest } = search;
+    void navigate({
+      to: "/factory",
+      search: q === "" ? rest : { ...rest, q },
+      replace: true,
+    });
+  };
   const choose = (project: string) => {
     rememberFactoryProject(project);
-    void navigate({ to: "/factory", search: { project } });
+    void navigate({ to: "/factory", search: { ...listSearch, project } });
   };
   const narrowed = narrowFactoryToProject(
     {
@@ -152,14 +175,32 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     },
     chosen,
   );
-  const { rows, upNext } = narrowed;
+  const matches = factorySearchMatch(query);
+  const rows =
+    matches === null
+      ? narrowed.rows
+      : narrowed.rows.filter((row) =>
+          matches({ title: row.title, key: row.itemKey, labels: row.item?.labels }),
+        );
+  const upNext =
+    matches === null
+      ? narrowed.upNext
+      : narrowed.upNext.filter((list) => list.rows.some(({ item }) => matches(item)));
   // The chosen project's settings; with every project shown, the first one's.
   const settingsProject = notices.available ? narrowed.projects[0] : undefined;
   const openProjectSettings = useOpenProjectSettings();
-  // With the All chip shown, each row and the newest pull request name their project.
-  const spansProjects = chips.length > 1 && chosen === null;
+  // With several projects shown, each row and the newest pull request name their project.
+  const spansProjects = choices.length > 1 && chosen === null;
   const finished = factoryFinished(
-    narrowed.finished,
+    matches === null
+      ? narrowed.finished
+      : narrowed.finished.map(({ environmentId, deliveries }) => ({
+          environmentId,
+          deliveries:
+            deliveries?.filter(({ title, key, item }) =>
+              matches({ title, key, labels: item?.labels }),
+            ) ?? null,
+        })),
     nowMs,
     messages,
     spansProjects
@@ -170,16 +211,37 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
         }
       : {},
   );
+  const projectOf: FactoryProjectOf = ({ environmentId, projectId }) => {
+    if (!spansProjects) return undefined;
+    const title =
+      projectTitles.get(scopedProjectKey(scopeProjectRef(environmentId, projectId))) ?? projectId;
+    return multipleEnvironments
+      ? `${title} · ${environmentLabels.get(environmentId) ?? environmentId}`
+      : title;
+  };
   const anyFinished = finished.rows.length > 0;
   const projectDeliveries = (list: FactoryUpNextList) =>
     fleet.environments
       .find((entry) => entry.environmentId === list.environmentId)
       ?.deliveries?.filter((delivery) => delivery.projectId === list.projectId) ?? null;
-  // Kept here, not in each list, so a fold stays as it was while the screen is open.
-  const [waitingOpen, setWaitingOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const [waitingOpen, setWaitingOpen] = useKeptState("factory-fold|waiting", NONE_OPEN);
   const toasts = useWorkToasts();
   // Nothing runs and nothing is queued: the line says what one project's open items wait on.
-  const idle = rows.length === 0 && !fleet.loading && notices.empty !== null && upNext.length === 0;
+  // After a failed read what runs is unknown, so the page says only that the read failed.
+  const idle =
+    matches === null &&
+    rows.length === 0 &&
+    !fleet.loading &&
+    notices.failed === null &&
+    notices.empty !== null &&
+    upNext.length === 0;
+  const nothingFound =
+    matches !== null &&
+    rows.length === 0 &&
+    upNext.length === 0 &&
+    !anyFinished &&
+    !fleet.loading &&
+    notices.failed === null;
   const idleReason = factoryIdleReason(
     useFactoryIdleCounts(
       idle && narrowed.projects.length === 1
@@ -191,9 +253,9 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     ),
     messages,
   );
-  // The chosen chip's project list; with every project shown, the projects page.
+  // The chosen project's list; with every project shown, the projects page.
   const openWork = () =>
-    void navigate(chosen === null ? { to: "/work" } : { to: "/work", search: { project: chosen } });
+    void navigate({ to: "/work", search: chosen === null ? {} : lastWorkSearch(chosen) });
   const projectTitle = (list: FactoryUpNextList) =>
     projectTitles.get(scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))) ??
     list.projectId;
@@ -207,7 +269,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     void navigate({
       to: "/factory",
       search: {
-        ...(search.project === undefined ? {} : { project: search.project }),
+        ...listSearch,
         item: workItemRefString(item.ref),
         itemProject: scopedProjectKey(scopeProjectRef(environmentId, projectId)),
       },
@@ -229,28 +291,27 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
       {rows.length > 0 ? (
         <FactoryFleetSections
           groups={factoryFleetGroups(rows)}
-          renderRow={(row, section) => (
+          renderRow={(row) => (
             <FactoryFleetListRow
               row={row}
-              section={section}
-              metaParts={factoryFleetRowMeta(row, {
-                project:
-                  projectTitles.get(
-                    scopedProjectKey(scopeProjectRef(row.environmentId, row.projectId)),
-                  ) ?? row.projectId,
-                environment: multipleEnvironments
-                  ? (environmentLabels.get(row.environmentId) ?? row.environmentId)
-                  : undefined,
-                nowMs,
-                resolve: messages,
-              }).filter((part) => part.kind !== "project" || spansProjects)}
-              sinceTitle={formatDateTimeTimestamp(factoryFleetRowSince(row), timestampFormat)}
+              project={projectOf(row)}
               onOpen={() => openItem(row.environmentId, row.projectId, { ref: row.itemRef })}
             />
           )}
         />
       ) : fleet.loading ? (
         <FdListGhost rows={3} label={gt`Loading deliveries…`} />
+      ) : nothingFound ? (
+        <FdEmpty
+          icon={<SearchIcon />}
+          title={
+            <T>
+              Nothing matches “<Var>{query.trim()}</Var>”
+            </T>
+          }
+          description={<T>Factory searches titles, keys and labels.</T>}
+          action={<FdClearFilters searchOnly onClick={() => find("")} />}
+        />
       ) : idle && anyFinished ? (
         <div className="flex min-w-0 items-center gap-2 px-3 text-muted-foreground text-sm">
           <p className="min-w-0">
@@ -291,20 +352,20 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
             list={list}
             deliveries={projectDeliveries(list)}
             title={upNext.length > 1 ? projectTitle(list) : undefined}
+            project={projectOf(list)}
             toasts={toasts}
-            waitingOpen={waitingOpen.has(key)}
-            onWaitingOpenChange={(open) =>
-              setWaitingOpen((current) => {
-                const next = new Set(current);
-                if (open) next.add(key);
-                else next.delete(key);
-                return next;
-              })
-            }
+            matches={matches}
+            waitingOpen={matches !== null || waitingOpen.has(key)}
+            onWaitingOpenChange={(open) => {
+              const next = new Set(waitingOpen);
+              if (open) next.add(key);
+              else next.delete(key);
+              setWaitingOpen(next);
+            }}
           />
         );
       })}
-      {anyFinished ? <FinishedRecently finished={finished} /> : null}
+      {anyFinished ? <FinishedRecently finished={finished} projectOf={projectOf} /> : null}
     </>
   );
   // Every row's item, whose assignees each row's picker suggests.
@@ -327,37 +388,37 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const closeItem = () =>
     void navigate({
       to: "/factory",
-      search: search.project === undefined ? {} : { project: search.project },
+      search: listSearch,
     });
-  const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Escape" || event.defaultPrevented || isEditableFocused(event.target)) return;
-    if (
-      event.target instanceof Element &&
-      event.target.closest('[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"]')
-    )
-      return;
-    event.preventDefault();
-    closeItem();
-  };
+  useFdEscapeClosesPanel(
+    open === undefined
+      ? null
+      : () => {
+          const row = listArea.current?.querySelector<HTMLElement>('[aria-current="true"]');
+          closeItem();
+          // A narrow page shows its rows again a frame later.
+          requestAnimationFrame(() => row?.focus());
+        },
+  );
 
   const items = screenItems();
-  const without = items.some(({ assignee }) => assignee !== null)
-    ? WITHOUT_UPDATED
-    : WITHOUT_ASSIGNEE;
+  const listsAnything = matches !== null || rows.length + upNext.length > 0 || anyFinished;
+  const without: ReadonlyArray<FdListColumn> = [
+    ...(spansProjects ? [] : (["project"] as const)),
+    ...(items.some(({ assignee }) => assignee !== null) ? [] : (["assignee"] as const)),
+  ];
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="@container/work flex min-h-0 flex-1">
         {/* In a narrow Factory area an open item replaces the rows; closing it brings them back. */}
         <div
+          ref={listArea}
           className={cn(
             "flex min-h-0 min-w-0 flex-1 flex-col bg-background",
             open !== undefined && "@max-[52rem]/work:hidden",
           )}
         >
           <FdPageHeader
-            primary={
-              notices.available ? <FdListColumnsMenu variant="ghost" without={without} /> : null
-            }
             title={
               <WorkspaceBreadcrumb ariaLabel={gt`Factory breadcrumb`}>
                 <WorkspaceBreadcrumbItem current>
@@ -385,10 +446,29 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
                   }
             }
           />
-          <div ref={restoreScroll} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+          <div ref={scrollRef} className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
             <WorkspacePageContainer width="expanded" className="gap-4">
-              {notices.available ? (
-                <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />
+              {notices.available && listsAnything ? (
+                <FdPageControls>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FdProjectMenu
+                      projects={choices.map(({ key, title, needsYou }) => ({
+                        key,
+                        title,
+                        needsYou: <FdNeedsYouCount count={needsYou} />,
+                      }))}
+                      chosen={chosen}
+                      onChoose={(key) => choose(key ?? FACTORY_ALL_PROJECTS)}
+                    />
+                    <FdListSearch
+                      ref={searchRef}
+                      label={gt`Search deliveries`}
+                      value={query}
+                      onChange={find}
+                    />
+                    <FdListColumnsMenu without={without} />
+                  </div>
+                </FdPageControls>
               ) : null}
               {notices.available
                 ? narrowed.projects.map((project) => (
@@ -416,7 +496,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
                 openItem={openItem}
                 open={open}
               >
-                <FdListTable wideDelivery without={without}>
+                <FdListTable without={without}>
                   <div className="space-y-6">{body}</div>
                 </FdListTable>
               </FactoryRowEditingProvider>
@@ -424,25 +504,23 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           </div>
         </div>
         {open === undefined ? null : (
-          <div className="contents" onKeyDown={onPanelKeyDown}>
-            <WorkItemPanel>
-              <WorkItemDetail
-                key={`${search.itemProject}:${search.item}`}
-                environmentId={open.environmentId}
-                projectId={open.projectId}
-                itemRef={open.ref}
-                itemSection={FactoryItemSection}
-                startAction={FactoryStartDialogAction}
-                threadSignal={FactoryThreadSignal}
-                threadDeliveries={FactoryThreadDeliveries}
-                assigneeSuggestions={workAssigneeSuggestions(items, open.ref.sourceId)}
-                labelSuggestions={workLabelCounts(items, open.ref.sourceId)}
-                ownedLabels={OWNED_LABELS}
-                onOpenItem={(ref) => openItem(open.environmentId, open.projectId, { ref })}
-                onClose={closeItem}
-              />
-            </WorkItemPanel>
-          </div>
+          <WorkItemPanel>
+            <WorkItemDetail
+              key={`${search.itemProject}:${search.item}`}
+              environmentId={open.environmentId}
+              projectId={open.projectId}
+              itemRef={open.ref}
+              itemSection={FactoryItemSection}
+              startAction={FactoryStartDialogAction}
+              threadSignal={FactoryThreadSignal}
+              threadDeliveries={FactoryThreadDeliveries}
+              assigneeSuggestions={workAssigneeSuggestions(items, open.ref.sourceId)}
+              labelSuggestions={workLabelCounts(items, open.ref.sourceId)}
+              ownedLabels={OWNED_LABELS}
+              onOpenItem={(ref) => openItem(open.environmentId, open.projectId, { ref })}
+              onClose={closeItem}
+            />
+          </WorkItemPanel>
         )}
       </div>
     </SidebarInset>
@@ -454,8 +532,8 @@ const OWNED_LABELS: ReadonlyArray<string> = [FACTORY_AUTOPILOT_LABEL];
 
 /**
  * Why a project's queued items do not start by themselves, with a link to the setting it names;
- * nothing while they do. A failed main check is left to `MainCheckHoldNotice`, and a full limit,
- * which is Factory at work rather than held, to Up next's heading.
+ * nothing while they do. A failed main check is left to `MainCheckHoldNotice`; a full limit and a
+ * start the owner keeps to themselves are Factory as set up, so Up next's heading says them.
  */
 function QueueHeldNotice({
   list,
@@ -472,26 +550,13 @@ function QueueHeldNotice({
   const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
   if (factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
-  if (list.start !== "owner" && nextStatus.data?.attempt?.type === "at_limit") return null;
+  if (list.start === "owner" || nextStatus.data?.attempt?.type === "at_limit") return null;
   const text = factoryQueueHeldText(
     { title, start: list.start, status: nextStatus.data, deliveries },
     messages,
   );
   if (text === null) return null;
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 text-sm">
-      <p className="min-w-0 flex-1 text-warning-foreground">{text}</p>
-      {/* The header holds the page's settings; a sentence links them only when it names one. */}
-      {list.start === "owner" ? (
-        <FactorySettingsLink
-          environmentId={list.environmentId}
-          projectId={list.projectId}
-          section="factory"
-          text
-        />
-      ) : null}
-    </div>
-  );
+  return <p className="px-3 text-sm text-warning-foreground">{text}</p>;
 }
 
 /**
@@ -561,7 +626,9 @@ function UpNextList({
   list,
   deliveries,
   title,
+  project,
   toasts,
+  matches,
   waitingOpen,
   onWaitingOpenChange,
 }: {
@@ -569,27 +636,35 @@ function UpNextList({
   /** The project's deliveries; null while they load. */
   deliveries: Parameters<typeof factoryUpNextReason>[1];
   title: string | undefined;
+  project: string | undefined;
   /** The page's, so a removal's Undo outlives the row and the list it removed. */
   toasts: ReturnType<typeof useWorkToasts>;
+  matches: ReturnType<typeof factorySearchMatch>;
   waitingOpen: boolean;
   onWaitingOpenChange: (open: boolean) => void;
 }) {
   const openItem = useFactoryOpenItem();
   const messages = useMessages();
-  const project = { environmentId: list.environmentId, input: { projectId: list.projectId } };
-  const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
-  const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
-  const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
-  // A failed main check and a start set to You have their own notices above.
+  const read = { environmentId: list.environmentId, input: { projectId: list.projectId } };
+  const settings = useEnvironmentQuery(factoryEnvironment.settings(read));
+  const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(read));
+  const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(read));
+  const gt = useGT();
+  // A failed main check has its own notice above.
   const reason =
-    list.start === "owner" || factoryMainCheckOnHold(settings.data, mainCheck.data)
-      ? null
-      : factoryUpNextReason(nextStatus.data, deliveries, messages);
+    list.start === "owner"
+      ? gt({
+          context: "after Up next: Factory starts none of these by itself",
+        })`you start each item`
+      : factoryMainCheckOnHold(settings.data, mainCheck.data)
+        ? null
+        : factoryUpNextReason(nextStatus.data, deliveries, messages);
   const writable = useWorkWritable(list.environmentId, workCommands.updateItem, "items.write");
   return (
     <FactoryUpNextRows
       rows={list.rows}
       title={title}
+      project={project}
       reason={reason}
       settings={
         reason !== null && nextStatus.data?.attempt.type === "at_limit" ? (
@@ -602,6 +677,7 @@ function UpNextList({
         ) : undefined
       }
       more={list.more}
+      matches={matches}
       waitingOpen={waitingOpen}
       onWaitingOpenChange={onWaitingOpenChange}
       environmentId={list.environmentId}

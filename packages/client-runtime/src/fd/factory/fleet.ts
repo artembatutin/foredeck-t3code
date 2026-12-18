@@ -682,6 +682,8 @@ export interface FactoryFinishedRow {
    * project's name when the list spans projects; joined with " · ".
    */
   readonly meta: ReadonlyArray<FactoryFinishedMetaPart>;
+  /** How long it took, or the stage it stopped at, for a row that says the rest on its own. */
+  readonly note: string | undefined;
 }
 
 /** Options for a finished list that spans projects. */
@@ -751,7 +753,7 @@ const finishedMeta = (
   outcome: FactoryFinishedOutcome,
   nowMs: number,
   resolve: M,
-): Array<FactoryFinishedMetaPart> => {
+): { readonly parts: Array<FactoryFinishedMetaPart>; readonly note: string | undefined } => {
   const endedMs = Date.parse(delivery.endedAt);
   const ago = { text: factoryAgoLabel(Math.max(0, nowMs - endedMs), resolve) };
   const pullRequest =
@@ -770,18 +772,18 @@ const finishedMeta = (
       Math.max(0, endedMs - Date.parse(delivery.startedAt)),
       resolve,
     );
-    return [
-      ...pullRequest,
-      ago,
-      { text: resolve(msg({ context: "a delivery's duration" })`took ${{ duration: took }}`) },
-    ];
+    const note = resolve(msg({ context: "a delivery's duration" })`took ${{ duration: took }}`);
+    return { parts: [...pullRequest, ago, { text: note }], note };
   }
   if (outcome === "mergedByHand") {
-    return [
-      ...pullRequest,
-      { text: resolve(msg({ context: "a pull request" })`merged by hand`) },
-      ago,
-    ];
+    return {
+      parts: [
+        ...pullRequest,
+        { text: resolve(msg({ context: "a pull request" })`merged by hand`) },
+        ago,
+      ],
+      note: undefined,
+    };
   }
   const stage =
     delivery.stage === undefined || delivery.stage === "unknown"
@@ -795,15 +797,11 @@ const finishedMeta = (
           },
           resolve,
         );
-  return [
-    {
-      text:
-        stage === undefined
-          ? resolve(msg({ context: "a cancelled delivery" })`Stopped`)
-          : resolve(msg({ context: "a cancelled delivery, in a stage" })`Stopped at ${{ stage }}`),
-    },
-    ago,
-  ];
+  const note =
+    stage === undefined
+      ? resolve(msg({ context: "a cancelled delivery" })`Stopped`)
+      : resolve(msg({ context: "a cancelled delivery, in a stage" })`Stopped at ${{ stage }}`);
+  return { parts: [{ text: note }, ago], note };
 };
 
 /**
@@ -822,7 +820,7 @@ export function factoryFinishedRows(
     for (const delivery of deliveries ?? []) {
       if (delivery.status === "unknown") continue;
       const outcome = outcomes.get(delivery.deliveryId) ?? "cancelled";
-      const meta = finishedMeta(delivery, outcome, nowMs, resolve);
+      const { parts: meta, note } = finishedMeta(delivery, outcome, nowMs, resolve);
       rows.push({
         key: `${environmentId}:${delivery.deliveryId}`,
         environmentId,
@@ -843,6 +841,7 @@ export function factoryFinishedRows(
           options.projectTitle === undefined
             ? meta
             : [{ text: options.projectTitle(environmentId, delivery.projectId) }, ...meta],
+        note,
       });
     }
   }

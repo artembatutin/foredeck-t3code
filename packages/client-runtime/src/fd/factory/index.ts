@@ -26,13 +26,13 @@ export {
   type FactoryFleetRow,
 } from "./fleet.ts";
 export {
-  type FactoryFleetMetaPart,
   factoryFleetRowElapsed,
   factoryFleetRowLine,
-  factoryFleetRowMeta,
-  factoryFleetRowPresentation,
   factoryFleetRowSince,
   factoryFleetRowStage,
+  type FactoryRowState,
+  factoryRowState,
+  type FactoryRowStateTone,
 } from "./fleetRow.ts";
 export {
   createFactoryFleetAtom,

@@ -4,6 +4,7 @@ import { ListChecksIcon } from "lucide-react";
 
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from "../../components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
+import { lastWorkSearch } from "../kept-place";
 import { useWorkSupported } from "./state";
 
 /** The sidebar's Work entry, shown once any environment advertises Work. */
@@ -27,7 +28,7 @@ export function WorkSidebarItem() {
                 // Navigating again would drop the open item and filters from the URL.
                 if (active) return;
                 if (isMobile) setOpenMobile(false);
-                void navigate({ to: "/work" });
+                void navigate({ to: "/work", search: lastWorkSearch() });
               }}
             >
               <ListChecksIcon />

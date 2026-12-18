@@ -6,24 +6,17 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { WorkSourceId, WorkVersion } from "@t3tools/contracts/fd/work-management";
 import { part, plural, T, useGT } from "gt-react";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ListFilterIcon,
-  XIcon,
-} from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ListFilterIcon } from "lucide-react";
 import { FdDisclosureChevron } from "../list-rows";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { workLabelChoices } from "./labelChoices";
+import { type FdFilterChip, FdFilterChips } from "../list-filters";
 import { WorkStatusMark } from "./shared";
 import { workEnvironment } from "./state";
 
@@ -374,7 +367,7 @@ export function WorkFilterMenu({
     >
       <PopoverTrigger render={<Button size="sm" variant="outline" />}>
         <ListFilterIcon aria-hidden />
-        <T>Filter</T>
+        <T>Filters</T>
         {applied === 0 ? null : (
           <span data-filter-count="" className="font-medium tabular-nums text-foreground">
             {applied}
@@ -1072,11 +1065,13 @@ export function WorkFilterChips({
   statusMarks,
   onChange,
   onOpen,
+  onClear,
 }: {
   filters: WorkListFilters;
   statusMarks?: ReadonlyMap<string, WorkStatusMarkKind> | undefined;
   onChange: (next: WorkListFilters) => void;
   onOpen: (field: WorkFilterField) => void;
+  onClear: (() => void) | null;
 }) {
   const gt = useGT();
   const fields: ReadonlyArray<WorkFilterField> = [
@@ -1086,53 +1081,29 @@ export function WorkFilterChips({
     "version",
     "labels",
   ];
-  const chips = fields.flatMap((field) => {
-    const value = appliedSummary(gt, filters, field);
-    return value === null
-      ? []
-      : [
-          {
-            field,
-            text:
-              field === "labels"
-                ? gt`Label: ${{ value }}`
-                : gt`${{ field: fieldTitle(gt, field) }}: ${{ value }}`,
-          },
-        ];
-  });
-  if (chips.length === 0) return null;
   const [onlyStatus] = filters.statusNames;
   const statusMark =
     filters.statusNames.length === 1 && onlyStatus !== undefined
       ? statusMarks?.get(onlyStatus)
       : undefined;
-  return (
-    <ul className="flex flex-wrap items-center gap-1" aria-label={gt`Applied filters`}>
-      {chips.map((chip) => (
-        <li key={chip.field}>
-          <Badge variant="secondary" size="control">
-            {chip.field === "status" && statusMark !== undefined ? (
-              <WorkStatusMark mark={statusMark} className="size-3" />
-            ) : null}
-            <button
-              type="button"
-              className="flex cursor-pointer items-center gap-0.5 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              onClick={() => onOpen(chip.field)}
-            >
-              {chip.text}
-              <ChevronDownIcon aria-hidden className="opacity-70" />
-            </button>
-            <button
-              type="button"
-              aria-label={gt`Remove filter ${{ filter: chip.text }}`}
-              className="flex cursor-pointer items-center rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              onClick={() => onChange(withoutField(filters, chip.field))}
-            >
-              <XIcon aria-hidden />
-            </button>
-          </Badge>
-        </li>
-      ))}
-    </ul>
-  );
+  const chips = fields.flatMap((field): ReadonlyArray<FdFilterChip> => {
+    const value = appliedSummary(gt, filters, field);
+    if (value === null) return [];
+    return [
+      {
+        key: field,
+        text:
+          field === "labels"
+            ? gt`Label: ${{ value }}`
+            : gt`${{ field: fieldTitle(gt, field) }}: ${{ value }}`,
+        mark:
+          field === "status" && statusMark !== undefined ? (
+            <WorkStatusMark mark={statusMark} className="size-3" />
+          ) : null,
+        onOpen: () => onOpen(field),
+        onRemove: () => onChange(withoutField(filters, field)),
+      },
+    ];
+  });
+  return <FdFilterChips chips={chips} onClear={onClear} />;
 }

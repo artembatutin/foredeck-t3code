@@ -4,30 +4,47 @@ import {
   type FactoryFinishedOutcome,
   type FactoryFinishedRow,
 } from "@t3tools/client-runtime/fd/factory";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { T } from "gt-react";
 import { CircleSlashIcon, HandIcon } from "lucide-react";
-import { Fragment } from "react";
 
 import { PullRequestGlyph } from "../../components/pullRequest/pullRequestIcons";
 import { cn } from "../../lib/utils";
 import { MenuItem } from "../../components/ui/menu";
 import {
-  FD_TONE_MARK,
   FdExternalLinkIcon,
-  FdListRow,
-  FdListRowGrid,
+  FdItemRow,
+  FdItemRowGrid,
   FdListSection,
+  FdRelativeTime,
+  FdRowState,
   type FdTone,
   useFdListCut,
 } from "../list-rows";
 import { FactoryItemRow, useFactoryOpenItem } from "./FactoryItemRow";
 
+/** A row's project name where the page lists several projects, else undefined. */
+export type FactoryProjectOf = (row: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+}) => string | undefined;
+
 /**
  * What ended in the last day, newest first, cut at a few rows. The heading names the newest merged
  * pull request only while its row is cut off, so it never repeats the row under it.
  */
-export function FinishedRecently({ finished }: { finished: FactoryFinished }) {
-  const { shown, cut, more } = useFdListCut(finished.rows, FACTORY_FINISHED_SHOWN);
+export function FinishedRecently({
+  finished,
+  projectOf,
+}: {
+  finished: FactoryFinished;
+  projectOf: FactoryProjectOf;
+}) {
+  const { shown, cut, more } = useFdListCut(
+    finished.rows,
+    FACTORY_FINISHED_SHOWN,
+    "factory-cut|finished",
+  );
   const newestShown = shown.some(
     (row) => row.outcome !== "cancelled" && row.pullRequest !== undefined,
   );
@@ -38,9 +55,10 @@ export function FinishedRecently({ finished }: { finished: FactoryFinished }) {
         (part) => part !== "",
       )}
       defaultOpen
+      keptAs="factory-fold|finished"
     >
       <div className="space-y-1">
-        <FinishedRows rows={shown} />
+        <FinishedRows rows={shown} projectOf={projectOf} />
         {more}
         {cut || finished.truncated === null ? null : (
           <p className="px-3 text-muted-foreground text-xs">{finished.truncated}</p>
@@ -53,7 +71,7 @@ export function FinishedRecently({ finished }: { finished: FactoryFinished }) {
 const OUTCOME_MARK: Record<FactoryFinishedOutcome, { icon: typeof HandIcon; className: string }> = {
   merged: { icon: PullRequestGlyph.merged, className: "text-success-foreground" },
   mergedByHand: { icon: HandIcon, className: "text-success-foreground" },
-  cancelled: { icon: CircleSlashIcon, className: "text-muted-foreground/70" },
+  cancelled: { icon: CircleSlashIcon, className: "text-muted-foreground" },
 };
 
 const OUTCOME_TONE = {
@@ -62,31 +80,49 @@ const OUTCOME_TONE = {
   cancelled: "neutral",
 } as const satisfies Record<FactoryFinishedOutcome, FdTone>;
 
-function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
+function FinishedRows({
+  rows,
+  projectOf,
+}: {
+  rows: ReadonlyArray<FactoryFinishedRow>;
+  projectOf: FactoryProjectOf;
+}) {
   const openItem = useFactoryOpenItem();
   return (
-    <FdListRowGrid>
+    <FdItemRowGrid>
       {rows.map((row) => {
         const open = () => openItem(row.environmentId, row.projectId, { ref: row.itemRef });
+        const project = projectOf(row);
+        const state = (
+          <FdRowState
+            tone={OUTCOME_TONE[row.outcome]}
+            phrase={row.outcomeLabel}
+            reason={row.note}
+            link={
+              row.pullRequest === undefined ? null : (
+                <a
+                  href={row.pullRequest.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="tabular-nums underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  #{row.pullRequest.number}
+                </a>
+              )
+            }
+          />
+        );
         if (row.item !== undefined) {
-          const tone = OUTCOME_TONE[row.outcome];
           return (
             <FactoryItemRow
               key={row.key}
               environmentId={row.environmentId}
               projectId={row.projectId}
               item={row.item}
+              project={project}
+              state={state}
+              time={row.endedAt}
               listItem={{ "data-outcome": row.outcome }}
-              delivery={
-                <>
-                  <span className={cn("shrink-0 font-medium", FD_TONE_MARK[tone].text)}>
-                    {row.outcomeLabel}
-                  </span>
-                  <span className="min-w-0 truncate">
-                    <FinishedMeta row={row} />
-                  </span>
-                </>
-              }
               renderMenuItems={() => (
                 <>
                   {row.pullRequest === undefined ? null : (
@@ -107,7 +143,6 @@ function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
           );
         }
         const mark = OUTCOME_MARK[row.outcome];
-        const cancelled = row.outcome === "cancelled";
         return (
           <div
             key={row.key}
@@ -115,46 +150,26 @@ function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
             data-outcome={row.outcome}
             className="col-span-full grid grid-cols-subgrid"
           >
-            <FdListRow
-              linkedMeta
-              glyph={
-                <mark.icon
-                  role="img"
-                  aria-label={row.outcomeLabel}
-                  className={cn("size-3.5", mark.className)}
-                />
-              }
+            <FdItemRow
+              glyph={<mark.icon aria-hidden className={cn("size-3.5", mark.className)} />}
               reference={row.itemKey}
               title={
-                <span className={cancelled ? "text-muted-foreground" : undefined}>{row.title}</span>
+                row.outcome === "cancelled" ? (
+                  <span className="text-muted-foreground">{row.title}</span>
+                ) : (
+                  row.title
+                )
               }
-              meta={<FinishedMeta row={row} />}
+              cells={{
+                delivery: state,
+                project: project === undefined ? null : <span className="truncate">{project}</span>,
+                updated: <FdRelativeTime short at={row.endedAt} className="pointer-events-auto" />,
+              }}
               onSelect={open}
-              aside={{}}
             />
           </div>
         );
       })}
-    </FdListRowGrid>
+    </FdItemRowGrid>
   );
-}
-
-function FinishedMeta({ row }: { row: FactoryFinishedRow }) {
-  return row.meta.map((part, index) => (
-    <Fragment key={part.text}>
-      {index === 0 ? null : " · "}
-      {part.url === undefined ? (
-        part.text
-      ) : (
-        <a
-          href={part.url}
-          target="_blank"
-          rel="noreferrer"
-          className="tabular-nums underline-offset-2 hover:text-foreground hover:underline"
-        >
-          {part.text}
-        </a>
-      )}
-    </Fragment>
-  ));
 }

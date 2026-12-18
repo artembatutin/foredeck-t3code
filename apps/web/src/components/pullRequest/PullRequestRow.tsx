@@ -11,6 +11,7 @@ import {
 } from "./PullRequestSpeedActions";
 import { memo, type RefCallback } from "react";
 
+import { type PullRequestReason, PullRequestReasonText } from "~/fd/pull-request-list";
 import { cn } from "~/lib/utils";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 
@@ -76,6 +77,8 @@ function PullRequestRowImpl({
   selected,
   showProjectTitle,
   showProvider,
+  repositoryLabel,
+  reason,
   environmentLabel,
   matchedElsewhere,
   statsKey,
@@ -92,6 +95,8 @@ function PullRequestRowImpl({
   selected: boolean;
   showProjectTitle: boolean;
   showProvider: boolean;
+  repositoryLabel?: string | undefined;
+  reason?: PullRequestReason | undefined;
   environmentLabel?: string;
   matchedElsewhere?: boolean;
   /** Visibility key for deferred line-count reads. */
@@ -211,6 +216,9 @@ function PullRequestRowImpl({
           metaClassName="@container/pr-row-meta"
           meta={
             <>
+              {reason === undefined ? null : (
+                <PullRequestReasonText reason={reason} base={entry.baseBranch} />
+              )}
               {matchedElsewhere ? (
                 <SharedTooltipTrigger
                   render={
@@ -244,7 +252,9 @@ function PullRequestRowImpl({
                 className="min-w-3.5 max-w-40"
                 labelClassName="sr-only @xs/pr-row-meta:not-sr-only @xs/pr-row-meta:truncate"
               />
-              {showProjectTitle ? <span className="truncate">{entry.repository}</span> : null}
+              {showProjectTitle ? (
+                <span className="truncate">{repositoryLabel ?? entry.repository}</span>
+              ) : null}
               {environmentLabel ? (
                 <span className="min-w-0 max-w-32 truncate">{environmentLabel}</span>
               ) : null}

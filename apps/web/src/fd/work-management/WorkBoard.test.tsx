@@ -95,6 +95,12 @@ vi.mock("@dnd-kit/core", () => ({
   useSensor: () => ({}),
   useSensors: () => [],
 }));
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
+  TooltipPopup: () => null,
+}));
 vi.mock("../../components/ui/badge", () => ({
   Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
@@ -553,7 +559,11 @@ describe("a card's meta line", () => {
             : node.findAll((chip) => chip.type === "span" && chip !== node).map(textOf),
         );
     expect(fields(card)).toEqual(["High", ["board", "ui"], "waits on fd-first"]);
-    expect(fields(card)).toEqual(fields(row.root));
+    // A row also says how many labels it folds when the list is narrow.
+    const [priority, labels, place] = fields(row.root);
+    expect([priority, (labels as Array<string>).filter((label) => label !== "+1"), place]).toEqual(
+      fields(card),
+    );
     // The fields stand apart; nothing joins them into one line of text.
     expect(textOf(card)).not.toContain("·");
   });
