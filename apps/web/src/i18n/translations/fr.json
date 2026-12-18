@@ -16344,6 +16344,7 @@
   "5d425a19a50fc757": "Période de l’historique des processus",
   "2c6975d322e1d722": ["Vérifié ", ["time"]],
   "5366f6bf29b3653b": "Impossible d’ouvrir le dossier des journaux.",
+  "260476433faa69ec": "Could not load.",
   "cb0baf7653941ff9": [
     "Envoyer SIGKILL au processus ",
     ["pid"],

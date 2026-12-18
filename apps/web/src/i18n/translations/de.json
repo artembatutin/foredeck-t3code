@@ -16335,6 +16335,7 @@
   "5d425a19a50fc757": "Zeitraum des Prozessverlaufs",
   "2c6975d322e1d722": ["Zuletzt geprüft: ", ["time"]],
   "5366f6bf29b3653b": "Log-Ordner konnte nicht geöffnet werden.",
+  "260476433faa69ec": "Could not load.",
   "cb0baf7653941ff9": [
     "SIGKILL an Prozess ",
     ["pid"],
