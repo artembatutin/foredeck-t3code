@@ -94,6 +94,7 @@ interface PullRequestEnded {
 type Job =
   | "boot"
   | "settled-pull-requests"
+  | "base-retries"
   | "archive-ended"
   | FactoryThreadEvent
   | LiveRun
@@ -104,6 +105,12 @@ type Job =
 
 /** How often Factory asks the host about open pull requests whose thread core no longer syncs. */
 const SETTLED_PULL_REQUEST_INTERVAL = "5 minutes";
+
+/**
+ * How often Factory looks for merges blocked on an unreadable base whose wait is over: each such
+ * try runs within this of its time.
+ */
+const BASE_RETRY_INTERVAL = "1 minute";
 
 /** How often Factory archives the settled threads of deliveries that ended a while ago. */
 const ARCHIVE_ENDED_INTERVAL = "1 day";
@@ -564,6 +571,7 @@ const make = Effect.gen(function* () {
   const jobs: DrainableWorker<Job> = yield* makeDrainableWorker((job: Job) => {
     if (job === "boot") return bootSweep;
     if (job === "settled-pull-requests") return refreshSettledPullRequests;
+    if (job === "base-retries") return factory.retryUnreadableBases;
     if (job === "archive-ended") return worker.archiveEnded;
     if (job.type === "request.changed") {
       return announceRequest(job).pipe(Effect.andThen(declineReviewerRequests(job)));
@@ -686,6 +694,9 @@ const make = Effect.gen(function* () {
         jobs
           .enqueue("settled-pull-requests")
           .pipe(Effect.repeat(Schedule.spaced(SETTLED_PULL_REQUEST_INTERVAL))),
+      );
+      yield* Effect.forkScoped(
+        jobs.enqueue("base-retries").pipe(Effect.repeat(Schedule.spaced(BASE_RETRY_INTERVAL))),
       );
       yield* Effect.forkScoped(
         jobs.enqueue("archive-ended").pipe(Effect.repeat(Schedule.spaced(ARCHIVE_ENDED_INTERVAL))),

@@ -370,4 +370,46 @@ describe("Factory engine: a pipeline that merges pull requests by itself", () =>
     });
     expect(advance(blocked, merged).effects).toEqual([{ id: MERGE + 1, type: "close_out" }]);
   });
+
+  describe("blocked because the base could not be read", () => {
+    const at = "2026-10-24T11:00:00.000Z";
+    const unreadable = advance(merging.delivery, {
+      type: "effect.failed",
+      effectId: MERGE,
+      detail: "Factory could not read the base branch of pull request #42.",
+      baseUnreadableAt: at,
+    }).delivery;
+    const settled = {
+      worktree: {
+        settle: { status: "settled" as const },
+        commit: { headSha: head, tree: receipt.tree },
+        approvedSha: head,
+      },
+    };
+    const baseTry = (effectId: number): FactoryEvent => ({
+      type: "resume",
+      check: { deletedThreads: [], unrecordedAuthorRunEnded: false, ...settled },
+      baseTry: { effectId },
+    });
+    const tried = advance(unreadable, baseTry(MERGE)).delivery;
+
+    it("records when it failed, with no try yet", () => {
+      expect(unreadable.block).toEqual({
+        reason: "effect_failed",
+        effect: { id: MERGE, type: "merge_pr" },
+        detail: "Factory could not read the base branch of pull request #42.",
+        baseUnreadable: { at, tries: 0 },
+      });
+    });
+
+    it("takes Factory's own try only while blocked on that very merge", () => {
+      expect(tried.status).not.toBe("blocked");
+      expect(tried.baseRetries).toBe(1);
+      expect(advance(unreadable, baseTry(MERGE + 1)).delivery).toBe(unreadable);
+      const cancelled = advance(unreadable, { type: "cancel" }).delivery;
+      expect(advance(cancelled, baseTry(MERGE)).delivery).toBe(cancelled);
+      // The owner's resume is no try of Factory's, and ends one under way.
+      expect(advance(unreadable, resume(settled)).delivery.baseRetries).toBeUndefined();
+    });
+  });
 });

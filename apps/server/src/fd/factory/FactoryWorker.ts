@@ -10,6 +10,7 @@ import { type DrainableWorker, makeDrainableWorker } from "@t3tools/shared/Drain
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import type * as FileSystem from "effect/FileSystem";
@@ -412,6 +413,14 @@ const credentialScopeOf = (effect: FactoryEffect, cause: Cause.Cause<unknown>) =
 };
 
 const isThreadClosedError = Schema.is(FactoryPullRequest.FactoryPullRequestThreadClosedError);
+const isBaseUnreadableError = Schema.is(FactoryPullRequest.FactoryPullRequestBaseUnreadableError);
+
+/** When a merge failed because a base could not be read, which Factory tries again by itself. */
+const baseUnreadableOf = (effect: FactoryEffect, cause: Cause.Cause<unknown>) =>
+  effect.type === "merge_pr" &&
+  isBaseUnreadableError(Option.getOrUndefined(Cause.findErrorOption(cause)))
+    ? Effect.map(DateTime.now, (now) => ({ baseUnreadableAt: DateTime.formatIso(now) }))
+    : Effect.succeed({});
 
 /**
  * The `pr.opened` text for a pull request published whose watch could not start: what failed and
@@ -2109,13 +2118,17 @@ const make = Effect.gen(function* () {
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)
           ? Effect.interrupt
-          : loggedFailureDetail(job.effect, cause).pipe(
-              Effect.map((detail): FactoryEvent => ({
+          : Effect.all([
+              loggedFailureDetail(job.effect, cause),
+              baseUnreadableOf(job.effect, cause),
+            ]).pipe(
+              Effect.map(([detail, baseUnreadable]): FactoryEvent => ({
                 type: "effect.failed",
                 effectId: job.effect.id,
                 detail,
                 ...hostRefusalOf(cause),
                 ...credentialScopeOf(job.effect, cause),
+                ...baseUnreadable,
               })),
             ),
       ),

@@ -315,6 +315,7 @@ describe("Factory RPC errors", () => {
       amendReviewedAllowance: () => unexpected,
       rebindReviewed: () => unexpected,
       resumeOwedByReview: () => unexpected,
+      retryUnreadableBases: unexpected,
       subscribe: Stream.die("not called in this test"),
       listingChanges: Stream.die("not called in this test"),
       ...overrides,

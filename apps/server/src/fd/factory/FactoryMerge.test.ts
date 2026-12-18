@@ -15,11 +15,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as TestClock from "effect/testing/TestClock";
 
 import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as Factory from "./index.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import { type FactoryBlock, isTerminalRunStatus } from "./pipeline/state.ts";
+import { unreadableBase } from "./testkit/gitProcesses.ts";
 import {
   authorCommits,
   drainFactory,
@@ -1246,6 +1248,40 @@ describe("Factory merging a delivery's pull requests across several repositories
             { number: api.number, expectedHeadSha: heads.api },
             { number: docs.number, expectedHeadSha: heads.docs },
           ]);
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.deepStrictEqual(
+            done.repositories?.map(({ name, pullRequest }) => [name, pullRequest?.outcome]),
+            [
+              ["api", "merged"],
+              ["docs", "merged"],
+              ["web", "merged"],
+            ],
+          );
+          assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+        }),
+      { merge: "automatic" },
+    ),
+  );
+
+  it.effect("tries the merge again by itself when one repository's base could not be read", () =>
+    inWorkspace(
+      (world) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const base = unreadableBase((cwd) => path.basename(cwd) === "api");
+          world.gitProcesses.before = base.before;
+          const { deliveryId } = yield* deliverWorkspace(world);
+          const blocked = yield* stateOf(deliveryId);
+          assert.strictEqual(blocked.status, "blocked");
+          const block = blocked.block?.reason === "effect_failed" ? blocked.block : undefined;
+          assert.strictEqual(block?.effect.type, "merge_pr");
+          assert.strictEqual(block?.baseUnreadable?.tries, 0);
+          assert.isAbove(base.failedReads, 0);
+          base.unreadable = false;
+
+          yield* TestClock.adjust("5 minutes");
+          yield* drainFactory;
           const done = yield* stateOf(deliveryId);
           assert.strictEqual(done.status, "done");
           assert.deepStrictEqual(
