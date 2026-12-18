@@ -20,6 +20,7 @@ const world = vi.hoisted(() => ({
   setOlder: vi.fn(),
   commands: {} as Record<string, ReturnType<typeof vi.fn>>,
   readDetail: vi.fn(),
+  shells: [] as unknown[],
 }));
 const { Button } = vi.hoisted(() => ({
   Button: ({
@@ -27,17 +28,20 @@ const { Button } = vi.hoisted(() => ({
     accessibilityLabel,
     label,
     description,
+    tone,
     onPress,
   }: {
     children?: ReactNode;
     accessibilityLabel?: string;
     label?: string;
     description?: string;
+    tone?: string;
     onPress?: () => void;
   }) => (
     <button
       aria-label={accessibilityLabel ?? label}
       data-description={description}
+      data-tone={tone}
       onClick={onPress}
     >
       {children}
@@ -131,7 +135,7 @@ vi.mock("../../lib/uuid", () => ({ uuidv4: () => "uuid" }));
 vi.mock("../../native/SelectableMarkdownText", () => ({
   SelectableMarkdownText: ({ markdown }: { markdown: string }) => <p>{markdown}</p>,
 }));
-vi.mock("../../state/entities", () => ({ useThreadShells: () => [] }));
+vi.mock("../../state/entities", () => ({ useThreadShells: () => world.shells }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) => (world.commands[command] ??= vi.fn()),
 }));
@@ -318,6 +322,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   world.features = new Set(["items.write", "comments", "items.time"]);
   world.older = null;
+  world.shells = [];
   world.commands = {};
   container = document.createElement("div");
   document.body.append(container);
@@ -327,6 +332,74 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+describe("the item's lead action", () => {
+  const tone = (label: string) => byLabel(container, label)?.getAttribute("data-tone");
+  beforeEach(() => world.features.add("threads.start"));
+
+  it("leads with Start on a todo item with no thread", () => {
+    render(jira());
+    expect(tone("Start")).toBe("primary");
+  });
+
+  it("still offers Start on a done or cancelled item, but not as the lead", () => {
+    for (const status of ["done", "cancelled"] as const) {
+      render(jira({ status }));
+      expect(byLabel(container, "Start")).not.toBeNull();
+      expect(tone("Start")).toBe("secondary");
+    }
+  });
+
+  it("leads with Mark done where the waiting card offers it, never with Start", () => {
+    render(
+      jira({
+        status: "in_progress",
+        held: { ended: "thread", outcome: "finished", at: "2026-12-10T10:00:00.000Z" },
+      } as Partial<WorkItemDetail>),
+    );
+    expect(tone("Mark PROJ-1 done")).toBe("primary");
+    expect(tone("Start")).toBe("secondary");
+  });
+
+  const idleShell = {
+    id: "thread-a",
+    environmentId,
+    settledAt: null,
+    archivedAt: null,
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    latestRun: null,
+  };
+  const linked = (run: { status: string } | null) =>
+    jira({
+      status: "in_progress",
+      links: [
+        {
+          ref,
+          threadId: "thread-a",
+          source: "agent",
+          linkedAt: "2026-10-31T00:00:00.000Z",
+          snapshot: { key: "PROJ-1", title: "T", status: "in_progress", url: null, revision: "r1" },
+          run,
+        },
+      ],
+    } as unknown as Partial<WorkItemDetail>);
+
+  it("leads with Continue thread while a linked thread is open", () => {
+    world.shells = [idleShell];
+    render(linked(null));
+    expect(tone("Continue thread")).toBe("primary");
+    expect(tone("Start")).toBe("secondary");
+  });
+
+  it("leads with Mark done over Continue thread once the linked thread's run completed", () => {
+    world.shells = [idleShell];
+    render(linked({ status: "completed" }));
+    expect(tone("Mark PROJ-1 done")).toBe("primary");
+    expect(tone("Continue thread")).toBe("secondary");
+    expect(tone("Start")).toBe("secondary");
+  });
 });
 
 describe("the item's Time row", () => {
