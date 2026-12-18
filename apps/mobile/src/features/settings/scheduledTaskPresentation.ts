@@ -1,4 +1,5 @@
 import { msg, plural, part, select } from "gt-react-native";
+import type { ScheduledTask } from "@t3tools/contracts";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -170,4 +171,20 @@ export function formatNextScheduledTaskRun(
     ...(next.getFullYear() !== current.getFullYear() ? { year: "numeric" as const } : {}),
   });
   return resolve(msg`Next run ${{ date }} at ${{ time }}`);
+}
+
+const RUN_STATUS_LABELS = {
+  running: msg({ context: "scheduled task run status" })`Running`,
+  succeeded: msg("Succeeded"),
+  failed: msg({ context: "scheduled task run status" })`Failed`,
+};
+
+// A failed run with an error already shows "Last run failed: <error>".
+export function formatScheduledTaskRunStatus(
+  task: Pick<ScheduledTask, "lastRunStatus" | "lastRunError">,
+  resolve: MessageResolver = m,
+): string | null {
+  if (task.lastRunStatus === "never") return null;
+  if (task.lastRunStatus === "failed" && task.lastRunError) return null;
+  return resolve(RUN_STATUS_LABELS[task.lastRunStatus]);
 }

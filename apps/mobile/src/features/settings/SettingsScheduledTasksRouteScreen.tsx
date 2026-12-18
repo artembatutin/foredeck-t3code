@@ -101,6 +101,7 @@ import {
 } from "./scheduled-task-editor-state";
 import {
   formatNextScheduledTaskRun,
+  formatScheduledTaskRunStatus,
   formatScheduledTaskInterval,
 } from "./scheduledTaskPresentation";
 
@@ -530,6 +531,11 @@ export function SettingsScheduledTasksRouteScreen() {
       </ScrollView>
     </SettingsScreen>
   );
+}
+
+function RunStatusSuffix({ task }: { readonly task: ScheduledTask }) {
+  const status = formatScheduledTaskRunStatus(task, useMessages());
+  return status === null ? null : ` · ${status}`;
 }
 
 // The "New task" action and takeScheduledTaskNewLink clear the editor before
@@ -1669,6 +1675,7 @@ function EnvironmentTasks({
                   : task.nextRunAt
                     ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
                     : describeSchedule(task, tasks.data?.timeZone, m, locale)}
+                <RunStatusSuffix task={task} />
               </Text>
               {task.blockedByPolicy ? (
                 <Text className="text-sm text-foreground-muted" numberOfLines={2}>
