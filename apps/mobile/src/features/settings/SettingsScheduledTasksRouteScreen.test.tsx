@@ -25,6 +25,7 @@ const { Children, mocks } = vi.hoisted(() => ({
 }));
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
+  AppState: { addEventListener: () => ({ remove: () => {} }) },
   View: Children,
   TextInput: () => null,
   Pressable: ({ children, onPress }: { children?: ReactNode; onPress: () => void }) => (
@@ -33,6 +34,7 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ isFocused: () => false }),
+  useFocusEffect: () => {},
   usePreventRemove: () => {},
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -155,7 +157,10 @@ import {
   scheduledTaskEditorSessionAtom,
   startScheduledTaskEditor,
 } from "./scheduled-task-editor-state";
-import { SettingsScheduledTaskEditRouteScreen } from "./SettingsScheduledTasksRouteScreen";
+import {
+  SettingsScheduledTaskEditRouteScreen,
+  SettingsScheduledTasksRouteScreen,
+} from "./SettingsScheduledTasksRouteScreen";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -324,5 +329,48 @@ describe("scheduled task batched edits", () => {
       if (previousZone === undefined) delete process.env.TZ;
       else process.env.TZ = previousZone;
     }
+  });
+});
+
+describe("scheduled task list row run status", () => {
+  function renderRow(task: Partial<ScheduledTask>) {
+    const base = mocks.tasks[0];
+    if (!base) throw new Error("Missing task");
+    mocks.tasks = [{ ...base, ...task }];
+    const list = document.createElement("div");
+    const listRoot = createRoot(list);
+    act(() =>
+      listRoot.render(
+        <RegistryContext.Provider value={appAtomRegistry}>
+          <SettingsScheduledTasksRouteScreen />
+        </RegistryContext.Provider>,
+      ),
+    );
+    const text = list.textContent ?? "";
+    act(() => listRoot.unmount());
+    return text;
+  }
+
+  it("names a running or succeeded last run and nothing for a task that never ran", () => {
+    expect(renderRow({ lastRunStatus: "running" })).toContain("Every day at 5:00 AM · Running");
+    expect(renderRow({ lastRunStatus: "succeeded" })).toContain("Every day at 5:00 AM · Succeeded");
+    const never = renderRow({ lastRunStatus: "never" });
+    expect(never).toContain("Every day at 5:00 AM");
+    expect(never).not.toMatch(/Running|Succeeded|Failed|failed/);
+  });
+
+  it("says a run failed once, with or without its error", () => {
+    expect(renderRow({ lastRunStatus: "failed", lastRunError: null })).toContain(
+      "Every day at 5:00 AM · Failed",
+    );
+    const withError = renderRow({ lastRunStatus: "failed", lastRunError: "boom" });
+    expect(withError).toContain("Last run failed: boom");
+    expect(withError.match(/failed/gi)).toHaveLength(1);
+  });
+
+  it("keeps Paused for a paused task", () => {
+    expect(renderRow({ enabled: false, lastRunStatus: "succeeded" })).toContain(
+      "· Paused · Succeeded",
+    );
   });
 });
