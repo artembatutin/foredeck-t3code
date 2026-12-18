@@ -17671,6 +17671,7 @@
   "5d425a19a50fc757": "Okres historii procesów",
   "2c6975d322e1d722": ["Sprawdzono ", ["time"]],
   "5366f6bf29b3653b": "Nie udało się otworzyć folderu logów.",
+  "260476433faa69ec": "Could not load.",
   "cb0baf7653941ff9": [
     "Wysłać SIGKILL do procesu ",
     ["pid"],
