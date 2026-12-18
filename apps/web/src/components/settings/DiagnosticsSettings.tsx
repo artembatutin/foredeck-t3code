@@ -46,6 +46,8 @@ import {
   formatDiagnosticsDuration,
   formatProcessName,
   formatShortProcessName,
+  resolveDiagnosticsLoadState,
+  type DiagnosticsLoadState,
 } from "./DiagnosticsSettings.logic";
 import { ExpandableText } from "./ExpandableText";
 import { ResourceTelemetryDiagnostics } from "./ResourceTelemetryDiagnostics";
@@ -668,9 +670,17 @@ function ProcessResourceHistoryTable({
   );
 }
 
-function DiagnosticsLastChecked({ checkedAt }: { checkedAt: DateTime.Utc | null }) {
+function DiagnosticsLastChecked({
+  checkedAt,
+  loadState,
+}: {
+  checkedAt: DateTime.Utc | null;
+  loadState: DiagnosticsLoadState;
+}) {
   const gt = useGT();
   const relative = useRelativeTimeState(checkedAt ? DateTime.formatIso(checkedAt) : null);
+
+  if (loadState === "failed") return null;
 
   if (relative.status === "missing") {
     return (
@@ -834,9 +844,18 @@ function DiagnosticsSettingsBody() {
     })();
   };
 
-  const isInitialLoading = isPending && data === null;
-  const isProcessInitialLoading = isProcessPending && processData === null;
-  const isResourceInitialLoading = isResourcePending && resourceData === null;
+  const traceLoadState = resolveDiagnosticsLoadState({ isPending, error, hasData: data !== null });
+  const processLoadState = resolveDiagnosticsLoadState({
+    isPending: isProcessPending,
+    error: processError,
+    hasData: processData !== null,
+  });
+  const resourceLoadState = resolveDiagnosticsLoadState({
+    isPending: isResourcePending,
+    error: resourceError,
+    hasData: resourceData !== null,
+  });
+  const couldNotLoadLabel = gt`Could not load.`;
   const signalProcess = async (pid: number, signal: ServerProcessSignal) => {
     const targetEnvironmentId = environmentId;
     const process = processData?.processes.find((entry) => entry.pid === pid);
@@ -954,7 +973,10 @@ function DiagnosticsSettingsBody() {
         title={gt`Live Processes`}
         headerAction={
           <div className="flex items-center gap-1.5">
-            <DiagnosticsLastChecked checkedAt={processData?.readAt ?? null} />
+            <DiagnosticsLastChecked
+              checkedAt={processData?.readAt ?? null}
+              loadState={processLoadState}
+            />
             <DiagnosticsRefreshButton
               isPending={isProcessPending}
               label={gt`Refresh process diagnostics`}
@@ -1005,9 +1027,11 @@ function DiagnosticsSettingsBody() {
           signalingPid={signalingPid}
           onSignal={signalProcess}
           emptyLabel={
-            isProcessInitialLoading
-              ? gt`Loading live processes...`
-              : gt`No live descendant processes found.`
+            processLoadState === "failed"
+              ? couldNotLoadLabel
+              : processLoadState === "loading"
+                ? gt`Loading live processes...`
+                : gt`No live descendant processes found.`
           }
         />
       </SettingsSection>
@@ -1020,7 +1044,10 @@ function DiagnosticsSettingsBody() {
               selectedWindowMs={resourceWindowMs}
               onSelect={setResourceWindowMs}
             />
-            <DiagnosticsLastChecked checkedAt={resourceData?.readAt ?? null} />
+            <DiagnosticsLastChecked
+              checkedAt={resourceData?.readAt ?? null}
+              loadState={resourceLoadState}
+            />
             <DiagnosticsRefreshButton
               isPending={isResourcePending}
               label={gt`Refresh resource history`}
@@ -1075,9 +1102,11 @@ function DiagnosticsSettingsBody() {
         <ProcessResourceHistoryTable
           processes={resourceData?.topProcesses ?? []}
           emptyLabel={
-            isResourceInitialLoading
-              ? gt`Collecting process resource samples...`
-              : gt`No process resource samples found for this window.`
+            resourceLoadState === "failed"
+              ? couldNotLoadLabel
+              : resourceLoadState === "loading"
+                ? gt`Collecting process resource samples...`
+                : gt`No process resource samples found for this window.`
           }
         />
       </SettingsSection>
@@ -1086,7 +1115,7 @@ function DiagnosticsSettingsBody() {
         title={gt`Trace Diagnostics`}
         headerAction={
           <div className="flex items-center gap-1.5">
-            <DiagnosticsLastChecked checkedAt={data?.readAt ?? null} />
+            <DiagnosticsLastChecked checkedAt={data?.readAt ?? null} loadState={traceLoadState} />
             <SharedTooltipTrigger
               render={
                 <Button
@@ -1195,7 +1224,13 @@ function DiagnosticsSettingsBody() {
           </DiagnosticsTable>
         ) : (
           <EmptyRows
-            label={isInitialLoading ? gt`Loading failures...` : gt`No failed spans found.`}
+            label={
+              traceLoadState === "failed"
+                ? couldNotLoadLabel
+                : traceLoadState === "loading"
+                  ? gt`Loading failures...`
+                  : gt`No failed spans found.`
+            }
           />
         )}
       </SettingsSection>
@@ -1226,7 +1261,11 @@ function DiagnosticsSettingsBody() {
         ) : (
           <EmptyRows
             label={
-              isInitialLoading ? gt`Loading failure groups...` : gt`No repeated failures found.`
+              traceLoadState === "failed"
+                ? couldNotLoadLabel
+                : traceLoadState === "loading"
+                  ? gt`Loading failure groups...`
+                  : gt`No repeated failures found.`
             }
           />
         )}
@@ -1257,7 +1296,15 @@ function DiagnosticsSettingsBody() {
             ))}
           </DiagnosticsTable>
         ) : (
-          <EmptyRows label={isInitialLoading ? gt`Loading slow spans...` : gt`No spans found.`} />
+          <EmptyRows
+            label={
+              traceLoadState === "failed"
+                ? couldNotLoadLabel
+                : traceLoadState === "loading"
+                  ? gt`Loading slow spans...`
+                  : gt`No spans found.`
+            }
+          />
         )}
       </SettingsSection>
 
@@ -1331,7 +1378,13 @@ function DiagnosticsSettingsBody() {
           </ScrollArea>
         ) : (
           <EmptyRows
-            label={isInitialLoading ? gt`Loading recent logs...` : gt`No warnings or errors found.`}
+            label={
+              traceLoadState === "failed"
+                ? couldNotLoadLabel
+                : traceLoadState === "loading"
+                  ? gt`Loading recent logs...`
+                  : gt`No warnings or errors found.`
+            }
           />
         )}
       </SettingsSection>
@@ -1364,7 +1417,15 @@ function DiagnosticsSettingsBody() {
             ))}
           </DiagnosticsTable>
         ) : (
-          <EmptyRows label={isInitialLoading ? gt`Loading span names...` : gt`No spans found.`} />
+          <EmptyRows
+            label={
+              traceLoadState === "failed"
+                ? couldNotLoadLabel
+                : traceLoadState === "loading"
+                  ? gt`Loading span names...`
+                  : gt`No spans found.`
+            }
+          />
         )}
       </SettingsSection>
     </SettingsPageContainer>

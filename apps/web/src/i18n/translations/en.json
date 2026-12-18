@@ -16059,6 +16059,7 @@
   "5d425a19a50fc757": "Process history period",
   "2c6975d322e1d722": ["Checked ", ["time"]],
   "5366f6bf29b3653b": "Unable to open logs folder.",
+  "260476433faa69ec": "Could not load.",
   "cb0baf7653941ff9": [
     "Send SIGKILL to process ",
     ["pid"],

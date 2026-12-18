@@ -20,3 +20,14 @@ export function formatShortProcessName(command: string): string {
   // Never end on the first half of an emoji.
   return `${name.slice(0, splitsSurrogatePair(name, 39) ? 38 : 39)}...`;
 }
+
+export type DiagnosticsLoadState = "loading" | "failed" | "loaded";
+
+export function resolveDiagnosticsLoadState(query: {
+  readonly isPending: boolean;
+  readonly error: string | null;
+  readonly hasData: boolean;
+}): DiagnosticsLoadState {
+  if (query.hasData) return "loaded";
+  return query.error !== null && !query.isPending ? "failed" : "loading";
+}
