@@ -302,6 +302,7 @@ function ItemSection({
     item,
     deliveries: destination.deliveries,
     openThread,
+    onStart,
   };
   const queueBlock = <FactoryQueueBlock {...queueProps} />;
   const queueShown = firstDelivery || view?.delivery.ended === true;

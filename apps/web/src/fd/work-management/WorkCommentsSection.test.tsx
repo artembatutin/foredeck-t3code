@@ -736,6 +736,10 @@ it("says under the box who a draft notifies, until their name leaves the text", 
   expect(notifies()).toEqual([]);
 });
 
+/** A thread's first comment, so the comment after it, a reply in it, has a reply quoting it. */
+const opener = comment("c0", "Start.", { author: { id: "cy", label: "Cy" } });
+const inThread = (body: string) => `> Cy wrote:\n> Start.\n\n${body}`;
+
 const quotedLine = () =>
   view.root.findAll((node) => node.type === "button" && node.props["aria-expanded"] !== undefined);
 const markdownTexts = (id: string) =>
@@ -744,13 +748,13 @@ const markdownTexts = (id: string) =>
     .map(textOf);
 
 it("folds a reply's quote of a shown comment to one line that opens it and goes to the comment", async () => {
-  const question = comment("c1", "Login fails on Safari.\nSteps below.");
+  const question = comment("c1", inThread("Login fails on Safari.\nSteps below."));
   const answer = comment(
     "c2",
     "> Ann wrote:\n> Login fails on Safari.\n> Steps below.\n\nFixed in 2.1.",
     { author: { id: "bob", label: "Bob" } },
   );
-  await render(item({ comments: [question, answer] }));
+  await render(item({ comments: [opener, question, answer] }));
   const [line] = quotedLine();
   expect(line && textOf(line)).toBe("Ann: Login fails on Safari.");
   expect(line?.props["aria-expanded"]).toBe(false);
@@ -764,15 +768,15 @@ it("folds a reply's quote of a shown comment to one line that opens it and goes 
     "Fixed in 2.1.",
   ]);
   expect(target.scrollIntoView).toHaveBeenCalled();
-  expect(rowIds()).toEqual(["c1", "c2"]);
+  expect(rowIds()).toEqual(["c0", "c1", "c2"]);
 });
 
 it("names the author of an opened quote once, in place of its folded line", async () => {
-  const question = comment("c1", "Agreed. The unit test covers it.");
+  const question = comment("c1", inThread("Agreed. The unit test covers it."));
   const answer = comment("c2", "> Ann wrote:\n> Agreed. The unit test covers it.\n\nMerged.", {
     author: { id: "bob", label: "Bob" },
   });
-  await render(item({ comments: [question, answer] }));
+  await render(item({ comments: [opener, question, answer] }));
   await act(async () => quotedLine()[0]!.props.onClick());
   const row = rowOf("c2");
   const shownText = row.children.map((child) =>
@@ -787,12 +791,12 @@ it("shows a quoted mention as a mention, and replying notifies only who the repl
   command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
   const bo = { id: "acc-bo", label: "Bo Chen" };
   const cy = { id: "acc-cy", label: "Cy" };
-  const question = comment("c1", "Over to @Bo Chen", { mentions: [bo] });
+  const question = comment("c1", inThread("Over to @Bo Chen"), { mentions: [bo] });
   const answer = comment("c2", "> Ann wrote:\n> Over to @Bo Chen\n\nOn it, @Cy", {
     author: { id: "bob", label: "Bob" },
     mentions: [cy],
   });
-  await render(item({ comments: [question, answer] }));
+  await render(item({ comments: [opener, question, answer] }));
   await act(async () => quotedLine()[0]!.props.onClick());
   const quote = rowOf("c2").findAll((node) => node.type === WorkMarkdownMock)[0];
   expect(quote?.props.text).toBe("> Over to @Bo Chen");
@@ -956,4 +960,66 @@ it("sets a reply in under the comment it answers, and leaves a comment of its ow
       .map((node) => node.props["data-comment-id"]),
   ).toEqual(["c3", "c4"]);
   expect(rowIds()).toEqual(["c1", "c3", "c4", "c2", "c5"]);
+});
+
+const threadOf = (id: string) =>
+  view.root
+    .findAll((node) => node.type === "div" && node.props.role === "group")
+    .find((group) => group.findAll((node) => node.props["data-comment-id"] === id).length > 0);
+
+it("sets a reply in under the comment it quotes with no quote line, and a reply to it keeps its line", async () => {
+  const bob = { id: "bob", label: "Bob" };
+  await render(
+    item({
+      comments: [
+        comment("c1", "Login fails."),
+        comment("c2", "Apart.", { author: bob }),
+        comment("c3", "> Ann wrote:\n> Login fails.\n\nWhich browser?", { author: bob }),
+        comment("c4", "> Bob wrote:\n> Which browser?\n\nSafari."),
+      ],
+    }),
+  );
+  expect(threadOf("c3")?.props["aria-label"]).toBe("Replies to Ann");
+  expect(threadOf("c4")).toBe(threadOf("c3"));
+  expect(rowIds()).toEqual(["c1", "c3", "c4", "c2"]);
+  expect(rowOf("c3").findAll((node) => node.props["aria-expanded"] !== undefined)).toEqual([]);
+  expect(markdownTexts("c3")).toEqual(["Which browser?"]);
+  expect(quotedLine().map(textOf)).toEqual(["Bob: Which browser?"]);
+  expect(markdownTexts("c4")).toEqual(["Safari."]);
+});
+
+it("pins the comment box to the panel's bottom edge, one line high, and Reply focuses it in place", async () => {
+  await render(item({ comments: [comment("c1", "Login fails.")] }));
+  const pinned = view.root.find((node) => node.type === "div" && node.props["data-pinned"]);
+  expect(pinned.props.className).toContain("sticky bottom-0");
+  expect(pinned.findAll((node) => node === box())).toHaveLength(1);
+  expect(box().props.rows).toBe(1);
+  await pressReply("c1");
+  expect(textarea.focus).toHaveBeenCalledWith({ preventScroll: true });
+});
+
+it("moves a reply under the comment it quotes once an older page loads it, keeping the reply in place", async () => {
+  command.mockResolvedValue({
+    _tag: "Success",
+    value: { comments: [comment("c49", "Older."), comment("c50", "Login fails.")] },
+  });
+  await render(
+    item({
+      comments: [
+        comment("c51", "> Ann wrote:\n> Login fails.\n\nWhich browser?", {
+          author: { id: "bob", label: "Bob" },
+        }),
+        comment("c52", "Newest."),
+      ],
+      commentsTruncated: true,
+      commentsCursor: "50",
+    }),
+  );
+  expect(threadOf("c51")).toBeUndefined();
+  expect(quotedLine().map(textOf)).toEqual(["Ann wrote: Login fails."]);
+  await act(async () => buttons(view.root, "Show older comments")[0]!.props.onClick());
+  expect(rowIds()).toEqual(["c49", "c50", "c51", "c52"]);
+  expect(threadOf("c51")?.props["aria-label"]).toBe("Replies to Ann");
+  expect(quotedLine()).toEqual([]);
+  expect(scroller.scrollTop).toBe(200);
 });

@@ -142,6 +142,7 @@ export function WorkSearchPicker<Row extends WorkPickerRow>({
   open,
   onOpenChange,
   stayOpen = false,
+  above,
   children,
   ...props
 }: WorkSearchProps<Row> & {
@@ -152,6 +153,8 @@ export function WorkSearchPicker<Row extends WorkPickerRow>({
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly stayOpen?: boolean;
+  /** Shown above the search field, such as a choice of what the search is for. */
+  readonly above?: ReactNode;
   readonly children?: ReactNode;
 }) {
   const keys = usePickerKeys(ordered(props.rows), props.onPick, props.onQueryChange);
@@ -170,6 +173,7 @@ export function WorkSearchPicker<Row extends WorkPickerRow>({
       <ComboboxPopup align="start" className="w-64">
         {children ?? (
           <>
+            {above}
             <ComboboxSearchInput
               aria-label={props.inputLabel}
               placeholder={props.placeholder}

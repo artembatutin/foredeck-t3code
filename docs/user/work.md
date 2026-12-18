@@ -31,6 +31,13 @@ with a reference to the item in the composer. If an item changes while you edit
 its title or description, Work keeps your edit and shows the current version so
 you can reapply your edit or discard it.
 
+**Add link** in an item's panel adds a parent, a blocker, or an item this one blocks: choose
+which, then type part of a key or title and pick from the source's items. Each pick is saved at
+once; a parent picked replaces the one there. The × on a link's chip removes that one link.
+Adding or removing a **Blocking** link changes the other item's **Blocked by**, so it is offered
+only where the source lets you change blockers. On mobile, the **Parent** and **Blocked by** rows
+open the same search and remove; **Blocking** is shown there but changed from the other item.
+
 An item's panel shows its latest 50 comments; **Show older comments** loads the ones before
 them and keeps your place. On web and desktop a reply is set in under the comment that began its
 conversation: one that quotes an earlier comment, or opens by mentioning its author. **Reply** marks the comment you are answering: a **Replying to** line

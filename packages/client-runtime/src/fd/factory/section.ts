@@ -1693,7 +1693,38 @@ export const FACTORY_QUEUE_TEXT = {
   blocked: msg("It starts after the items it is blocked by are done."),
   labelsUnsupported: msg("This source does not let Foredeck change labels."),
   queuedOff: msg("Queued, but automatic start is off, so it does not start."),
+  deliverNow: msg("Deliver now"),
+  delivering: msg({ context: "a Factory delivery is starting" })`Delivering…`,
+  turnOnAutomatic: msg("Turn on automatic start"),
+  turningOnAutomatic: msg("Turning on…"),
 };
+
+/**
+ * What turning on a project's automatic start reaches, said beside its button: every queued item
+ * of the project, counted once its Up next list is read (`queued` null until then).
+ */
+export const factoryAutomaticStartScope = (
+  input: { readonly project: string; readonly queued: number | null; readonly more: boolean },
+  resolve: M = mFallback,
+): string => {
+  const { project, queued } = input;
+  if (queued === null) {
+    return resolve(msg`Factory then starts every queued item of ${{ project }} by itself.`);
+  }
+  if (input.more) {
+    return resolve(
+      msg`Factory then starts every queued item of ${{ project }} by itself, over ${{ queued }} of them.`,
+    );
+  }
+  return resolve(
+    msg`Factory then starts ${plural({ queued }, { one: part`the ${{ queued }} queued item`, other: part`all ${{ queued }} queued items` })} of ${{ project }} by itself.`,
+  );
+};
+
+/** The project's settings with automatic start on, from the server's current copy. */
+export const factoryAutomaticStartSettings = (
+  fresh: FactoryProjectSettings,
+): FactoryProjectSettings => ({ ...fresh, pipeline: { ...fresh.pipeline, start: "automatic" } });
 
 /**
  * The queue block's line for a queued item. One waiting on its owner, or with an open linked

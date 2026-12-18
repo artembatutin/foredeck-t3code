@@ -169,6 +169,25 @@ describe("workCommentThreads", () => {
     ).toEqual([["a", "c", "d"], ["b"]]);
   });
 
+  it("makes a reply to the first of two comments a thread of two, and the other a single", () => {
+    expect(
+      shape([
+        said("a", "Ann", "First."),
+        said("b", "Bob", "Apart."),
+        said("c", "Bob", "> Ann wrote:\n> First.\n\nWhy?"),
+      ]),
+    ).toEqual([["a", "c"], ["b"]]);
+  });
+
+  it("leaves a reply whose answered comment is not loaded at the top level, until it is", () => {
+    const reply = said("c", "Bob", "> Ann wrote:\n> First.\n\nWhy?");
+    expect(shape([said("b", "Bob", "Apart."), reply])).toEqual([["b"], ["c"]]);
+    expect(shape([said("a", "Ann", "First."), said("b", "Bob", "Apart."), reply])).toEqual([
+      ["a", "c"],
+      ["b"],
+    ]);
+  });
+
   it("takes an opening mention as a reply to that person's latest comment, and no other mention", () => {
     expect(
       shape([
