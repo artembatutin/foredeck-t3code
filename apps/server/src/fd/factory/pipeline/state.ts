@@ -795,7 +795,15 @@ export type FactoryEvent =
    * The owner's resume: a stopping delivery runs on (`check` is null, nothing was read); a stopped
    * or blocked one picks up from its checkpoint with what `check` found.
    */
-  | { readonly type: "resume"; readonly check: FactoryResumeCheck | null }
+  | {
+      readonly type: "resume";
+      readonly check: FactoryResumeCheck | null;
+      /**
+       * Factory's own try of a merge blocked on an unreadable base (see `baseRetryDue`), taken
+       * only while the delivery is still blocked on that very effect.
+       */
+      readonly baseTry?: { readonly effectId: number };
+    }
   /** The owner's cancel: the delivery ends, whatever it awaits. */
   | { readonly type: "cancel" }
   /** The owner's merge from T3 Code: the close-out sets the item done (`closeItemOnMerge`). */
@@ -1115,6 +1123,8 @@ export type FactoryEvent =
       readonly unsent?: true;
       readonly hostRefused?: FactoryHostRefusal;
       readonly credentialScope?: FactoryCredentialScope;
+      /** When a merge failed because a base could not be read; see `FactoryBaseUnreadable`. */
+      readonly baseUnreadableAt?: string;
     }
   /**
    * The awaited effect waits for admission (see `FactoryAdmission`): its job ended without
@@ -1205,6 +1215,7 @@ export type FactoryBlock =
       readonly hostRefused?: FactoryHostRefusal;
       /** Reported to clients as `credential_scope`; Resume pushes again only once it is held. */
       readonly credentialScope?: FactoryCredentialScope;
+      readonly baseUnreadable?: FactoryBaseUnreadable;
     }
   | { readonly reason: "unsettled"; readonly problems: ReadonlyArray<string> }
   /**
@@ -1532,6 +1543,11 @@ export interface FactoryDeliveryState {
    */
   readonly limitWait?: FactoryUsageLimit & { readonly runId: RunId };
   /**
+   * Set from Factory's own try of a merge blocked on an unreadable base until that merge resolves
+   * or the delivery blocks: how many such tries ran, this one included.
+   */
+  readonly baseRetries?: number;
+  /**
    * Set while a `refresh` round brings the base tip `base` of `branch` into an approved commit and
    * verifies it, until the merge commit is approved or the round fails. The review passed the
    * delivery's own change, so record approves that merge commit without a new review. A round of
@@ -1618,10 +1634,39 @@ export const issue = (
 };
 
 /** Blocks the delivery for `block`: it awaits nothing until its owner acts. */
-export const blocked = (delivery: FactoryDeliveryState, block: FactoryBlock): FactoryAdvance => ({
+export const blocked = (
+  { baseRetries: _, ...delivery }: FactoryDeliveryState,
+  block: FactoryBlock,
+): FactoryAdvance => ({
   delivery: { ...delivery, status: "blocked", awaiting: null, block },
   effects: [],
 });
+
+/**
+ * A merge that failed because a base could not be read, told apart by its error's tag: when it
+ * failed, and how many of Factory's own tries came before it.
+ */
+export interface FactoryBaseUnreadable {
+  readonly at: string;
+  readonly tries: number;
+}
+
+/** How long after each such block Factory tries the merge again by itself, in order. */
+const BASE_RETRY_DELAYS_MS = [5, 15, 30].map((minutes) => minutes * 60_000);
+
+/**
+ * The failed merge effect Factory tries again by itself now: the delivery is blocked on a merge
+ * whose base could not be read, a try is left and its wait is over. Undefined otherwise.
+ */
+export const baseRetryDue = (delivery: FactoryDeliveryState, nowMs: number) => {
+  const { block } = delivery;
+  if (delivery.status !== "blocked" || block?.reason !== "effect_failed") return undefined;
+  const { baseUnreadable } = block;
+  if (block.effect.type !== "merge_pr" || baseUnreadable === undefined) return undefined;
+  const delay = BASE_RETRY_DELAYS_MS[baseUnreadable.tries];
+  if (delay === undefined || nowMs < Date.parse(baseUnreadable.at) + delay) return undefined;
+  return block.effect.id;
+};
 
 /** One repository of a delivery in a project of several (see `FactoryDeliveryState.repositories`). */
 export interface FactoryDeliveryRepository {

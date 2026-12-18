@@ -211,6 +211,30 @@ export const transitionComment = (
   after: FactoryDeliveryState,
   event?: FactoryEvent,
 ): FactoryTransitionComment | undefined => {
+  // Factory's own try of a merge whose base could not be read got past that read; a try that
+  // could not blocks again, and its block was announced already.
+  if (
+    before.baseRetries !== undefined &&
+    after.baseRetries === undefined &&
+    (event?.type === "pr.merge_requested" ||
+      event?.type === "pr.merge_conflicted" ||
+      event?.type === "pr.base_moved") &&
+    (after.status === "pr_open" || after.status === "running" || after.status === "done")
+  ) {
+    return {
+      status: after.status,
+      body: "Factory could not read the base branch of this item's pull request before, so it tried the merge again by itself, and this time it could; nothing is needed from you.",
+    };
+  }
+  // While a try runs, and once it blocks on the base again, the item already says it is blocked.
+  if (after.baseRetries !== undefined) return undefined;
+  if (
+    before.baseRetries !== undefined &&
+    after.block?.reason === "effect_failed" &&
+    after.block.baseUnreadable !== undefined
+  ) {
+    return undefined;
+  }
   if (after.status === before.status) return undefined;
   switch (after.status) {
     case "running":

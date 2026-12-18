@@ -95,3 +95,35 @@ export const appendingRemoteUrls = (command: ChildProcess.StandardCommand) => {
     }),
   );
 };
+
+/**
+ * A base Factory cannot read while `unreadable` is set, as when its remote stops answering: the
+ * read of a fetched base's tip names a commit that is not there, for every repository or only those
+ * whose directory `only` accepts. Counts the reads it failed.
+ */
+export const unreadableBase = (only: (cwd: string) => boolean = () => true) => {
+  const base = {
+    unreadable: true,
+    failedReads: 0,
+    before: (command: ChildProcess.StandardCommand) => {
+      const args = command.args.map(plain);
+      const cwd = command.options.cwd;
+      if (
+        !base.unreadable ||
+        !args.includes("FETCH_HEAD^{commit}") ||
+        (cwd !== undefined && !only(cwd))
+      ) {
+        return Effect.succeed(command);
+      }
+      base.failedReads += 1;
+      return Effect.succeed(
+        ChildProcess.make(
+          command.command,
+          args.map((arg) => (arg === "FETCH_HEAD^{commit}" ? "fd-test-unreadable^{commit}" : arg)),
+          command.options,
+        ),
+      );
+    },
+  };
+  return base;
+};

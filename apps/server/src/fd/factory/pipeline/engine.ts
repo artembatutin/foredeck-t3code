@@ -1180,7 +1180,27 @@ const keepAdmissionWait = (next: FactoryAdvance): FactoryAdvance => {
  * are in docs/internals/factory.md.
  */
 export const advance = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvance =>
-  keepLimitWait(keepAdmissionWait(fold(delivery, event)));
+  endBaseTry(delivery, event, keepLimitWait(keepAdmissionWait(fold(delivery, event))));
+
+/**
+ * Ends Factory's own try of a merge blocked on an unreadable base once that merge resolves, the
+ * owner resumes, or the delivery ends; a block ends it too (see `blocked`).
+ */
+const endBaseTry = (
+  before: FactoryDeliveryState,
+  event: FactoryEvent,
+  next: FactoryAdvance,
+): FactoryAdvance => {
+  const { baseRetries, ...rest } = next.delivery;
+  if (baseRetries === undefined || next.delivery === before) return next;
+  const ends =
+    event.type === "pr.merge_requested" ||
+    event.type === "pr.merge_conflicted" ||
+    event.type === "pr.base_moved" ||
+    (event.type === "resume" && event.baseTry === undefined) ||
+    isTerminal(next.delivery);
+  return ends ? { ...next, delivery: rest } : next;
+};
 
 /** Drops a usage-limit wait once the delivery awaits anything but the run that hit the limit. */
 const keepLimitWait = (next: FactoryAdvance): FactoryAdvance => {
@@ -1308,6 +1328,25 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         ? step({ ...delivery, status: "stopping" })
         : unchanged(delivery);
     case "resume": {
+      if (event.baseTry !== undefined) {
+        const { block } = delivery;
+        if (
+          delivery.status !== "blocked" ||
+          block?.reason !== "effect_failed" ||
+          block.effect.id !== event.baseTry.effectId ||
+          block.baseUnreadable === undefined ||
+          event.check === null
+        ) {
+          return unchanged(delivery);
+        }
+        const tried = fold(delivery, { type: "resume", check: event.check });
+        return tried.delivery.status === "blocked"
+          ? tried
+          : {
+              ...tried,
+              delivery: { ...tried.delivery, baseRetries: block.baseUnreadable.tries + 1 },
+            };
+      }
       // Stopping, the delivery runs on: what it awaits is still coming, so nothing is issued.
       if (delivery.status === "stopping") return step({ ...delivery, status: "running" });
       if (
@@ -2130,6 +2169,14 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
             ...(event.credentialScope === undefined
               ? {}
               : { credentialScope: event.credentialScope }),
+            ...(event.baseUnreadableAt === undefined || awaiting.effect.type !== "merge_pr"
+              ? {}
+              : {
+                  baseUnreadable: {
+                    at: event.baseUnreadableAt,
+                    tries: delivery.baseRetries ?? 0,
+                  },
+                }),
           })
         : unchanged(delivery);
   }
