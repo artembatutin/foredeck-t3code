@@ -25,6 +25,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { ensureLocalApi } from "../../localApi";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatElapsedDurationLabel, formatExpiresInLabel } from "../../timestampFormat";
@@ -660,6 +661,23 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
     setIsCreatingPairingLink(false);
   };
 
+  const handleRevokeOtherClients = async () => {
+    const otherCount = clientSessions?.filter((session) => !session.current).length;
+    const question =
+      otherCount === undefined
+        ? gt`Revoke every other client? Each will need a new pairing link before reconnecting.`
+        : gt`${plural(
+            { count: otherCount },
+            {
+              one: part`Revoke ${{ count: otherCount }} other client? It will need a new pairing link before reconnecting.`,
+              other: part`Revoke ${{ count: otherCount }} other clients? Each will need a new pairing link before reconnecting.`,
+            },
+          )}`;
+    if (await ensureLocalApi().dialogs.confirm(question, { variant: "destructive" })) {
+      onRevokeOtherClients();
+    }
+  };
+
   const togglePairingScope = (scope: AuthGrantScope, checked: boolean) => {
     setPairingScopes((current) => togglePairingScopeSelection(current, scope, checked));
   };
@@ -670,7 +688,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
         size="xs"
         variant="destructive-outline"
         disabled={isRevokingOtherClients || !canRevokeOtherClients(clientSessions)}
-        onClick={() => void onRevokeOtherClients()}
+        onClick={() => void handleRevokeOtherClients()}
       >
         {isRevokingOtherClients ? gt`Revoking…` : gt`Revoke others`}
       </Button>

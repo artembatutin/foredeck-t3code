@@ -14292,6 +14292,25 @@
   "3d9febf0b185622d": "客户端权限范围",
   "c01765f188188dcf": "无法创建配对 URL。",
   "78664316c3e044ca": "无法创建配对 URL",
+  "3c92911c7083713a": "Revoke every other client? Each will need a new pairing link before reconnecting.",
+  "0a2fbc39f60e6f9e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Revoke ",
+          ["count"],
+          " other client? It will need a new pairing link before reconnecting."
+        ],
+        "other": [
+          "Revoke ",
+          ["count"],
+          " other clients? Each will need a new pairing link before reconnecting."
+        ]
+      }
+    ]
+  ],
   "dd875ef79956ae6a": "撤销其他客户端的访问权限",
   "7a561a33e7334fdb": "例如：客厅的 iPad",
   "d8b7199edb364a4e": "标准",
