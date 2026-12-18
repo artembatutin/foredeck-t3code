@@ -1,6 +1,6 @@
 import { T, useGT } from "gt-react";
-import { PlusIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { PencilIcon, PlusIcon, XIcon } from "lucide-react";
+import { type KeyboardEvent, useState } from "react";
 
 import { SettingsRow, SettingsSection } from "~/components/settings/settingsLayout";
 import {
@@ -19,9 +19,12 @@ import { randomUUID } from "~/lib/utils";
 
 import {
   addSavedPrompt,
+  editSavedPrompt,
   NAME_MAX_LENGTH,
-  SAVED_PROMPT_REFUSAL_TEXT,
+  PROMPT_MAX_LENGTH,
+  type SavedPrompt,
   type SavedPromptRefusal,
+  SAVED_PROMPTS_MAX,
   sharedSavedPrompts,
 } from "./savedPrompts";
 
@@ -38,6 +41,22 @@ export function SavedPromptsSettings() {
   ) : null;
 }
 
+function useRefusalText() {
+  const gt = useGT();
+  return (refusal: SavedPromptRefusal) => {
+    switch (refusal) {
+      case "name":
+        return gt`Give the prompt a name of at most ${{ max: NAME_MAX_LENGTH }} characters.`;
+      case "prompt":
+        return gt`Write a prompt of at most ${{ max: PROMPT_MAX_LENGTH.toLocaleString() }} characters.`;
+      case "duplicate":
+        return gt`Another saved prompt already has this name.`;
+      case "full":
+        return gt`A project keeps at most ${{ max: SAVED_PROMPTS_MAX }} saved prompts. Remove one first.`;
+    }
+  };
+}
+
 function SavedPromptsSection({ label }: { label: string }) {
   const gt = useGT();
   const shown = useScopedSettings((settings) => settings.savedPrompts);
@@ -49,6 +68,33 @@ function SavedPromptsSection({ label }: { label: string }) {
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
   const [refusal, setRefusal] = useState<SavedPromptRefusal | null>(null);
+  const [editing, setEditing] = useState<SavedPrompt | null>(null);
+  const [editRefusal, setEditRefusal] = useState<SavedPromptRefusal | null>(null);
+  const refusalText = useRefusalText();
+
+  const startEdit = (entry: SavedPrompt) => {
+    setEditRefusal(null);
+    setEditing(entry);
+  };
+  const cancelEdit = () => {
+    setEditRefusal(null);
+    setEditing(null);
+  };
+  const saveEdit = () => {
+    if (editing === null) return;
+    const result = editSavedPrompt(prompts, editing);
+    if ("refusal" in result) {
+      setEditRefusal(result.refusal);
+      return;
+    }
+    cancelEdit();
+    update({ savedPrompts: result.prompts });
+  };
+  const cancelOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    cancelEdit();
+  };
 
   const add = () => {
     const result = addSavedPrompt(prompts, { id: randomUUID(), name, prompt });
@@ -78,31 +124,82 @@ function SavedPromptsSection({ label }: { label: string }) {
         <div className="mt-3 flex flex-col gap-2 pb-2">
           {prompts.length > 0 ? (
             <ul aria-label={gt`Saved prompts`} className="flex flex-col gap-1.5">
-              {prompts.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/30 py-1.5 pr-1 pl-2.5"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate font-medium text-sm">{entry.name}</span>
-                    <span className="line-clamp-2 whitespace-pre-wrap text-muted-foreground text-xs">
-                      {entry.prompt}
-                    </span>
-                  </span>
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost-destructive"
-                    disabled={!writable}
-                    aria-label={gt`Remove ${{ name: entry.name }}`}
-                    onClick={() =>
-                      update({ savedPrompts: prompts.filter((other) => other.id !== entry.id) })
-                    }
+              {prompts.map((entry) =>
+                editing?.id === entry.id ? (
+                  <li
+                    key={entry.id}
+                    className="flex flex-col gap-2 rounded-md border border-border/60 bg-muted/30 p-2"
                   >
-                    <XIcon />
-                  </Button>
-                </li>
-              ))}
+                    <Input
+                      value={editing.name}
+                      maxLength={NAME_MAX_LENGTH}
+                      aria-label={gt`Name of ${{ name: entry.name }}`}
+                      onKeyDown={cancelOnEscape}
+                      onChange={(event) => setEditing({ ...editing, name: event.target.value })}
+                    />
+                    <Textarea
+                      value={editing.prompt}
+                      rows={6}
+                      aria-label={gt`Text of ${{ name: entry.name }}`}
+                      onKeyDown={cancelOnEscape}
+                      onChange={(event) => setEditing({ ...editing, prompt: event.target.value })}
+                    />
+                    <div className="flex items-center justify-between gap-3">
+                      <p role="status" className="text-destructive-foreground text-xs">
+                        {editRefusal ? refusalText(editRefusal) : null}
+                      </p>
+                      <div className="flex gap-2">
+                        <Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>
+                          <T>Cancel</T>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!writable}
+                          onClick={saveEdit}
+                        >
+                          <T>Save</T>
+                        </Button>
+                      </div>
+                    </div>
+                  </li>
+                ) : (
+                  <li
+                    key={entry.id}
+                    className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/30 py-1.5 pr-1 pl-2.5"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate font-medium text-sm">{entry.name}</span>
+                      <span className="line-clamp-2 whitespace-pre-wrap text-muted-foreground text-xs">
+                        {entry.prompt}
+                      </span>
+                    </span>
+                    <Button
+                      type="button"
+                      size="icon-xs"
+                      variant="ghost"
+                      disabled={!writable}
+                      aria-label={gt`Edit ${{ name: entry.name }}`}
+                      onClick={() => startEdit(entry)}
+                    >
+                      <PencilIcon />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon-xs"
+                      variant="ghost-destructive"
+                      disabled={!writable}
+                      aria-label={gt`Remove ${{ name: entry.name }}`}
+                      onClick={() =>
+                        update({ savedPrompts: prompts.filter((other) => other.id !== entry.id) })
+                      }
+                    >
+                      <XIcon />
+                    </Button>
+                  </li>
+                ),
+              )}
             </ul>
           ) : null}
           <Input
@@ -123,7 +220,7 @@ function SavedPromptsSection({ label }: { label: string }) {
           />
           <div className="flex items-center justify-between gap-3">
             <p role="status" className="text-destructive-foreground text-xs">
-              {refusal ? SAVED_PROMPT_REFUSAL_TEXT[refusal] : null}
+              {refusal ? refusalText(refusal) : null}
             </p>
             <Button type="button" variant="outline" disabled={!writable} onClick={add}>
               <PlusIcon />

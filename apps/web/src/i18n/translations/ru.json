@@ -24312,12 +24312,18 @@
   "e7115a8f0bb60664": "Сохранённые промпты",
   "a82f15b16181c772": "Для этого проекта пока ничего не сохранено",
   "f9fcc101bd2845a3": "Изменить в настройках проекта",
+  "7c9a8dddef51a535": ["Give the prompt a name of at most ", ["max"], " characters."],
+  "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
+  "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
+  "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
   "9d4cdf63ca7a1b9c": [
     "Многоразовые промпты для ",
     ["label"],
     ". Вставьте нужный из меню сохранённых промптов в поле ввода."
   ],
   "fb1fea409fdcb70a": "В этих checkout разные сохранённые промпты. Выберите один checkout, чтобы изменить его список.",
+  "1cc41f17ded822c8": ["Name of ", ["name"]],
+  "ed84d12fe0ef9968": ["Text of ", ["name"]],
   "cbe0e772c6be3d14": "Название, например «Проверь эту ветку»",
   "5b4358dfee10ad54": "Название сохранённого промпта",
   "6b8bc10ac365490e": "Текст промпта",

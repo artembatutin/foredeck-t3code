@@ -22817,12 +22817,18 @@
   "e7115a8f0bb60664": "Gespeicherte Prompts",
   "a82f15b16181c772": "Für dieses Projekt noch keine gespeichert",
   "f9fcc101bd2845a3": "In den Projekteinstellungen bearbeiten",
+  "7c9a8dddef51a535": ["Give the prompt a name of at most ", ["max"], " characters."],
+  "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
+  "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
+  "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
   "9d4cdf63ca7a1b9c": [
     "Wiederverwendbare Prompts für ",
     ["label"],
     ". Füge einen über das Menü „Gespeicherte Prompts“ im Eingabefeld ein."
   ],
   "fb1fea409fdcb70a": "Diese Checkouts haben unterschiedliche gespeicherte Prompts. Wähle einen Checkout, um seine Liste zu bearbeiten.",
+  "1cc41f17ded822c8": ["Name of ", ["name"]],
+  "ed84d12fe0ef9968": ["Text of ", ["name"]],
   "cbe0e772c6be3d14": "Name, etwa „Diesen Branch prüfen“",
   "5b4358dfee10ad54": "Name des gespeicherten Prompts",
   "6b8bc10ac365490e": "Prompt-Text",

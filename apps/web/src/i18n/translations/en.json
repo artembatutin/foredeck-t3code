@@ -22456,12 +22456,18 @@
   "e7115a8f0bb60664": "Saved prompts",
   "a82f15b16181c772": "None saved for this project yet",
   "f9fcc101bd2845a3": "Edit in project settings",
+  "7c9a8dddef51a535": ["Give the prompt a name of at most ", ["max"], " characters."],
+  "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
+  "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
+  "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
   "9d4cdf63ca7a1b9c": [
     "Reusable prompts for ",
     ["label"],
     ". Insert one from the composer's saved prompts menu."
   ],
   "fb1fea409fdcb70a": "These checkouts keep different saved prompts. Pick one checkout to edit its list.",
+  "1cc41f17ded822c8": ["Name of ", ["name"]],
+  "ed84d12fe0ef9968": ["Text of ", ["name"]],
   "cbe0e772c6be3d14": "Name, such as Review this branch",
   "5b4358dfee10ad54": "Saved prompt name",
   "6b8bc10ac365490e": "Prompt text",

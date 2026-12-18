@@ -1,0 +1,168 @@
+import type { ReactNode } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+type Prompt = { id: string; name: string; prompt: string };
+
+const mocks = vi.hoisted(() => ({
+  settings: null as unknown as { savedPrompts: Prompt[] },
+  otherCheckout: null as { savedPrompts: Prompt[] } | null,
+  update: vi.fn(),
+  writable: true,
+}));
+
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const sourceGT = await (await import("gt-react/testing")).getGT();
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback, T: passthrough };
+});
+vi.mock("~/components/ui/button", () => ({
+  Button: (props: object) => <button {...props} />,
+}));
+vi.mock("~/components/ui/input", () => ({
+  Input: (props: object) => <input {...props} />,
+}));
+vi.mock("~/components/ui/textarea", () => ({
+  Textarea: (props: object) => <textarea {...props} />,
+}));
+vi.mock("~/components/settings/settingsLayout", () => ({
+  SettingsSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
+  SettingsRow: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("~/components/settings/SettingsScopeContext", () => {
+  const scope = {
+    scope: { kind: "project", label: "App", members: [{ isScratch: false }] },
+    target: { environmentId: "env-1", projectId: "project-1" },
+    get targets() {
+      return [mocks.settings, ...(mocks.otherCheckout ? [mocks.otherCheckout] : [])].map(
+        (settings) => ({ settings }),
+      );
+    },
+  };
+  return { useOptionalSettingsScope: () => scope, useSettingsScope: () => scope };
+});
+vi.mock("~/components/settings/useScopedSettings", () => ({
+  useScopedSettings: (select?: (settings: unknown) => unknown) =>
+    select === undefined ? mocks.settings : select(mocks.settings),
+  useScopedSettingsWriteAllowed: () => mocks.writable,
+  useUpdateScopedSettings: () => mocks.update,
+}));
+
+import { SavedPromptsSettings } from "./SavedPromptsSettings";
+
+const REVIEW = { id: "a", name: "Review branch", prompt: "Review this branch.\nThen\nsay\nmore." };
+const FIX = { id: "b", name: "Fix checks", prompt: "Fix them." };
+
+const textOf = (node: ReactTestInstance | string): string =>
+  typeof node === "string" ? node : node.children.map(textOf).join("");
+const button = (view: ReactTestRenderer, text: string) => {
+  const found = view.root
+    .findAll((node) => node.type === "button")
+    .find((node) => textOf(node) === text || node.props["aria-label"] === text);
+  if (found === undefined) throw new Error(`No button "${text}"`);
+  return found;
+};
+const field = (view: ReactTestRenderer, label: string) =>
+  view.root.find((node) => typeof node.type === "string" && node.props["aria-label"] === label);
+const fields = (view: ReactTestRenderer, label: string) =>
+  view.root.findAll((node) => typeof node.type === "string" && node.props["aria-label"] === label);
+
+let view: ReactTestRenderer | null = null;
+const render = async () => {
+  await act(async () => {
+    view = create(<SavedPromptsSettings />);
+  });
+  return view!;
+};
+
+beforeEach(() => {
+  mocks.settings = { savedPrompts: [REVIEW, FIX] };
+  mocks.otherCheckout = null;
+  mocks.update.mockReset();
+  mocks.writable = true;
+});
+afterEach(async () => {
+  if (view !== null) await act(async () => view!.unmount());
+  view = null;
+});
+
+it("edits a prompt in place, keeping its id and position", async () => {
+  const section = await render();
+  await act(async () =>
+    field(section, "Saved prompt name").props.onChange({ target: { value: "Draft" } }),
+  );
+  await act(async () => button(section, "Edit Review branch").props.onClick());
+
+  expect(field(section, "Name of Review branch").props.value).toBe("Review branch");
+  expect(field(section, "Text of Review branch").props.value).toBe(REVIEW.prompt);
+  expect(fields(section, "Name of Fix checks")).toHaveLength(0);
+
+  await act(async () =>
+    field(section, "Text of Review branch").props.onChange({ target: { value: "Review it." } }),
+  );
+  await act(async () => button(section, "Save").props.onClick());
+
+  expect(mocks.update).toHaveBeenCalledOnce();
+  expect(mocks.update).toHaveBeenCalledWith({
+    savedPrompts: [{ id: "a", name: "Review branch", prompt: "Review it." }, FIX],
+  });
+  expect(fields(section, "Name of Review branch")).toHaveLength(0);
+  // The add form keeps what was typed in it.
+  expect(field(section, "Saved prompt name").props.value).toBe("Draft");
+});
+
+it("puts the row back unchanged on Cancel or Escape, writing nothing", async () => {
+  const section = await render();
+  await act(async () => button(section, "Edit Review branch").props.onClick());
+  await act(async () =>
+    field(section, "Text of Review branch").props.onChange({ target: { value: "Changed" } }),
+  );
+  await act(async () => button(section, "Cancel").props.onClick());
+  expect(fields(section, "Text of Review branch")).toHaveLength(0);
+
+  await act(async () => button(section, "Edit Review branch").props.onClick());
+  expect(field(section, "Text of Review branch").props.value).toBe(REVIEW.prompt);
+  await act(async () =>
+    field(section, "Name of Review branch").props.onKeyDown({
+      key: "Escape",
+      preventDefault: () => {},
+    }),
+  );
+  expect(fields(section, "Name of Review branch")).toHaveLength(0);
+  expect(mocks.update).not.toHaveBeenCalled();
+});
+
+it("refuses another prompt's name beside the row and writes nothing", async () => {
+  const section = await render();
+  await act(async () => button(section, "Edit Review branch").props.onClick());
+  await act(async () =>
+    field(section, "Name of Review branch").props.onChange({ target: { value: "fix checks" } }),
+  );
+  await act(async () => button(section, "Save").props.onClick());
+
+  expect(mocks.update).not.toHaveBeenCalled();
+  const statuses = section.root.findAll((node) => node.props.role === "status").map(textOf);
+  expect(statuses).toEqual(["Another saved prompt already has this name.", ""]);
+});
+
+it("shows the add refusal through the message catalog", async () => {
+  const section = await render();
+  await act(async () => button(section, "Save prompt").props.onClick());
+  expect(textOf(section.root.find((node) => node.props.role === "status"))).toBe(
+    "Give the prompt a name of at most 80 characters.",
+  );
+});
+
+it("cannot edit without the settings grant", async () => {
+  mocks.writable = false;
+  const section = await render();
+  expect(button(section, "Edit Review branch").props.disabled).toBe(true);
+  expect(button(section, "Remove Review branch").props.disabled).toBe(true);
+});
+
+it("cannot edit when the checkouts keep different lists", async () => {
+  mocks.otherCheckout = { savedPrompts: [FIX] };
+  const section = await render();
+  expect(button(section, "Edit Review branch").props.disabled).toBe(true);
+});
