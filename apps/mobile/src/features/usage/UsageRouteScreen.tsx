@@ -54,6 +54,7 @@ import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
 import { UsageAccessCard, type UsageAccessPrompt } from "./UsageAccessCard";
 import { UsageDailyChart } from "./UsageDailyChart";
+import { usageEnvironmentErrors } from "../../fd/usage-coverage";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
 import { UsageLimitsSection } from "./UsageLimitsPooled";
@@ -157,6 +158,7 @@ function UsageScreen(props: {
   const canReadDiagnostics = selectedEnvironments.some(
     (environment) => environment.canReadDiagnostics,
   );
+  const environmentErrors = usageEnvironmentErrors(selectedEnvironments);
   const accessPrompts: UsageAccessPrompt[] = selectedEnvironments.flatMap((environment) =>
     environment.accessRequests.map((request) => ({
       ...request,
@@ -353,7 +355,7 @@ function UsageScreen(props: {
                         ? gt`Connect an environment to see usage.`
                         : gt`Select an environment to see usage.`}
                     </Text>
-                  ) : !canReadDiagnostics ? (
+                  ) : environmentErrors === null ? (
                     <View className="gap-2 py-16">
                       {selectedEnvironments.map((environment) => (
                         <Text
@@ -367,51 +369,53 @@ function UsageScreen(props: {
                     </View>
                   ) : (
                     <>
-                      {sourceMessages.map((message) => (
+                      {[...environmentErrors.lines, ...sourceMessages].map((message) => (
                         <Text key={message} className="text-sm text-foreground-muted">
                           {message}
                         </Text>
                       ))}
-                      <UsageUpdating dimmed={progress.dimmed} label={progress.label}>
-                        {wide ? (
-                          <View className="flex-row gap-6">
-                            <View className="w-72 gap-6">
-                              <View className="rounded-[24px] border-continuous bg-grouped-card p-4">
-                                <UsageSummary merged={merged} metric={metric} />
+                      {environmentErrors.showDashboard ? (
+                        <UsageUpdating dimmed={progress.dimmed} label={progress.label}>
+                          {wide ? (
+                            <View className="flex-row gap-6">
+                              <View className="w-72 gap-6">
+                                <View className="rounded-[24px] border-continuous bg-grouped-card p-4">
+                                  <UsageSummary merged={merged} metric={metric} />
+                                </View>
+                                {providers}
                               </View>
+                              <View className="min-w-0 flex-1">
+                                <ChartCard
+                                  {...chart}
+                                  height={WIDE_CHART_HEIGHT}
+                                  fill
+                                  title={
+                                    isPast24Hours
+                                      ? metric === "cost"
+                                        ? gt`Hourly cost`
+                                        : gt`Hourly processed tokens`
+                                      : metric === "cost"
+                                        ? gt`Daily cost`
+                                        : gt`Daily processed tokens`
+                                  }
+                                />
+                              </View>
+                            </View>
+                          ) : (
+                            <>
+                              <ChartCard {...chart} height={CHART_HEIGHT} />
                               {providers}
-                            </View>
-                            <View className="min-w-0 flex-1">
-                              <ChartCard
-                                {...chart}
-                                height={WIDE_CHART_HEIGHT}
-                                fill
-                                title={
-                                  isPast24Hours
-                                    ? metric === "cost"
-                                      ? gt`Hourly cost`
-                                      : gt`Hourly processed tokens`
-                                    : metric === "cost"
-                                      ? gt`Daily cost`
-                                      : gt`Daily processed tokens`
-                                }
-                              />
-                            </View>
-                          </View>
-                        ) : (
-                          <>
-                            <ChartCard {...chart} height={CHART_HEIGHT} />
-                            {providers}
-                          </>
-                        )}
-                        <TotalsSection
-                          merged={merged}
-                          isPast24Hours={isPast24Hours}
-                          columns={width >= 900 ? 6 : wide ? 3 : 2}
-                        />
-                        <CostSection merged={merged} wide={wide} />
-                        <ModelsSection merged={merged} metric={metric} columns={wide ? 2 : 1} />
-                      </UsageUpdating>
+                            </>
+                          )}
+                          <TotalsSection
+                            merged={merged}
+                            isPast24Hours={isPast24Hours}
+                            columns={width >= 900 ? 6 : wide ? 3 : 2}
+                          />
+                          <CostSection merged={merged} wide={wide} />
+                          <ModelsSection merged={merged} metric={metric} columns={wide ? 2 : 1} />
+                        </UsageUpdating>
+                      ) : null}
                     </>
                   )}
                 </>
