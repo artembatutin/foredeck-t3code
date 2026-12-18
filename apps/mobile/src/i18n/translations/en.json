@@ -9515,14 +9515,9 @@
     ["error"]
   ],
   "8a23ffa6c47b6760": "More reviewers match than the provider returned. Keep typing to narrow it down.",
-  "697f0f771b311982": "Couldn't update this review request. Try again.",
-  "d07aa654ac2eba29": ["Couldn't request a review from ", ["logins"]],
-  "98ced62dbdb883bc": ["Couldn't remove the review request from ", ["logins"]],
-  "b5bb030441c94d6d": "Search reviewers",
-  "6f697fefbc14c702": "Request review",
-  "05753ca3b1acbbab": "Close request review",
-  "6a3d338a50a81918": [
-    "Requesting reviews requires write access and an open ",
+  "e5c07a4d730526ce": "Reconnect to request reviews.",
+  "c7e7404910497d56": [
+    "Reviews can only be requested on an open ",
     [
       "term",
       "select",
@@ -9534,6 +9529,14 @@
     ],
     "."
   ],
+  "9346b57932dd60e3": "This provider doesn't support requesting reviews.",
+  "fc8aa0c86bcff5e3": "Requesting reviews needs write access on this repository.",
+  "697f0f771b311982": "Couldn't update this review request. Try again.",
+  "d07aa654ac2eba29": ["Couldn't request a review from ", ["logins"]],
+  "98ced62dbdb883bc": ["Couldn't remove the review request from ", ["logins"]],
+  "b5bb030441c94d6d": "Search reviewers",
+  "6f697fefbc14c702": "Request review",
+  "05753ca3b1acbbab": "Close request review",
   "c9fe2820f84e609f": ["Remove review request from ", ["login"], " team"],
   "a7a9ea62d26dafec": ["Request review from ", ["login"], " team"],
   "1bad334541b79533": ["Remove review request from ", ["login"]],

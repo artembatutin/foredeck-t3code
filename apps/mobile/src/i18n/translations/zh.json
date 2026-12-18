@@ -8775,14 +8775,9 @@
   "e1ef3b488504ac6e": "提供方上的审查者比此处列出的更多。请搜索以查找。",
   "5be1a199595a0f5f": ["仅匹配已列出的审查者：提供方搜索失败。", ["error"]],
   "8a23ffa6c47b6760": "匹配的审查者比提供方返回的更多。请继续输入以缩小范围。",
-  "697f0f771b311982": "无法更新此审查请求。请重试。",
-  "d07aa654ac2eba29": ["无法向 ", ["logins"], " 请求审查"],
-  "98ced62dbdb883bc": ["无法移除向 ", ["logins"], " 发出的审查请求"],
-  "b5bb030441c94d6d": "搜索审查者",
-  "6f697fefbc14c702": "请求审查",
-  "05753ca3b1acbbab": "关闭请求审查",
-  "6a3d338a50a81918": [
-    "请求审查需要写入权限，且 ",
+  "e5c07a4d730526ce": "Reconnect to request reviews.",
+  "c7e7404910497d56": [
+    "Reviews can only be requested on an open ",
     [
       "term",
       "select",
@@ -8792,8 +8787,16 @@
         "other": "pull request"
       }
     ],
-    " 须处于开放状态。"
+    "."
   ],
+  "9346b57932dd60e3": "This provider doesn't support requesting reviews.",
+  "fc8aa0c86bcff5e3": "Requesting reviews needs write access on this repository.",
+  "697f0f771b311982": "无法更新此审查请求。请重试。",
+  "d07aa654ac2eba29": ["无法向 ", ["logins"], " 请求审查"],
+  "98ced62dbdb883bc": ["无法移除向 ", ["logins"], " 发出的审查请求"],
+  "b5bb030441c94d6d": "搜索审查者",
+  "6f697fefbc14c702": "请求审查",
+  "05753ca3b1acbbab": "关闭请求审查",
   "c9fe2820f84e609f": ["移除向 ", ["login"], " 团队发出的审查请求"],
   "a7a9ea62d26dafec": ["向 ", ["login"], " 团队请求审查"],
   "1bad334541b79533": ["移除向 ", ["login"], " 发出的审查请求"],

@@ -9715,25 +9715,28 @@
     ["error"]
   ],
   "8a23ffa6c47b6760": "Coinciden más revisores de los que devolvió el proveedor. Sigue escribiendo para acotar.",
+  "e5c07a4d730526ce": "Reconnect to request reviews.",
+  "c7e7404910497d56": [
+    "Reviews can only be requested on an open ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "."
+  ],
+  "9346b57932dd60e3": "This provider doesn't support requesting reviews.",
+  "fc8aa0c86bcff5e3": "Requesting reviews needs write access on this repository.",
   "697f0f771b311982": "No se pudo actualizar esta solicitud de revisión. Inténtalo de nuevo.",
   "d07aa654ac2eba29": ["No se pudo solicitar una revisión a ", ["logins"]],
   "98ced62dbdb883bc": ["No se pudo quitar la solicitud de revisión a ", ["logins"]],
   "b5bb030441c94d6d": "Buscar revisores",
   "6f697fefbc14c702": "Solicitar revisión",
   "05753ca3b1acbbab": "Cerrar solicitud de revisión",
-  "6a3d338a50a81918": [
-    "Solicitar revisiones requiere acceso de escritura y una ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " abierta."
-  ],
   "c9fe2820f84e609f": ["Quitar la solicitud de revisión al equipo ", ["login"]],
   "a7a9ea62d26dafec": ["Solicitar revisión al equipo ", ["login"]],
   "1bad334541b79533": ["Quitar la solicitud de revisión a ", ["login"]],

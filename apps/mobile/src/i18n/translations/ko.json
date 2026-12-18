@@ -9078,25 +9078,28 @@
   "e1ef3b488504ac6e": "제공자에 여기에 나열된 것보다 많은 검토자가 있습니다. 검색해서 찾으세요.",
   "5be1a199595a0f5f": ["나열된 검토자만 일치시킵니다. 제공자 검색에 실패했습니다. ", ["error"]],
   "8a23ffa6c47b6760": "제공자가 반환한 것보다 많은 검토자가 일치합니다. 계속 입력해 범위를 좁히세요.",
+  "e5c07a4d730526ce": "Reconnect to request reviews.",
+  "c7e7404910497d56": [
+    "Reviews can only be requested on an open ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "."
+  ],
+  "9346b57932dd60e3": "This provider doesn't support requesting reviews.",
+  "fc8aa0c86bcff5e3": "Requesting reviews needs write access on this repository.",
   "697f0f771b311982": "이 검토 요청을 업데이트할 수 없습니다. 다시 시도하세요.",
   "d07aa654ac2eba29": [["logins"], "에게 검토를 요청할 수 없습니다"],
   "98ced62dbdb883bc": [["logins"], "의 검토 요청을 제거할 수 없습니다"],
   "b5bb030441c94d6d": "검토자 검색",
   "6f697fefbc14c702": "검토 요청",
   "05753ca3b1acbbab": "검토 요청 닫기",
-  "6a3d338a50a81918": [
-    "검토를 요청하려면 쓰기 권한과 열린 ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "변경 요청이",
-        "mr": "병합 요청이",
-        "other": "풀 리퀘스트가"
-      }
-    ],
-    " 필요합니다."
-  ],
   "c9fe2820f84e609f": [["login"], " 팀의 검토 요청 제거"],
   "a7a9ea62d26dafec": [["login"], " 팀에 검토 요청"],
   "1bad334541b79533": [["login"], "의 검토 요청 제거"],
