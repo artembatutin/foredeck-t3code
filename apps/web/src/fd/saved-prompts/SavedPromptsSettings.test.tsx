@@ -112,6 +112,12 @@ it("edits a prompt in place, keeping its id and position", async () => {
   expect(field(section, "Saved prompt name").props.value).toBe("Draft");
 });
 
+const escape = (isComposing: boolean) => ({
+  key: "Escape",
+  nativeEvent: { isComposing },
+  preventDefault: () => {},
+});
+
 it("puts the row back unchanged on Cancel or Escape, writing nothing", async () => {
   const section = await render();
   await act(async () => button(section, "Edit Review branch").props.onClick());
@@ -123,13 +129,32 @@ it("puts the row back unchanged on Cancel or Escape, writing nothing", async () 
 
   await act(async () => button(section, "Edit Review branch").props.onClick());
   expect(field(section, "Text of Review branch").props.value).toBe(REVIEW.prompt);
-  await act(async () =>
-    field(section, "Name of Review branch").props.onKeyDown({
-      key: "Escape",
-      preventDefault: () => {},
-    }),
-  );
+  await act(async () => field(section, "Name of Review branch").props.onKeyDown(escape(false)));
   expect(fields(section, "Name of Review branch")).toHaveLength(0);
+  expect(mocks.update).not.toHaveBeenCalled();
+});
+
+it("keeps the edit open on an Escape that closes an input method's candidates", async () => {
+  const section = await render();
+  await act(async () => button(section, "Edit Review branch").props.onClick());
+  await act(async () =>
+    field(section, "Name of Review branch").props.onChange({ target: { value: "Renamed" } }),
+  );
+  await act(async () =>
+    field(section, "Text of Review branch").props.onChange({ target: { value: "Changed" } }),
+  );
+
+  for (const label of ["Name of Review branch", "Text of Review branch"]) {
+    await act(async () => field(section, label).props.onKeyDown(escape(true)));
+  }
+  expect(field(section, "Name of Review branch").props.value).toBe("Renamed");
+  expect(field(section, "Text of Review branch").props.value).toBe("Changed");
+
+  await act(async () => field(section, "Text of Review branch").props.onKeyDown(escape(false)));
+  expect(fields(section, "Text of Review branch")).toHaveLength(0);
+  await act(async () => button(section, "Edit Review branch").props.onClick());
+  expect(field(section, "Name of Review branch").props.value).toBe(REVIEW.name);
+  expect(field(section, "Text of Review branch").props.value).toBe(REVIEW.prompt);
   expect(mocks.update).not.toHaveBeenCalled();
 });
 
