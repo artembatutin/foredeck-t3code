@@ -91,7 +91,7 @@ function SavedPromptsSection({ label }: { label: string }) {
     update({ savedPrompts: result.prompts });
   };
   const cancelOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
     event.preventDefault();
     cancelEdit();
   };

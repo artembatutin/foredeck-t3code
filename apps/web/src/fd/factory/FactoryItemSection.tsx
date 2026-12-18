@@ -304,7 +304,12 @@ function ItemSection({
     openThread,
     onStart,
   };
-  const queueBlock = <FactoryQueueBlock {...queueProps} />;
+  const queueBlock = (
+    <FactoryQueueBlock
+      {...queueProps}
+      cardOffersStart={view?.delivery.ended === true && view.deliverAgain}
+    />
+  );
   const queueShown = firstDelivery || view?.delivery.ended === true;
   const { queued, settingsLink: queueLinks } = useFactoryQueueHeader(queueProps, queueShown);
   // The header links to the settings only once Deliver was refused for missing setup.

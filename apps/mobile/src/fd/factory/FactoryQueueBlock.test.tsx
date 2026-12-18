@@ -126,7 +126,10 @@ const ref = {
 let root: Root;
 let container: HTMLElement;
 
-const render = (labels: ReadonlyArray<string>) => {
+const render = (
+  labels: ReadonlyArray<string>,
+  drawn: { standalone: boolean; cardOffersStart?: boolean } = { standalone: true },
+) => {
   host.served = host.settings;
   act(() =>
     root.render(
@@ -140,7 +143,7 @@ const render = (labels: ReadonlyArray<string>) => {
           capabilities: { fields: ["labels"] } as never,
         }}
         deliveries={[]}
-        standalone
+        {...drawn}
       />,
     ),
   );
@@ -191,6 +194,21 @@ describe("Factory's queue block on the mobile item screen while Start is You", (
     expect(container.textContent).toContain(
       "Factory then starts all 2 queued items of Site by itself.",
     );
+  });
+
+  it("leaves Deliver now to the card under an ended delivery that offers the start, keeping the rest", () => {
+    host.settings = decode({ pipeline: { start: "owner" } });
+    render(["backend", FACTORY_AUTOPILOT_LABEL], { standalone: false, cardOffersStart: true });
+    expect(container.textContent).toContain(
+      "Queued, but automatic start is off, so it does not start.",
+    );
+    expect(buttons()).toEqual(["Turn on automatic start", "Remove from queue"]);
+  });
+
+  it("keeps Deliver now for an item never delivered, its only control to start it", () => {
+    host.settings = decode({ pipeline: { start: "owner" } });
+    render(["backend", FACTORY_AUTOPILOT_LABEL], { standalone: true });
+    expect(buttons()).toEqual(["Deliver now", "Turn on automatic start", "Remove from queue"]);
   });
 
   it("Deliver now starts this item, and shows why a start was refused", async () => {

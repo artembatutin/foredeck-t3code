@@ -186,7 +186,9 @@ vi.mock("../../components/ui/toast", () => ({
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
 vi.mock("./FactoryQueueBlock", () => ({
-  FactoryQueueBlock: () => <p>Queue block</p>,
+  FactoryQueueBlock: (props: { cardOffersStart?: boolean }) => (
+    <p data-card-offers-start={props.cardOffersStart}>Queue block</p>
+  ),
   useFactoryQueueHeader: () => host.queueHeader,
 }));
 vi.mock("../../components/ui/button", () => ({
@@ -719,6 +721,28 @@ describe("queued after an ended delivery", () => {
     expect(outsideDetails()).not.toContain(sentence);
     expect(textOf(root())).toContain("Queue block");
     expect(textOf(root())).toContain("Details");
+  });
+
+  const queueBlock = () =>
+    root().find((node) => node.type === "p" && textOf(node) === "Queue block");
+
+  it("tells its queue block the card offers the start after a cancelled delivery", async () => {
+    host.queueHeader = { queued: true, settingsLink: false };
+    await mount("todo");
+    await cancelled();
+    expect(buttons(root(), "Deliver again")).toHaveLength(1);
+    expect(queueBlock().props["data-card-offers-start"]).toBe(true);
+  });
+
+  it("tells its queue block the card does not offer the start after a done delivery", async () => {
+    host.queueHeader = { queued: true, settingsLink: false };
+    await mount("todo");
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({ deliveries: [delivery("delivery-a", { status: "done" })] }),
+    );
+    expect(buttons(root(), "Deliver again")).toEqual([]);
+    expect(queueBlock().props["data-card-offers-start"]).toBe(false);
   });
 });
 
