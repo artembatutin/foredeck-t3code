@@ -38,6 +38,7 @@ import { useDebouncedValue } from "../../state/queries";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { PullRequestAvatar } from "./PullRequestPresentation";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
+import { reviewRequestBlocker } from "./pullRequestReviewRequestBlocker";
 import type { MessageResolver } from "../../i18n/messages";
 import { m as resolveMessage } from "../../i18n/messages";
 
@@ -83,6 +84,26 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
     pr?.state === "open" &&
     pr.capabilities.reviewers.request &&
     pr.viewerPermissions.requestReviewers;
+  const blocker = reviewRequestBlocker({ pr, connected, canWrite });
+  const readOnlyReason =
+    blocker === "reconnect"
+      ? gt`Reconnect to request reviews.`
+      : blocker === "device"
+        ? gt`This device isn't allowed to change source control on this environment.`
+        : blocker === "not-open"
+          ? gt`Reviews can only be requested on an open ${select(
+              { term },
+              {
+                mr: "merge request",
+                cr: "change request",
+                other: "pull request",
+              },
+            )}.`
+          : blocker === "provider"
+            ? gt`This provider doesn't support requesting reviews.`
+            : blocker === "repository"
+              ? gt`Requesting reviews needs write access on this repository.`
+              : null;
   const result = useEnvironmentQuery(
     pr?.capabilities.reviewers.listCandidates
       ? composerPullRequests.reviewerCandidates(target)
@@ -250,17 +271,8 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
                   Changes are sent when you close this sheet.
                 </T>
               </Text>
-              {!allowed ? (
-                <Text className="text-xs text-foreground-muted">
-                  {gt`Requesting reviews requires write access and an open ${select(
-                    { term },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}.`}
-                </Text>
+              {readOnlyReason ? (
+                <Text className="text-xs text-foreground-muted">{readOnlyReason}</Text>
               ) : null}
             </View>
           }
