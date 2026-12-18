@@ -7,9 +7,13 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render, stubGlobal } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
+import { toastManager } from "../ui/toast";
 
 const mocks = vi.hoisted(() => ({
   connectSshEnvironment: vi.fn<() => Promise<AtomCommandResult<void, Error>>>(async () =>
+    AsyncResult.success(undefined),
+  ),
+  connectPairing: vi.fn<() => Promise<AtomCommandResult<void, Error>>>(async () =>
     AsyncResult.success(undefined),
   ),
   refresh: () => {},
@@ -22,6 +26,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 vi.mock(import("~/connection/onboarding"), async (original) => ({
   ...(await original()),
   connectSshEnvironment: mocks.connectSshEnvironment as never,
+  connectPairing: mocks.connectPairing as never,
 }));
 vi.mock(import("~/state/query"), async (original) => ({
   ...(await original()),
@@ -61,6 +66,7 @@ function Owner() {
 
 function setup() {
   mocks.connectSshEnvironment.mockClear();
+  mocks.connectPairing.mockClear();
   return stubGlobal("desktopBridge", {});
 }
 
@@ -179,5 +185,63 @@ describe("AddEnvironmentDialog", () => {
       .toBeEnabled();
     await expect.element(page.getByRole("dialog")).toBeInTheDocument();
     await expect.element(page.getByText("Environment connected")).not.toBeInTheDocument();
+  });
+
+  it("shows a remote link failure in the dialog while it stays open", async () => {
+    using _bridge = setup();
+    await using _screen = await render(<Owner />);
+    using notify = vi.spyOn(toastManager, "add").mockReturnValue("test");
+
+    mocks.connectPairing.mockResolvedValueOnce(
+      AsyncResult.failure(Cause.fail(new Error("pairing code rejected"))),
+    );
+    await userEvent.click(page.getByRole("button", { name: "Add environment" }));
+    await userEvent.fill(page.getByPlaceholder("backend.example.com"), "devbox.example.com");
+    await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "PAIRCODE");
+    await userEvent.click(
+      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
+    );
+    expect(mocks.connectPairing).toHaveBeenCalledOnce();
+
+    await expect
+      .element(page.getByRole("dialog").getByText("pairing code rejected"))
+      .toBeInTheDocument();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "error", description: "pairing code rejected" }),
+    );
+  });
+
+  it("keeps a dismissed remote link failure out of the reopened dialog", async () => {
+    using _bridge = setup();
+    await using _screen = await render(<Owner />);
+    using notify = vi.spyOn(toastManager, "add").mockReturnValue("test");
+
+    let finishConnection!: (result: AtomCommandResult<void, Error>) => void;
+    mocks.connectPairing.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishConnection = resolve;
+        }),
+    );
+    await userEvent.click(page.getByRole("button", { name: "Add environment" }));
+    await userEvent.fill(page.getByPlaceholder("backend.example.com"), "devbox.example.com");
+    await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "PAIRCODE");
+    await userEvent.click(
+      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
+    );
+    expect(mocks.connectPairing).toHaveBeenCalledOnce();
+    await userEvent.keyboard("{Escape}");
+    await expectDefaultModeAfterReopen();
+
+    finishConnection(AsyncResult.failure(Cause.fail(new Error("dismissed pairing attempt"))));
+    await expect
+      .element(page.getByRole("dialog").getByRole("button", { name: "Add environment" }))
+      .toBeEnabled();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "error", description: "dismissed pairing attempt" }),
+    );
+    await expect
+      .element(page.getByRole("dialog").getByText("dismissed pairing attempt"))
+      .not.toBeInTheDocument();
   });
 });
