@@ -5,21 +5,35 @@ import {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
-import { Schema } from "effect";
+import { Cause, Schema } from "effect";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const host = vi.hoisted(() => ({
   settings: null as unknown,
-  navigate: vi.fn(),
+  // What the server holds; the settings query reads it on refresh.
+  served: null as unknown,
+  listeners: new Set<() => void>(),
+  startPermitted: true,
+  settingsWritable: true,
+  start: (async () => null) as (target: unknown) => Promise<unknown>,
+  save: (async () => ({ _tag: "Success", value: {} })) as (input: unknown) => Promise<unknown>,
+  upNext: [] as unknown[],
+}));
+const setSettings = vi.hoisted(() => ({ permissionAtom: () => "setSettingsPermission" }));
+const refresh = () => {
+  host.settings = host.served;
+  for (const listener of host.listeners) listener();
+};
+
+vi.mock("gt-react-native", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("gt-react-native")>()),
+  useGT: () => (strings: unknown) => (Array.isArray(strings) ? strings.join("") : String(strings)),
 }));
 
 vi.mock("react-native", () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-}));
-vi.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ navigate: host.navigate }),
 }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
@@ -29,7 +43,9 @@ vi.mock("../../components/ui/Button", () => ({
     <button aria-label={label} onClick={onPress} />
   ),
 }));
-vi.mock("../../components/ui/ErrorBanner", () => ({ ErrorBanner: () => null }));
+vi.mock("../../components/ui/ErrorBanner", () => ({
+  ErrorBanner: ({ message }: { message: string }) => <p role="alert">{message}</p>,
+}));
 vi.mock("../../components/ui/ListActionRow", () => ({
   ListActionRow: ({ label, description }: { label: string; description: string }) => (
     <button aria-label={label}>{description}</button>
@@ -38,12 +54,48 @@ vi.mock("../../components/ui/ListActionRow", () => ({
 vi.mock("../../components/ui/ListSection", () => ({
   ListSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
 }));
-vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: (query: unknown) => ({
-    data: query === "settings" ? host.settings : null,
-  }),
+vi.mock("../../state/query", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    useEnvironmentQuery: (query: unknown) => {
+      const settings = useSyncExternalStore(
+        (listener) => {
+          host.listeners.add(listener);
+          return () => host.listeners.delete(listener);
+        },
+        () => host.settings,
+      );
+      return { data: query === "settings" ? settings : null, refresh };
+    },
+  };
+});
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: unknown) =>
+    command === "readSettings"
+      ? async () => ({ _tag: "Success", value: host.served })
+      : command === setSettings
+        ? (input: unknown) => host.save(input)
+        : vi.fn(),
 }));
-vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: unknown) =>
+    atom === "setSettingsPermission" ? host.settingsWritable : atom === "upNext" ? host.upNext : [],
+}));
+vi.mock("../../state/entities", () => ({ useProject: () => ({ title: "Site" }) }));
+vi.mock("./useFactoryDeliver", () => ({
+  useFactoryDeliverState: () => ({
+    destination: {
+      supported: true,
+      planning: false,
+      connected: true,
+      startPermitted: host.startPermitted,
+      deliveries: [],
+      started: [],
+    },
+  }),
+  useFactoryStart: () => (target: unknown) => host.start(target),
+}));
+vi.mock("./confirmNeedsOwner", () => ({ confirmFactoryDeliver: async () => true }));
 vi.mock("../work-management", () => ({
   useWorkWritable: () => true,
   workCommands: { updateItem: "updateItem" },
@@ -52,7 +104,13 @@ vi.mock("./Control", () => ({
   SectionTitle: ({ children }: { children?: ReactNode }) => <h3>{children}</h3>,
 }));
 vi.mock("./state", () => ({
-  factoryEnvironment: { settings: () => "settings", nextStatus: () => "nextStatus" },
+  factoryEnvironment: {
+    settings: () => "settings",
+    nextStatus: () => "nextStatus",
+    readSettings: "readSettings",
+    setSettings,
+  },
+  factoryUpNextAtom: (projects: ReadonlyArray<unknown>) => (projects.length > 0 ? "upNext" : []),
 }));
 
 import { FactoryQueueBlock } from "./FactoryQueueBlock";
@@ -68,18 +126,32 @@ const ref = {
 let root: Root;
 let container: HTMLElement;
 
-const render = (labels: ReadonlyArray<string>) =>
+const render = (labels: ReadonlyArray<string>) => {
+  host.served = host.settings;
   act(() =>
     root.render(
       <FactoryQueueBlock
         environmentId={environmentId}
         projectId={projectId}
-        item={{ ref, status: "todo", labels: [...labels] }}
+        item={{
+          ref,
+          status: "todo",
+          labels: [...labels],
+          capabilities: { fields: ["labels"] } as never,
+        }}
         deliveries={[]}
         standalone
       />,
     ),
   );
+};
+const press = async (label: string) => {
+  const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  if (button === null) throw new Error(`no ${label} button`);
+  await act(async () => {
+    button.click();
+  });
+};
 const buttons = () =>
   [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
 
@@ -88,12 +160,16 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  host.navigate.mockClear();
 });
 
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  host.startPermitted = true;
+  host.settingsWritable = true;
+  host.start = async () => null;
+  host.save = async () => ({ _tag: "Success", value: {} });
+  host.upNext = [];
 });
 
 describe("Factory's queue block on the mobile item screen while Start is You", () => {
@@ -104,15 +180,73 @@ describe("Factory's queue block on the mobile item screen while Start is You", (
     expect(buttons()).toEqual([]);
   });
 
-  it("says a queued item does not start and opens the Factory settings", () => {
+  it("says a queued item does not start and offers Deliver now, Turn on automatic start and Remove from queue", () => {
     host.settings = decode({ pipeline: { start: "owner" } });
+    host.upNext = [{ projectId, rows: [{}, {}], more: false }];
     render(["backend", FACTORY_AUTOPILOT_LABEL]);
     expect(container.textContent).toContain(
       "Queued, but automatic start is off, so it does not start.",
     );
-    expect(buttons()).toEqual(["Open Factory settings"]);
-    act(() => container.querySelector("button")?.click());
-    expect(host.navigate).toHaveBeenCalledWith("FactorySettings", { environmentId, projectId });
+    expect(buttons()).toEqual(["Deliver now", "Turn on automatic start", "Remove from queue"]);
+    expect(container.textContent).toContain(
+      "Factory then starts all 2 queued items of Site by itself.",
+    );
+  });
+
+  it("Deliver now starts this item, and shows why a start was refused", async () => {
+    host.settings = decode({ pipeline: { start: "owner" } });
+    const start = vi.fn(async () => ({
+      message: "Factory is delivering as many items as it may.",
+      needsSetup: false,
+    }));
+    host.start = start;
+    render([FACTORY_AUTOPILOT_LABEL]);
+    await press("Deliver now");
+    expect(start).toHaveBeenCalledWith({ environmentId, projectId, itemRef: ref });
+    expect(container.textContent).toContain("Factory is delivering as many items as it may.");
+  });
+
+  it("Turn on automatic start saves the setting, after which the block shows the queued line", async () => {
+    host.settings = decode({ pipeline: { start: "owner" } });
+    const before = host.settings as FactoryProjectSettings;
+    const save = vi.fn(async (input: { input: { settings: FactoryProjectSettings } }) => {
+      host.served = input.input.settings;
+      return { _tag: "Success", value: input.input.settings };
+    });
+    host.save = save as never;
+    render([FACTORY_AUTOPILOT_LABEL]);
+    await press("Turn on automatic start");
+    expect(save.mock.calls[0]![0].input.settings).toEqual({
+      ...before,
+      pipeline: { ...before.pipeline, start: "automatic" },
+    });
+    expect(container.textContent).not.toContain("automatic start is off");
+    expect(container.textContent).toContain("Queued.");
+    expect(buttons()).toEqual(["Remove from queue"]);
+  });
+
+  it("says why turning on automatic start failed", async () => {
+    host.settings = decode({ pipeline: { start: "owner" } });
+    host.save = async () => ({
+      _tag: "Failure",
+      cause: Cause.fail({
+        _tag: "FactoryError",
+        reason: "invalid",
+        message: "Saving was refused.",
+      }),
+    });
+    render([FACTORY_AUTOPILOT_LABEL]);
+    await press("Turn on automatic start");
+    expect(container.textContent).toContain("Saving was refused.");
+    expect(container.textContent).toContain("automatic start is off");
+  });
+
+  it("leaves out Deliver now without the permission to start, and the setting without the one to save", () => {
+    host.settings = decode({ pipeline: { start: "owner" } });
+    host.startPermitted = false;
+    host.settingsWritable = false;
+    render([FACTORY_AUTOPILOT_LABEL]);
+    expect(buttons()).toEqual(["Remove from queue"]);
   });
 });
 

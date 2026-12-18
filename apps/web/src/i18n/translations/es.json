@@ -5675,6 +5675,31 @@
   "2362b407329a3358": "Se inicia cuando terminen los elementos que lo bloquean.",
   "1fc0701c013bf711": "Esta fuente no permite que Foredeck cambie etiquetas.",
   "b4314f884ef8b688": "En cola, pero el inicio automático está desactivado, así que no se inicia.",
+  "309b41cb75948fe6": "Entregando…",
+  "823e065e2d161027": "Turn on automatic start",
+  "3a9d9e3ceb1a5c3d": "Turning on…",
+  "08a6b81d5c8c1f4b": ["Factory then starts every queued item of ", ["project"], " by itself."],
+  "1759df57cfb938c0": [
+    "Factory then starts every queued item of ",
+    ["project"],
+    " by itself, over ",
+    ["queued"],
+    " of them."
+  ],
+  "aaceb542d85be09a": [
+    "Factory then starts ",
+    [
+      "queued",
+      "plural",
+      {
+        "one": ["the ", ["queued"], " queued item"],
+        "other": ["all ", ["queued"], " queued items"]
+      }
+    ],
+    " of ",
+    ["project"],
+    " by itself."
+  ],
   "9e587f71b046ef83": "Modelo del planificador",
   "3319e8b3f7dfc9cc": "Modelo del autor",
   "7183c9128b366d76": "Modelo del revisor",
@@ -22073,7 +22098,6 @@
   "6daa3c9d7835052a": "Cargando Factory…",
   "babcd4b974e6ebd8": "Abrir pull request",
   "ec7ea4b11b2d8383": "Más acciones de la entrega",
-  "309b41cb75948fe6": "Entregando…",
   "aa9bd35439d94b81": "Qué necesita ahora esta entrega",
   "80bf071a846679dd": "Recuentos de la entrega",
   "7432e8cf2bf1ca82": "Recibos y revisiones",
@@ -23068,7 +23092,7 @@
   "886cfb00dc1d677a": "Cerrar elemento",
   "780d89c2a0537a7b": [["key"], ": etiqueta ", ["label"], " eliminada"],
   "1757370ee123c14c": ["Deshecho. ", ["key"], " vuelve a tener la etiqueta ", ["label"]],
-  "1fe14190112874fd": "Añadir elemento padre o bloqueador",
+  "4dd7ea102dc352fd": "Add link",
   "f6654d0f2898de78": "Devolver…",
   "f7962fb1650138e8": ["Devolver a ", ["status"]],
   "2e5a4ae243861624": [["key"], " vuelve a estar en ", ["status"]],
@@ -23088,11 +23112,6 @@
   "609247215b298007": ["Fusionado, pero no se pudo marcar como hecho: ", ["reason"]],
   "b441aa403089099b": "Descripción",
   "20d49aa2edfbeecd": "Sin descripción.",
-  "94d8bea7a63ef1db": "Relaciones",
-  "7f1c1de6a74fa8d5": "Padre",
-  "7cc0cd9b89a2ce75": "Bloqueado por",
-  "1d96d3ae7365d101": "Blocking",
-  "8ff55ff287bd4691": [["key"], ", ", ["status"]],
   "e38eed78eed1d2a8": [
     {
       "i": 1,
@@ -23155,7 +23174,6 @@
   "6db5c6f25d76f933": "Parte del contenido no se puede mostrar aquí; edita la descripción en Jira.",
   "0aac5f3ef8d468d3": "Parte del contenido no se puede mostrar aquí; edita la descripción en el origen.",
   "19cfb08bc05e2678": "Guardar",
-  "9ec2ab8913984e04": "Relaciones",
   "b48ee48d5e483150": [
     {
       "i": 1,
@@ -23178,12 +23196,6 @@
   "d624dcbaadf15e3f": ["Responsable: ", ["person"]],
   "5f6e88f64d12d182": "Buscar una persona",
   "f7558958dfbda740": "Ninguna persona coincide.",
-  "3fc41083c16ce00e": "ID del elemento",
-  "c211df8c802463fb": "ID de elementos, separados por comas",
-  "2360613aa6a353cf": [["key"], " cambió mientras editabas. Ahora: ", ["current"]],
-  "324ae7e861a529e7": "ninguno",
-  "6ecc3c2b987f2773": [["key"], " cambió mientras editabas. Cargándolo…"],
-  "b71e01b97c676b71": "Ninguno",
   "4e06c8be662543f6": "Cambiar el tamaño del panel del elemento",
   "3a1646f73f97acd5": ["Crear «", ["label"], "»"],
   "0b7551b828c7aa3a": ["Añadir «", ["labels"], "»"],
@@ -23238,6 +23250,19 @@
   "d2bdd1f26f2ea98b": "Rename",
   "cc90c83fc96a6415": "Actualizando",
   "25ba554fbc8a2732": "Actualizar trabajo",
+  "df161bec7f1189c6": ["The blockers of ", ["key"], " cannot be changed."],
+  "cc3e20b83c6dcd8c": ["Remove parent ", ["key"]],
+  "6a04c7337fa90324": ["Remove blocker ", ["key"]],
+  "095a2215cec0e7c6": ["Remove ", ["key"], " from blocked items"],
+  "94d8bea7a63ef1db": "Relaciones",
+  "262d185919670c4c": "Link kind",
+  "793fdc7f7ee200ca": "Find an item by key or title",
+  "c27f59fa388aef9c": "Key or title",
+  "8ff55ff287bd4691": [["key"], ", ", ["status"]],
+  "7f1c1de6a74fa8d5": "Padre",
+  "7cc0cd9b89a2ce75": "Bloqueado por",
+  "1d96d3ae7365d101": "Blocking",
+  "9ec2ab8913984e04": "Relaciones",
   "8bf6e089fb51b05d": "Elementos de trabajo",
   "a8f0966637fdbc4a": "Nothing open",
   "189a56e81b75c8dd": "Nothing open matches this search",
@@ -23445,12 +23470,24 @@
   "c8b22b121609b702": "Tiempo registrado",
   "a232a5c9bff77b5c": "Estimación original",
   "0f1ed9e5a9a90380": "Estimación restante",
+  "fca055ac2902e16e": "Time per person",
+  "3955aea8ce51ded0": "You",
+  "e74296a8fb2785b1": "Desconocido",
+  "5db00fd77fd1f49f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " log"],
+        "other": [["count"], " logs"]
+      }
+    ]
+  ],
   "25e7c02cf250de03": "Tiempo invertido",
   "17ba6ed7c75413a2": "Día trabajado",
   "151f1e3ccfe9d513": "Nota del registro de trabajo",
   "8bac4d5e7934ce47": "Qué se hizo (opcional)",
   "70ed64672fa8c140": "Registros de trabajo",
-  "e74296a8fb2785b1": "Desconocido",
   "a30bcf7211c51dec": ["Editar el registro de trabajo de ", ["duration"]],
   "b9882f22a24d0292": ["Eliminar el registro de trabajo de ", ["duration"]],
   "cb665894d6e12505": "Registrar tiempo",
@@ -23460,7 +23497,31 @@
   "96f3483609aad37c": "Guardando…",
   "6346ed62e1e6e9b4": "Guardar",
   "aa33273b1d18f56d": "Quitar",
+  "4d6bdf52d3225251": [
+    "These totals count the latest ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " work logs."
+  ],
   "e5db0789d159823b": "Registrar",
+  "7121f5ab2b7cadc4": [
+    "Hide work logs (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "a1522e36be6288b6": [
+    "Show work logs (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
   "6c5f15315ee79554": "Guardar",
   "4b180ca8bb829e74": "No se muestran los registros de trabajo más antiguos.",
   "fe4e36f770912d86": [

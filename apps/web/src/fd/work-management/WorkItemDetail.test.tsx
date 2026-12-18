@@ -114,13 +114,28 @@ vi.mock("../../state/entities", () => ({
   useThreadShells: () => threadShells.current,
   useAllEnvironmentShellsBootstrapped: () => true,
 }));
+// The source's items, as the Add link picker's search reads them: matched by key or title.
+const sourceItems = vi.hoisted(() => ({ current: [] as Array<unknown> }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: () => ({
-    data: shownItem,
-    error: readFailure.error,
-    isPending: readFailure.pending,
-    refresh: readFailure.refresh,
-  }),
+  useEnvironmentQuery: (atom: { list?: { input: { search?: string } } } | null) => {
+    if (atom?.list) {
+      const search = (atom.list.input.search ?? "").toLowerCase();
+      return {
+        data: {
+          items: (sourceItems.current as Array<WorkItemSummary>).filter((found) =>
+            `${found.key} ${found.title}`.toLowerCase().includes(search),
+          ),
+        },
+        error: null,
+      };
+    }
+    return {
+      data: shownItem,
+      error: readFailure.error,
+      isPending: readFailure.pending,
+      refresh: readFailure.refresh,
+    };
+  },
 }));
 vi.mock("../../lib/utils", () => ({
   cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
@@ -213,6 +228,7 @@ vi.mock("./state", async () => {
     workCommands: {},
     workEnvironment: {
       detail: () => null,
+      list: (target: unknown) => ({ list: target }),
       breakdownProposals: () => noProposals,
       workflows: ({ sourceIds }: { sourceIds: ReadonlyArray<string> }) => {
         const key = workflow.statuses;
@@ -231,14 +247,52 @@ vi.mock("./state", async () => {
     },
   };
 });
-vi.mock("./WorkItemFields", () => ({
-  PRIORITY_LABELS: {},
-  workPriorityLabel: (priority: { level: string | null; name?: string }) =>
-    priority.name ?? priority.level,
+vi.mock("./WorkItemFields", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./WorkItemFields")>()),
   WorkItemFieldControls: () => null,
-  WorkRelationshipEditor: ({ field, display }: { field: string; display?: ReactNode }) => (
-    <div data-editor={field} data-has-display={display !== undefined}>
-      {display}
+}));
+// The real picker is a Combobox, driven in its browser tests; here its trigger opens a plain
+// search input, its rows are plain buttons and what shows above them is rendered as given.
+vi.mock("./WorkSearchPicker", () => ({
+  WorkSearchPicker: ({
+    triggerLabel,
+    open,
+    onOpenChange,
+    above,
+    rows,
+    query,
+    onQueryChange,
+    onPick,
+    inputLabel,
+  }: {
+    triggerLabel: string;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    above?: ReactNode;
+    rows: ReadonlyArray<{ key: string; label: string; lead?: ReactNode; disabled?: boolean }>;
+    query: string;
+    onQueryChange: (query: string) => void;
+    onPick: (row: unknown) => void;
+    inputLabel: string;
+  }) => (
+    <div data-picker={triggerLabel} data-open={open}>
+      <button onClick={() => onOpenChange(!open)}>{triggerLabel}</button>
+      {open ? (
+        <>
+          {above}
+          <input
+            aria-label={inputLabel}
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+          />
+          {rows.map((row) => (
+            <button key={row.key} data-row={row.key} onClick={() => onPick(row)}>
+              {row.lead}
+              {row.label}
+            </button>
+          ))}
+        </>
+      ) : null}
     </div>
   ),
 }));
@@ -404,8 +458,34 @@ const buttonsNamed = (root: ReactTestInstance, name: string) =>
   root.findAll((node) => node.type === "button" && textOf(node) === name);
 const section = (view: ReactTestRenderer, label: string) =>
   view.root.find((node) => node.type === "section" && node.props["aria-label"] === label);
-const editors = (view: ReactTestRenderer) =>
-  view.root.findAll((node) => node.type === "div" && node.props["data-editor"] !== undefined);
+/** Whether `node` is a Relationships row labelled `label`: Parent, Blocked by or Blocking. */
+const isRelationRow = (node: ReactTestInstance, label: string) => {
+  const first = node.children[0];
+  return (
+    node.type === "div" &&
+    first !== undefined &&
+    typeof first !== "string" &&
+    first.type === "span" &&
+    textOf(first) === label
+  );
+};
+const relationRow = (view: ReactTestRenderer, label: string) =>
+  section(view, "Relationships").find((node) => isRelationRow(node, label));
+const rowLabels = (view: ReactTestRenderer) =>
+  ["Parent", "Blocked by", "Blocking"].filter(
+    (label) =>
+      section(view, "Relationships").findAll((node) => isRelationRow(node, label)).length > 0,
+  );
+/** The remove controls under `root`, by their labels. */
+const removeButtons = (root: ReactTestInstance) =>
+  root
+    .findAll(
+      (node) =>
+        node.type === "button" && String(node.props["aria-label"] ?? "").startsWith("Remove "),
+    )
+    .map((node) => node.props["aria-label"] as string);
+const picker = (view: ReactTestRenderer) =>
+  view.root.find((node) => node.type === "div" && node.props["data-picker"] === "Add link");
 
 const sectionsNamed = (view: ReactTestRenderer, label: string) =>
   view.root.findAll((node) => node.type === "section" && node.props["aria-label"] === label);
@@ -413,18 +493,22 @@ const sectionsNamed = (view: ReactTestRenderer, label: string) =>
 const headingRow = (view: ReactTestRenderer, label: string) =>
   section(view, label).children[0] as ReactTestInstance;
 
-it("shows only an Add parent or blocker button on the Description's heading row with no relationships", async () => {
+it("shows only an Add link button on the Description's heading row with no relationships", async () => {
   const view = await renderDetail(detailItem());
   expect(sectionsNamed(view, "Relationships")).toHaveLength(0);
-  expect(buttonsNamed(headingRow(view, "Description"), "Add parent or blocker")).toHaveLength(1);
-  expect(buttonsNamed(view.root, "Add parent or blocker")).toHaveLength(1);
-  expect(editors(view)).toHaveLength(0);
+  expect(buttonsNamed(headingRow(view, "Description"), "Add link")).toHaveLength(1);
+  expect(buttonsNamed(view.root, "Add link")).toHaveLength(1);
   await act(async () =>
-    buttonsNamed(headingRow(view, "Description"), "Add parent or blocker")[0]!.props.onClick(),
+    buttonsNamed(headingRow(view, "Description"), "Add link")[0]!.props.onClick(),
   );
+  // Relationships takes over with its picker open, for the first link.
   expect(sectionsNamed(view, "Relationships")).toHaveLength(1);
-  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["parent", "blockedBy"]);
-  expect(buttonsNamed(view.root, "Add parent or blocker")).toHaveLength(0);
+  expect(buttonsNamed(headingRow(view, "Description"), "Add link")).toHaveLength(0);
+  expect(picker(view).props["data-open"]).toBe(true);
+  // Closed with nothing added, it goes back to the button on the Description's row.
+  await act(async () => buttonsNamed(picker(view), "Add link")[0]!.props.onClick());
+  expect(sectionsNamed(view, "Relationships")).toHaveLength(0);
+  expect(buttonsNamed(headingRow(view, "Description"), "Add link")).toHaveLength(1);
   await act(async () => view.unmount());
 });
 
@@ -441,8 +525,8 @@ it("keeps Relationships, with its add button, while the item has children", asyn
       ],
     }),
   );
-  expect(buttonsNamed(section(view, "Relationships"), "Add parent or blocker")).toHaveLength(1);
-  expect(buttonsNamed(headingRow(view, "Description"), "Add parent or blocker")).toHaveLength(0);
+  expect(buttonsNamed(section(view, "Relationships"), "Add link")).toHaveLength(1);
+  expect(buttonsNamed(headingRow(view, "Description"), "Add link")).toHaveLength(0);
   await act(async () => view.unmount());
 });
 
@@ -457,18 +541,15 @@ it("folds a long description, as comments fold", async () => {
   await act(async () => view.unmount());
 });
 
-it("gives only the item's present relations a row, adding the empty one from the add button", async () => {
+it("gives only the item's present relations a row", async () => {
   const view = await renderDetail(detailItem({ blockedBy: [WorkItemId.make("fd-aaaaaa")] }));
-  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["blockedBy"]);
-  const [add] = buttonsNamed(section(view, "Relationships"), "Add parent or blocker");
-  await act(async () => add!.props.onClick());
-  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["parent", "blockedBy"]);
+  expect(rowLabels(view)).toEqual(["Blocked by"]);
   await act(async () => view.unmount());
   const both = await renderDetail(
     detailItem({ parent: WorkItemId.make("fd-cccccc"), blockedBy: [WorkItemId.make("fd-aaaaaa")] }),
   );
-  expect(buttonsNamed(both.root, "Add parent or blocker")).toHaveLength(0);
-  expect(editors(both)).toHaveLength(2);
+  expect(rowLabels(both)).toEqual(["Parent", "Blocked by"]);
+  expect(buttonsNamed(section(both, "Relationships"), "Add link")).toHaveLength(1);
   await act(async () => both.unmount());
 });
 
@@ -526,8 +607,8 @@ it("shows done blockers as chips with their status that open the item, and no em
   });
   const relationships = section(view, "Relationships");
   expect(textOf(relationships)).not.toContain("None");
-  expect(editors(view).map((node) => node.props["data-editor"])).toEqual(["blockedBy"]);
-  expect(buttonsNamed(relationships, "Add parent or blocker")).toHaveLength(1);
+  expect(rowLabels(view)).toEqual(["Blocked by"]);
+  expect(buttonsNamed(relationships, "Add link")).toHaveLength(1);
   const chips = blockers.map((key) => buttonsNamed(relationships, key)[0]!);
   expect(chips.map((chip) => statusMarks(chip))).toEqual([["done"], ["done"]]);
   await act(async () => chips[1]!.props.onClick());
@@ -565,7 +646,8 @@ it("shows a blocker the read gave no status for, and an item this one blocks, as
     sourceId: ref.sourceId,
     itemId: WorkItemId.make("fd-st0013"),
   });
-  expect(buttonsNamed(relationships, "Add parent or blocker")).toHaveLength(0);
+  expect(buttonsNamed(relationships, "Add link")).toHaveLength(0);
+  expect(removeButtons(relationships)).toEqual([]);
   await act(async () => view.unmount());
 });
 
@@ -576,26 +658,21 @@ const initiative = {
   url: "https://acme.atlassian.net/browse/INIT-1",
   inSource: false,
 } as const;
-const parentEditor = (view: ReactTestRenderer) =>
-  editors(view).find((node) => node.props["data-editor"] === "parent")!;
 
-it("shows an editable parent without a summary as its key's chip", async () => {
+it("shows a parent without a summary as its key's chip", async () => {
   const markdown = await renderDetail(detailItem({ parent: WorkItemId.make("fd-cccccc") }));
-  const editor = parentEditor(markdown);
-  expect(editor.props["data-has-display"]).toBe(true);
-  expect(textOf(editor)).toBe("fd-cccccc");
+  expect(textOf(relationRow(markdown, "Parent"))).toBe("Parentfd-cccccc");
   await act(async () => markdown.unmount());
 });
 
-it("shows an editable parent's key and title, opening one elsewhere by its URL", async () => {
+it("shows a parent's key and title, opening one elsewhere by its URL", async () => {
   const view = await renderDetail(
     detailItem({ parent: WorkItemId.make("INIT-1"), parentSummary: initiative }),
   );
-  const editor = parentEditor(view);
-  expect(editor.props["data-has-display"]).toBe(true);
-  const link = editor.find((node) => node.type === "a");
+  const link = relationRow(view, "Parent").find((node) => node.type === "a");
   expect(link.props.href).toBe(initiative.url);
   expect(textOf(link)).toBe("INIT-1 Revenue initiative");
+  expect(removeButtons(relationRow(view, "Parent"))).toEqual(["Remove parent INIT-1"]);
   await act(async () => view.unmount());
 });
 
@@ -623,6 +700,239 @@ it("opens a read-only parent of the item's own source in Work", async () => {
   await act(async () => row!.props.onClick());
   expect(onOpenItem).toHaveBeenCalledWith({ sourceId: ref.sourceId, itemId: parent });
   await act(async () => view.unmount());
+});
+
+describe("links added by search and removed from their chips", () => {
+  const found = (itemId: string, title: string, revision = "r1") =>
+    ({
+      ref: { sourceId: ref.sourceId, itemId: WorkItemId.make(itemId) },
+      key: itemId,
+      title,
+      status: "todo",
+      nativeStatus: null,
+      parent: null,
+      blockedBy: [],
+      revision,
+    }) as unknown as WorkItemSummary;
+  const blocker = WorkItemId.make("fd-aaaaaa");
+  const other = WorkItemId.make("fd-bbbbbb");
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    atomCommand.mockReset();
+    readDetail.mockReset();
+    sourceItems.current = [
+      found("fd-7k3qa2", "Ship"),
+      found("fd-aaaaaa", "Old blocker"),
+      found("fd-bbbbbb", "Write docs"),
+      found("fd-cccccc", "Fix login"),
+    ];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    sourceItems.current = [];
+  });
+
+  const openPicker = async (view: ReactTestRenderer) =>
+    act(async () => buttonsNamed(picker(view), "Add link")[0]!.props.onClick());
+  const chooseKind = async (view: ReactTestRenderer, kind: string) =>
+    act(async () =>
+      picker(view)
+        .find(
+          (node) => node.type === "button" && node.props.role === "radio" && textOf(node) === kind,
+        )
+        .props.onClick(),
+    );
+  const kinds = (view: ReactTestRenderer) =>
+    picker(view)
+      .findAll((node) => node.type === "button" && node.props.role === "radio")
+      .map((node) => textOf(node));
+  const type = async (view: ReactTestRenderer, text: string) => {
+    await act(async () =>
+      picker(view)
+        .findByType("input")
+        .props.onChange({ target: { value: text } }),
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(250);
+    });
+  };
+  const resultRows = (view: ReactTestRenderer) =>
+    picker(view).findAll((node) => node.type === "button" && node.props["data-row"] !== undefined);
+
+  it("lists the item matching part of a title under Blocked by and adds it to the blockers kept", async () => {
+    const view = await renderDetail(detailItem({ blockedBy: [blocker] }));
+    await openPicker(view);
+    expect(kinds(view)).toEqual(["Parent", "Blocked by", "Blocking"]);
+    // Neither the item itself nor its present blocker is offered.
+    expect(resultRows(view).map((row) => row.props["data-row"])).toEqual([
+      "fd-bbbbbb",
+      "fd-cccccc",
+    ]);
+    await type(view, "docs");
+    const rows = resultRows(view);
+    expect(rows.map((row) => textOf(row))).toEqual(["fd-bbbbbbWrite docs"]);
+    expect(statusMarks(rows[0]!)).toHaveLength(1);
+    atomCommand.mockResolvedValueOnce({
+      _tag: "Success",
+      value: { ...found("fd-7k3qa2", "Ship", "r2"), parent: null, blockedBy: [blocker, other] },
+    });
+    await act(async () => rows[0]!.props.onClick());
+    expect(atomCommand).toHaveBeenCalledWith({
+      environmentId: "env",
+      input: { ref, blockedBy: [blocker, other], expectedRevision: "r1" },
+    });
+    // The picker stays open for the next link, which builds on the one just written.
+    expect(picker(view).props["data-open"]).toBe(true);
+    await type(view, "");
+    expect(resultRows(view).map((row) => row.props["data-row"])).toEqual(["fd-cccccc"]);
+    atomCommand.mockResolvedValueOnce({ _tag: "Success", value: found("fd-7k3qa2", "Ship", "r3") });
+    await act(async () => resultRows(view)[0]!.props.onClick());
+    expect(atomCommand).toHaveBeenLastCalledWith({
+      environmentId: "env",
+      input: {
+        ref,
+        blockedBy: [blocker, other, WorkItemId.make("fd-cccccc")],
+        expectedRevision: "r2",
+      },
+    });
+    await act(async () => view.unmount());
+  });
+
+  it("replaces the parent with the one picked, never offering the present one", async () => {
+    const view = await renderDetail(detailItem({ parent: blocker }));
+    await openPicker(view);
+    await chooseKind(view, "Parent");
+    expect(resultRows(view).map((row) => row.props["data-row"])).toEqual([
+      "fd-bbbbbb",
+      "fd-cccccc",
+    ]);
+    atomCommand.mockResolvedValueOnce({ _tag: "Success", value: found("fd-7k3qa2", "Ship", "r2") });
+    await act(async () => resultRows(view)[0]!.props.onClick());
+    expect(atomCommand).toHaveBeenCalledWith({
+      environmentId: "env",
+      input: { ref, parent: other, expectedRevision: "r1" },
+    });
+    await act(async () => view.unmount());
+  });
+
+  it("removes one of two blockers from its chip, writing the other alone", async () => {
+    const view = await renderDetail(detailItem({ blockedBy: [blocker, other] }));
+    const row = relationRow(view, "Blocked by");
+    expect(removeButtons(row)).toEqual(["Remove blocker fd-aaaaaa", "Remove blocker fd-bbbbbb"]);
+    const remove = row.find(
+      (node) => node.type === "button" && node.props["aria-label"] === "Remove blocker fd-aaaaaa",
+    );
+    // Hidden from a pointer until the chip is hovered; shown on keyboard focus.
+    expect(String(remove.props.className).split(" ")).toEqual(
+      expect.arrayContaining([
+        "pointer-fine:opacity-0",
+        "pointer-fine:group-hover/chip:opacity-100",
+        "pointer-fine:focus-visible:opacity-100",
+      ]),
+    );
+    atomCommand.mockResolvedValueOnce({ _tag: "Success", value: found("fd-7k3qa2", "Ship", "r2") });
+    await act(async () => remove.props.onClick());
+    expect(atomCommand).toHaveBeenCalledTimes(1);
+    expect(atomCommand).toHaveBeenCalledWith({
+      environmentId: "env",
+      input: { ref, blockedBy: [other], expectedRevision: "r1" },
+    });
+    await act(async () => view.unmount());
+  });
+
+  it("says why beside the row when a write fails, leaving the links as they were", async () => {
+    const view = await renderDetail(detailItem({ blockedBy: [blocker, other] }));
+    atomCommand.mockResolvedValueOnce({
+      _tag: "Failure",
+      cause: Cause.fail(new Error("Jira refused the link.")),
+    });
+    await act(async () =>
+      relationRow(view, "Blocked by")
+        .find(
+          (node) =>
+            node.type === "button" && node.props["aria-label"] === "Remove blocker fd-aaaaaa",
+        )
+        .props.onClick(),
+    );
+    const relationships = section(view, "Relationships");
+    const alert = relationships.find((node) => node.props.role === "alert");
+    expect(textOf(alert)).toBe("Jira refused the link.");
+    // Right under the Blocked by row.
+    const siblings = alert.parent!.children;
+    const before = siblings[siblings.indexOf(alert) - 1]!;
+    expect(
+      typeof before !== "string" &&
+        before.findAll((node) => isRelationRow(node, "Blocked by")).length,
+    ).toBe(1);
+    expect(removeButtons(relationRow(view, "Blocked by"))).toEqual([
+      "Remove blocker fd-aaaaaa",
+      "Remove blocker fd-bbbbbb",
+    ]);
+    await act(async () => view.unmount());
+  });
+
+  it("adds under Blocking by writing the other item's blockers, guarded by its revision", async () => {
+    const view = await renderDetail(detailItem({ blocking: [WorkItemId.make("fd-st0013")] }));
+    expect(removeButtons(relationRow(view, "Blocking"))).toEqual([
+      "Remove fd-st0013 from blocked items",
+    ]);
+    await openPicker(view);
+    await chooseKind(view, "Blocking");
+    await type(view, "login");
+    readDetail.mockResolvedValueOnce({
+      _tag: "Success",
+      value: detailItem({
+        ref: { sourceId: ref.sourceId, itemId: WorkItemId.make("fd-cccccc") },
+        key: "fd-cccccc",
+        revision: "r7",
+        blockedBy: [WorkItemId.make("fd-zzzzzz")],
+      }),
+    });
+    atomCommand.mockResolvedValueOnce({ _tag: "Success", value: found("fd-cccccc", "Fix login") });
+    await act(async () => resultRows(view)[0]!.props.onClick());
+    expect(readDetail).toHaveBeenCalledWith({
+      environmentId: "env",
+      input: { ref: { sourceId: ref.sourceId, itemId: WorkItemId.make("fd-cccccc") } },
+    });
+    expect(atomCommand).toHaveBeenCalledWith({
+      environmentId: "env",
+      input: {
+        ref: { sourceId: ref.sourceId, itemId: WorkItemId.make("fd-cccccc") },
+        blockedBy: [WorkItemId.make("fd-zzzzzz"), ref.itemId],
+        expectedRevision: "r7",
+      },
+    });
+    await act(async () => view.unmount());
+  });
+
+  it("keeps Blocking read-only and out of the picker where the source cannot write blockers", async () => {
+    const view = await renderDetail(
+      detailItem({
+        blocking: [WorkItemId.make("fd-st0013")],
+        capabilities: { ...detailItem().capabilities, fields: ["title", "body", "parent"] },
+      }),
+    );
+    expect(rowLabels(view)).toEqual(["Blocking"]);
+    expect(removeButtons(relationRow(view, "Blocking"))).toEqual([]);
+    await openPicker(view);
+    expect(kinds(view)).toEqual(["Parent"]);
+    await act(async () => view.unmount());
+  });
+
+  it("renders no comma-separated id field for the item's relations", async () => {
+    const view = await renderDetail(
+      detailItem({ parent: WorkItemId.make("fd-cccccc"), blockedBy: [blocker, other] }),
+    );
+    // Open whatever the rows offer to edit, as the owner would.
+    for (const edit of buttonsNamed(section(view, "Relationships"), "Edit")) {
+      await act(async () => edit.props.onClick());
+    }
+    const fields = view.root.findAll(
+      (node) => node.type === "input" && node.props.placeholder === "Item ids, comma-separated",
+    );
+    expect(fields).toHaveLength(0);
+    await act(async () => view.unmount());
+  });
 });
 
 it("puts the thread actions in the Threads section, which says None yet. when empty", async () => {
@@ -1291,9 +1601,17 @@ const trackedTime = {
 };
 const timeSections = (view: ReactTestRenderer) =>
   view.root.findAll((node) => node.type === "section" && node.props["aria-label"] === "Time");
+/** Time keeps its work logs closed until asked. */
+const openWorkLogs = (view: ReactTestRenderer) =>
+  act(async () =>
+    view.root
+      .find((node) => node.type === "button" && textOf(node).startsWith("Show work logs"))
+      .props.onClick(),
+  );
 
 it("shows a Time section for a Jira item that tracks time and none for a Markdown item", async () => {
   const jira = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(jira);
   const time = section(jira, "Time");
   expect(textOf(time)).toContain("3h logged of 8h, 5h left");
   expect(time.findAll((node) => node.props.role === "meter")[0]!.props["aria-valuenow"]).toBe(38);
@@ -1417,6 +1735,7 @@ it("reads every figure in Time the same way: minutes under an hour, then hours a
       },
     }),
   );
+  await openWorkLogs(view);
   const text = textOf(section(view, "Time"));
   expect(text).toContain("15m logged of 1h 30m, 45m left");
   expect(text).not.toContain("0.25h");
@@ -1470,6 +1789,7 @@ it("deletes a log of the account's own only after a confirmation naming its dura
   atomCommand.mockReset();
   atomCommand.mockResolvedValue({ _tag: "Success", value: undefined });
   const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(view);
   const remove = view.root.find(
     (node) => node.type === "button" && node.props["aria-label"] === "Delete 2h work log",
   );
@@ -1490,6 +1810,7 @@ it("edits a log of the account's own in place and offers an Undo that puts it ba
   atomCommand.mockResolvedValue({ _tag: "Success", value: untrackedTime });
   toastsAdded.mockReset();
   const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(view);
   const time = () => section(view, "Time");
   const field = (label: string) =>
     time().find((node) => node.props["aria-label"] === label && node.props.onChange);
@@ -1542,6 +1863,7 @@ it("moves an edited log to a new day at its own time of day, and Cancel sends no
   atomCommand.mockReset();
   atomCommand.mockResolvedValue({ _tag: "Success", value: untrackedTime });
   const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  await openWorkLogs(view);
   const time = () => section(view, "Time");
   const field = (label: string) =>
     time().find((node) => node.props["aria-label"] === label && node.props.onChange);

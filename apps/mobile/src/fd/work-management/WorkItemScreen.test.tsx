@@ -46,7 +46,13 @@ const { Button } = vi.hoisted(() => ({
 }));
 vi.mock("react-native", () => ({
   Alert: { alert: world.alert },
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({
+    children,
+    accessibilityLabel,
+  }: {
+    children?: ReactNode;
+    accessibilityLabel?: string;
+  }) => <div aria-label={accessibilityLabel}>{children}</div>,
   ScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Pressable: Button,
 }));
@@ -579,6 +585,47 @@ describe("Factory comments", () => {
     );
     expect(byLabel(container, "Merged. · 1m ago")?.tagName).toBe("BUTTON");
     expect(shownComments()).toEqual([]);
+  });
+});
+
+describe("comment threads", () => {
+  const bob = { id: "bob", label: "Bob" };
+  const textsIn = (scope: Element | null) =>
+    [...(scope?.querySelectorAll("p") ?? [])].map((node) => node.textContent);
+
+  it("set a reply in under the comment it quotes, without the quote, and a reply to it after it", () => {
+    render(
+      jira({
+        comments: [
+          comment({ id: "c1", body: "Login fails." }),
+          comment({ id: "c2", body: "Apart.", author: bob }),
+          comment({
+            id: "c3",
+            body: "> Ann wrote:\n> Login fails.\n\nWhich browser?",
+            author: bob,
+          }),
+          comment({ id: "c4", body: "> Bob wrote:\n> Which browser?\n\nSafari." }),
+        ],
+      }),
+    );
+    const thread = byLabel(container, "Replies to Ann");
+    expect(textsIn(thread)).toEqual([
+      "Which browser?",
+      "> Bob wrote:\n> Which browser?\n\nSafari.",
+    ]);
+    expect(textsIn(container.querySelector("section[aria-label='Comments']"))).toEqual([
+      "Login fails.",
+      "Which browser?",
+      "> Bob wrote:\n> Which browser?\n\nSafari.",
+      "Apart.",
+    ]);
+  });
+
+  it("leave a reply whose comment is not loaded at the top level with its quote", () => {
+    const body = "> Ann wrote:\n> Login fails.\n\nWhich browser?";
+    render(jira({ comments: [comment({ id: "c3", body, author: bob })] }));
+    expect(byLabel(container, "Replies to Ann")).toBeNull();
+    expect(textsIn(container.querySelector("section[aria-label='Comments']"))).toEqual([body]);
   });
 });
 

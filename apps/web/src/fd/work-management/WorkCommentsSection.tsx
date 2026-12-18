@@ -53,6 +53,12 @@ const scrollParent = (element: HTMLElement): HTMLElement | null => {
   return null;
 };
 
+/** The row drawn for comment `id` in `list`. */
+const rowIn = (list: HTMLElement | null, id: string) =>
+  [...(list?.querySelectorAll<HTMLElement>("[data-comment-id]") ?? [])].find(
+    (element) => element.dataset.commentId === id,
+  );
+
 /** The item panel's comments: older pages on request, Reply, and Edit and Delete of one's own. */
 export function WorkCommentsSection({
   environmentId,
@@ -101,15 +107,19 @@ export function WorkCommentsSection({
   const boxRef = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
   /** The comment that was oldest before a page went in above it, and where it was on screen. */
-  const keepPlace = useRef<{ readonly anchor: HTMLElement; readonly top: number } | null>(null);
+  const keepPlace = useRef<{ readonly id: string; readonly top: number } | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the panel once a loaded page is in the DOM, so the comment read stays put.
   useLayoutEffect(() => {
     const kept = keepPlace.current;
     keepPlace.current = null;
     if (kept === null) return;
-    const scroller = scrollParent(kept.anchor);
-    if (scroller !== null) scroller.scrollTop += kept.anchor.getBoundingClientRect().top - kept.top;
+    // Found again: a reply the page's comment now heads is drawn anew inside that thread.
+    const anchor = rowIn(listRef.current, kept.id);
+    const scroller = anchor === undefined ? null : scrollParent(anchor);
+    if (anchor !== undefined && scroller !== null) {
+      scroller.scrollTop += anchor.getBoundingClientRect().top - kept.top;
+    }
   });
 
   const mac = typeof navigator !== "undefined" && isMacPlatform(navigator.platform);
@@ -195,10 +205,7 @@ export function WorkCommentsSection({
     });
   };
 
-  const commentRow = (id: string) =>
-    [...(listRef.current?.querySelectorAll<HTMLElement>("[data-comment-id]") ?? [])].find(
-      (element) => element.dataset.commentId === id,
-    );
+  const commentRow = (id: string) => rowIn(listRef.current, id);
 
   /** Makes the comment the one the draft answers, leaving the text alone, and focuses the box. */
   const reply = (entry: WorkComment) => {
@@ -206,7 +213,7 @@ export function WorkCommentsSection({
       saved.update((current) => ({ ...current, replyTo: entry }));
       setFocused(true);
     });
-    boxRef.current?.querySelector("textarea")?.focus();
+    boxRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
   };
 
   const dismissReply = () => saved.update(({ replyTo: _replyTo, ...current }) => current);
@@ -228,7 +235,9 @@ export function WorkCommentsSection({
     const anchorId = shown[0]?.id;
     const anchor = anchorId === undefined ? null : (commentRow(anchorId) ?? null);
     keepPlace.current =
-      anchor === null ? null : { anchor, top: anchor.getBoundingClientRect().top };
+      anchor === null || anchorId === undefined
+        ? null
+        : { id: anchorId, top: anchor.getBoundingClientRect().top };
     setLoadingOlder(false);
     setError(null);
     // Everything shown now is kept with the page: the item's comments are a window of its latest,
@@ -318,17 +327,24 @@ export function WorkCommentsSection({
     commentRow(quotedId)?.scrollIntoView({ block: "nearest" });
   };
 
-  /** A comment's text; a reply's quote folds to one line. */
+  /**
+   * A comment's text; a reply's quote folds to one line, and a reply set in under the comment it
+   * quotes drops the quote, since its place says what it answers.
+   */
   const renderBody = (
     key: string,
     body: string,
     mentions: WorkComment["mentions"],
     replied: WorkReplyQuoted<WorkComment> | undefined,
+    under?: WorkComment,
   ) => {
     const markdown = (text: string, people = mentions) => (
       <WorkMarkdown text={text} environmentId={environmentId} mentions={people} fold />
     );
     if (replied === undefined) return markdown(workCommentDisplayText(body));
+    if (under !== undefined && replied.quoted === under && replied.rest.length > 0) {
+      return markdown(replied.rest);
+    }
     const open = openQuotes.has(key);
     const { quoted } = replied;
     const author = quoted?.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
@@ -354,7 +370,8 @@ export function WorkCommentsSection({
     );
   };
 
-  const renderComment = (entry: WorkComment) => {
+  /** `under` is the comment that heads the thread a reply is set in under. */
+  const renderComment = (entry: WorkComment, under?: WorkComment) => {
     const actions = workCommentActions(entry, { commentEdits, writable: canChange });
     const editingThis = editing?.id === entry.id;
     return (
@@ -449,7 +466,7 @@ export function WorkCommentsSection({
             </div>
           </div>
         ) : (
-          renderBody(entry.id, entry.body, entry.mentions, replies.get(entry.id))
+          renderBody(entry.id, entry.body, entry.mentions, replies.get(entry.id), under)
         )}
       </div>
     );
@@ -465,7 +482,7 @@ export function WorkCommentsSection({
           aria-label={gt`Replies to ${{ author: authorOf(root) }}`}
           className="ms-1 space-y-3 border-s-2 ps-3 pt-1"
         >
-          {answers.map(renderComment)}
+          {answers.map((answer) => renderComment(answer, root))}
         </div>
       )}
     </FdCard>
@@ -542,7 +559,13 @@ export function WorkCommentsSection({
         </p>
       )}
       {commentBox ? (
-        <div ref={boxRef} className="space-y-2">
+        // Pinned to the panel's bottom edge while Comments is on screen; in the flow below the
+        // list, so the list keeps room for it and it never covers the last comment.
+        <div
+          ref={boxRef}
+          data-pinned
+          className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t bg-background px-4 py-2"
+        >
           {replyTo === undefined ? null : (
             <div className="flex min-w-0 items-center gap-1 border-l-2 pl-2 text-xs">
               <button

@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const world = vi.hoisted(() => ({
   canCreate: true,
   versions: null as unknown,
+  items: [] as Array<{ ref: { itemId: string }; key: string; title: string; status: string }>,
+  item: null as unknown,
   commands: {} as Record<string, ReturnType<typeof vi.fn>>,
 }));
 const { Button } = vi.hoisted(() => ({
@@ -56,8 +58,21 @@ vi.mock("../../components/ui/ListSection", () => ({
 vi.mock("../../components/ui/Notice", () => ({ Notice: () => null }));
 vi.mock("../../state/queries", () => ({ useDebouncedValue: (value: string) => value }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: () => ({ data: world.versions, error: null }),
+  useEnvironmentQuery: (query: unknown) =>
+    typeof query === "object" && query !== null && "search" in query
+      ? {
+          data: {
+            items: world.items.filter((found) =>
+              `${found.key} ${found.title}`
+                .toLowerCase()
+                .includes(String((query as { search: string }).search).toLowerCase()),
+            ),
+          },
+          error: null,
+        }
+      : { data: world.versions, error: null },
 }));
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) => (world.commands[command] ??= vi.fn()),
 }));
@@ -67,10 +82,18 @@ vi.mock("./shared", () => ({
   WorkSheet: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("./state", () => ({
-  useWorkItem: () => ({ item, query: { error: null, refresh: vi.fn() } }),
+  useWorkItem: () => ({ item: world.item ?? item, query: { error: null, refresh: vi.fn() } }),
   useWorkWritable: () => world.canCreate,
   workCommands: { updateItem: "updateItem", createVersion: "createVersion" },
-  workEnvironment: { versions: () => "versions", people: () => "people" },
+  workEnvironment: {
+    versions: () => "versions",
+    people: () => "people",
+    list: ({ input }: { input: { search?: string } }) => ({ search: input.search ?? "" }),
+  },
+}));
+vi.mock("./WorkStatusMark", () => ({
+  WorkStatusMark: () => null,
+  useWorkStatusWorkflows: () => new Map(),
 }));
 vi.mock("./WorkTimeSheet", () => ({ WorkTimeSheet: () => null }));
 
@@ -95,13 +118,11 @@ const version = (id: string, name: string, released = false) => ({
 let root: Root;
 let container: HTMLElement;
 
-const render = () =>
+const render = (field = "fixVersions") =>
   act(() =>
     root.render(
       <WorkEditSheet
-        {...({ route: { params: { ...params, field: "fixVersions" } } } as Parameters<
-          typeof WorkEditSheet
-        >[0])}
+        {...({ route: { params: { ...params, field } } } as Parameters<typeof WorkEditSheet>[0])}
       />,
     ),
   );
@@ -110,9 +131,9 @@ const press = (label: string) =>
   act(async () => {
     byLabel(label)!.click();
   });
-const type = (value: string) =>
+const type = (value: string, label = "Find a version") =>
   act(() => {
-    const input = byLabel("Find a version") as HTMLInputElement;
+    const input = byLabel(label) as HTMLInputElement;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -121,6 +142,8 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
   world.canCreate = true;
+  world.item = null;
+  world.items = [];
   world.versions = {
     versions: [version("1", "1.2"), version("2", "1.3"), version("0", "1.0", true)],
   };
@@ -186,5 +209,76 @@ describe("the Fix versions sheet", () => {
     world.versions = null;
     render();
     expect(byLabel("Create 2.0")).toBeNull();
+  });
+});
+
+describe("the Blocked by sheet", () => {
+  const blocker = WorkItemId.make("10002");
+  const other = WorkItemId.make("10003");
+  const found = (itemId: string, key: string, title: string) => ({
+    ref: { sourceId: params.sourceId, itemId },
+    key,
+    title,
+    status: "todo",
+  });
+  beforeEach(() => {
+    world.item = {
+      ...item,
+      parent: null,
+      blockedBy: [blocker, other],
+      related: [
+        { itemId: blocker, key: "PROJ-2", status: "todo" },
+        { itemId: other, key: "PROJ-3", status: "todo" },
+      ],
+    };
+    world.commands.updateItem = vi.fn().mockResolvedValue({
+      _tag: "Success",
+      value: { ...item, revision: "r2", parent: null, blockedBy: [] },
+    });
+    world.items = [
+      found("10001", "PROJ-1", "Ship"),
+      found("10002", "PROJ-2", "Old blocker"),
+      found("10004", "PROJ-4", "Write docs"),
+      found("10005", "PROJ-5", "Fix login"),
+    ];
+  });
+
+  it("finds an item by part of its title and adds it to the blockers kept", async () => {
+    render("blockedBy");
+    // Neither the item itself nor a present blocker is offered.
+    expect(byLabel("Ship")).toBeNull();
+    expect(byLabel("Old blocker")).toBeNull();
+    await type("docs", "Find an item by key or title");
+    expect(byLabel("Fix login")).toBeNull();
+    await press("Write docs");
+
+    expect(world.commands.updateItem).toHaveBeenCalledWith({
+      environmentId: params.environmentId,
+      input: { ref, blockedBy: [blocker, other, "10004"], expectedRevision: "r1" },
+    });
+  });
+
+  it("removes one of two blockers, writing the other alone", async () => {
+    render("blockedBy");
+    expect(container.querySelector("input[placeholder*=comma]")).toBeNull();
+    await press("Remove blocker PROJ-2");
+
+    expect(world.commands.updateItem).toHaveBeenCalledTimes(1);
+    expect(world.commands.updateItem).toHaveBeenCalledWith({
+      environmentId: params.environmentId,
+      input: { ref, blockedBy: [other], expectedRevision: "r1" },
+    });
+  });
+
+  it("replaces the parent with the one picked", async () => {
+    world.item = { ...(world.item as object), parent: blocker, blockedBy: [] };
+    render("parent");
+    expect(byLabel("Old blocker")).toBeNull();
+    await press("Fix login");
+
+    expect(world.commands.updateItem).toHaveBeenCalledWith({
+      environmentId: params.environmentId,
+      input: { ref, parent: "10005", expectedRevision: "r1" },
+    });
   });
 });

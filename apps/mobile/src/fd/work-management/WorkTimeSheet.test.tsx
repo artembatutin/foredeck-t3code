@@ -63,10 +63,35 @@ vi.mock("../../components/ui/ErrorBanner", () => ({
   ErrorBanner: ({ message }: { message: string }) => <p role="alert">{message}</p>,
 }));
 vi.mock("../../components/ui/ListRowLayout", () => ({
-  ListRowLayout: ({ label }: { label: string }) => <div role="row" aria-label={label} />,
+  ListRowLayout: ({
+    label,
+    description,
+    detail,
+  }: {
+    label: string;
+    description?: string;
+    detail?: string;
+  }) => (
+    <div role="row" aria-label={label}>
+      {[detail, description].filter(Boolean).join(" · ")}
+    </div>
+  ),
 }));
 vi.mock("../../components/ui/ListSection", () => ({
-  ListSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
+  ListSection: ({
+    title,
+    footer,
+    children,
+  }: {
+    title?: string;
+    footer?: string;
+    children?: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {children}
+      {footer === undefined ? null : <p>{footer}</p>}
+    </section>
+  ),
 }));
 vi.mock("../../lib/time", () => ({ relativeTime: () => "1m" }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "request-1" }));
@@ -162,6 +187,14 @@ const press = (label: string) =>
   act(async () => {
     byLabel(label)!.click();
   });
+const logsControl = () =>
+  container.querySelector<HTMLElement>(
+    '[aria-label^="Show work logs"], [aria-label^="Hide work logs"]',
+  );
+const openLogs = () =>
+  act(async () => {
+    logsControl()!.click();
+  });
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -249,6 +282,7 @@ describe("the Time sheet", () => {
 
   it("deletes one's own log after a confirmation, and no one else's", async () => {
     render(item([log(), log({ id: "log-2", timeSpent: "3h", mine: false })]));
+    await openLogs();
 
     expect(byLabel("Delete 3h work log")).toBeNull();
     await press("Delete 1h work log");
@@ -266,7 +300,7 @@ describe("the Time sheet", () => {
     });
   });
 
-  it("reads its totals and logs as minutes under an hour, then hours and minutes", () => {
+  it("reads its totals and logs as minutes under an hour, then hours and minutes", async () => {
     render({
       ...item(),
       time: {
@@ -280,6 +314,7 @@ describe("the Time sheet", () => {
         logsTruncated: false,
       },
     } as WorkItemDetail);
+    await openLogs();
 
     expect(container.textContent).toContain("15m logged of 1h 30m, 45m left");
     expect(container.textContent).not.toContain("0.25h");
@@ -287,13 +322,96 @@ describe("the Time sheet", () => {
     expect(byLabel("Delete 15m work log")).not.toBeNull();
   });
 
-  it("only lists the logs without Work write access", () => {
+  it("only lists the logs without Work write access", async () => {
     world.writable = false;
     render(item([log()]));
+    await openLogs();
 
     expect(byLabel("Time spent")).toBeNull();
     expect(byLabel("Log time")).toBeNull();
     expect(byLabel("Delete 1h work log")).toBeNull();
     expect(byLabel("1h · Me · 1m ago")).not.toBeNull();
+  });
+});
+
+describe("the Time sheet's time per person", () => {
+  const ann = { id: "a", label: "Ann" };
+  const bob = { id: "b", label: "Bob" };
+  const me = { id: "me", label: "Me" };
+  const standUps = (extra: object = {}) => {
+    const base = item(
+      Array.from({ length: 20 }, (_, index) =>
+        log({
+          id: `log-${index}`,
+          author: [ann, bob, me][index % 3]!,
+          timeSpent: "15m",
+          seconds: 900,
+          mine: index % 3 === 2,
+        }),
+      ),
+    );
+    return {
+      ...base,
+      time: {
+        ...base.time!,
+        logsTruncated: true,
+        people: [
+          { person: ann, seconds: 10_800, logs: 12, mine: false },
+          { person: me, seconds: 9_000, logs: 10, mine: true },
+          { person: bob, seconds: 7_200, logs: 8, mine: false },
+        ],
+        ...extra,
+      },
+    } as WorkItemDetail;
+  };
+  const personRows = () =>
+    [...container.querySelectorAll('[aria-label="Time per person"] [role="row"]')].map(
+      (row) => `${row.getAttribute("aria-label")}: ${row.textContent}`,
+    );
+  const logRows = () => container.querySelectorAll('[aria-label="Work logs"] [role="row"]');
+
+  it("shows one row per person first and keeps the logs closed", () => {
+    render(standUps());
+    expect(personRows()).toEqual(["Ann: 3h · 12 logs", "Me: 2h 30m · 10 logs", "Bob: 2h · 8 logs"]);
+    expect(logRows()).toHaveLength(0);
+    expect(logsControl()?.getAttribute("aria-label")).toBe("Show work logs (30)");
+    expect(container.textContent).not.toContain("Older work logs are not shown.");
+  });
+
+  it("opens the logs with the control and closes them with it again", async () => {
+    render(standUps());
+    await openLogs();
+    expect(logRows()).toHaveLength(20);
+    expect(byLabel("Delete 15m work log")).not.toBeNull();
+    expect(container.textContent).toContain("Older work logs are not shown.");
+    expect(logsControl()?.getAttribute("aria-label")).toBe("Hide work logs (30)");
+
+    await openLogs();
+    expect(logRows()).toHaveLength(0);
+    expect(logsControl()?.getAttribute("aria-label")).toBe("Show work logs (30)");
+  });
+
+  it("raises the owner's row by a log just added and lowers it on its undo", async () => {
+    render(standUps());
+    await type("Time spent", "1h");
+    await press("Log time");
+    expect(personRows()).toEqual(["Me: 3h 30m · 11 logs", "Ann: 3h · 12 logs", "Bob: 2h · 8 logs"]);
+
+    await press("Undo");
+    expect(personRows()[1]).toBe("Me: 2h 30m · 10 logs");
+  });
+
+  it("says when the totals count only the latest logs", () => {
+    render(standUps({ peopleLatest: 1000 }));
+    expect(container.textContent).toContain("These totals count the latest 1000 work logs.");
+    expect(logsControl()?.getAttribute("aria-label")).toBe("Show work logs (30+)");
+  });
+
+  it("shows an older server's time as the summary and the closed list control only", () => {
+    const { people: _people, ...older } = standUps().time!;
+    render({ ...standUps(), time: older } as WorkItemDetail);
+    expect(personRows()).toEqual([]);
+    expect(logRows()).toHaveLength(0);
+    expect(logsControl()?.getAttribute("aria-label")).toBe("Show work logs (20+)");
   });
 });

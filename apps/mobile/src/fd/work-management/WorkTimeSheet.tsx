@@ -1,7 +1,10 @@
 import {
   workDurationLabel,
+  workDurationSeconds,
   workLocalDay,
   workTimeFigure,
+  workTimeLogCount,
+  workTimePeople,
   workTimeStartedAt,
   type WorkWriteOutcome,
   workWriteOutcome,
@@ -13,7 +16,7 @@ import {
   type WorkTimeLog,
   type WorkTimeTracking,
 } from "@t3tools/contracts/fd/work-management";
-import { T, useGT, useMessages } from "gt-react-native";
+import { part, plural, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 
@@ -71,7 +74,10 @@ interface Logged {
   readonly remainingBefore: string | null;
 }
 
-/** An item's Time: its totals, its latest logs, and a form that logs time on a day of the week. */
+/**
+ * An item's Time: its totals, the time per person, its latest logs behind one control, and a form
+ * that logs time on a day of the week.
+ */
 export function WorkTimeSheet({
   environmentId,
   item,
@@ -92,7 +98,19 @@ export function WorkTimeSheet({
   const [logged, setLogged] = useState<Logged | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showLogs, setShowLogs] = useState(false);
+  // Seconds of each log written here, on the owner's row until a new read of `time` holds them.
+  const [added, setAdded] = useState<{
+    readonly base: WorkTimeTracking;
+    readonly logs: ReadonlyMap<string, number>;
+  } | null>(null);
   const time = item.time;
+  const people =
+    time === undefined
+      ? null
+      : workTimePeople(time, added?.base === time ? [...added.logs.values()] : []);
+  const logCount = time === undefined ? null : workTimeLogCount(time, people);
+  const logCountLabel = logCount === null ? "" : `${logCount.count}${logCount.more ? "+" : ""}`;
 
   const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>) => {
     setPending(true);
@@ -102,8 +120,16 @@ export function WorkTimeSheet({
     return outcome;
   };
 
-  const removeLog = (logId: string, restoreRemaining?: string | null) =>
-    run(async () =>
+  const forgetAdded = (logId: string) =>
+    setAdded((current) => {
+      if (current === null || !current.logs.has(logId)) return current;
+      const logs = new Map(current.logs);
+      logs.delete(logId);
+      return { ...current, logs };
+    });
+
+  const removeLog = async (logId: string, restoreRemaining?: string | null) => {
+    const outcome = await run(async () =>
       workWriteOutcome(
         await deleteTimeLog({
           environmentId,
@@ -115,12 +141,16 @@ export function WorkTimeSheet({
         }),
       ),
     );
+    if (outcome._tag === "success") forgetAdded(logId);
+    return outcome;
+  };
 
   const submit = async () => {
     const problem = workDurationProblem(duration, "The duration");
     if (problem !== null) return setError(problem);
     const spent = duration.trim();
     const remainingBefore = time?.remaining ?? null;
+    const base = time;
     const outcome = await run(async () =>
       workWriteOutcome(
         await logTime({
@@ -136,6 +166,13 @@ export function WorkTimeSheet({
       ),
     );
     if (outcome._tag !== "success") return;
+    const seconds = workDurationSeconds(spent);
+    if (base !== undefined && seconds !== null) {
+      setAdded((current) => ({
+        base,
+        logs: new Map(current?.base === base ? current.logs : []).set(outcome.value.logId, seconds),
+      }));
+    }
     setDuration("");
     setNote("");
     setLogged({
@@ -186,6 +223,42 @@ export function WorkTimeSheet({
       {time === undefined ? null : (
         <Text className="px-1 text-sm text-foreground">{workTimeSummary(time, gt)}</Text>
       )}
+      {people === null || people.length === 0 ? null : (
+        <ListSection
+          title={gt`Time per person`}
+          {...(time?.peopleLatest === undefined
+            ? {}
+            : {
+                footer: gt`These totals count the latest ${{ count: time.peopleLatest }} work logs.`,
+              })}
+        >
+          <Rows>
+            {people.map((row) => (
+              <View
+                key={row.person?.id ?? (row.mine ? "mine" : "unknown")}
+                className="bg-grouped-card"
+              >
+                <ListRowLayout
+                  label={
+                    row.person?.label ??
+                    (row.mine
+                      ? gt({ context: "the signed-in person's own time" })`You`
+                      : gt({ context: "unknown work log author" })`Unknown`)
+                  }
+                  description={gt`${plural(
+                    { count: row.logs },
+                    {
+                      one: part`${{ count: row.logs }} log`,
+                      other: part`${{ count: row.logs }} logs`,
+                    },
+                  )}`}
+                  detail={workDurationLabel(row.seconds)}
+                />
+              </View>
+            ))}
+          </Rows>
+        </ListSection>
+      )}
       {logged !== null ? (
         <View className="flex-row items-center gap-3 rounded-2xl bg-grouped-card px-4 py-2">
           <Text className="min-w-0 flex-1 text-sm font-t3-medium text-foreground">
@@ -235,6 +308,20 @@ export function WorkTimeSheet({
       ) : null}
       {error ? <ErrorBanner message={error} /> : null}
       {time === undefined || time.logs.length === 0 ? null : (
+        <View className="items-start">
+          <Button
+            size="compact"
+            tone="text"
+            label={
+              showLogs
+                ? gt`Hide work logs (${{ count: logCountLabel }})`
+                : gt`Show work logs (${{ count: logCountLabel }})`
+            }
+            onPress={() => setShowLogs(!showLogs)}
+          />
+        </View>
+      )}
+      {!showLogs || time === undefined || time.logs.length === 0 ? null : (
         <ListSection
           title={gt`Work logs`}
           {...(time.logsTruncated ? { footer: gt`Older work logs are not shown.` } : {})}

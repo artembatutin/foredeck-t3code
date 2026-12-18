@@ -59,9 +59,12 @@ export {
 } from "./mentions.ts";
 export {
   workDurationLabel,
+  workDurationSeconds,
   workLocalDay,
   workTimeFigure,
+  workTimeLogCount,
   workTimeOverEstimate,
+  workTimePeople,
   workTimeProgress,
   workTimeStartedAt,
 } from "./time.ts";
@@ -103,7 +106,6 @@ export {
 } from "./paging.ts";
 export {
   beginWorkDraft,
-  beginWorkRelationshipDraft,
   editWorkDraft,
   mergeComposerText,
   rebaseWorkDraft,
@@ -112,8 +114,6 @@ export {
   workDraftConflictReady,
   workDraftPatch,
   workLinkCandidates,
-  workRelationshipPatch,
-  workRelationshipText,
   workStatusInput,
   runWorkUndo,
   workDismissUndo,
@@ -122,7 +122,6 @@ export {
   workWriteOutcome,
   type WorkDraft,
   type WorkDraftField,
-  type WorkRelationshipDraft,
   type WorkRelationshipField,
   type WorkUndo,
   type WorkUndoOutcome,
