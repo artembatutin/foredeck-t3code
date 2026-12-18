@@ -542,6 +542,8 @@
     "packages/shared/src/serverSettings.test.ts": "Checks that a patch replaces the environment's Agent review setting whole and that a patch without it keeps the stored value.",
     "apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx": "Takes an optional extra menu item, where the fd Review with agent item renders.",
     "apps/web/src/components/settings/KeybindingsSettings.logic.ts": "Labels the fd pullRequest.reviewWithAgent, work.open, work.undo and factory.open commands in keybinding settings.",
+    "apps/web/src/components/settings/KeybindingsSettings.tsx": "A bare Esc in a saved row's shortcut field puts back the row's saved draft, the When condition as well as the shortcut, so it discards any edit to the row.",
+    "apps/web/src/components/settings/KeybindingsSettings.browser.test.tsx": "Verifies Esc in an existing row's shortcut field discards an edited When condition, alone or with an edited shortcut.",
     "apps/web/src/components/pullRequest/pullRequestList.logic.ts": "Matches a list search that is a change request's web link through the fd pull request search entry point, so hosts without a host-side search, and loaded rows, find the request the link names.",
     "apps/web/src/components/pullRequest/pullRequestList.logic.test.ts": "Verifies a pasted GitLab or GitHub link matches the row it names and no other.",
     "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts": "GitLab's merge request search matches titles and descriptions, never an iid, so a first list page searching a number or `!` and a number also reads that iid under the same filters and leads with it. Provider-specific, so it stays in the GitLab adapter.",
