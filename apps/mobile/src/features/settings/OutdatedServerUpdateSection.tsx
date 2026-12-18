@@ -22,6 +22,7 @@ import {
   releaseCheckError,
   releaseCheckValue,
 } from "./environmentUpdateCheck";
+import { environmentUpdatesNotice } from "../../fd/updates";
 
 export function OutdatedServerUpdateSection({
   environmentId,
@@ -42,6 +43,8 @@ export function OutdatedServerUpdateSection({
   const [checkErrorDismissed, setCheckErrorDismissed] = useState(false);
   const error = checkErrorDismissed ? null : releaseCheckError(checkResult);
   const busy = checking || state.status === "running";
+  // Foredeck makes no release checks, so it explains how it is updated instead of offering one.
+  const updatesNotice = environmentUpdatesNotice();
 
   function check() {
     if (busy) return;
@@ -95,20 +98,25 @@ export function OutdatedServerUpdateSection({
                 : gt`No newer version is available yet.`
               : gt`This app needs a newer version of ${{ product: "T3 Code" }} on this machine.`}
         </Text>
+        {updatesNotice ? (
+          <Text className="text-sm text-foreground-muted">{updatesNotice}</Text>
+        ) : null}
         {error || state.status === "failed" ? (
           <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
             {error ?? (state.status === "failed" ? serverUpdateFailureText(state, messages) : null)}
           </Text>
         ) : null}
       </View>
-      <SettingsActionRow
-        icon="arrow.clockwise"
-        label={gt`Check for updates`}
-        disabled={busy}
-        loading={checking}
-        onPress={check}
-      />
-      {release?.targetVersion ? (
+      {updatesNotice ? null : (
+        <SettingsActionRow
+          icon="arrow.clockwise"
+          label={gt`Check for updates`}
+          disabled={busy}
+          loading={checking}
+          onPress={check}
+        />
+      )}
+      {release?.targetVersion && !updatesNotice ? (
         <SettingsActionRow
           icon="arrow.up.circle"
           label={
