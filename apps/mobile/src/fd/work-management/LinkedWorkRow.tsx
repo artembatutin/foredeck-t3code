@@ -1,5 +1,5 @@
 import { workItemOwningProject, workItemStatus } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { WorkThreadLink } from "@t3tools/contracts/fd/work-management";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
@@ -40,7 +40,6 @@ function LinkedWorkItems(props: {
 }) {
   const navigation = useNavigation();
   const gt = useGT();
-  const m = useMessages();
   const query = useEnvironmentQuery(
     workEnvironment.links({
       environmentId: props.environmentId,
@@ -95,54 +94,17 @@ function LinkedWorkItems(props: {
     );
   return (
     <View className="flex-row flex-wrap gap-2 px-4 py-1">
-      {links.map((link) => {
-        const projectId = workItemOwningProject(sources, link.ref);
-        const note =
-          projectId === undefined && sourcesRead
-            ? gt`Project unavailable`
-            : m(STATUS_LABELS[link.snapshot.status]);
-        return (
-          <Menu
-            key={`${link.ref.sourceId}:${link.ref.itemId}`}
-            accessibilityLabel={gt`Work item ${{ key: link.snapshot.key }}`}
-            shouldOpenOnLongPress
-            actions={
-              canWrite
-                ? [{ id: "unlink", title: gt`Unlink`, attributes: { destructive: true } }]
-                : []
-            }
-            onPressAction={({ nativeEvent }) => {
-              if (nativeEvent.event === "unlink") unlink(link);
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={gt`Work item ${{ key: link.snapshot.key }}, ${{ note }}`}
-              disabled={projectId === undefined}
-              hitSlop={8}
-              className="h-7 max-w-full flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 active:opacity-70"
-              onPress={() => {
-                if (projectId === undefined) return;
-                navigation.navigate("WorkItem", {
-                  environmentId: props.environmentId,
-                  projectId,
-                  sourceId: link.ref.sourceId,
-                  itemId: link.ref.itemId,
-                });
-              }}
-            >
-              <LinkedItemMark environmentId={props.environmentId} link={link} />
-              <Text
-                className="shrink text-xs font-t3-medium text-foreground-muted"
-                numberOfLines={1}
-              >
-                {link.snapshot.key}
-                <Text className="text-foreground-tertiary"> · {note}</Text>
-              </Text>
-            </Pressable>
-          </Menu>
-        );
-      })}
+      {links.map((link) => (
+        <LinkedItem
+          key={`${link.ref.sourceId}:${link.ref.itemId}`}
+          environmentId={props.environmentId}
+          link={link}
+          projectId={workItemOwningProject(sources, link.ref)}
+          sourcesRead={sourcesRead}
+          canWrite={canWrite}
+          onUnlink={() => unlink(link)}
+        />
+      ))}
       {linkable && projectId !== undefined ? (
         <Pressable
           accessibilityRole="button"
@@ -170,25 +132,72 @@ function LinkedWorkItems(props: {
 }
 
 /**
- * A linked item's status mark, as its list row draws it: the item's current tracker status in its
- * source's workflow. The link's snapshot holds only the Work status it was linked in, so it shows
- * only until the item is read.
+ * A linked item, its status mark and text from one read of the item: the item's current status,
+ * the mark in its source's workflow. The link's snapshot holds only the Work status it was linked
+ * in, so it shows only until the item is read.
  */
-function LinkedItemMark(props: {
+function LinkedItem(props: {
   readonly environmentId: EnvironmentId;
   readonly link: WorkThreadLink;
+  readonly projectId: ProjectId | undefined;
+  readonly sourcesRead: boolean;
+  readonly canWrite: boolean;
+  readonly onUnlink: () => void;
 }) {
-  const { ref, snapshot } = props.link;
+  const navigation = useNavigation();
+  const gt = useGT();
+  const m = useMessages();
+  const { link, projectId } = props;
+  const { ref, snapshot } = link;
   const item = useEnvironmentQuery(
     workEnvironment.detail({ environmentId: props.environmentId, input: { ref } }),
   ).data;
   const workflow =
     useWorkStatusWorkflows(props.environmentId, [ref.sourceId]).get(ref.sourceId) ?? null;
+  const status = item == null ? snapshot.status : item.status;
+  const note =
+    projectId === undefined && props.sourcesRead
+      ? gt`Project unavailable`
+      : m(STATUS_LABELS[status]);
   return (
-    <WorkStatusMark
-      status={item == null ? snapshot.status : workItemStatus(item)}
-      workflow={workflow}
-      size={13}
-    />
+    <Menu
+      accessibilityLabel={gt`Work item ${{ key: snapshot.key }}`}
+      shouldOpenOnLongPress
+      actions={
+        props.canWrite
+          ? [{ id: "unlink", title: gt`Unlink`, attributes: { destructive: true } }]
+          : []
+      }
+      onPressAction={({ nativeEvent }) => {
+        if (nativeEvent.event === "unlink") props.onUnlink();
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`Work item ${{ key: snapshot.key }}, ${{ note }}`}
+        disabled={projectId === undefined}
+        hitSlop={8}
+        className="h-7 max-w-full flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 active:opacity-70"
+        onPress={() => {
+          if (projectId === undefined) return;
+          navigation.navigate("WorkItem", {
+            environmentId: props.environmentId,
+            projectId,
+            sourceId: ref.sourceId,
+            itemId: ref.itemId,
+          });
+        }}
+      >
+        <WorkStatusMark
+          status={item == null ? snapshot.status : workItemStatus(item)}
+          workflow={workflow}
+          size={13}
+        />
+        <Text className="shrink text-xs font-t3-medium text-foreground-muted" numberOfLines={1}>
+          {snapshot.key}
+          <Text className="text-foreground-tertiary"> · {note}</Text>
+        </Text>
+      </Pressable>
+    </Menu>
   );
 }
