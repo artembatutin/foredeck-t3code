@@ -810,15 +810,7 @@ function useKeybindingRowEditor({
     if (event.key === "Escape") event.stopPropagation();
     if (isBareEscape(event)) {
       const field = event.currentTarget;
-      flushSync(() =>
-        setDraft({
-          keyDraft: row.key,
-          isRecording: false,
-          ...(row.isUnassigned && whenDraftExpression === row.defaultWhen
-            ? { whenDraft: parseKeybindingWhenExpression(row.when) ?? undefined }
-            : {}),
-        }),
-      );
+      flushSync(() => setDraft(createKeybindingRowDraft(row)));
       // The field may unmount for the pill; focus would otherwise drop to the page.
       if (pillRef.current) pillRef.current.focus();
       else field.blur();
