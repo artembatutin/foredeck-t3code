@@ -330,7 +330,7 @@ function ItemSection({
   });
 
   if (!destination.supported) return null;
-  const queueBlock = (standalone: boolean) => (
+  const queueBlock = (standalone: boolean, cardOffersStart = false) => (
     <FactoryQueueBlock
       environmentId={environmentId}
       projectId={projectId}
@@ -339,6 +339,7 @@ function ItemSection({
       standalone={standalone}
       openThread={threadOpen}
       onStart={onStart}
+      cardOffersStart={cardOffersStart}
     />
   );
   if (section === null) {
@@ -526,7 +527,7 @@ function ItemSection({
           />
         </ListSection>
       ) : null}
-      {view?.ended === true ? queueBlock(false) : null}
+      {view?.ended === true ? queueBlock(false, section.deliverAgain) : null}
       {startFailure !== null ? (
         <>
           <ErrorBanner message={startFailure.message} />

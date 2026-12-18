@@ -49,6 +49,8 @@ interface FactoryQueueProps {
   readonly openThread?: boolean;
   /** Opens the item's start dialog, where Deliver now goes when its start is refused for setup. */
   readonly onStart?: (() => void) | undefined;
+  /** Whether the item's card already offers its start, so the block does not offer it again. */
+  readonly cardOffersStart?: boolean;
 }
 
 /** What the queue block's line says, and whether it ends with the Factory settings link. */
@@ -197,14 +199,16 @@ export function FactoryQueueBlock(props: FactoryQueueProps) {
 
 /**
  * A queued item of a project whose automatic start is off: the line keeps saying it does not start,
- * ending with a text link to the setting, and offers Deliver now, turning automatic start on for
- * the whole project, and Remove from queue, each only where this session may use it.
+ * ending with a text link to the setting, and offers Deliver now (unless the card already offers
+ * the start), turning automatic start on for the whole project, and Remove from queue, each only
+ * where this session may use it.
  */
 function QueuedOffBlock({
   environmentId,
   projectId,
   item,
   onStart,
+  cardOffersStart = false,
   pending,
   setPending,
   error,
@@ -275,7 +279,7 @@ function QueuedOffBlock({
         />
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        {deliverAllowed ? (
+        {deliverAllowed && !cardOffersStart ? (
           <Button size="xs" disabled={pending !== null} onClick={() => void deliver()}>
             {messages(
               pending === "deliver" ? FACTORY_QUEUE_TEXT.delivering : FACTORY_QUEUE_TEXT.deliverNow,
