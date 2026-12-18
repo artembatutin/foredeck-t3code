@@ -86,6 +86,7 @@ export function RepositorySettings({
                   aria-label={gt`Repository ${{ number: index + 1 }} name`}
                   value={repository.name}
                   disabled={disabled}
+                  placeholder={gt`Repository name`}
                   onChange={(event) => update(index, { name: event.target.value })}
                 />
               </div>
