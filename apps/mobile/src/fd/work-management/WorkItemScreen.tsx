@@ -383,7 +383,13 @@ function LoadedItem({
       const state = runStateOf(shellById.get(link.threadId));
       return state === "working" || state === "needs-input" || state === "idle";
     });
-  const entry = workStartEntry({ canStart, openThreadId: openLink?.threadId ?? null, hold });
+  const entry = workStartEntry({
+    canStart,
+    openThreadId: openLink?.threadId ?? null,
+    markDone: waiting?.markDone === true,
+    closed: item.status === "done" || item.status === "cancelled",
+    hold,
+  });
   const { continueThreadId } = entry;
   const held = hold?.held === true;
 
@@ -997,6 +1003,7 @@ function LoadedItem({
               {waiting.markDone ? (
                 <Button
                   size="compact"
+                  tone={entry.primary === "mark-done" ? "primary" : "secondary"}
                   label={gt`Mark ${{ key: item.key }} done`}
                   onPress={markDone}
                 />
@@ -1022,7 +1029,7 @@ function LoadedItem({
           {continueThreadId !== null ? (
             <Button
               fullWidth
-              tone="primary"
+              tone={entry.primary === "continue" ? "primary" : "secondary"}
               icon="text.bubble"
               label={gt`Continue thread`}
               onPress={() => openThread(environmentId, continueThreadId)}
