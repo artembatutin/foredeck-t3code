@@ -111,3 +111,16 @@ export function buildArchivedThreadGroups(input: {
     ),
   );
 }
+
+export type ArchivedThreadListEmptyState = "loading" | "none-archived" | "none-matching";
+
+// Called only when the list has no rows. A failed load proves nothing about the archive.
+export function archivedThreadListEmptyState(input: {
+  readonly isLoading: boolean;
+  readonly error: string | null;
+  readonly isFiltered: boolean;
+}): ArchivedThreadListEmptyState | null {
+  if (input.error !== null) return null;
+  if (input.isLoading) return "loading";
+  return input.isFiltered ? "none-matching" : "none-archived";
+}
