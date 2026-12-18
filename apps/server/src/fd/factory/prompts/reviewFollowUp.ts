@@ -1,8 +1,11 @@
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
+import type { FactoryClassedCriterion } from "../review/criteriaClasses.ts";
+
 import { describeFinding, type FactoryReviewFinding, fence } from "./repair.ts";
 import { type FactoryReviewedRepository, reviewWorkspaceAgainTask } from "./repositories.ts";
 import {
+  classedCriteriaSections,
   pullRequestEvidenceSections,
   reviewInstructionSections,
   verifiedCommitSection,
@@ -34,8 +37,11 @@ export const renderReviewFollowUpPrompt = (input: {
   readonly pullRequestEvidence?: string | undefined;
   /** A project of several repositories: each one, in the delivery's order. */
   readonly repositories?: ReadonlyArray<FactoryReviewedRepository> | undefined;
+  /** The criteria the first review was given, as classed when the delivery started. */
+  readonly criteria?: ReadonlyArray<FactoryClassedCriterion> | undefined;
 }): string => {
   const { receipt, previous } = input;
+  const classed = classedCriteriaSections(input.criteria ?? []);
   const range = `${input.baseline}..${receipt.headSha}`;
   const response = input.authorResponse?.trim() ?? "";
   const bounded =
@@ -56,6 +62,7 @@ export const renderReviewFollowUpPrompt = (input: {
       ? "The author sent no reply to your findings."
       : `The author's reply to your findings. These are claims to check against the code, not evidence:\n${fence(bounded, "text")}`,
     "Recheck every previous finding: keep its id while it still applies, and leave it out once the code fixes it. Report new problems as new findings with new ids.",
-    ...reviewInstructionSections(undefined, input.rulesOverride, input.repositories),
+    ...classed.sections,
+    ...reviewInstructionSections(classed.criteria, input.rulesOverride, input.repositories),
   ].join("\n\n");
 };
