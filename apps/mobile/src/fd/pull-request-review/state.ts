@@ -66,6 +66,17 @@ export const agentReviewCommands = {
         ),
       ),
   }),
+  // The thread's Agent review row reads the query and must drop the closed review.
+  close: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:agent-review:close",
+    tag: WS_METHODS.agentReviewClose,
+    onSuccess: ({ environmentId }, registry, result) =>
+      Effect.sync(() =>
+        registry.refresh(
+          agentReviewEnvironment.proposal({ environmentId, input: { threadId: result.threadId } }),
+        ),
+      ),
+  }),
 };
 
 /** Whether the environment's server serves Agent review. */

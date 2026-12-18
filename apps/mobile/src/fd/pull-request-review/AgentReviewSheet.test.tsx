@@ -5,6 +5,7 @@ import {
   type AgentReviewProposal,
   AgentReviewProposalId,
 } from "@t3tools/contracts/fd/agent-review";
+import { Cause } from "effect";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -14,6 +15,9 @@ const world = vi.hoisted(() => ({
   setDiscarded: vi.fn(),
   post: vi.fn(),
   fix: vi.fn(),
+  close: vi.fn(),
+  goBack: vi.fn(),
+  denied: new Set<string>(),
   reviewAgain: vi.fn(),
   openDetail: vi.fn(),
   openUrl: vi.fn(),
@@ -46,7 +50,7 @@ vi.mock("react-native", () => ({
   Alert: { alert: world.alert },
 }));
 vi.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ goBack: vi.fn() }),
+  useNavigation: () => ({ goBack: world.goBack }),
 }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
@@ -113,7 +117,7 @@ vi.mock("../../state/query", () => ({
   }),
 }));
 vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: (command: "setDiscarded" | "post" | "fix") => world[command],
+  useAtomCommand: (command: "setDiscarded" | "post" | "fix" | "close") => world[command],
 }));
 vi.mock("./state", () => ({
   agentReviewCommands: {
@@ -121,9 +125,11 @@ vi.mock("./state", () => ({
     setDiscarded: "setDiscarded",
     post: "post",
     fix: "fix",
+    close: "close",
   },
   agentReviewEnvironment: { proposal: (request: object) => request },
-  useAgentReviewWritable: () => world.writable,
+  useAgentReviewWritable: (_environmentId: unknown, command: string) =>
+    world.writable && !world.denied.has(command),
 }));
 vi.mock("./useReviewWithAgent", () => ({
   useStartReview: () => ({ starting: false, start: world.reviewAgain }),
@@ -177,6 +183,12 @@ const proposalOf = (
   updatedAt: "2026-12-09T00:00:00.000Z",
 });
 
+const closed = (proposal: AgentReviewProposal): AgentReviewProposal => ({
+  ...proposal,
+  revision: proposal.revision + 1,
+  state: "closed",
+});
+
 const written = (proposal: AgentReviewProposal) => ({
   _tag: "Success",
   value: { proposal, stale: false },
@@ -194,6 +206,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
   world.writable = true;
+  world.denied.clear();
   world.detail = { provider: "gitlab", headSha: reviewedHead, author: null };
   container = document.createElement("div");
   document.body.append(container);
@@ -336,5 +349,112 @@ describe("the agent review sheet", () => {
       repository: "group/app",
       number: 12,
     });
+  });
+
+  it("closes a review with nothing ticked at once and dismisses the sheet", async () => {
+    const proposal = proposalOf([
+      concern("a", 1, { type: "posted", url: "https://gitlab.example.com/note_a" }),
+      concern("b", 2, { type: "discarded" }),
+    ]);
+    world.proposal = proposal;
+    world.close.mockResolvedValue({ _tag: "Success", value: closed(proposal) });
+    render();
+    await act(async () => button("Close")!.click());
+    expect(world.alert).not.toHaveBeenCalled();
+    expect(world.close).toHaveBeenCalledWith({
+      environmentId,
+      input: { proposalId: "review-a" },
+    });
+    expect(world.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before closing a review with ticked concerns neither posted nor fixed", async () => {
+    const proposal = proposalOf([
+      concern("a", 1),
+      concern("b", 2, { type: "fixed", commit: "0123456789abcdef" }),
+    ]);
+    world.proposal = proposal;
+    world.close.mockResolvedValue({ _tag: "Success", value: closed(proposal) });
+    render();
+    act(() => button("Close")!.click());
+    expect(world.close).not.toHaveBeenCalled();
+    expect(world.alert).toHaveBeenCalledTimes(1);
+    const [title, body, choices] = world.alert.mock.calls[0] as [
+      string,
+      string,
+      ReadonlyArray<{ text: string; style?: string; onPress?: () => void }>,
+    ];
+    expect(title).toBe("Close the review?");
+    expect(body).toBe(
+      "Some ticked concerns were neither posted nor fixed. Closing leaves them behind; you can review the pull request again.",
+    );
+    expect(choices.map((choice) => choice.text)).toEqual(["Keep the review", "Close"]);
+    const keep = choices.find((choice) => choice.text === "Keep the review")!;
+    expect(keep.style).toBe("cancel");
+    keep.onPress?.();
+    expect(world.close).not.toHaveBeenCalled();
+    expect(world.goBack).not.toHaveBeenCalled();
+    await act(async () => choices.find((choice) => choice.text === "Close")!.onPress!());
+    expect(world.close).toHaveBeenCalledWith({
+      environmentId,
+      input: { proposalId: "review-a" },
+    });
+    expect(world.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes at once when every proposed concern is unticked", async () => {
+    const proposal = proposalOf([concern("a", 1)]);
+    world.proposal = proposal;
+    world.close.mockResolvedValue({ _tag: "Success", value: closed(proposal) });
+    render();
+    act(() => button("Include src/a.ts:1")!.click());
+    await act(async () => button("Close")!.click());
+    expect(world.alert).not.toHaveBeenCalled();
+    expect(world.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables the other actions while the close runs", async () => {
+    let finish!: (result: unknown) => void;
+    world.close.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    world.proposal = proposalOf([concern("a", 1), concern("b", 2)]);
+    render();
+    act(() => button("Include src/a.ts:1")!.click());
+    act(() => button("Include src/b.ts:2")!.click());
+    await act(async () => button("Close")!.click());
+    expect(button("Close")?.disabled).toBe(true);
+    expect(button("Post 0 to MR")?.disabled).toBe(true);
+    expect(button("Fix 0 in a thread")?.disabled).toBe(true);
+    expect(button("Discard src/a.ts:1")).toBeNull();
+    await act(async () => finish({ _tag: "Success", value: closed(proposalOf([])) }));
+  });
+
+  it("keeps the sheet open with the server's message when the close is refused", async () => {
+    world.proposal = proposalOf([]);
+    world.close.mockResolvedValue({
+      _tag: "Failure",
+      cause: Cause.fail(new Error("This review was already closed.")),
+    });
+    render();
+    await act(async () => button("Close")!.click());
+    expect(world.goBack).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "This review was already closed.",
+    );
+    expect(button("Close")?.disabled).toBe(false);
+  });
+
+  it("offers no Close to a session that may not close, or on a closed review", () => {
+    world.proposal = proposalOf([concern("a", 1)]);
+    world.denied.add("close");
+    render();
+    expect(button("Close")).toBeNull();
+    expect(button("Post 1 to MR")).not.toBeNull();
+    world.denied.clear();
+    world.proposal = closed(proposalOf([concern("a", 1)]));
+    render();
+    expect(button("Close")).toBeNull();
+    world.proposal = proposalOf([concern("a", 1)]);
+    render();
+    expect(button("Close")).not.toBeNull();
   });
 });

@@ -50,8 +50,8 @@ export type AgentReviewParams = {
 
 /**
  * The review an agent proposed in a thread: its concerns to tick, discard or restore and post to
- * the pull request, its check results and what it did not verify. Editing a concern's text is
- * done on web and desktop.
+ * the pull request, a Close that ends the review, its check results and what it did not verify.
+ * Editing a concern's text is done on web and desktop.
  */
 export function AgentReviewSheet({ route }: StaticScreenProps<AgentReviewParams>) {
   const { environmentId, threadId } = route.params;
@@ -117,7 +117,7 @@ function ReviewSheetFrame(props: {
   );
 }
 
-type Pending = "discard" | "post" | "fix";
+type Pending = "discard" | "post" | "fix" | "close";
 
 function ReviewSheet({
   environmentId,
@@ -141,9 +141,11 @@ function ReviewSheet({
   const setDiscarded = useAtomCommand(agentReviewCommands.setDiscarded, { reportFailure: false });
   const post = useAtomCommand(agentReviewCommands.post, { reportFailure: false });
   const fix = useAtomCommand(agentReviewCommands.fix, { reportFailure: false });
+  const close = useAtomCommand(agentReviewCommands.close, { reportFailure: false });
   const canDiscard = useAgentReviewWritable(environmentId, agentReviewCommands.setDiscarded);
   const canPost = useAgentReviewWritable(environmentId, agentReviewCommands.post);
   const canFix = useAgentReviewWritable(environmentId, agentReviewCommands.fix);
+  const canClose = useAgentReviewWritable(environmentId, agentReviewCommands.close);
   const canReviewAgain = useAgentReviewWritable(environmentId, agentReviewCommands.start);
   const navigation = useNavigation();
   const reviewAgain = useStartReview({ onOpen: () => navigation.goBack() });
@@ -219,6 +221,30 @@ function ReviewSheet({
       ],
     );
   };
+  const closeReview = async () => {
+    setPending("close");
+    setError(null);
+    const result = await close({ environmentId, input: { proposalId: proposal.id } });
+    setPending(null);
+    if (result._tag === "Success") {
+      onWritten(result.value);
+      navigation.goBack();
+      return;
+    }
+    if (isAtomCommandInterrupted(result)) return;
+    setError(reviewCommandError(result) ?? gt`The review request failed.`);
+  };
+  const askClose = () => {
+    if (ticked.length === 0) return void closeReview();
+    Alert.alert(
+      gt`Close the review?`,
+      gt`Some ticked concerns were neither posted nor fixed. Closing leaves them behind; you can review the pull request again.`,
+      [
+        { text: gt`Keep the review`, style: "cancel" },
+        { text: gt`Close`, onPress: () => void closeReview() },
+      ],
+    );
+  };
   const openThread = (threadId: ThreadId) => {
     navigation.goBack();
     openDetail({ name: "Thread", params: { environmentId, threadId } });
@@ -226,13 +252,14 @@ function ReviewSheet({
 
   const postable = canPost && open;
   const fixable = canFix && open;
+  const closable = canClose && open;
   return (
     <ReviewSheetFrame
       title={gt`Agent review · ${{ count: proposal.concerns.length }}`}
       subtitle={gt`${{ verdict: verdictLabel(proposal.verdict) }} · at ${{ head: shortSha(headSha) }}`}
       busy={busy}
       footer={
-        postable || fixable ? (
+        postable || fixable || closable ? (
           <View className="gap-2">
             {postable ? (
               <Button
@@ -259,6 +286,16 @@ function ReviewSheet({
                 }
                 disabled={busy || ticked.length === 0}
                 onPress={askFix}
+              />
+            ) : null}
+            {closable ? (
+              <Button
+                fullWidth
+                tone="text"
+                label={gt`Close`}
+                loading={pending === "close"}
+                disabled={busy}
+                onPress={askClose}
               />
             ) : null}
           </View>
