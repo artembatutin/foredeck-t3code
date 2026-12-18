@@ -54,6 +54,13 @@ export function AgentReviewSettings() {
 const sameSettings = (a: AgentReviewSettingsValue, b: AgentReviewSettingsValue) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+/** What a save stores: the text fields lose their leading and trailing whitespace. */
+const stored = (draft: AgentReviewSettingsValue): AgentReviewSettingsValue => ({
+  ...draft,
+  instructions: draft.instructions.trim(),
+  checkCommands: draft.checkCommands.trim(),
+});
+
 function AgentReviewSection() {
   const gt = useGT();
   const shown = useScopedSettings((settings) => settings.agentReview);
@@ -88,7 +95,7 @@ function AgentReviewForm({
   const update = useUpdateScopedSettings();
   const severityLabel = useSeverityLabel();
   const [draft, setDraft] = useState(saved);
-  const edited = !sameSettings(draft, saved);
+  const edited = !sameSettings(stored(draft), stored(saved));
   const tooLong =
     draft.instructions.length > AGENT_REVIEW_INSTRUCTIONS_MAX_LENGTH ||
     draft.checkCommands.length > AGENT_REVIEW_CHECK_COMMANDS_MAX_LENGTH;
@@ -100,14 +107,7 @@ function AgentReviewForm({
         each === severity ? on : draft.blockingSeverities.includes(each),
       ),
     });
-  const save = () =>
-    update({
-      agentReview: {
-        ...draft,
-        instructions: draft.instructions.trim(),
-        checkCommands: draft.checkCommands.trim(),
-      },
-    });
+  const save = () => update({ agentReview: stored(draft) });
 
   return (
     <SettingsRow

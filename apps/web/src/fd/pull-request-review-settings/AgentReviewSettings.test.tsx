@@ -194,3 +194,54 @@ it("cannot save without the settings grant", async () => {
   expect(field(section, "Review instructions").props.disabled).toBe(true);
   expect(button(section, "Save").props.disabled).toBe(true);
 });
+
+it("does not count a trailing newline after the check commands as an edit", async () => {
+  mocks.settings = { agentReview: { ...DEFAULTS, checkCommands: "vp run typecheck" } };
+  const section = await render();
+
+  await act(async () =>
+    field(section, "Check commands").props.onChange({
+      target: { value: "vp run typecheck\n" },
+    }),
+  );
+  expect(field(section, "Check commands").props.value).toBe("vp run typecheck\n");
+  expect(button(section, "Save").props.disabled).toBe(true);
+  expect(button(section, "Discard changes").props.disabled).toBe(true);
+
+  // A blank line between commands is an edit, saved as typed.
+  await act(async () =>
+    field(section, "Check commands").props.onChange({
+      target: { value: "vp run typecheck\n\nvp test run\n" },
+    }),
+  );
+  expect(button(section, "Save").props.disabled).toBe(false);
+  await act(async () => button(section, "Save").props.onClick());
+  expect(mocks.update).toHaveBeenCalledWith({
+    agentReview: { ...DEFAULTS, checkCommands: "vp run typecheck\n\nvp test run" },
+  });
+});
+
+it("does not count a trailing space on the instructions as an edit, but a new word is", async () => {
+  mocks.settings = { agentReview: { ...DEFAULTS, instructions: "Check the migrations." } };
+  const section = await render();
+
+  await act(async () =>
+    field(section, "Review instructions").props.onChange({
+      target: { value: "Check the migrations. " },
+    }),
+  );
+  expect(field(section, "Review instructions").props.value).toBe("Check the migrations. ");
+  expect(button(section, "Save").props.disabled).toBe(true);
+  expect(button(section, "Discard changes").props.disabled).toBe(true);
+
+  await act(async () =>
+    field(section, "Review instructions").props.onChange({
+      target: { value: "Check the migrations.  Twice " },
+    }),
+  );
+  expect(button(section, "Save").props.disabled).toBe(false);
+  await act(async () => button(section, "Save").props.onClick());
+  expect(mocks.update).toHaveBeenCalledWith({
+    agentReview: { ...DEFAULTS, instructions: "Check the migrations.  Twice" },
+  });
+});
