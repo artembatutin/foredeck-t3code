@@ -32,6 +32,8 @@ const world = vi.hoisted(() => ({
   target: null as unknown,
   removed: [] as Array<unknown>,
   restored: [] as Array<unknown>,
+  outcome: "removed" as "removed" | "kept" | "failed",
+  reason: null as string | null,
 }));
 const entries = [
   entry("feature/done"),
@@ -95,8 +97,8 @@ vi.mock("../../state/use-atom-command", () => ({
       return AsyncResult.success({
         outcomes: input.targets.map(({ target }) => ({
           target,
-          outcome: "removed",
-          reason: null,
+          outcome: world.outcome,
+          reason: world.reason,
         })),
       });
     },
@@ -167,6 +169,14 @@ const freshWorld = () => {
   };
   world.removed.length = 0;
   world.restored.length = 0;
+  world.outcome = "removed";
+  world.reason = null;
+};
+
+const deleteDone = async () => {
+  await page.getByRole("button", { name: "Delete feature/done" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect.poll(() => world.removed.length).toBe(1);
 };
 
 it("shows the dry run and deletes only what is confirmed, proposals left out until checked", async () => {
@@ -223,4 +233,39 @@ it("asks for a project before it reads anything", async () => {
   await using _screen = await render(<BranchHygieneSection />);
   await expect.element(page.getByText(/Pick a project at the top/)).toBeVisible();
   await expect.element(page.getByRole("button")).not.toBeInTheDocument();
+});
+
+it("says why one Delete kept its branch", async () => {
+  freshWorld();
+  world.outcome = "kept";
+  world.reason = "moved";
+  using _styles = appStyles();
+  await using _screen = await render(<BranchHygieneSection />);
+  await deleteDone();
+  await expect
+    .element(page.getByText("feature/done kept: it changed since this was read"))
+    .toBeVisible();
+
+  await page.getByRole("button", { name: "Fetch and prune" }).click();
+  await expect.element(page.getByText(/kept: it changed/)).not.toBeInTheDocument();
+});
+
+it("says one Delete could not delete its branch", async () => {
+  freshWorld();
+  world.outcome = "failed";
+  using _styles = appStyles();
+  await using _screen = await render(<BranchHygieneSection />);
+  await deleteDone();
+  await expect.element(page.getByText("feature/done could not be deleted")).toBeVisible();
+});
+
+it("says nothing more when one Delete removes its branch", async () => {
+  freshWorld();
+  using _styles = appStyles();
+  await using _screen = await render(<BranchHygieneSection />);
+  await deleteDone();
+  await expect
+    .element(page.getByRole("button", { name: "Restore feature/done" }).first())
+    .toBeVisible();
+  await expect.element(page.getByText(/could not be deleted|kept:/)).not.toBeInTheDocument();
 });

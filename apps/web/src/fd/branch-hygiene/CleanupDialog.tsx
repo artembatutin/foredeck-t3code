@@ -1,6 +1,5 @@
 import {
   branchKeepReasonText,
-  branchLabel,
   type CleanupChoice,
   cleanupChoices,
   cleanupTargetKey,
@@ -28,6 +27,7 @@ import {
 import { useEnvironmentQuery } from "../../state/query";
 import { FdFailure, FdInlineError, FdNotice, FdSectionLoading } from "../states";
 import { branchHygieneEnvironment } from "./state";
+import { cleanupOutcomeText, targetName } from "./outcome";
 import type { BranchProject, useBranchActions } from "./useBranchActions";
 
 /** Rows shown of a long group before the rest are asked for. */
@@ -183,9 +183,6 @@ function PullRequestNotice({ preview }: { preview: CleanupPreview }) {
     </FdNotice>
   );
 }
-
-const targetName = (target: CleanupTarget) =>
-  target.kind === "worktree" ? target.path : branchLabel(target);
 
 function MergedGroups({
   preview,
@@ -392,9 +389,7 @@ function Outcome({ total, outcomes }: { total: number; outcomes: ReadonlyArray<C
             <li key={cleanupTargetKey(target)}>
               <span className="break-all font-mono">{targetName(target)}</span>{" "}
               <span className="text-muted-foreground">
-                {outcome === "failed"
-                  ? gt`could not be deleted`
-                  : gt`kept: ${{ reason: (reason === null ? undefined : branchKeepReasonText(reason, messages)) ?? gt`it changed since this was read` }}`}
+                {cleanupOutcomeText({ outcome, reason }, messages)}
               </span>
             </li>
           ))}

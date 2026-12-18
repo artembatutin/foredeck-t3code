@@ -247,7 +247,7 @@ function ProjectBranches({
         onClose={() => setConfirming(null)}
         onConfirm={(choice) => {
           setConfirming(null);
-          void actions.remove([choice]);
+          void actions.removeOne(choice);
         }}
       />
     </SettingsSection>
