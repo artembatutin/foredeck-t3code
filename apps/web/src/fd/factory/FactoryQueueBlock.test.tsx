@@ -109,7 +109,7 @@ const ref = {
 
 let renderer: ReactTestRenderer | undefined;
 
-const render = (labels: ReadonlyArray<string>) => {
+const render = (labels: ReadonlyArray<string>, drawn: { cardOffersStart?: boolean } = {}) => {
   host.served = host.settings;
   act(() => {
     renderer = create(
@@ -123,6 +123,7 @@ const render = (labels: ReadonlyArray<string>) => {
           capabilities: { fields: ["labels"] } as never,
         }}
         deliveries={[]}
+        {...drawn}
       />,
     );
   });
@@ -184,6 +185,19 @@ describe("FactoryQueueBlock while Start is You", () => {
     const tree = render(["backend", FACTORY_AUTOPILOT_LABEL]);
     expect(buttons(tree)).toEqual(["Deliver now", "Turn on automatic start", "Remove from queue"]);
     expect(text(tree)).toContain("Factory then starts all 3 queued items of Site by itself.");
+  });
+
+  it("leaves Deliver now to the card under an ended delivery that offers the start, keeping the rest", () => {
+    host.settings = decode({ pipeline: { start: "owner" } });
+    const tree = render(["backend", FACTORY_AUTOPILOT_LABEL], { cardOffersStart: true });
+    expect(text(tree)).toContain("Queued, but automatic start is off, so it does not start.");
+    expect(buttons(tree)).toEqual(["Turn on automatic start", "Remove from queue"]);
+  });
+
+  it("keeps Deliver now for an item never delivered, its only control to start it", () => {
+    host.settings = decode({ pipeline: { start: "owner" } });
+    const tree = render(["backend", FACTORY_AUTOPILOT_LABEL], { cardOffersStart: false });
+    expect(buttons(tree)).toEqual(["Deliver now", "Turn on automatic start", "Remove from queue"]);
   });
 
   it("Deliver now starts this item, and shows why a start was refused", async () => {

@@ -47,7 +47,8 @@ export type FactoryQueueItem = Pick<WorkItemSummary, "ref"> &
 /**
  * Queues the item for Factory's automatic start, or takes it out, and says what it waits for. With
  * automatic start off it offers no queue; a queued item offers Deliver now, turning automatic start
- * on for the project, and Remove from queue. `standalone` titles an item never delivered.
+ * on for the project, and Remove from queue, leaving Deliver now out where the card offers the start.
+ * `standalone` titles an item never delivered.
  */
 export function FactoryQueueBlock({
   environmentId,
@@ -57,6 +58,7 @@ export function FactoryQueueBlock({
   standalone,
   openThread = false,
   onStart,
+  cardOffersStart = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
@@ -68,6 +70,8 @@ export function FactoryQueueBlock({
   readonly openThread?: boolean;
   /** Opens the item's start sheet, where Deliver now goes when its start is refused for setup. */
   readonly onStart?: (() => void) | undefined;
+  /** Whether the item's card already offers its start, so the block does not offer it again. */
+  readonly cardOffersStart?: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -174,7 +178,7 @@ export function FactoryQueueBlock({
       <Text selectable className="text-xs text-foreground-muted">
         {messages(FACTORY_QUEUE_TEXT.queuedOff)}
       </Text>
-      {deliverAllowed ? (
+      {deliverAllowed && !cardOffersStart ? (
         <Button
           label={messages(FACTORY_QUEUE_TEXT.deliverNow)}
           icon="hammer"
