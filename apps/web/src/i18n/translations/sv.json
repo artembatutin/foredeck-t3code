@@ -15393,6 +15393,25 @@
   "3d9febf0b185622d": "Klientomfång",
   "c01765f188188dcf": "Det gick inte att skapa parkopplings-URL.",
   "78664316c3e044ca": "Kunde inte skapa parkopplings-URL",
+  "3c92911c7083713a": "Revoke every other client? Each will need a new pairing link before reconnecting.",
+  "0a2fbc39f60e6f9e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Revoke ",
+          ["count"],
+          " other client? It will need a new pairing link before reconnecting."
+        ],
+        "other": [
+          "Revoke ",
+          ["count"],
+          " other clients? Each will need a new pairing link before reconnecting."
+        ]
+      }
+    ]
+  ],
   "dd875ef79956ae6a": "Återkalla andra",
   "7a561a33e7334fdb": "t.ex. iPad i vardagsrummet",
   "d8b7199edb364a4e": "Standard",
