@@ -22851,12 +22851,18 @@
   "e7115a8f0bb60664": "Prompts enregistrés",
   "a82f15b16181c772": "Aucun enregistré pour ce projet pour l’instant",
   "f9fcc101bd2845a3": "Modifier dans les paramètres du projet",
+  "7c9a8dddef51a535": ["Give the prompt a name of at most ", ["max"], " characters."],
+  "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
+  "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
+  "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
   "9d4cdf63ca7a1b9c": [
     "Prompts réutilisables pour ",
     ["label"],
     ". Insérez-en un depuis le menu des prompts enregistrés de la zone de saisie."
   ],
   "fb1fea409fdcb70a": "Ces checkouts ont des prompts enregistrés différents. Choisissez un checkout pour modifier sa liste.",
+  "1cc41f17ded822c8": ["Name of ", ["name"]],
+  "ed84d12fe0ef9968": ["Text of ", ["name"]],
   "cbe0e772c6be3d14": "Nom, par exemple Relire cette branche",
   "5b4358dfee10ad54": "Nom du prompt enregistré",
   "6b8bc10ac365490e": "Texte du prompt",

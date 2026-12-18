@@ -24396,12 +24396,18 @@
   "e7115a8f0bb60664": "Zapisane prompty",
   "a82f15b16181c772": "Brak zapisanych promptów dla tego projektu",
   "f9fcc101bd2845a3": "Edytuj w ustawieniach projektu",
+  "7c9a8dddef51a535": ["Give the prompt a name of at most ", ["max"], " characters."],
+  "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
+  "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
+  "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
   "9d4cdf63ca7a1b9c": [
     "Prompty wielokrotnego użytku dla ",
     ["label"],
     ". Wstaw je z menu zapisanych promptów w composerze."
   ],
   "fb1fea409fdcb70a": "Te checkouty mają różne zapisane prompty. Wybierz jeden checkout, aby edytować jego listę.",
+  "1cc41f17ded822c8": ["Name of ", ["name"]],
+  "ed84d12fe0ef9968": ["Text of ", ["name"]],
   "cbe0e772c6be3d14": "Nazwa, np. Zrecenzuj tę gałąź",
   "5b4358dfee10ad54": "Nazwa zapisanego promptu",
   "6b8bc10ac365490e": "Treść promptu",

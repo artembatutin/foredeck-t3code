@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   addSavedPrompt,
+  editSavedPrompt,
   NAME_MAX_LENGTH,
   PROMPT_MAX_LENGTH,
   SAVED_PROMPTS_MAX,
@@ -41,6 +42,47 @@ describe("addSavedPrompt", () => {
     ["a full list", filled, { name: "One more", prompt: "x" }, "full"],
   ] as const)("refuses %s", (_name, prompts, input, refusal) => {
     expect(addSavedPrompt(prompts, { id: "new", ...input })).toEqual({ refusal });
+  });
+});
+
+describe("editSavedPrompt", () => {
+  const two = [
+    { id: "a", name: "Review branch", prompt: "Review this branch." },
+    { id: "b", name: "Fix checks", prompt: "Fix them." },
+  ];
+
+  it("changes the entry in place, keeping its id and position", () => {
+    expect(
+      editSavedPrompt(two, { id: "a", name: " Review PR ", prompt: " Review this PR. " }),
+    ).toEqual({ prompts: [{ id: "a", name: "Review PR", prompt: "Review this PR." }, two[1]] });
+  });
+
+  it("accepts a prompt keeping its own name in other capitals", () => {
+    expect(
+      editSavedPrompt(two, { id: "a", name: "review BRANCH", prompt: "Review this branch." }),
+    ).toEqual({
+      prompts: [{ id: "a", name: "review BRANCH", prompt: "Review this branch." }, two[1]],
+    });
+  });
+
+  it("edits a prompt in a full list", () => {
+    expect(editSavedPrompt(filled, { id: "p0", name: "Prompt 0", prompt: "New." })).toEqual({
+      prompts: [{ id: "p0", name: "Prompt 0", prompt: "New." }, ...filled.slice(1)],
+    });
+  });
+
+  it.each([
+    ["another prompt's name", { name: "fix CHECKS", prompt: "x" }, "duplicate"],
+    ["an empty name", { name: "  ", prompt: "x" }, "name"],
+    ["a name that is too long", { name: "n".repeat(NAME_MAX_LENGTH + 1), prompt: "x" }, "name"],
+    ["an empty prompt", { name: "New", prompt: " " }, "prompt"],
+    [
+      "a prompt that is too long",
+      { name: "New", prompt: "p".repeat(PROMPT_MAX_LENGTH + 1) },
+      "prompt",
+    ],
+  ] as const)("refuses %s", (_name, input, refusal) => {
+    expect(editSavedPrompt(two, { id: "a", ...input })).toEqual({ refusal });
   });
 });
 

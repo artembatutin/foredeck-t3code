@@ -21678,11 +21678,17 @@
   "e7115a8f0bb60664": "저장된 프롬프트",
   "a82f15b16181c772": "이 프로젝트에 아직 저장된 프롬프트가 없습니다",
   "f9fcc101bd2845a3": "프로젝트 설정에서 편집",
+  "7c9a8dddef51a535": ["Give the prompt a name of at most ", ["max"], " characters."],
+  "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
+  "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
+  "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
   "9d4cdf63ca7a1b9c": [
     ["label"],
     "용 재사용 가능한 프롬프트입니다. 작성기의 저장된 프롬프트 메뉴에서 삽입하세요."
   ],
   "fb1fea409fdcb70a": "이 체크아웃들은 저장된 프롬프트가 서로 다릅니다. 목록을 편집할 체크아웃을 하나 선택하세요.",
+  "1cc41f17ded822c8": ["Name of ", ["name"]],
+  "ed84d12fe0ef9968": ["Text of ", ["name"]],
   "cbe0e772c6be3d14": "이름(예: 이 브랜치 검토)",
   "5b4358dfee10ad54": "저장된 프롬프트 이름",
   "6b8bc10ac365490e": "프롬프트 텍스트",
