@@ -16,6 +16,8 @@ import {
 } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { forgetKeptValues } from "../kept-place";
+
 // GT is initialized only in the browser; this resolves its hooks to English like `m()` does.
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
@@ -185,17 +187,25 @@ vi.mock("../work-management", () => ({
 // Rows are marked, so what the page says around them can be read apart from them.
 vi.mock("../list-rows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../list-rows")>()),
-  FdListRow: ({ title }: { title: ReactNode }) => <div data-row="">{title}</div>,
-  FdListRowGrid: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  FdItemRow: ({ title }: { title: ReactNode }) => <div data-row="">{title}</div>,
+  FdItemRowGrid: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   FdListColumnsMenu: () => null,
 }));
+vi.mock("../project-menu", () => ({ FdNeedsYouCount: () => null, FdProjectMenu: () => null }));
 vi.mock("./FactoryFleetListRow", () => ({
   FactoryFleetListRow: ({ row }: { row: { title: string } }) => <div data-row="">{row.title}</div>,
 }));
-vi.mock("./FactoryFleetRowMeta", () => ({ FactoryFleetRowMeta: () => null }));
 vi.mock("./FactoryUpNextRows", () => ({
-  FactoryUpNextRows: ({ rows }: { rows: ReadonlyArray<{ item: { key: string } }> }) => (
-    <div data-row="">{rows.map((row) => row.item.key).join(" ")}</div>
+  FactoryUpNextRows: ({
+    rows,
+    reason,
+  }: {
+    rows: ReadonlyArray<{ item: { key: string } }>;
+    reason?: string | null;
+  }) => (
+    <div data-row="" data-reason={reason ?? undefined}>
+      {rows.map((row) => row.item.key).join(" ")}
+    </div>
   ),
 }));
 vi.mock("./CheckMainNow", () => ({ CheckMainNow: () => null }));
@@ -240,6 +250,7 @@ let renderer: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = undefined;
+  forgetKeptValues();
   page.fleet = {};
   page.showsFinished = true;
   page.showsUpNext = true;
@@ -302,6 +313,8 @@ describe("FactoryRouteView", () => {
     expect(retry).toHaveLength(1);
     act(() => retry[0]!.props.onClick());
     expect(page.refresh).toHaveBeenCalledTimes(1);
+    // What runs is unknown, so the page does not say nothing does.
+    expect(textOf(root)).not.toMatch(/Nothing running|No active deliveries/);
   });
 
   it("draws the first load as the list skeleton", () => {
@@ -378,9 +391,25 @@ describe("FactoryRouteView", () => {
       renderer = create(<FactoryRouteView search={{ project: "all" }} />);
     });
     openWork();
-    expect(page.navigate).toHaveBeenLastCalledWith({ to: "/work" });
+    expect(page.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
     // With every project shown, the line reads no project's items.
     expect(page.idleProjects).toEqual([]);
+  });
+
+  it("says nothing matches a search, and clears it without losing the project", () => {
+    const project = `${environmentId}:${projectB}`;
+    act(() => {
+      renderer = create(<FactoryRouteView search={{ project, q: "no such title" }} />);
+    });
+    const [empty] = fdStates(renderer!.root, "empty");
+    expect(textOf(empty!)).toContain("Nothing matches “no such title”");
+    expect(textOf(renderer!.root)).not.toContain("Nothing running");
+    act(() => empty!.findByType("button").props.onClick());
+    expect(page.navigate).toHaveBeenLastCalledWith({
+      to: "/factory",
+      search: { project },
+      replace: true,
+    });
   });
 
   it("leaves the newest pull request out of the finished heading on every tab while its row is shown", () => {
@@ -421,14 +450,13 @@ describe("FactoryRouteView", () => {
     expect(root.findAll((node) => node.props["data-settings-link"] !== undefined)).toEqual([]);
   });
 
-  it("links the waiting sentence to the setting it names, as text", () => {
+  it("says in Up next's heading that the owner starts each item, not as a warning", () => {
     page.start = "owner";
     const root = render();
-    const links = root.findAll(
-      (node) => typeof node.type === "string" && node.props["data-settings-link"] !== undefined,
+    const reasons = root.findAll((node) => node.props["data-reason"] !== undefined);
+    expect(new Set(reasons.map((node) => node.props["data-reason"]))).toEqual(
+      new Set(["you start each item"]),
     );
-    expect(
-      links.map((node) => [node.props["data-settings-link"], node.props["data-text"]]),
-    ).toEqual([["factory", true]]);
+    expect(textOf(root)).not.toContain("waits for you to start");
   });
 });

@@ -1,6 +1,12 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  MessageSquareIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import { memo } from "react";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 
@@ -27,14 +33,13 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   SidebarFooter,
-  SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarTrigger,
   useSidebarMobile,
 } from "../ui/sidebar";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
-import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
+import { isAppModalPage, isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
@@ -168,18 +173,20 @@ function SidebarUtilityItem({
   icon,
   label,
   onClick,
+  isActive = false,
   className,
 }: {
   icon: ReactNode;
   label: string;
   onClick: () => void;
+  isActive?: boolean;
   className?: string;
 }) {
   return (
     <SidebarMenuItem className={cn("shrink-0", className)}>
       <SharedTooltipTrigger
         render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+          <SidebarMenuButton aria-label={label} isActive={isActive} onClick={onClick} size="icon">
             {icon}
           </SidebarMenuButton>
         }
@@ -195,12 +202,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const isOnUtilityPage = useLocation({
-    select: (location) => isSidebarUtilityPage(location.pathname),
+  const isOnThreads = useLocation({
+    select: ({ pathname }) => !isSidebarUtilityPage(pathname) && !isAppModalPage(pathname),
   });
-  // fd: Work and Factory keep their own entries and Settings one click away.
-  const isOnWorkOrFactory = useLocation({
-    select: (location) => location.pathname === "/work" || location.pathname === "/factory",
+  const isOnPullRequests = useLocation({
+    select: (location) => location.pathname === "/pull-requests",
   });
   const pullRequestsSupported = usePullRequestsSupported();
   const closeMobileSidebar = () => {
@@ -209,6 +215,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     }
   };
   const handlePullRequestsClick = () => {
+    // Navigating again would drop the open pull request from the URL.
+    if (isOnPullRequests) return;
     closeMobileSidebar();
     void navigate({
       to: "/pull-requests",
@@ -227,57 +235,46 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/usage" });
   };
 
-  const handleBackClick = () => {
+  const handleThreadsClick = () => {
+    if (isOnThreads) return;
     closeMobileSidebar();
     void navigateToMainApp();
   };
 
   return (
-    <SidebarMenu className="flex-row items-center">
-      {isOnUtilityPage ? (
-        <SidebarMenuItem className="min-w-0 flex-1">
-          <SidebarMenuButton onClick={handleBackClick}>
-            <ArrowLeftIcon />
-            <span>
-              <T>Back</T>
-            </span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ) : null}
-      {isOnWorkOrFactory ? (
-        <>
-          <WorkSidebarItem />
-          <FactorySidebarItem />
-        </>
-      ) : isOnUtilityPage ? null : (
-        <>
-          {pullRequestsSupported ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt`Pull requests`}
-              onClick={handlePullRequestsClick}
-            />
-          ) : null}
-          <WorkSidebarItem />
-          <FactorySidebarItem />
-          <SidebarUtilityItem
-            icon={<ChartNoAxesColumnIcon />}
-            label={gt`Usage`}
-            onClick={handleUsageClick}
-          />
-        </>
-      )}
-      <SidebarThreadUndoNotice />
-      {isOnUtilityPage && !isOnWorkOrFactory ? null : (
+    // fd: the same entries on every page, so each stays where it was when switching between them.
+    // A plain list, without SidebarMenu's gap, so all six fit the narrowest sidebar.
+    <ul className="flex w-full min-w-0 items-center">
+      <SidebarUtilityItem
+        icon={<MessageSquareIcon />}
+        label={gt`Threads`}
+        isActive={isOnThreads}
+        onClick={handleThreadsClick}
+      />
+      {pullRequestsSupported ? (
         <SidebarUtilityItem
-          icon={<SettingsIcon />}
-          label={gt`Settings`}
-          onClick={handleSettingsClick}
-          // Pushes right on its own; after an item that holds the auto margin it sits beside it.
-          className="ml-auto [.ml-auto~&]:ml-0"
+          icon={<PullRequestGlyph.pullRequest />}
+          label={gt`Pull requests`}
+          isActive={isOnPullRequests}
+          onClick={handlePullRequestsClick}
         />
-      )}
-    </SidebarMenu>
+      ) : null}
+      <WorkSidebarItem />
+      <FactorySidebarItem />
+      <SidebarUtilityItem
+        icon={<ChartNoAxesColumnIcon />}
+        label={gt`Usage`}
+        onClick={handleUsageClick}
+      />
+      <SidebarThreadUndoNotice />
+      <SidebarUtilityItem
+        icon={<SettingsIcon />}
+        label={gt`Settings`}
+        onClick={handleSettingsClick}
+        // Pushes right on its own; after an item that holds the auto margin it sits beside it.
+        className="ml-auto [.ml-auto~&]:ml-0"
+      />
+    </ul>
   );
 });
 

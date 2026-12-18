@@ -5049,6 +5049,12 @@
   "0cb3ef0a31d378bd": [["count"], "h"],
   "1c5bbc27975de5fd": [["count"], "d"],
   "c43bf503e3b39e97": ["blocked ", ["elapsed"]],
+  "eed5e0712426737e": "Asks you",
+  "410c918e598b5c44": "Ready to merge",
+  "e9d598b185476a2d": "Verify failed",
+  "dc4178052c085e1f": [["stage"], " stopped"],
+  "dcc544a76fc0c5a7": ["Stopped in ", ["stage"]],
+  "e90f1fd54ed336d4": "Plan ready",
   "11a79e2a909f81a2": [
     [
       "count",
@@ -5757,9 +5763,13 @@
   "c7eee0dc6ca34974": "Cancelled",
   "b677f985b6935ff9": "Unknown",
   "59abfaf45647c146": ["before ", ["key"]],
+  "b96c50c3a1c4bc2b": [["place"], "st"],
+  "a5a93fe002ca36ff": [["place"], "nd"],
+  "5a034632618c94ec": [["place"], "rd"],
+  "94ca918eb444646b": [["place"], "th"],
   "c6b95b5e2277db08": "Waits on you",
-  "134892abcf853ebb": ["after ", ["key"]],
-  "d09e51ec3cc7ad40": "Next",
+  "1e46cba0dd8f2dd9": ["Waits on ", ["key"]],
+  "99f44a2fb3445996": ["Queued ", ["place"]],
   "316c51f5ae60085f": ["waits on ", ["key"]],
   "7b316e4cbec18d27": ["waits on ", ["key"], " and ", ["count"], " more"],
   "5ce061e90923e7b0": ["Waits on ", ["keys"]],
@@ -7825,8 +7835,7 @@
   "6cf8e3fc407b9cd7": "Local storage is unavailable or full. Try again after freeing space or allowing storage.",
   "58c9fc072b6ec7bd": "This saved view was removed",
   "014ce9d78c4cf59d": "Your name has been kept. Save it as a new view or cancel.",
-  "d56ee365797fccd0": "Views",
-  "05ab80fdd16c028c": "Modified view",
+  "14b4373cc4e23ae9": [["view"], " (modified)"],
   "9970a739c4907e43": [
     [
       "list",
@@ -14580,8 +14589,6 @@
   "f2fd6e03515d9abc": "Filter by involvement",
   "e6ba20b59a594ac7": "Filter by host",
   "47d7e9df6c3317f4": "Pull requests breadcrumb",
-  "d30468c73618914d": "Filter by provider",
-  "ab01f9bb26df7457": "All",
   "b665a3402d3b6132": "Refresh pull requests",
   "3e68dc9ebf575f54": "Pull requests",
   "0105dde41a49394c": [
@@ -14610,7 +14617,7 @@
     ],
     " link to the clipboard."
   ],
-  "a29603c0eaad2794": "Search pull requests, or label:bug",
+  "e46ba8360329ef8c": "Search by title or number, or label:bug",
   "15ee8bc75c1646fe": "Select a pull request first",
   "73b5306b70c02abc": "Loading pull requests…",
   "7b70b87449bbc2ac": "Update your T3 Code servers to browse pull requests.",
@@ -14621,7 +14628,6 @@
   "3dc32bdc83646cfd": "This host could not be read.",
   "fa32ec58bd3d6125": "All servers",
   "adb95d3bb4905033": "Sort pull requests",
-  "096c369a6b22480b": "Sort",
   "78ed532fd774df56": "Load more pull requests",
   "406cdde8249ecb16": "Narrow your search to find more pull requests.",
   "8101d1c902969bf7": "Could not load pull requests",
@@ -21780,9 +21786,6 @@
   "30e5685f395a35b8": "Open pull request",
   "196fdbad371c6631": "Open item",
   "108445da994290ce": "Resuming…",
-  "fefdf312fff9e9f3": "Resume",
-  "c473aaf93dfb864c": "Review plan",
-  "74a70575448e22cd": "Answer",
   "9f8512c6e69a6f95": "Resume without an answer",
   "62fb42b638eaedc1": "Stop after this stage",
   "5d4b16777d8d0444": "Cancelling…",
@@ -21794,6 +21797,7 @@
   "55cb8763f39ee9f5": "Factory",
   "6daa3c9d7835052a": "Loading Factory…",
   "babcd4b974e6ebd8": "Open pull request",
+  "fefdf312fff9e9f3": "Resume",
   "ec7ea4b11b2d8383": "More delivery actions",
   "aa9bd35439d94b81": "What this delivery needs next",
   "80bf071a846679dd": "Delivery counts",
@@ -21960,52 +21964,6 @@
     }
   ],
   "af2c6bd3f18c418b": "Add an evidence path",
-  "7b6e51c2d3825063": "Projects",
-  "3e18c56e9652931a": [
-    "All, ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " delivery"],
-        "other": [["count"], " deliveries"]
-      }
-    ]
-  ],
-  "73336a63180e357d": [
-    ["title"],
-    ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " delivery"],
-        "other": [["count"], " deliveries"]
-      }
-    ],
-    ", ",
-    [
-      "waiting",
-      "plural",
-      {
-        "one": [["waiting"], " needs you"],
-        "other": [["waiting"], " need you"]
-      }
-    ]
-  ],
-  "c48f93758f89a23b": [
-    ["title"],
-    ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " delivery"],
-        "other": [["count"], " deliveries"]
-      }
-    ]
-  ],
-  "b06efae1e6ac160c": "All",
   "c83de02fbce8032a": "open",
   "8a8fed3a286513a8": "merged",
   "55dd27c798809fa0": "closed without merging",
@@ -22049,8 +22007,11 @@
   "8ef0fae8e374c375": "Loading deliveries…",
   "1b351acea405d1d5": "Factory breadcrumb",
   "8700463ce147b077": "Refresh deliveries",
+  "fdb7393d648a6667": "Search deliveries",
+  "94994c7b686dfe33": "you start each item",
   "04fa13268b1e6bd1": "Factory is not available",
   "a8176b7646549478": "Connect to a server that offers Factory.",
+  "5ddda84a49710305": "Factory searches titles, keys and labels.",
   "80dfb3287e18cb1f": "Nothing running",
   "c7cdf5c529a594b0": "Nothing running.",
   "9bc440c5b22628ae": "Open Work",
@@ -22178,7 +22139,6 @@
     },
     " out"
   ],
-  "8839b11f54b25783": ["Since ", ["time"]],
   "54009b362769d59f": "Deliver",
   "f4028f46efa140eb": [
     "Earlier runs of this scheduled task (",
@@ -22207,29 +22167,22 @@
   "91335fa292c762a8": "More items are queued.",
   "a6e1d478878588a5": "Up next",
   "e89d61e474d27c04": "Waiting on other items",
-  "1cdbdb6e059110f2": "Waits on you",
-  "69961bb44d534f58": [
-    "after ",
+  "76ac505cbf2f6e5e": [
+    "Waits on",
+    " ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "fb6f256a0499a54f": [
-    "after ",
+  "f674228bf2a4ae95": [
+    "and ",
     {
       "i": 1,
       "v": "v"
     },
-    " and ",
-    {
-      "i": 2,
-      "v": "v"
-    },
     " more"
   ],
-  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
-  "a124061a83d46f7b": ["Merge the pull request of ", ["key"]],
   "b77abfc5df4e6a2c": "You",
   "5b9452d8167d0e4b": "Automatic",
   "2379b305ed4cc424": "Pipeline",
@@ -22269,6 +22222,14 @@
   "6817c805eeb5398e": "Open Factory",
   "8a590279df9fe1ee": "Stop delivery after this stage",
   "f1043493ec1eab15": "Deliver work item",
+  "ba5eee0d47020d55": ["Resume the delivery of ", ["key"]],
+  "c473aaf93dfb864c": "Review plan",
+  "a124061a83d46f7b": ["Merge the pull request of ", ["key"]],
+  "74a70575448e22cd": "Answer",
+  "c4ae99ea865868c5": "Applied filters",
+  "c298f16f40f8eff0": ["Remove filter ", ["filter"]],
+  "91856fb9cdf4773e": "Search by title, key or label",
+  "3fe9728594a7340c": "Clear filters",
   "7dfddc44ebc6addf": "Checking what cancelling it ends…",
   "ebcec93a4d919b01": [
     "Cancel the delivery of ",
@@ -22279,11 +22240,11 @@
     "?"
   ],
   "3060426f9f2a2610": "Cancel delivery",
-  "552ae1b4b2538872": "Status",
+  "adb575bbc4b57295": "State",
+  "4d4ee2add914ffb0": "Project",
   "9ca409a0fc81ab38": "Priority",
   "be7b96e8255dbe82": "Assignee",
   "08913452bb275c1b": "Labels",
-  "005e847276bb7f72": "Delivery",
   "af992d403e6fbed1": "Updated",
   "46ef16d72c0ec8c4": "Columns",
   "dfd70c724f680ab4": "Show fewer",
@@ -22328,6 +22289,18 @@
   "48237d277d5101ef": "Repository status",
   "37572cd48126e831": "Checkout snapshot",
   "5c980d63e0165a33": "Reading repositories…",
+  "39b3d38f16fdd54e": ["Project: ", ["project"]],
+  "37b43c7895e8d09f": [["count"], "+ need you"],
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs you"],
+        "other": [["count"], " need you"]
+      }
+    ]
+  ],
   "f9e285c8f87d248f": [["context"], " context · ", ["output"], " max output tokens"],
   "e19c1bd7e346de6c": [["context"], " context tokens"],
   "9a77035f0b2733cd": [["output"], " max output tokens"],
@@ -22339,6 +22312,19 @@
       "v": "v"
     }
   ],
+  "4b4347a583a51a97": "Needs you",
+  "7c6f98e9f854cf67": "Waiting on others",
+  "58eefedd622a1ab3": ["State: ", ["value"]],
+  "27de724ade01fc62": ["Involvement: ", ["value"]],
+  "728b2e808d6ee4d9": ["Author: ", ["value"]],
+  "c0b7b015b5eabe29": ["Label: ", ["value"]],
+  "5b23566dffc9a6fb": ["Review: ", ["value"]],
+  "48ef6f113943c454": ["Checks: ", ["value"]],
+  "c3f9741d7bcc0ec9": ["Host: ", ["value"]],
+  "be6f84667b95d2e9": ["Server: ", ["value"]],
+  "157fff4c984665e4": "Checks failing",
+  "39e15c4269cce207": ["Conflicts with ", ["branch"]],
+  "cd5ecc149906cb2e": "Ready to merge",
   "1e4933883a9bc32f": "Review concern",
   "be53fcb88a74fd09": "Edit",
   "38cff4f1fa314e4a": "Restore",
@@ -22713,10 +22699,7 @@
   "28406b260dd27b2b": "Status",
   "29e7930e8c30a0e0": "Fix version",
   "88e0ecb9c41a9081": ["Released (", ["count"], ")"],
-  "c0b7b015b5eabe29": ["Label: ", ["value"]],
   "2e388bd6c8a6e169": [["field"], ": ", ["value"]],
-  "c4ae99ea865868c5": "Applied filters",
-  "c298f16f40f8eff0": ["Remove filter ", ["filter"]],
   "06112259dacac7e6": [
     [
       "count",
@@ -22757,7 +22740,6 @@
       }
     ]
   ],
-  "09e409a914e00842": "Filter",
   "41247340a35ef8e7": "More…",
   "623e08a9336bbcbc": "No listed item has a label.",
   "fd5eddd00ef5ee0c": [["key"], ": fix version ", ["version"], " removed"],
@@ -22928,7 +22910,7 @@
   "fb40693aea388a7f": [["status"], " is not in this item's workflow."],
   "0e523f2dbfc00b64": ["Actions for ", ["key"]],
   "a49da190d84e03d9": ["Title of ", ["key"]],
-  "83295048fb9a7ed8": ["Status of ", ["key"]],
+  "95fc595274fe6740": ["Status: ", ["status"]],
   "6738d52f5e7831f6": "Assignee",
   "cc3cd8e5d9a5be7c": "Find a person…",
   "ad11534ec878a1f3": "Status",
@@ -22948,16 +22930,14 @@
   "7cc0cd9b89a2ce75": "Blocked by",
   "1d96d3ae7365d101": "Blocking",
   "9ec2ab8913984e04": "Relationships",
+  "661b17413a470232": "Queued",
   "8bf6e089fb51b05d": "Work items",
   "a8f0966637fdbc4a": "Nothing open",
   "189a56e81b75c8dd": "Nothing open matches this search",
   "2b49b73c23b4f900": "Nothing open matches these filters",
-  "7396d44bd1e6a2d7": "Clear search",
-  "edbf20fd9c940163": "Clear filters",
   "305c6d9be41b94f6": ["Refreshed ", ["time"]],
   "a79fcdffa7d74d5d": "Open search",
   "e0cd72282aadea88": "Search work",
-  "91856fb9cdf4773e": "Search by title, key or label",
   "91f16894fc129731": "Layout",
   "8542eed2eb4b7c54": "List",
   "8bd7c4a230951341": "Board",
@@ -22981,8 +22961,6 @@
     },
     ". It stays listed until the list changes."
   ],
-  "0b1034cba43f1eb3": "Load more items",
-  "3fe9728594a7340c": "Clear filters",
   "8a7c410410603e66": "No Work sources",
   "9dc61c4d451ce179": "Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to this project.",
   "2253352adc39d2b0": "Track this project's work",

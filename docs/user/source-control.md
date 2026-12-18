@@ -64,7 +64,8 @@ Commits and publishing remain separate operations for each repository.
 
 - **Create**: Commit, push, and open PRs from a thread's Git actions. Configure AI-generated commit/PR writing style in **Settings → Source control → Commits & pull requests** (**Repository conventions** or **Custom instructions**).
 - **Review**: Open **Pull requests** to inspect diffs, comments, checks, commits, and request reviewers. Draft line comments stay local until submitted. If new commits are pushed while you review, click **Load new commits** before merging or submitting.
-- **Saved views**: Save and update filter/sort setups under **Views → Save current view** (stored per device).
+- **What needs you**: The list starts with **Needs you**: pull requests ready to merge, waiting on your review, or yours with changes requested, failing checks or conflicts, each saying why. **Waiting on others** and **Others** follow.
+- **Saved views**: Save and update filter/sort setups with the bookmark button → **Save current view** (stored per device).
 - **Mark files viewed**: Check off files in the **Code** tab to collapse them (reopens as **Changed** on new pushes). Syncs natively with GitHub; stored on your T3 Code server for other hosts.
 - **Mobile**: Open **Pull requests** across environments (cached lists, details, guides, and diffs stay readable offline). Tap **Work on PR** to start a worktree thread on the PR's branch. Where the server offers it, **AI helpers → Review with agent** starts a review in its own thread; tap the review's row there to post or discard the concerns it proposes. Editing a concern's text is done on web or desktop.
 - **Quick actions & options**:

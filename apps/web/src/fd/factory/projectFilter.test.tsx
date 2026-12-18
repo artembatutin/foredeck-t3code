@@ -8,21 +8,12 @@ import {
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { FactoryFinishedDelivery } from "@t3tools/contracts/fd/factory";
 import { defaultParseSearch, defaultStringifySearch } from "@tanstack/react-router";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-// GT is initialized only in the browser; its <T> renders the English source here.
-vi.mock("gt-react", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("gt-react")>()),
-  T: ({ children }: { children?: unknown }) => children ?? null,
-  useGT: () => (strings: TemplateStringsArray | object) =>
-    Array.isArray(strings) ? strings.join("") : () => "label",
-}));
-
-import { FactoryProjectChips } from "./FactoryProjectChips";
 import {
   factoryChosenProject,
-  factoryProjectChips,
+  factoryProjectChoices,
+  factorySearchMatch,
   narrowFactoryToProject,
   validateFactorySearch,
 } from "./projectFilter";
@@ -79,22 +70,22 @@ const projects = [
   { environmentId, id: site, title: "site" },
 ];
 
-describe("factoryProjectChips", () => {
-  it("counts each project's deliveries not finished and those that need the owner", () => {
-    expect(factoryProjectChips({ rows, upNext, finished, titles })).toEqual([
-      { key: keyOf(app), title: "app", active: 2, needsYou: 1 },
-      { key: keyOf(site), title: "site", active: 2, needsYou: 1 },
+describe("factoryProjectChoices", () => {
+  it("counts each project's deliveries that need the owner", () => {
+    expect(factoryProjectChoices({ rows, upNext, finished, titles })).toEqual([
+      { key: keyOf(app), title: "app", needsYou: 1 },
+      { key: keyOf(site), title: "site", needsYou: 1 },
     ]);
   });
 
-  it("gives a chip to a project with only a queued item or only something finished", () => {
-    const chips = factoryProjectChips({
+  it("offers a project with only a queued item or only something finished", () => {
+    const choices = factoryProjectChoices({
       rows: [],
       upNext: [{ environmentId, projectId: app, rows: ["queued"] }],
       finished: [{ environmentId, deliveries: [ended("done", site)] }],
       titles,
     });
-    expect(chips.map((chip) => [chip.title, chip.active])).toEqual([
+    expect(choices.map(({ title, needsYou }) => [title, needsYou])).toEqual([
       ["app", 0],
       ["site", 0],
     ]);
@@ -121,27 +112,27 @@ describe("narrowFactoryToProject", () => {
 });
 
 describe("the chosen project", () => {
-  const chips = factoryProjectChips({ rows, upNext, finished, titles });
+  const choices = factoryProjectChoices({ rows, upNext, finished, titles });
 
   it("round-trips through the route's search parameters", () => {
     const query = defaultStringifySearch({ project: keyOf(site) });
     const search = validateFactorySearch(defaultParseSearch(query));
     expect(search).toEqual({ project: keyOf(site) });
-    expect(factoryChosenProject(chips, search.project, null)).toBe(keyOf(site));
+    expect(factoryChosenProject(choices, search.project, null)).toBe(keyOf(site));
     const all = validateFactorySearch(
       defaultParseSearch(defaultStringifySearch({ project: "all" })),
     );
-    expect(factoryChosenProject(chips, all.project, keyOf(app))).toBeNull();
+    expect(factoryChosenProject(choices, all.project, keyOf(app))).toBeNull();
   });
 
-  it("falls back to the one chosen last, and to all for a project without a chip", () => {
-    expect(factoryChosenProject(chips, undefined, keyOf(app))).toBe(keyOf(app));
-    expect(factoryChosenProject(chips, "env-1:gone", null)).toBeNull();
+  it("falls back to the one chosen last, and to all for a project not offered", () => {
+    expect(factoryChosenProject(choices, undefined, keyOf(app))).toBe(keyOf(app));
+    expect(factoryChosenProject(choices, "env-1:gone", null)).toBeNull();
     expect(validateFactorySearch({ project: 7 })).toEqual({});
   });
 
   it("narrows nothing with a single project", () => {
-    const single = factoryProjectChips({
+    const single = factoryProjectChoices({
       rows: [row("app-running", app)],
       upNext: [],
       finished: [],
@@ -151,47 +142,17 @@ describe("the chosen project", () => {
   });
 });
 
-describe("FactoryProjectChips", () => {
-  const draw = (chips: ReturnType<typeof factoryProjectChips>, chosen: string | null) =>
-    renderToStaticMarkup(<FactoryProjectChips chips={chips} chosen={chosen} onChoose={() => {}} />);
-
-  it("draws no row for a single project", () => {
-    const single = factoryProjectChips({
-      rows: [row("app-running", app)],
-      upNext: [{ environmentId, projectId: app, rows: ["queued"] }],
-      finished,
-      titles: new Map([[keyOf(app), "app"]]),
-    }).filter((chip) => chip.key === keyOf(app));
-    expect(single).toHaveLength(1);
-    expect(draw(single, null)).toBe("");
+describe("the Factory search", () => {
+  it("finds every word in the title, key or labels, in any case", () => {
+    const matches = factorySearchMatch(" Booking  BUG ")!;
+    expect(matches({ title: "Booking calendar", key: "fd-1", labels: ["bug"] })).toBe(true);
+    expect(matches({ title: "Booking calendar", key: "fd-1", labels: [] })).toBe(false);
+    expect(factorySearchMatch("fd-1")!({ title: "Other", key: "fd-1" })).toBe(true);
+    expect(factorySearchMatch("  ")).toBeNull();
   });
 
-  it("says which chip is pressed, one number a chip, and marks a project that needs the owner", () => {
-    const chips = factoryProjectChips({
-      rows: [row("app-blocked", app, true), row("site-running", site)],
-      upNext,
-      finished,
-      titles,
-    });
-    const html = draw(chips, keyOf(site));
-    const buttons = [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map(([button]) => button);
-    expect(buttons).toHaveLength(3);
-    expect(buttons.map((button) => /aria-pressed="true"/.test(button))).toEqual([
-      false,
-      false,
-      true,
-    ]);
-    // All counts every project's; a project's number is in the warning tone when an item there
-    // needs the owner.
-    expect(buttons.map((button) => [...button.matchAll(/>(\d+)</g)].map(([, n]) => n))).toEqual([
-      ["2"],
-      ["1"],
-      ["1"],
-    ]);
-    expect(buttons.map((button) => /text-warning-foreground/.test(button))).toEqual([
-      false,
-      true,
-      false,
-    ]);
+  it("keeps the search in the link", () => {
+    expect(validateFactorySearch({ q: "bug" })).toEqual({ q: "bug" });
+    expect(validateFactorySearch({ q: "" })).toEqual({});
   });
 });

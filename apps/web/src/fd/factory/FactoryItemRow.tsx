@@ -78,16 +78,15 @@ const OWNED_LABELS: ReadonlyArray<string> = [FACTORY_AUTOPILOT_LABEL];
 
 /**
  * A Factory row of a Work item, drawn and edited as Work's own row is, its Factory moves last in
- * its menu. The delivery's state has its own column (`delivery`, `deliveryBelow`), so the glyph and
- * the status are the item's alone; `children` sit under the row.
+ * its menu. `children` sit under the row.
  */
 export function FactoryItemRow({
   environmentId,
   projectId,
   item,
-  place,
-  delivery,
-  deliveryBelow,
+  project,
+  state,
+  time,
   move,
   renderMenuItems,
   onOpen,
@@ -97,9 +96,12 @@ export function FactoryItemRow({
   environmentId: EnvironmentId;
   projectId: ProjectId;
   item: WorkItemSummary;
-  place?: ReactNode;
-  delivery?: ReactNode;
-  deliveryBelow?: ReactNode;
+  /** The project's name, where the page lists several. */
+  project?: string | undefined;
+  /** What its delivery is doing or where it is queued, an `FdRowState`. */
+  state?: ReactNode;
+  /** What the row's time counts from. */
+  time?: string | undefined;
   move?: ReactNode;
   /** The row's own moves, drawn only while its menu is open. */
   renderMenuItems?: () => ReactNode;
@@ -136,7 +138,6 @@ export function FactoryItemRow({
       <WorkItemListRowView
         edits={row.edits}
         item={shown}
-        place={place}
         statusWorkflow={workflow}
         metaParts={workRowMeta(
           { item: shown, sourceLabel: "", sourceCount: 1, ownedLabels: OWNED_LABELS },
@@ -148,8 +149,9 @@ export function FactoryItemRow({
           editing.open.environmentId === environmentId &&
           workItemRefString(editing.open.ref) === workItemRefString(item.ref)
         }
-        delivery={delivery}
-        deliveryBelow={deliveryBelow}
+        project={project}
+        state={state}
+        time={time}
         move={move}
         onOpen={onOpen}
       />

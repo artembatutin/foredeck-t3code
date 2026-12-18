@@ -23,6 +23,16 @@ const host = vi.hoisted(() => ({
   navigated: [] as Array<unknown>,
 }));
 
+vi.mock("../../hooks/useSettings", () => ({ useClientSettings: () => "locale" }));
+vi.mock("../../components/ui/tooltip", async () => {
+  const { cloneElement } = await import("react");
+  return {
+    Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
+    TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+      cloneElement(render, {}, children),
+    TooltipPopup: () => null,
+  };
+});
 vi.mock("./state", async () => {
   const { Atom } = await import("effect/reactivity");
   const command = (label: string) => ({
@@ -165,9 +175,6 @@ async function mount(row: FactoryFleetRow) {
       <RegistryContext.Provider value={AtomRegistry.make()}>
         <FactoryFleetListRow
           row={row}
-          section={row.deliveryStatus === "running" ? "running" : "needsYou"}
-          metaParts={[]}
-          sinceTitle=""
           onOpen={() => {
             opened += 1;
           }}

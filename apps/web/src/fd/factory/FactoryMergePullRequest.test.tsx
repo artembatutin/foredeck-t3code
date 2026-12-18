@@ -37,6 +37,16 @@ const host = vi.hoisted(() => ({
   mergeOrder: [] as Array<string>,
 }));
 
+vi.mock("../../hooks/useSettings", () => ({ useClientSettings: () => "locale" }));
+vi.mock("../../components/ui/tooltip", async () => {
+  const { cloneElement } = await import("react");
+  return {
+    Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
+    TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+      cloneElement(render, {}, children),
+    TooltipPopup: () => null,
+  };
+});
 vi.mock("./state", async () => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
   const command = (label: string) => ({
@@ -259,8 +269,6 @@ const mergeable = {
 
 let registry: AtomRegistry.AtomRegistry;
 let renderer: ReactTestRenderer | undefined;
-/** What the Work row's slot handed its row. */
-let handed: { hint: unknown; pullRequestLine: unknown } | undefined;
 
 beforeEach(() => {
   registry = AtomRegistry.make();
@@ -272,7 +280,6 @@ afterEach(async () => {
   for (const settle of host.settle) settle();
   await act(() => renderer?.unmount());
   renderer = undefined;
-  handed = undefined;
   host.takesDone = null;
   host.closePermitted = true;
   host.closeRefusal = null;
@@ -285,25 +292,22 @@ afterEach(async () => {
 });
 
 const fleetRow = () => (
-  <FactoryFleetListRow
-    row={host.fleetRows[0] as FactoryFleetRow}
-    section="needsYou"
-    metaParts={[]}
-    sinceTitle=""
-    onOpen={() => undefined}
-  />
+  <FactoryFleetListRow row={host.fleetRows[0] as FactoryFleetRow} onOpen={() => undefined} />
 );
 const workRow = () => (
-  <FactoryWorkRowSignal.Action
+  <FactoryWorkRowSignal.Delivery
     environmentId={environmentId}
-    projectId={projectId}
     item={{ ref: itemRef, key: "FD-12", invalid: null } as never}
+    onOpen={() => undefined}
   >
-    {(hint, merge, pullRequestLine) => {
-      handed = { hint, pullRequestLine };
-      return <section>{merge}</section>;
-    }}
-  </FactoryWorkRowSignal.Action>
+    {(delivery) => (
+      <section>
+        {delivery?.state}
+        {delivery?.move}
+        {delivery?.below}
+      </section>
+    )}
+  </FactoryWorkRowSignal.Delivery>
 );
 
 async function mount(...surfaces: ReadonlyArray<() => ReactNode>) {
@@ -503,8 +507,16 @@ describe("a pending merge", () => {
 });
 
 describe("a Work row waiting on its owner's merge", () => {
-  it("is handed the pull request's one line for its meta", async () => {
-    await mount(workRow);
-    expect(handed).toEqual({ hint: "merge", pullRequestLine: PULL_REQUEST_LINE });
+  it("says the same state and offers the same button as the Factory view's row", async () => {
+    await mount(fleetRow, workRow);
+    const said = [0, 1].map((index) => ({
+      phrase: textOf(surface(index).find((node) => node.props["data-row-state-phrase"] === "")),
+      merge: buttons(surface(index), "Merge").map((button) => button.props["aria-label"]),
+    }));
+    expect(said[0]).toEqual({
+      phrase: "Ready to merge",
+      merge: ["Merge the pull request of FD-12"],
+    });
+    expect(said[1]).toEqual(said[0]);
   });
 });

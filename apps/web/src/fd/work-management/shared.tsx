@@ -184,6 +184,12 @@ export function WorkPriorityMark({
   );
 }
 
+/** A status's name: the tracker's own where it has one. */
+export const workStatusName = (
+  status: WorkShownStatus,
+  messages: ReturnType<typeof useMessages>,
+): string => status.name ?? messages(STATUS_LABELS[status.status]);
+
 /** A status's name in its mark's colour: the tracker's name where it has one. */
 export function WorkStatusBadge({
   status,

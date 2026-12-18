@@ -16,7 +16,7 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, EllipsisIcon } from "lucide-react";
+import { EllipsisIcon } from "lucide-react";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -30,6 +30,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { Button } from "../../components/ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { Input } from "../../components/ui/input";
 import {
   Menu,
@@ -546,12 +547,8 @@ const forgetLastClick = () => {
 };
 
 /** Whether a key on an item's focused row or card starts renaming it. */
-export const workRenameKey = (event: KeyboardEvent, enter: boolean): boolean =>
-  !event.altKey &&
-  !event.ctrlKey &&
-  !event.metaKey &&
-  !event.shiftKey &&
-  (event.key === "F2" || (enter && event.key === "Enter"));
+const isRenameKey = (event: KeyboardEvent): boolean =>
+  !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "F2";
 
 /**
  * One row's or card's edits: its meta's priority and assignee, its title in place, and its
@@ -651,13 +648,19 @@ export function useWorkItemQuickEdit({
   ) : null;
   return {
     metaEdit,
-    /** The item's status badge: where the status can be set here, it opens the statuses. */
-    statusControl: (badge: ReactNode): ReactNode =>
+    /** The item's status mark: where the status can be set here, it opens the statuses. */
+    statusControl: (mark: ReactNode, name: string): ReactNode =>
       status === null || !writable ? (
-        badge
+        <Tooltip>
+          <TooltipTrigger render={<span className="pointer-events-auto flex" />}>
+            {mark}
+            <span className="sr-only">{name}</span>
+          </TooltipTrigger>
+          <TooltipPopup>{name}</TooltipPopup>
+        </Tooltip>
       ) : (
-        <WorkRowStatusMenu status={status} label={gt`Status of ${{ key: item.key }}`}>
-          {badge}
+        <WorkRowStatusMenu status={status} label={gt`Status: ${{ status: name }}`} name={name}>
+          {mark}
         </WorkRowStatusMenu>
       ),
     renaming,
@@ -695,10 +698,10 @@ export function useWorkItemQuickEdit({
       window.clearTimeout(lastClick.timer);
       lastClick = { owner, timer: null };
     },
-    /** F2, and Enter where `enter`, rename the item from its focused opener; Shift+F10 opens the menu. */
-    onKeyDown: (event: KeyboardEvent<HTMLElement>, enter: boolean) => {
+    /** F2 renames the item from its focused opener; Shift+F10 opens the menu. */
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (!menuOffered) return;
-      if (startRename !== null && event.target === focusTarget() && workRenameKey(event, enter)) {
+      if (startRename !== null && event.target === focusTarget() && isRenameKey(event)) {
         event.preventDefault();
         startRename();
         return;
@@ -754,16 +757,18 @@ const NO_LABEL_COUNTS: ReadonlyMap<string, number> = new Map();
 const noLabelCounts = () => NO_LABEL_COUNTS;
 
 /**
- * A row's status badge as the menu of the statuses the item can move to, the same rows as its
+ * A row's status mark as the menu of the statuses the item can move to, the same rows as its
  * right-click menu's Status. The statuses are read only while it is open.
  */
 function WorkRowStatusMenu({
   status,
   label,
+  name,
   children,
 }: {
   status: () => WorkItemMenuStatus;
   label: string;
+  name: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -776,23 +781,25 @@ function WorkRowStatusMenu({
         if (next) status()?.onOpen?.();
       }}
     >
-      <MenuTrigger
-        render={
-          <button
-            type="button"
-            data-row-control="status"
-            aria-label={label}
-            className="group/status pointer-events-auto relative z-10 flex min-w-0 cursor-pointer items-center gap-0.5 rounded-sm outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:opacity-80"
-          />
-        }
-      >
-        {children}
-        {/* Says the badge opens a menu, once the row is pointed at or holds focus. */}
-        <ChevronDownIcon
-          aria-hidden
-          className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/work-item:opacity-100 group-focus-within/work-item:opacity-100 group-data-popup-open/status:opacity-100"
-        />
-      </MenuTrigger>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <button
+                  type="button"
+                  data-row-control="status"
+                  aria-label={label}
+                  className="-m-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/10"
+                />
+              }
+            />
+          }
+        >
+          {children}
+        </TooltipTrigger>
+        <TooltipPopup>{name}</TooltipPopup>
+      </Tooltip>
       <MenuPopup align="start">
         {shown === null ? null : (
           <WorkMoveMenuItems

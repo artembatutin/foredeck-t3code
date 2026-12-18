@@ -1,12 +1,12 @@
 import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { Plug2Icon, SearchIcon } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { isElectron } from "~/env";
+import { FdPageRefreshButton } from "~/fd/page-header";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
-import { RefreshIcon } from "../ui/refresh-icon";
 import {
   WorkspaceBreadcrumb,
   WorkspaceBreadcrumbItem,
@@ -88,10 +88,12 @@ export function PullRequestsColumn({
   onInvolvement,
   onState,
   onHost,
+  projectMenu,
   searchInput,
   sortMenu,
   filtersMenu,
   savedViewsMenu,
+  filterChips,
   rightPanelControl,
   titlebarControls,
   rightPanelOpen,
@@ -109,10 +111,12 @@ export function PullRequestsColumn({
   onInvolvement: (involvement: PullRequestInvolvement) => void;
   onState: (state: PullRequestListState) => void;
   onHost: (host: string | undefined) => void;
+  projectMenu: ReactNode;
   searchInput: ReactNode;
   sortMenu: ReactNode;
   filtersMenu: ReactNode;
   savedViewsMenu: ReactNode;
+  filterChips: ReactNode;
   rightPanelControl: ReactNode;
   titlebarControls: ReactNode;
   rightPanelOpen: boolean;
@@ -179,7 +183,8 @@ export function PullRequestsColumn({
       inert={maximizedAway}
       className={cn(
         "@container/pr-list flex min-h-0 min-w-0 flex-col overflow-x-hidden bg-background",
-        maximizedAway ? "w-0 flex-none" : "flex-1",
+        // Out of the way at its own width, so its rows do not reflow and lose the scroll position.
+        maximizedAway ? "invisible absolute inset-0" : "flex-1",
       )}
     >
       <WorkspacePageHeader
@@ -241,9 +246,13 @@ export function PullRequestsColumn({
                 topbarSearchFocusedRef.current = focused;
               }}
             />
-            <PullRequestRefreshControl compact refreshing={refreshing} onRefresh={onRefresh} />
           </div>
         ) : null}
+        <FdPageRefreshButton
+          label={gt`Refresh pull requests`}
+          refreshing={refreshing}
+          onClick={onRefresh}
+        />
         {rightPanelControl}
       </WorkspacePageHeader>
 
@@ -254,26 +263,13 @@ export function PullRequestsColumn({
         <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
           <div className="flex flex-col gap-3">
             <div ref={inFlowSearchRef} className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 basis-full @lg/pr-list:basis-0 @lg/pr-list:flex-1">
-                {searchInput}
-              </div>
-              {sortMenu}
+              {projectMenu}
+              <div className="min-w-0 flex-1 basis-36">{searchInput}</div>
               {filtersMenu}
+              {sortMenu}
               {savedViewsMenu}
-              <PullRequestCompactFilterMenu
-                label={gt`Filter by provider`}
-                outlined
-                iconOnly={host !== undefined}
-                triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
-                triggerLabel={gt({ context: "all providers" })`All`}
-                value={host ?? ""}
-                options={hostMenuOptions}
-                onChange={(next) => onHost(next === "" ? undefined : next)}
-              />
-              {!condensed ? (
-                <PullRequestRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-              ) : null}
             </div>
+            {filterChips}
             <div ref={markerRef} aria-hidden className="-mt-3 h-px w-full" />
           </div>
 
@@ -281,28 +277,5 @@ export function PullRequestsColumn({
         </WorkspacePageContainer>
       </div>
     </div>
-  );
-}
-
-function PullRequestRefreshControl({
-  compact = false,
-  refreshing,
-  onRefresh,
-}: {
-  compact?: boolean;
-  refreshing: boolean;
-  onRefresh: () => void;
-}) {
-  const gt = useGT();
-  return (
-    <Button
-      size={compact ? "icon-sm" : "icon"}
-      variant={compact ? "ghost" : "outline"}
-      aria-label={gt`Refresh pull requests`}
-      onClick={onRefresh}
-      disabled={refreshing}
-    >
-      <RefreshIcon size="md" refreshing={refreshing} />
-    </Button>
   );
 }

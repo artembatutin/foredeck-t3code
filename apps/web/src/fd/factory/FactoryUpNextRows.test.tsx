@@ -29,17 +29,15 @@ vi.mock("../work-management", () => ({}));
 vi.mock("./FactoryItemRow", () => ({
   FactoryItemRow: ({
     item,
-    place,
-    delivery,
+    state,
     renderMenuItems,
   }: {
     item: { key: string };
-    place: number | null;
-    delivery?: ReactNode;
+    state?: ReactNode;
     renderMenuItems?: () => ReactNode;
   }) => (
-    <div data-row={item.key} data-place={place}>
-      <span data-delivery>{delivery}</span>
+    <div data-row={item.key}>
+      <span data-state>{state}</span>
       {renderMenuItems?.()}
     </div>
   ),
@@ -135,20 +133,18 @@ const rows = (root: ReactTestInstance) =>
 
 const part = (row: ReactTestInstance, name: string) =>
   row.find((node) => node.type === "span" && node.props[name] === true);
-const placeOf = (row: ReactTestInstance) => String(row.props["data-place"] ?? "");
-const deliveryOf = (row: ReactTestInstance) => text(part(row, "data-delivery"));
+const stateOf = (row: ReactTestInstance) => text(part(row, "data-state"));
 const folds = (root: ReactTestInstance) =>
   root.findAll((node) => node.type === "button" && node.props["aria-expanded"] !== undefined);
 
 describe("FactoryUpNextRows", () => {
-  it("numbers the rows that can start and says nothing more of a plain one", () => {
+  it("says where each row that can start stands", () => {
     const { root } = render(false);
     const shownRows = rows(root);
-    expect(shownRows.map((row) => [row.props["data-row"], placeOf(row)])).toEqual([
-      ["fd-ready1", "1"],
-      ["fd-ready2", "2"],
+    expect(shownRows.map((row) => [row.props["data-row"], stateOf(row)])).toEqual([
+      ["fd-ready1", "Queued 1st"],
+      ["fd-ready2", "Queued 2nd"],
     ]);
-    for (const row of shownRows) expect(deliveryOf(row)).toBe("");
   });
 
   it("cuts each list at eight rows, the rest shown and taken away by the line under it", () => {
@@ -157,8 +153,9 @@ describe("FactoryUpNextRows", () => {
       false,
       keys.map((key) => ({ item: item(key), source })),
     );
-    const places = () => rows(root).map((row) => [row.props["data-row"], placeOf(row)]);
-    const all = keys.map((key, index) => [key, String(index + 1)]);
+    const places = () => rows(root).map((row) => [row.props["data-row"], stateOf(row)]);
+    const ordinals = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
+    const all = keys.map((key, index) => [key, `Queued ${ordinals[index]}`]);
     const line = () => folds(root).at(-1)!;
     expect(places()).toEqual(all.slice(0, 8));
     expect(text(line())).toBe("Show 2 more");
@@ -172,7 +169,7 @@ describe("FactoryUpNextRows", () => {
   it("still names the item a row moved ahead for", () => {
     const { root } = render(false, [{ item: item("fd-ahead1"), source, before: "fd-later1" }]);
     const [row] = rows(root);
-    expect(deliveryOf(row!)).toBe("before fd-later1");
+    expect(stateOf(row!)).toBe("Queued 1stbefore fd-later1");
   });
 
   it("keeps an item waiting on its owner in place, unnumbered, saying it waits on you", () => {
@@ -183,12 +180,11 @@ describe("FactoryUpNextRows", () => {
       { item: item("fd-secnd1"), source },
     ]);
     const shownRows = rows(root);
-    expect(shownRows.map((row) => [row.props["data-row"], placeOf(row)])).toEqual([
-      ["fd-first1", "1"],
-      ["fd-owner1", ""],
-      ["fd-secnd1", "2"],
+    expect(shownRows.map((row) => [row.props["data-row"], stateOf(row)])).toEqual([
+      ["fd-first1", "Queued 1st"],
+      ["fd-owner1", "Waits on you"],
+      ["fd-secnd1", "Queued 2nd"],
     ]);
-    expect(shownRows.map(deliveryOf)).toEqual(["", "Waits on you", ""]);
   });
 
   it("folds the waiting ones under their own counted heading", () => {
@@ -208,17 +204,11 @@ describe("FactoryUpNextRows", () => {
       "fd-wait02",
       "fd-wait03",
     ]);
-    const after = waiting.map((row) =>
-      text(
-        row.find(
-          (node) =>
-            node.type === "span" &&
-            typeof node.props.className === "string" &&
-            node.props.className.includes("whitespace-nowrap"),
-        ),
-      ),
-    );
-    expect(after).toEqual(["after fd-ready1", "after fd-ready2 and 2 more", "after fd-wait01"]);
+    expect(waiting.map(stateOf)).toEqual([
+      "Waits on fd-ready1",
+      "Waits on fd-ready2and 2 more",
+      "Waits on fd-wait01",
+    ]);
     const blocker = waiting[0]!.find(
       (node) => node.type === "button" && text(node) === "fd-ready1",
     );

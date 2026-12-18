@@ -103,3 +103,16 @@ export function FdPageRefreshButton({
     </Button>
   );
 }
+
+/** A list's toolbar and its applied filters, which stay in view while the list scrolls. */
+export function FdPageControls({ children }: { readonly children: ReactNode }) {
+  return (
+    // Above z-10: list rows, cards and their controls raise parts to z-10 over their click target.
+    <div
+      data-fd-page-controls=""
+      className="sticky top-0 z-20 -mx-2 -mt-3 -mb-2 flex flex-col gap-2 bg-background px-2 pt-3 pb-2"
+    >
+      {children}
+    </div>
+  );
+}

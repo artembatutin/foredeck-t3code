@@ -6,7 +6,7 @@ export {
   workItemCloseGoesBack,
   type WorkRowMenuItems,
   type WorkRowSignal,
-  type WorkRowState,
+  type WorkRowDeliverySlot,
   type WorkSearch,
 } from "./WorkRouteView";
 export { workMoveTargets } from "./WorkMoveMenu";
@@ -42,12 +42,7 @@ export { useWorkToasts } from "./useWorkToasts";
  * An item's row as the Work list draws it, with its edits in place and its menu, for features
  * listing Work items the same way.
  */
-export {
-  useWorkItemListRow,
-  WorkItemGlyph,
-  type WorkItemRowEdit,
-  WorkItemListRowView,
-} from "./WorkItemListRow";
+export { useWorkItemListRow, type WorkItemRowEdit, WorkItemListRowView } from "./WorkItemListRow";
 export { useWorkItemRowEdit, useWorkRowQuickEdits } from "./useWorkItemRowEdit";
 
 /** Work's guarded writes and whether this session may send one, for features acting on an item. */

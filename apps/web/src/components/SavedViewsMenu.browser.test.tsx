@@ -34,12 +34,11 @@ function setup() {
   };
 }
 
+const viewsButton = (screen: Screen) =>
+  screen.container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+
 async function openMenu(screen: Screen) {
-  await act(() =>
-    screen.container
-      .querySelector<HTMLButtonElement>('[aria-label="Saved pull request views"]')!
-      .click(),
-  );
+  await act(() => viewsButton(screen).click());
 }
 
 async function choose(label: string) {
@@ -134,7 +133,7 @@ describe("SavedViewsMenu", () => {
     );
     await using screen = await render(menu());
     await screen.rerender(menu(other.preferences));
-    expect(screen.container.textContent).toContain("Review queue*");
+    expect(viewsButton(screen).getAttribute("aria-label")).toBe("Review queue (modified)");
     await openMenu(screen);
     await choose("Update saved view");
     expect(storedViews()).toEqual([
@@ -143,6 +142,6 @@ describe("SavedViewsMenu", () => {
     ]);
     await openMenu(screen);
     await choose("Other queue");
-    expect(screen.container.textContent).toContain("Other queue");
+    expect(viewsButton(screen).getAttribute("aria-label")).toBe("Other queue");
   });
 });
