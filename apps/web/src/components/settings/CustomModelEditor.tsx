@@ -51,6 +51,8 @@ export function CustomModelEditor({
   const m = useMessages();
   const [draft, setDraft] = useState<CustomModelDraft>(() => draftFromDefinition(entry));
   const [error, setError] = useState<string | null>(null);
+  // An id typed into the text field stays custom even when it passes through a preset's id.
+  const [typedIdKeys, setTypedIdKeys] = useState<ReadonlySet<string>>(() => new Set());
   const updateDraft = (next: SetStateAction<CustomModelDraft>) => {
     onDraftChange();
     setDraft(next);
@@ -111,6 +113,11 @@ export function CustomModelEditor({
     }
     const preset = presets.find((candidate) => candidate.id === value);
     if (!preset) return;
+    setTypedIdKeys((current) => {
+      const next = new Set(current);
+      next.delete(descriptor.key);
+      return next;
+    });
     updateDescriptor(descriptor.key, {
       id: preset.id,
       label: preset.label,
@@ -142,7 +149,9 @@ export function CustomModelEditor({
   };
 
   const idSelectValue = (descriptor: EditorDescriptor) =>
-    presets.some((preset) => preset.id === descriptor.id) ? descriptor.id : CUSTOM_ID_VALUE;
+    !typedIdKeys.has(descriptor.key) && presets.some((preset) => preset.id === descriptor.id)
+      ? descriptor.id
+      : CUSTOM_ID_VALUE;
 
   const renderChoice = (descriptor: EditorDescriptor, choice: EditorChoice) => (
     <div key={choice.key} className="flex items-center gap-2">
@@ -230,7 +239,10 @@ export function CustomModelEditor({
           <Input
             size="compact"
             value={descriptor.id}
-            onChange={(event) => updateDescriptor(descriptor.key, { id: event.target.value })}
+            onChange={(event) => {
+              setTypedIdKeys((current) => new Set(current).add(descriptor.key));
+              updateDescriptor(descriptor.key, { id: event.target.value });
+            }}
             placeholder="optionId"
             font="mono"
             className="w-36"
