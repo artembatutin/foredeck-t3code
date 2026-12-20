@@ -486,6 +486,11 @@ export function ScheduledTasksSettings(target: {
           </Button>
         }
       >
+        {connectedEnvironments.length > 0 && permittedEnvironments.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {gt`This connection can view scheduled tasks but cannot change them.`}
+          </p>
+        ) : null}
         {scope.kind === "unavailable" ? (
           <SettingsSection title={gt`Unavailable selection`}>
             <SettingsRow title={scope.message} />
