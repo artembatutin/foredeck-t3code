@@ -36,6 +36,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { refillLabel, ResetCredits, resetLabels } from "./UsageLimitsSection";
+import { usageLimitsEmptyReason } from "./usageEnvironmentSelection";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
 
 const PACE_LABEL = {
@@ -446,11 +447,13 @@ export function UsageLimitsSection({
   now,
   failedLabels,
   selectedEnvironmentIds,
+  environmentCount,
   wide = false,
 }: {
   readonly now: number;
   readonly failedLabels: readonly string[];
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
+  readonly environmentCount: number;
   readonly wide?: boolean;
 }) {
   const presentations = useAtomValueWhileVisible(
@@ -476,9 +479,13 @@ export function UsageLimitsSection({
       externalLinks.length === 0 &&
       quotaSources.length === 0 ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
-          {selected.size === 0
-            ? gt`Select an environment to see limits.`
-            : gt`No provider on the selected environments reports subscription limits.`}
+          {
+            {
+              connect: gt`Connect an environment to see limits.`,
+              select: gt`Select an environment to see limits.`,
+              "no-limits": gt`No provider on the selected environments reports subscription limits.`,
+            }[usageLimitsEmptyReason(environmentCount, selected.size)]
+          }
         </Text>
       ) : null}
       {quotaSources.map((source) => (
