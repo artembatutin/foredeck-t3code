@@ -89,3 +89,26 @@ export function addProjectCreateRowState(input: {
     subtitle: input.refused ? input.cannotAddSubtitle : input.subtitle,
   };
 }
+
+/**
+ * Clone needs both source control write and project creation on a connected environment.
+ * The reason shows only once the host has refused either scope, not while its answer is unknown.
+ */
+export function addProjectCloneRowState(input: {
+  readonly connected: boolean;
+  readonly mayWriteSourceControl: boolean;
+  readonly mayCreate: boolean;
+  readonly sourceControlRefused: boolean;
+  readonly createRefused: boolean;
+  readonly sourceReady: boolean;
+  readonly subtitle: string;
+  readonly cannotCloneSubtitle: string;
+}): { readonly ready: boolean; readonly subtitle: string } {
+  return {
+    ready: input.connected && input.mayWriteSourceControl && input.mayCreate && input.sourceReady,
+    subtitle:
+      input.sourceControlRefused || input.createRefused
+        ? input.cannotCloneSubtitle
+        : input.subtitle,
+  };
+}
