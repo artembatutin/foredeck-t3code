@@ -89,6 +89,7 @@ import {
   type ScheduledTaskDraft as Draft,
 } from "./scheduledTaskDraft";
 import { settingsTargetsForProject } from "./settings-environment-filter.logic";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import {
   useScheduledTaskDestinationLabel,
   useScheduledTaskEditor,
@@ -841,7 +842,7 @@ function TaskForm({
     if (draft.schedule.mode === "once" && !offersOnce) {
       Dialog.alert(
         gt`Once is not available here`,
-        gt`This environment runs an older ${{ product: "T3 Code" }}. Update it to schedule a one-time task, or pick another schedule.`,
+        gt`This environment runs an older ${{ product: FOREDECK_PRODUCT_NAME }}. Update it to schedule a one-time task, or pick another schedule.`,
       );
       return;
     }

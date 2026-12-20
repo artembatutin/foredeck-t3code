@@ -92,7 +92,7 @@ describe("OutdatedServerUpdateSection", () => {
 
     expect(container.textContent).toContain("Update required");
     expect(container.textContent).toContain(
-      "This app needs a newer version of T3 Code on this machine.",
+      "This app needs a newer version of Foredeck on this machine.",
     );
     const notice = [...container.querySelectorAll("p")].find(
       (text) => text.textContent === environmentUpdatesNotice(),

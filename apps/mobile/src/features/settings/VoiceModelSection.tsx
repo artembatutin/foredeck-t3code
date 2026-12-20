@@ -17,6 +17,7 @@ import { AsyncResult } from "effect/reactivity";
 import { type ReactNode, useEffect, useState } from "react";
 import { Platform, Text as NativeText, View } from "react-native";
 import { m } from "../../i18n/messages";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -329,7 +330,7 @@ export function LocalModelChoice(props: {
             ? gt`Local model · ${{ size: formatBytes(active.size) }}`
             : voice.canManage
               ? gt`No model installed · Choose one to download`
-              : gt`No model installed · Add one using ${{ product: "T3 Code" }} on ${{ environment: props.label }}`
+              : gt`No model installed · Add one using ${{ product: FOREDECK_PRODUCT_NAME }} on ${{ environment: props.label }}`
       }
       selected={props.selected}
       onPress={() => {
