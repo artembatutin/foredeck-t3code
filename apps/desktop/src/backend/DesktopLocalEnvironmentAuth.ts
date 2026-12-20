@@ -2,6 +2,7 @@ import { bootstrapRemoteBearerSession } from "@t3tools/client-runtime/authorizat
 import type { RemoteEnvironmentRequestError } from "@t3tools/client-runtime/rpc";
 import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";
 import { currentDesktopBootstrapToken } from "@t3tools/shared/desktopBootstrapToken";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -111,7 +112,7 @@ export const make = Effect.gen(function* () {
             httpBaseUrl: config.httpBaseUrl.href,
             credential,
             clientMetadata: {
-              label: "T3 Code Desktop",
+              label: `${FOREDECK_PRODUCT_NAME} Desktop`,
               deviceType: "desktop",
             },
           }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient));
