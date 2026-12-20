@@ -78,6 +78,17 @@ export function newTerminalMenuSubtitle(
     : resolve(msg`Start another shell in this workspace`);
 }
 
+/** Android closes from its app bar button, so only iOS gets a Close terminal row in the menu. */
+export function closeTerminalMenuRow(input: {
+  readonly platform: string;
+  readonly canOperateTerminal: boolean;
+}): { readonly disabled: boolean } | null {
+  if (input.platform !== "ios") {
+    return null;
+  }
+  return { disabled: !input.canOperateTerminal };
+}
+
 /** Count the mounted terminal before sessions load, or new-terminal navigation may replace it with itself. */
 export function nextOpenTerminalId(input: {
   readonly listedTerminalIds: ReadonlyArray<string>;

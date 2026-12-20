@@ -6,6 +6,7 @@ import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
 
 import {
   basename,
+  closeTerminalMenuRow,
   newTerminalMenuSubtitle,
   nextOpenTerminalId,
   previousLiveTerminalId,
@@ -119,5 +120,24 @@ describe("newTerminalMenuSubtitle", () => {
     expect(newTerminalMenuSubtitle({ canOperateTerminal: true, workspaceRoot: null })).toBe(
       "Start another shell in this workspace",
     );
+  });
+});
+
+describe("closeTerminalMenuRow", () => {
+  it("gives iOS an enabled row when the connection can operate terminals", () => {
+    expect(closeTerminalMenuRow({ platform: "ios", canOperateTerminal: true })).toEqual({
+      disabled: false,
+    });
+  });
+
+  it("gives iOS a disabled row on a view-only connection", () => {
+    expect(closeTerminalMenuRow({ platform: "ios", canOperateTerminal: false })).toEqual({
+      disabled: true,
+    });
+  });
+
+  it("gives Android no row, since its app bar button closes the terminal", () => {
+    expect(closeTerminalMenuRow({ platform: "android", canOperateTerminal: true })).toBeNull();
+    expect(closeTerminalMenuRow({ platform: "android", canOperateTerminal: false })).toBeNull();
   });
 });
