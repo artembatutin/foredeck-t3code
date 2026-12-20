@@ -7133,6 +7133,7 @@
   "e8e508394f9ae7ab": "Attendez la fin des envois, ou relancez les envois échoués.",
   "477da4673de3dc5d": "Trop d’éléments de contexte",
   "b8e9427dcf37abec": "Retirez du contexte du brouillon et réessayez.",
+  "704d2d573e49d72b": "Some images were not added",
   "7f900c33fec31cf9": [
     [
       "count",
@@ -10523,6 +10524,7 @@
     ]
   ],
   "875071cd22e01c61": "Impossible de coller l’image",
+  "a0142d44920d30e6": "Could not add image",
   "3b7c21201052446a": "Ajouter un commentaire",
   "360ead52d7163dcc": "Ajouter une image",
   "e0148ba13fb4142d": "Commenter",

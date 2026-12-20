@@ -6942,6 +6942,7 @@
   "e8e508394f9ae7ab": "Wait for uploads to finish, or retry failed uploads.",
   "477da4673de3dc5d": "Too many context items",
   "b8e9427dcf37abec": "Remove some context from the draft and try again.",
+  "704d2d573e49d72b": "Some images were not added",
   "7f900c33fec31cf9": [
     [
       "count",
@@ -10304,6 +10305,7 @@
     ]
   ],
   "875071cd22e01c61": "Could not paste image",
+  "a0142d44920d30e6": "Could not add image",
   "3b7c21201052446a": "Add Comment",
   "360ead52d7163dcc": "Add image",
   "e0148ba13fb4142d": "Comment",

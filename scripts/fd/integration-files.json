@@ -1617,6 +1617,9 @@
     "apps/mobile/src/features/threads/ThreadHeader.tsx": "Words its open-in-editor failure alert with formatEnvironmentQueryError, so the alert shows the error's message without its class name.",
     "apps/mobile/src/features/threads/DraftThreadHeader.tsx": "Words its Could not pull and Git action failed alerts with formatEnvironmentQueryError, so they show the error's message without its class name.",
     "apps/mobile/src/features/home/useThreadListActions.test.ts": "Keeps the alert message in its Dialog mock and checks the Could not pin thread alert shows a failed pin's message alone, or the connection-dropped sentence for an interrupted request. Gives its server-config mock the settings the title regeneration check reads.",
-    "apps/mobile/src/state/query.test.ts": "Checks formatEnvironmentQueryError, which the pin, pull, Git action, open-in-editor and device shutdown failure alerts use: a message without its class name, the connection-dropped sentence for an interrupt, and the request-failed sentence for a failure that is not an Error."
+    "apps/mobile/src/state/query.test.ts": "Checks formatEnvironmentQueryError, which the pin, pull, Git action, open-in-editor and device shutdown failure alerts use: a message without its class name, the connection-dropped sentence for an interrupt, and the request-failed sentence for a failure that is not an Error.",
+    "apps/mobile/src/features/review/ReviewCommentComposerSheet.tsx": "Shows a failed image pick in a Could not add image alert, as its paste failure does, instead of the connection-error atom nothing reads.",
+    "apps/mobile/src/state/use-thread-composer-state.ts": "Shows the review comment images the draft had no room for in a Some images were not added alert, instead of the connection-error atom nothing reads.",
+    "apps/mobile/src/state/use-thread-composer-state.test.ts": "Checks that a review comment whose images did not fit in the draft raises the Some images were not added alert, and that one whose images fit raises none."
   }
 }
