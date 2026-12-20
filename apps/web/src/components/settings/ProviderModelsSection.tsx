@@ -373,6 +373,7 @@ export function ProviderModelsSection({
               type="button"
               size="xs"
               variant="ghost-muted"
+              disabled={!canWritePreferences}
               onClick={() => {
                 setHeldPlacements(new Map());
                 onHiddenModelsChange(
@@ -411,7 +412,7 @@ export function ProviderModelsSection({
               : ""}
           </span>
         </div>
-        {driverKind !== "antigravity" && !isAdding ? (
+        {driverKind !== "antigravity" && canManageCustomModels && !isAdding ? (
           <Button
             type="button"
             size="xs"
