@@ -75,7 +75,8 @@ export function parsePairingUrl(url: string): { host: string; code: string } {
 
 export function extractPairingUrlFromQrPayload(payload: string): string {
   const trimmed = payload.trim();
-  if (!trimmed) {
+  // Desktop pairing codes always carry a token, so any other QR code is refused.
+  if (!parsePairingUrl(trimmed).code) {
     throw new PairingQrPayloadEmptyError({});
   }
 
