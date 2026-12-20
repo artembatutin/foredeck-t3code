@@ -57,6 +57,7 @@ import * as FactoryWorker from "./FactoryWorker.ts";
 import * as FactoryBranchCleanup from "./FactoryBranchCleanup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
+import { commandLine } from "./prompts/review.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
@@ -64,7 +65,7 @@ import { advance } from "./pipeline/engine.ts";
 import { failureFingerprint } from "./pipeline/fingerprint.ts";
 import { queuedDeliveryState } from "./pipeline/state.ts";
 import type { FactoryEffect, FactoryEvent, FactoryRoundLimits } from "./pipeline/state.ts";
-import type { FactoryAuthorItem } from "./prompts/author.ts";
+import { type FactoryAuthorItem, verifyRule } from "./prompts/author.ts";
 import { toFactoryDelivery } from "./snapshot.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
@@ -761,6 +762,9 @@ describe("fix-review rounds", () => {
             `Findings to fix:\n- \`empty-table\` (high, required) at src/export.ts:1: ${emptyTable.detail}`,
           );
           assert.notInclude(fixReview?.text ?? "", "export-name");
+          // Its rules name the verify command of the delivery's last receipt.
+          const verified = Option.getOrThrow(Option.fromNullishOr(fixing.receipts.at(-1)));
+          assert.include(fixReview?.text ?? "", `\n- ${verifyRule(commandLine(verified))}\n`);
           assert.isUndefined(fixReview?.modelSelection);
           const review = (yield* attempts).find(({ stage }) => stage === "review");
           assert.strictEqual(review?.outcome, "failed");

@@ -80,6 +80,8 @@ export const renderFixReviewPrompt = (input: {
   readonly branch: string;
   /** This fix-review round, from 1. */
   readonly round: number;
+  /** The project's verify command as one line, from the delivery's last receipt; none without one. */
+  readonly verifyCommand?: string | undefined;
   /** A project of several repositories: each one, as the author's list names it. */
   readonly repositories?: ReadonlyArray<FactoryListedRepository> | undefined;
 }): string => {
@@ -96,7 +98,12 @@ export const renderFixReviewPrompt = (input: {
     ...blocking,
     "Your task: address each of these in this worktree, then stop. If you are sure a finding is wrong, leave that code as it is and say why, with evidence.",
     ...repairRepositoriesSections(input.branch, input.repositories),
-    input.rulesOverride ?? repairRules({ branch: input.branch, round: input.round }),
+    input.rulesOverride ??
+      repairRules({
+        branch: input.branch,
+        round: input.round,
+        verifyCommand: input.verifyCommand,
+      }),
     "Finish with a reply that goes through the findings by id: what you changed for each and the committed tests that cover it, or why it needs no change. The reviewer checks your reply against the code.",
   ].join("\n\n");
 };

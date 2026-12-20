@@ -11,6 +11,7 @@ import {
   renderAuthorPrompt,
   STATEMENT_IN_A_FILE,
   TEST_FAILS_WITHOUT_CHANGE,
+  verifyRule,
 } from "./author.ts";
 import { renderFixCommitPrompt } from "./fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./fixReview.ts";
@@ -149,6 +150,62 @@ describe("repairRules", () => {
       expect(repairRules({ branch, round })).toContain(
         "\n- When the item asks you to say or state something, such as whether another client is affected, check it in the code first, then put the answer in a file this branch changes: a test that proves it where one can, otherwise the doc that owns the subject. A commit message or your summary alone does not count, and never add an empty commit.\n",
       );
+    }
+  });
+});
+
+const FOCUSED_REPAIR_CHECKS =
+  "\n- Run focused checks while you work. The server verifies the commit again after your turn.\n";
+
+describe("a repair turn's verify rule", () => {
+  const verifyLine = `\n- ${verifyRule("vp test run")}\n`;
+  const reviewInput = {
+    headSha: "a".repeat(40),
+    findings: [emptyTable],
+    otherReasons: [],
+    branch,
+    round: 1,
+  };
+
+  it("is the author prompt's rule line for the command of the receipt a fix-verify turn reports", () => {
+    const authorWithVerify = renderAuthorPrompt({
+      item: {
+        ref: itemRef,
+        key: "fd-aaaaaa",
+        title: "Add the export button",
+        url: null,
+        body: "Users can export the current table as CSV.",
+        bodyTruncated: false,
+      },
+      branch,
+      verifyCommand: "vp test run",
+    });
+    expect(authorWithVerify).toContain(verifyLine);
+    for (const round of [1, 2]) {
+      const prompt = renderFixVerifyPrompt({ receipt: receipt(), tail, branch, round });
+      expect(prompt).toContain(verifyLine);
+      expect(prompt).not.toContain(FOCUSED_REPAIR_CHECKS);
+    }
+  });
+
+  it("is in a fix-review turn given a verify command, and the focused-checks line without one", () => {
+    const withCommand = renderFixReviewPrompt({ ...reviewInput, verifyCommand: "vp test run" });
+    expect(withCommand).toContain(verifyLine);
+    expect(withCommand).not.toContain(FOCUSED_REPAIR_CHECKS);
+    const without = renderFixReviewPrompt(reviewInput);
+    expect(without).toContain(FOCUSED_REPAIR_CHECKS);
+    expect(without).not.toContain("run the project's verify command");
+  });
+
+  it("gives way to a project's rules override in both turns", () => {
+    const rulesOverride = "Rules:\n- Follow the project's own rules.";
+    for (const prompt of [
+      renderFixVerifyPrompt({ receipt: receipt(), tail, branch, round: 1, rulesOverride }),
+      renderFixReviewPrompt({ ...reviewInput, verifyCommand: "vp test run", rulesOverride }),
+    ]) {
+      expect(prompt).toContain(`\n\n${rulesOverride}\n\n`);
+      expect(prompt).not.toContain(verifyRule("vp test run"));
+      expect(prompt).not.toContain("run the project's verify command");
     }
   });
 });
@@ -706,7 +763,7 @@ describe("repair turns across repositories", () => {
       - Add or update durable regression tests for what you fix.
       - Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.
       - When the item asks you to say or state something, such as whether another client is affected, check it in the code first, then put the answer in a file this branch changes: a test that proves it where one can, otherwise the doc that owns the subject. A commit message or your summary alone does not count, and never add an empty commit.
-      - Run focused checks while you work. The server verifies the commit again after your turn.
+      - Run focused checks while you work. Once your work is ready, run the project's verify command \`vp test run\` in the foreground, fix what it reports, and commit only after it passes; the server runs it again after you finish. If you cannot run it, say so and why in your summary.
       - Before you commit, find the test files that import or mock what you changed (search for the changed module, service or method name) and run them in the foreground too; the project's verification runs only the tests beside the files you changed. When you add a method to a service, update every test mock of that service that reaches it. Fix a test your change broke: change the test only where this task asks for the new behavior, otherwise fix the code.
       - Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.
       - Commit your work before you end your turn; work left uncommitted is not delivered.

@@ -2510,6 +2510,7 @@ const make = Effect.gen(function* () {
     const accepted = state.reviews.at(-1);
     if (accepted === undefined) return yield* missing;
     const evidence = yield* readReviewEvidence(accepted.evidencePath);
+    const lastReceipt = state.receipts.at(-1);
     const { blockingSeverities } =
       state.reviewedExecution ?? (yield* factorySettings.get(delivery.projectId));
     return renderFixReviewPrompt({
@@ -2518,6 +2519,7 @@ const make = Effect.gen(function* () {
       otherReasons: otherBlockingReasons(evidence),
       branch: state.branch,
       round: effect.round,
+      verifyCommand: lastReceipt === undefined ? undefined : commandLine(lastReceipt),
       rulesOverride,
       repositories: yield* turnRepositories(delivery),
     });
