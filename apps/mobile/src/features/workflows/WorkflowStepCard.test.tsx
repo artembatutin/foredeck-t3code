@@ -1,10 +1,15 @@
 import { expect, it } from "@effect/vitest";
 import type { WorkflowBeat } from "@t3tools/client-runtime/workflows";
+import { ScheduledTaskError } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vite-plus/test";
 
-import { BeatCard } from "./WorkflowStepCard";
+import { BeatCard, reportFailure } from "./WorkflowStepCard";
+
+const { alert } = vi.hoisted(() => ({ alert: vi.fn() }));
 
 vi.mock("react-native", () => {
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
@@ -14,7 +19,7 @@ vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
 vi.mock("../../components/ui/Button", () => ({ Button: () => null }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: () => undefined }));
+vi.mock("../../components/ui/Dialog", () => ({ alert }));
 vi.mock("../../components/RelativeTime", () => ({
   RelativeTime: (props: { readonly timestamp: string }) => <time>{props.timestamp}</time>,
 }));
@@ -82,4 +87,22 @@ it("shows who answered a question and when", () => {
     act(() => root.unmount());
     vi.unstubAllGlobals();
   }
+});
+
+it("alerts a failed request with the error's message alone, and nothing when interrupted", () => {
+  alert.mockReset();
+  reportFailure(
+    "Could not resume the run",
+    AsyncResult.failure(Cause.fail(new ScheduledTaskError({ message: "Run not found." }))),
+  );
+  expect(alert).toHaveBeenCalledExactlyOnceWith("Could not resume the run", "Run not found.");
+  alert.mockReset();
+  reportFailure("Could not cancel the run", AsyncResult.failure(Cause.fail({ code: 404 })));
+  expect(alert).toHaveBeenCalledExactlyOnceWith(
+    "Could not cancel the run",
+    "The environment request failed.",
+  );
+  alert.mockReset();
+  reportFailure("Could not cancel the run", AsyncResult.failure(Cause.interrupt()));
+  expect(alert).not.toHaveBeenCalled();
 });
