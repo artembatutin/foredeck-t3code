@@ -6,6 +6,7 @@ import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
 
 import {
   basename,
+  newTerminalMenuSubtitle,
   nextOpenTerminalId,
   previousLiveTerminalId,
   resolveProjectScriptTerminalId,
@@ -98,5 +99,25 @@ describe("basename", () => {
     ["/", "/"],
   ])("names %s as %s", (input, expected) => {
     expect(basename(input)).toBe(expected);
+  });
+});
+
+describe("newTerminalMenuSubtitle", () => {
+  it("says the connection can view but not start terminals when it cannot operate them", () => {
+    expect(
+      newTerminalMenuSubtitle({ canOperateTerminal: false, workspaceRoot: "/home/u/repo" }),
+    ).toBe("This connection can view terminals but cannot start them.");
+  });
+
+  it("names the workspace folder when the connection can operate terminals", () => {
+    expect(
+      newTerminalMenuSubtitle({ canOperateTerminal: true, workspaceRoot: "/home/u/repo/" }),
+    ).toBe("Start another shell in repo");
+  });
+
+  it("says this workspace when there is no workspace root", () => {
+    expect(newTerminalMenuSubtitle({ canOperateTerminal: true, workspaceRoot: null })).toBe(
+      "Start another shell in this workspace",
+    );
   });
 });
