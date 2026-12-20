@@ -37,7 +37,7 @@ import { pullRequestReviewKey } from "./pullRequestReviewDrafts";
 import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
 import { usePullRequestCompletions } from "./usePullRequestCompletions";
 import { m } from "../../i18n/messages";
-import { discussionBodyState } from "./PullRequestDiscussionScreen.logic";
+import { discussionBodyState, discussionErrorLine } from "./PullRequestDiscussionScreen.logic";
 
 export function PullRequestDiscussionScreen({
   route,
@@ -92,6 +92,11 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const errorLine = discussionErrorLine({
+    bodyState,
+    actionError: error,
+    readError: activity.error,
+  });
   const [composerHeight, setComposerHeight] = useState(64);
   // Replies from "Load more" live only here, outside the activity an edit refreshes. After one
   // is edited, drop the loaded pages so the next load reads the new body instead of the old one.
@@ -306,9 +311,9 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                 onPress={() => void more()}
               />
             ) : null}
-            {error || (bodyState !== "failed" && activity.error) ? (
+            {errorLine ? (
               <Text selectable className="py-4 text-sm text-danger-foreground">
-                {error ?? activity.error}
+                {errorLine}
               </Text>
             ) : null}
             {notice ? <Text className="py-4 text-sm text-foreground-muted">{notice}</Text> : null}
