@@ -8560,6 +8560,7 @@
   "c2553b323479499a": "Este app não conhece outras máquinas. Adicione-as primeiro em Ambientes.",
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
   "78258a630e2c20fe": ["Vinculado a partir de ", ["environment"]],
+  "6ae265d3fb660da8": "Could not load linked environments",
   "795a90347cecb382": "Expirado. Vincule novamente com um novo código de pareamento.",
   "5b60debdda719afc": "Sem resposta no momento.",
   "03620c7b7897054d": [

@@ -16,6 +16,8 @@ const fetches = vi.hoisted(() => ({
   interrupted: 0,
   gate: Promise.resolve(),
   open: () => {},
+  // What the next read answers: a list of link labels, or an error message.
+  answer: { links: [] } as { links: ReadonlyArray<string> } | { error: string },
 }));
 
 vi.mock("@react-navigation/native", async () => {
@@ -41,6 +43,13 @@ vi.mock("react-native", () => ({
   },
   View: ({ children }: { children?: ReactNode }) => children,
 }));
+vi.mock("../../components/ui/Button", () => ({
+  Button: (props: { label: string; disabled?: boolean; onPress: () => void }) => (
+    <button type="button" disabled={props.disabled} onClick={props.onPress}>
+      {props.label}
+    </button>
+  ),
+}));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => children,
 }));
@@ -57,12 +66,25 @@ vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
 vi.mock("../../state/peerLinks", async () => {
   const { Atom } = await import("effect/reactivity");
   const EffectModule = await import("effect/Effect");
+  const DateTimeModule = await import("effect/DateTime");
+  const { TaggedError } = await import("effect/Data");
+  class ListFailed extends TaggedError("ListFailed")<{ readonly message: string }> {}
   // Waits for the gate, as a list waits on its slowest linked machine.
   const list = Atom.make(
     EffectModule.gen(function* () {
       fetches.started += 1;
       yield* EffectModule.promise(() => fetches.gate);
-      return { links: [] };
+      const answer = fetches.answer;
+      if ("error" in answer) return yield* new ListFailed({ message: answer.error });
+      return {
+        links: answer.links.map((label) => ({
+          environmentId: label,
+          label,
+          status: "expired" as const,
+          expiresAt: DateTimeModule.makeUnsafe(0),
+          lastError: null,
+        })),
+      };
     }).pipe(
       EffectModule.onInterrupt(() =>
         EffectModule.sync(() => {
@@ -100,11 +122,13 @@ function setup() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   fetches.started = 0;
   fetches.interrupted = 0;
+  fetches.answer = { links: [] };
   fetches.gate = new Promise((resolve) => {
     fetches.open = resolve;
   });
   const registry = AtomRegistry.make();
-  const root = createRoot(document.createElement("div"));
+  const container = document.createElement("div");
+  const root = createRoot(container);
   const navigation = createNavigation();
   act(() =>
     root.render(
@@ -119,6 +143,7 @@ function setup() {
     ),
   );
   return {
+    container,
     focus: navigation.focus,
     moveApp: (state: "active" | "background") =>
       act(() => {
@@ -129,6 +154,11 @@ function setup() {
         fetches.open();
         await fetches.gate;
       }),
+    nextRead: () => {
+      fetches.gate = new Promise((resolve) => {
+        fetches.open = resolve;
+      });
+    },
     [Symbol.dispose]() {
       act(() => root.unmount());
       registry.dispose();
@@ -166,4 +196,49 @@ it("asks again when the app comes back to the front on this screen", async () =>
   screen.moveApp("background");
   screen.moveApp("active");
   expect(fetches).toMatchObject({ started: 2, interrupted: 0 });
+});
+
+const tryAgainButton = (container: HTMLElement) =>
+  [...container.querySelectorAll("button")].find((button) => button.textContent === "Try again");
+
+it("says the list could not be loaded and reads it again on Try again", async () => {
+  using screen = setup();
+  fetches.answer = { error: "Mac is not answering." };
+  await screen.settle();
+  expect(screen.container.textContent).toContain("Could not load linked environments");
+  expect(screen.container.textContent).toContain("Mac is not answering.");
+  const button = tryAgainButton(screen.container);
+  expect(button?.disabled).toBe(false);
+
+  screen.nextRead();
+  fetches.answer = { links: ["VPS"] };
+  act(() => button?.click());
+  expect(fetches.started).toBe(2);
+  expect(tryAgainButton(screen.container)?.disabled).toBe(true);
+
+  await screen.settle();
+  expect(screen.container.textContent).not.toContain("Could not load linked environments");
+  expect(screen.container.textContent).toContain("VPS");
+});
+
+it("keeps the links it holds listed under the error when a read fails", async () => {
+  using screen = setup();
+  fetches.answer = { links: ["VPS"] };
+  await screen.settle();
+  expect(screen.container.textContent).toContain("VPS");
+
+  screen.nextRead();
+  fetches.answer = { error: "Mac is not answering." };
+  screen.moveApp("active");
+  await screen.settle();
+  expect(screen.container.textContent).toContain("Could not load linked environments");
+  expect(screen.container.textContent).toContain("VPS");
+});
+
+it("renders nothing while the first read runs or when it answers no links", async () => {
+  using screen = setup();
+  expect(screen.container.textContent).toBe("");
+  await screen.settle();
+  expect(fetches.started).toBe(1);
+  expect(screen.container.textContent).toBe("");
 });

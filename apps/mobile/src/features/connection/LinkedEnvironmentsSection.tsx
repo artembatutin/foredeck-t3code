@@ -9,6 +9,7 @@ import { useCallback, useContext, useState } from "react";
 import { AppState, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { peerLinkEnvironment } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -60,12 +61,28 @@ export function LinkedEnvironmentsSection(props: {
       };
     }, [hasLinks]),
   );
-  if (!supported || links.error || !links.data || links.data.links.length === 0) return null;
+  if (!supported || (!links.error && !hasLinks)) return null;
   const now = DateTime.makeUnsafe(nowMs);
   return (
     <View className="mt-5 gap-3">
       <SettingsSection title={gt`Linked from ${{ environment: props.environmentLabel }}`}>
-        {links.data.links.map((link) => {
+        {links.error ? (
+          <View className="items-start gap-2 p-4">
+            <View className="gap-0.5">
+              <Text className="text-base font-t3-bold text-foreground">
+                {gt`Could not load linked environments`}
+              </Text>
+              <Text className="text-xs text-danger-foreground">{links.error}</Text>
+            </View>
+            <Button
+              label={gt`Try again`}
+              size="compact"
+              disabled={links.isPending}
+              onPress={links.refresh}
+            />
+          </View>
+        ) : null}
+        {(links.data?.links ?? []).map((link) => {
           const health = peerLinkHealth(link, now);
           const status =
             health.kind === "expired"
