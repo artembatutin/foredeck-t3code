@@ -8232,6 +8232,8 @@
   "1f5e04895bb5ed00": ["Thread, ", ["title"]],
   "06bdcfa05cbfd906": "Escolha uma thread",
   "113f80410a1d881b": "Pesquisar threads ou projetos...",
+  "1d8d91aaf8102116": "Searching threads…",
+  "a7301b3ea5084f7f": "Couldn't search older threads.",
   "2f664754d005d9a7": "Nenhuma thread ativa encontrada.",
   "6095e59daf8ac2d6": "Vinculada",
   "957f597e50409e51": "Thread concluída",
@@ -16264,9 +16266,11 @@
   "0868ef671189f03c": "Falhou",
   "11323027ec760800": "Hosts na mesma máquina são ignorados.",
   "28dc849a7db65cd8": "Destino SSH",
+  "be84590611d8a32b": "Enter one SSH destination, such as user@host or an SSH alias, with no spaces. Put the port and key under SSH options.",
   "3b4e21681f58e79f": "Opções SSH",
   "fb6aec30fa6cb71c": "Arquivo de identidade",
   "314f73e9224b0f02": "Opcional. Resolvido separadamente em cada ambiente.",
+  "1050718cbc05d154": "The port is a whole number from 1 to 65535.",
   "3c19380bfa6b6f38": "Testar conexão",
   "0b94a344e96fcd76": "Já disponível localmente",
   "6f07262f55e55748": "Conectado",
@@ -17276,6 +17280,7 @@
       "c": "Mais informações"
     }
   ],
+  "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
     "Alertas do sistema quando uma thread termina, falha ou precisa de uma resposta ou aprovação. Vale para este dispositivo enquanto o ",
     ["appName"],

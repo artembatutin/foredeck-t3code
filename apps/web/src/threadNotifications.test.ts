@@ -102,3 +102,33 @@ describe("playNotificationSound", () => {
     expect(audio.started).toBe(1);
   });
 });
+
+describe("systemAlertsBlocked", () => {
+  const allowed = { supported: true, secureContext: true, permission: "granted" } as const;
+  const browsers = [
+    allowed,
+    { ...allowed, permission: "denied" },
+    { ...allowed, permission: "default" },
+    { supported: false, secureContext: true, permission: undefined },
+    { ...allowed, secureContext: false },
+  ] as const;
+
+  it.each(["notifications", "notifications-and-sound"] as const)(
+    "blocks %s unless the browser grants permission",
+    async (mode) => {
+      const { systemAlertsBlocked } = await import("./threadNotifications");
+      expect(systemAlertsBlocked(mode, { ...allowed, permission: "denied" })).toBe(true);
+      expect(systemAlertsBlocked(mode, { ...allowed, permission: "default" })).toBe(true);
+      expect(
+        systemAlertsBlocked(mode, { supported: false, secureContext: true, permission: undefined }),
+      ).toBe(true);
+      expect(systemAlertsBlocked(mode, { ...allowed, secureContext: false })).toBe(true);
+      expect(systemAlertsBlocked(mode, allowed)).toBe(false);
+    },
+  );
+
+  it.each(["off", "sound"] as const)("never blocks %s", async (mode) => {
+    const { systemAlertsBlocked } = await import("./threadNotifications");
+    for (const browser of browsers) expect(systemAlertsBlocked(mode, browser)).toBe(false);
+  });
+});

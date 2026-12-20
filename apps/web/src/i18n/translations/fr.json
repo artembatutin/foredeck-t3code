@@ -8259,6 +8259,8 @@
   "1f5e04895bb5ed00": ["Fil, ", ["title"]],
   "06bdcfa05cbfd906": "Choisir un fil",
   "113f80410a1d881b": "Rechercher des fils ou des projets...",
+  "1d8d91aaf8102116": "Searching threads…",
+  "a7301b3ea5084f7f": "Couldn't search older threads.",
   "2f664754d005d9a7": "Aucun fil actif trouvé.",
   "6095e59daf8ac2d6": "Associé",
   "957f597e50409e51": "Fil terminé",
@@ -16289,9 +16291,11 @@
   "0868ef671189f03c": "Échec",
   "11323027ec760800": "Les hôtes sur la même machine sont ignorés.",
   "28dc849a7db65cd8": "Cible SSH",
+  "be84590611d8a32b": "Enter one SSH destination, such as user@host or an SSH alias, with no spaces. Put the port and key under SSH options.",
   "3b4e21681f58e79f": "Options SSH",
   "fb6aec30fa6cb71c": "Fichier d’identité",
   "314f73e9224b0f02": "Facultatif. Résolu séparément dans chaque environnement.",
+  "1050718cbc05d154": "The port is a whole number from 1 to 65535.",
   "3c19380bfa6b6f38": "Tester la connexion",
   "0b94a344e96fcd76": "Déjà disponible localement",
   "6f07262f55e55748": "Connecté",
@@ -17313,6 +17317,7 @@
       "c": "En savoir plus"
     }
   ],
+  "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
     "Alertes système quand un fil se termine, échoue ou attend une réponse ou une approbation. S’applique à cet appareil tant que ",
     ["appName"],

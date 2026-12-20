@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, type DeviceHostSummary } from "@t3tools/contracts";
 import {
   checkDeviceHostConnections,
+  deviceHostDraftProblems,
   parseDeviceHostDraft,
   deviceHostConnectionKey,
   type DeviceHostCheck,
@@ -81,5 +82,38 @@ describe("device host connection checks", () => {
     expect(parseDeviceHostDraft({ ...host, identityFile: " ~/.ssh/device " })).toEqual(
       Option.some({ ...host, identityFile: "~/.ssh/device" }),
     );
+  });
+
+  it("names a refused SSH target or port so the dialog can say why it cannot be saved", () => {
+    const drafts = [
+      ...["user@bad host", "ssh user@mac", "-invalid", "", "  ", " user@mac "].map((target) => ({
+        ...host,
+        target,
+      })),
+      ...[0, 65536, 1.5, 22, undefined].map((port) =>
+        port === undefined ? host : { ...host, port },
+      ),
+      { ...host, target: "ssh user@mac", port: 0 },
+    ];
+    expect(drafts.map(deviceHostDraftProblems)).toEqual([
+      ["target"],
+      ["target"],
+      ["target"],
+      [],
+      [],
+      [],
+      ["port"],
+      ["port"],
+      ["port"],
+      [],
+      [],
+      ["target", "port"],
+    ]);
+    for (const draft of drafts) {
+      const named = { ...draft, target: draft.target.trim() ? draft.target : "user@mac" };
+      expect(deviceHostDraftProblems(draft).length === 0).toBe(
+        Option.isSome(parseDeviceHostDraft(named)),
+      );
+    }
   });
 });
