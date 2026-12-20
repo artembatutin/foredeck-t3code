@@ -83,6 +83,7 @@ import {
 import {
   basename,
   buildTerminalMenuSessions,
+  closeTerminalMenuRow,
   getTerminalStatusLabel,
   newTerminalMenuSubtitle,
   nextOpenTerminalId,
@@ -118,6 +119,10 @@ function TerminalHeader(props: {
 }) {
   const gt = useGT();
   const resolveMessage = useMessages();
+  const closeRow = closeTerminalMenuRow({
+    platform: Platform.OS,
+    canOperateTerminal: props.canOperateTerminal,
+  });
   return (
     <AppBar
       title={gt({ context: "screen title" })`Terminal`}
@@ -213,6 +218,18 @@ function TerminalHeader(props: {
                     ),
                     onPress: props.onOpenNewTerminal,
                   },
+                  ...(closeRow
+                    ? [
+                        {
+                          id: "terminal-close",
+                          title: gt`Close terminal`,
+                          icon: "trash",
+                          destructive: true,
+                          disabled: closeRow.disabled,
+                          onPress: props.onCloseTerminal,
+                        },
+                      ]
+                    : []),
                 ],
               },
             ]
