@@ -9,7 +9,7 @@ import {
 import { mFallback, type Msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
-import { resolveShortcutCommand } from "../../keybindings";
+import { formatShortcutLabel, resolveShortcutCommand } from "../../keybindings";
 
 import {
   buildKeybindingRows,
@@ -63,6 +63,26 @@ describe("KeybindingsSettings.logic", () => {
     expect(search("Benutzerdefiniert")).toEqual(["chat.new"]);
     expect(search("projekt")).toEqual(["script.build.run"]);
     expect(search("Custom")).toEqual(["chat.new"]);
+  });
+
+  it("does not find a default shortcut by the word default", () => {
+    const rows = buildKeybindingRows(mergeWithDefaultKeybindings([]), "Linux x86_64");
+    assert(rows.length > 0 && rows.every((row) => row.source === "Default"));
+    const ownText = (row: (typeof rows)[number], query: string) =>
+      [
+        row.command,
+        commandLabel(row.command),
+        row.key,
+        formatShortcutLabel(row.binding.shortcut, "Linux x86_64"),
+        row.when,
+      ].some((text) => text.toLowerCase().includes(query));
+    for (const query of ["def", "ault", "default"]) {
+      expect(filterKeybindingRows(rows, query, undefined, "Linux x86_64")).toEqual(
+        rows.filter((row) => ownText(row, query)),
+      );
+    }
+    expect(rows.some((row) => ownText(row, "ault"))).toBe(false);
+    expect(filterKeybindingRows(rows, "ault", undefined, "Linux x86_64")).toEqual([]);
   });
 
   it("lists back and forward under Navigation", () => {
