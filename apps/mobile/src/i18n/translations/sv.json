@@ -8424,10 +8424,10 @@
   ],
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
   "7faad0b047fe4aa9": "Skanna QR-kod",
-  "fe7ed9a799b19956": [
-    "Skanna koden från ",
+  "fca29383906ae91f": [
+    "Scan the code from ",
     ["command"],
-    " eller inställningen Anslutningar på skrivbordet"
+    " or the desktop's Settings → Sharing & access"
   ],
   "b39cfcc77695cca9": "Eller ange den",
   "5aecefdf7630f733": "Tryck för att skanna",
@@ -8963,11 +8963,11 @@
   "e0d8f72e5eb2c0a9": [["provider"], "-repo"],
   "50202720d8a9c7b6": "Klona från en fjärr-URL",
   "43041d19ddc9da7c": ["Klona ", ["provider"], " ", ["hint"]],
-  "feb51d2aa0bc4416": "Nytt projekt",
-  "cf93d7faa23297bd": "Starta ett nytt Git-repo från ett namn",
-  "49d1fea9aeb4b81f": "Lokal mapp",
-  "ea32f6cc2405afb2": "Bläddra till en mapp på disken",
   "5082405bb2a3d920": "Den här anslutningen kan inte lägga till projekt.",
+  "cf93d7faa23297bd": "Starta ett nytt Git-repo från ett namn",
+  "ea32f6cc2405afb2": "Bläddra till en mapp på disken",
+  "feb51d2aa0bc4416": "Nytt projekt",
+  "49d1fea9aeb4b81f": "Lokal mapp",
   "98c8a37e64c214c8": "Den här anslutningen kan inte klona projekt.",
   "3cdc82d6554f7846": "Fortsätt",
   "6ed794c5b109c48f": "Slå upp repo",

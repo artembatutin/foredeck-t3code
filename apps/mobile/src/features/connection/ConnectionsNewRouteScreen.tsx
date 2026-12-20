@@ -368,7 +368,7 @@ function PairingScanCard(props: {
           )}
         </View>
         <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
-          {gt`Scan the code from ${{ command: "t3 pair" }} or desktop Connections settings`}
+          {gt`Scan the code from ${{ command: "t3 pair" }} or the desktop's Settings → Sharing & access`}
         </Text>
       </View>
     </Pressable>
