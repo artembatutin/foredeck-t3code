@@ -99,11 +99,13 @@ vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: () => null 
 vi.mock("./components/SettingsSwitchRow", () => ({
   SettingsSwitchRow: ({
     label,
+    subtitle,
     value,
     disabled,
     onValueChange,
   }: {
     label: string;
+    subtitle?: string;
     value: boolean | null;
     disabled?: boolean;
     onValueChange: (value: boolean) => void;
@@ -111,6 +113,7 @@ vi.mock("./components/SettingsSwitchRow", () => ({
     <button
       role="switch"
       aria-checked={value ?? "mixed"}
+      aria-description={subtitle}
       disabled={disabled}
       onClick={() => onValueChange(!value)}
     >
@@ -143,6 +146,7 @@ vi.mock("./settings-environment-filter", () => ({
 
 import {
   SettingsEnvironmentMaintenanceRouteScreen,
+  SettingsEnvironmentSourceControlRouteScreen,
   SettingsThreadsRouteScreen,
   SettingsWorktreesRouteScreen,
 } from "./SettingsServerControlsRouteScreen";
@@ -163,6 +167,12 @@ function environment(environmentId: string, label: string) {
       },
     },
   };
+}
+
+function switchRow(label: string) {
+  return [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
+    (button) => button.textContent === label,
+  )!;
 }
 
 let root: Root;
@@ -271,6 +281,32 @@ describe("SettingsServerControlsRouteScreen", () => {
 
     expect(container.textContent).toContain("select a connected environment");
     expect(container.textContent).not.toContain("This connection can view settings");
+  });
+
+  it("says the clone layout is environment-wide when a project is selected", () => {
+    mocks.projectSelected = true;
+    act(() => root.render(<SettingsEnvironmentSourceControlRouteScreen />));
+
+    const clone = switchRow("Clone into host folders");
+    expect(clone.disabled).toBe(true);
+    expect(clone.getAttribute("aria-description")).toBe(
+      "Environment-wide setting. Select All projects to change it.",
+    );
+  });
+
+  it("guard: keeps the clone layout subtitle and switch with All projects selected", () => {
+    act(() => root.render(<SettingsEnvironmentSourceControlRouteScreen />));
+
+    const clone = switchRow("Clone into host folders");
+    expect(clone.disabled).toBe(false);
+    expect(clone.getAttribute("aria-description")).toBe(
+      "Clones go to github.com/owner/repo under the Add project folder, like ghq.",
+    );
+    act(() => clone.click());
+    expect(mocks.updateSettings).toHaveBeenCalledWith({
+      environmentId: "local",
+      input: { patch: { ghqCloneLayout: !DEFAULT_SERVER_SETTINGS.ghqCloneLayout } },
+    });
   });
 
   it("shows the read-only notice on the Maintenance page", () => {
