@@ -1,7 +1,12 @@
 import { buildPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
+import {
+  buildPairingUrl,
+  extractPairingUrlFromQrPayload,
+  PairingQrPayloadEmptyError,
+  parsePairingUrl,
+} from "./pairing";
 
 describe("buildPairingUrl", () => {
   it("uses HTTP for a schemeless IP address", () => {
@@ -44,6 +49,26 @@ describe("extractPairingUrlFromQrPayload", () => {
         "t3code://pair?pairingUrl=https%3A%2F%2Fremote.example.com%2Fpair%23token%3Dpairing-token",
       ),
     ).toBe("https://remote.example.com/pair#token=pairing-token");
+  });
+
+  it("returns a pairing link that carries its token unchanged", () => {
+    expect(
+      extractPairingUrlFromQrPayload("https://remote.example.com/pair#token=pairing-token"),
+    ).toBe("https://remote.example.com/pair#token=pairing-token");
+  });
+
+  it("returns a hosted pairing link unchanged", () => {
+    const link =
+      "https://app.t3.codes/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%2F#token=pairing-token";
+    expect(extractPairingUrlFromQrPayload(link)).toBe(link);
+  });
+
+  it.each([
+    ["a Wi-Fi code", "WIFI:S:home;T:WPA;P:secret;;"],
+    ["a web address without a token", "https://example.com/menu"],
+    ["an empty payload", "   "],
+  ])("refuses %s as not a pairing code", (_label, payload) => {
+    expect(() => extractPairingUrlFromQrPayload(payload)).toThrow(PairingQrPayloadEmptyError);
   });
 });
 
