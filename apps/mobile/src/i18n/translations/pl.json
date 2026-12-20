@@ -8144,11 +8144,6 @@
   "a1a79b14515e8dba": "Nie udało się wczytać tego wideo. Sprawdź połączenie i spróbuj ponownie.",
   "df9802dc2391f80d": "Nie udało się otworzyć wideo",
   "1f38fd1449f594cc": "Nie udało się wczytać lub odtworzyć tego wideo. Sprawdź połączenie albo dotknij i przytrzymaj wideo, aby zapisać lub udostępnić oryginał.",
-  "e8f98f2a2e56029c": "Nie udało się zatrzymać tego zlecenia. Sprawdź połączenie i spróbuj ponownie.",
-  "174c3fa98eb512d4": "Nie udało się wznowić tego zlecenia. Sprawdź połączenie i spróbuj ponownie.",
-  "42ad2d38cde376a9": "Nie udało się ponowić tego zlecenia. Sprawdź połączenie i spróbuj ponownie.",
-  "f765e741c556799e": "Nie udało się anulować tego zlecenia. Sprawdź połączenie i spróbuj ponownie.",
-  "ef1e9882f2f982ba": [["message"], " Sprawdź połączenie i spróbuj ponownie."],
   "da5753607bcbc448": "Wróć do asystenta",
   "db330a304b3c7a17": "Nie połączono",
   "9ab4864a1c3a3c94": "Reconnect to this environment to see this assignment.",
@@ -8323,6 +8318,10 @@
     ]
   ],
   "056c5c5a167444b8": "Pomysły i zlecenia",
+  "e8f98f2a2e56029c": "Nie udało się zatrzymać tego zlecenia. Sprawdź połączenie i spróbuj ponownie.",
+  "174c3fa98eb512d4": "Nie udało się wznowić tego zlecenia. Sprawdź połączenie i spróbuj ponownie.",
+  "42ad2d38cde376a9": "Nie udało się ponowić tego zlecenia. Sprawdź połączenie i spróbuj ponownie.",
+  "f765e741c556799e": "Nie udało się anulować tego zlecenia. Sprawdź połączenie i spróbuj ponownie.",
   "891e6a0042a5823d": ["Could not reclaim space on ", ["environment"]],
   "9bb9794a247a25eb": ["Reclaim ", ["size"], " GiB on ", ["environment"], "?"],
   "23650fd8a35f9a57": [

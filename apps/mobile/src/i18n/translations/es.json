@@ -7271,11 +7271,6 @@
   "a1a79b14515e8dba": "No se pudo cargar este vídeo. Revisa la conexión e inténtalo de nuevo.",
   "df9802dc2391f80d": "No se pudo abrir el vídeo",
   "1f38fd1449f594cc": "No se pudo cargar ni reproducir este vídeo. Revisa la conexión o mantén pulsado el vídeo para guardar o compartir el original.",
-  "e8f98f2a2e56029c": "No se pudo detener esta asignación. Comprueba la conexión e inténtalo de nuevo.",
-  "174c3fa98eb512d4": "No se pudo reanudar esta asignación. Comprueba la conexión e inténtalo de nuevo.",
-  "42ad2d38cde376a9": "No se pudo reintentar esta asignación. Comprueba la conexión e inténtalo de nuevo.",
-  "f765e741c556799e": "No se pudo cancelar esta asignación. Comprueba la conexión e inténtalo de nuevo.",
-  "ef1e9882f2f982ba": [["message"], " Comprueba la conexión e inténtalo de nuevo."],
   "da5753607bcbc448": "Volver al asistente",
   "db330a304b3c7a17": "Sin conexión",
   "9ab4864a1c3a3c94": "Reconnect to this environment to see this assignment.",
@@ -7442,6 +7437,10 @@
     ]
   ],
   "056c5c5a167444b8": "Ideas y asignaciones",
+  "e8f98f2a2e56029c": "No se pudo detener esta asignación. Comprueba la conexión e inténtalo de nuevo.",
+  "174c3fa98eb512d4": "No se pudo reanudar esta asignación. Comprueba la conexión e inténtalo de nuevo.",
+  "42ad2d38cde376a9": "No se pudo reintentar esta asignación. Comprueba la conexión e inténtalo de nuevo.",
+  "f765e741c556799e": "No se pudo cancelar esta asignación. Comprueba la conexión e inténtalo de nuevo.",
   "891e6a0042a5823d": ["Could not reclaim space on ", ["environment"]],
   "9bb9794a247a25eb": ["Reclaim ", ["size"], " GiB on ", ["environment"], "?"],
   "23650fd8a35f9a57": [
