@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
-import { shownText } from "./shownText.ts";
+import { shownText, withoutSecrets } from "./shownText.ts";
 
 /** The base a pull request merges into, as fetched now, and what of it conflicts with HEAD. */
 export interface FactoryBaseConflict {
@@ -38,7 +38,10 @@ const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const FETCH_ATTEMPT_TIMEOUT = Duration.seconds(60);
 const FETCH_RETRY_DELAYS = [Duration.seconds(5), Duration.seconds(20)] as const;
 const STDERR_TAIL_CHARS = 400;
-/** The end of a failed fetch's stderr a block shows, short enough that `shownText` keeps it. */
+/**
+ * The end of a failed fetch's stderr a block shows, short enough that `shownText` keeps it. Cut
+ * only once redacted, as a cut inside a URL or a keyword would hide a credential from redaction.
+ */
 const STDERR_SHOWN_CHARS = 200;
 
 /**
@@ -114,7 +117,9 @@ export const readBaseOrUnread = Effect.fn("FactoryBaseConflict.read")(
           `${attempts} ran past its ${Duration.toSeconds(FETCH_ATTEMPT_TIMEOUT)} second limit; the read gave up ${seconds} seconds after the first began.`,
         );
       }
-      const stderr = shownText(fetched.value.stderr.trim().slice(-STDERR_SHOWN_CHARS));
+      const stderr = shownText(
+        withoutSecrets(fetched.value.stderr.trim()).slice(-STDERR_SHOWN_CHARS),
+      );
       return unread(
         `${attempts} exited ${fetched.value.exitCode}${stderr.length > 0 ? `: ${stderr}` : "."}`,
       );

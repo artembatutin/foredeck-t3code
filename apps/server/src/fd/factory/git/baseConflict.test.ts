@@ -216,6 +216,22 @@ describe("why a base could not be read", () => {
     }),
   );
 
+  it.effect("redacts credentials the cut to the end of stderr would split from their URL", () =>
+    Effect.gen(function* () {
+      // The last 200 characters begin at the `//` after `https:`.
+      const tail = "//user:secret@example.com/o/r.git/': Could not resolve host ";
+      const world = scripted({
+        fetches: ["fails", "fails", "fails"],
+        stderr: `fatal: unable to access 'https:${tail}${"y".repeat(200 - tail.length)}\n`,
+      });
+      const unread = (yield* unreadOf(world)) ?? "";
+      assert.match(unread, /^The last of 3 fetches of main exited 128: /);
+      assert.include(unread, "example.com/o/r.git/': Could not resolve host");
+      assert.notInclude(unread, "user:secret");
+      assert.notInclude(unread, "secret");
+    }),
+  );
+
   it.effect("says the branch has no remote to fetch from", () =>
     Effect.gen(function* () {
       const world = scripted({ fetches: ["fetches"], pushTarget: null });
