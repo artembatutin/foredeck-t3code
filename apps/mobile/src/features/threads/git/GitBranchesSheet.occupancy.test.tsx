@@ -12,6 +12,7 @@ vi.mock("@react-navigation/native", () => ({
   useFocusEffect: () => {},
   useNavigation: () => ({}),
 }));
+vi.mock("../../../components/ui/AppText", () => ({ AppText: () => null }));
 vi.mock("../../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }));
 vi.mock("../../../components/ui/FitSheet", () => ({
   FitSheet: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -43,6 +44,14 @@ vi.mock("../../../state/use-thread-selection", () => ({
 }));
 vi.mock("../../../state/use-thread-detail", () => ({
   useSelectedThreadWorktreePath: () => checkout.worktreePath,
+}));
+vi.mock("../../../fd/multirepo", () => ({
+  useRepositoryWorkspace: (project: { workspaceRoot: string }) => ({
+    isMultiRepository: false,
+    selected: null,
+    repositoryTarget: undefined,
+    cwd: project.workspaceRoot,
+  }),
 }));
 vi.mock("../../../state/use-selected-thread-git-state", () => ({
   useSelectedThreadGitState: () => ({

@@ -26,6 +26,7 @@ vi.mock("@react-navigation/native", () => ({
     isFocused: () => state.focused,
   }),
 }));
+vi.mock("../../../components/ui/AppText", () => ({ AppText: () => null }));
 vi.mock("../../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }));
 vi.mock("../../../components/ui/FitSheet", () => ({
   FitSheet: ({ children }: { children: ReactNode }) => children,
@@ -76,6 +77,7 @@ vi.mock("../../../state/queries", () => ({
 vi.mock("../../../state/use-selected-thread-git-actions", () => ({
   useSelectedThreadGitActions: () => ({
     canChangeThreadBranch: true,
+    canCreateWorktree: true,
     onCreateSelectedThreadBranch: () => state.gitResult,
     onCheckoutSelectedThreadBranch: () => state.gitResult,
     onCreateSelectedThreadWorktree: (input: { baseBranch: string; newBranch: string }) => {
