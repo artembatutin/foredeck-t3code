@@ -1,7 +1,7 @@
 import type { AssignmentAction } from "@t3tools/client-runtime/fd/assistant";
 import {
   type AtomCommandResult,
-  isAtomCommandInterrupted,
+  isAtomCommandOutcomeUnknown,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { msg } from "gt-react-native";
@@ -20,7 +20,7 @@ export function assignmentActionError(
   action: AssignmentAction,
   result: AtomCommandResult<unknown, unknown>,
 ): string {
-  if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+  if (result._tag === "Failure" && !isAtomCommandOutcomeUnknown(result)) {
     const failure = squashAtomCommandFailure(result);
     if (failure instanceof Error && failure.message.trim() !== "") return failure.message;
   }

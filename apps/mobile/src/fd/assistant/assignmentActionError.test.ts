@@ -1,4 +1,6 @@
 import { Cause } from "effect";
+import { RpcClientError } from "effect/rpc";
+import * as Socket from "effect/socket/Socket";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -23,6 +25,17 @@ describe("assignmentActionError", () => {
     const result = AsyncResult.failure(Cause.interrupt());
     expect(assignmentActionError("resume", result)).toBe(
       "Could not resume this assignment. Check the connection and try again.",
+    );
+  });
+
+  it("gives the action's sentence when the socket dropped with a protocol error", () => {
+    const result = AsyncResult.failure(
+      Cause.fail(
+        new RpcClientError.RpcClientError({ reason: new Socket.SocketCloseError({ code: 1006 }) }),
+      ),
+    );
+    expect(assignmentActionError("stop", result)).toBe(
+      "Could not stop this assignment. Check the connection and try again.",
     );
   });
 });
