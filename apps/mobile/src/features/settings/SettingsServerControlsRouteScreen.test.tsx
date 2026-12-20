@@ -142,6 +142,7 @@ vi.mock("./settings-environment-filter", () => ({
 }));
 
 import {
+  SettingsEnvironmentMaintenanceRouteScreen,
   SettingsThreadsRouteScreen,
   SettingsWorktreesRouteScreen,
 } from "./SettingsServerControlsRouteScreen";
@@ -234,5 +235,50 @@ describe("SettingsServerControlsRouteScreen", () => {
       (button) => button.textContent === "Auto-settle merged threads",
     )!;
     expect(autoSettle.disabled).toBe(true);
+  });
+
+  it("says which selected environments can view settings but not change them", () => {
+    mocks.targets = [environment("local", "Local"), environment("remote", "Remote")];
+    mocks.readOnly = new Set(["remote"]);
+    act(() => root.render(<SettingsThreadsRouteScreen />));
+
+    expect(container.textContent).toContain(
+      "This connection can view settings on Remote but cannot change them.",
+    );
+    expect(container.textContent).not.toContain("settings on Local");
+  });
+
+  it("names every read-only environment, joined with commas", () => {
+    mocks.targets = [environment("local", "Local"), environment("remote", "Remote")];
+    mocks.readOnly = new Set(["local", "remote"]);
+    act(() => root.render(<SettingsThreadsRouteScreen />));
+
+    expect(container.textContent).toContain(
+      "This connection can view settings on Local, Remote but cannot change them.",
+    );
+  });
+
+  it("guard: shows no read-only notice when every selected environment can save", () => {
+    mocks.targets = [environment("local", "Local"), environment("remote", "Remote")];
+    act(() => root.render(<SettingsThreadsRouteScreen />));
+
+    expect(container.textContent).not.toContain("This connection can view settings");
+  });
+
+  it("guard: shows no read-only notice where it asks for a connected environment", () => {
+    mocks.targets = [];
+    act(() => root.render(<SettingsThreadsRouteScreen />));
+
+    expect(container.textContent).toContain("select a connected environment");
+    expect(container.textContent).not.toContain("This connection can view settings");
+  });
+
+  it("shows the read-only notice on the Maintenance page", () => {
+    mocks.readOnly = new Set(["local"]);
+    act(() => root.render(<SettingsEnvironmentMaintenanceRouteScreen />));
+
+    expect(container.textContent).toContain(
+      "This connection can view settings on Local but cannot change them.",
+    );
   });
 });

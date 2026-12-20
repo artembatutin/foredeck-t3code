@@ -10123,6 +10123,11 @@
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "1a4a8e845b1c3a17": "请选择一个在已连接环境上有工作副本的项目。",
   "3df28e6504fad0c4": "使用上方的筛选选择一个已连接的环境。",
+  "4f9c5791dea9ef6e": [
+    "This connection can view settings on ",
+    ["environments"],
+    " but cannot change them."
+  ],
   "8a0d63098b57730b": "默认工作区",
   "87116d3aa4641da2": "默认权限",
   "6e01051c277edcf0": "流式响应",
