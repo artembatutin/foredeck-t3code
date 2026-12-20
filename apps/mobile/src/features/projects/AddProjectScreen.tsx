@@ -115,6 +115,7 @@ import {
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
 import {
+  addProjectCloneRowState,
   addProjectCreateRowState,
   chooserDraftKey,
   isMissingCloneParentBrowseFailure,
@@ -625,8 +626,11 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
     selectedEnvironment?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
+  const sourceControlRefused = useEnvironmentScopeDenied(
+    selectedEnvironment?.environmentId ?? null,
+    AuthSourceControlWriteScope,
+  );
   const isConnected = canCreateProjectInEnvironment(selectedEnvironment?.connectionState);
-  const canCloneProject = isConnected && canWriteSourceControl && canCreateProject;
   const discoveryState = useEnvironmentQuery(
     selectedEnvironment === null || !isConnected
       ? null
@@ -749,22 +753,31 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                   selectedEnvironment.offeredSourceControlProviders,
                 ),
               ] as AddProjectRemoteSource[]
-            ).map((candidate) => (
-              <SourceControlRow
-                key={candidate}
-                source={candidate}
-                selectedEnvironmentId={selectedEnvironment.environmentId}
-                ready={canCloneProject && readiness(candidate).ready}
-                hint={
-                  !canCloneProject
-                    ? gt`This connection cannot clone projects.`
-                    : readiness(candidate).ready
-                      ? addProjectRemoteSourcePathHint(candidate, messages)
-                      : (readiness(candidate).hint ?? "")
-                }
-                isFirst={false}
-              />
-            ))}
+            ).map((candidate) => {
+              const sourceReadiness = readiness(candidate);
+              const row = addProjectCloneRowState({
+                connected: isConnected,
+                mayWriteSourceControl: canWriteSourceControl,
+                mayCreate: canCreateProject,
+                sourceControlRefused,
+                createRefused: createProjectRefused,
+                sourceReady: sourceReadiness.ready,
+                subtitle: sourceReadiness.ready
+                  ? addProjectRemoteSourcePathHint(candidate, messages)
+                  : (sourceReadiness.hint ?? ""),
+                cannotCloneSubtitle: gt`This connection cannot clone projects.`,
+              });
+              return (
+                <SourceControlRow
+                  key={candidate}
+                  source={candidate}
+                  selectedEnvironmentId={selectedEnvironment.environmentId}
+                  ready={row.ready}
+                  hint={row.subtitle}
+                  isFirst={false}
+                />
+              );
+            })}
           </ListSection>
           {discoveryState.isPending ? (
             <AppActivityIndicator colorClassName="accent-icon-muted" />
@@ -1681,7 +1694,14 @@ export function AddProjectDestinationScreen(props: {
     environment?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
-  const canCloneProject = canWriteSourceControl && canCreateProject;
+  const sourceControlRefused = useEnvironmentScopeDenied(
+    environment?.environmentId ?? null,
+    AuthSourceControlWriteScope,
+  );
+  const createProjectRefused = useEnvironmentScopeDenied(
+    environment?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
   const remoteUrl = stringParam(props.remoteUrl);
   const repositoryTitle = stringParam(props.repositoryTitle);
   const prompt = stringParam(props.prompt);
@@ -1697,6 +1717,16 @@ export function AddProjectDestinationScreen(props: {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const gt = useGT();
+  const cloneState = addProjectCloneRowState({
+    connected: true,
+    mayWriteSourceControl: canWriteSourceControl,
+    mayCreate: canCreateProject,
+    sourceControlRefused,
+    createRefused: createProjectRefused,
+    sourceReady: true,
+    subtitle: "",
+    cannotCloneSubtitle: gt`This connection cannot clone projects.`,
+  });
 
   const submitPath = async () => {
     if (
@@ -1848,14 +1878,12 @@ export function AddProjectDestinationScreen(props: {
                   ? gt`Add project and move`
                   : gt`Clone project`
             }
-            disabled={!canCloneProject || isBrowseNavigating || isSubmitting || !remoteUrl}
+            disabled={!cloneState.ready || isBrowseNavigating || isSubmitting || !remoteUrl}
             onPress={submitPath}
             loading={isSubmitting}
           />
-          {!canCloneProject ? (
-            <Text className="text-sm text-foreground-muted">
-              {gt`This connection cannot clone projects.`}
-            </Text>
+          {cloneState.subtitle ? (
+            <Text className="text-sm text-foreground-muted">{cloneState.subtitle}</Text>
           ) : null}
           <FolderBrowser
             environment={environment}
