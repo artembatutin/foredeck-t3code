@@ -132,7 +132,9 @@ describe("addProjectCloneRowState", () => {
     sourceControlRefused: false,
     createRefused: false,
     sourceReady: true,
+    checking: false,
     subtitle,
+    checkingSubtitle: "Checking…",
     cannotCloneSubtitle,
   };
 
@@ -185,5 +187,41 @@ describe("addProjectCloneRowState", () => {
 
   it("disables a source that is not ready on its own", () => {
     expect(addProjectCloneRowState({ ...granted, sourceReady: false }).ready).toBe(false);
+  });
+
+  describe("while the provider status is being checked", () => {
+    const hint = "Provider status unavailable. Open Source Control settings and rescan.";
+    const notReady = { ...granted, sourceReady: false, subtitle: hint };
+
+    it("says it is checking a source that is not ready yet, and keeps it disabled", () => {
+      expect(addProjectCloneRowState({ ...notReady, checking: true })).toEqual({
+        ready: false,
+        subtitle: "Checking…",
+      });
+    });
+
+    it("shows the passed subtitle once the check has ended", () => {
+      expect(addProjectCloneRowState({ ...notReady, checking: false })).toEqual({
+        ready: false,
+        subtitle: hint,
+      });
+    });
+
+    it.each([
+      { scope: "source control write", refusal: { sourceControlRefused: true } },
+      { scope: "project creation", refusal: { createRefused: true } },
+    ])("still says the connection cannot clone once the host refused $scope", ({ refusal }) => {
+      expect(addProjectCloneRowState({ ...notReady, ...refusal, checking: true })).toEqual({
+        ready: false,
+        subtitle: cannotCloneSubtitle,
+      });
+    });
+
+    it("shows the passed subtitle of a source that is ready", () => {
+      expect(addProjectCloneRowState({ ...granted, checking: true })).toEqual({
+        ready: true,
+        subtitle,
+      });
+    });
   });
 });

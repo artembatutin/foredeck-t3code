@@ -74,9 +74,11 @@ function SavedPromptsSection({ label }: { label: string }) {
   const [editRefusal, setEditRefusal] = useState<SavedPromptRefusal | null>(null);
   const refusalText = useRefusalText();
   const latestPrompts = useRef(prompts);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a removal's Undo, pressed later, restores into the list as it is then
+  const latestDraft = useRef({ name, prompt });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a removal's Undo or a failed add, settled later, reads the list and the form as they are then
   useEffect(() => {
     latestPrompts.current = prompts;
+    latestDraft.current = { name, prompt };
   });
 
   const remove = (entry: SavedPrompt, index: number) => {
@@ -110,8 +112,12 @@ function SavedPromptsSection({ label }: { label: string }) {
       setEditRefusal(result.refusal);
       return;
     }
+    const edited = editing;
     cancelEdit();
-    update({ savedPrompts: result.prompts });
+    update(
+      { savedPrompts: result.prompts },
+      { onFailed: () => setEditing((current) => current ?? edited) },
+    );
   };
   const cancelOnEscape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
@@ -128,7 +134,16 @@ function SavedPromptsSection({ label }: { label: string }) {
     setRefusal(null);
     setName("");
     setPrompt("");
-    update({ savedPrompts: result.prompts });
+    update(
+      { savedPrompts: result.prompts },
+      {
+        onFailed: () => {
+          if (latestDraft.current.name !== "" || latestDraft.current.prompt !== "") return;
+          setName(name);
+          setPrompt(prompt);
+        },
+      },
+    );
   };
 
   return (

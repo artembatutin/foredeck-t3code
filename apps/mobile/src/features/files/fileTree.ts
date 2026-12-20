@@ -133,15 +133,17 @@ export function flattenFileTree(input: {
   return output;
 }
 
-export type FileTreeEmptyState = "error" | "loading" | "noMatches" | "empty";
+export type FileTreeEmptyState = "error" | "loading" | "noMatches" | "empty" | "emptyFolder";
 
 // Root entries stay loaded while searching, so a failed search must not read as no matches.
 export function fileTreeEmptyState(input: {
   readonly error: string | null;
   readonly isPending: boolean;
   readonly hasSearch: boolean;
+  readonly rootedAtWorkspace: boolean;
 }): FileTreeEmptyState {
   if (input.error) return "error";
   if (input.isPending) return "loading";
-  return input.hasSearch ? "noMatches" : "empty";
+  if (input.hasSearch) return "noMatches";
+  return input.rootedAtWorkspace ? "empty" : "emptyFolder";
 }

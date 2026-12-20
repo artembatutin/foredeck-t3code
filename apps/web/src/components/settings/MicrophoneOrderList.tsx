@@ -16,6 +16,7 @@ import { cn } from "~/lib/utils";
 import { type BrowserMicrophone, updateMicrophoneOrder } from "../../speech/browserMicrophones";
 import {
   type MicrophoneEntry,
+  canForgetMicrophone,
   forgetMicrophone,
   microphoneEntryKey,
   moveMicrophone,
@@ -77,7 +78,7 @@ export function MicrophoneOrderList(props: {
                 notConnected={entry.kind === "device" && devicesKnown && !device}
                 onMove={(steps) => move(key, steps)}
                 onForget={
-                  entry.kind === "device"
+                  canForgetMicrophone(entry, devices)
                     ? () => updateMicrophoneOrder((current) => forgetMicrophone(current, key))
                     : undefined
                 }

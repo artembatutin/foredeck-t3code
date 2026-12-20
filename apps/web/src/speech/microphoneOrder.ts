@@ -126,3 +126,11 @@ export function forgetMicrophone(
 ): ReadonlyArray<MicrophoneEntry> {
   return key === "default" ? order : order.filter((entry) => microphoneEntryKey(entry) !== key);
 }
+
+/** Forget is offered only on a named microphone that is not connected, since a connected one comes straight back. */
+export function canForgetMicrophone(
+  entry: MicrophoneEntry,
+  devices: ReadonlyArray<BrowserMicrophone>,
+): boolean {
+  return entry.kind === "device" && !devices.some((device) => device.deviceId === entry.deviceId);
+}
