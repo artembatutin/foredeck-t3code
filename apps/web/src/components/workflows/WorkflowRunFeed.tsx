@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
-  squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -79,6 +78,7 @@ import {
   type WorkflowRunTone,
 } from "@t3tools/client-runtime/workflows";
 import type { WorkflowPaneTab } from "./workflowPane.logic";
+import { workflowFailureDescription } from "./workflowRunFeed.logic";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
 
@@ -96,13 +96,17 @@ const revealOnMount = (element: HTMLElement | null) => {
   element?.scrollIntoView({ block: "nearest" });
 };
 
-function reportFailure(title: string, result: AtomCommandResult<unknown, unknown>) {
+function reportFailure(
+  title: string,
+  result: AtomCommandResult<unknown, unknown>,
+  m: ReturnType<typeof useMessages>,
+) {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
   toastManager.add(
     stackedThreadToast({
       type: "error",
       title,
-      description: String(squashAtomCommandFailure(result)),
+      description: workflowFailureDescription(result, m),
     }),
   );
 }
@@ -274,7 +278,7 @@ export function WorkflowRunFeed({
     setBusy(true);
     const result = await resume(target);
     setBusy(false);
-    reportFailure(gt`Could not resume the run`, result);
+    reportFailure(gt`Could not resume the run`, result, m);
   };
   const cancelRun = async () => {
     if (busy) return;
@@ -287,7 +291,7 @@ export function WorkflowRunFeed({
     if (!confirmed) return setBusy(false);
     const result = await cancel(target);
     setBusy(false);
-    reportFailure(gt`Could not cancel the run`, result);
+    reportFailure(gt`Could not cancel the run`, result, m);
   };
   const ended = run.endedAt !== null;
   const ranMs = ended
@@ -1886,6 +1890,7 @@ function WorkflowQuestionCard({
   readonly onOpenThread: (thread: WorkflowThreadTarget) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const view = readWorkflowQuestion(question);
   const drafts = useContext(AnswerDrafts);
   const [ownReason, setOwnReason] = useState<string | null>(null);
@@ -1927,7 +1932,7 @@ function WorkflowQuestionCard({
       },
     });
     setBusy(false);
-    reportFailure(gt`Could not answer the question`, result);
+    reportFailure(gt`Could not answer the question`, result, m);
   };
   return (
     <FeedCard tone="ask" label={view.title} reveal>
