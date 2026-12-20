@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   dropBusy: false,
   holdingRows: false,
   failedAction: null as string | null,
+  failedCause: null as Cause.Cause<unknown> | null,
   titleOutcome: null as ThreadTitleRegenerationOutcome | null,
   archivedRefreshes: [] as string[],
   onArchivedRefresh: undefined as (() => void) | undefined,
@@ -32,6 +33,7 @@ const state = vi.hoisted(() => ({
   dialogs: [] as { onConfirm: () => void }[],
   alerts: [] as {
     title: string;
+    message: string;
     buttons?: { text: string; onPress?: () => void }[];
   }[],
   afterRequest: undefined as (() => void) | undefined,
@@ -48,8 +50,8 @@ vi.mock("../../lib/useStableCallback", () => ({
 }));
 vi.mock("react-native", () => ({
   Alert: {
-    alert: (title: string, _message: string, buttons?: { text: string; onPress?: () => void }[]) =>
-      state.alerts.push({ title, buttons }),
+    alert: (title: string, message: string, buttons?: { text: string; onPress?: () => void }[]) =>
+      state.alerts.push({ title, message, buttons }),
   },
 }));
 vi.mock("expo-haptics", () => ({
@@ -57,8 +59,8 @@ vi.mock("expo-haptics", () => ({
   ImpactFeedbackStyle: { Light: "light" },
 }));
 vi.mock("../../components/ui/Dialog", () => ({
-  alert: (title: string, _message: string, buttons?: { text: string; onPress?: () => void }[]) =>
-    state.alerts.push({ title, buttons }),
+  alert: (title: string, message: string, buttons?: { text: string; onPress?: () => void }[]) =>
+    state.alerts.push({ title, message, buttons }),
   confirm: (dialog: { onConfirm: () => void }) => state.dialogs.push(dialog),
 }));
 vi.mock("../archive/useArchivedThreadSnapshots", () => ({
@@ -109,6 +111,7 @@ vi.mock("../../state/atom-registry", async () => {
                             threadTitleRegeneration: true,
                           },
                         },
+                        settings: { threadTitleGenerationEnabled: true },
                       },
                     ]),
                   ),
@@ -180,7 +183,9 @@ vi.mock("../../state/threads", () => ({
             return AsyncResult.failure(Cause.fail(new Error("Thread operation denied")));
           }
           if (action === state.failedAction)
-            return AsyncResult.failure(Cause.fail(new Error("Server rejected action")));
+            return AsyncResult.failure(
+              state.failedCause ?? Cause.fail(new Error("Server rejected action")),
+            );
           state.afterRequest?.();
           return AsyncResult.success(
             action === "regenerateTitle"
@@ -228,6 +233,7 @@ const mutationCases = [
 beforeEach(() => {
   state.connectedEnvironmentIds = [primaryEnvironmentId, otherEnvironmentId];
   state.failedAction = null;
+  state.failedCause = null;
   state.titleOutcome = null;
   state.archivedRefreshes = [];
   state.onArchivedRefresh = undefined;
@@ -443,6 +449,30 @@ describe("thread reorder connection availability", () => {
       ]);
     },
   );
+});
+
+describe("thread pin failure alert", () => {
+  it.each([
+    ["an error", Cause.fail(new Error("Pin limit reached")), "Pin limit reached"],
+    ["an interrupted request", Cause.interrupt(), "The connection dropped before this finished."],
+  ] as const)("shows the message of %s alone", async (_case, cause, message) => {
+    const moved = makeThread();
+    state.shells = [moved];
+    state.failedAction = "pin";
+    state.failedCause = cause;
+
+    expect(
+      await useThreadListActions().moveThread(moved, {
+        targetId: null,
+        section: "pinned",
+        placement: "before",
+      }),
+    ).toBe(false);
+    expect(state.requests.map(({ action }) => action)).toEqual(["pin"]);
+    expect(state.alerts).toEqual([
+      expect.objectContaining({ title: "Could not pin thread", message }),
+    ]);
+  });
 });
 
 describe("thread action undo", () => {
