@@ -5,6 +5,7 @@ import {
   editSavedPrompt,
   NAME_MAX_LENGTH,
   PROMPT_MAX_LENGTH,
+  restoreSavedPrompt,
   SAVED_PROMPTS_MAX,
   sharedSavedPrompts,
 } from "./savedPrompts";
@@ -101,5 +102,23 @@ describe("sharedSavedPrompts", () => {
     ["a checkout whose prompt text differs", [existing, [{ ...existing[0]!, prompt: "x" }]], null],
   ] as const)("for %s", (_name, lists, shared) => {
     expect(sharedSavedPrompts(lists)).toEqual(shared);
+  });
+});
+
+describe("restoreSavedPrompt", () => {
+  const removed = { id: "r", name: "Removed", prompt: "Bring it back." };
+
+  it("puts the prompt back at its place, or at the end of a shorter list", () => {
+    const fix = { id: "b", name: "Fix checks", prompt: "Fix them." };
+    expect(restoreSavedPrompt([...existing, fix], removed, 1)).toEqual([existing[0], removed, fix]);
+    expect(restoreSavedPrompt(existing, removed, 5)).toEqual([...existing, removed]);
+  });
+
+  it.each([
+    ["it already holds its id", [{ ...existing[0]!, id: "r" }]],
+    ["it already holds its name in another case", [{ id: "x", name: "removed", prompt: "Other." }]],
+    ["it is full", filled],
+  ])("writes nothing when %s", (_, prompts) => {
+    expect(restoreSavedPrompt(prompts, removed, 0)).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { T, useGT } from "gt-react";
 import { PencilIcon, PlusIcon, XIcon } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { SettingsRow, SettingsSection } from "~/components/settings/settingsLayout";
 import {
@@ -15,6 +15,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
+import { toastManager } from "~/components/ui/toast";
 import { randomUUID } from "~/lib/utils";
 
 import {
@@ -22,6 +23,7 @@ import {
   editSavedPrompt,
   NAME_MAX_LENGTH,
   PROMPT_MAX_LENGTH,
+  restoreSavedPrompt,
   type SavedPrompt,
   type SavedPromptRefusal,
   SAVED_PROMPTS_MAX,
@@ -71,6 +73,27 @@ function SavedPromptsSection({ label }: { label: string }) {
   const [editing, setEditing] = useState<SavedPrompt | null>(null);
   const [editRefusal, setEditRefusal] = useState<SavedPromptRefusal | null>(null);
   const refusalText = useRefusalText();
+  const latestPrompts = useRef(prompts);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a removal's Undo, pressed later, restores into the list as it is then
+  useEffect(() => {
+    latestPrompts.current = prompts;
+  });
+
+  const remove = (entry: SavedPrompt, index: number) => {
+    update({ savedPrompts: prompts.filter((other) => other.id !== entry.id) });
+    const id = toastManager.add({
+      type: "info",
+      title: gt`Removed ${{ name: entry.name }}`,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => {
+          toastManager.close(id);
+          const restored = restoreSavedPrompt(latestPrompts.current, entry, index);
+          if (restored !== null) update({ savedPrompts: restored });
+        },
+      },
+    });
+  };
 
   const startEdit = (entry: SavedPrompt) => {
     setEditRefusal(null);
@@ -124,7 +147,7 @@ function SavedPromptsSection({ label }: { label: string }) {
         <div className="mt-3 flex flex-col gap-2 pb-2">
           {prompts.length > 0 ? (
             <ul aria-label={gt`Saved prompts`} className="flex flex-col gap-1.5">
-              {prompts.map((entry) =>
+              {prompts.map((entry, index) =>
                 editing?.id === entry.id ? (
                   <li
                     key={entry.id}
@@ -191,9 +214,7 @@ function SavedPromptsSection({ label }: { label: string }) {
                       variant="ghost-destructive"
                       disabled={!writable}
                       aria-label={gt`Remove ${{ name: entry.name }}`}
-                      onClick={() =>
-                        update({ savedPrompts: prompts.filter((other) => other.id !== entry.id) })
-                      }
+                      onClick={() => remove(entry, index)}
                     >
                       <XIcon />
                     </Button>
