@@ -3,10 +3,12 @@ import {
   EnvironmentId,
   ProjectId,
   ProviderInstanceId,
+  ScheduledTaskError,
   ScheduledTaskId,
   type ScheduledTask,
 } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import * as Cause from "effect/Cause";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -143,7 +145,8 @@ vi.mock("../../state/server", () => ({
     upsertScheduledTask: { permissionAtom: () => Atom.make(true) },
   },
 }));
-vi.mock("../../state/query", () => ({
+vi.mock("../../state/query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/query")>()),
   useEnvironmentQuery: () => ({ data: { tasks: mocks.tasks, threads: [] } }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.upsert }));
@@ -238,6 +241,18 @@ describe("scheduled task batched edits", () => {
         schedule: { type: "interval", everyMs: 3_600_000 },
       }),
     });
+  });
+  it("alerts a failed save with the server's sentence alone", async () => {
+    mocks.upsert.mockResolvedValue(
+      AsyncResult.failure(
+        Cause.fail(new ScheduledTaskError({ message: "Scheduled task not found." })),
+      ),
+    );
+    await act(async () => button("Save changes").click());
+    expect(mocks.alert).toHaveBeenCalledExactlyOnceWith(
+      "Could not save task",
+      "Scheduled task not found.",
+    );
   });
   it("retains the interval when enabled changes before React commits", async () => {
     act(() => {
