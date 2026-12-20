@@ -29,18 +29,13 @@ import {
   type CommandPaletteActionItem,
   type CommandPaletteGroup,
   type CommandPaletteSubmenuItem,
+  forwardPortSearchTerms,
+  parseForwardPortQuery,
 } from "./CommandPalette.logic";
 import { toastManager } from "./ui/toast";
 
 /** Prefix of this submenu's group values; the palette rebuilds them live while it is open. */
 export const PORT_FORWARD_GROUP_PREFIX = "port-forwards:";
-
-const parsePort = (query: string) => {
-  const trimmed = query.trim();
-  if (!/^\d{1,5}$/.test(trimmed)) return null;
-  const port = Number(trimmed);
-  return port >= 1 && port <= 65_535 ? port : null;
-};
 
 /** "Forwarded ports": each forward with its actions, then ports to forward from the thread or the query. */
 export function useCommandPalettePortForwardItem(input: {
@@ -152,7 +147,7 @@ export function useCommandPalettePortForwardItem(input: {
       run: () => start(environmentId, server.port),
     });
   }
-  const typedPort = parsePort(input.query);
+  const typedPort = parseForwardPortQuery(input.query);
   if (typedPort !== null) {
     for (const environment of sources) {
       if (findPortForward(forwards, environment.environmentId, typedPort)) continue;
@@ -164,7 +159,7 @@ export function useCommandPalettePortForwardItem(input: {
         kind: "action",
         value: `port-forward:start:${environment.environmentId}:${typedPort}`,
         title: gt`Forward port ${{ port: typedPort }} from ${{ environment: environment.label }}`,
-        searchTerms: [String(typedPort), "forward"],
+        searchTerms: forwardPortSearchTerms(typedPort, input.query),
         icon: <CableIcon className={ITEM_ICON_CLASS} />,
         run: () => start(environment.environmentId, typedPort),
       });
