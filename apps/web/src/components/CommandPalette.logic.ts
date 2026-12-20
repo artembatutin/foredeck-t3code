@@ -975,3 +975,22 @@ export function newThreadNoProjectIndex(
   const pinnedCount = projects.filter((entry) => entry.pinned).length;
   return Math.min(pinnedCount + 1, projects.length);
 }
+
+const LOOPBACK_HOST = String.raw`(?:localhost|127\.0\.0\.1|\[::1\])`;
+const FORWARD_PORT_QUERY = new RegExp(
+  String.raw`^(?:(\d{1,5})|${LOOPBACK_HOST}?:(\d{1,5})|https?://${LOOPBACK_HOST}:(\d{1,5})(?:[/?#].*)?)$`,
+  "i",
+);
+
+/** The port a Forwarded ports query names: digits, `:port`, or a loopback address with a port. */
+export function parseForwardPortQuery(query: string): number | null {
+  const digits = FORWARD_PORT_QUERY.exec(query.trim())?.slice(1).find(Boolean);
+  if (digits === undefined) return null;
+  const port = Number(digits);
+  return port >= 1 && port <= 65_535 ? port : null;
+}
+
+/** Search terms for a typed port's forward row; the typed text keeps the row listed. */
+export function forwardPortSearchTerms(port: number, query: string): string[] {
+  return [String(port), query.trim(), "forward"];
+}

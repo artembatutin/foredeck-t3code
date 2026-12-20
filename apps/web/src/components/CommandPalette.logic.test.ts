@@ -11,6 +11,8 @@ import {
   buildLinkedThreadActionItems,
   filterPinnedBrowseEntries,
   filterCommandPaletteGroups,
+  forwardPortSearchTerms,
+  parseForwardPortQuery,
   reduceCommandPaletteUiState,
   resolveAddProjectEntry,
   createCommandPaletteSearchState,
@@ -1002,4 +1004,62 @@ describe("newThreadNoProjectIndex", () => {
     expect(newThreadNoProjectIndex([entry(false, true, true), entry()])).toBe(0);
     expect(newThreadNoProjectIndex([entry(true), entry(true, false, true), entry()])).toBe(1);
   });
+});
+
+describe("forward port query", () => {
+  it.each([
+    "3000",
+    " 3000 ",
+    ":3000",
+    "localhost:3000",
+    "LOCALHOST:3000",
+    "127.0.0.1:3000",
+    "[::1]:3000",
+    "http://localhost:3000",
+    "http://localhost:3000/app",
+    "https://127.0.0.1:3000/a/1?x=2",
+    "http://[::1]:3000/",
+  ])("reads port 3000 from %j", (query) => {
+    expect(parseForwardPortQuery(query)).toBe(3000);
+  });
+
+  it.each([
+    "localhost",
+    "http://localhost/",
+    "example.com:3000",
+    "http://example.com:3000/",
+    "localhost:70000",
+    "65536",
+    "0",
+    ":0",
+    "forward",
+    "ftp://localhost:3000",
+    "localhost:3000/app",
+    "",
+  ])("reads nothing from %j", (query) => {
+    expect(parseForwardPortQuery(query)).toBeNull();
+  });
+
+  it.each(["localhost:3000", "http://localhost:3000/app", "3000"])(
+    "keeps the forward row listed for %j in the submenu",
+    (query) => {
+      const row = {
+        kind: "action" as const,
+        value: "port-forward:start:remote:3000",
+        title: "Forward port 3000 from Remote",
+        searchTerms: forwardPortSearchTerms(3000, query),
+        icon: null,
+        run: async () => {},
+      };
+      const groups = filterCommandPaletteGroups({
+        activeGroups: [{ value: "port-forwards:start", label: "Forward a port", items: [row] }],
+        query,
+        isInSubmenu: true,
+        allOptions: { rootGroups: [], nestedItems: [] },
+        projectSearchItems: [],
+        threadSearchItems: [],
+      });
+      expect(groups.flatMap((group) => group.items.map((item) => item.value))).toEqual([row.value]);
+    },
+  );
 });
