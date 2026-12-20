@@ -19529,6 +19529,7 @@
   "3fd00c81db91d7e3": ["Usuń filtr ", ["number"]],
   "0b55e124bf2b5da8": ["Test filtra ", ["number"]],
   "19b2368587d9f9dc": ["Wartość filtra ", ["number"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Niedostępny wybór",
   "6127c8cf5b30f592": "Zadanie niedostępne",
   "3061e50bc3dcb4ed": "To zadanie zostało usunięte lub należy do innego projektu. Sprawdź filtr projektów.",

@@ -18115,6 +18115,7 @@
   "3fd00c81db91d7e3": ["Remover filtro ", ["number"]],
   "0b55e124bf2b5da8": ["Teste do filtro ", ["number"]],
   "19b2368587d9f9dc": ["Valor do filtro ", ["number"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Seleção indisponível",
   "6127c8cf5b30f592": "Tarefa indisponível",
   "3061e50bc3dcb4ed": "Esta tarefa foi excluída ou pertence a outro projeto. Verifique o filtro de projeto.",
