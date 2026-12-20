@@ -365,7 +365,10 @@ the queue until you queue or deliver it again.
 - **Resume** on a stopped or blocked delivery checks its branch and verifies it again before going
   on, unless all that is left is opening the pull request. It gets a fresh set of repair rounds,
   unless you reviewed it before starting. A delivery blocked because its branch did not settle
-  goes on by itself once a later turn in its author's thread commits the work.
+  goes on by itself once a later turn in its author's thread commits the work. A merge blocked
+  because Factory could not read the base branch is tried again by itself, as Resume would,
+  5 minutes after it blocked, then 15 and 30 minutes after each new block; after the third it
+  waits for you. Resume or cancel it yourself at any time.
 - **Cancel delivery** asks first, then interrupts the delivery's agents and ends it, and the item
   leaves the queue. What becomes of its branch is
   [the project's choice](#what-a-delivery-leaves-behind). An open pull request stays open, and so

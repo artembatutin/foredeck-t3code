@@ -345,7 +345,11 @@ function FileContent(props: {
   if (props.fileError && props.fileContents === null) {
     return (
       <View className="flex-1 items-center justify-center bg-sheet px-6">
-        <EmptyState title={gt`File unavailable`} detail={props.fileError} />
+        <EmptyState
+          title={gt`File unavailable`}
+          detail={props.fileError}
+          {...(props.onRefresh ? { actionLabel: gt`Try again`, onAction: props.onRefresh } : {})}
+        />
       </View>
     );
   }

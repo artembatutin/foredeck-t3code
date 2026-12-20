@@ -128,6 +128,7 @@ import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import {
   acceptedPlan,
   acceptedReview,
+  baseRetryDue,
   type FactoryAcceptedPlan,
   type FactoryAcceptedReview,
   type FactoryBlock,
@@ -903,6 +904,12 @@ export class FactoryService extends Context.Service<
       | FactoryStoreError
       | ProjectionStore.ProjectionStoreV2Error
     >;
+    /**
+     * Takes the step an owner's Resume takes for each delivery blocked on a merge whose base could
+     * not be read once its wait is over (see `baseRetryDue`), decided again under its lock so an
+     * owner's Resume or Cancel since wins. A delivery it cannot try is logged and left as it was.
+     */
+    readonly retryUnreadableBases: Effect.Effect<void>;
     /**
      * The owner's message that started `runId` on `threadId`, for a delivery blocked
      * `owner_decision` by a question asked there: the answer, which resumes the delivery as
@@ -2915,6 +2922,45 @@ const make = Effect.gen(function* () {
     return Option.isNone(stepped) ? undefined : steppedWithRuns(stepped.value);
   });
 
+  const retryUnreadableBases: FactoryService["Service"]["retryUnreadableBases"] = Effect.gen(
+    function* () {
+      const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+      for (const { deliveryId, state } of yield* deliveries.listActive()) {
+        const effectId = baseRetryDue(state, nowMs);
+        if (effectId === undefined) continue;
+        const block = state.block?.reason === "effect_failed" ? state.block : undefined;
+        yield* Effect.logInfo("factory tries a merge whose base it could not read again", {
+          deliveryId,
+          try: (block?.baseUnreadable?.tries ?? 0) + 1,
+        });
+        yield* worker
+          .stepWith(deliveryId, (current) =>
+            Effect.gen(function* () {
+              const due = baseRetryDue(current.state, nowMs) === effectId;
+              const check = due ? yield* resumeCheck(current) : null;
+              return {
+                event: { type: "resume", check, baseTry: { effectId } } as const,
+                value: undefined,
+              };
+            }),
+          )
+          .pipe(
+            Effect.catchCause((cause) =>
+              Cause.hasInterruptsOnly(cause)
+                ? Effect.interrupt
+                : Effect.logWarning("factory could not try a merge again", cause),
+            ),
+          );
+      }
+    },
+  ).pipe(
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("factory could not list merges to try again", cause),
+    ),
+  );
+
   const resume: FactoryService["Service"]["resume"] = (deliveryId) =>
     resumeStep(deliveryId).pipe(
       Effect.catchTags({ FactoryResumeNotOwedError: (cause) => Effect.die(cause) }),
@@ -3261,6 +3307,7 @@ const make = Effect.gen(function* () {
     amendReviewedAllowance,
     rebindReviewed,
     resumeOwedByReview,
+    retryUnreadableBases,
     previewReviewedExecution: threads.previewReviewedExecution,
     reviewedExecutionHolds: threads.reviewedExecutionHolds,
     startNext,

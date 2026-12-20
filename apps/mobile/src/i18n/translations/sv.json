@@ -9615,25 +9615,28 @@
     ["error"]
   ],
   "8a23ffa6c47b6760": "Fler granskare matchar än leverantören returnerade. Fortsätt skriva för att begränsa.",
-  "697f0f771b311982": "Kunde inte uppdatera granskningsbegäran. Försök igen.",
-  "d07aa654ac2eba29": ["Kunde inte begära granskning från ", ["logins"]],
-  "98ced62dbdb883bc": ["Kunde inte ta bort granskningsbegäran från ", ["logins"]],
-  "b5bb030441c94d6d": "Sök granskare",
-  "6f697fefbc14c702": "Begär granskning",
-  "05753ca3b1acbbab": "Stäng begär granskning",
-  "6a3d338a50a81918": [
-    "Att begära granskningar kräver skrivåtkomst och en öppen ",
+  "e5c07a4d730526ce": "Reconnect to request reviews.",
+  "c7e7404910497d56": [
+    "Reviews can only be requested on an open ",
     [
       "term",
       "select",
       {
-        "cr": "ändringsbegäran",
+        "cr": "change request",
         "mr": "merge request",
         "other": "pull request"
       }
     ],
     "."
   ],
+  "9346b57932dd60e3": "This provider doesn't support requesting reviews.",
+  "fc8aa0c86bcff5e3": "Requesting reviews needs write access on this repository.",
+  "697f0f771b311982": "Kunde inte uppdatera granskningsbegäran. Försök igen.",
+  "d07aa654ac2eba29": ["Kunde inte begära granskning från ", ["logins"]],
+  "98ced62dbdb883bc": ["Kunde inte ta bort granskningsbegäran från ", ["logins"]],
+  "b5bb030441c94d6d": "Sök granskare",
+  "6f697fefbc14c702": "Begär granskning",
+  "05753ca3b1acbbab": "Stäng begär granskning",
   "c9fe2820f84e609f": ["Ta bort granskningsbegäran från teamet ", ["login"]],
   "a7a9ea62d26dafec": ["Begär granskning från teamet ", ["login"]],
   "1bad334541b79533": ["Ta bort granskningsbegäran från ", ["login"]],

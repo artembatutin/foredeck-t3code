@@ -240,6 +240,8 @@ const StoredBlock = Schema.Union([
         command: Schema.String,
       }),
     ),
+    // Added with Factory's own merge tries: absent from every other failure and from older rows.
+    baseUnreadable: Schema.optionalKey(Schema.Struct({ at: Schema.String, tries: NonNegativeInt })),
   }),
   Schema.Struct({ reason: Schema.Literal("unsettled"), problems: Problems }),
   Schema.Struct({ reason: Schema.Literal("verify_failed") }),
@@ -482,6 +484,8 @@ const StoredDeliveryState = Schema.Struct({
       model: Schema.String,
     }),
   ),
+  // Added with Factory's own merge tries: absent outside one, and from older rows.
+  baseRetries: Schema.optionalKey(PositiveInt),
   // Added with refresh rounds: absent outside one, and from older rows.
   refresh: Schema.optionalKey(
     Schema.Union([

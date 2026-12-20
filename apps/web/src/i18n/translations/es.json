@@ -16300,6 +16300,7 @@
   "5d425a19a50fc757": "Periodo del historial de procesos",
   "2c6975d322e1d722": ["Comprobado ", ["time"]],
   "5366f6bf29b3653b": "No se pudo abrir la carpeta de registros.",
+  "260476433faa69ec": "Could not load.",
   "cb0baf7653941ff9": [
     "¿Enviar SIGKILL al proceso ",
     ["pid"],

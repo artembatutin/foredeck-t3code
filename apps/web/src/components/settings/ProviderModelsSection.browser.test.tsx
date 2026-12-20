@@ -254,3 +254,52 @@ it("saves the custom model editor on Enter in text inputs without affecting IME 
     expect.objectContaining({ slug: "kept-model", name: "Renamed" }),
   ]);
 });
+
+it("keeps a custom option id typed through a preset's id until a preset is picked", async () => {
+  const kept = {
+    slug: "kept-model",
+    name: "kept-model",
+    capabilities: {
+      optionDescriptors: [
+        {
+          id: "effort",
+          label: "Reasoning",
+          type: "select" as const,
+          options: [{ id: "high", label: "High", isDefault: true }],
+        },
+      ],
+    },
+  };
+  await using screen = await render(
+    section({
+      driverKind: ProviderDriverKind.make("claudeAgent"),
+      models: [{ ...kept, isCustom: true }],
+      customModels: [kept],
+    }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Edit kept-model", exact: true }));
+  const pickers = screen.getByRole("combobox", { name: "Option id" });
+  await expect.element(pickers.first()).toHaveTextContent("effort");
+  await expect.element(screen.getByRole("textbox", { name: "Option id" })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Custom option" }));
+  const idField = screen.getByRole("textbox", { name: "Option id" });
+  await userEvent.type(idField, "effortLevel");
+  await expect.element(idField).toHaveValue("effortLevel");
+  await expect.element(pickers.nth(1)).toHaveTextContent("Custom…");
+  await userEvent.clear(idField);
+  await userEvent.type(idField, "effort");
+  await expect.element(idField).toHaveValue("effort");
+
+  await userEvent.click(pickers.nth(1));
+  await userEvent.click(screen.getByRole("option", { name: /^effort/ }));
+  await expect.element(idField).not.toBeInTheDocument();
+  await expect.element(pickers.nth(1)).toHaveTextContent("effort");
+  await expect
+    .element(screen.getByRole("textbox", { name: "Option label" }).nth(1))
+    .toHaveValue("Reasoning");
+
+  await userEvent.click(pickers.nth(1));
+  await userEvent.click(screen.getByRole("option", { name: "Custom…" }));
+  await expect.element(idField).toHaveValue("");
+});

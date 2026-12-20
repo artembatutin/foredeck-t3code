@@ -118,9 +118,20 @@ export function LinkedEnvironmentsSettings({
       }
     >
       {links.error ? (
-        <SettingsRow title={gt`Could not load linked environments`} description={links.error} />
-      ) : !links.data ? (
-        <SettingsRow title={gt`Loading linked environments…`} role="status" />
+        <SettingsRow
+          title={gt`Could not load linked environments`}
+          description={links.error}
+          control={
+            <Button size="xs" variant="outline" disabled={links.isPending} onClick={links.refresh}>
+              <T>Retry</T>
+            </Button>
+          }
+        />
+      ) : null}
+      {!links.data ? (
+        links.error ? null : (
+          <SettingsRow title={gt`Loading linked environments…`} role="status" />
+        )
       ) : links.data.links.length === 0 ? (
         <SettingsRow
           title={gt`No linked environments`}

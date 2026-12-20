@@ -10687,25 +10687,28 @@
     ["error"]
   ],
   "8a23ffa6c47b6760": "Dopasowało się więcej recenzentów, niż zwrócił dostawca. Pisz dalej, aby zawęzić.",
+  "e5c07a4d730526ce": "Reconnect to request reviews.",
+  "c7e7404910497d56": [
+    "Reviews can only be requested on an open ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "."
+  ],
+  "9346b57932dd60e3": "This provider doesn't support requesting reviews.",
+  "fc8aa0c86bcff5e3": "Requesting reviews needs write access on this repository.",
   "697f0f771b311982": "Nie udało się zaktualizować tego żądania przeglądu. Spróbuj ponownie.",
   "d07aa654ac2eba29": ["Nie udało się zażądać przeglądu od ", ["logins"]],
   "98ced62dbdb883bc": ["Nie udało się usunąć żądania przeglądu od ", ["logins"]],
   "b5bb030441c94d6d": "Szukaj recenzentów",
   "6f697fefbc14c702": "Zażądaj przeglądu",
   "05753ca3b1acbbab": "Zamknij żądanie przeglądu",
-  "6a3d338a50a81918": [
-    "Żądanie przeglądów wymaga dostępu do zapisu i otwartego ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "zgłoszenia zmiany",
-        "mr": "merge requesta",
-        "other": "pull requesta"
-      }
-    ],
-    "."
-  ],
   "c9fe2820f84e609f": ["Usuń żądanie przeglądu od zespołu ", ["login"]],
   "a7a9ea62d26dafec": ["Zażądaj przeglądu od zespołu ", ["login"]],
   "1bad334541b79533": ["Usuń żądanie przeglądu od ", ["login"]],

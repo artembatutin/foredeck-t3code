@@ -9738,23 +9738,28 @@
     ["error"]
   ],
   "8a23ffa6c47b6760": "Mehr Reviewer passen, als der Anbieter zurückgegeben hat. Tippe weiter, um einzugrenzen.",
+  "e5c07a4d730526ce": "Reconnect to request reviews.",
+  "c7e7404910497d56": [
+    "Reviews can only be requested on an open ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "."
+  ],
+  "9346b57932dd60e3": "This provider doesn't support requesting reviews.",
+  "fc8aa0c86bcff5e3": "Requesting reviews needs write access on this repository.",
   "697f0f771b311982": "Diese Review-Anfrage konnte nicht aktualisiert werden. Versuch es erneut.",
   "d07aa654ac2eba29": ["Review von ", ["logins"], " konnte nicht angefordert werden"],
   "98ced62dbdb883bc": ["Review-Anfrage an ", ["logins"], " konnte nicht entfernt werden"],
   "b5bb030441c94d6d": "Reviewer suchen",
   "6f697fefbc14c702": "Review anfordern",
   "05753ca3b1acbbab": "Review-Anfrage schließen",
-  "6a3d338a50a81918": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Reviews anzufordern erfordert Schreibzugriff und eine offene Änderungsanfrage.",
-        "mr": "Reviews anzufordern erfordert Schreibzugriff und einen offenen Merge Request.",
-        "other": "Reviews anzufordern erfordert Schreibzugriff und einen offenen Pull Request."
-      }
-    ]
-  ],
   "c9fe2820f84e609f": ["Review-Anfrage an Team ", ["login"], " entfernen"],
   "a7a9ea62d26dafec": ["Review von Team ", ["login"], " anfordern"],
   "1bad334541b79533": ["Review-Anfrage an ", ["login"], " entfernen"],

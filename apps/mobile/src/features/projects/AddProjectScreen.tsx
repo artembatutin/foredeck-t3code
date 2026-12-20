@@ -91,7 +91,12 @@ import { threadHasQueuedMessages } from "../../state/use-thread-outbox";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
-import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
+import {
+  environmentSession,
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+  readEnvironmentScope,
+} from "../../state/session";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
@@ -110,6 +115,7 @@ import {
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
 import {
+  addProjectCreateRowState,
   chooserDraftKey,
   isMissingCloneParentBrowseFailure,
   resolveAddProjectEnvironment,
@@ -615,6 +621,10 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
     selectedEnvironment?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
+  const createProjectRefused = useEnvironmentScopeDenied(
+    selectedEnvironment?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
   const isConnected = canCreateProjectInEnvironment(selectedEnvironment?.connectionState);
   const canCloneProject = isConnected && canWriteSourceControl && canCreateProject;
   const discoveryState = useEnvironmentQuery(
@@ -628,6 +638,21 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
   const messages = useMessages();
   const readiness = buildAddProjectRemoteSourceReadiness(discoveryState.data, messages);
   const gt = useGT();
+  const cannotAddSubtitle = gt`This connection cannot add projects.`;
+  const newProjectRow = addProjectCreateRowState({
+    connected: isConnected,
+    mayCreate: canCreateProject,
+    refused: createProjectRefused,
+    subtitle: gt`Start a new Git repository from a name`,
+    cannotAddSubtitle,
+  });
+  const localFolderRow = addProjectCreateRowState({
+    connected: isConnected,
+    mayCreate: canCreateProject,
+    refused: createProjectRefused,
+    subtitle: gt`Browse a folder on disk`,
+    cannotAddSubtitle,
+  });
 
   return (
     <AddProjectShell title={gt`Add project`}>
@@ -675,8 +700,8 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
             {selectedEnvironment.newProjectsRoot !== null ? (
               <ListRow
                 title={gt`New project`}
-                subtitle={gt`Start a new Git repository from a name`}
-                disabled={!isConnected}
+                subtitle={newProjectRow.subtitle}
+                disabled={!newProjectRow.enabled}
                 icon={
                   <SymbolView
                     name="plus"
@@ -697,11 +722,7 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
             ) : null}
             <ListRow
               title={gt`Local folder`}
-              subtitle={
-                canCreateProject
-                  ? gt`Browse a folder on disk`
-                  : gt`This connection cannot add projects.`
-              }
+              subtitle={localFolderRow.subtitle}
               icon={
                 <SymbolView
                   name="folder.badge.plus"
@@ -711,7 +732,7 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                 />
               }
               isFirst={selectedEnvironment.newProjectsRoot === null}
-              disabled={!isConnected || !canCreateProject}
+              disabled={!localFolderRow.enabled}
               onPress={() =>
                 navigation.dispatch(
                   StackActions.push("AddProjectLocal", {
@@ -1218,6 +1239,14 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
     () => stringParam(props.environmentId) as EnvironmentId | null,
   );
   const environment = resolveAddProjectEnvironment(environmentOptions, selectedEnvironmentId);
+  const canCreateProject = useEnvironmentScope(
+    environment?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
+  const createProjectRefused = useEnvironmentScopeDenied(
+    environment?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
   const createNew = useAtomCommand(projectEnvironment.createNew, { reportFailure: false });
   const checkPublishedAppAccess = useAtomCommand(sourceControlEnvironment.checkAppAccess, {
     reportFailure: false,
@@ -1246,6 +1275,13 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
   const [error, setError] = useState<string | null>(null);
   const trimmedName = name.trim();
   const gt = useGT();
+  const createAction = addProjectCreateRowState({
+    connected: environment !== null,
+    mayCreate: canCreateProject,
+    refused: createProjectRefused,
+    subtitle: "",
+    cannotAddSubtitle: gt`This connection cannot add projects.`,
+  });
   const pathPreview =
     environment?.newProjectsRoot != null
       ? getNewProjectPathPreview(environment.newProjectsRoot, trimmedName)
@@ -1291,7 +1327,8 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
   // State lags a render behind, so a double tap could start a second create.
   const submittingRef = useRef(false);
   const submit = async () => {
-    if (!environment || trimmedName.length === 0 || submittingRef.current) return;
+    if (!environment || !createAction.enabled || trimmedName.length === 0 || submittingRef.current)
+      return;
     const originRoute = getActiveRoute(navigation);
     submittingRef.current = true;
     setError(null);
@@ -1449,9 +1486,14 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                 : null}
             </ListSection>
           ) : null}
+          {createAction.subtitle.length > 0 ? (
+            <Text className="px-1 text-sm leading-snug text-foreground-muted">
+              {createAction.subtitle}
+            </Text>
+          ) : null}
           <PrimaryActionButton
             label={gt`Create project`}
-            disabled={isSubmitting || trimmedName.length === 0}
+            disabled={!createAction.enabled || isSubmitting || trimmedName.length === 0}
             onPress={() => void submit()}
             loading={isSubmitting}
           />
@@ -1496,6 +1538,10 @@ export function AddProjectLocalFolderScreen(props: {
   const { workspace } = props;
   const environment = useEnvironmentFromParam(workspace?.environmentId ?? props.environmentId);
   const canCreateProject = useEnvironmentScope(
+    environment?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
+  const createProjectRefused = useEnvironmentScopeDenied(
     environment?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
@@ -1568,7 +1614,7 @@ export function AddProjectLocalFolderScreen(props: {
       {error ? <ErrorBanner message={error} /> : null}
       {environment ? (
         <>
-          {!canCreateProject ? (
+          {createProjectRefused ? (
             <ErrorBanner
               message={
                 workspace

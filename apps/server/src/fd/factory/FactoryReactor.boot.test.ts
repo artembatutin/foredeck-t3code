@@ -313,6 +313,7 @@ const setup = Effect.gen(function* () {
     Layer.provide(
       Layer.mock(Factory.FactoryService.FactoryService)({
         answerInThread: () => Effect.undefined,
+        retryUnreadableBases: Effect.void,
       }),
     ),
     Layer.provide(fakeEventSink(world, live, tailSubscribed)),

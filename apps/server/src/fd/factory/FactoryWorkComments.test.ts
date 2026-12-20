@@ -233,6 +233,7 @@ const serverLayer = (world: World, poster = FactoryWorkComments.layer) =>
     Layer.provide(
       Layer.mock(Factory.FactoryService.FactoryService)({
         answerInThread: () => Effect.undefined,
+        retryUnreadableBases: Effect.void,
       }),
     ),
     Layer.provide(

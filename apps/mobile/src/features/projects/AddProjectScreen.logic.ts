@@ -72,3 +72,20 @@ export function chooserDraftKey(
   const draft = (draftRoute.params as { draft: NewTaskDraftRouteParams }).draft;
   return (flowKey && readFlowDraftKey(flowKey)) ?? firstParam(draft.draftId) ?? null;
 }
+
+/**
+ * Rows that create a project are offered only on a connected environment that may add projects.
+ * The reason shows only once the host has refused, not while its answer is unknown.
+ */
+export function addProjectCreateRowState(input: {
+  readonly connected: boolean;
+  readonly mayCreate: boolean;
+  readonly refused: boolean;
+  readonly subtitle: string;
+  readonly cannotAddSubtitle: string;
+}): { readonly enabled: boolean; readonly subtitle: string } {
+  return {
+    enabled: input.connected && input.mayCreate,
+    subtitle: input.refused ? input.cannotAddSubtitle : input.subtitle,
+  };
+}
