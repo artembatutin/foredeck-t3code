@@ -109,12 +109,94 @@ it("edits a prompt in place, keeping its id and position", async () => {
   await act(async () => button(section, "Save").props.onClick());
 
   expect(mocks.update).toHaveBeenCalledOnce();
-  expect(mocks.update).toHaveBeenCalledWith({
-    savedPrompts: [{ id: "a", name: "Review branch", prompt: "Review it." }, FIX],
-  });
+  expect(mocks.update).toHaveBeenCalledWith(
+    { savedPrompts: [{ id: "a", name: "Review branch", prompt: "Review it." }, FIX] },
+    expect.anything(),
+  );
   expect(fields(section, "Name of Review branch")).toHaveLength(0);
   // The add form keeps what was typed in it.
   expect(field(section, "Saved prompt name").props.value).toBe("Draft");
+});
+
+type Failed = { onFailed: () => void };
+const failWrite = async (call = 0) => {
+  const options = mocks.update.mock.calls[call]![1] as Failed;
+  await act(async () => options.onFailed());
+};
+const typeDraft = async (section: ReactTestRenderer, name: string, prompt: string) => {
+  await act(async () =>
+    field(section, "Saved prompt name").props.onChange({ target: { value: name } }),
+  );
+  await act(async () =>
+    field(section, "Saved prompt text").props.onChange({ target: { value: prompt } }),
+  );
+};
+
+it("empties the add form on a write that succeeds", async () => {
+  const section = await render();
+  await typeDraft(section, "Ship", "Ship it.");
+  await act(async () => button(section, "Save prompt").props.onClick());
+
+  expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
+    { savedPrompts: [REVIEW, FIX, expect.objectContaining({ name: "Ship", prompt: "Ship it." })] },
+    expect.anything(),
+  );
+  expect(field(section, "Saved prompt name").props.value).toBe("");
+  expect(field(section, "Saved prompt text").props.value).toBe("");
+});
+
+it("puts what was typed back in the add form when the write fails", async () => {
+  const section = await render();
+  await typeDraft(section, "Ship", "Ship it.");
+  await act(async () => button(section, "Save prompt").props.onClick());
+  await failWrite();
+
+  expect(field(section, "Saved prompt name").props.value).toBe("Ship");
+  expect(field(section, "Saved prompt text").props.value).toBe("Ship it.");
+});
+
+it("keeps a newer draft when an earlier add fails", async () => {
+  const section = await render();
+  await typeDraft(section, "Ship", "Ship it.");
+  await act(async () => button(section, "Save prompt").props.onClick());
+  await act(async () =>
+    field(section, "Saved prompt text").props.onChange({ target: { value: "Newer" } }),
+  );
+  await failWrite();
+
+  expect(field(section, "Saved prompt name").props.value).toBe("");
+  expect(field(section, "Saved prompt text").props.value).toBe("Newer");
+});
+
+const saveReviewEdit = async (section: ReactTestRenderer) => {
+  await act(async () => button(section, "Edit Review branch").props.onClick());
+  await act(async () =>
+    field(section, "Name of Review branch").props.onChange({ target: { value: "Review it" } }),
+  );
+  await act(async () =>
+    field(section, "Text of Review branch").props.onChange({ target: { value: "Review it." } }),
+  );
+  await act(async () => button(section, "Save").props.onClick());
+  expect(fields(section, "Text of Review branch")).toHaveLength(0);
+};
+
+it("opens the edit row again with the edited text when the write fails", async () => {
+  const section = await render();
+  await saveReviewEdit(section);
+  await failWrite();
+
+  expect(field(section, "Name of Review branch").props.value).toBe("Review it");
+  expect(field(section, "Text of Review branch").props.value).toBe("Review it.");
+});
+
+it("leaves another row's edit open when an earlier edit fails", async () => {
+  const section = await render();
+  await saveReviewEdit(section);
+  await act(async () => button(section, "Edit Fix checks").props.onClick());
+  await failWrite();
+
+  expect(fields(section, "Text of Review branch")).toHaveLength(0);
+  expect(field(section, "Text of Fix checks").props.value).toBe(FIX.prompt);
 });
 
 const escape = (isComposing: boolean) => ({
