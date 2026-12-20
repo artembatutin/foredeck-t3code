@@ -57,6 +57,7 @@
     "apps/mobile/src/features/files/ThreadFilesRouteScreen.test.tsx": "Mocks the fd multirepo binding the screen imports and checks that an unavailable file offers Try again, which reads it again.",
     "apps/mobile/src/features/files/preload-workspace-file.ts": "Keys existing file preloads by repository target and sends that target with reads.",
     "apps/mobile/src/features/files/thread-file-navigator-pane.tsx": "Mounts fd repository selection and supplies its target to the existing native file tree and preloads. Passes on whether the tree is rooted at a folder.",
+    "apps/mobile/src/features/files/thread-file-navigator-pane.test.tsx": "Mocks the fd multirepo binding the pane imports and checks that the pane tells the tree when it is rooted at a folder.",
     "apps/mobile/src/features/files/useFileTreeEntries.ts": "Includes repository authority in existing bounded directory and search queries, refreshes and retained directory state.",
     "apps/mobile/src/features/files/workspaceFileAssetUrl.ts": "Mints the explicit repository-file resource for saved file previews, including drafts.",
     "apps/mobile/src/features/pull-requests/PullRequestDiscussionScreen.tsx": "Chooses the discussion body through discussionBodyState, so a failed activity read says the discussion could not be loaded and offers Try again through the existing refresh instead of saying it is no longer available. Chooses its red line through discussionErrorLine, so Try again on a failed discussion shows the spinner without the earlier read's error.",
