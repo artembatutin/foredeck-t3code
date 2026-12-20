@@ -5,6 +5,7 @@ import {
   createRecordingRequestTracker,
   snapShotStatus,
   snapShotShortcutStatus,
+  snapShotShortcutStatusLine,
   snapShotSetupSummary,
   snapShotSetupButtonLabel,
   snapShotSetupComplete,
@@ -163,4 +164,113 @@ it("hides macOS setup only while permissions and the shortcut are all in place",
       true,
     ),
   ).toBe(true);
+});
+
+const availableCheck = {
+  status: "checked",
+  availability: { available: true, message: null },
+} as const;
+
+it("falls back for an unchanged shortcut the desktop answers available for", () => {
+  expect(
+    snapShotShortcutStatusLine({
+      recording: false,
+      shortcutChanged: false,
+      conflict: null,
+      recorderError: null,
+      check: availableCheck,
+      fallback: "Shortcut saved.",
+    }),
+  ).toEqual({ kind: "fallback", status: "Shortcut saved." });
+});
+
+it("falls back for an unchanged shortcut a check refused", () => {
+  expect(
+    snapShotShortcutStatusLine({
+      recording: false,
+      shortcutChanged: false,
+      conflict: null,
+      recorderError: null,
+      check: { status: "checked", availability: { available: false, message: "Taken." } },
+      fallback: null,
+    }),
+  ).toEqual({ kind: "fallback", status: null });
+});
+
+it("says to press the shortcut while recording", () => {
+  expect(
+    snapShotShortcutStatusLine({
+      recording: true,
+      shortcutChanged: false,
+      conflict: null,
+      recorderError: null,
+      check: { status: "idle", availability: null },
+      fallback: "Shortcut saved.",
+    }),
+  ).toEqual({ kind: "recording" });
+});
+
+it("is ready to save a changed shortcut the desktop answers available for", () => {
+  expect(
+    snapShotShortcutStatusLine({
+      recording: false,
+      shortcutChanged: true,
+      conflict: null,
+      recorderError: null,
+      check: availableCheck,
+      fallback: "Shortcut saved.",
+    }),
+  ).toEqual({ kind: "ready" });
+});
+
+it("is checking a changed shortcut while its check runs", () => {
+  expect(
+    snapShotShortcutStatusLine({
+      recording: false,
+      shortcutChanged: true,
+      conflict: null,
+      recorderError: null,
+      check: { status: "checking", availability: null },
+      fallback: "Shortcut saved.",
+    }),
+  ).toEqual({ kind: "checking" });
+});
+
+it("shows a changed shortcut's conflict and its check's refusal", () => {
+  expect(
+    snapShotShortcutStatusLine({
+      recording: false,
+      shortcutChanged: true,
+      conflict: "chat.new",
+      recorderError: null,
+      check: availableCheck,
+      fallback: null,
+    }),
+  ).toEqual({ kind: "conflict", conflict: "chat.new" });
+  expect(
+    snapShotShortcutStatusLine({
+      recording: false,
+      shortcutChanged: true,
+      conflict: null,
+      recorderError: null,
+      check: { status: "checked", availability: { available: false, message: "Taken." } },
+      fallback: null,
+    }),
+  ).toEqual({ kind: "refused", message: "Taken." });
+});
+
+it("shows a recorder error for an unchanged shortcut", () => {
+  expect(
+    snapShotShortcutStatusLine({
+      recording: false,
+      shortcutChanged: false,
+      conflict: null,
+      recorderError: "Could not start shortcut recording.",
+      check: {
+        status: "checked",
+        availability: { available: false, message: "Could not start shortcut recording." },
+      },
+      fallback: "Shortcut saved.",
+    }),
+  ).toEqual({ kind: "refused", message: "Could not start shortcut recording." });
 });
