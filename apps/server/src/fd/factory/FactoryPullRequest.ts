@@ -69,7 +69,9 @@ import {
 import {
   type FactoryDeliveryBaseConflict,
   type FactoryRepositoryBaseConflict,
+  isBaseUnread,
   readBaseConflict,
+  readBaseOrUnread,
 } from "./git/baseConflict.ts";
 import { describeHostFailure } from "./git/hostFailure.ts";
 import {
@@ -515,12 +517,21 @@ export class FactoryPullRequestConflictError extends Schema.TaggedError<FactoryP
 /** Factory could not fetch or read the base branch the delivery's pull request merges into. */
 export class FactoryPullRequestBaseUnreadableError extends Schema.TaggedError<FactoryPullRequestBaseUnreadableError>()(
   "FactoryPullRequestBaseUnreadableError",
-  { deliveryId: FactoryDeliveryId, number: Schema.Number },
+  {
+    deliveryId: FactoryDeliveryId,
+    number: Schema.Number,
+    /** Which step of the read failed, in one short sentence. */
+    reason: Schema.optionalKey(Schema.String),
+  },
 ) {
   override get message(): string {
-    return `Factory could not read the base branch of pull request #${this.number}. Check that its worktree can fetch from its remote, then Resume.`;
+    const message = `Factory could not read the base branch of pull request #${this.number}. Check that its worktree can fetch from its remote, then Resume.`;
+    return this.reason === undefined ? message : `${message} ${this.reason}`;
   }
 }
+
+const HOST_UNREAD =
+  "The pull request could not be read from its host, so its base was not fetched.";
 
 /**
  * Factory could not merge the base into the delivery's branch, or found the merge conflicting;
@@ -3011,6 +3022,30 @@ const make = Effect.gen(function* () {
       );
 
   /**
+   * The base `saved` merges into, fetched in `cwd`, and whether `commit` holds its tip; or why
+   * either cannot be read. A pull request its host did not answer has no base to fetch.
+   */
+  const readHeldBase = Effect.fnUntraced(function* (
+    cwd: string,
+    branch: string,
+    saved: { readonly baseBranch: string } | null,
+    commit: string,
+  ) {
+    if (saved === null) return { unread: HOST_UNREAD };
+    const base = yield* readBaseOrUnread({
+      worktreePath: cwd,
+      branch,
+      baseBranch: saved.baseBranch,
+    }).pipe(Effect.provideContext(context));
+    if (isBaseUnread(base)) return base;
+    const held = yield* holdsCommit(cwd, commit, base.sha);
+    if (held === null) {
+      return { unread: `Whether the branch holds the tip of ${base.branch} could not be read.` };
+    }
+    return { base, held };
+  });
+
+  /**
    * Merges a workspace's open pull requests at their approved commits, submodules innermost first
    * then `workspaceMergeOrder`, after reading each: none unless all can, a refusal stops there. A
    * repository whose merged submodule's base lacks its pin is not merged; its pins are reported.
@@ -3123,23 +3158,15 @@ const make = Effect.gen(function* () {
         rest.filter(({ submoduleOf }) => submoduleOf === undefined),
         (each) =>
           Effect.gen(function* () {
-            const base =
-              each.saved === null
-                ? null
-                : yield* readBaseConflict({
-                    worktreePath: each.cwd,
-                    branch: state.branch,
-                    baseBranch: each.saved.baseBranch,
-                  }).pipe(Effect.provideContext(context));
-            const held =
-              base === null ? null : yield* holdsCommit(each.cwd, each.approvedSha, base.sha);
-            if (base === null || held === null) {
+            const read = yield* readHeldBase(each.cwd, state.branch, each.saved, each.approvedSha);
+            if ("unread" in read) {
               return yield* new FactoryPullRequestBaseUnreadableError({
                 deliveryId,
                 number: each.pullRequest.number,
+                reason: read.unread,
               });
             }
-            return { ...each, base, held };
+            return { ...each, ...read };
           }),
       );
       const moved = bases.filter(({ held }) => !held);
@@ -3291,24 +3318,20 @@ const make = Effect.gen(function* () {
       if (saved?.mergeability === "conflicting") return yield* conflicted;
       // Verified alone, the approved commit is merged only on top of everything the base holds.
       if (options.verifiesOnBase) {
-        const base =
-          saved === null
-            ? null
-            : yield* readBaseConflict({
-                worktreePath: basis.worktreePath,
-                branch: state.branch,
-                baseBranch: saved.baseBranch,
-              }).pipe(Effect.provideContext(context));
-        const held =
-          base === null
-            ? null
-            : yield* holdsCommit(basis.worktreePath, basis.approvedSha, base.sha);
-        if (base === null || held === null) {
+        const read = yield* readHeldBase(
+          basis.worktreePath,
+          state.branch,
+          saved,
+          basis.approvedSha,
+        );
+        if ("unread" in read) {
           return yield* new FactoryPullRequestBaseUnreadableError({
             deliveryId,
             number: pullRequest.number,
+            reason: read.unread,
           });
         }
+        const { base, held } = read;
         if (!held) {
           if (base.files.length > 0) {
             return yield* new FactoryPullRequestConflictError({
@@ -3651,22 +3674,15 @@ const make = Effect.gen(function* () {
           const checkout = checkouts[position];
           if (checkout === undefined) return yield* missing;
           const saved = yield* readSaved(delivery, pullRequest, basis.author, checkout.path);
-          const base =
-            saved === null
-              ? null
-              : yield* readBaseConflict({
-                  worktreePath: checkout.path,
-                  branch: state.branch,
-                  baseBranch: saved.baseBranch,
-                }).pipe(Effect.provideContext(context));
-          const held = base === null ? null : yield* holdsCommit(checkout.path, "HEAD", base.sha);
-          if (base === null || held === null) {
+          const read = yield* readHeldBase(checkout.path, state.branch, saved, "HEAD");
+          if ("unread" in read) {
             return yield* new FactoryPullRequestBaseUnreadableError({
               deliveryId,
               number: pullRequest.number,
+              reason: read.unread,
             });
           }
-          return { ...base, repository: checkout.name, held };
+          return { ...read.base, repository: checkout.name, held: read.held };
         }),
     );
     const moved = read.filter(({ held }) => !held);
@@ -3689,17 +3705,20 @@ const make = Effect.gen(function* () {
       state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
     const saved = yield* readSaved(delivery, pullRequest, basis.author);
     const base =
-      saved === null || basis.worktreePath === null
-        ? null
-        : yield* readBaseConflict({
-            worktreePath: basis.worktreePath,
-            branch: state.branch,
-            baseBranch: saved.baseBranch,
-          }).pipe(Effect.provideContext(context));
-    if (base === null) {
+      saved === null
+        ? { unread: HOST_UNREAD }
+        : basis.worktreePath === null
+          ? { unread: "The delivery has no worktree to fetch its base in." }
+          : yield* readBaseOrUnread({
+              worktreePath: basis.worktreePath,
+              branch: state.branch,
+              baseBranch: saved.baseBranch,
+            }).pipe(Effect.provideContext(context));
+    if (isBaseUnread(base)) {
       return yield* new FactoryPullRequestBaseUnreadableError({
         deliveryId,
         number: pullRequest.number,
+        reason: base.unread,
       });
     }
     return base;

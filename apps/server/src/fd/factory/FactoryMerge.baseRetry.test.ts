@@ -31,7 +31,7 @@ import { unreadableBase } from "./testkit/gitProcesses.ts";
 const service = Factory.FactoryService.FactoryService;
 const automatic = { merge: "automatic" } as const;
 
-const UNREADABLE = `Factory could not merge the pull request. Factory could not read the base branch of pull request #7. Check that its worktree can fetch from its remote, then Resume.`;
+const UNREADABLE = `Factory could not merge the pull request. Factory could not read the base branch of pull request #7. Check that its worktree can fetch from its remote, then Resume. The fetched tip of main could not be read.`;
 const RETRIED =
   "Factory could not read the base branch of this item's pull request before, so it tried the merge again by itself, and this time it could; nothing is needed from you.";
 
