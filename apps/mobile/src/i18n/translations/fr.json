@@ -8524,10 +8524,10 @@
   ],
   "db241d2806290873": "Pour les machines de votre réseau local ou de votre tailnet. La machine garde ses propres identifiants de fournisseur.",
   "7faad0b047fe4aa9": "Scanner un code QR",
-  "fe7ed9a799b19956": [
-    "Scannez le code de ",
+  "fca29383906ae91f": [
+    "Scan the code from ",
     ["command"],
-    " ou des paramètres Connexions du bureau"
+    " or the desktop's Settings → Sharing & access"
   ],
   "b39cfcc77695cca9": "Ou saisissez-le",
   "5aecefdf7630f733": "Touchez pour scanner",

@@ -8424,10 +8424,10 @@
   ],
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
   "7faad0b047fe4aa9": "Skanna QR-kod",
-  "fe7ed9a799b19956": [
-    "Skanna koden från ",
+  "fca29383906ae91f": [
+    "Scan the code from ",
     ["command"],
-    " eller inställningen Anslutningar på skrivbordet"
+    " or the desktop's Settings → Sharing & access"
   ],
   "b39cfcc77695cca9": "Eller ange den",
   "5aecefdf7630f733": "Tryck för att skanna",

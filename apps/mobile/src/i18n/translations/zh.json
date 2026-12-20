@@ -7655,7 +7655,11 @@
   ],
   "db241d2806290873": "适用于本地网络或 tailnet 中的机器。该机器保留自己的提供方凭据。",
   "7faad0b047fe4aa9": "扫描二维码",
-  "fe7ed9a799b19956": ["扫描 ", ["command"], " 或桌面端“连接”设置中的二维码"],
+  "fca29383906ae91f": [
+    "Scan the code from ",
+    ["command"],
+    " or the desktop's Settings → Sharing & access"
+  ],
   "b39cfcc77695cca9": "或手动输入",
   "5aecefdf7630f733": "轻点以扫描",
   "5883004554464d02": "关闭环境",

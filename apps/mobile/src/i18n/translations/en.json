@@ -8310,7 +8310,11 @@
   ],
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
   "7faad0b047fe4aa9": "Scan QR code",
-  "fe7ed9a799b19956": ["Scan the code from ", ["command"], " or desktop Connections settings"],
+  "fca29383906ae91f": [
+    "Scan the code from ",
+    ["command"],
+    " or the desktop's Settings → Sharing & access"
+  ],
   "b39cfcc77695cca9": "Or enter it",
   "5aecefdf7630f733": "Tap to scan",
   "5883004554464d02": "Close environments",

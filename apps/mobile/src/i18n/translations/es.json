@@ -8500,10 +8500,10 @@
   ],
   "db241d2806290873": "Para máquinas de tu red local o tailnet. La máquina conserva sus propias credenciales de proveedores.",
   "7faad0b047fe4aa9": "Escanear código QR",
-  "fe7ed9a799b19956": [
-    "Escanea el código de ",
+  "fca29383906ae91f": [
+    "Scan the code from ",
     ["command"],
-    " o de los ajustes de Conexiones del escritorio"
+    " or the desktop's Settings → Sharing & access"
   ],
   "b39cfcc77695cca9": "O introdúcelo",
   "5aecefdf7630f733": "Toca para escanear",

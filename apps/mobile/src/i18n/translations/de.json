@@ -8541,10 +8541,10 @@
   ],
   "db241d2806290873": "Für Rechner in deinem lokalen Netzwerk oder Tailnet. Der Rechner behält seine eigenen Anbieter-Anmeldedaten.",
   "7faad0b047fe4aa9": "QR-Code scannen",
-  "fe7ed9a799b19956": [
-    "Scanne den Code von ",
+  "fca29383906ae91f": [
+    "Scan the code from ",
     ["command"],
-    " oder aus den Verbindungseinstellungen am Desktop"
+    " or the desktop's Settings → Sharing & access"
   ],
   "b39cfcc77695cca9": "Oder gib ihn ein",
   "5aecefdf7630f733": "Zum Scannen tippen",

@@ -8062,9 +8062,10 @@
   ],
   "db241d2806290873": "ローカルネットワークや tailnet 上のマシン向けです。マシンはプロバイダーの認証情報を自身で保持します。",
   "7faad0b047fe4aa9": "QR コードをスキャン",
-  "fe7ed9a799b19956": [
+  "fca29383906ae91f": [
+    "Scan the code from ",
     ["command"],
-    " またはデスクトップの接続設定に表示されるコードをスキャンしてください"
+    " or the desktop's Settings → Sharing & access"
   ],
   "b39cfcc77695cca9": "または入力",
   "5aecefdf7630f733": "タップしてスキャン",
