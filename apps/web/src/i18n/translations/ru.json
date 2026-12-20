@@ -11578,6 +11578,7 @@
   "c45431083208136c": ["Запустить ", ["title"], " сейчас"],
   "f5c63577e3b049cb": ["Приостановить ", ["title"]],
   "12dba92e457057bd": ["Возобновить ", ["title"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "4a98174d589dc462": [
     "следующий запуск ",
     {
@@ -19401,7 +19402,6 @@
   "3fd00c81db91d7e3": ["Удалить фильтр ", ["number"]],
   "0b55e124bf2b5da8": ["Проверка фильтра ", ["number"]],
   "19b2368587d9f9dc": ["Значение фильтра ", ["number"]],
-  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Недоступный выбор",
   "6127c8cf5b30f592": "Задача недоступна",
   "3061e50bc3dcb4ed": "Эта задача удалена или относится к другому проекту. Проверьте фильтр проектов.",
@@ -21355,6 +21355,16 @@
   "ffa99661c1bed786": "Сбросить моноширинный шрифт к значению по умолчанию",
   "aa30e856573729b0": "Блоки кода, диффы, предпросмотр файлов и терминал.",
   "08b028810a47dcf4": "Типографика",
+  "c4d1d3933dc1b2be": [
+    "\"",
+    ["font"],
+    "\" wasn't found on this device, so the current font was kept."
+  ],
+  "4638adda8f4a19e0": [
+    "\"",
+    ["font"],
+    "\" isn't monospace. Code and terminal need a fixed-width font, so the current font was kept."
+  ],
   "a1fdf30827883729": ["Семейство: ", ["title"]],
   "72c93eccca3a0af2": "Источники данных об использовании не настроены.",
   "2a942f0bc16dcc63": "Источник квот HTTP",

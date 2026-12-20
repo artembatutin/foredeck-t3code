@@ -28,6 +28,7 @@ import {
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
 } from "../../appearanceFonts";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { fontFamilyRefusal } from "./TypographySettings.logic";
 import { CodeFontPreview, PromptFontPreview, TerminalFontPreview } from "./SettingsFontPreviews";
 import { discoverInstalledFonts, FontFamilyPicker, useFontEnumeration } from "./FontFamilyPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -474,6 +475,23 @@ function FontFamilySettingsRow({
     ) : null;
   const fontEnumeration = useFontEnumeration();
   const [inputFocused, setInputFocused] = useState(false);
+  const refusal =
+    draftPending && fontEnumeration.status !== "granted"
+      ? fontFamilyRefusal({
+          family: draftTrimmed,
+          available: isFontFamilyAvailable(draftTrimmed),
+          monospace: isMonospaceFamily(draftTrimmed),
+          requireMonospace,
+        })
+      : null;
+  const refusalStatus =
+    refusal === null ? undefined : (
+      <span className="block text-destructive">
+        {refusal === "not-found"
+          ? gt`"${{ font: draftTrimmed }}" wasn't found on this device, so the current font was kept.`
+          : gt`"${{ font: draftTrimmed }}" isn't monospace. Code and terminal need a fixed-width font, so the current font was kept.`}
+      </span>
+    );
   const familyControl =
     fontEnumeration.status === "granted" ? (
       <FontFamilyPicker
@@ -570,6 +588,7 @@ function FontFamilySettingsRow({
       {...(id !== undefined ? { id } : {})}
       title={title}
       description={description}
+      status={refusalStatus}
       resetAction={resetAction}
       control={control}
     >

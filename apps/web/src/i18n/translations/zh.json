@@ -9723,6 +9723,7 @@
   "c45431083208136c": ["立即运行 ", ["title"]],
   "f5c63577e3b049cb": ["暂停 ", ["title"]],
   "12dba92e457057bd": ["恢复 ", ["title"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "4a98174d589dc462": [
     "下次 ",
     {
@@ -16803,7 +16804,6 @@
   "3fd00c81db91d7e3": ["移除筛选条件 ", ["number"]],
   "0b55e124bf2b5da8": ["筛选条件 ", ["number"], " 的判断"],
   "19b2368587d9f9dc": ["筛选条件 ", ["number"], " 的值"],
-  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "所选内容不可用",
   "6127c8cf5b30f592": "任务不可用",
   "3061e50bc3dcb4ed": "此任务已删除或属于其他项目。请检查项目筛选条件。",
@@ -18632,6 +18632,16 @@
   "ffa99661c1bed786": "重置等宽字体为默认值",
   "aa30e856573729b0": "代码块、差异、文件预览和终端。",
   "08b028810a47dcf4": "字体排版",
+  "c4d1d3933dc1b2be": [
+    "\"",
+    ["font"],
+    "\" wasn't found on this device, so the current font was kept."
+  ],
+  "4638adda8f4a19e0": [
+    "\"",
+    ["font"],
+    "\" isn't monospace. Code and terminal need a fixed-width font, so the current font was kept."
+  ],
   "a1fdf30827883729": [["title"], " 字体"],
   "72c93eccca3a0af2": "未配置用量来源。",
   "2a942f0bc16dcc63": "HTTP 配额来源",
