@@ -2665,7 +2665,11 @@
   "805d4132c9755233": "As versões não foram verificadas. Reconecte o host e verifique as versões.",
   "ee8f10f9673d9aa2": "Atualização pendente. As ferramentas necessárias serão instaladas automaticamente no próximo uso. O host precisa de acesso à rede; uma instalação antiga não é usada como alternativa.",
   "97ecf466ac79272d": "As ferramentas necessárias são instaladas automaticamente quando preciso. Verificar as versões não instala nem inicia nada.",
-  "6f99299bcc321604": "O servidor T3 deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
+  "6f80368325a2a924": [
+    "This environment's ",
+    ["product"],
+    " server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server."
+  ],
   "eb6ece736b73c30b": "Não há um assinante DPoP disponível para autorizar a solicitação ao ambiente.",
   "1cc3606699b32265": "Não foi possível criar a prova de autorização da solicitação ao ambiente.",
   "80f2e896f90df81a": "O ambiente não está conectado.",
@@ -9068,6 +9072,7 @@
   "ea32f6cc2405afb2": "Procurar uma pasta no disco",
   "feb51d2aa0bc4416": "Novo projeto",
   "49d1fea9aeb4b81f": "Pasta local",
+  "98221e86b713e652": "Verificando…",
   "98c8a37e64c214c8": "Esta conexão não pode clonar projetos.",
   "3cdc82d6554f7846": "Continuar",
   "6ed794c5b109c48f": "Procurar repositório",
@@ -11357,7 +11362,6 @@
   "ad4b2266be8e33a7": ["Progresso do download de ", ["model"]],
   "a135458db20815f8": "Modelo local",
   "89761ede903fb92e": "Não disponível neste ambiente",
-  "98221e86b713e652": "Verificando…",
   "7e5e2d5fb7782e28": ["Verificando ", ["model"], "…"],
   "b08c65636c1e0169": ["Baixando ", ["model"], " · ", ["percent"], "%"],
   "d43bc620c41b02e2": ["Modelo local · ", ["size"]],

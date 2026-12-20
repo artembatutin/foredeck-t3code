@@ -27,6 +27,15 @@ const state: DeviceServiceState = {
 };
 
 describe("deviceToolVersionsAlert", () => {
+  it("opens by naming the Foredeck server as the owner of tool versions", () => {
+    const { message } = deviceToolVersionsAlert(state, "local", mFallback);
+    expect(
+      message.startsWith("This environment's Foredeck server chooses device tool versions"),
+    ).toBe(true);
+    expect(message).toContain("Foredeck server");
+    expect(message).not.toContain("T3");
+  });
+
   it("offers the check only when the server supports inspection", () => {
     expect(
       deviceToolVersionsAlert({ ...state, supportsToolInspection: true }, "local", mFallback)

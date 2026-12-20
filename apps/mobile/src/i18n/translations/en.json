@@ -2616,7 +2616,11 @@
   "805d4132c9755233": "Versions have not been checked. Reconnect the host and check versions.",
   "ee8f10f9673d9aa2": "Update pending. Required tools will install automatically when next used. The host needs network access; an older install is not used as a fallback.",
   "97ecf466ac79272d": "Required tools are installed automatically when needed. Checking versions does not install or start anything.",
-  "6f99299bcc321604": "This environment's T3 server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  "6f80368325a2a924": [
+    "This environment's ",
+    ["product"],
+    " server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server."
+  ],
   "eb6ece736b73c30b": "No DPoP signer is available to authorize the environment request.",
   "1cc3606699b32265": "Could not create the environment request authorization proof.",
   "80f2e896f90df81a": "The environment is not connected.",
@@ -8882,6 +8886,7 @@
   "ea32f6cc2405afb2": "Browse a folder on disk",
   "feb51d2aa0bc4416": "New project",
   "49d1fea9aeb4b81f": "Local folder",
+  "98221e86b713e652": "Checking…",
   "98c8a37e64c214c8": "This connection cannot clone projects.",
   "3cdc82d6554f7846": "Continue",
   "6ed794c5b109c48f": "Lookup repository",
@@ -11150,7 +11155,6 @@
   "ad4b2266be8e33a7": [["model"], " download progress"],
   "a135458db20815f8": "Local model",
   "89761ede903fb92e": "Not available on this environment",
-  "98221e86b713e652": "Checking…",
   "7e5e2d5fb7782e28": ["Verifying ", ["model"], "…"],
   "b08c65636c1e0169": ["Downloading ", ["model"], " · ", ["percent"], "%"],
   "d43bc620c41b02e2": ["Local model · ", ["size"]],
