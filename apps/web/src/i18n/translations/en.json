@@ -10435,6 +10435,7 @@
   "c45431083208136c": ["Run ", ["title"], " now"],
   "f5c63577e3b049cb": ["Pause ", ["title"]],
   "12dba92e457057bd": ["Resume ", ["title"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "4a98174d589dc462": [
     "next ",
     {
@@ -17849,7 +17850,6 @@
   "3fd00c81db91d7e3": ["Remove filter ", ["number"]],
   "0b55e124bf2b5da8": ["Filter ", ["number"], " test"],
   "19b2368587d9f9dc": ["Filter ", ["number"], " value"],
-  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Unavailable selection",
   "6127c8cf5b30f592": "Task unavailable",
   "3061e50bc3dcb4ed": "This task was deleted or belongs to a different project. Check your project filter.",
@@ -19715,6 +19715,16 @@
   "ffa99661c1bed786": "Reset monospace font to default",
   "aa30e856573729b0": "Code blocks, diffs, file previews, and the terminal.",
   "08b028810a47dcf4": "Typography",
+  "c4d1d3933dc1b2be": [
+    "\"",
+    ["font"],
+    "\" wasn't found on this device, so the current font was kept."
+  ],
+  "4638adda8f4a19e0": [
+    "\"",
+    ["font"],
+    "\" isn't monospace. Code and terminal need a fixed-width font, so the current font was kept."
+  ],
   "a1fdf30827883729": [["title"], " family"],
   "72c93eccca3a0af2": "No usage sources configured.",
   "2a942f0bc16dcc63": "HTTP quota source",

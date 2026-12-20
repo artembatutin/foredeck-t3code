@@ -10584,6 +10584,7 @@
   "c45431083208136c": ["Kör ", ["title"], " nu"],
   "f5c63577e3b049cb": ["Pausa ", ["title"]],
   "12dba92e457057bd": ["Återuppta ", ["title"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "4a98174d589dc462": [
     "nästa ",
     {
@@ -18000,7 +18001,6 @@
   "3fd00c81db91d7e3": ["Ta bort filter ", ["number"]],
   "0b55e124bf2b5da8": ["Test för filter ", ["number"]],
   "19b2368587d9f9dc": ["Värde för filter ", ["number"]],
-  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Urvalet är inte tillgängligt",
   "6127c8cf5b30f592": "Uppgiften är inte tillgänglig",
   "3061e50bc3dcb4ed": "Uppgiften har tagits bort eller tillhör ett annat projekt. Kontrollera projektfiltret.",
@@ -19890,6 +19890,16 @@
   "ffa99661c1bed786": "Återställ teckensnitt med fast bredd till standard",
   "aa30e856573729b0": "Kodblock, diffar, förhandsvisningar av filer och terminalen.",
   "08b028810a47dcf4": "Typografi",
+  "c4d1d3933dc1b2be": [
+    "\"",
+    ["font"],
+    "\" wasn't found on this device, so the current font was kept."
+  ],
+  "4638adda8f4a19e0": [
+    "\"",
+    ["font"],
+    "\" isn't monospace. Code and terminal need a fixed-width font, so the current font was kept."
+  ],
   "a1fdf30827883729": ["Teckensnittsfamilj för ", ["title"]],
   "72c93eccca3a0af2": "Inga användningskällor har konfigurerats.",
   "2a942f0bc16dcc63": "HTTP-källa för kvoter",

@@ -10682,6 +10682,7 @@
   "c45431083208136c": ["Exécuter ", ["title"], " maintenant"],
   "f5c63577e3b049cb": ["Mettre ", ["title"], " en pause"],
   "12dba92e457057bd": ["Reprendre ", ["title"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "4a98174d589dc462": [
     "prochaine exécution ",
     {
@@ -18169,7 +18170,6 @@
   "3fd00c81db91d7e3": ["Supprimer le filtre ", ["number"]],
   "0b55e124bf2b5da8": ["Test du filtre ", ["number"]],
   "19b2368587d9f9dc": ["Valeur du filtre ", ["number"]],
-  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Sélection indisponible",
   "6127c8cf5b30f592": "Tâche indisponible",
   "3061e50bc3dcb4ed": "Cette tâche a été supprimée ou appartient à un autre projet. Vérifiez votre filtre de projet.",
@@ -20068,6 +20068,16 @@
   "ffa99661c1bed786": "Réinitialiser la police à chasse fixe à la valeur par défaut",
   "aa30e856573729b0": "Blocs de code, diffs, aperçus de fichiers et terminal.",
   "08b028810a47dcf4": "Typographie",
+  "c4d1d3933dc1b2be": [
+    "\"",
+    ["font"],
+    "\" wasn't found on this device, so the current font was kept."
+  ],
+  "4638adda8f4a19e0": [
+    "\"",
+    ["font"],
+    "\" isn't monospace. Code and terminal need a fixed-width font, so the current font was kept."
+  ],
   "a1fdf30827883729": ["Famille ", ["title"]],
   "72c93eccca3a0af2": "Aucune source de suivi de l’utilisation configurée.",
   "2a942f0bc16dcc63": "Source de quotas HTTP",
