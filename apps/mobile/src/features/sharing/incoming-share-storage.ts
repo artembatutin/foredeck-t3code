@@ -1,5 +1,8 @@
 import * as Schema from "effect/Schema";
 import type { File } from "expo-file-system";
+import { msg } from "gt-react-native";
+
+import { m } from "../../i18n/messages";
 
 import { decodeIncomingShareDraft, type IncomingShareDraft } from "./incoming-share-model";
 
@@ -14,7 +17,14 @@ export class IncomingShareStorageError extends Schema.TaggedError<IncomingShareS
   },
 ) {
   override get message(): string {
-    return `Incoming share storage operation ${this.operation} failed for ${this.shareId ?? "unknown"}.`;
+    switch (this.operation) {
+      case "write":
+        return m(msg("The shared content could not be saved."));
+      case "load":
+        return m(msg("The shared content could not be loaded."));
+      case "remove":
+        return m(msg("The shared content could not be removed."));
+    }
   }
 }
 

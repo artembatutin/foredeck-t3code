@@ -12678,6 +12678,8 @@
   "349238065faa8a28": ["Nie udało się określić rozmiaru '", ["name"], "'."],
   "bcf3678c7b69f65d": "Jeden udostępniony element nie był obsługiwanym obrazem.",
   "605b0c558dad1c54": ["'", ["name"], "' nie jest obsługiwanym typem obrazu."],
+  "3ce8ade68eb16f7f": "The shared content could not be loaded.",
+  "4debb2dba4edb03f": "The shared content could not be removed.",
   "fb9cfa823dc71795": "Wątek",
   "69da2e5010a95425": "Praca agenta w toku",
   "06714781700eb884": "Wyświetlanie wyjścia terminala.",

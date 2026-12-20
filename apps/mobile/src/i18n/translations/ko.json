@@ -10948,6 +10948,8 @@
   "349238065faa8a28": ["‘", ["name"], "’의 크기를 확인할 수 없습니다."],
   "bcf3678c7b69f65d": "공유된 항목 하나가 지원되는 이미지가 아닙니다.",
   "605b0c558dad1c54": ["‘", ["name"], "’은(는) 지원되지 않는 이미지 형식입니다."],
+  "3ce8ade68eb16f7f": "The shared content could not be loaded.",
+  "4debb2dba4edb03f": "The shared content could not be removed.",
   "fb9cfa823dc71795": "스레드",
   "69da2e5010a95425": "에이전트 작업 진행 중",
   "06714781700eb884": "터미널 출력을 보는 중입니다.",

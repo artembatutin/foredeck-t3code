@@ -11680,6 +11680,8 @@
   "349238065faa8a28": ["La taille de « ", ["name"], " » n’a pas pu être déterminée."],
   "bcf3678c7b69f65d": "Un élément partagé n’était pas une image prise en charge.",
   "605b0c558dad1c54": ["« ", ["name"], " » n’est pas un type d’image pris en charge."],
+  "3ce8ade68eb16f7f": "The shared content could not be loaded.",
+  "4debb2dba4edb03f": "The shared content could not be removed.",
   "fb9cfa823dc71795": "Fil",
   "69da2e5010a95425": "Travail des agents en cours",
   "06714781700eb884": "Affichage de la sortie du terminal.",
