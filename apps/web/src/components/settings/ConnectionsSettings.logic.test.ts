@@ -11,8 +11,10 @@ import {
   resolveCurrentOriginPairingUrl,
   resolveTailscaleServeBaseUrl,
   selectQrEndpointOption,
+  summarizeAuthorizedClients,
   togglePairingScopeSelection,
 } from "./ConnectionsSettings.logic";
+import type { ServerClientSessionRecord } from "~/environments/primary";
 import { formatDesktopSshTarget } from "./EnvironmentRow";
 
 describe("togglePairingScopeSelection", () => {
@@ -286,5 +288,16 @@ describe("isServerNetworkAccessible", () => {
     { authPolicy: null, directEndpoints: served, expected: false },
   ] as const)("$authPolicy with $directEndpoints.length endpoints", (row) => {
     expect(isServerNetworkAccessible(row)).toBe(row.expected);
+  });
+});
+
+describe("summarizeAuthorizedClients", () => {
+  it("gives no summary while the client list has not been read", () => {
+    expect(summarizeAuthorizedClients(null, [])).toBeNull();
+  });
+
+  it("counts the clients of a list that was read", () => {
+    const session = { sessionId: "this", current: true } as unknown as ServerClientSessionRecord;
+    expect(summarizeAuthorizedClients([session], [])).toBe("1 client");
   });
 });

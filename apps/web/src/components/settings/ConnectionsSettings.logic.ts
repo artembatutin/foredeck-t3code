@@ -315,10 +315,11 @@ export function sortDesktopPairingLinks(links: ReadonlyArray<ServerPairingLinkRe
 }
 
 export function summarizeAuthorizedClients(
-  sessions: ReadonlyArray<ServerClientSessionRecord>,
+  sessions: ReadonlyArray<ServerClientSessionRecord> | null,
   links: ReadonlyArray<ServerPairingLinkRecord>,
   resolve: MessageResolver = m,
-): string {
+): string | null {
+  if (sessions === null) return null;
   const parts = [
     resolve(
       msg`${plural(
