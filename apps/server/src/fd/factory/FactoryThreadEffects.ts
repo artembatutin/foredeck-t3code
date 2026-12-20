@@ -119,7 +119,7 @@ import {
   trackedStarts,
   workspaceRepositoryName,
 } from "./git/deliveryWorkspace.ts";
-import { classifyOnce } from "./review/criteriaClasses.ts";
+import { classifyOnce, readCriteriaClasses } from "./review/criteriaClasses.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import { renderConflictPrompt, renderWorkspaceConflictPrompt } from "./prompts/conflict.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
@@ -971,6 +971,13 @@ const make = Effect.gen(function* () {
   /** The item's criteria as classed when its delivery started: its first author launch. */
   const classedCriteria = (deliveryId: FactoryDeliveryId, description: string) =>
     classifyOnce(deliveryId, description).pipe(
+      Effect.provideService(FactoryEvidence.FactoryEvidence, evidenceFiles),
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+    );
+  /** The criteria `classedCriteria` stored for a delivery; none before its first launch. */
+  const storedCriteria = (deliveryId: FactoryDeliveryId) =>
+    readCriteriaClasses(deliveryId).pipe(
+      Effect.map((criteria) => criteria ?? []),
       Effect.provideService(FactoryEvidence.FactoryEvidence, evidenceFiles),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
     );
@@ -2538,6 +2545,8 @@ const make = Effect.gen(function* () {
         response === null ? null : yield* lastAssistantText(response.threadId, response.runId),
       pullRequestEvidence: yield* pullRequestEvidence(delivery),
       repositories: yield* reviewedRepositoriesOf(state, basis.receipt),
+      // The criteria the first review was given; an integrate review has none.
+      criteria: basis.tasks === null ? yield* storedCriteria(deliveryId) : [],
     });
   }, Effect.provideContext(intakeContext));
 
