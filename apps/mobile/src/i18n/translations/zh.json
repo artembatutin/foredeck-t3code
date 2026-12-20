@@ -10597,6 +10597,8 @@
   "349238065faa8a28": ["无法确定“", ["name"], "”的大小。"],
   "bcf3678c7b69f65d": "有一个共享项不是受支持的图片。",
   "605b0c558dad1c54": ["“", ["name"], "”不是受支持的图片类型。"],
+  "3ce8ade68eb16f7f": "The shared content could not be loaded.",
+  "4debb2dba4edb03f": "The shared content could not be removed.",
   "fb9cfa823dc71795": "会话",
   "69da2e5010a95425": "智能体工作进行中",
   "06714781700eb884": "正在查看终端输出。",

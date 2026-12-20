@@ -11430,6 +11430,8 @@
   "349238065faa8a28": ["The size of '", ["name"], "' could not be determined."],
   "bcf3678c7b69f65d": "One shared item was not a supported image.",
   "605b0c558dad1c54": ["'", ["name"], "' is not a supported image type."],
+  "3ce8ade68eb16f7f": "The shared content could not be loaded.",
+  "4debb2dba4edb03f": "The shared content could not be removed.",
   "fb9cfa823dc71795": "Thread",
   "69da2e5010a95425": "Agent work in progress",
   "06714781700eb884": "Viewing terminal output.",

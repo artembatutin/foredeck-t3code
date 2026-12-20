@@ -170,6 +170,38 @@ describe("incoming share storage", () => {
     await expect(loadIncomingShareDrafts({ strict: true })).resolves.toEqual([VALID_DRAFT]);
   });
 
+  it("says a failed write in a plain sentence and keeps its fields", async () => {
+    fileSystemMocks.failNextWrite();
+
+    const error = await writeIncomingShareDraft(VALID_DRAFT).catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(IncomingShareStorageError);
+    expect(error).toMatchObject({
+      message: "The shared content could not be saved.",
+      operation: "write",
+      shareId: VALID_DRAFT.id,
+    });
+  });
+
+  it("says each storage failure in a sentence without its id or operation", () => {
+    const messages = {
+      write: "The shared content could not be saved.",
+      load: "The shared content could not be loaded.",
+      remove: "The shared content could not be removed.",
+    } as const;
+    for (const operation of ["write", "load", "remove"] as const) {
+      const error = new IncomingShareStorageError({
+        operation,
+        shareId: operation === "load" ? null : VALID_DRAFT.id,
+        cause: new Error("disk full"),
+      });
+
+      expect(error.message).toBe(messages[operation]);
+      expect(error.message).not.toContain("share-");
+      expect(error.message).not.toMatch(/operation/i);
+    }
+  });
+
   it("preserves a saved share when its reservation write fails and allows retrying", async () => {
     await writeIncomingShareDraft(VALID_DRAFT);
     const reserved = {

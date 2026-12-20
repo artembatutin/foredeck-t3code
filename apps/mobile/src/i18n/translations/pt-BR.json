@@ -11649,6 +11649,8 @@
   "349238065faa8a28": ["Não foi possível determinar o tamanho de '", ["name"], "'."],
   "bcf3678c7b69f65d": "Um item compartilhado não era uma imagem compatível.",
   "605b0c558dad1c54": ["'", ["name"], "' não é um tipo de imagem compatível."],
+  "3ce8ade68eb16f7f": "The shared content could not be loaded.",
+  "4debb2dba4edb03f": "The shared content could not be removed.",
   "fb9cfa823dc71795": "Thread",
   "69da2e5010a95425": "Trabalho de agentes em andamento",
   "06714781700eb884": "Exibindo a saída do terminal.",

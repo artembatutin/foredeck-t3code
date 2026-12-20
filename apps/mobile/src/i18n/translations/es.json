@@ -11653,6 +11653,8 @@
   "349238065faa8a28": ["No se pudo determinar el tamaño de «", ["name"], "»."],
   "bcf3678c7b69f65d": "Un elemento compartido no era una imagen compatible.",
   "605b0c558dad1c54": ["«", ["name"], "» no es un tipo de imagen compatible."],
+  "3ce8ade68eb16f7f": "The shared content could not be loaded.",
+  "4debb2dba4edb03f": "The shared content could not be removed.",
   "fb9cfa823dc71795": "Hilo",
   "69da2e5010a95425": "Trabajo de agentes en curso",
   "06714781700eb884": "Viendo la salida de la terminal.",

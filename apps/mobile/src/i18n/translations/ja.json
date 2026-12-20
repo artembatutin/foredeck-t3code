@@ -11044,6 +11044,8 @@
   "349238065faa8a28": ["'", ["name"], "' のサイズを特定できませんでした。"],
   "bcf3678c7b69f65d": "共有された項目の 1 つは対応している画像ではありませんでした。",
   "605b0c558dad1c54": ["'", ["name"], "' は対応している画像形式ではありません。"],
+  "3ce8ade68eb16f7f": "The shared content could not be loaded.",
+  "4debb2dba4edb03f": "The shared content could not be removed.",
   "fb9cfa823dc71795": "スレッド",
   "69da2e5010a95425": "エージェントが作業中",
   "06714781700eb884": "ターミナルの出力を表示しています。",
