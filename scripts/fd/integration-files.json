@@ -1628,6 +1628,9 @@
     "apps/web/src/components/projectScriptEditor.tsx": "Names the action Delete asks about by its saved name rather than the unsaved text in the name box, so the question names the action that is deleted.",
     "apps/web/src/components/projectScriptEditor.browser.test.tsx": "Checks that Delete's confirmation names the saved action whatever the name box holds, that Cancel keeps the typed name, and that confirming deletes the opened action.",
     "apps/web/src/components/settings/BackgroundActivitySettings.tsx": "Says that Battery saver turns automatic Git fetch off and that a Git fetch interval of 0 turns it off; the profiles and the server already read 0 as off, and the settings gave no line explaining it.",
-    "apps/web/src/components/settings/BackgroundActivitySettings.browser.test.tsx": "Checks the Battery saver and Balanced row descriptions and the Advanced dialog's Git fetch interval description."
+    "apps/web/src/components/settings/BackgroundActivitySettings.browser.test.tsx": "Checks the Battery saver and Balanced row descriptions and the Advanced dialog's Git fetch interval description.",
+    "apps/mobile/src/features/browser/BrowserTabMenu.tsx": "Greys the browser tab's Zoom in, Zoom out and Actual size rows when they would leave the zoom unchanged, and sends nothing from a greyed row.",
+    "apps/mobile/src/features/browser/browserTabZoom.ts": "Answers which zoom level the browser tab menu's Zoom in and Zoom out rows go to, and whether Actual size changes anything, next to the menu that uses it.",
+    "apps/mobile/src/features/browser/browserTabZoom.test.ts": "Checks that the browser tab zoom steps stop at the highest and lowest levels, that Actual size changes nothing at 100%, and that an unknown factor steps from 100%."
   }
 }
