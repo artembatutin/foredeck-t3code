@@ -523,7 +523,7 @@
     "apps/web/src/components/chat/useChatTerminalActions.ts": "Reuses a script terminal in a multi-repository thread only when it already runs in the target repository, and otherwise allocates a new one.",
     "apps/web/src/components/chat/useComposerMenuItems.ts": "Searches the selected repository of a multi-repository thread for composer path mentions and links root-qualified paths.",
     "apps/web/src/components/chat/useComposerSelection.ts": "Prevents switching a multi-repository thread to a worktree, since it shares its checkouts.",
-    "apps/web/src/components/chat/useComposerSend.ts": "Refuses multiple-model sends for multi-repository conversations, which share checkouts, and passes the thread's mode so each model's host refusal applies.",
+    "apps/web/src/components/chat/useComposerSend.ts": "Refuses multiple-model sends for multi-repository conversations, which share checkouts, and passes the thread's mode so each model's host refusal applies. Sending no longer counts prompts for the upstream project's GitHub star toast.",
     "apps/web/src/components/chat/usePendingThreadRequests.ts": "Tells the answer command whether an answer starts a turn, and keeps an accepted answer marked as sent until its question leaves the thread.",
     "apps/web/src/components/chat/usePullRequestDraftThread.ts": "Skips pull request draft threads for multi-repository projects, which share their checkouts.",
     "apps/web/src/components/chat/useRightPanelActions.ts": "Opens files through the fd repository-aware opener and selects the owning repository before opening a turn diff in a multi-repository thread.",
