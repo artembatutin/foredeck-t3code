@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   test: vi.fn(),
   remove: vi.fn(),
   state: null as unknown,
+  writable: true,
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -39,14 +40,23 @@ vi.mock("../../components/ui/alert", () => ({
 }));
 vi.mock("../../components/settings/settingsLayout", () => ({
   SettingsSection: ({ children }: { children?: unknown }) => <section>{children as never}</section>,
-  SettingsRow: ({ control, children }: { control?: unknown; children?: unknown }) => (
+  SettingsRow: ({
+    description,
+    control,
+    children,
+  }: {
+    description?: unknown;
+    control?: unknown;
+    children?: unknown;
+  }) => (
     <div>
+      <p data-description>{description as never}</p>
       {control as never}
       {children as never}
     </div>
   ),
 }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => true }));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: () => mocks.writable }));
 vi.mock("@t3tools/client-runtime/state/runtime", () => ({
   squashAtomCommandFailure: () => new Error("SonarQube is down"),
 }));
@@ -130,6 +140,7 @@ beforeEach(() => {
   mocks.test.mockReset();
   mocks.remove.mockReset();
   mocks.state = savedState;
+  mocks.writable = true;
 });
 afterEach(async () => {
   if (view !== null) await act(async () => view!.unmount());
@@ -190,4 +201,35 @@ it("keeps what was typed when Save fails", async () => {
   );
   expect(projectKeyBox(page).props.value).toBe("acme_other");
   expect(alerts(page).map(textOf)).toEqual(["SonarQube is down"]);
+});
+
+const VIEW_ONLY = "This session can view the SonarQube connection but can't change it.";
+const descriptions = (view: ReactTestRenderer) =>
+  view.root
+    .findAll((node) => node.type === "p" && node.props["data-description"] === true)
+    .map(textOf);
+
+it("says why the controls are greyed when the session cannot save the connection", async () => {
+  mocks.writable = false;
+  const page = await render();
+  expect(descriptions(page).filter((text) => text.includes(VIEW_ONLY))).toHaveLength(1);
+  expect(button(page, "Edit").props.disabled).toBe(true);
+  expect(button(page, "Remove").props.disabled).toBe(true);
+});
+
+it("says why when no connection is saved and the session cannot save one", async () => {
+  mocks.writable = false;
+  mocks.state = { ...savedState, connection: null };
+  const page = await render();
+  expect(descriptions(page).filter((text) => text.includes(VIEW_ONLY))).toHaveLength(1);
+  expect(button(page, "Connect").props.disabled).toBe(true);
+});
+
+it("shows no view-only line when the session can save the connection", async () => {
+  const page = await render();
+  expect(descriptions(page).some((text) => text.includes(VIEW_ONLY))).toBe(false);
+  mocks.state = { ...savedState, connection: null };
+  await act(async () => view!.unmount());
+  const empty = await render();
+  expect(descriptions(empty).some((text) => text.includes(VIEW_ONLY))).toBe(false);
 });

@@ -6782,6 +6782,18 @@
   "08313078e159e90b": "Ref auswählen",
   "f652df7b3176c9d3": ["Von ", ["branch"], " (Remote)"],
   "26219f91e1ed3059": ["Von ", ["branch"]],
+  "707019ccc7785f68": "Refs werden geladen...",
+  "8dfc8635a4ea9bc3": "Weitere Refs werden geladen...",
+  "669c523c18fcea29": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["shown"], " von ", ["total"], " Ref angezeigt"],
+        "other": [["shown"], " von ", ["total"], " Refs angezeigt"]
+      }
+    ]
+  ],
   "3751256d2cd6d469": "Vollständigen Pfad kopieren",
   "59761d631db4f3bb": "Die Zwischenablage-API ist beim Kopieren des Arbeitsbereichspfads nicht verfügbar.",
   "537cb48a8fd3a338": "Der Arbeitsbereichspfad konnte nicht in die Zwischenablage kopiert werden.",
@@ -6797,18 +6809,6 @@
   "7c2184e604649f63": "Stoppe die aktuelle Runde, um den Worktree zu wechseln.",
   "780bf019846f3721": "Die Zwischenablage-API ist beim Kopieren des Branch-Namens nicht verfügbar.",
   "3dad39d8368e9841": "Der Branch-Name konnte nicht in die Zwischenablage kopiert werden.",
-  "707019ccc7785f68": "Refs werden geladen...",
-  "8dfc8635a4ea9bc3": "Weitere Refs werden geladen...",
-  "669c523c18fcea29": [
-    [
-      "total",
-      "plural",
-      {
-        "one": [["shown"], " von ", ["total"], " Ref angezeigt"],
-        "other": [["shown"], " von ", ["total"], " Refs angezeigt"]
-      }
-    ]
-  ],
   "476a92fc75aeca50": "Branch-Name konnte nicht kopiert werden",
   "620720c79310b6cc": "Branch-Name kopieren",
   "9cfd588a0efbbefe": "Aktion nicht verfügbar",
@@ -22118,6 +22118,7 @@
   "7bdb3fbf172e2e5f": "Speichern",
   "b31be2c0e7b8d1ad": "Quality Gate blockiert Lieferung",
   "f8b1ccb11445236e": "Ein fehlgeschlagenes Quality Gate zählt als fehlgeschlagene Prüfung, sodass Factory und Threads, die den Pull Request beobachten, darauf reagieren. Wenn aus, wird das Gate gemeldet, ohne etwas aufzuhalten.",
+  "555a6c22fdbe78dd": "This session can view the SonarQube connection but can't change it.",
   "e024ddcf8c07c078": "Entfernen",
   "e7538d47f8dcdb18": ["Zeile ", ["start"], " nicht durch Tests abgedeckt"],
   "50724189e68e9e51": [
