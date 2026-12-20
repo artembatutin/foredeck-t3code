@@ -6,6 +6,7 @@ import {
   DEPENDENT_TESTS,
   STATEMENT_IN_A_FILE,
   TEST_FAILS_WITHOUT_CHANGE,
+  verifyRule,
 } from "./author.ts";
 import { findingLocation } from "../review/location.ts";
 import { type FactoryListedRepository, workspaceRepositoriesSection } from "./repositories.ts";
@@ -28,8 +29,15 @@ export const describeFinding = (finding: FactoryReviewFinding): string => {
   return `- \`${finding.id}\` (${flags}) at ${location}: ${finding.detail}`;
 };
 
-/** The author's rules for a repair turn; a later round is asked to rethink the cause. */
-export const repairRules = (input: { readonly branch: string; readonly round: number }) => {
+/**
+ * The author's rules for a repair turn; a later round is asked to rethink the cause. With the
+ * project's verify command, the author runs it before committing, as on its first turn.
+ */
+export const repairRules = (input: {
+  readonly branch: string;
+  readonly round: number;
+  readonly verifyCommand?: string | undefined;
+}) => {
   const rules = [
     ...(input.round >= 2
       ? [
@@ -40,7 +48,9 @@ export const repairRules = (input: { readonly branch: string; readonly round: nu
     "Add or update durable regression tests for what you fix.",
     TEST_FAILS_WITHOUT_CHANGE,
     STATEMENT_IN_A_FILE,
-    "Run focused checks while you work. The server verifies the commit again after your turn.",
+    input.verifyCommand === undefined
+      ? "Run focused checks while you work. The server verifies the commit again after your turn."
+      : verifyRule(input.verifyCommand),
     DEPENDENT_TESTS,
     CHECKS_IN_FOREGROUND,
     COMMIT_BEFORE_ENDING,

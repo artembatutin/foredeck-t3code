@@ -38,7 +38,12 @@ export const renderFixVerifyPrompt = (input: {
       : []),
     "Your task: find why this check fails and fix it in this worktree, then stop.",
     ...repairRepositoriesSections(input.branch, input.repositories),
-    input.rulesOverride ?? repairRules({ branch: input.branch, round: input.round }),
+    input.rulesOverride ??
+      repairRules({
+        branch: input.branch,
+        round: input.round,
+        verifyCommand: commandLine(receipt),
+      }),
     "Reply with the cause you found, what you changed and the committed tests that cover it.",
   ].join("\n\n");
 };
