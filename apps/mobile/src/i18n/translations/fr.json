@@ -8822,7 +8822,6 @@
     ["size"],
     ". Enregistrez le fichier pour l’ouvrir dans une autre app."
   ],
-  "1bc76534865951ed": "Ouvrez-le dans la visionneuse de fichiers, enregistrez-le ou ajoutez-le à la discussion.",
   "98bea7379e80dfb1": [
     {
       "i": 1,
@@ -8861,6 +8860,8 @@
       }
     ]
   ],
+  "1bc76534865951ed": "Ouvrez-le dans la visionneuse de fichiers, enregistrez-le ou ajoutez-le à la discussion.",
+  "7bc3d287167e4c1e": "Open it in the file viewer or save it.",
   "265b5694c307f960": "Recherche dans les messages des fils…",
   "0a92a01bc45dbf9e": ["Recherche de « ", ["query"], " » dans les messages."],
   "4fb8f22ba6bb3b31": "Échec de la recherche",

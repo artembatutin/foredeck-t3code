@@ -160,3 +160,9 @@ export function zipDownloadTimeLeft(
         )}`,
       );
 }
+
+export function zipEntryViewerClosedDetail(canAddToChat: boolean, resolve: MessageResolver = m) {
+  return canAddToChat
+    ? resolve(msg("Open it in the file viewer, save it, or add it to chat."))
+    : resolve(msg("Open it in the file viewer or save it."));
+}

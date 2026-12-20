@@ -8604,7 +8604,6 @@
   "6df2107ecf71b549": "Too big to preview",
   "c2907381c6545c71": "Couldn't read this file",
   "e484739922d1e141": ["Previews stop at ", ["size"], ". Save the file to open it in another app."],
-  "1bc76534865951ed": "Open it in the file viewer, save it, or add it to chat.",
   "98bea7379e80dfb1": [
     {
       "i": 1,
@@ -8643,6 +8642,8 @@
       }
     ]
   ],
+  "1bc76534865951ed": "Open it in the file viewer, save it, or add it to chat.",
+  "7bc3d287167e4c1e": "Open it in the file viewer or save it.",
   "265b5694c307f960": "Searching thread messages…",
   "0a92a01bc45dbf9e": ["Looking for \"", ["query"], "\" in messages."],
   "4fb8f22ba6bb3b31": "Search failed",
