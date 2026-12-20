@@ -180,6 +180,38 @@ describe("incoming native shares", () => {
     expect(removeOwnedFile).toHaveBeenCalledWith(image.value);
   });
 
+  it("reports an image whose bytes read as nothing as empty, not too large", async () => {
+    const image: SharePayload = {
+      shareType: "image",
+      value: "file:///shared/photo.png",
+      mimeType: "image/png",
+    };
+    const persistFile = vi.fn(async () => "file:///documents/t3-composer-attachments/photo.png");
+    const removeOwnedFile = vi.fn(async (_uri: string) => undefined);
+    const result = await buildIncomingShareDraft({
+      id: "share-empty-image",
+      createdAt: "2026-07-15T10:00:00.000Z",
+      payloads: [image],
+      resolvedPayloads: [
+        {
+          ...image,
+          contentUri: image.value,
+          contentType: "image",
+          contentMimeType: "image/png",
+          contentSize: 0,
+          originalName: "photo.png",
+        },
+      ],
+      fileReader: { readBase64: async () => "", persistFile, removeOwnedFile },
+    });
+
+    expect(result.attachments).toEqual([]);
+    expect(result.warnings).toEqual(["'photo.png' is empty or could not be read."]);
+    expect(persistFile).not.toHaveBeenCalled();
+    expect(removeOwnedFile).toHaveBeenCalledWith(image.value);
+    expect(hasIncomingShareContent(result)).toBe(false);
+  });
+
   it("skips oversized images and releases the temporary native file", async () => {
     const image: SharePayload = {
       shareType: "image",
