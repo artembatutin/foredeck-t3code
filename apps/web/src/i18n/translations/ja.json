@@ -17279,6 +17279,7 @@
   "3fd00c81db91d7e3": ["フィルター ", ["number"], " を削除"],
   "0b55e124bf2b5da8": ["フィルター ", ["number"], " の条件"],
   "19b2368587d9f9dc": ["フィルター ", ["number"], " の値"],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "利用できない選択",
   "6127c8cf5b30f592": "タスクを利用できません",
   "3061e50bc3dcb4ed": "このタスクは削除されたか、別のプロジェクトに属しています。プロジェクトのフィルターを確認してください。",

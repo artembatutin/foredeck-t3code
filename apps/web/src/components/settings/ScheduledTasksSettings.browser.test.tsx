@@ -277,6 +277,8 @@ async function fillTitleAndPrompt() {
   await userEvent.fill(page.getByRole("textbox", { name: "Prompt", exact: true }), "Review issues");
 }
 
+const VIEW_ONLY_NOTE = "This connection can view scheduled tasks but cannot change them.";
+
 describe("ScheduledTasksSettings", () => {
   it("only deletes a scheduled task after confirmation, including after cancelling", async () => {
     setup();
@@ -451,11 +453,40 @@ describe("ScheduledTasksSettings", () => {
     await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Laptop");
   });
 
+  it("says the connection can view but not change tasks when no connected machine permits it", async () => {
+    setup();
+    state.secondary = true;
+    const registry = AtomRegistry.make();
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    registry.set(permissions.get(environmentId)!, false);
+    registry.set(permissions.get(secondaryId)!, false);
+    await using screen = await render(
+      <RegistryContext.Provider value={registry}>
+        <ScheduledTasksSettings />
+      </RegistryContext.Provider>,
+    );
+    const note = screen.getByText(VIEW_ONLY_NOTE);
+    await expect.element(screen.getByRole("button", { name: "New task" })).toBeDisabled();
+    await expect.element(note).toBeVisible();
+    await act(() => registry.set(permissions.get(secondaryId)!, true));
+    await expect.element(screen.getByRole("button", { name: "New task" })).toBeEnabled();
+    await expect.element(note).not.toBeInTheDocument();
+  });
+
+  it("shows no view-only line when the connection may change tasks", async () => {
+    setup();
+    await using screen = await render(<ScheduledTasksSettings />);
+    await expect.element(screen.getByText("Review issues")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "New task" })).toBeEnabled();
+    await expect.element(screen.getByText(VIEW_ONLY_NOTE)).not.toBeInTheDocument();
+  });
+
   it("disables creation without a connected target", async () => {
     setup();
     state.connected = false;
     await using screen = await render(<ScheduledTasksSettings />);
     await expect.element(screen.getByRole("button", { name: "New task" })).toBeDisabled();
+    await expect.element(screen.getByText(VIEW_ONLY_NOTE)).not.toBeInTheDocument();
   });
 
   it("keeps a linked task's unsaved edits across a disconnect and reconnect", async () => {
