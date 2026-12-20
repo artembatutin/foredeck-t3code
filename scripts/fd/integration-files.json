@@ -1599,6 +1599,9 @@
     "apps/mobile/src/features/archive/archivedThreadList.test.ts": "Checks the archived-threads empty state while loading, with no rows, under a filter, and after a failed load.",
     "apps/mobile/src/features/archive/ArchivedThreadsScreen.tsx": "Picks the archived-threads empty text through the shared rule, so a failed load shows only the error card and Try again, not No archived threads.",
     "apps/mobile/src/features/threads/UsageLimitRecoveryCard.tsx": "Colours the card's error with the phone theme's danger-foreground, since the web theme's destructive name is undefined on the phone and left the error in ordinary text colour.",
-    "apps/mobile/src/themeColorClasses.test.ts": "Fails when a mobile component names a web theme colour (muted, muted-foreground, destructive) that the phone's theme does not define, since such a class sets no colour."
+    "apps/mobile/src/themeColorClasses.test.ts": "Fails when a mobile component names a web theme colour (muted, muted-foreground, destructive) that the phone's theme does not define, since such a class sets no colour.",
+    "apps/web/src/components/settings/DeviceHostEditor.tsx": "Shows, under SSH target and under SSH options, why a target or port the host contract refuses keeps Test connection and Save host greyed, as the Expo host dialog shows its problem.",
+    "apps/web/src/components/settings/deviceHostConnectionChecks.ts": "Adds deviceHostDraftProblems, which names the refused target or port from the host contract's own field schemas for the device host dialog.",
+    "apps/web/src/components/settings/deviceHostConnectionChecks.test.ts": "Checks which drafts name a refused target or port, and that naming nothing matches the draft decoding."
   }
 }

@@ -5,6 +5,7 @@ import {
   type EnvironmentId,
   SshDeviceHostConfig,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
 
@@ -33,6 +34,21 @@ export function parseDeviceHostDraft(host: SshDeviceHostConfig) {
     ...rest,
     ...(identityFile?.trim() ? { identityFile: identityFile.trim() } : {}),
   });
+}
+
+const decodeTarget = Schema.decodeUnknownOption(SshDeviceHostConfig.fields.target);
+const decodePort = Schema.decodeUnknownOption(
+  Schema.Struct({ port: SshDeviceHostConfig.fields.port }),
+);
+
+/** Fields the dialog explains; a blank target is left to the greyed buttons. */
+export function deviceHostDraftProblems(host: SshDeviceHostConfig) {
+  const problems: Array<"target" | "port"> = [];
+  if (host.target.trim() && Option.isNone(decodeTarget(host.target))) problems.push("target");
+  if (Option.isNone(decodePort(host.port === undefined ? {} : { port: host.port }))) {
+    problems.push("port");
+  }
+  return problems;
 }
 
 export function deviceHostConnectionKey(host: SshDeviceHostConfig) {
