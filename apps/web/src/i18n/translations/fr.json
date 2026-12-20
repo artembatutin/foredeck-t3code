@@ -19023,11 +19023,11 @@
   "d0a0164715a12a4f": "Impossible d’enregistrer les paramètres de capture",
   "7c4ba57761477cff": "Impossible d’autoriser la capture du texte des apps",
   "f39eb68f8fe1edc6": "Impossible de vérifier ce raccourci.",
+  "3f6cbae9912730a2": "Essayez un raccourci comme Ctrl+Shift+2.",
   "33de3826e1268c6a": "Appuyez sur votre raccourci. Esc pour annuler.",
   "fe5dae7423558ddf": ["T3 Code utilise déjà ce raccourci pour « ", ["command"], " »."],
   "eb34ce091b425e55": "Vérification du raccourci…",
   "8babdbdd84de9c84": "Prêt à enregistrer.",
-  "3f6cbae9912730a2": "Essayez un raccourci comme Ctrl+Shift+2.",
   "2c6b81d2ab02f19e": "Impossible de vérifier l’accès à la capture",
   "549d8157b9c49f9e": "Impossible de fermer la configuration de la capture",
   "d1be1ccc03646cd9": "SnapShots",
@@ -22030,7 +22030,6 @@
   "d8d5171f6e062dad": "Filter branches",
   "8f1d9581ecc48025": "Reading branches",
   "59d7fbc15dbf0550": ["On ", ["environment"], "."],
-  "2416e9e5f5f62dbe": [["total"], " branches, ", ["merged"], " merged into ", ["base"], "."],
   "d67abbb8f54576db": [["total"], " match."],
   "2b01e9b17e89d821": "No branches match",
   "983e0b8051066288": "Change the filter, or fetch to read the remote again.",
@@ -22117,6 +22116,16 @@
   "3679d8346ca46f3c": "No patterns",
   "9c4e54eb4c386931": "could not be deleted",
   "427e3d04b02de750": ["kept: ", ["reason"]],
+  "9a3b4992addca9ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["total"], " branch, ", ["merged"], " merged into ", ["base"], "."],
+        "other": [["total"], " branches, ", ["merged"], " merged into ", ["base"], "."]
+      }
+    ]
+  ],
   "0034e46e85c856c8": "The branch request failed.",
   "6f04479aa3123c2b": "Accepté",
   "29299604c16fc252": "Faux positif",

@@ -43,6 +43,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdEmpty, FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { CleanupDialog } from "./CleanupDialog";
+import { branchCountText } from "./outcome";
 import { branchHygieneEnvironment } from "./state";
 import { type BranchProject, useBranchActions } from "./useBranchActions";
 
@@ -97,6 +98,7 @@ function ProjectBranches({
   environment: string | null;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const actions = useBranchActions(project);
   const [view, setView] = useState<View>("local");
   const [remote, setRemote] = useState<string | undefined>(undefined);
@@ -204,7 +206,10 @@ function ProjectBranches({
             <p className="text-muted-foreground text-xs tabular-nums">
               {environment === null ? null : <>{gt`On ${{ environment }}.`} </>}
               {status === "all" && search.trim().length === 0
-                ? gt`${{ total: summary.total }} branches, ${{ merged: summary.mergedCount }} merged into ${{ base: summary.base }}.`
+                ? branchCountText(
+                    { total: summary.total, merged: summary.mergedCount, base: summary.base },
+                    messages,
+                  )
                 : gt`${{ total: summary.total }} match.`}
             </p>
             {summary.total === 0 ? (

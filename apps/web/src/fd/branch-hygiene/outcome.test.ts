@@ -1,7 +1,7 @@
 import type { CleanupTarget } from "@t3tools/contracts/fd/branch-hygiene";
 import { expect, it } from "vite-plus/test";
 
-import { cleanupOutcomeText, targetName } from "./outcome";
+import { branchCountText, cleanupOutcomeText, targetName } from "./outcome";
 
 it("says why a cleanup left its target, and nothing once removed", () => {
   expect(cleanupOutcomeText({ outcome: "kept", reason: "checked_out" })).toBe(
@@ -22,4 +22,16 @@ it("names a worktree by its path and a branch by its label", () => {
     sha: "a".repeat(40),
   };
   expect(targetName(worktree)).toBe("/w/done");
+});
+
+it("counts one branch in the singular and every other total in the plural", () => {
+  expect(branchCountText({ total: 1, merged: 0, base: "main" })).toBe(
+    "1 branch, 0 merged into main.",
+  );
+  expect(branchCountText({ total: 0, merged: 0, base: "main" })).toBe(
+    "0 branches, 0 merged into main.",
+  );
+  expect(branchCountText({ total: 3, merged: 2, base: "main" })).toBe(
+    "3 branches, 2 merged into main.",
+  );
 });
