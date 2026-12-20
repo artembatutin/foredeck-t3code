@@ -50,7 +50,12 @@ export const startup = Promise.resolve().then(() => globalThis.onStarted(Shared(
       publicDir: NodeURL.fileURLToPath(new URL("../public", import.meta.url)),
       logLevel: "silent",
       resolve: {
-        alias: { react: NodePath.dirname(NodeURL.fileURLToPath(import.meta.resolve("react"))) },
+        alias: {
+          react: NodePath.dirname(NodeURL.fileURLToPath(import.meta.resolve("react"))),
+          "@t3tools/shared/fd/branding": NodeURL.fileURLToPath(
+            import.meta.resolve("@t3tools/shared/fd/branding"),
+          ),
+        },
       },
       experimental: { bundledDev: true },
       plugins: [
