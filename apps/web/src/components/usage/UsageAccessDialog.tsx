@@ -176,12 +176,14 @@ function UsageAccessRows({
                       {usageAccessReadsLabel(prompt.driver, m)}
                     </span>
                   </div>
-                  <Switch
-                    aria-label={label}
-                    checked={!declined.has(key)}
-                    disabled={disabled}
-                    onCheckedChange={(checked) => onToggle(prompt, Boolean(checked))}
-                  />
+                  {prompts.length > 1 ? (
+                    <Switch
+                      aria-label={label}
+                      checked={!declined.has(key)}
+                      disabled={disabled}
+                      onCheckedChange={(checked) => onToggle(prompt, Boolean(checked))}
+                    />
+                  ) : null}
                 </div>
               ))}
             </SettingsGroup>
@@ -196,8 +198,12 @@ function UsageAccessTitle() {
   return <T>Show agent usage?</T>;
 }
 
-function UsageAccessIntro() {
-  return <T>T3 Code reads these from each agent, system-wide. Pick which agents to allow.</T>;
+function UsageAccessIntro({ count }: { readonly count: number }) {
+  return count > 1 ? (
+    <T>T3 Code reads these from each agent, system-wide. Pick which agents to allow.</T>
+  ) : (
+    <T>T3 Code reads these from each agent, system-wide.</T>
+  );
 }
 
 function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices }) {
@@ -237,7 +243,7 @@ export function UsageAccessQuestion({
           <UsageAccessTitle />
         </h2>
         <p className="text-sm text-muted-foreground">
-          <UsageAccessIntro />
+          <UsageAccessIntro count={prompts.length} />
         </p>
       </div>
       <UsageAccessRows
@@ -270,7 +276,7 @@ export function UsageAccessDialog({
             <UsageAccessTitle />
           </DialogTitle>
           <DialogDescription>
-            <UsageAccessIntro />
+            <UsageAccessIntro count={prompts.length} />
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

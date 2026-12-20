@@ -48,6 +48,14 @@ it("says what each agent's access reads and saves only the agents left on", asyn
   );
   await expect.element(screen.getByText("Session history and sign-in")).toBeVisible();
   await expect.element(screen.getByText("Session history", { exact: true })).toBeVisible();
+  await expect
+    .element(
+      screen.getByText(
+        "T3 Code reads these from each agent, system-wide. Pick which agents to allow.",
+      ),
+    )
+    .toBeVisible();
+  expect(screen.getByRole("switch").elements()).toHaveLength(2);
 
   await screen.getByRole("switch", { name: /Codex/ }).click();
   await screen.getByRole("button", { name: "Allow", exact: true }).click();
@@ -61,3 +69,37 @@ it("says what each agent's access reads and saves only the agents left on", asyn
     { driver: "codex", usageAccess: "denied" },
   ]);
 });
+
+it.each([
+  ["Allow", "allowed"],
+  ["Don't allow", "denied"],
+] as const)(
+  "asks about a single agent with no switch, and %s saves it as %s",
+  async (button, usageAccess) => {
+    state.config = Atom.make({ settings: { providerInstances: {} } });
+    state.mutateProviderInstance.mockReset().mockResolvedValue(AsyncResult.success(undefined));
+    await using screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <UsageAccessQuestion prompts={[prompt("codex")]} />
+      </RegistryContext.Provider>,
+    );
+    await expect
+      .element(
+        screen.getByText("T3 Code reads these from each agent, system-wide.", { exact: true }),
+      )
+      .toBeVisible();
+    expect(screen.getByText("Pick which agents to allow.", { exact: false }).elements()).toEqual(
+      [],
+    );
+    expect(screen.getByRole("switch").elements()).toEqual([]);
+    await expect.element(screen.getByRole("button", { name: "Allow", exact: true })).toBeEnabled();
+
+    await screen.getByRole("button", { name: button, exact: true }).click();
+    await vi.waitFor(() => expect(state.mutateProviderInstance).toHaveBeenCalledTimes(1));
+    expect(state.mutateProviderInstance.mock.calls[0]?.[0].input.providerInstanceMutation).toEqual({
+      operation: "upsert",
+      instanceId: "codex",
+      instance: { driver: "codex", usageAccess },
+    });
+  },
+);
