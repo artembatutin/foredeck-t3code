@@ -10780,7 +10780,7 @@
   "2a38ecc77815d9a8": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt.",
   "b4d3e3d43fd03323": "Festplatte",
   "76e2fbdd0af19a6b": [["free"], " frei"],
-  "b1f5101e4ce5006d": "Wo T3 Code seine Daten und Worktrees speichert",
+  "d087bb97c50418cd": ["Where ", ["product"], " keeps its data and worktrees"],
   "8ab1235557b08956": "Wähle, was angezeigt wird",
   "f3e7ef7251a8e6f4": "Zum Eingabefeld hinzugefügt",
   "14f9582ca9470f21": "Die Aufgabe steht im Eingabefeld. Lies sie durch und sende sie dann.",
@@ -16225,13 +16225,15 @@
   "60edca873aeab5aa": "Diese Datenbanken belegen noch Speicher, der durch die Verlaufsbereinigung frei wurde. Führe den Befehl auf jedem Rechner aus, um ihn zurückzugewinnen. Dabei wird der Hintergrunddienst neu gestartet. Beende zuerst die Desktop-App, falls sie die Umgebung hostet.",
   "63e94f9165c2d8be": [["amount"], " auf ", ["environment"]],
   "5e566004b35a229c": [["amount"], " auf ", ["environment"], " wird zurückgewonnen"],
-  "b1212aaa86cd9e37": [
-    "T3 Code wird dort neu gestartet und ist in etwa ",
-    ["minutes"],
-    " Min. wieder da."
-  ],
+  "667bfd130e61534d": [["product"], " there restarts and is back in about ", ["minutes"], " min."],
   "891e6a0042a5823d": ["Speicher auf ", ["environment"], " konnte nicht zurückgewonnen werden"],
-  "ef19ce3a31623053": ["Startet T3 Code dort neu. Es ist etwa ", ["minutes"], " Min. offline."],
+  "33367cd73086b623": [
+    "Restarts ",
+    ["product"],
+    " there. It will be offline for about ",
+    ["minutes"],
+    " min."
+  ],
   "127d03b4d22e1c7e": ["Der letzte Versuch ist fehlgeschlagen: ", ["reason"]],
   "2b083cdcf213ce2f": "Zurückgewinnen",
   "32441d85d8403ba4": "Befehl kopieren",
@@ -16247,18 +16249,22 @@
     },
     " zurückgewinnen?"
   ],
-  "40864ced7f2450e1": [
-    "T3 Code auf ",
+  "76b18ef4fdabc153": [
     {
       "i": 1,
       "v": "v"
     },
-    " wird beendet, baut seine Datenbank neu auf und startet erneut. Es ist etwa ",
+    " on ",
     {
       "i": 2,
       "v": "v"
     },
-    " Min. offline. Laufende Agenten werden beim Neustart beendet."
+    " stops, rebuilds its database, and starts again. It will be offline for about ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " min. Running agents stop when it restarts."
   ],
   "c56b618d212bf018": "Neu starten und zurückgewinnen",
   "2f712bd044f73b7d": "Umgebungen werden geprüft…",
@@ -20671,10 +20677,11 @@
   "20de429f218cecde": [["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
-  "54088d2b7b56b87b": [
-    "Noch ",
+  "b0a1ef91c126140a": [
     ["free"],
-    " frei, wo T3 Code seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
+    " left where ",
+    ["product"],
+    " keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "Die Arbeit wartet die meiste Zeit auf eine freie CPU, daher laufen Agents und Builds langsam.",
   "a6932d527b6e3772": "Die Arbeit wartet die meiste Zeit auf Lese- und Schreibzugriffe der Festplatte, daher laufen Agents langsam.",

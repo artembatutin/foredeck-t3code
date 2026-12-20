@@ -10740,7 +10740,7 @@
   "2a38ecc77815d9a8": "Les agents attendent sans cesse que le système libère de la mémoire.",
   "b4d3e3d43fd03323": "Disque",
   "76e2fbdd0af19a6b": [["free"], " libres"],
-  "b1f5101e4ce5006d": "Là où T3 Code conserve ses données et ses worktrees",
+  "d087bb97c50418cd": ["Where ", ["product"], " keeps its data and worktrees"],
   "8ab1235557b08956": "Choisir ce qui s’affiche",
   "f3e7ef7251a8e6f4": "Ajouté à la zone de saisie",
   "14f9582ca9470f21": "La tâche est dans la zone de saisie. Relisez-la, puis envoyez.",
@@ -16233,10 +16233,12 @@
   "60edca873aeab5aa": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Lancez la commande sur chaque machine pour le récupérer. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle héberge l’environnement.",
   "63e94f9165c2d8be": [["amount"], " sur ", ["environment"]],
   "5e566004b35a229c": ["Récupération de ", ["amount"], " sur ", ["environment"]],
-  "b1212aaa86cd9e37": ["T3 Code y redémarre et revient dans environ ", ["minutes"], " min."],
+  "667bfd130e61534d": [["product"], " there restarts and is back in about ", ["minutes"], " min."],
   "891e6a0042a5823d": ["Impossible de récupérer l’espace sur ", ["environment"]],
-  "ef19ce3a31623053": [
-    "Redémarre T3 Code sur cette machine. Il sera hors ligne pendant environ ",
+  "33367cd73086b623": [
+    "Restarts ",
+    ["product"],
+    " there. It will be offline for about ",
     ["minutes"],
     " min."
   ],
@@ -16256,18 +16258,22 @@
     },
     " ?"
   ],
-  "40864ced7f2450e1": [
-    "T3 Code sur ",
+  "76b18ef4fdabc153": [
     {
       "i": 1,
       "v": "v"
     },
-    " s’arrête, reconstruit sa base de données et redémarre. Il sera hors ligne pendant environ ",
+    " on ",
     {
       "i": 2,
       "v": "v"
     },
-    " min. Les agents en cours s’arrêtent au redémarrage."
+    " stops, rebuilds its database, and starts again. It will be offline for about ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " min. Running agents stop when it restarts."
   ],
   "c56b618d212bf018": "Redémarrer et récupérer",
   "2f712bd044f73b7d": "Vérification des environnements…",
@@ -20706,10 +20712,11 @@
   "20de429f218cecde": [["name"], " est surchargé"],
   "cc68f10e6c5a1150": "Les agents attendent sans cesse que le système libère de la mémoire, ils peuvent donc cesser de répondre. Arrêter le plus gros agent aide les autres.",
   "86bfd4007360f1b2": "Les agents échouent une fois le disque plein. Supprimez les worktrees dont vous n’avez plus besoin.",
-  "54088d2b7b56b87b": [
-    "Il reste ",
+  "b0a1ef91c126140a": [
     ["free"],
-    " là où T3 Code conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."
+    " left where ",
+    ["product"],
+    " keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "Le travail attend un processeur libre la plupart du temps, les agents et les builds sont donc lents.",
   "a6932d527b6e3772": "Le travail attend la plupart du temps des lectures et écritures disque, les agents sont donc lents.",

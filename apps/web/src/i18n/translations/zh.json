@@ -9772,7 +9772,7 @@
   "2a38ecc77815d9a8": "系统释放内存时智能体会反复等待。",
   "b4d3e3d43fd03323": "磁盘",
   "76e2fbdd0af19a6b": ["可用 ", ["free"]],
-  "b1f5101e4ce5006d": "T3 Code 存放数据和工作树的位置",
+  "d087bb97c50418cd": ["Where ", ["product"], " keeps its data and worktrees"],
   "8ab1235557b08956": "选择要显示的内容",
   "f3e7ef7251a8e6f4": "已添加到输入框",
   "14f9582ca9470f21": "任务已在输入框中。请检查后发送。",
@@ -14986,9 +14986,15 @@
   "60edca873aeab5aa": "这些数据库仍占用历史清理后腾出的空间。在各机器上运行此命令即可回收。命令会重启后台服务。如果此环境由桌面应用托管，请先退出桌面应用。",
   "63e94f9165c2d8be": [["environment"], " 上的 ", ["amount"]],
   "5e566004b35a229c": ["正在回收 ", ["environment"], " 上的 ", ["amount"]],
-  "b1212aaa86cd9e37": ["该设备上的 T3 Code 会重启，约 ", ["minutes"], " 分钟后恢复。"],
+  "667bfd130e61534d": [["product"], " there restarts and is back in about ", ["minutes"], " min."],
   "891e6a0042a5823d": ["无法回收 ", ["environment"], " 上的空间"],
-  "ef19ce3a31623053": ["会重启该设备上的 T3 Code，大约离线 ", ["minutes"], " 分钟。"],
+  "33367cd73086b623": [
+    "Restarts ",
+    ["product"],
+    " there. It will be offline for about ",
+    ["minutes"],
+    " min."
+  ],
   "127d03b4d22e1c7e": ["上次尝试失败：", ["reason"]],
   "2b083cdcf213ce2f": "回收",
   "32441d85d8403ba4": "复制命令",
@@ -15005,17 +15011,22 @@
     },
     "）？"
   ],
-  "40864ced7f2450e1": [
+  "76b18ef4fdabc153": [
     {
       "i": 1,
       "v": "v"
     },
-    " 上的 T3 Code 将停止、重建数据库并重新启动，约 ",
+    " on ",
     {
       "i": 2,
       "v": "v"
     },
-    " 分钟内处于离线状态。重启时正在运行的智能体会停止。"
+    " stops, rebuilds its database, and starts again. It will be offline for about ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " min. Running agents stop when it restarts."
   ],
   "c56b618d212bf018": "重启并回收",
   "2f712bd044f73b7d": "正在检查环境…",
@@ -19248,10 +19259,11 @@
   "20de429f218cecde": [["name"], " 负载过高"],
   "cc68f10e6c5a1150": "系统释放内存时智能体会反复等待，因此可能停止响应。停止占用最多的智能体可以帮助其余智能体。",
   "86bfd4007360f1b2": "磁盘满后智能体会失败。请删除不再需要的工作树。",
-  "54088d2b7b56b87b": [
-    "T3 Code 存放数据和工作树的位置还剩 ",
+  "b0a1ef91c126140a": [
     ["free"],
-    "。空间用尽后智能体会失败。请删除不再需要的工作树。"
+    " left where ",
+    ["product"],
+    " keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "大部分时间工作都在等待空闲的 CPU，因此智能体和构建运行缓慢。",
   "a6932d527b6e3772": "大部分时间工作都在等待磁盘读写，因此智能体运行缓慢。",

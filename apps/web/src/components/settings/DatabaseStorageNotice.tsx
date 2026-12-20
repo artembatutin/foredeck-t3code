@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema";
 import { msg, T, useGT, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 
+import { APP_BASE_NAME } from "../../branding";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
@@ -156,7 +157,7 @@ function ReclaimRow({
       toastManager.add({
         type: "success",
         title: gt`Reclaiming ${{ amount }} on ${{ environment: label }}`,
-        description: gt`T3 Code there restarts and is back in about ${{ minutes }} min.`,
+        description: gt`${{ product: APP_BASE_NAME }} there restarts and is back in about ${{ minutes }} min.`,
       });
       return;
     }
@@ -177,7 +178,7 @@ function ReclaimRow({
       title={gt`${{ amount }} on ${{ environment: label }}`}
       description={
         status.reclaimFailure === undefined
-          ? gt`Restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
+          ? gt`Restarts ${{ product: APP_BASE_NAME }} there. It will be offline for about ${{ minutes }} min.`
           : gt`The last attempt failed: ${{ reason: status.reclaimFailure }}`
       }
       control={
@@ -201,9 +202,9 @@ function ReclaimRow({
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   <T>
-                    T3 Code on <Var>{label}</Var> stops, rebuilds its database, and starts again. It
-                    will be offline for about <Var>{minutes}</Var> min. Running agents stop when it
-                    restarts.
+                    <Var>{APP_BASE_NAME}</Var> on <Var>{label}</Var> stops, rebuilds its database,
+                    and starts again. It will be offline for about <Var>{minutes}</Var> min. Running
+                    agents stop when it restarts.
                   </T>
                 </AlertDialogDescription>
               </AlertDialogHeader>
