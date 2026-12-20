@@ -53,6 +53,10 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
   const [declined, setDeclined] = useState<ReadonlySet<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
 
+  // A lone agent has no switch, so a decline kept from when more agents were listed no longer applies.
+  const isDeclined = (prompt: UsageAccessPrompt) =>
+    prompts.length > 1 && declined.has(promptKey(prompt));
+
   const toggle = (prompt: UsageAccessPrompt, checked: boolean) =>
     setDeclined((current) => {
       const next = new Set(current);
@@ -74,7 +78,7 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
     const results = await Promise.all(
       prompts.map((prompt, index) => {
         const access: ProviderUsageAccess =
-          allowSelected && !declined.has(promptKey(prompt)) ? "allowed" : "denied";
+          allowSelected && !isDeclined(prompt) ? "allowed" : "denied";
         const config = configs[index];
         return mutateProviderInstance({
           environmentId: prompt.environmentId,
@@ -114,7 +118,7 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
     toggle,
     saving,
     answer,
-    noneSelected: prompts.every((prompt) => declined.has(promptKey(prompt))),
+    noneSelected: prompts.every(isDeclined),
   };
 }
 

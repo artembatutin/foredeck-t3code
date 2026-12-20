@@ -103,3 +103,31 @@ it.each([
     });
   },
 );
+
+it("forgets a decline once the question drops to the one agent left, so Allow saves it as allowed", async () => {
+  state.config = Atom.make({ settings: { providerInstances: {} } });
+  state.mutateProviderInstance.mockReset().mockResolvedValue(AsyncResult.success(undefined));
+  const question = (prompts: readonly UsageAccessPrompt[]) => (
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <UsageAccessQuestion prompts={prompts} />
+    </RegistryContext.Provider>
+  );
+  await using screen = await render(question([prompt("claudeAgent"), prompt("codex")]));
+  await screen.getByRole("switch", { name: /Codex/ }).click();
+
+  await screen.rerender(question([prompt("codex")]));
+  await expect
+    .element(screen.getByText("T3 Code reads these from each agent, system-wide.", { exact: true }))
+    .toBeVisible();
+  expect(screen.getByRole("switch").elements()).toEqual([]);
+  await expect.element(screen.getByRole("button", { name: "Allow", exact: true })).toBeEnabled();
+
+  await screen.getByRole("button", { name: "Allow", exact: true }).click();
+  await vi.waitFor(() => expect(state.mutateProviderInstance).toHaveBeenCalledTimes(1));
+  expect(
+    state.mutateProviderInstance.mock.calls[0]?.[0].input.providerInstanceMutation.instance,
+  ).toEqual({
+    driver: "codex",
+    usageAccess: "allowed",
+  });
+});
