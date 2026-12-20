@@ -5,7 +5,6 @@ import {
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   type EnvironmentId,
   FILL_PREVIEW_VIEWPORT,
-  PREVIEW_ZOOM_LEVELS,
   type PreviewAdjustInput,
   type PreviewSessionSnapshot,
   type PreviewViewportSetting,
@@ -20,6 +19,7 @@ import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { browserTabUrl, loopbackUrlForDevice } from "./browserTabs";
+import { browserTabZoomSteps } from "./browserTabZoom";
 import { useOpenLocalPreview } from "./useOpenLocalPreview";
 
 const APPEARANCES = [
@@ -76,11 +76,7 @@ export function BrowserTabMenu({
   const target = { threadId: tab.threadId as PreviewAdjustInput["threadId"], tabId: tab.tabId };
   const colorScheme = tab.colorScheme ?? "system";
   const zoomFactor = tab.zoomFactor ?? DEFAULT_PREVIEW_ZOOM_FACTOR;
-  const zoomIndex = PREVIEW_ZOOM_LEVELS.indexOf(zoomFactor);
-  const zoomTo = (step: -1 | 1) =>
-    PREVIEW_ZOOM_LEVELS[
-      Math.min(Math.max((zoomIndex < 0 ? 7 : zoomIndex) + step, 0), PREVIEW_ZOOM_LEVELS.length - 1)
-    ]!;
+  const zoom = browserTabZoomSteps(zoomFactor);
   const viewportId =
     tab.viewport === undefined || tab.viewport._tag === "fill"
       ? "fill"
@@ -123,9 +119,24 @@ export function BrowserTabMenu({
       title: gt`Zoom (${{ percent: Math.round(zoomFactor * 100) }}%)`,
       image: "plus.magnifyingglass",
       subactions: [
-        { id: "zoom:in", title: gt`Zoom in`, image: "plus.magnifyingglass" },
-        { id: "zoom:out", title: gt`Zoom out`, image: "minus.magnifyingglass" },
-        { id: "zoom:reset", title: gt`Actual size`, image: "1.magnifyingglass" },
+        {
+          id: "zoom:in",
+          title: gt`Zoom in`,
+          image: "plus.magnifyingglass",
+          attributes: { disabled: zoom.zoomIn === null },
+        },
+        {
+          id: "zoom:out",
+          title: gt`Zoom out`,
+          image: "minus.magnifyingglass",
+          attributes: { disabled: zoom.zoomOut === null },
+        },
+        {
+          id: "zoom:reset",
+          title: gt`Actual size`,
+          image: "1.magnifyingglass",
+          attributes: { disabled: !zoom.canReset },
+        },
       ],
     },
     {
@@ -168,9 +179,11 @@ export function BrowserTabMenu({
     if (id === "paste") return onPaste?.();
     if (id === "release-control") return onReleaseControl?.();
     if (id === "hard-reload") return void run({ hardReload: true });
-    if (id === "zoom:in") return void run({ zoomFactor: zoomTo(1) });
-    if (id === "zoom:out") return void run({ zoomFactor: zoomTo(-1) });
-    if (id === "zoom:reset") return void run({ zoomFactor: DEFAULT_PREVIEW_ZOOM_FACTOR });
+    if (id === "zoom:in") return void (zoom.zoomIn && run({ zoomFactor: zoom.zoomIn }));
+    if (id === "zoom:out") return void (zoom.zoomOut && run({ zoomFactor: zoom.zoomOut }));
+    if (id === "zoom:reset") {
+      return void (zoom.canReset && run({ zoomFactor: DEFAULT_PREVIEW_ZOOM_FACTOR }));
+    }
     if (id === "clear:cookies") return void run({ clear: "cookies" });
     if (id === "clear:cache") return void run({ clear: "cache" });
     if (id.startsWith("appearance:")) {
