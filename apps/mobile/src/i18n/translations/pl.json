@@ -9470,6 +9470,7 @@
   "c2553b323479499a": "Ta aplikacja nie zna innych maszyn. Najpierw dodaj je w Środowiskach.",
   "03860d65c4052ab5": "Sprawdzanie, jakie maszyny są już połączone…",
   "78258a630e2c20fe": ["Połączono z ", ["environment"]],
+  "6ae265d3fb660da8": "Could not load linked environments",
   "795a90347cecb382": "Wygasło. Połącz ją ponownie nowym kodem parowania.",
   "5b60debdda719afc": "Nie odpowiada w tej chwili.",
   "03620c7b7897054d": [
