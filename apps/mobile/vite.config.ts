@@ -5,6 +5,7 @@ import "vite-plus/test/config";
 
 const reactTests = [
   "src/features/settings/OutdatedServerUpdateSection.test.tsx",
+  "src/fd/database-reclaim/DatabaseStorageNotice.test.tsx",
   "src/features/connection/PullRequestRoutingSettings.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/threads/LinkedThreadSheet.test.tsx",
