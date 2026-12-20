@@ -1,7 +1,7 @@
 import type { CleanupTarget } from "@t3tools/contracts/fd/branch-hygiene";
 import { expect, it } from "vite-plus/test";
 
-import { branchCountText, cleanupOutcomeText, targetName } from "./outcome";
+import { branchCountText, cleanupOutcomeText, readOnlyText, targetName } from "./outcome";
 
 it("says why a cleanup left its target, and nothing once removed", () => {
   expect(cleanupOutcomeText({ outcome: "kept", reason: "checked_out" })).toBe(
@@ -34,4 +34,11 @@ it("counts one branch in the singular and every other total in the plural", () =
   expect(branchCountText({ total: 3, merged: 2, base: "main" })).toBe(
     "3 branches, 2 merged into main.",
   );
+});
+
+it("says the connection cannot change branches only when changes are not allowed", () => {
+  expect(readOnlyText(false)).toBe(
+    "This connection can view branches and worktrees but cannot change them.",
+  );
+  expect(readOnlyText(true)).toBeNull();
 });
