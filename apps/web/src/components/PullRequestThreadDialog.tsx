@@ -14,6 +14,7 @@ import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRef, useState } from "react";
 import { T, useGT, Var, select, part } from "gt-react";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
+import { resolveWorktreeUnavailableReason } from "./PullRequestThreadDialog.logic";
 
 import {
   readCachedPullRequestResolution,
@@ -128,6 +129,11 @@ export function PullRequestThreadDialog({
     repositoryTarget,
   });
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const worktreeReason = resolveWorktreeUnavailableReason({
+    callerReason: worktreeUnavailableReason,
+    canOperateThread,
+    resolve: m,
+  });
 
   const liveResolvedPullRequest =
     parsedReference !== null && parsedReference === parsedDebouncedReference
@@ -346,8 +352,8 @@ export function PullRequestThreadDialog({
             </div>
           ) : null}
 
-          {worktreeUnavailableReason ? (
-            <p className="text-xs text-muted-foreground">{worktreeUnavailableReason}</p>
+          {worktreeReason ? (
+            <p className="text-xs text-muted-foreground">{worktreeReason}</p>
           ) : null}
           {errorMessage ? <p className="text-destructive text-xs">{errorMessage}</p> : null}
         </DialogPanel>
