@@ -8794,6 +8794,8 @@
   "6cf8e3fc407b9cd7": "Lokalny magazyn jest niedostępny lub pełny. Spróbuj ponownie po zwolnieniu miejsca lub zezwoleniu na przechowywanie.",
   "58c9fc072b6ec7bd": "Ten zapisany widok został usunięty",
   "014ce9d78c4cf59d": "Twoja nazwa została zachowana. Zapisz ją jako nowy widok albo anuluj.",
+  "e6443bec9d10d441": ["Deleted ", ["view"]],
+  "c9d86f68f5e2e61f": "Cofnij",
   "14b4373cc4e23ae9": [["view"], " (modified)"],
   "9970a739c4907e43": [
     [
@@ -10003,7 +10005,6 @@
     ]
   ],
   "5c08b15651d839e7": [["shortcut"], ", aby cofnąć"],
-  "c9d86f68f5e2e61f": "Cofnij",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "1cb8a5dbdef2d085": ["Clipboard API jest niedostępne podczas kopiowania ", ["target"], "."],
   "7ee89f8b69b18700": ["Nie udało się skopiować ", ["target"], " do schowka."],
