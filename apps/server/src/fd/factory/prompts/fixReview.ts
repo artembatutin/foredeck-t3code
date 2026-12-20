@@ -2,6 +2,7 @@ import type { FactoryListedRepository } from "./repositories.ts";
 import type { FactoryReview } from "@t3tools/contracts/fd/factory";
 
 import type { FactoryReviewBlockingRule } from "../review/validate.ts";
+import { ASK_OWNER } from "./author.ts";
 import {
   describeFinding,
   type FactoryReviewFinding,
@@ -98,6 +99,7 @@ export const renderFixReviewPrompt = (input: {
     ...blocking,
     "Your task: address each of these in this worktree, then stop. If you are sure a finding is wrong, leave that code as it is and say why, with evidence.",
     ...repairRepositoriesSections(input.branch, input.repositories),
+    ASK_OWNER,
     input.rulesOverride ??
       repairRules({
         branch: input.branch,

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { FactoryReviewBlockingRule } from "../review/validate.ts";
 import {
+  ASK_OWNER,
   CHECKS_IN_FOREGROUND,
   COMMIT_BEFORE_ENDING,
   DEPENDENT_TESTS,
@@ -238,6 +239,36 @@ describe("a repair turn's verify rule", () => {
       expect(prompt).toContain(`\n\n${rulesOverride}\n\n`);
       expect(prompt).not.toContain(verifyRule("vp test run"));
       expect(prompt).not.toContain("run the project's verify command");
+    }
+  });
+});
+
+describe("a repair turn's ask-owner section", () => {
+  const reviewInput = {
+    headSha: "a".repeat(40),
+    findings: [emptyTable],
+    otherReasons: [],
+    branch,
+    round: 1,
+  };
+
+  it("is the author prompt's section in a fix-verify and a fix-review turn", () => {
+    expect(authorPrompt).toContain(`\n\n${ASK_OWNER}\n\n`);
+    for (const prompt of [
+      renderFixVerifyPrompt({ receipt: receipt(), tail, branch, round: 1 }),
+      renderFixReviewPrompt(reviewInput),
+    ]) {
+      expect(prompt).toContain(`\n\n${ASK_OWNER}\n\nRules:\n`);
+    }
+  });
+
+  it("stays outside a project's rules override in both turns", () => {
+    const rulesOverride = "Rules:\n- Follow the project's own rules.";
+    for (const prompt of [
+      renderFixVerifyPrompt({ receipt: receipt(), tail, branch, round: 1, rulesOverride }),
+      renderFixReviewPrompt({ ...reviewInput, rulesOverride }),
+    ]) {
+      expect(prompt).toContain(`\n\n${ASK_OWNER}\n\n${rulesOverride}\n\n`);
     }
   });
 });
@@ -789,6 +820,8 @@ describe("repair turns across repositories", () => {
 
       Your task: find why this check fails and fix it in this worktree, then stop.
 
+      If you cannot go further without something only the owner can decide or supply (a choice the item leaves open, an approval, credentials, an asset), commit no workaround: call the \`factory_ask_owner\` tool once with your questions, each with the options you see, then end your turn. The delivery waits for the owner, and their answer comes back to you as your next turn.
+
       Rules:
       - This is repair round 2: the earlier round did not fix it. Reassess the root cause before you change code again, and do not repeat a fix that did not work.
       - Fix the cause, not the symptom. Never weaken, skip or delete checks or tests, and never adjust expected results to hide a bug.
@@ -817,6 +850,8 @@ describe("repair turns across repositories", () => {
       - Criterion 2 is untested.
 
       Your task: address each of these in this worktree, then stop. If you are sure a finding is wrong, leave that code as it is and say why, with evidence.
+
+      If you cannot go further without something only the owner can decide or supply (a choice the item leaves open, an approval, credentials, an asset), commit no workaround: call the \`factory_ask_owner\` tool once with your questions, each with the options you see, then end your turn. The delivery waits for the owner, and their answer comes back to you as your next turn.
 
       Rules:
       - Fix the cause, not the symptom. Never weaken, skip or delete checks or tests, and never adjust expected results to hide a bug.
