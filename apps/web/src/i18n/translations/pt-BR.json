@@ -6725,6 +6725,18 @@
   "08313078e159e90b": "Selecionar ref",
   "f652df7b3176c9d3": ["A partir de ", ["branch"], " (remoto)"],
   "26219f91e1ed3059": ["A partir de ", ["branch"]],
+  "707019ccc7785f68": "Carregando refs...",
+  "8dfc8635a4ea9bc3": "Carregando mais refs...",
+  "669c523c18fcea29": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Mostrando ", ["shown"], " de ", ["total"], " ref"],
+        "other": ["Mostrando ", ["shown"], " de ", ["total"], " refs"]
+      }
+    ]
+  ],
   "3751256d2cd6d469": "Copiar caminho completo",
   "59761d631db4f3bb": "A API da área de transferência não está disponível ao copiar o caminho do workspace.",
   "537cb48a8fd3a338": "Falha ao copiar o caminho do workspace para a área de transferência.",
@@ -6740,18 +6752,6 @@
   "7c2184e604649f63": "Pare o turno atual para trocar de worktree.",
   "780bf019846f3721": "A API da área de transferência não está disponível ao copiar o nome do branch.",
   "3dad39d8368e9841": "Falha ao copiar o nome do branch para a área de transferência.",
-  "707019ccc7785f68": "Carregando refs...",
-  "8dfc8635a4ea9bc3": "Carregando mais refs...",
-  "669c523c18fcea29": [
-    [
-      "total",
-      "plural",
-      {
-        "one": ["Mostrando ", ["shown"], " de ", ["total"], " ref"],
-        "other": ["Mostrando ", ["shown"], " de ", ["total"], " refs"]
-      }
-    ]
-  ],
   "476a92fc75aeca50": "Falha ao copiar o nome do branch",
   "620720c79310b6cc": "Copiar nome do branch",
   "9cfd588a0efbbefe": "Ação indisponível",
@@ -22076,6 +22076,7 @@
   "7bdb3fbf172e2e5f": "Salvar",
   "b31be2c0e7b8d1ad": "Quality gate bloqueia a entrega",
   "f8b1ccb11445236e": "Um quality gate com falha conta como uma verificação com falha, então o Factory e as threads que acompanham o pull request agem com base nele. Desativado, informa o gate sem bloquear nada.",
+  "555a6c22fdbe78dd": "This session can view the SonarQube connection but can't change it.",
   "e024ddcf8c07c078": "Remover",
   "e7538d47f8dcdb18": ["Linha ", ["start"], " não coberta por testes"],
   "50724189e68e9e51": [

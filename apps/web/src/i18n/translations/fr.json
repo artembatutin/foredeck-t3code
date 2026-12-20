@@ -6751,6 +6751,18 @@
   "08313078e159e90b": "Sélectionner une ref",
   "f652df7b3176c9d3": ["Depuis ", ["branch"], " (distante)"],
   "26219f91e1ed3059": ["Depuis ", ["branch"]],
+  "707019ccc7785f68": "Chargement des refs...",
+  "8dfc8635a4ea9bc3": "Chargement d’autres refs...",
+  "669c523c18fcea29": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["shown"], " ref affichée sur ", ["total"]],
+        "other": [["shown"], " refs affichées sur ", ["total"]]
+      }
+    ]
+  ],
   "3751256d2cd6d469": "Copier le chemin complet",
   "59761d631db4f3bb": "L’API Presse-papiers n’est pas disponible pour copier le chemin de l’espace de travail.",
   "537cb48a8fd3a338": "Impossible de copier le chemin de l’espace de travail dans le presse-papiers.",
@@ -6766,18 +6778,6 @@
   "7c2184e604649f63": "Arrêtez le tour en cours pour changer de worktree.",
   "780bf019846f3721": "L’API Presse-papiers n’est pas disponible pour copier le nom de la branche.",
   "3dad39d8368e9841": "Impossible de copier le nom de la branche dans le presse-papiers.",
-  "707019ccc7785f68": "Chargement des refs...",
-  "8dfc8635a4ea9bc3": "Chargement d’autres refs...",
-  "669c523c18fcea29": [
-    [
-      "total",
-      "plural",
-      {
-        "one": [["shown"], " ref affichée sur ", ["total"]],
-        "other": [["shown"], " refs affichées sur ", ["total"]]
-      }
-    ]
-  ],
   "476a92fc75aeca50": "Échec de la copie du nom de la branche",
   "620720c79310b6cc": "Copier le nom de la branche",
   "9cfd588a0efbbefe": "Action indisponible",
@@ -22151,6 +22151,7 @@
   "7bdb3fbf172e2e5f": "Enregistrer",
   "b31be2c0e7b8d1ad": "La quality gate bloque la livraison",
   "f8b1ccb11445236e": "Une quality gate en échec compte comme une vérification en échec ; Factory et les fils qui suivent la pull request réagissent donc. Désactivé, l’état de la gate est signalé sans rien bloquer.",
+  "555a6c22fdbe78dd": "This session can view the SonarQube connection but can't change it.",
   "e024ddcf8c07c078": "Retirer",
   "e7538d47f8dcdb18": ["Ligne ", ["start"], " non couverte par les tests"],
   "50724189e68e9e51": [

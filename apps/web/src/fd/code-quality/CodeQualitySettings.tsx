@@ -18,6 +18,7 @@ import { Switch } from "../../components/ui/switch";
 import { m } from "../../i18n/messages";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { connectionNote } from "./settings.logic";
 import { codeQualityCommands, codeQualityEnvironment } from "./state";
 
 interface Notice {
@@ -181,11 +182,18 @@ function ConnectionEditor({
       <SettingsRow
         title={gt`Connection`}
         description={
-          connection === null
-            ? gt`Show a pull request's quality gate, new issues and uncovered lines from SonarQube.`
-            : connection.hasToken
-              ? gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }}`
-              : gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }} · no token stored`
+          <>
+            {connection === null
+              ? gt`Show a pull request's quality gate, new issues and uncovered lines from SonarQube.`
+              : connection.hasToken
+                ? gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }}`
+                : gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }} · no token stored`}
+            {connectionNote({ canSave: writable }) === "view-only" ? (
+              <span className="mt-1 block text-muted-foreground">
+                <T>This session can view the SonarQube connection but can't change it.</T>
+              </span>
+            ) : null}
+          </>
         }
         control={
           editing ? null : (
