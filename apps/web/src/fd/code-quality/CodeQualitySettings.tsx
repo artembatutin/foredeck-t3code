@@ -98,11 +98,14 @@ function ConnectionEditor({
     codeQualityCommands.saveConnection.permissionAtom(project.environmentId),
   );
   const [editing, setEditing] = useState(false);
-  const [serverUrl, setServerUrl] = useState(connection?.serverUrl ?? detected.serverUrl ?? "");
-  const [organization, setOrganization] = useState(
-    connection?.organization ?? detected.organization ?? "",
-  );
-  const [projectKey, setProjectKey] = useState(connection?.projectKey ?? "");
+  const opening = {
+    serverUrl: connection?.serverUrl ?? detected.serverUrl ?? "",
+    organization: connection?.organization ?? detected.organization ?? "",
+    projectKey: connection?.projectKey ?? "",
+  };
+  const [serverUrl, setServerUrl] = useState(opening.serverUrl);
+  const [organization, setOrganization] = useState(opening.organization);
+  const [projectKey, setProjectKey] = useState(opening.projectKey);
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -138,6 +141,15 @@ function ConnectionEditor({
     setToken("");
     setEditing(false);
     onChanged();
+  };
+
+  const cancel = () => {
+    setServerUrl(opening.serverUrl);
+    setOrganization(opening.organization);
+    setProjectKey(opening.projectKey);
+    setToken("");
+    setNotice(null);
+    setEditing(false);
   };
 
   const check = (input: typeof entered) =>
@@ -298,7 +310,7 @@ function ConnectionEditor({
               >
                 <T>Test connection</T>
               </Button>
-              <Button type="button" size="xs" variant="outline" onClick={() => setEditing(false)}>
+              <Button type="button" size="xs" variant="outline" onClick={cancel}>
                 <T>Cancel</T>
               </Button>
             </div>
