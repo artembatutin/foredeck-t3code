@@ -109,12 +109,15 @@ describe("DesktopLocalEnvironmentAuth", () => {
     () =>
       Effect.gen(function* () {
         const presented = yield* Ref.make<string | null>(null);
+        const presentedLabel = yield* Ref.make<string | null>(null);
         const httpClientLayer = Layer.succeed(
           HttpClient.HttpClient,
           HttpClient.make((request) => {
             const body =
               request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : "";
-            return Ref.set(presented, new URLSearchParams(body).get("subject_token")).pipe(
+            const params = new URLSearchParams(body);
+            return Ref.set(presented, params.get("subject_token")).pipe(
+              Effect.andThen(Ref.set(presentedLabel, params.get("client_label"))),
               Effect.as(
                 HttpClientResponse.fromWeb(
                   request,
@@ -166,6 +169,7 @@ describe("DesktopLocalEnvironmentAuth", () => {
             DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS * 2 + 1,
           ).pipe(Effect.provide(NodeCrypto.layerMac)),
         );
+        assert.strictEqual(yield* Ref.get(presentedLabel), "Foredeck Desktop");
       }).pipe(Effect.provide(TestClock.layer())),
   );
 
