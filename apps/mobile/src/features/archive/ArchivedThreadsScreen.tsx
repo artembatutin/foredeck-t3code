@@ -31,7 +31,11 @@ import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useServerConfigs } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
-import type { ArchivedThreadGroup, ArchivedThreadSortOrder } from "./archivedThreadList";
+import {
+  archivedThreadListEmptyState,
+  type ArchivedThreadGroup,
+  type ArchivedThreadSortOrder,
+} from "./archivedThreadList";
 import { SettingsScreenContent } from "../settings/components/SettingsScreen";
 
 export interface ArchivedThreadsHeaderEnvironment {
@@ -381,8 +385,16 @@ export function ArchivedThreadsScreen(props: {
       />
     );
   };
+  const emptyState = archivedThreadListEmptyState({
+    isLoading: props.isLoading,
+    error: props.error,
+    isFiltered,
+  });
   const listEmptyComponent = useMemo(() => {
-    if (isInitialLoad) {
+    if (emptyState === null) {
+      return null;
+    }
+    if (emptyState === "loading") {
       return (
         <View className="items-center py-16">
           <AppActivityIndicator colorClassName="accent-icon" />
@@ -396,14 +408,14 @@ export function ArchivedThreadsScreen(props: {
     return (
       <EmptyState
         detail={
-          isFiltered
+          emptyState === "none-matching"
             ? gt`Try another search or environment.`
             : gt`Threads you archive will appear here.`
         }
-        title={isFiltered ? gt`No matching threads` : gt`No archived threads`}
+        title={emptyState === "none-matching" ? gt`No matching threads` : gt`No archived threads`}
       />
     );
-  }, [gt, isFiltered, isInitialLoad]);
+  }, [emptyState, gt]);
 
   return (
     // Without this native container, formSheet resizing mistakes the background for a header and collapses the list.
