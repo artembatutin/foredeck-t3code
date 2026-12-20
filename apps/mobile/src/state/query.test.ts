@@ -1,5 +1,7 @@
 import { GitCommandError } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import { RpcClientError } from "effect/rpc";
+import * as Socket from "effect/socket/Socket";
 import { describe, expect, it } from "vite-plus/test";
 
 import { formatEnvironmentQueryError } from "./query";
@@ -26,6 +28,15 @@ describe("formatEnvironmentQueryError", () => {
     expect(formatEnvironmentQueryError(Cause.interrupt())).toBe(
       "The connection dropped before this finished.",
     );
+  });
+
+  it("says the connection dropped when the socket's protocol error beats the interrupt", () => {
+    const error = new RpcClientError.RpcClientError({
+      reason: new Socket.SocketCloseError({ code: 1006 }),
+    });
+    const text = formatEnvironmentQueryError(Cause.fail(error));
+    expect(text).toBe("The connection dropped before this finished.");
+    expect(text).not.toContain("SocketCloseError");
   });
 
   it("says the request failed for a failure that is not an Error", () => {

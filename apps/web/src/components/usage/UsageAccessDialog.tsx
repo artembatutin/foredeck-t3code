@@ -53,6 +53,10 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
   const [declined, setDeclined] = useState<ReadonlySet<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
 
+  // A lone agent has no switch, so a decline kept from when more agents were listed no longer applies.
+  const isDeclined = (prompt: UsageAccessPrompt) =>
+    prompts.length > 1 && declined.has(promptKey(prompt));
+
   const toggle = (prompt: UsageAccessPrompt, checked: boolean) =>
     setDeclined((current) => {
       const next = new Set(current);
@@ -74,7 +78,7 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
     const results = await Promise.all(
       prompts.map((prompt, index) => {
         const access: ProviderUsageAccess =
-          allowSelected && !declined.has(promptKey(prompt)) ? "allowed" : "denied";
+          allowSelected && !isDeclined(prompt) ? "allowed" : "denied";
         const config = configs[index];
         return mutateProviderInstance({
           environmentId: prompt.environmentId,
@@ -114,7 +118,7 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
     toggle,
     saving,
     answer,
-    noneSelected: prompts.every((prompt) => declined.has(promptKey(prompt))),
+    noneSelected: prompts.every(isDeclined),
   };
 }
 
@@ -176,12 +180,14 @@ function UsageAccessRows({
                       {usageAccessReadsLabel(prompt.driver, m)}
                     </span>
                   </div>
-                  <Switch
-                    aria-label={label}
-                    checked={!declined.has(key)}
-                    disabled={disabled}
-                    onCheckedChange={(checked) => onToggle(prompt, Boolean(checked))}
-                  />
+                  {prompts.length > 1 ? (
+                    <Switch
+                      aria-label={label}
+                      checked={!declined.has(key)}
+                      disabled={disabled}
+                      onCheckedChange={(checked) => onToggle(prompt, Boolean(checked))}
+                    />
+                  ) : null}
                 </div>
               ))}
             </SettingsGroup>
@@ -196,8 +202,12 @@ function UsageAccessTitle() {
   return <T>Show agent usage?</T>;
 }
 
-function UsageAccessIntro() {
-  return <T>T3 Code reads these from each agent, system-wide. Pick which agents to allow.</T>;
+function UsageAccessIntro({ count }: { readonly count: number }) {
+  return count > 1 ? (
+    <T>T3 Code reads these from each agent, system-wide. Pick which agents to allow.</T>
+  ) : (
+    <T>T3 Code reads these from each agent, system-wide.</T>
+  );
 }
 
 function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices }) {
@@ -237,7 +247,7 @@ export function UsageAccessQuestion({
           <UsageAccessTitle />
         </h2>
         <p className="text-sm text-muted-foreground">
-          <UsageAccessIntro />
+          <UsageAccessIntro count={prompts.length} />
         </p>
       </div>
       <UsageAccessRows
@@ -270,7 +280,7 @@ export function UsageAccessDialog({
             <UsageAccessTitle />
           </DialogTitle>
           <DialogDescription>
-            <UsageAccessIntro />
+            <UsageAccessIntro count={prompts.length} />
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

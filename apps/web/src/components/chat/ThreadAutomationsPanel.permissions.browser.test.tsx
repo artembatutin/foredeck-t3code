@@ -85,3 +85,15 @@ it("rejects a retained toggle after task permission is revoked", async () => {
   await act(async () => byLabel("Pause Daily review").click());
   expect(state.toggle).toHaveBeenCalledOnce();
 });
+
+const VIEW_ONLY_NOTE = "This connection can view scheduled tasks but cannot change them.";
+
+it.each([true, false])("says when the connection can only view its tasks (%s)", async (allowed) => {
+  await using fixture = await setup();
+  const { renderPanel, byLabel } = fixture;
+  state.allowed = allowed;
+  await renderPanel();
+  const section = document.querySelector("[data-thread-automations-panel]")!;
+  expect(section.textContent?.includes(VIEW_ONLY_NOTE)).toBe(!allowed);
+  expect(byLabel("Run Daily review now").hasAttribute("disabled")).toBe(!allowed);
+});
