@@ -22031,7 +22031,6 @@
   "d8d5171f6e062dad": "Filter branches",
   "8f1d9581ecc48025": "Reading branches",
   "59d7fbc15dbf0550": ["On ", ["environment"], "."],
-  "2416e9e5f5f62dbe": [["total"], " branches, ", ["merged"], " merged into ", ["base"], "."],
   "d67abbb8f54576db": [["total"], " match."],
   "2b01e9b17e89d821": "No branches match",
   "983e0b8051066288": "Change the filter, or fetch to read the remote again.",
@@ -22118,6 +22117,16 @@
   "3679d8346ca46f3c": "No patterns",
   "9c4e54eb4c386931": "could not be deleted",
   "427e3d04b02de750": ["kept: ", ["reason"]],
+  "9a3b4992addca9ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["total"], " branch, ", ["merged"], " merged into ", ["base"], "."],
+        "other": [["total"], " branches, ", ["merged"], " merged into ", ["base"], "."]
+      }
+    ]
+  ],
   "0034e46e85c856c8": "The branch request failed.",
   "6f04479aa3123c2b": "Accepté",
   "29299604c16fc252": "Faux positif",

@@ -1,6 +1,6 @@
 import { branchKeepReasonText, branchLabel } from "@t3tools/client-runtime/fd/branch-hygiene";
 import type { CleanupOutcome, CleanupTarget } from "@t3tools/contracts/fd/branch-hygiene";
-import { msg } from "gt-react";
+import { msg, part, plural } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -19,3 +19,18 @@ export const cleanupOutcomeText = (
     resolve(msg("it changed since this was read"));
   return resolve(msg`kept: ${{ reason: why }}`);
 };
+
+/** The line under the branch filters when nothing filters them. */
+export const branchCountText = (
+  { total, merged, base }: { total: number; merged: number; base: string },
+  resolve: MessageResolver = m,
+): string =>
+  resolve(
+    msg`${plural(
+      { count: total },
+      {
+        one: part`${{ total }} branch, ${{ merged }} merged into ${{ base }}.`,
+        other: part`${{ total }} branches, ${{ merged }} merged into ${{ base }}.`,
+      },
+    )}`,
+  );
