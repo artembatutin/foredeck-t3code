@@ -12,6 +12,7 @@ import {
   ScheduledTaskId,
   ThreadId,
   type ScheduledTask,
+  ScheduledTaskError,
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -21,6 +22,7 @@ import { createModelCapabilities } from "@t3tools/shared/model";
 import { act, render } from "../../../test/render";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { toastManager } from "../ui/toast";
 
 const environmentId = EnvironmentId.make("laptop");
 const projectId = ProjectId.make("project");
@@ -63,6 +65,7 @@ const state = vi.hoisted(() => ({
   connected: true,
   tasksLoaded: true,
   remove: vi.fn(),
+  rotate: vi.fn(),
   tasks: [] as ScheduledTask[],
   secondary: false,
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
@@ -88,6 +91,8 @@ function setup() {
   state.connected = true;
   state.tasksLoaded = true;
   state.remove.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.rotate.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  vi.mocked(toastManager.add).mockClear();
   state.tasks = [task];
   state.secondary = false;
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
@@ -156,6 +161,11 @@ vi.mock(import("../../state/server"), async (original) => {
         run: state.remove,
       },
       providersValueAtom: (() => state.providers) as never,
+      rotateScheduledTaskWebhookToken: {
+        ...actual.serverEnvironment.rotateScheduledTaskWebhookToken,
+        run: state.rotate,
+        permissionAtom: (id: string | null) => permissions.get(id ?? "")!,
+      },
       scheduledTaskWebhookDeliveries: (() => deliveriesRead) as never,
       scheduledTasksLive: (({ environmentId }: { environmentId: string }) =>
         taskList(environmentId)) as never,
@@ -166,6 +176,10 @@ vi.mock(import("../../state/server"), async (original) => {
       },
     },
   };
+});
+vi.mock(import("../ui/toast"), async (original) => {
+  const actual = await original();
+  return { ...actual, toastManager: { ...actual.toastManager, add: vi.fn() } };
 });
 vi.mock(import("../../state/threads"), async (original) => {
   const actual = await original();
@@ -289,6 +303,32 @@ describe("ScheduledTasksSettings", () => {
         environmentId,
         input: { id: task.id },
       }),
+    );
+  });
+
+  it("says why a delete failed without the error's class name", async () => {
+    setup();
+    state.remove.mockReturnValue(
+      Effect.fail(new ScheduledTaskError({ message: "Scheduled task not found." })),
+    );
+    await using screen = await render(
+      <>
+        <ScheduledTasksSettings />
+        <ConfirmDialogHost />
+      </>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Review issues" }));
+    await userEvent.click(page.getByRole("menuitem", { name: "Delete", exact: true }));
+    await userEvent.click(page.getByRole("button", { name: "Confirm", exact: true }));
+
+    await vi.waitFor(() =>
+      expect(toastManager.add).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: "error",
+          title: "Could not update scheduled task",
+          description: "Scheduled task not found.",
+        }),
+      ),
     );
   });
 
@@ -523,6 +563,32 @@ describe("ScheduledTasksSettings", () => {
       await userEvent.click(page.getByRole("menuitem", { name: "Deliveries" }));
       return page.getByRole("dialog");
     }
+
+    it("says why rotating the URL failed without the error's class name", async () => {
+      setup();
+      state.tasks = [{ ...webhookTask, webhook: { path: "nightly-hook", hasSecret: false } }];
+      state.rotate.mockReturnValue(
+        Effect.fail(new ScheduledTaskError({ message: "Scheduled task not found." })),
+      );
+      await using _screen = await render(
+        <>
+          <ScheduledTasksSettings taskId={task.id} />
+          <ConfirmDialogHost />
+        </>,
+      );
+      await userEvent.click(page.getByRole("button", { name: "Rotate", exact: true }));
+      await userEvent.click(page.getByRole("button", { name: "Confirm", exact: true }));
+
+      await vi.waitFor(() =>
+        expect(toastManager.add).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            type: "error",
+            title: "Could not rotate webhook URL",
+            description: "Scheduled task not found.",
+          }),
+        ),
+      );
+    });
 
     it("shows a failed first load's error without claiming to load", async () => {
       setup();
