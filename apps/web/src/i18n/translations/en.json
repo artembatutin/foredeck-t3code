@@ -17849,6 +17849,7 @@
   "3fd00c81db91d7e3": ["Remove filter ", ["number"]],
   "0b55e124bf2b5da8": ["Filter ", ["number"], " test"],
   "19b2368587d9f9dc": ["Filter ", ["number"], " value"],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Unavailable selection",
   "6127c8cf5b30f592": "Task unavailable",
   "3061e50bc3dcb4ed": "This task was deleted or belongs to a different project. Check your project filter.",

@@ -18000,6 +18000,7 @@
   "3fd00c81db91d7e3": ["Ta bort filter ", ["number"]],
   "0b55e124bf2b5da8": ["Test för filter ", ["number"]],
   "19b2368587d9f9dc": ["Värde för filter ", ["number"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Urvalet är inte tillgängligt",
   "6127c8cf5b30f592": "Uppgiften är inte tillgänglig",
   "3061e50bc3dcb4ed": "Uppgiften har tagits bort eller tillhör ett annat projekt. Kontrollera projektfiltret.",

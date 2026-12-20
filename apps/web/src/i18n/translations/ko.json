@@ -17170,6 +17170,7 @@
   "3fd00c81db91d7e3": ["필터 ", ["number"], " 제거"],
   "0b55e124bf2b5da8": ["필터 ", ["number"], " 테스트"],
   "19b2368587d9f9dc": ["필터 ", ["number"], " 값"],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "사용할 수 없는 선택",
   "6127c8cf5b30f592": "작업을 사용할 수 없음",
   "3061e50bc3dcb4ed": "이 작업은 삭제되었거나 다른 프로젝트에 속해 있습니다. 프로젝트 필터를 확인하세요.",
