@@ -10538,6 +10538,11 @@
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "1a4a8e845b1c3a17": "接続済みの環境にチェックアウトがあるプロジェクトを選択してください。",
   "3df28e6504fad0c4": "上のフィルターで接続済みの環境を選択してください。",
+  "4f9c5791dea9ef6e": [
+    "This connection can view settings on ",
+    ["environments"],
+    " but cannot change them."
+  ],
   "8a0d63098b57730b": "デフォルトのワークスペース",
   "87116d3aa4641da2": "デフォルトの権限",
   "6e01051c277edcf0": "応答のストリーミング",
