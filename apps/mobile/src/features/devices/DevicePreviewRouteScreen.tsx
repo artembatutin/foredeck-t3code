@@ -1,13 +1,8 @@
 import { SheetCloseButton } from "../../components/ui/SheetHeader";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import {
-  deviceToolVersionLabels,
-  deviceToolUpdateOwnership,
-  deviceToolUpdatePolicy,
-} from "@t3tools/client-runtime/state/device";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type DeviceServiceState } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { msg, T, useGT } from "gt-react-native";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -46,6 +41,7 @@ import {
   type ThreadDevicePreview,
 } from "./threadDevicePreviews";
 import { createShakeDetector } from "./shakeDetector";
+import { deviceToolVersionsAlert } from "./deviceToolVersionsAlert";
 
 const OVERLAY_ENTERING = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 const OVERLAY_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
@@ -105,6 +101,7 @@ export function DevicePreviewScreen({
   const [shuttingDown, setShuttingDown] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const retryHost = useAtomCommand(deviceEnvironment.list);
+  const checkToolVersions = useAtomCommand(deviceEnvironment.list, { reportFailure: false });
   const shutdown = useAtomCommand(deviceEnvironment.shutdown, { reportFailure: false });
   const streamRef = useRef<DeviceStreamRef>(null);
   const state = useEnvironmentQuery(deviceEnvironment.state({ environmentId, input: {} }));
@@ -151,6 +148,34 @@ export function DevicePreviewScreen({
     }
   };
 
+  const showDeviceToolVersions = (
+    current: DeviceServiceState | null | undefined,
+    checkFailure?: string,
+  ) => {
+    const alert = deviceToolVersionsAlert(current, preview?.session.hostId, m, checkFailure);
+    const close = { text: m(msg("OK")), style: "cancel" as const };
+    Dialog.alert(
+      m(msg("Device tool versions")),
+      alert.message,
+      alert.canCheck
+        ? [
+            close,
+            {
+              text: m(msg("Check again")),
+              onPress: () => {
+                void checkToolVersions({ environmentId, input: { inspectOnly: true } }).then(
+                  (result) =>
+                    result._tag === "Success"
+                      ? showDeviceToolVersions(result.value)
+                      : showDeviceToolVersions(current, String(Cause.squash(result.cause))),
+                );
+              },
+            },
+          ]
+        : undefined,
+    );
+  };
+
   const controls: AppBarMenuItem[] = [
     ...(state.data?.hosts
       .filter(
@@ -165,42 +190,11 @@ export function DevicePreviewScreen({
           void retryHost({ environmentId, input: { retryHostId: host.id } });
         },
       })) ?? []),
-    ...(state.data?.supportsToolInspection
-      ? [
-          {
-            id: "check-device-tools",
-            title: gt`Check device tool versions`,
-            icon: "arrow.clockwise" as const,
-            onPress: () => {
-              void retryHost({ environmentId, input: { inspectOnly: true } });
-            },
-          },
-        ]
-      : []),
     {
       id: "device-tools",
       title: gt`Device tool versions`,
       icon: "info.circle",
-      onPress: () =>
-        Dialog.alert(
-          m(msg("Device tool versions")),
-          m(deviceToolUpdateOwnership) +
-            "\n\n" +
-            deviceToolUpdatePolicy(
-              state.data?.hosts.find((host) => host.id === preview?.session.hostId)?.tools,
-              m,
-            ) +
-            "\n\n" +
-            deviceToolVersionLabels(
-              state.data?.hosts.find((host) => host.id === preview?.session.hostId)?.tools,
-              m,
-            ).join("\n") +
-            "\n" +
-            (state.data?.hosts.find((host) => host.id === preview?.session.hostId)
-              ?.toolInspectionError ??
-              state.data?.hostStatuses[preview?.session.hostId ?? ""]?.detail ??
-              ""),
-        ),
+      onPress: () => showDeviceToolVersions(state.data),
     },
     {
       id: "reload",

@@ -37,15 +37,9 @@ import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 
 import { useDraftProjectPickerRequest } from "./openRequest";
+import { ADD_PROJECT_VALUE, type PickerItem, searchPickerItems } from "./searchItems";
 
 const NO_PROJECT_VALUE = "no-project";
-const ADD_PROJECT_VALUE = "add-project";
-
-interface PickerItem {
-  readonly value: string;
-  readonly label: string;
-  readonly detail: string;
-}
 
 export interface DraftProjectPickerProps {
   /** Projects a thread can start in, in display order. */
@@ -119,14 +113,9 @@ export function DraftProjectPicker({
     open,
   );
   const search = query.trim();
-  const filteredItems =
-    search.length === 0
-      ? items
-      : items.filter(
-          (item) =>
-            item.value !== ADD_PROJECT_VALUE &&
-            filter.contains(item, search, (candidate) => `${candidate.label} ${candidate.detail}`),
-        );
+  const filteredItems = searchPickerItems(items, search, (text, value) =>
+    filter.contains(text, value, (candidate) => candidate),
+  );
   const selectedValue = noProject === "selected" ? NO_PROJECT_VALUE : activeProjectKey;
   const selectedItem = items.find((item) => item.value === selectedValue) ?? null;
   const selectedEntry = activeProjectKey === null ? undefined : entryByKey.get(activeProjectKey);

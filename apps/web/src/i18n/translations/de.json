@@ -8053,6 +8053,8 @@
   "6cf8e3fc407b9cd7": "Der lokale Speicher ist nicht verfügbar oder voll. Versuche es erneut, nachdem du Platz freigegeben oder Speicher erlaubt hast.",
   "58c9fc072b6ec7bd": "Diese gespeicherte Ansicht wurde entfernt",
   "014ce9d78c4cf59d": "Dein Name wurde beibehalten. Speichere ihn als neue Ansicht oder brich ab.",
+  "e6443bec9d10d441": ["Deleted ", ["view"]],
+  "c9d86f68f5e2e61f": "Rückgängig",
   "14b4373cc4e23ae9": [["view"], " (modified)"],
   "9970a739c4907e43": [
     [
@@ -9107,7 +9109,6 @@
     " rückgängig gemacht"
   ],
   "5c08b15651d839e7": [["shortcut"], " zum Rückgängigmachen"],
-  "c9d86f68f5e2e61f": "Rückgängig",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "1cb8a5dbdef2d085": [
     "Die Zwischenablage-API ist beim Kopieren von ",
