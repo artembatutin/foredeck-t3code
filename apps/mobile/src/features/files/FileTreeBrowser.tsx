@@ -15,6 +15,7 @@ import { cn } from "../../lib/cn";
 import { useContentBottomInset, useContentTopInset } from "../../components/ui/useBarInset";
 import {
   buildFileTree,
+  fileTreeEmptyState,
   flattenFileTree,
   type FileTreeNode,
   type VisibleFileTreeNode,
@@ -151,6 +152,11 @@ export function FileTreeBrowser(props: {
     expanded: expandedPaths,
     searchResultPaths: props.searchResultPaths,
   });
+  const emptyState = fileTreeEmptyState({
+    error: props.error,
+    isPending: props.isPending,
+    hasSearch: props.searchQuery.trim().length > 0,
+  });
 
   const { revealSelection } = props;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- expands the controlled selection's ancestor directories in the file tree state
@@ -246,7 +252,7 @@ export function FileTreeBrowser(props: {
       ListHeaderComponent={
         <>
           {props.listHeader}
-          {props.error && props.entries.length > 0 ? (
+          {props.error && visibleNodes.length > 0 ? (
             <Text accessibilityRole="alert" className="mx-4 my-2 text-xs text-foreground-muted">
               {props.error}
             </Text>
@@ -260,7 +266,7 @@ export function FileTreeBrowser(props: {
       }
       ListEmptyComponent={
         <View className="px-4 py-5">
-          {props.error && props.entries.length === 0 ? (
+          {emptyState === "error" ? (
             <>
               <Text className="text-sm font-t3-bold text-foreground">
                 <T>Files unavailable</T>
@@ -280,7 +286,7 @@ export function FileTreeBrowser(props: {
                 />
               </View>
             </>
-          ) : props.isPending ? (
+          ) : emptyState === "loading" ? (
             <AppActivityIndicator size="small" />
           ) : (
             <>
@@ -288,7 +294,7 @@ export function FileTreeBrowser(props: {
                 <T>No files found</T>
               </Text>
               <Text className="mt-1 text-xs leading-normal text-foreground-muted">
-                {props.searchQuery.trim().length > 0
+                {emptyState === "noMatches"
                   ? gt`Try a different search.`
                   : gt`The workspace is empty.`}
               </Text>
