@@ -475,6 +475,35 @@ describe("thread pin failure alert", () => {
   });
 });
 
+describe("thread action failure alerts", () => {
+  const failures = [
+    ["an interrupted request", Cause.interrupt(), "The connection dropped before this finished."],
+    ["an error", Cause.fail(new Error("Server rejected action")), "Server rejected action"],
+  ] as const;
+
+  it.each(failures)("words a failed archive from %s", async (_case, cause, message) => {
+    state.failedAction = "archive";
+    state.failedCause = cause;
+
+    expect(await useThreadListActions().archiveThread(makeThread())).toBe(false);
+    expect(state.alerts).toEqual([
+      expect.objectContaining({ title: "Could not archive thread", message }),
+    ]);
+  });
+
+  it.each(failures)("words a failed snooze from %s", async (_case, cause, message) => {
+    state.failedAction = "snooze";
+    state.failedCause = cause;
+
+    expect(
+      await useThreadListActions().snoozeThread(makeThread(), "2026-09-03T00:00:00.000Z"),
+    ).toBe(false);
+    expect(state.alerts).toEqual([
+      expect.objectContaining({ title: "Could not snooze thread", message }),
+    ]);
+  });
+});
+
 describe("thread action undo", () => {
   it.each([
     ["settleThread", "settle", "Settled", "unsettle"],

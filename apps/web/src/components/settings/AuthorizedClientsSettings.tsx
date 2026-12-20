@@ -857,6 +857,7 @@ type PairingClientsListProps = {
   endpoints: ReadonlyArray<AdvertisedEndpoint>;
   defaultEndpointKey: string | null;
   isLoading: boolean;
+  isListRead: boolean;
   pairingLinks: ReadonlyArray<ServerPairingLinkRecord>;
   createdPairingCredentials: ReadonlyMap<string, string>;
   sharedPairingLinkId: string | null;
@@ -874,6 +875,7 @@ export const PairingClientsList = memo(function PairingClientsList({
   endpoints,
   defaultEndpointKey,
   isLoading,
+  isListRead,
   pairingLinks,
   createdPairingCredentials,
   sharedPairingLinkId,
@@ -912,7 +914,7 @@ export const PairingClientsList = memo(function PairingClientsList({
         />
       ))}
 
-      {pairingLinks.length === 0 && clientSessions.length === 0 && !isLoading ? (
+      {pairingLinks.length === 0 && clientSessions.length === 0 && !isLoading && isListRead ? (
         <div className={ITEM_ROW_CLASSNAME}>
           <p className="text-xs text-muted-foreground/60">
             <T>No pairing links or client sessions.</T>
