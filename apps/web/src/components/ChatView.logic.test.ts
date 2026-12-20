@@ -25,6 +25,7 @@ import {
 } from "./ChatView.logic";
 import {
   isThreadEnvironmentLocked,
+  projectScriptRunHandler,
   recallCheckoutIsRepo,
   rememberCheckoutIsRepo,
   resolveThreadErrorBanner,
@@ -1849,5 +1850,17 @@ describe("resolveThreadErrorBanner", () => {
     },
   ])("$name", ({ input, expected }) => {
     expect(resolveThreadErrorBanner(input)).toEqual(expected);
+  });
+});
+
+describe("projectScriptRunHandler", () => {
+  const runScript = () => undefined;
+
+  it("gives no handler when the connection may not operate the terminal", () => {
+    expect(projectScriptRunHandler(false, runScript)).toBeUndefined();
+  });
+
+  it("gives the same handler when the connection may operate the terminal", () => {
+    expect(projectScriptRunHandler(true, runScript)).toBe(runScript);
   });
 });

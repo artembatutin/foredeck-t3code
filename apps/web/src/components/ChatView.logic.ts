@@ -1754,3 +1754,10 @@ export function isThreadEnvironmentLocked(input: {
 }): boolean {
   return input.messageCount > 0 || input.hasRuntime || input.activeProviderThreadId !== null;
 }
+
+export function projectScriptRunHandler<Handler>(
+  canOperateTerminal: boolean,
+  runScript: Handler,
+): Handler | undefined {
+  return canOperateTerminal ? runScript : undefined;
+}
