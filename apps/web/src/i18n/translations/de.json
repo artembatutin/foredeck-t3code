@@ -18343,6 +18343,7 @@
   ],
   "13d4f258e93f1dc1": "Verbinde eine Umgebung, um die Geheimnisanbieter zu verwalten, aus denen ihre Anbietervariablen lesen.",
   "88466f5a03be2419": "Umgebungsweite Einstellung. Wähle eine Umgebung, um sie zu ändern.",
+  "bd26d0910150f771": "This session can view secret providers but can't change them.",
   "086f5a6d6476d383": [
     {
       "i": 1,

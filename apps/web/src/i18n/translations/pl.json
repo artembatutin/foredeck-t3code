@@ -19743,6 +19743,7 @@
   ],
   "13d4f258e93f1dc1": "Połącz środowisko, aby zarządzać dostawcami sekretów, które odczytują jego zmienne dostawcy.",
   "88466f5a03be2419": "Ustawienie dla całego środowiska. Wybierz środowisko, aby je zmienić.",
+  "bd26d0910150f771": "This session can view secret providers but can't change them.",
   "086f5a6d6476d383": [
     "Usunąć ",
     {

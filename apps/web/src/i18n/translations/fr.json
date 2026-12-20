@@ -18379,6 +18379,7 @@
   ],
   "13d4f258e93f1dc1": "Connectez un environnement pour gérer les fournisseurs de secrets lus par ses variables de fournisseur.",
   "88466f5a03be2419": "Paramètre propre à l’environnement. Sélectionnez un environnement pour le modifier.",
+  "bd26d0910150f771": "This session can view secret providers but can't change them.",
   "086f5a6d6476d383": [
     "Supprimer ",
     {
