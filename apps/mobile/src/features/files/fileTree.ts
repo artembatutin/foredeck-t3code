@@ -132,3 +132,16 @@ export function flattenFileTree(input: {
   }
   return output;
 }
+
+export type FileTreeEmptyState = "error" | "loading" | "noMatches" | "empty";
+
+// Root entries stay loaded while searching, so a failed search must not read as no matches.
+export function fileTreeEmptyState(input: {
+  readonly error: string | null;
+  readonly isPending: boolean;
+  readonly hasSearch: boolean;
+}): FileTreeEmptyState {
+  if (input.error) return "error";
+  if (input.isPending) return "loading";
+  return input.hasSearch ? "noMatches" : "empty";
+}
