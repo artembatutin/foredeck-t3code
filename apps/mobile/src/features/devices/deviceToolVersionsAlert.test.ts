@@ -1,3 +1,8 @@
+import {
+  deviceToolUpdateOwnership,
+  deviceToolUpdatePolicy,
+  deviceToolVersionLabels,
+} from "@t3tools/client-runtime/state/device";
 import type { DeviceServiceState } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { mFallback } from "gt-react-native";
@@ -100,9 +105,29 @@ describe("deviceToolVersionsAlert", () => {
     ).toBe(true);
   });
 
-  it("says versions have not been checked for a host without versions", () => {
+  it("says once that versions were not checked for a host without versions", () => {
     const { message } = deviceToolVersionsAlert(state, "local", mFallback);
-    expect(message).toContain("Versions have not been checked.");
-    expect(message).toContain("Device tool versions have not been checked.");
+    expect(message).not.toContain("check versions");
+    expect(message.split("have not been checked").length - 1).toBe(1);
+    expect(message).toBe(
+      mFallback(deviceToolUpdateOwnership) + "\n\nDevice tool versions have not been checked.\n",
+    );
+  });
+
+  it("keeps the update policy for a host with versions", () => {
+    const tools = {
+      hub: { installedVersions: ["1.0.0"], requiredVersion: "1.0.0", runningVersion: "1.0.0" },
+      agent: { installedVersions: ["0.9.0"], requiredVersion: "1.0.0", runningVersion: null },
+    };
+    const checked = { ...state, hosts: [{ ...state.hosts[0]!, tools }] };
+    const { message } = deviceToolVersionsAlert(checked, "local", mFallback);
+    expect(message).toBe(
+      mFallback(deviceToolUpdateOwnership) +
+        "\n\n" +
+        deviceToolUpdatePolicy(tools, mFallback) +
+        "\n\n" +
+        deviceToolVersionLabels(tools, mFallback).join("\n") +
+        "\n",
+    );
   });
 });

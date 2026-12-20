@@ -25,8 +25,7 @@ export function deviceToolVersionsAlert(
     message:
       resolve(deviceToolUpdateOwnership) +
       "\n\n" +
-      deviceToolUpdatePolicy(host?.tools, resolve) +
-      "\n\n" +
+      (host?.tools ? deviceToolUpdatePolicy(host.tools, resolve) + "\n\n" : "") +
       deviceToolVersionLabels(host?.tools, resolve).join("\n") +
       "\n" +
       detail,
