@@ -11630,6 +11630,7 @@
   "c45431083208136c": ["Uruchom ", ["title"], " teraz"],
   "f5c63577e3b049cb": ["Wstrzymaj ", ["title"]],
   "12dba92e457057bd": ["Wznów ", ["title"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "4a98174d589dc462": [
     "następny ",
     {
@@ -19529,7 +19530,6 @@
   "3fd00c81db91d7e3": ["Usuń filtr ", ["number"]],
   "0b55e124bf2b5da8": ["Test filtra ", ["number"]],
   "19b2368587d9f9dc": ["Wartość filtra ", ["number"]],
-  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Niedostępny wybór",
   "6127c8cf5b30f592": "Zadanie niedostępne",
   "3061e50bc3dcb4ed": "To zadanie zostało usunięte lub należy do innego projektu. Sprawdź filtr projektów.",
@@ -21473,6 +21473,16 @@
   "ffa99661c1bed786": "Zresetuj czcionkę monospace do domyślnej",
   "aa30e856573729b0": "Bloki kodu, diffy, podglądy plików i terminal.",
   "08b028810a47dcf4": "Typografia",
+  "c4d1d3933dc1b2be": [
+    "\"",
+    ["font"],
+    "\" wasn't found on this device, so the current font was kept."
+  ],
+  "4638adda8f4a19e0": [
+    "\"",
+    ["font"],
+    "\" isn't monospace. Code and terminal need a fixed-width font, so the current font was kept."
+  ],
   "a1fdf30827883729": ["Rodzina ", ["title"]],
   "72c93eccca3a0af2": "Nie skonfigurowano żadnych źródeł użycia.",
   "2a942f0bc16dcc63": "Źródło limitów HTTP",

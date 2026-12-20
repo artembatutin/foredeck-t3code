@@ -10666,6 +10666,7 @@
   "c45431083208136c": ["Executar ", ["title"], " agora"],
   "f5c63577e3b049cb": ["Pausar ", ["title"]],
   "12dba92e457057bd": ["Retomar ", ["title"]],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "4a98174d589dc462": [
     "próxima ",
     {
@@ -18115,7 +18116,6 @@
   "3fd00c81db91d7e3": ["Remover filtro ", ["number"]],
   "0b55e124bf2b5da8": ["Teste do filtro ", ["number"]],
   "19b2368587d9f9dc": ["Valor do filtro ", ["number"]],
-  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "Seleção indisponível",
   "6127c8cf5b30f592": "Tarefa indisponível",
   "3061e50bc3dcb4ed": "Esta tarefa foi excluída ou pertence a outro projeto. Verifique o filtro de projeto.",
@@ -19994,6 +19994,16 @@
   "ffa99661c1bed786": "Redefinir a fonte monoespaçada para o padrão",
   "aa30e856573729b0": "Blocos de código, diffs, pré-visualizações de arquivos e o terminal.",
   "08b028810a47dcf4": "Tipografia",
+  "c4d1d3933dc1b2be": [
+    "\"",
+    ["font"],
+    "\" wasn't found on this device, so the current font was kept."
+  ],
+  "4638adda8f4a19e0": [
+    "\"",
+    ["font"],
+    "\" isn't monospace. Code and terminal need a fixed-width font, so the current font was kept."
+  ],
   "a1fdf30827883729": ["Família de ", ["title"]],
   "72c93eccca3a0af2": "Nenhuma fonte de uso configurada.",
   "2a942f0bc16dcc63": "Fonte de cotas HTTP",

@@ -158,4 +158,24 @@ describe("TypographySection", () => {
     await expect.element(input).toHaveAttribute("aria-invalid", "true");
     expect(state.settings).toBe(savedSettings);
   });
+
+  it("says why a typed font family that no machine has was not used", async () => {
+    using _storage = setup(null);
+    await using screen = await render(<TypographySection />);
+    using _timers = fakeTimers();
+    const input = screen.getByRole("textbox", { name: "Interface font family" });
+    const reason = screen.getByText(
+      '"NoSuchFont T3" wasn\'t found on this device, so the current font was kept.',
+    );
+
+    await input.fill("NoSuchFont T3");
+    await expect.element(reason).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTime(400));
+    await expect.element(input).toHaveAttribute("aria-invalid", "true");
+    await expect.element(reason).toBeVisible();
+    expect(state.settings).toBe(DEFAULT_UNIFIED_SETTINGS);
+
+    await input.fill("");
+    await expect.element(reason).not.toBeInTheDocument();
+  });
 });
