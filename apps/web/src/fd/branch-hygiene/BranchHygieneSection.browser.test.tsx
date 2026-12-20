@@ -34,6 +34,7 @@ const world = vi.hoisted(() => ({
   restored: [] as Array<unknown>,
   outcome: "removed" as "removed" | "kept" | "failed",
   reason: null as string | null,
+  emptyPreview: false,
 }));
 const entries = [
   entry("feature/done"),
@@ -121,7 +122,9 @@ vi.mock("../../state/query", () => ({
             pullRequests: "known",
           }
         : query === "preview"
-          ? preview
+          ? world.emptyPreview
+            ? { ...preview, remove: [], propose: [] }
+            : preview
           : null,
     error: null,
     refresh: () => undefined,
@@ -171,6 +174,7 @@ const freshWorld = () => {
   world.restored.length = 0;
   world.outcome = "removed";
   world.reason = null;
+  world.emptyPreview = false;
 };
 
 const deleteDone = async () => {
@@ -200,6 +204,26 @@ it("shows the dry run and deletes only what is confirmed, proposals left out unt
       { target: preview.remove[2], confirmed: [] },
     ],
   ]);
+});
+
+it("offers only Close when the dry run has nothing to delete or check", async () => {
+  freshWorld();
+  world.emptyPreview = true;
+  using _styles = appStyles();
+  await using _screen = await render(<BranchHygieneSection />);
+  await page.getByRole("button", { name: "Clean up merged…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByText(/Nothing merged into/)).toBeVisible();
+  await expect
+    .element(dialog.getByRole("button", { name: "Keep everything" }))
+    .not.toBeInTheDocument();
+  await expect.element(dialog.getByRole("button", { name: "Delete 0" })).not.toBeInTheDocument();
+  // The header's icon button is also named Close; only the footer's says it.
+  const close = dialog.getByRole("button").filter({ hasText: /^Close$/ });
+  await expect.element(close).toBeVisible();
+  await close.click();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  expect(world.removed).toEqual([]);
 });
 
 it("states what deleting an unmerged branch may lose, and offers it back", async () => {
