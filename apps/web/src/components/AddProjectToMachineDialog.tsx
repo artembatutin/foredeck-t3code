@@ -455,7 +455,17 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   />
                 ) : null}
                 {ignoredFiles.error ? (
-                  <p className="text-destructive-foreground text-xs">{ignoredFiles.error}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-destructive-foreground text-xs">{ignoredFiles.error}</p>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={ignoredFiles.isPending}
+                      onClick={ignoredFiles.refresh}
+                    >
+                      <T>Retry</T>
+                    </Button>
+                  </div>
                 ) : files.length === 0 ? (
                   <p className="text-muted-foreground text-xs">
                     {!ignoredFiles.isSuccess
