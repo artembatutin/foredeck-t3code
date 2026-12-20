@@ -230,10 +230,17 @@ export function PullRequestThreadDialog({
             },
           )} URL, checkout command, 123, or #123.`
         : null;
-  const errorMessage =
-    validationMessage ??
-    (checkoutError?.target === checkoutTarget ? checkoutError.message : null) ??
-    (!isResolving && resolvedPullRequest === null ? pullRequestResolution.error : null);
+  const visibleCheckoutError =
+    checkoutError?.target === checkoutTarget ? checkoutError.message : null;
+  const resolutionError =
+    validationMessage === null &&
+    visibleCheckoutError === null &&
+    parsedReference !== null &&
+    !isResolving &&
+    resolvedPullRequest === null
+      ? pullRequestResolution.error
+      : null;
+  const errorMessage = validationMessage ?? visibleCheckoutError ?? resolutionError;
 
   return (
     <Dialog
@@ -355,7 +362,21 @@ export function PullRequestThreadDialog({
           {worktreeReason ? (
             <p className="text-xs text-muted-foreground">{worktreeReason}</p>
           ) : null}
-          {errorMessage ? <p className="text-destructive text-xs">{errorMessage}</p> : null}
+          {resolutionError ? (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-destructive text-xs">{resolutionError}</p>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={pullRequestResolution.refresh}
+              >
+                <T>Retry</T>
+              </Button>
+            </div>
+          ) : errorMessage ? (
+            <p className="text-destructive text-xs">{errorMessage}</p>
+          ) : null}
         </DialogPanel>
         <DialogFooter>
           <Button

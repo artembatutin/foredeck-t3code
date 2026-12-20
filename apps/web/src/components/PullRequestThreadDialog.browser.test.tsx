@@ -108,11 +108,13 @@ it("hides a stale resolution error while debouncing or refetching a pull request
   });
   expect(resolving.element()).toBeVisible();
   expect(staleError.query()).toBeNull();
+  expect(dialog.getByRole("button", { name: "Retry" }).query()).toBeNull();
 
   await act(() => {
     appAtomRegistry.set(failedResolution, failure);
   });
   expect(staleError.element()).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Retry" }).element()).toBeVisible();
 
   using _timers = fakeTimers();
   await userEvent.fill(dialog.getByRole("textbox"), "#123");
@@ -124,6 +126,68 @@ it("hides a stale resolution error while debouncing or refetching a pull request
   await userEvent.fill(dialog.getByRole("textbox"), "#99999");
   await act(() => vi.advanceTimersByTime(450));
   expect(staleError.element()).toBeVisible();
+});
+
+it("retries a failed pull request resolution from the error line", async () => {
+  const target = { environmentId: EnvironmentId.make("resolution-retry-test"), cwd: "/repo" };
+  const failure = AsyncResult.failure<GitResolvePullRequestResult, GitManagerError>(
+    Cause.fail(
+      new GitManagerError({
+        operation: "resolvePullRequest",
+        cwd: target.cwd,
+        detail: "Timed out resolving pull request #77.",
+      }),
+    ),
+  );
+  let reads = 0;
+  const failedResolution = Atom.make(() => {
+    reads += 1;
+    return failure;
+  });
+  using _resolve = vi
+    .spyOn(gitEnvironment, "pullRequestResolution")
+    .mockImplementation(() => failedResolution);
+
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <PullRequestThreadDialog
+        {...target}
+        open
+        initialReference="#77"
+        threadId={ThreadId.make("resolution-retry-test")}
+        onOpenChange={() => {}}
+        onPrepared={() => {}}
+      />
+    </AppAtomRegistryProvider>,
+  );
+
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByText(/Timed out resolving pull request #77\./)).toBeVisible();
+  expect(reads).toBe(1);
+
+  await userEvent.click(dialog.getByRole("button", { name: "Retry" }));
+  expect(reads).toBe(2);
+});
+
+it("offers no Retry for a reference that does not parse", async () => {
+  const target = { environmentId: EnvironmentId.make("resolution-invalid-test"), cwd: "/repo" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <PullRequestThreadDialog
+        {...target}
+        open
+        initialReference={null}
+        threadId={ThreadId.make("resolution-invalid-test")}
+        onOpenChange={() => {}}
+        onPrepared={() => {}}
+      />
+    </AppAtomRegistryProvider>,
+  );
+
+  const dialog = page.getByRole("dialog");
+  await userEvent.fill(dialog.getByRole("textbox"), "not a reference");
+  await expect.element(dialog.getByText(/URL, checkout command, 123, or #123\./)).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Retry" }).query()).toBeNull();
 });
 
 it("keeps focus in the dialog when the branch selector opens it", async () => {
