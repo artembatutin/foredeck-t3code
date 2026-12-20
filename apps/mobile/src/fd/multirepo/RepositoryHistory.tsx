@@ -20,7 +20,7 @@ export function RepositoryHistory({
   if (history.groups.length < 2) return null;
   return (
     <View className="gap-2 border-b border-border px-4 py-3">
-      <Text className="text-xs text-muted">
+      <Text className="text-xs text-foreground-muted">
         {runId === null
           ? gt`Conversation snapshots · select a repository to read its diff`
           : gt`Turn ${{ turn: history.toTurnCount }} snapshots · select a repository to read its diff`}
@@ -40,7 +40,7 @@ export function RepositoryHistory({
               }
             >
               <Text className="text-sm text-foreground">{repository.name}</Text>
-              <Text className="text-xs text-muted">{message}</Text>
+              <Text className="text-xs text-foreground-muted">{message}</Text>
             </Pressable>
           ))}
         </View>
