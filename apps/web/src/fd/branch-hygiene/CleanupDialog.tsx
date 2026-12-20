@@ -140,6 +140,10 @@ function CleanupBody({
           <DialogClose render={<Button size="sm" />}>
             <T>Done</T>
           </DialogClose>
+        ) : run === null && preview?.remove.length === 0 && preview.propose.length === 0 ? (
+          <DialogClose render={<Button size="sm" variant="outline" />}>
+            <T>Close</T>
+          </DialogClose>
         ) : (
           <>
             <DialogClose render={<Button size="sm" variant="outline" disabled={run !== null} />}>
