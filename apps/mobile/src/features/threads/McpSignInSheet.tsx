@@ -130,6 +130,7 @@ export function McpSignInSheet(props: {
           label={gt`Open sign-in page`}
           icon="globe"
           tone="secondary"
+          loading={busy && url === null}
           disabled={busy}
           onPress={() => void openSignInPage()}
           fullWidth
