@@ -39,7 +39,7 @@ import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { cn } from "../../lib/cn";
 import { deriveBottomControlInsets } from "../../lib/reserved-regions";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
@@ -71,6 +71,7 @@ import { useStartTriage } from "../triage/useStartTriage";
 import { useNewTaskFlow } from "../threads/new-task-flow-provider";
 import { useActiveNewTask } from "../../state/active-new-task";
 import {
+  commandPaletteItemIcon,
   filterCommandPaletteItems,
   nextPaletteIndex,
   type CommandPaletteItem,
@@ -78,7 +79,6 @@ import {
 } from "./commandPaletteItems";
 import { parseActiveThreadPath, type HardwareKeyboardCommand } from "./hardwareKeyboardCommands";
 import { threadJumpIndex } from "./threadKeyboardShortcuts";
-import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -94,26 +94,6 @@ const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
 const ROW_HEIGHT = 50;
 // The "In messages" label above the first message match; server results always come last.
 const SECTION_LABEL_HEIGHT = 26;
-
-const ACTION_ICONS: Record<string, AppSymbolName> = {
-  newTask: "square.and.pencil",
-  newThread: "square.and.pencil",
-  addProject: "folder.badge.plus",
-  settings: "gearshape",
-  appearance: "paintbrush",
-  environments: "desktopcomputer",
-  usage: "chart.bar.xaxis",
-  archive: "archivebox",
-  files: "doc.text",
-  terminal: "terminal",
-  review: PullRequestGlyph.pullRequest,
-  copyThreadReference: "link",
-};
-
-function itemIcon(item: CommandPaletteItem): AppSymbolName {
-  if (item.kind === "thread") return "text.bubble";
-  return ACTION_ICONS[item.key] ?? "ellipsis";
-}
 
 function PaletteRow(props: {
   readonly item: CommandPaletteResult;
@@ -155,7 +135,7 @@ function PaletteRow(props: {
           />
         ) : (
           <SymbolView
-            name={itemIcon(props.item)}
+            name={commandPaletteItemIcon(props.item)}
             size={20}
             tintColorClassName={
               props.selected ? "accent-thread-selected-foreground" : "accent-icon"

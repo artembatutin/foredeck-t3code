@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { filterCommandPaletteItems, type CommandPaletteItem } from "./commandPaletteItems";
+import {
+  commandPaletteItemIcon,
+  filterCommandPaletteItems,
+  type CommandPaletteItem,
+} from "./commandPaletteItems";
 
 const NOW = Date.UTC(2026, 9, 23);
 
@@ -52,5 +56,30 @@ describe("filterCommandPaletteItems", () => {
       ["siva:one", true],
     ]);
     expect(filterCommandPaletteItems(items, "> layout", ["siva:one"], NOW)).toEqual([]);
+  });
+});
+
+describe("commandPaletteItemIcon", () => {
+  it("gives the scheduled tasks, hand-off, move and triage commands their own icon", () => {
+    expect(commandPaletteItemIcon(item("scheduledTasks", "Scheduled tasks", "action"))).toBe(
+      "clock",
+    );
+    expect(
+      commandPaletteItemIcon(item("continueElsewhere", "Continue on another machine", "action")),
+    ).toBe("arrow.left.arrow.right");
+    expect(commandPaletteItemIcon(item("moveWorkspace", "Move to project…", "action"))).toBe(
+      "folder",
+    );
+    expect(commandPaletteItemIcon(item("triage", "Triage an issue", "action"))).toBe(
+      "wrench.and.screwdriver",
+    );
+  });
+
+  it("keeps the other icons and the fallback", () => {
+    expect(commandPaletteItemIcon(item("newTask", "New task", "action"))).toBe("square.and.pencil");
+    expect(commandPaletteItemIcon(item("settings", "Settings", "action"))).toBe("gearshape");
+    expect(commandPaletteItemIcon(item("terminal", "Terminal", "action"))).toBe("terminal");
+    expect(commandPaletteItemIcon(item("settings", "A thread", "thread"))).toBe("text.bubble");
+    expect(commandPaletteItemIcon(item("unknown", "Unknown", "action"))).toBe("ellipsis");
   });
 });
