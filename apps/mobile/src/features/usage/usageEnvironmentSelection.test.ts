@@ -1,7 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
+import { toggleUsageEnvironment, usageLimitsEmptyReason } from "./usageEnvironmentSelection";
 
 const a = EnvironmentId.make("a");
 const b = EnvironmentId.make("b");
@@ -28,5 +28,19 @@ describe("usage environment selection", () => {
     const expanded = [...environments, { environmentId: removed }];
     expect(toggleUsageEnvironment(null, expanded, a)).toEqual(new Set([b, c, removed]));
     expect(toggleUsageEnvironment(new Set([a, b, c]), expanded, a)).toEqual(new Set([b, c]));
+  });
+});
+
+describe("usage limits empty reason", () => {
+  it("says to connect one when there are no environments", () => {
+    expect(usageLimitsEmptyReason(0, 0)).toBe("connect");
+  });
+
+  it("says to select one when environments exist but none is selected", () => {
+    expect(usageLimitsEmptyReason(2, 0)).toBe("select");
+  });
+
+  it("says no provider reports limits when environments are selected", () => {
+    expect(usageLimitsEmptyReason(2, 1)).toBe("no-limits");
   });
 });
