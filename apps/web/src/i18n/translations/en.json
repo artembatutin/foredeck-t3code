@@ -17015,6 +17015,7 @@
       "c": "More info"
     }
   ],
+  "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
     "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while ",
     ["appName"],

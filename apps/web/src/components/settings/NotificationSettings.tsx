@@ -7,6 +7,8 @@ import {
   hasDesktopNotifications,
   hasNotificationSound,
   NOTIFICATION_MODE_LABELS,
+  readBrowserNotificationSupport,
+  systemAlertsBlocked,
   unlockNotificationAudio,
 } from "../../threadNotifications";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -28,7 +30,9 @@ export function NotificationSettings() {
       {...searchableSetting("thread-notifications")}
       description={
         permissionMessage ??
-        gt`System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while ${{ appName: APP_BASE_NAME }} is open.`
+        (systemAlertsBlocked(mode, readBrowserNotificationSupport())
+          ? gt`This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.`
+          : gt`System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while ${{ appName: APP_BASE_NAME }} is open.`)
       }
       control={
         <Select
