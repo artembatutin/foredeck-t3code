@@ -67,15 +67,34 @@ vi.mock(import("../state/environments"), async (original) => ({
     ],
   })) as never,
 }));
+const LISTED_FILES = { files: [{ path: ".env", byteLength: 12 }], truncated: true };
+const listing = vi.hoisted(() => ({
+  atom: null as unknown,
+  // What the next request answers: the listed files, or an Error it fails with.
+  answer: null as unknown,
+  // While set, requests wait on it, so a test can see one in flight.
+  gate: null as Promise<void> | null,
+  requests: 0,
+}));
 vi.mock(import("../state/projects"), async (original) => {
-  const { AsyncResult, Atom } = await import("effect/reactivity");
+  const { Atom } = await import("effect/reactivity");
+  const Effect = await import("effect/Effect");
   const actual = await original();
-  const listing = Atom.make(
-    AsyncResult.success({ files: [{ path: ".env", byteLength: 12 }], truncated: true }),
-  );
+  const request = Effect.suspend(() => {
+    listing.requests += 1;
+    const answer = listing.answer;
+    return Effect.promise(() => listing.gate ?? Promise.resolve()).pipe(
+      Effect.andThen(() =>
+        answer instanceof Error ? Effect.fail(answer) : Effect.succeed(answer as never),
+      ),
+    );
+  });
   return {
     ...actual,
-    projectEnvironment: { ...actual.projectEnvironment, listIgnoredFiles: () => listing },
+    projectEnvironment: {
+      ...actual.projectEnvironment,
+      listIgnoredFiles: (() => (listing.atom ??= Atom.make(request))) as never,
+    },
   };
 });
 vi.mock(import("../hooks/useHandleNewThread"), async (original) => ({
@@ -129,7 +148,67 @@ function CloneDialogWithToasts() {
   );
 }
 
+const SEARCHABLE_PROJECT = {
+  ...PROJECT,
+  environmentId: searchableProjectRef.environmentId,
+  id: searchableProjectRef.projectId,
+};
+
+// Gives the test its own listing atom, so no answer is cached from an earlier test.
+function answerIgnoredFiles(answer: unknown) {
+  listing.atom = null;
+  listing.answer = answer;
+  listing.gate = null;
+  listing.requests = 0;
+  return {
+    [Symbol.dispose]: () => {
+      listing.atom = null;
+      listing.gate = null;
+    },
+  };
+}
+
 describe("AddProjectToMachineDialog", () => {
+  it("lists ignored files that failed to load again on Retry", async () => {
+    project.setup(SEARCHABLE_PROJECT);
+    using _listing = answerIgnoredFiles(new Error("Source machine is unreachable."));
+    await using screen = await render(<AddProjectToMachineDialogHost />);
+
+    await act(() =>
+      openAddProjectToMachine({ projectRef: searchableProjectRef, targetEnvironmentId: null }),
+    );
+    const failed = screen.getByText("Source machine is unreachable.");
+    await expect.element(failed).toBeVisible();
+    const retry = screen.getByRole("button", { name: "Retry" });
+    await expect.element(retry).toBeEnabled();
+    await expect.element(screen.getByRole("checkbox", { name: /\.env/ })).not.toBeInTheDocument();
+    const requestsBefore = listing.requests;
+
+    const reply = Promise.withResolvers<void>();
+    listing.gate = reply.promise;
+    listing.answer = LISTED_FILES;
+    await retry.click();
+    expect(listing.requests).toBe(requestsBefore + 1);
+    await expect.element(retry).toBeDisabled();
+    await act(() => reply.resolve());
+
+    await expect.element(failed).not.toBeInTheDocument();
+    await expect.element(retry).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("checkbox", { name: /\.env/ })).toBeChecked();
+  });
+
+  it("shows no Retry when the ignored files load", async () => {
+    project.setup(SEARCHABLE_PROJECT);
+    using _listing = answerIgnoredFiles(LISTED_FILES);
+    await using screen = await render(<AddProjectToMachineDialogHost />);
+
+    await act(() =>
+      openAddProjectToMachine({ projectRef: searchableProjectRef, targetEnvironmentId: null }),
+    );
+    await expect.element(screen.getByRole("checkbox", { name: /\.env/ })).toBeChecked();
+    await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
   it("keeps the replacement open after the dismissed clone finishes starting", async () => {
     project.setup(PROJECT);
     const reply = Promise.withResolvers<ProjectId>();
@@ -238,11 +317,8 @@ describe("AddProjectToMachineDialog", () => {
   });
 
   it("clears the ignored file search on Escape before closing", async () => {
-    project.setup({
-      ...PROJECT,
-      environmentId: searchableProjectRef.environmentId,
-      id: searchableProjectRef.projectId,
-    });
+    project.setup(SEARCHABLE_PROJECT);
+    using _listing = answerIgnoredFiles(LISTED_FILES);
     await using screen = await render(<AddProjectToMachineDialogHost />);
 
     await act(() =>

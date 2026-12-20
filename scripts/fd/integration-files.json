@@ -1593,6 +1593,8 @@
     "apps/mobile/src/features/projects/AddProjectScreen.test.ts": "Mocks the session hook that says whether the host refused a permission, which the screens now read.",
     "apps/mobile/src/features/archive/archivedThreadList.ts": "Adds the rule for which empty state the archived-threads list shows, with none when the archive failed to load, since an unanswered environment does not mean nothing is archived.",
     "apps/mobile/src/features/archive/archivedThreadList.test.ts": "Checks the archived-threads empty state while loading, with no rows, under a filter, and after a failed load.",
-    "apps/mobile/src/features/archive/ArchivedThreadsScreen.tsx": "Picks the archived-threads empty text through the shared rule, so a failed load shows only the error card and Try again, not No archived threads."
+    "apps/mobile/src/features/archive/ArchivedThreadsScreen.tsx": "Picks the archived-threads empty text through the shared rule, so a failed load shows only the error card and Try again, not No archived threads.",
+    "apps/web/src/components/AddProjectToMachineDialog.tsx": "Shows a Retry button beside an ignored-files list or search that failed to load, so the list and its default .env picks come back without reopening the dialog.",
+    "apps/web/src/components/AddProjectToMachineDialog.browser.test.tsx": "Answers the ignored-files listing from a value each test sets and counts its requests, to check Retry after a failed list and no Retry after a good one."
   }
 }
