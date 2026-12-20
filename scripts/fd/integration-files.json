@@ -614,6 +614,9 @@
     "apps/mobile/src/features/settings/SettingsThreadRowsRouteScreen.tsx": "Removes the Issues tab, screens, settings or link handling from mobile: the upstream Issues feature is deleted, so Work is the only ticket system. Its preview's finished row shows its time with the fd unread dot, as the thread list does, instead of upstream's Done.",
     "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx": "Deleted with the upstream Issues feature (issue-tracker browser), removed so Foredeck Work is the only ticket system. Keep it deleted when upstream changes it.",
     "apps/mobile/src/features/settings/settings-search.test.ts": "Drops the cases and fakes for the upstream Issues feature, which Foredeck deleted so Work is the only ticket system. Drops the remaining T3 Connect code.",
+    "apps/mobile/src/features/workflows/WorkflowsScreen.tsx": "Shows the no-runs empty state only when every environment's runs loaded, through workflowsEmptyState.ts, so an environment whose runs failed to load shows its error and not a claim that no workflow has run.",
+    "apps/mobile/src/features/workflows/workflowsEmptyState.ts": "Decides whether the Workflows screen shows its no-runs empty state: not while an environment is loading or failed to load.",
+    "apps/mobile/src/features/workflows/workflowsEmptyState.test.ts": "Checks the Workflows empty state stays hidden when an environment's runs failed to load or are still loading.",
     "apps/mobile/src/features/workflows/WorkflowSubject.tsx": "Removes the Issues tab, screens, settings or link handling from mobile: the upstream Issues feature is deleted, so Work is the only ticket system.",
     "apps/mobile/src/lib/android-workspace-navigation.ts": "Removes the Issues tab, screens, settings or link handling from mobile: the upstream Issues feature is deleted, so Work is the only ticket system.",
     "apps/mobile/src/lib/pullRequestNavigation.test.ts": "Drops the cases and fakes for the upstream Issues feature, which Foredeck deleted so Work is the only ticket system.",
@@ -1595,6 +1598,8 @@
     "apps/mobile/src/features/archive/archivedThreadList.test.ts": "Checks the archived-threads empty state while loading, with no rows, under a filter, and after a failed load.",
     "apps/mobile/src/features/archive/ArchivedThreadsScreen.tsx": "Picks the archived-threads empty text through the shared rule, so a failed load shows only the error card and Try again, not No archived threads.",
     "apps/web/src/components/AddProjectToMachineDialog.tsx": "Shows a Retry button beside an ignored-files list or search that failed to load, so the list and its default .env picks come back without reopening the dialog.",
-    "apps/web/src/components/AddProjectToMachineDialog.browser.test.tsx": "Answers the ignored-files listing from a value each test sets and counts its requests, to check Retry after a failed list and no Retry after a good one."
+    "apps/web/src/components/AddProjectToMachineDialog.browser.test.tsx": "Answers the ignored-files listing from a value each test sets and counts its requests, to check Retry after a failed list and no Retry after a good one.",
+    "apps/mobile/src/features/threads/UsageLimitRecoveryCard.tsx": "Colours the card's error with the phone theme's danger-foreground, since the web theme's destructive name is undefined on the phone and left the error in ordinary text colour.",
+    "apps/mobile/src/themeColorClasses.test.ts": "Fails when a mobile component names a web theme colour (muted, muted-foreground, destructive) that the phone's theme does not define, since such a class sets no colour."
   }
 }
