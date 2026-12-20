@@ -10,3 +10,12 @@ export function discussionBodyState(input: {
   if (input.pending) return "loading";
   return input.error ? "failed" : "gone";
 }
+
+/** A read error belongs under a shown discussion only; a re-read or the failed body hides it. */
+export function discussionErrorLine(input: {
+  readonly bodyState: DiscussionBodyState;
+  readonly actionError: string | null;
+  readonly readError: string | null;
+}): string | null {
+  return input.actionError ?? (input.bodyState === "discussion" ? input.readError : null);
+}
