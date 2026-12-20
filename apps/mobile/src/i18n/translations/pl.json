@@ -12169,6 +12169,11 @@
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "1a4a8e845b1c3a17": "Wybierz projekt z checkoutem na połączonym środowisku.",
   "3df28e6504fad0c4": "Użyj filtru powyżej, aby wybrać połączone środowisko.",
+  "4f9c5791dea9ef6e": [
+    "This connection can view settings on ",
+    ["environments"],
+    " but cannot change them."
+  ],
   "8a0d63098b57730b": "Domyślny obszar roboczy",
   "87116d3aa4641da2": "Domyślne uprawnienia",
   "6e01051c277edcf0": "Strumieniowanie odpowiedzi",

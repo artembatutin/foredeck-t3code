@@ -11156,6 +11156,11 @@
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "1a4a8e845b1c3a17": "Selecciona un proyecto con un checkout en un entorno conectado.",
   "3df28e6504fad0c4": "Usa el filtro de arriba para seleccionar un entorno conectado.",
+  "4f9c5791dea9ef6e": [
+    "This connection can view settings on ",
+    ["environments"],
+    " but cannot change them."
+  ],
   "8a0d63098b57730b": "Espacio de trabajo predeterminado",
   "87116d3aa4641da2": "Permisos predeterminados",
   "6e01051c277edcf0": "Streaming de respuestas",

@@ -10944,6 +10944,11 @@
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "1a4a8e845b1c3a17": "Select a project with a checkout on a connected environment.",
   "3df28e6504fad0c4": "Use the filter above to select a connected environment.",
+  "4f9c5791dea9ef6e": [
+    "This connection can view settings on ",
+    ["environments"],
+    " but cannot change them."
+  ],
   "8a0d63098b57730b": "Default workspace",
   "87116d3aa4641da2": "Default permissions",
   "6e01051c277edcf0": "Response streaming",

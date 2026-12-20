@@ -209,6 +209,13 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   const canWriteSettings =
     targets.length > 0 &&
     targets.every((target) => writableEnvironments.has(target.environment.environmentId));
+  const readOnlyLabels = [
+    ...new Map(
+      targets
+        .filter((target) => !writableEnvironments.has(target.environment.environmentId))
+        .map((target) => [target.environment.environmentId, target.environment.label]),
+    ).values(),
+  ];
   const displayTargets = pendingWrites > 0 && pendingTargets !== null ? pendingTargets : targets;
   const hasConnectedSelection = targets.length > 0;
   const reference = displayTargets[0] ?? null;
@@ -310,6 +317,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
         ) : (
           <>
             <ManagedPolicyNotice targets={targets} />
+            {readOnlyLabels.length > 0 ? (
+              <Text className="px-2 text-sm text-foreground-muted android:px-4">
+                {gt`This connection can view settings on ${{ environments: readOnlyLabels.join(", ") }} but cannot change them.`}
+              </Text>
+            ) : null}
             {projectSelected ? (
               <SettingsProjectOverridesSection
                 projectLabel={selectedProject?.label ?? gt`Unavailable project`}
