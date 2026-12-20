@@ -10148,6 +10148,7 @@
   "c45431083208136c": [["title"], " を今すぐ実行"],
   "f5c63577e3b049cb": [["title"], " を一時停止"],
   "12dba92e457057bd": [["title"], " を再開"],
+  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "4a98174d589dc462": [
     "次回 ",
     {
@@ -17279,7 +17280,6 @@
   "3fd00c81db91d7e3": ["フィルター ", ["number"], " を削除"],
   "0b55e124bf2b5da8": ["フィルター ", ["number"], " の条件"],
   "19b2368587d9f9dc": ["フィルター ", ["number"], " の値"],
-  "3a416b3d9e32aa9d": "This connection can view scheduled tasks but cannot change them.",
   "73bdcde8e15c5551": "利用できない選択",
   "6127c8cf5b30f592": "タスクを利用できません",
   "3061e50bc3dcb4ed": "このタスクは削除されたか、別のプロジェクトに属しています。プロジェクトのフィルターを確認してください。",
@@ -19140,6 +19140,16 @@
   "ffa99661c1bed786": "等幅フォントをデフォルトにリセット",
   "aa30e856573729b0": "コードブロック、差分、ファイルのプレビュー、ターミナル。",
   "08b028810a47dcf4": "タイポグラフィ",
+  "c4d1d3933dc1b2be": [
+    "\"",
+    ["font"],
+    "\" wasn't found on this device, so the current font was kept."
+  ],
+  "4638adda8f4a19e0": [
+    "\"",
+    ["font"],
+    "\" isn't monospace. Code and terminal need a fixed-width font, so the current font was kept."
+  ],
   "a1fdf30827883729": [["title"], " のファミリー"],
   "72c93eccca3a0af2": "使用量ソースが設定されていません。",
   "2a942f0bc16dcc63": "HTTP クォータソース",

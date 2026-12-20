@@ -1,6 +1,7 @@
 import type { FactoryListedRepository } from "./repositories.ts";
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
+import { ASK_OWNER } from "./author.ts";
 import { fence, repairRepositoriesSections, repairRules } from "./repair.ts";
 import { commandLine, describeResult } from "./review.ts";
 
@@ -38,6 +39,7 @@ export const renderFixVerifyPrompt = (input: {
       : []),
     "Your task: find why this check fails and fix it in this worktree, then stop.",
     ...repairRepositoriesSections(input.branch, input.repositories),
+    ASK_OWNER,
     input.rulesOverride ??
       repairRules({
         branch: input.branch,
