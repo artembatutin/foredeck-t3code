@@ -9,7 +9,7 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { msg, part, plural } from "gt-react";
 import { sanitizeNewRefName } from "@t3tools/shared/git";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
@@ -312,6 +312,35 @@ export function resolveBranchTriggerLabel(
       : resolve(msg`From ${{ branch: resolvedActiveBranch }}`);
   }
   return resolvedActiveBranch;
+}
+
+/** A load error outranks the paging states, so a failed load never reads as an empty list. */
+export function resolveBranchPickerStatusText(
+  input: {
+    error: string | null;
+    isLoadingFirstPage: boolean;
+    isFetchingNextPage: boolean;
+    hasNextPage: boolean;
+    shownCount: number;
+    totalCount: number;
+  },
+  resolve: MessageResolver = m,
+): string | null {
+  const { error, isLoadingFirstPage, isFetchingNextPage, hasNextPage, shownCount, totalCount } =
+    input;
+  if (error !== null) return error;
+  if (isLoadingFirstPage) return resolve(msg("Loading refs..."));
+  if (isFetchingNextPage) return resolve(msg("Loading more refs..."));
+  if (!hasNextPage) return null;
+  return resolve(
+    msg`${plural(
+      { total: totalCount },
+      {
+        one: part`Showing ${{ shown: shownCount }} of ${{ total: totalCount }} refs`,
+        other: part`Showing ${{ shown: shownCount }} of ${{ total: totalCount }} refs`,
+      },
+    )}`,
+  );
 }
 
 export function resolveBranchToolbarPrBranch(input: {

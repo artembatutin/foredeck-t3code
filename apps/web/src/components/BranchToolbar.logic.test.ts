@@ -16,6 +16,7 @@ import {
   resolveBranchToolbarPrBranch,
   resolveBranchToolbarValue,
   resolveBranchTriggerLabel,
+  resolveBranchPickerStatusText,
   resolveConfirmedSelectedRef,
   resolveDefaultWorktreeBaseBranch,
   resolveLocalCheckoutBranchMismatch,
@@ -536,4 +537,48 @@ describe("resolveBranchTriggerLabel", () => {
       ).toBe("main");
     },
   );
+});
+
+describe("resolveBranchPickerStatusText", () => {
+  const idle = {
+    error: null,
+    isLoadingFirstPage: false,
+    isFetchingNextPage: false,
+    hasNextPage: false,
+    shownCount: 0,
+    totalCount: 0,
+  };
+
+  it("shows the error when the refs failed to load", () => {
+    expect(resolveBranchPickerStatusText({ ...idle, error: "Failed to load refs." })).toBe(
+      "Failed to load refs.",
+    );
+  });
+
+  it("shows the error over loading more refs", () => {
+    expect(
+      resolveBranchPickerStatusText({
+        ...idle,
+        error: "fatal: not a git repository",
+        isFetchingNextPage: true,
+        hasNextPage: true,
+      }),
+    ).toBe("fatal: not a git repository");
+  });
+
+  it("says refs are loading while the first page loads", () => {
+    expect(resolveBranchPickerStatusText({ ...idle, isLoadingFirstPage: true })).toBe(
+      "Loading refs...",
+    );
+  });
+
+  it("counts the shown refs when more pages remain", () => {
+    expect(
+      resolveBranchPickerStatusText({ ...idle, hasNextPage: true, shownCount: 20, totalCount: 45 }),
+    ).toBe("Showing 20 of 45 refs");
+  });
+
+  it("says nothing once every ref is loaded", () => {
+    expect(resolveBranchPickerStatusText(idle)).toBeNull();
+  });
 });
