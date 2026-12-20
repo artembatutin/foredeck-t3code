@@ -8841,7 +8841,6 @@
     ["size"],
     ". Speichere die Datei, um sie in einer anderen App zu öffnen."
   ],
-  "1bc76534865951ed": "Öffne sie im Datei-Viewer, speichere sie oder füge sie zum Chat hinzu.",
   "98bea7379e80dfb1": [
     {
       "i": 1,
@@ -8880,6 +8879,8 @@
       }
     ]
   ],
+  "1bc76534865951ed": "Öffne sie im Datei-Viewer, speichere sie oder füge sie zum Chat hinzu.",
+  "7bc3d287167e4c1e": "Open it in the file viewer or save it.",
   "265b5694c307f960": "Thread-Nachrichten werden durchsucht…",
   "0a92a01bc45dbf9e": ["Suche nach „", ["query"], "“ in Nachrichten."],
   "4fb8f22ba6bb3b31": "Suche fehlgeschlagen",

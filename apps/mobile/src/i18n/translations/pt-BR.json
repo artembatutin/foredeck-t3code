@@ -8790,7 +8790,6 @@
     ["size"],
     ". Salve o arquivo para abri-lo em outro app."
   ],
-  "1bc76534865951ed": "Abra-o no visualizador de arquivos, salve-o ou adicione-o ao chat.",
   "98bea7379e80dfb1": [
     {
       "i": 1,
@@ -8829,6 +8828,8 @@
       }
     ]
   ],
+  "1bc76534865951ed": "Abra-o no visualizador de arquivos, salve-o ou adicione-o ao chat.",
+  "7bc3d287167e4c1e": "Open it in the file viewer or save it.",
   "265b5694c307f960": "Pesquisando nas mensagens das threads…",
   "0a92a01bc45dbf9e": ["Procurando \"", ["query"], "\" nas mensagens."],
   "4fb8f22ba6bb3b31": "Falha na pesquisa",
