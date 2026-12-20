@@ -51,6 +51,9 @@ const state = vi.hoisted(() => ({
   commits: null as unknown as ResultAtom<ReviewBranchCommitsResult>,
   checkpoints: [] as unknown[],
   checkpointDiff: null as Partial<OrchestrationGetTurnDiffResult> | null,
+  checkpointDiffError: null as string | null,
+  checkpointDiffPending: false,
+  checkpointDiffRefreshes: 0,
   editorOpens: [] as string[],
 }));
 
@@ -100,7 +103,14 @@ vi.mock("~/hooks/useTheme", () => ({
   subscribeRenderedAppearance: () => () => {},
 }));
 vi.mock("~/state/queries", () => ({
-  useCheckpointDiff: () => ({ data: state.checkpointDiff, error: null, isPending: false }),
+  useCheckpointDiff: () => ({
+    data: state.checkpointDiff,
+    error: state.checkpointDiffError,
+    isPending: state.checkpointDiffPending,
+    refresh: () => {
+      state.checkpointDiffRefreshes += 1;
+    },
+  }),
   useTurnItemDetail: () => ({
     data: state.toolCallItem ? { item: state.toolCallItem } : null,
     error: null,
@@ -199,6 +209,9 @@ function setup(failedBaseRef: string | null) {
   state.toolCallItem = null;
   state.checkpoints = [];
   state.checkpointDiff = null;
+  state.checkpointDiffError = null;
+  state.checkpointDiffPending = false;
+  state.checkpointDiffRefreshes = 0;
   state.editorOpens = [];
   const patch = Atom.make<AsyncResult.AsyncResult<ReviewDiffPreviewSource, Error>>(
     AsyncResult.initial(),
@@ -585,6 +598,65 @@ it.each([
     ),
   );
   await expect.element(image).not.toHaveAttribute("src", firstSrc);
+});
+
+function selectReadyTurn(context: ReturnType<typeof setup>) {
+  state.checkpoints = [
+    {
+      runId: "run",
+      checkpointTurnCount: 1,
+      checkpointRef: "ref",
+      status: "ready",
+      files: [],
+      assistantMessageId: null,
+      completedAt: "2026-01-01T00:00:00Z",
+    },
+  ];
+  useDiffPanelStore.getState().selectTurn(context.threadRef, RunId.make("run"));
+}
+
+it("offers Retry for a turn diff that failed to load instead of saying there is no patch", async () => {
+  using context = setup("origin/orphan");
+  selectReadyTurn(context);
+  state.checkpointDiffError = "The environment is unreachable.";
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText("The environment is unreachable.")).toBeVisible();
+  const retry = screen.getByRole("button", { name: "Retry", exact: true });
+  await expect.element(retry).toBeEnabled();
+  expect(screen.getByText("No patch available for this selection.").query()).toBeNull();
+  expect(screen.getByText("No net changes in this selection.").query()).toBeNull();
+  await userEvent.click(retry);
+  expect(state.checkpointDiffRefreshes).toBe(1);
+});
+
+it("shows Retry as busy while a failed turn diff is read again", async () => {
+  using context = setup("origin/orphan");
+  selectReadyTurn(context);
+  state.checkpointDiffError = "The environment is unreachable.";
+  state.checkpointDiffPending = true;
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
+  expect(screen.getByText("Loading checkpoint diff...").query()).toBeNull();
+});
+
+it("guard: a turn diff read that returned no patch still says so without Retry", async () => {
+  using context = setup("origin/orphan");
+  selectReadyTurn(context);
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText("No patch available for this selection.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry", exact: true }).query()).toBeNull();
 });
 
 it("says a turn diff cut off at the server's size limit is incomplete", async () => {

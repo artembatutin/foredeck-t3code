@@ -7,6 +7,7 @@ import {
   useRepositoryWorkspace,
 } from "../fd/multirepo";
 import { folderGitState } from "../fd/removed-worktree";
+import { FdFailure } from "../fd/states";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
@@ -1817,8 +1818,12 @@ export default function DiffPanel({
               </p>
             )}
             {selectedPatchError && !renderablePatch && (
-              <div className="px-3">
-                <p className="mb-2 text-2xs text-error/80">{selectedPatchError}</p>
+              <div className="px-3 pb-2">
+                <FdFailure
+                  message={selectedPatchError}
+                  onRetry={selectedPatchQuery.refresh}
+                  retrying={selectedPatchQuery.isPending}
+                />
               </div>
             )}
             {!renderablePatch && toolCallPreview && toolCallPreview.content.length > 0 ? (
@@ -1841,7 +1846,7 @@ export default function DiffPanel({
                 ))}
               </div>
             ) : !renderablePatch && !lazySource ? (
-              isLoadingSelectedPatch ? (
+              selectedPatchError ? null : isLoadingSelectedPatch ? (
                 <DiffPanelLoadingState
                   label={
                     toolCallSelection
