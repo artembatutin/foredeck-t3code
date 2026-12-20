@@ -15,6 +15,11 @@ const FILES_THAT_NAME_THE_APP = [
   "features/browser/LocalPreviewRouteScreen.tsx",
   "features/home/HostPressurePill.tsx",
   "features/usage/UsageAccessCard.tsx",
+  "features/settings/OutdatedServerUpdateSection.tsx",
+  "features/settings/SettingsEnvironmentDetailRouteScreen.tsx",
+  "features/settings/SettingsScheduledTasksRouteScreen.tsx",
+  "features/settings/ThreadSettingsSections.tsx",
+  "features/settings/VoiceModelSection.tsx",
 ];
 
 describe("phone app product name", () => {
