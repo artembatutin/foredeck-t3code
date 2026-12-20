@@ -405,9 +405,10 @@ export function filterKeybindingRows(
       // The row shows the platform label ("Ctrl+K"), not the stored "mod+k".
       formatShortcutLabel(row.binding.shortcut, platform).toLowerCase().includes(normalizedQuery) ||
       row.when.toLowerCase().includes(normalizedQuery) ||
-      row.source.toLowerCase().includes(normalizedQuery) ||
+      // Default rows show no badge, so the word "default" must not match them.
       (row.source !== "Default" &&
-        resolve(KEYBINDING_SOURCE_LABELS[row.source]).toLowerCase().includes(normalizedQuery))
+        (row.source.toLowerCase().includes(normalizedQuery) ||
+          resolve(KEYBINDING_SOURCE_LABELS[row.source]).toLowerCase().includes(normalizedQuery)))
     );
   });
 }
