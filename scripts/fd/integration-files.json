@@ -1622,6 +1622,8 @@
     "apps/mobile/src/state/query.test.ts": "Checks formatEnvironmentQueryError, which the pin, pull, Git action, open-in-editor and device shutdown failure alerts use: a message without its class name, the connection-dropped sentence for an interrupt, and the request-failed sentence for a failure that is not an Error.",
     "apps/mobile/src/features/review/ReviewCommentComposerSheet.tsx": "Shows a failed image pick in a Could not add image alert, as its paste failure does, instead of the connection-error atom nothing reads.",
     "apps/mobile/src/state/use-thread-composer-state.ts": "Shows the review comment images the draft had no room for in a Some images were not added alert, instead of the connection-error atom nothing reads.",
-    "apps/mobile/src/state/use-thread-composer-state.test.ts": "Checks that a review comment whose images did not fit in the draft raises the Some images were not added alert, and that one whose images fit raises none."
+    "apps/mobile/src/state/use-thread-composer-state.test.ts": "Checks that a review comment whose images did not fit in the draft raises the Some images were not added alert, and that one whose images fit raises none.",
+    "apps/web/src/components/projectScriptEditor.tsx": "Names the action Delete asks about by its saved name rather than the unsaved text in the name box, so the question names the action that is deleted.",
+    "apps/web/src/components/projectScriptEditor.browser.test.tsx": "Checks that Delete's confirmation names the saved action whatever the name box holds, that Cancel keeps the typed name, and that confirming deletes the opened action."
   }
 }
