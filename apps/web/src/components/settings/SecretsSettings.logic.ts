@@ -16,6 +16,7 @@ import { msg } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 import { deriveProviderSettingsFields, type SettingsFormDefinition } from "./ProviderSettingsForm";
+import type { ProviderEnvironmentAccess } from "./ProviderSettingsPanel.logic";
 
 type SecretUseSettings = Pick<
   ServerSettings,
@@ -125,4 +126,14 @@ export function secretProviderUses(
         : [];
     }),
   ];
+}
+
+/** Which note the secret providers section shows, and whether its empty state invites adding one. */
+export function secretProvidersNotice(input: {
+  readonly accessKind: ProviderEnvironmentAccess["kind"];
+  readonly projectScoped: boolean;
+}): { readonly note: "project-scoped" | "view-only" | null; readonly emptyDescription: boolean } {
+  if (input.projectScoped) return { note: "project-scoped", emptyDescription: true };
+  if (input.accessKind === "read-only") return { note: "view-only", emptyDescription: false };
+  return { note: null, emptyDescription: true };
 }

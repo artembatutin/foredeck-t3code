@@ -19,7 +19,7 @@ import {
 import { Button } from "../ui/button";
 import { SecretProviderDialog } from "./SecretProviderDialog";
 import { classifySecretProvider } from "./SecretProviderDialog.logic";
-import { secretProviderUses } from "./SecretsSettings.logic";
+import { secretProviderUses, secretProvidersNotice } from "./SecretsSettings.logic";
 import {
   classifyProviderEnvironmentAccess,
   resolveRemoteOperateAccess,
@@ -93,6 +93,7 @@ function EnvironmentSecretProviders({
     }),
   });
   const readOnly = access.kind !== "editable" || projectScoped;
+  const notice = secretProvidersNotice({ accessKind: access.kind, projectScoped });
   const providers = useEnvironmentSettings(environmentId, (settings) => settings.secretProviders);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [dialog, setDialog] = useState<
@@ -117,15 +118,23 @@ function EnvironmentSecretProviders({
           ) : null
         }
       >
-        {projectScoped ? (
+        {notice.note === "project-scoped" ? (
           <p className="px-4 pt-3 text-xs text-muted-foreground">
             <T>Environment-wide setting. Select an environment to change it.</T>
+          </p>
+        ) : notice.note === "view-only" ? (
+          <p className="px-4 pt-3 text-xs text-muted-foreground">
+            <T>This session can view secret providers but can't change them.</T>
           </p>
         ) : null}
         {entries.length === 0 ? (
           <SettingsRow
             title={gt`No secret providers configured.`}
-            description={gt`Add a 1Password account, then pick it as the source of a provider variable.`}
+            description={
+              notice.emptyDescription
+                ? gt`Add a 1Password account, then pick it as the source of a provider variable.`
+                : undefined
+            }
           />
         ) : (
           entries.map(([id, config]) => {

@@ -1,5 +1,8 @@
 {
   "integrationFiles": {
+    "apps/web/src/components/settings/SecretsSettings.tsx": "Says when the session can view secret providers but lacks the grant to change them, and drops the empty state's add instruction then, through secretProvidersNotice.",
+    "apps/web/src/components/settings/SecretsSettings.logic.ts": "Adds secretProvidersNotice, the pure choice of the secret providers section's note and empty-state description from the access kind and project scope.",
+    "apps/web/src/components/settings/SecretsSettings.logic.test.ts": "Checks secretProvidersNotice for read-only, editable, loading, unavailable, error and project-scoped access.",
     "apps/web/src/components/settings/WorktreesSettings.tsx": "Mounts the fd branch-hygiene section and protected-branches row.",
     "apps/server/src/vcs/worktreeRemoval.ts": "Deletes a worktree's folders through fd/electron-disk, because Electron's patched fs cannot delete a checkout whose dependencies hold an .asar file and left such worktrees half deleted.",
     "apps/server/src/provider/Drivers/ClaudeHome.ts": "Adds an in-place refresh of the Claude process environment so a login-shell PATH the desktop reports after startup reaches a driver built earlier.",
