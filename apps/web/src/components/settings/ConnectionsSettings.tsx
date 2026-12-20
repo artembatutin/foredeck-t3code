@@ -460,6 +460,7 @@ function ConnectionsSettingsContent({
     desktopAccessManagementMutationError ?? authAccessChanges.error;
   const isLoadingDesktopAccessManagement =
     authAccessChanges.isPending && authAccessChanges.data === null;
+  const isAuthorizedClientsListRead = authAccessChanges.data?.type === "snapshot";
   const desktopPairingLinks = (() => {
     const event = authAccessChanges.data;
     if (event?.type !== "snapshot") return [];
@@ -1110,6 +1111,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       endpoints={visibleDesktopAdvertisedEndpoints}
       defaultEndpointKey={defaultDesktopAdvertisedEndpointKey}
       isLoading={isLoadingDesktopAccessManagement}
+      isListRead={isAuthorizedClientsListRead}
       pairingLinks={pairingLinks}
       createdPairingCredentials={createdPairingCredentials}
       sharedPairingLinkId={newestPairingLinkId}
@@ -1361,7 +1363,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   ? renderPairingClientsList([newestPairingLink], [])
                   : undefined
               }
-              summary={summarizeAuthorizedClients(desktopClientSessions, desktopPairingLinks, m)}
+              summary={summarizeAuthorizedClients(
+                isAuthorizedClientsListRead ? desktopClientSessions : null,
+                desktopPairingLinks,
+                m,
+              )}
               control={
                 canWriteAccess ? (
                   <AuthorizedClientsHeaderAction
@@ -1371,7 +1377,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                     clientSessions={
                       canReadAccess &&
                       authAccessChanges.error === null &&
-                      authAccessChanges.data?.type === "snapshot"
+                      isAuthorizedClientsListRead
                         ? desktopClientSessions
                         : null
                     }

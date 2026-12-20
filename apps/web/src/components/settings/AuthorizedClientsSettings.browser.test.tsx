@@ -14,7 +14,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../test/render";
 import type { ServerClientSessionRecord } from "~/environments/primary";
-import { AuthorizedClientsHeaderAction } from "./AuthorizedClientsSettings";
+import { AuthorizedClientsHeaderAction, PairingClientsList } from "./AuthorizedClientsSettings";
 
 const localId = EnvironmentId.make("local");
 const serviceId = EnvironmentId.make("service");
@@ -226,5 +226,40 @@ describe("AuthorizedClientsHeaderAction", () => {
         { variant: "destructive" },
       );
     });
+  });
+});
+
+describe("PairingClientsList", () => {
+  const renderEmptyList = (isListRead: boolean) =>
+    render(
+      <PairingClientsList
+        servedByEnvironment
+        endpointUrl={null}
+        endpoints={[]}
+        defaultEndpointKey={null}
+        isLoading={false}
+        isListRead={isListRead}
+        pairingLinks={[]}
+        createdPairingCredentials={new Map()}
+        sharedPairingLinkId={null}
+        clientSessions={[]}
+        revokingPairingLinkId={null}
+        revokingClientSessionId={null}
+        onRevokePairingLink={() => {}}
+        onRevokeClientSession={() => {}}
+        canRevoke
+      />,
+    );
+
+  it("does not say there are none when the list was not read", async () => {
+    await using screen = await renderEmptyList(false);
+
+    expect(screen.getByText("No pairing links or client sessions.").query()).toBeNull();
+  });
+
+  it("says there are none when the list was read empty", async () => {
+    await using screen = await renderEmptyList(true);
+
+    await expect.element(screen.getByText("No pairing links or client sessions.")).toBeVisible();
   });
 });
