@@ -16460,6 +16460,7 @@
       "c": "詳細"
     }
   ],
+  "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
     "スレッドが完了、失敗したとき、または入力や承認が必要なときにシステム通知を表示します。",
     ["appName"],

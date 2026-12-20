@@ -21,6 +21,26 @@ export function hasDesktopNotifications(mode: NotificationMode) {
   return mode === "notifications" || mode === "notifications-and-sound";
 }
 
+export interface BrowserNotificationSupport {
+  readonly supported: boolean;
+  readonly secureContext: boolean;
+  readonly permission: NotificationPermission | undefined;
+}
+
+export function readBrowserNotificationSupport(): BrowserNotificationSupport {
+  const supported = typeof Notification !== "undefined";
+  return {
+    supported,
+    secureContext: window.isSecureContext,
+    permission: supported ? Notification.permission : undefined,
+  };
+}
+
+export function systemAlertsBlocked(mode: NotificationMode, browser: BrowserNotificationSupport) {
+  if (!hasDesktopNotifications(mode)) return false;
+  return !browser.supported || !browser.secureContext || browser.permission !== "granted";
+}
+
 const TAG_HASH_OFFSET_BASIS = 0xcbf29ce484222325n;
 const TAG_HASH_PRIME = 0x100000001b3n;
 const TAG_HASH_MASK = 0xffffffffffffffffn;
