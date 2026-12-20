@@ -95,10 +95,20 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
           <T>A message is still waiting to send from this device. Send or discard it first.</T>
         </Text>
       ) : null}
-      {targets.data === null ? (
-        <Text className="pt-4 text-sm text-foreground-muted">
-          {targets.error ?? gt`Asking linked machines…`}
-        </Text>
+      {targets.data === null && targets.error !== null ? (
+        <View className="items-start gap-2 pt-4">
+          <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
+            {targets.error}
+          </Text>
+          <Button
+            label={gt`Try again`}
+            size="compact"
+            disabled={targets.isPending}
+            onPress={targets.refresh}
+          />
+        </View>
+      ) : targets.data === null ? (
+        <Text className="pt-4 text-sm text-foreground-muted">{gt`Asking linked machines…`}</Text>
       ) : options.length === 0 ? (
         <Text className="pt-4 text-sm text-foreground-muted">
           <T>This machine has no linked machines. Link one in Settings on desktop or web.</T>
