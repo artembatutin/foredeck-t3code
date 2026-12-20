@@ -850,11 +850,15 @@ function ScheduledTaskRow({
           : await remove({ environmentId, input: { id: task.id } });
     setBusy(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
       toastManager.add(
         stackedThreadToast({
           type: "error",
           title: gt`Could not update scheduled task`,
-          description: String(squashAtomCommandFailure(result)),
+          description:
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : String(error),
         }),
       );
     }
@@ -1221,11 +1225,15 @@ function WebhookEndpointField({
     const result = await rotate({ environmentId, input: { id: task.id } });
     setRotating(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
       toastManager.add(
         stackedThreadToast({
           type: "error",
           title: gt`Could not rotate webhook URL`,
-          description: String(squashAtomCommandFailure(result)),
+          description:
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : String(error),
         }),
       );
     }

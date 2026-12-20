@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { newTaskFlowKey } from "../threads/new-task-flow-state";
 import {
+  addProjectCloneRowState,
   addProjectCreateRowState,
   chooserDraftKey,
   resolveAddProjectEnvironment,
@@ -118,5 +119,71 @@ describe("addProjectCreateRowState", () => {
         cannotAddSubtitle,
       }).enabled,
     ).toBe(false);
+  });
+});
+
+describe("addProjectCloneRowState", () => {
+  const cannotCloneSubtitle = "This connection cannot clone projects.";
+  const subtitle = "github.com/owner/repo";
+  const granted = {
+    connected: true,
+    mayWriteSourceControl: true,
+    mayCreate: true,
+    sourceControlRefused: false,
+    createRefused: false,
+    sourceReady: true,
+    subtitle,
+    cannotCloneSubtitle,
+  };
+
+  it("offers the row with its own subtitle when connected and both scopes are granted", () => {
+    expect(addProjectCloneRowState(granted)).toEqual({ ready: true, subtitle });
+  });
+
+  it("disables the row with its own subtitle on an offline environment", () => {
+    expect(
+      addProjectCloneRowState({
+        ...granted,
+        connected: false,
+        mayWriteSourceControl: false,
+        mayCreate: false,
+      }),
+    ).toEqual({ ready: false, subtitle });
+  });
+
+  it("disables the row without the refusal while the host has not answered", () => {
+    expect(
+      addProjectCloneRowState({ ...granted, mayWriteSourceControl: false, mayCreate: false }),
+    ).toEqual({ ready: false, subtitle });
+  });
+
+  it("keeps a provider readiness hint while the host has not answered", () => {
+    const hint = "Sign in to GitHub on the host";
+    expect(
+      addProjectCloneRowState({
+        ...granted,
+        mayWriteSourceControl: false,
+        mayCreate: false,
+        sourceReady: false,
+        subtitle: hint,
+      }),
+    ).toEqual({ ready: false, subtitle: hint });
+  });
+
+  it.each([
+    {
+      scope: "source control write",
+      refusal: { mayWriteSourceControl: false, sourceControlRefused: true },
+    },
+    { scope: "project creation", refusal: { mayCreate: false, createRefused: true } },
+  ])("disables the row with the refusal once the host refused $scope", ({ refusal }) => {
+    expect(addProjectCloneRowState({ ...granted, ...refusal })).toEqual({
+      ready: false,
+      subtitle: cannotCloneSubtitle,
+    });
+  });
+
+  it("disables a source that is not ready on its own", () => {
+    expect(addProjectCloneRowState({ ...granted, sourceReady: false }).ready).toBe(false);
   });
 });

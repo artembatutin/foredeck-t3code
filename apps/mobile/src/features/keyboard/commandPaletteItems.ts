@@ -12,6 +12,9 @@ import {
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
 
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
+import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+
 export interface CommandPaletteItem {
   readonly key: string;
   readonly kind: "action" | "project" | "thread";
@@ -105,4 +108,28 @@ export function filterCommandPaletteItems(
 
 export function nextPaletteIndex(index: number, direction: -1 | 1, count: number) {
   return count === 0 ? 0 : (index + direction + count) % count;
+}
+
+const ACTION_ICONS: Record<string, AppSymbolName> = {
+  newTask: "square.and.pencil",
+  newThread: "square.and.pencil",
+  addProject: "folder.badge.plus",
+  settings: "gearshape",
+  appearance: "paintbrush",
+  environments: "desktopcomputer",
+  usage: "chart.bar.xaxis",
+  archive: "archivebox",
+  files: "doc.text",
+  terminal: "terminal",
+  review: PullRequestGlyph.pullRequest,
+  copyThreadReference: "link",
+  scheduledTasks: "clock",
+  triage: "wrench.and.screwdriver",
+  moveWorkspace: "folder",
+  continueElsewhere: "arrow.left.arrow.right",
+};
+
+export function commandPaletteItemIcon(item: CommandPaletteItem): AppSymbolName {
+  if (item.kind === "thread") return "text.bubble";
+  return ACTION_ICONS[item.key] ?? "ellipsis";
 }
