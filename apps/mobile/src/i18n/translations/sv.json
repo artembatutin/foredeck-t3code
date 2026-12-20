@@ -8319,12 +8319,14 @@
     ["reason"],
     " Du kan fortfarande använda den strömmade webbläsaren för den här fliken."
   ],
-  "dfeb121b3d5b58c6": ["Uppdatera T3 Code på ", ["environment"]],
+  "4830e0cd5dfe357f": ["Update ", ["product"], " on ", ["environment"]],
   "75468727bc97f171": ["Inte ansluten till ", ["environment"]],
   "ef0966762e0bc8a2": ["Kan inte nå ", ["host"]],
-  "af5b12bdf2165f3d": [
+  "67f0681ff250acf0": [
     ["environment"],
-    " kör en version av T3 Code som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
+    " runs a version of ",
+    ["product"],
+    " that can't open its localhost pages on this device. Update it there, then try again."
   ],
   "e0024a2eaf9b5531": [
     "Sidor på localhost i ",
@@ -8819,9 +8821,11 @@
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
-  "54088d2b7b56b87b": [
+  "b0a1ef91c126140a": [
     ["free"],
-    " kvar där T3 Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
+    " left where ",
+    ["product"],
+    " keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
@@ -12448,7 +12452,6 @@
   ],
   "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
   "5d10a3131a8d5949": "Automatisering",
-  "202218c66cf95127": "Skickat av T3 Code",
   "9df6e76c54408bf3": "Återuppta kön",
   "4fb2612d7b539d95": "Kunde inte återuppta kön",
   "509a461bc24d0107": "Bilagor",
@@ -12986,7 +12989,10 @@
   ],
   "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
   "411d9136c9e0dae3": "Visa agenternas användning?",
-  "b8621dc367f22530": "T3 Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
+  "5c5532392eb94bb3": [
+    ["product"],
+    " reads these from each agent, system-wide. Pick which agents to allow."
+  ],
   "16d1331d666983ae": "Du kan ändra detta för varje agent under Inställningar → Leverantörer på webben eller i skrivbordsappen.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Tillåt",
@@ -13237,7 +13243,7 @@
   "3c3a60f7ed588826": "Inspelningen kunde inte läsas. Försök spela in igen.",
   "136e886dfbe5951a": "Röstinspelaren är inte redo. Försök igen.",
   "a10ccb794f8ad2a5": "Installera en transkriberingsmodell för den här miljön under Inställningar → Röst och försök sedan igen.",
-  "8aa3e3ac3bbc5255": "Uppdatera T3 Code för att transkribera i en miljö.",
+  "825afae6179e8e0f": ["Update ", ["product"], " to transcribe on an environment."],
   "392ddd7038b5cc2b": "Förbereder",
   "357e12a1c75e47a0": ["Spelar in ", ["time"]],
   "ab3942bf93ba68fc": "Transkriberar",

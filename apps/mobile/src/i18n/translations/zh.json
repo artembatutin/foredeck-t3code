@@ -7552,12 +7552,14 @@
   "82bcca755b3375da": "那里的预览隧道已关闭，因此其本地服务器只能在串流浏览器中打开。",
   "02149a5e94cf92b9": "此设备无法打开 localhost 页面",
   "01e9eeba94f16e47": [["reason"], " 你仍可以为此标签页使用流式浏览器。"],
-  "dfeb121b3d5b58c6": ["请更新 ", ["environment"], " 上的 T3 Code"],
+  "4830e0cd5dfe357f": ["Update ", ["product"], " on ", ["environment"]],
   "75468727bc97f171": ["未连接到 ", ["environment"]],
   "ef0966762e0bc8a2": ["无法访问 ", ["host"]],
-  "af5b12bdf2165f3d": [
+  "67f0681ff250acf0": [
     ["environment"],
-    " 运行的 T3 Code 版本无法在此设备上打开其 localhost 页面。请在那里更新后重试。"
+    " runs a version of ",
+    ["product"],
+    " that can't open its localhost pages on this device. Update it there, then try again."
   ],
   "e0024a2eaf9b5531": [
     ["environment"],
@@ -8024,10 +8026,11 @@
   "20de429f218cecde": [["name"], " 负载过高"],
   "cc68f10e6c5a1150": "系统释放内存时智能体会反复等待，因此可能停止响应。停止占用最多的智能体可以帮助其余智能体。",
   "86bfd4007360f1b2": "磁盘满后智能体会失败。请删除不再需要的工作树。",
-  "54088d2b7b56b87b": [
-    "T3 Code 存放数据和工作树的位置还剩 ",
+  "b0a1ef91c126140a": [
     ["free"],
-    "。空间用尽后智能体会失败。请删除不再需要的工作树。"
+    " left where ",
+    ["product"],
+    " keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "大部分时间工作都在等待空闲的 CPU，因此智能体和构建运行缓慢。",
   "a6932d527b6e3772": "大部分时间工作都在等待磁盘读写，因此智能体运行缓慢。",
@@ -11476,7 +11479,6 @@
   ],
   "660cc8dae49b790d": "无法发送排队消息",
   "5d10a3131a8d5949": "自动化",
-  "202218c66cf95127": "由 T3 Code 发送",
   "9df6e76c54408bf3": "恢复队列",
   "4fb2612d7b539d95": "无法恢复队列",
   "509a461bc24d0107": "附件",
@@ -11990,7 +11992,10 @@
   ],
   "1f8486f9b5a75976": "无法保存用量访问设置",
   "411d9136c9e0dae3": "显示智能体用量吗？",
-  "b8621dc367f22530": "T3 Code 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
+  "5c5532392eb94bb3": [
+    ["product"],
+    " reads these from each agent, system-wide. Pick which agents to allow."
+  ],
   "16d1331d666983ae": "你可以在网页版或桌面版的“设置”→“提供方”中为每个代理更改此项。",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "允许",
@@ -12230,7 +12235,7 @@
   "3c3a60f7ed588826": "无法读取此录音。请重新录制。",
   "136e886dfbe5951a": "录音器尚未就绪。请重试。",
   "a10ccb794f8ad2a5": "请在“设置 → 语音”中为此环境安装转写模型，然后重试。",
-  "8aa3e3ac3bbc5255": "更新 T3 Code 以在环境上转写。",
+  "825afae6179e8e0f": ["Update ", ["product"], " to transcribe on an environment."],
   "392ddd7038b5cc2b": "正在准备",
   "357e12a1c75e47a0": ["正在录制 ", ["time"]],
   "ab3942bf93ba68fc": "正在转写",
