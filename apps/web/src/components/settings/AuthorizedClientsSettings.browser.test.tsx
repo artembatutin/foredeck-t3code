@@ -13,6 +13,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
+import type { ServerClientSessionRecord } from "~/environments/primary";
 import { AuthorizedClientsHeaderAction } from "./AuthorizedClientsSettings";
 
 const localId = EnvironmentId.make("local");
@@ -23,6 +24,7 @@ const state = vi.hoisted(() => ({
   policies: new Map<string, unknown>(),
   createPairingCredential: vi.fn(),
 }));
+const dialogs = vi.hoisted(() => ({ confirm: vi.fn() }));
 
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
@@ -45,6 +47,10 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   readEnvironmentScope: (() => true) as never,
+}));
+vi.mock(import("../../localApi"), async (original) => ({
+  ...(await original()),
+  ensureLocalApi: () => ({ dialogs }) as never,
 }));
 
 const remoteClientsOff: ManagedPolicySummary = {
@@ -174,5 +180,51 @@ describe("AuthorizedClientsHeaderAction", () => {
 
     await expect.element(scopeCheckbox(AuthOrchestrationOperateScope)).toBeChecked();
     await expect.element(scopeCheckbox(AuthFilesystemWriteScope)).toBeChecked();
+  });
+
+  describe("Revoke others", () => {
+    const session = (current: boolean) =>
+      ({ sessionId: current ? "this" : "phone", current }) as unknown as ServerClientSessionRecord;
+
+    const renderWithOtherClient = (onRevokeOtherClients: () => void) =>
+      render(
+        <AuthorizedClientsHeaderAction
+          environmentId={localId}
+          onPairingLinkCreated={() => {}}
+          clientSessions={[session(true), session(false)]}
+          isRevokingOtherClients={false}
+          onRevokeOtherClients={onRevokeOtherClients}
+          delegatableScopes={[...AuthStandardClientScopes]}
+        />,
+      );
+
+    it("revokes nothing when the confirmation is declined", async () => {
+      setup([]);
+      dialogs.confirm.mockReset().mockResolvedValue(false);
+      const onRevokeOtherClients = vi.fn();
+      await using screen = await renderWithOtherClient(onRevokeOtherClients);
+
+      await screen.getByRole("button", { name: "Revoke others" }).click();
+
+      await vi.waitFor(() => expect(dialogs.confirm).toHaveBeenCalledTimes(1));
+      await dialogs.confirm.mock.results[0]!.value;
+      expect(onRevokeOtherClients).not.toHaveBeenCalled();
+    });
+
+    it("revokes once after confirming a question that names the one other client", async () => {
+      setup([]);
+      dialogs.confirm.mockReset().mockResolvedValue(true);
+      const onRevokeOtherClients = vi.fn();
+      await using screen = await renderWithOtherClient(onRevokeOtherClients);
+
+      await screen.getByRole("button", { name: "Revoke others" }).click();
+
+      await vi.waitFor(() => expect(onRevokeOtherClients).toHaveBeenCalledTimes(1));
+      expect(dialogs.confirm).toHaveBeenCalledTimes(1);
+      expect(dialogs.confirm).toHaveBeenCalledWith(
+        "Revoke 1 other client? It will need a new pairing link before reconnecting.",
+        { variant: "destructive" },
+      );
+    });
   });
 });
