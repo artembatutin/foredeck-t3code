@@ -29,6 +29,7 @@ import {
 } from "~/lib/projectScriptKeybindings";
 import { keybindingFromKeyboardEvent } from "~/components/settings/KeybindingsSettings.logic";
 import { commandForProjectScript, nextProjectScriptId } from "~/projectScripts";
+import { projectScriptEditorErrorText } from "./projectScriptEditor.logic";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useComposerMenuState } from "./chat/useComposerMenuState";
 import {
@@ -290,6 +291,11 @@ function ProjectScriptEditorForm({
   const m = useMessages();
   const canEditActions = useEnvironmentScope(environmentId, editScope);
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const errorText = projectScriptEditorErrorText(
+    canEditActions,
+    validationError,
+    gt`This connection cannot change project actions.`,
+  );
   const formId = React.useId();
   const [name, setName] = useState(request.initial.name);
   const [command, setCommand] = useState(request.initial.command);
@@ -607,7 +613,7 @@ function ProjectScriptEditorForm({
                 onCheckedChange={(checked) => setAutoOpenPreview(Boolean(checked))}
               />
             </label>
-            {validationError && <p className="text-sm text-destructive">{validationError}</p>}
+            {errorText && <p className="text-sm text-destructive">{errorText}</p>}
           </fieldset>
         </form>
       </DialogPanel>
