@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { buildFileTree, flattenFileTree } from "./fileTree";
+import { buildFileTree, fileTreeEmptyState, flattenFileTree } from "./fileTree";
 
 it("flattens a wide expanded directory without exceeding argument limits", () => {
   const children = Array.from({ length: 200_000 }, (_, index) => ({
@@ -58,4 +58,28 @@ it("prunes unmatched subtrees without losing adjacent rows or their depths", () 
     "root",
     "tail.txt",
   ]);
+});
+
+it("shows a failed search as unavailable rather than as no matches", () => {
+  expect(fileTreeEmptyState({ error: "Host unreachable", isPending: false, hasSearch: true })).toBe(
+    "error",
+  );
+});
+
+it("shows a failed listing as unavailable", () => {
+  expect(fileTreeEmptyState({ error: "Host unreachable", isPending: true, hasSearch: false })).toBe(
+    "error",
+  );
+});
+
+it("shows loading while pending without an error", () => {
+  expect(fileTreeEmptyState({ error: null, isPending: true, hasSearch: true })).toBe("loading");
+});
+
+it("shows no matches for a settled search without an error", () => {
+  expect(fileTreeEmptyState({ error: null, isPending: false, hasSearch: true })).toBe("noMatches");
+});
+
+it("shows an empty workspace for a settled listing without an error or search", () => {
+  expect(fileTreeEmptyState({ error: null, isPending: false, hasSearch: false })).toBe("empty");
 });
