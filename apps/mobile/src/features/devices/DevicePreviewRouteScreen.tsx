@@ -3,7 +3,7 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, type DeviceServiceState } from "@t3tools/contracts";
-import * as Cause from "effect/Cause";
+import type * as Cause from "effect/Cause";
 import { msg, T, useGT } from "gt-react-native";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
@@ -150,7 +150,7 @@ export function DevicePreviewScreen({
 
   const showDeviceToolVersions = (
     current: DeviceServiceState | null | undefined,
-    checkFailure?: string,
+    checkFailure?: Cause.Cause<unknown>,
   ) => {
     const alert = deviceToolVersionsAlert(current, preview?.session.hostId, m, checkFailure);
     const close = { text: m(msg("OK")), style: "cancel" as const };
@@ -167,7 +167,7 @@ export function DevicePreviewScreen({
                   (result) =>
                     result._tag === "Success"
                       ? showDeviceToolVersions(result.value)
-                      : showDeviceToolVersions(current, String(Cause.squash(result.cause))),
+                      : showDeviceToolVersions(current, result.cause),
                 );
               },
             },

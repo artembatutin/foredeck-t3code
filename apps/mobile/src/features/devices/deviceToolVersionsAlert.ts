@@ -4,17 +4,23 @@ import {
   deviceToolVersionLabels,
 } from "@t3tools/client-runtime/state/device";
 import type { DeviceServiceState } from "@t3tools/contracts";
+import type * as Cause from "effect/Cause";
 import type { M } from "gt-react-native";
+
+import { formatEnvironmentQueryError } from "../../state/query";
 
 export function deviceToolVersionsAlert(
   state: DeviceServiceState | null | undefined,
   hostId: string | undefined,
   resolve: M,
-  checkFailure?: string,
+  checkFailure?: Cause.Cause<unknown>,
 ) {
   const host = state?.hosts.find((candidate) => candidate.id === hostId);
   const detail =
-    checkFailure ?? host?.toolInspectionError ?? state?.hostStatuses[hostId ?? ""]?.detail ?? "";
+    (checkFailure && formatEnvironmentQueryError(checkFailure, resolve)) ??
+    host?.toolInspectionError ??
+    state?.hostStatuses[hostId ?? ""]?.detail ??
+    "";
   return {
     message:
       resolve(deviceToolUpdateOwnership) +
