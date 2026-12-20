@@ -60,10 +60,9 @@ const StatusProject = ProjectId.annotate({
   description:
     "Project whose Work sources resolve the item, or whose picture to read when neither delivery nor item is passed; by default the calling thread's.",
 });
-const NextReady = Schema.Boolean.annotate({
-  description:
-    "true starts the next Ready item of projectId instead of a named item: the first todo item, in Work's list order, that is not blocked and has no open thread or delivery. Pass it instead of item.",
-});
+export const NEXT_READY_DESCRIPTION =
+  "true starts the next Ready item of projectId instead of a named item: the Ready item of highest priority, then the oldest (factory_guide says what makes an item Ready). Pass it instead of item.";
+const NextReady = Schema.Boolean.annotate({ description: NEXT_READY_DESCRIPTION });
 const QueueProject = ProjectId.annotate({
   description:
     "Project whose Work sources resolve the items and whose queue is answered; by default the calling thread's.",

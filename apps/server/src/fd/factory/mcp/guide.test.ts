@@ -24,7 +24,7 @@ import {
 import * as FactorySettings from "../FactorySettings.ts";
 import { verifyCommands, withProject } from "../testkit/deliveryHarness.ts";
 import { toolLayer } from "./handlers.ts";
-import { FactoryToolkit } from "./tools.ts";
+import { FactoryToolkit, NEXT_READY_DESCRIPTION } from "./tools.ts";
 
 const callerThread = ThreadId.make("thread-caller");
 
@@ -202,5 +202,13 @@ describe("factory_guide", () => {
         "Writing items for Factory: see factory_guide.",
       ),
     );
+  });
+
+  it("describes factory_deliver's next as the guide orders the queue", () => {
+    assert.include(NEXT_READY_DESCRIPTION, "priority");
+    assert.include(NEXT_READY_DESCRIPTION, "oldest");
+    assert.include(NEXT_READY_DESCRIPTION, "factory_guide");
+    assert.include(NEXT_READY_DESCRIPTION, "instead of item");
+    assert.notInclude(NEXT_READY_DESCRIPTION, "list order");
   });
 });
