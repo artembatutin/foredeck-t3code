@@ -131,7 +131,6 @@ import {
 } from "./queued-run-edit";
 import { msg, useLocale, useMessages, plural, part } from "gt-react-native";
 import { m } from "../i18n/messages";
-import { setPendingConnectionError } from "./use-remote-environment-registry";
 import { clearThreadComposerError, setThreadComposerError } from "./thread-composer-error";
 import {
   useSelectedThreadProjection,
@@ -183,7 +182,8 @@ export function appendReviewCommentToDraft(input: {
       appendReference: true,
     });
     if (rejectedCount > 0) {
-      setPendingConnectionError(
+      Dialog.alert(
+        m(msg("Some images were not added")),
         m(
           msg`${plural(
             { count: rejectedCount },

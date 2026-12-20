@@ -17,7 +17,6 @@ import type { DraftComposerImageAttachment } from "../../lib/composerImages";
 import { convertPastedImagesToAttachments, pickComposerImages } from "../../lib/composerImages";
 import { useNativePaste } from "../../lib/useNativePaste";
 import { scheduleUnusedComposerAttachmentCleanup } from "../../state/use-composer-drafts";
-import { setPendingConnectionError } from "../../state/use-remote-environment-registry";
 import { appendReviewCommentToDraft } from "../../state/use-thread-composer-state";
 import {
   clearReviewCommentTarget,
@@ -139,7 +138,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
     const result = await pickComposerImages({ existingCount: attachmentsRef.current.length });
     appendImages(result.images);
     if (result.error && isMountedRef.current) {
-      setPendingConnectionError(result.error);
+      Dialog.alert(gt`Could not add image`, result.error);
     }
   }
 

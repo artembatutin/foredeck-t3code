@@ -7103,6 +7103,7 @@
   "e8e508394f9ae7ab": "Aguarde os envios terminarem ou tente novamente os que falharam.",
   "477da4673de3dc5d": "Itens de contexto demais",
   "b8e9427dcf37abec": "Remova parte do contexto do rascunho e tente novamente.",
+  "704d2d573e49d72b": "Some images were not added",
   "7f900c33fec31cf9": [
     [
       "count",
@@ -10498,6 +10499,7 @@
     ]
   ],
   "875071cd22e01c61": "Não foi possível colar a imagem",
+  "a0142d44920d30e6": "Could not add image",
   "3b7c21201052446a": "Adicionar comentário",
   "360ead52d7163dcc": "Adicionar imagem",
   "e0148ba13fb4142d": "Comentar",

@@ -7976,6 +7976,7 @@
   "e8e508394f9ae7ab": "Poczekaj, aż wysyłki się zakończą, albo ponów nieudane wysyłki.",
   "477da4673de3dc5d": "Za dużo elementów kontekstu",
   "b8e9427dcf37abec": "Usuń część kontekstu ze szkicu i spróbuj ponownie.",
+  "704d2d573e49d72b": "Some images were not added",
   "7f900c33fec31cf9": [
     [
       "count",
@@ -11507,6 +11508,7 @@
     ]
   ],
   "875071cd22e01c61": "Nie udało się wkleić obrazu",
+  "a0142d44920d30e6": "Could not add image",
   "3b7c21201052446a": "Dodaj komentarz",
   "360ead52d7163dcc": "Dodaj obraz",
   "e0148ba13fb4142d": "Komentarz",

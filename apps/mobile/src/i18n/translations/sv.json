@@ -7052,6 +7052,7 @@
   "e8e508394f9ae7ab": "Vänta tills uppladdningarna är klara, eller försök igen med misslyckade uppladdningar.",
   "477da4673de3dc5d": "För många kontextobjekt",
   "b8e9427dcf37abec": "Ta bort viss kontext från utkastet och försök igen.",
+  "704d2d573e49d72b": "Some images were not added",
   "7f900c33fec31cf9": [
     [
       "count",
@@ -10395,6 +10396,7 @@
     ]
   ],
   "875071cd22e01c61": "Kunde inte klistra in bilden",
+  "a0142d44920d30e6": "Could not add image",
   "3b7c21201052446a": "Lägg till kommentar",
   "360ead52d7163dcc": "Lägg till bild",
   "e0148ba13fb4142d": "Kommentera",

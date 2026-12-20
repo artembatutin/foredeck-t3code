@@ -7158,6 +7158,7 @@
   "e8e508394f9ae7ab": "Warte, bis die Uploads abgeschlossen sind, oder wiederhole fehlgeschlagene Uploads.",
   "477da4673de3dc5d": "Zu viele Kontextelemente",
   "b8e9427dcf37abec": "Entferne einen Teil des Kontexts aus dem Entwurf und versuch es erneut.",
+  "704d2d573e49d72b": "Some images were not added",
   "7f900c33fec31cf9": [
     [
       "count",
@@ -10489,6 +10490,7 @@
     ]
   ],
   "875071cd22e01c61": "Bild konnte nicht eingefügt werden",
+  "a0142d44920d30e6": "Could not add image",
   "3b7c21201052446a": "Kommentar hinzufügen",
   "360ead52d7163dcc": "Bild hinzufügen",
   "e0148ba13fb4142d": "Kommentieren",
