@@ -19803,6 +19803,7 @@
   "7093490e3e3d7f13": "Most accurate",
   "b0666712d61dddd1": "Fastest",
   "4d8e39af5dac3ee2": "All languages",
+  "0094a4ba49b20fe9": "Could not load the transcription models.",
   "49948e775d2c43a0": ["This environment can’t transcribe audio: ", ["reason"], "."],
   "5dfc522fe7e3f728": [
     "Grades and seconds per 30 s use Handy’s reference ",

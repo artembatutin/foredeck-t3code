@@ -75,6 +75,7 @@ import {
   rememberMicrophones,
 } from "../../speech/microphoneOrder";
 import { preferredSpeechLanguages } from "../../speech/preferredSpeechLanguages";
+import { speechModelsRow } from "./VoiceSettingsPanel.logic";
 import {
   chooseAudioDestination,
   chooseTranscriptCleanup,
@@ -712,6 +713,7 @@ function useVoiceModels(prepared: PreparedConnection | null) {
           runEnvironmentSpeech(getEnvironmentSpeechModels(connection, mode === "foreground")),
         ]);
         if (current !== epoch.current || revision !== refreshRevision.current) return;
+        setLoadFailed(false);
         setStatus(nextStatus);
         setModels((previous) => {
           if (mode === "foreground") return nextModels.models;
@@ -787,10 +789,16 @@ function useVoiceModels(prepared: PreparedConnection | null) {
       await refresh(prepared, "foreground");
     }
   };
+  const retry = () => {
+    if (!prepared) return;
+    setLoadFailed(false);
+    void refresh(prepared, "foreground");
+  };
   return {
     models,
     status,
-    loading: prepared !== null && status === null && !loadFailed,
+    row: speechModelsRow({ connected: prepared !== null, status, loadFailed }),
+    retry,
     run,
     controlsDisabled: busy || downloading || !canManage,
     canCancel: canManage && !busy,
@@ -925,7 +933,7 @@ function SpeechModelBrowser(props: {
   const locale = useLocale();
   const {
     prepared,
-    catalog: { status, models, run, controlsDisabled, canCancel, requestedDownload },
+    catalog: { status, row, retry, models, run, controlsDisabled, canCancel, requestedDownload },
   } = props;
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SpeechModelSort>("recommended");
@@ -977,6 +985,19 @@ function SpeechModelBrowser(props: {
       ? [activeModel, ...sortedModels]
       : sortedModels;
 
+  if (row === "failed")
+    return (
+      <SettingsRow
+        {...setting("speech-models")}
+        title={gt`Models`}
+        description={gt`Could not load the transcription models.`}
+        control={
+          <Button size="xs" variant="outline" onClick={retry}>
+            <T>Retry</T>
+          </Button>
+        }
+      />
+    );
   if (!status) return null;
   if (!status.supported)
     return (
@@ -1696,7 +1717,7 @@ export function VoiceSettingsPanel() {
             close={() => setPendingCloud(null)}
           />
         )}
-        {!destination.cloudProvider && !destination.device && catalog.loading ? (
+        {!destination.cloudProvider && !destination.device && catalog.row === "loading" ? (
           <SettingsRow
             title={gt`Language`}
             description={gt`Checking which languages the model supports…`}
