@@ -22,6 +22,7 @@ import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDe
 import { useProject, useThreadShells } from "../../state/entities";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { AssistantPage, FactRow, StagePill, TextRows, TonePill } from "./parts";
+import { missingRowState } from "./missingRow";
 import { assistantOverviewAtom, useAssistantThread } from "./state";
 import { useAssistantOverview } from "./useAssistantOverview";
 
@@ -41,7 +42,7 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
   const connected = useWorkspaceEnvironments().some(
     (entry) => entry.environmentId === environmentId && entry.connectionState === "connected",
   );
-  const { refreshing, refresh } = useAssistantOverview(environmentId, connected, projectId);
+  const { failed, refreshing, refresh } = useAssistantOverview(environmentId, connected, projectId);
   const overview = useAtomValue(assistantOverviewAtom(environmentId));
   const project = useProject({ environmentId, projectId });
   const threads = useThreadShells();
@@ -51,23 +52,38 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
   );
 
   if (idea === undefined) {
+    const state = missingRowState({ overviewRead: overview !== null, connected, failed });
+    const back = { actionLabel: gt`Back to the assistant`, onAction: () => navigation.goBack() };
+    const missing = {
+      notConnected: {
+        title: gt`Not connected`,
+        detail: gt`Reconnect to this environment to see this idea.`,
+        ...back,
+      },
+      failed: {
+        title: gt`This idea could not be read`,
+        detail: gt`The assistant's status could not be read. Check the connection, then try again.`,
+        actionLabel: gt`Try again`,
+        onAction: refresh,
+      },
+      loading: {
+        title: gt`Loading this idea`,
+        detail: gt`Reading the assistant's ideas.`,
+        ...back,
+      },
+      notListed: {
+        title: gt`This idea is no longer listed`,
+        detail: gt`The assistant may have removed or replaced it. Go back to see its current ideas.`,
+        ...back,
+      },
+    };
     return (
       <AssistantPage
         title={gt({ context: "page title, an idea the assistant saved" })`Idea`}
         refreshing={refreshing}
         onRefresh={refresh}
       >
-        <EmptyState
-          variant="plain"
-          title={overview === null ? gt`Loading this idea` : gt`This idea is no longer listed`}
-          detail={
-            overview === null
-              ? gt`Reading the assistant's ideas.`
-              : gt`The assistant may have removed or replaced it. Go back to see its current ideas.`
-          }
-          actionLabel={gt`Back to the assistant`}
-          onAction={() => navigation.goBack()}
-        />
+        <EmptyState variant="plain" {...missing[state]} />
       </AssistantPage>
     );
   }

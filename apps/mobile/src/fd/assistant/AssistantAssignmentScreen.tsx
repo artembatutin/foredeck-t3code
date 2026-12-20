@@ -44,6 +44,7 @@ import {
   useAssistantThread,
   useFactoryCancelFamily,
 } from "./state";
+import { missingRowState } from "./missingRow";
 import { useAssistantOverview } from "./useAssistantOverview";
 
 export type AssistantAssignmentParams = {
@@ -71,7 +72,7 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
   const overview = useAtomValue(assistantOverviewAtom(environmentId));
   const projectId =
     overview?.assignments.find((entry) => entry.assignmentId === assignmentId)?.projectId ?? null;
-  const { refreshing, refresh } = useAssistantOverview(environmentId, connected, projectId);
+  const { failed, refreshing, refresh } = useAssistantOverview(environmentId, connected, projectId);
   const projects = useProjects();
   const threads = useThreadShells();
   const manager = useAssistantThread(environmentId, projectId);
@@ -88,25 +89,38 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
   const cancelFamily = useFactoryCancelFamily(environmentId, cancelDeliveryId);
 
   if (item === undefined) {
+    const state = missingRowState({ overviewRead: overview !== null, connected, failed });
+    const back = { actionLabel: gt`Back to the assistant`, onAction: () => navigation.goBack() };
+    const missing = {
+      notConnected: {
+        title: gt`Not connected`,
+        detail: gt`Reconnect to this environment to see this assignment.`,
+        ...back,
+      },
+      failed: {
+        title: gt`This assignment could not be read`,
+        detail: gt`The assistant's status could not be read. Check the connection, then try again.`,
+        actionLabel: gt`Try again`,
+        onAction: refresh,
+      },
+      loading: {
+        title: gt`Loading this assignment`,
+        detail: gt`Reading the assistant's assignments.`,
+        ...back,
+      },
+      notListed: {
+        title: gt`This assignment is not listed`,
+        detail: gt`It may have ended and been cleared. Go back to see the current assignments.`,
+        ...back,
+      },
+    };
     return (
       <AssistantPage
         title={gt({ context: "page title, work the assistant started" })`Assignment`}
         refreshing={refreshing}
         onRefresh={refresh}
       >
-        <EmptyState
-          variant="plain"
-          title={
-            overview === null ? gt`Loading this assignment` : gt`This assignment is not listed`
-          }
-          detail={
-            overview === null
-              ? gt`Reading the assistant's assignments.`
-              : gt`It may have ended and been cleared. Go back to see the current assignments.`
-          }
-          actionLabel={gt`Back to the assistant`}
-          onAction={() => navigation.goBack()}
-        />
+        <EmptyState variant="plain" {...missing[state]} />
       </AssistantPage>
     );
   }
