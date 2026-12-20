@@ -65,6 +65,19 @@ export function getTerminalStatusLabel(
   return resolve(msg({ context: "terminal status" })`Not started`);
 }
 
+export function newTerminalMenuSubtitle(
+  input: { readonly canOperateTerminal: boolean; readonly workspaceRoot: string | null },
+  resolve: MessageResolver = m,
+): string {
+  if (!input.canOperateTerminal) {
+    return resolve(msg`This connection can view terminals but cannot start them.`);
+  }
+  const folder = basename(input.workspaceRoot);
+  return folder
+    ? resolve(msg`Start another shell in ${{ folder }}`)
+    : resolve(msg`Start another shell in this workspace`);
+}
+
 /** Count the mounted terminal before sessions load, or new-terminal navigation may replace it with itself. */
 export function nextOpenTerminalId(input: {
   readonly listedTerminalIds: ReadonlyArray<string>;

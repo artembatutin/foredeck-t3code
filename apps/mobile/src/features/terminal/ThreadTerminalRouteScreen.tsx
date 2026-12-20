@@ -84,6 +84,7 @@ import {
   basename,
   buildTerminalMenuSessions,
   getTerminalStatusLabel,
+  newTerminalMenuSubtitle,
   nextOpenTerminalId,
   previousLiveTerminalId,
   resolveTerminalSessionLabel,
@@ -203,9 +204,13 @@ function TerminalHeader(props: {
                     disabled: !props.canOperateTerminal,
                     title: gt`Open new terminal`,
                     icon: "plus",
-                    subtitle: basename(props.workspaceRoot)
-                      ? gt`Start another shell in ${{ folder: basename(props.workspaceRoot) }}`
-                      : gt`Start another shell in this workspace`,
+                    subtitle: newTerminalMenuSubtitle(
+                      {
+                        canOperateTerminal: props.canOperateTerminal,
+                        workspaceRoot: props.workspaceRoot,
+                      },
+                      resolveMessage,
+                    ),
                     onPress: props.onOpenNewTerminal,
                   },
                 ],
