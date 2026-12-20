@@ -8,6 +8,7 @@ const reactTests = [
   "src/features/connection/PullRequestRoutingSettings.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/threads/LinkedThreadSheet.test.tsx",
+  "src/features/threads/ThreadHandoffSheet.test.tsx",
   "src/features/workflows/WorkflowStepCard.test.tsx",
   "src/features/threads/useSubmitAfterNativeImages.test.tsx",
   "src/features/threads/git/GitBranchesSheet.test.tsx",
