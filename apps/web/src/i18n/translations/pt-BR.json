@@ -8008,6 +8008,8 @@
   "6cf8e3fc407b9cd7": "O armazenamento local está indisponível ou cheio. Tente novamente depois de liberar espaço ou permitir o armazenamento.",
   "58c9fc072b6ec7bd": "Esta visualização salva foi removida",
   "014ce9d78c4cf59d": "Seu nome foi mantido. Salve-o como uma nova visualização ou cancele.",
+  "e6443bec9d10d441": ["Deleted ", ["view"]],
+  "c9d86f68f5e2e61f": "Desfazer",
   "14b4373cc4e23ae9": [["view"], " (modified)"],
   "9970a739c4907e43": [
     [
@@ -9073,7 +9075,6 @@
     ]
   ],
   "5c08b15651d839e7": [["shortcut"], " para desfazer"],
-  "c9d86f68f5e2e61f": "Desfazer",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "1cb8a5dbdef2d085": [
     "A API da área de transferência não está disponível ao copiar ",

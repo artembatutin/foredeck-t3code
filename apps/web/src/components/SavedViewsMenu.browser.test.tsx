@@ -8,7 +8,7 @@ import { SavedViewsMenu, type SavedView } from "./SavedViewsMenu";
 const PULL_REQUEST_SAVED_VIEWS_KEY = PULL_REQUEST_SAVED_VIEWS.storageKey;
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }));
-vi.mock("./ui/toast", () => ({ toastManager: { add: toastAdd } }));
+vi.mock("./ui/toast", () => ({ toastManager: { add: toastAdd, close: vi.fn() } }));
 
 const reviewing = {
   involvement: "reviewing",
@@ -117,6 +117,85 @@ describe("SavedViewsMenu", () => {
     await openMenu(screen);
     await choose("Delete view");
     expect(storedViews().map((view) => view.id)).toEqual(["authored"]);
+  });
+
+  const twoViews = [
+    { id: "reviewing", name: "Review queue", preferences: reviewing },
+    { id: "authored", name: "My PRs", preferences: { involvement: "authored", state: "open" } },
+  ] as const;
+
+  async function deleteFirstView(screen: Screen) {
+    await openMenu(screen);
+    await choose("Review queue");
+    await openMenu(screen);
+    await choose("Delete view");
+  }
+
+  function undoToast() {
+    const toast = toastAdd.mock.calls.at(-1)?.[0];
+    expect(toast?.title).toBe("Deleted Review queue");
+    expect(toast?.actionProps?.children).toBe("Undo");
+    return () => act(() => toast.actionProps.onClick());
+  }
+
+  it("puts a deleted view back in its place when the delete is undone", async () => {
+    using fixture = setup();
+    const { menu } = fixture;
+    localStorage.setItem(PULL_REQUEST_SAVED_VIEWS_KEY, JSON.stringify(twoViews));
+    await using screen = await render(menu({ involvement: "all", state: "merged" }));
+    await deleteFirstView(screen);
+    expect(storedViews()).toEqual([twoViews[1]]);
+    const undo = undoToast();
+    await undo();
+    expect(storedViews()).toEqual(twoViews);
+    expect(viewsButton(screen).getAttribute("aria-label")).toBe("Review queue (modified)");
+  });
+
+  it("keeps only the other view when a delete is not undone", async () => {
+    using fixture = setup();
+    const { menu } = fixture;
+    localStorage.setItem(PULL_REQUEST_SAVED_VIEWS_KEY, JSON.stringify(twoViews));
+    await using screen = await render(menu());
+    await deleteFirstView(screen);
+    undoToast();
+    expect(storedViews()).toEqual([twoViews[1]]);
+  });
+
+  it("does not undo a delete once a view with the same name was saved", async () => {
+    using fixture = setup();
+    const { menu } = fixture;
+    localStorage.setItem(PULL_REQUEST_SAVED_VIEWS_KEY, JSON.stringify(twoViews));
+    await using screen = await render(menu());
+    await deleteFirstView(screen);
+    const undo = undoToast();
+    await openMenu(screen);
+    await choose("Save current view…");
+    await nameView("review queue");
+    await submit();
+    const afterSave = storedViews();
+    expect(afterSave.map((view) => view.name)).toEqual(["My PRs", "review queue"]);
+    await undo();
+    expect(storedViews()).toEqual(afterSave);
+  });
+
+  it("offers no Undo when the delete could not be written", async () => {
+    using fixture = setup();
+    const { menu } = fixture;
+    localStorage.setItem(PULL_REQUEST_SAVED_VIEWS_KEY, JSON.stringify(twoViews));
+    await using screen = await render(menu());
+    await openMenu(screen);
+    await choose("Review queue");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    await openMenu(screen);
+    await choose("Delete view");
+    expect(toastAdd).toHaveBeenCalledOnce();
+    expect(toastAdd.mock.calls[0]?.[0]).toMatchObject({
+      type: "error",
+      title: "Could not save PR views",
+    });
+    expect(toastAdd.mock.calls[0]?.[0].actionProps).toBeUndefined();
   });
 
   it("keeps an inferred view as the update target when edits match another view", async () => {

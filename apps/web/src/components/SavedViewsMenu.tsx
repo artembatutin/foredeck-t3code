@@ -143,6 +143,35 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
     setEditor(null);
   }
 
+  function deleteView(deleted: SavedView<Stored>) {
+    let index = -1;
+    const removed = persist((current) => {
+      index = current.findIndex((view) => view.id === deleted.id);
+      return current.filter((view) => view.id !== deleted.id);
+    });
+    if (!removed) return;
+    setSelectedId(null);
+    const toastId = toastManager.add({
+      type: "info",
+      title: gt`Deleted ${{ view: deleted.name }}`,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => {
+          toastManager.close(toastId);
+          let restored = false;
+          const saved = persist((current) => {
+            if (current.some((view) => view.id === deleted.id)) return current;
+            if (savedViewNameError(deleted.name, current) !== null) return current;
+            restored = true;
+            const at = index < 0 ? current.length : Math.min(index, current.length);
+            return [...current.slice(0, at), deleted, ...current.slice(at)];
+          });
+          if (saved && restored) setSelectedId(deleted.id);
+        },
+      },
+    });
+  }
+
   const triggerLabel =
     selectedView === undefined
       ? savedViewsLabel
@@ -214,13 +243,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
               <MenuItem onClick={() => setEditor({ id: selectedView.id, name: selectedView.name })}>
                 <T>Rename view…</T>
               </MenuItem>
-              <MenuItem
-                variant="destructive"
-                onClick={() => {
-                  if (persist((current) => current.filter((view) => view.id !== selectedView.id)))
-                    setSelectedId(null);
-                }}
-              >
+              <MenuItem variant="destructive" onClick={() => deleteView(selectedView)}>
                 <T>Delete view</T>
               </MenuItem>
             </>
