@@ -53,6 +53,7 @@ import {
   buildZipTree,
   flattenZipTree,
   zipDownloadTimeLeft,
+  zipEntryViewerClosedDetail,
   zipFolderLabel,
   type ZipEntry,
   type ZipTreeRow,
@@ -868,7 +869,7 @@ function ZipEntryView(props: {
         <View className="flex-1 items-center justify-center bg-sheet px-6">
           <EmptyState
             title={viewerError ? gt`No preview for this file` : entry.name}
-            detail={viewerError ?? gt`Open it in the file viewer, save it, or add it to chat.`}
+            detail={viewerError ?? zipEntryViewerClosedDetail(canAddToChat, messages)}
             actionLabel={gt`Open in file viewer`}
             onAction={openViewer}
           />
