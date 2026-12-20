@@ -267,6 +267,13 @@ describe("a review across repositories", () => {
     expect(workspace).not.toContain("the repository-relative `file`");
   });
 
+  it("has the example's acceptance entry carry checked_at, for one repository and a workspace", () => {
+    const entry = '"status": "verified",\n      "checked_at": "review",\n      "evidence"';
+    for (const rendered of [prompt, workspace]) {
+      expect(rendered.slice(rendered.lastIndexOf("```json"))).toContain(entry);
+    }
+  });
+
   it("renders a project of one repository as it always has, to the character", () => {
     expect(prompt).not.toContain('"repository"');
     expect(prompt).toMatchInlineSnapshot(`
@@ -326,6 +333,7 @@ describe("a review across repositories", () => {
             "criterion": 1,
             "requirement": "The criterion in one sentence.",
             "status": "verified",
+            "checked_at": "review",
             "evidence": "What shows the criterion is met.",
             "paths": ["src/module.test.ts"]
           }

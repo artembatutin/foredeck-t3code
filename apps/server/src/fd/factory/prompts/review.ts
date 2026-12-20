@@ -104,6 +104,7 @@ const example = (repository: string | undefined) => `\`\`\`json
       "criterion": 1,
       "requirement": "The criterion in one sentence.",
       "status": "verified",
+      "checked_at": "review",
       "evidence": "What shows the criterion is met.",
       "paths": [${JSON.stringify(repository === undefined || repository === "" ? "src/module.test.ts" : `${repository}/src/module.test.ts`)}]
     }
