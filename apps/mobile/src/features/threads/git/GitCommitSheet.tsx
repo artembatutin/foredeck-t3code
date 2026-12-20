@@ -66,6 +66,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
 
   const isDefaultRef = gitStatus.data?.isDefaultRef ?? false;
   const allFiles = gitStatus.data?.workingTree?.files ?? [];
+  const statusError = gitStatus.data === null ? gitStatus.error : null;
 
   const selectionKey =
     selectedThread !== null && selectedThreadCwd !== null
@@ -159,7 +160,10 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
       header={
         <SheetHeader
           title={gt`Commit changes`}
-          subtitle={[repository?.name, gitStatus.data?.refName ?? gt`(detached HEAD)`]
+          subtitle={[
+            repository?.name,
+            gitStatus.data && (gitStatus.data.refName ?? gt`(detached HEAD)`),
+          ]
             .filter(Boolean)
             .join(" · ")}
           onCancel={() => navigation.goBack()}
@@ -225,7 +229,11 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
             />
           ) : null}
         </View>
-        {allFiles.length === 0 ? (
+        {statusError !== null ? (
+          <Text accessibilityRole="alert" className="py-4 text-sm text-danger-foreground">
+            {statusError}
+          </Text>
+        ) : allFiles.length === 0 ? (
           <Text className="py-4 text-sm text-foreground-muted">
             <T>No changed files to commit.</T>
           </Text>

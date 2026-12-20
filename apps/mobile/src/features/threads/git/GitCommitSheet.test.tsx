@@ -30,6 +30,8 @@ const state = vi.hoisted(() => ({
   ran: [] as object[],
   createdBranch: undefined as string | undefined,
   waitBeforeProgress: null as Promise<void> | null,
+  statusError: null as string | null,
+  subtitle: undefined as string | undefined,
 }));
 
 vi.mock("react-native", () => ({
@@ -40,13 +42,27 @@ vi.mock("react-native", () => ({
   },
 }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ goBack: () => {} }) }));
-vi.mock("../../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }));
+vi.mock("../../../components/ui/SheetHeader", () => ({
+  SheetHeader: (props: { subtitle?: string }) => {
+    state.subtitle = props.subtitle;
+    return null;
+  },
+}));
 vi.mock("../../../components/ui/FitSheet", () => ({
-  FitSheet: ({ children }: { children: ReactNode }) => children,
+  FitSheet: ({ header, children }: { header: ReactNode; children: ReactNode }) => (
+    <>
+      {header}
+      {children}
+    </>
+  ),
 }));
 vi.mock("../../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../../components/ui/AppText", () => ({
-  AppText: () => null,
+  AppText: (props: { children?: ReactNode; accessibilityRole?: string; className?: string }) => (
+    <span role={props.accessibilityRole} className={props.className}>
+      {props.children}
+    </span>
+  ),
   AppTextInput: (props: InputProps) => {
     state.inputs.push(props);
     return null;
@@ -60,13 +76,17 @@ vi.mock("../../../components/ui/Button", () => ({
 }));
 vi.mock("../../../state/query", () => ({
   useEnvironmentQuery: () => ({
-    data: {
-      refName: state.refName,
-      isDefaultRef: false,
-      workingTree: {
-        files: [...state.files],
-      },
-    },
+    error: state.statusError,
+    data:
+      state.statusError !== null
+        ? null
+        : {
+            refName: state.refName,
+            isDefaultRef: false,
+            workingTree: {
+              files: [...state.files],
+            },
+          },
   }),
 }));
 vi.mock("../../../state/use-thread-selection", () => ({
@@ -109,7 +129,8 @@ import { GitCommitSheet } from "./GitCommitSheet";
 
 function openSheet() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const root = createRoot(document.createElement("div"));
+  const container = document.createElement("div");
+  const root = createRoot(container);
   const render = () => {
     state.pressables = [];
     state.buttons = [];
@@ -130,6 +151,8 @@ function openSheet() {
     message: () => state.inputs.at(-1)?.value,
     setMessage: (text: string) => act(() => state.inputs.at(-1)?.onChangeText?.(text)),
     refresh: () => act(render),
+    text: () => container.textContent ?? "",
+    alert: () => container.querySelector('[role="alert"]'),
     // The sheet closes on submit, so it unmounts once the commit settles.
     commit: async (label = "Commit changes") => {
       await act(async () => state.buttons.findLast((b) => b.label === label)!.onPress());
@@ -322,5 +345,38 @@ it("treats remaining files as all selected when an excluded file disappears", as
     ]);
   } finally {
     state.files = initialFiles;
+  }
+});
+
+it("says why when the status could not be read instead of reporting no changes on a detached HEAD", () => {
+  state.cwd = "/repo/status-failed";
+  state.statusError = "fatal: not a git repository";
+  try {
+    const sheet = openSheet();
+    expect(sheet.alert()?.textContent).toBe("fatal: not a git repository");
+    expect(sheet.alert()?.className).toContain("text-danger-foreground");
+    expect(sheet.text()).not.toContain("No changed files to commit.");
+    expect(state.subtitle).not.toContain("(detached HEAD)");
+    expect(state.subtitle).toBe("");
+    sheet.close();
+  } finally {
+    state.statusError = null;
+  }
+});
+
+it("guard: a loaded status with no ref and no files still reads as detached HEAD with nothing to commit", () => {
+  const initialFiles = state.files;
+  state.cwd = "/repo/loaded-empty";
+  state.refName = null;
+  state.files = [];
+  try {
+    const sheet = openSheet();
+    expect(state.subtitle).toBe("(detached HEAD)");
+    expect(sheet.text()).toContain("No changed files to commit.");
+    expect(sheet.alert()).toBeNull();
+    sheet.close();
+  } finally {
+    state.files = initialFiles;
+    state.refName = "main";
   }
 });
