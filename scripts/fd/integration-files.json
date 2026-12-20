@@ -1590,6 +1590,9 @@
     "apps/mobile/src/features/projects/AddProjectScreen.tsx": "Disables New project and its Create project button, with the reason Local folder already shows, on a connection without the permission to add projects, so a read-only pairing is not refused only after a name is typed; the reason shows only once the host has refused, not while its answer is unknown.",
     "apps/mobile/src/features/projects/AddProjectScreen.logic.ts": "Adds the shared rule for whether a create-project row is enabled and which subtitle it shows, used by New project, Local folder and Create project, showing the reason only when the host has refused.",
     "apps/mobile/src/features/projects/AddProjectScreen.logic.test.ts": "Checks the create-project row rule for a connection that refused the permission, one whose answer is not known yet, one with it, and a disconnected environment.",
-    "apps/mobile/src/features/projects/AddProjectScreen.test.ts": "Mocks the session hook that says whether the host refused a permission, which the screens now read."
+    "apps/mobile/src/features/projects/AddProjectScreen.test.ts": "Mocks the session hook that says whether the host refused a permission, which the screens now read.",
+    "apps/mobile/src/features/archive/archivedThreadList.ts": "Adds the rule for which empty state the archived-threads list shows, with none when the archive failed to load, since an unanswered environment does not mean nothing is archived.",
+    "apps/mobile/src/features/archive/archivedThreadList.test.ts": "Checks the archived-threads empty state while loading, with no rows, under a filter, and after a failed load.",
+    "apps/mobile/src/features/archive/ArchivedThreadsScreen.tsx": "Picks the archived-threads empty text through the shared rule, so a failed load shows only the error card and Try again, not No archived threads."
   }
 }
