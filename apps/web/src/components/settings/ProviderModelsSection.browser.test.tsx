@@ -87,6 +87,26 @@ it("keeps custom model drafts until they save, so a failed save can be retried",
   await expect.element(displayName).not.toBeInTheDocument();
 });
 
+it("offers no Add custom model to a session that cannot manage custom models", async () => {
+  await using screen = await render(section({ canManageCustomModels: false }));
+  await expect.element(screen.getByText("No models reported for this provider yet.")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Add custom model" }))
+    .not.toBeInTheDocument();
+});
+
+it("disables Disable all for a session that cannot write preferences", async () => {
+  const onHiddenModelsChange = vi.fn();
+  const builtIn = { slug: "built-in", name: "Built in", isCustom: false, capabilities: null };
+  await using screen = await render(
+    section({ models: [builtIn], canWritePreferences: false, onHiddenModelsChange }),
+  );
+  const disableAll = screen.getByRole("button", { name: "Disable all" });
+  await expect.element(disableAll).toBeDisabled();
+  await disableAll.click({ force: true });
+  expect(onHiddenModelsChange).not.toHaveBeenCalled();
+});
+
 it("keeps changes typed while an earlier save succeeds", async () => {
   const saves: Array<(saved: boolean) => void> = [];
   const onChange = () => new Promise<boolean>((resolve) => saves.push(resolve));
