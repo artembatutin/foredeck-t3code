@@ -20160,6 +20160,7 @@
   "7093490e3e3d7f13": "Le plus précis",
   "b0666712d61dddd1": "Le plus rapide",
   "4d8e39af5dac3ee2": "Toutes les langues",
+  "0094a4ba49b20fe9": "Could not load the transcription models.",
   "49948e775d2c43a0": ["Cet environnement ne peut pas transcrire l’audio : ", ["reason"], "."],
   "5dfc522fe7e3f728": [
     "Les notes et les secondes par tranche de 30 s se basent sur le ",

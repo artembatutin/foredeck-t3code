@@ -21563,6 +21563,7 @@
   "7093490e3e3d7f13": "Najdokładniejszy",
   "b0666712d61dddd1": "Najszybszy",
   "4d8e39af5dac3ee2": "Wszystkie języki",
+  "0094a4ba49b20fe9": "Could not load the transcription models.",
   "49948e775d2c43a0": ["To środowisko nie może transkrybować audio: ", ["reason"], "."],
   "5dfc522fe7e3f728": [
     "Oceny i sekundy na 30 s opierają się na warstwie referencyjnej ",
