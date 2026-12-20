@@ -2675,7 +2675,11 @@
   "805d4132c9755233": "No se han comprobado las versiones. Vuelve a conectar el host y comprueba las versiones.",
   "ee8f10f9673d9aa2": "Actualización pendiente. Las herramientas requeridas se instalarán automáticamente la próxima vez que se usen. El host necesita acceso a la red; no se usa una instalación anterior como alternativa.",
   "97ecf466ac79272d": "Las herramientas requeridas se instalan automáticamente cuando hacen falta. Comprobar las versiones no instala ni inicia nada.",
-  "6f99299bcc321604": "El servidor T3 de este entorno elige las versiones de las herramientas del dispositivo para sí mismo y sus hosts SSH. Actualiza ese servidor para recibir versiones más recientes; actualizar solo el navegador o la app móvil no actualiza un servidor remoto.",
+  "6f80368325a2a924": [
+    "This environment's ",
+    ["product"],
+    " server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server."
+  ],
   "eb6ece736b73c30b": "No hay ningún firmante DPoP disponible para autorizar la solicitud al entorno.",
   "1cc3606699b32265": "No se pudo crear la prueba de autorización de la solicitud al entorno.",
   "80f2e896f90df81a": "El entorno no está conectado.",
@@ -9077,6 +9081,7 @@
   "ea32f6cc2405afb2": "Explorar una carpeta del disco",
   "feb51d2aa0bc4416": "Nuevo proyecto",
   "49d1fea9aeb4b81f": "Carpeta local",
+  "98221e86b713e652": "Comprobando…",
   "98c8a37e64c214c8": "Esta conexión no puede clonar proyectos.",
   "3cdc82d6554f7846": "Continuar",
   "6ed794c5b109c48f": "Buscar repositorio",
@@ -11361,7 +11366,6 @@
   "ad4b2266be8e33a7": ["Progreso de la descarga de ", ["model"]],
   "a135458db20815f8": "Modelo local",
   "89761ede903fb92e": "No disponible en este entorno",
-  "98221e86b713e652": "Comprobando…",
   "7e5e2d5fb7782e28": ["Verificando ", ["model"], "…"],
   "b08c65636c1e0169": ["Descargando ", ["model"], " · ", ["percent"], "%"],
   "d43bc620c41b02e2": ["Modelo local · ", ["size"]],

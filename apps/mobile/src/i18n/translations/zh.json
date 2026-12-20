@@ -2250,7 +2250,11 @@
   "805d4132c9755233": "尚未检查版本。请重新连接主机并检查版本。",
   "ee8f10f9673d9aa2": "有待处理的更新。所需工具将在下次使用时自动安装。主机需要网络访问；不会回退使用旧版安装。",
   "97ecf466ac79272d": "所需工具会在需要时自动安装。检查版本不会安装或启动任何内容。",
-  "6f99299bcc321604": "此环境的 T3 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
+  "6f80368325a2a924": [
+    "This environment's ",
+    ["product"],
+    " server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server."
+  ],
   "eb6ece736b73c30b": "没有可用于授权环境请求的 DPoP 签名器。",
   "1cc3606699b32265": "无法创建环境请求授权证明。",
   "80f2e896f90df81a": "环境未连接。",
@@ -8184,6 +8188,7 @@
   "ea32f6cc2405afb2": "浏览磁盘上的文件夹",
   "feb51d2aa0bc4416": "新建项目",
   "49d1fea9aeb4b81f": "本地文件夹",
+  "98221e86b713e652": "正在检查…",
   "98c8a37e64c214c8": "此连接无法克隆项目。",
   "3cdc82d6554f7846": "继续",
   "6ed794c5b109c48f": "查找仓库",
@@ -10328,7 +10333,6 @@
   "ad4b2266be8e33a7": [["model"], " 下载进度"],
   "a135458db20815f8": "本地模型",
   "89761ede903fb92e": "此环境上不可用",
-  "98221e86b713e652": "正在检查…",
   "7e5e2d5fb7782e28": ["正在验证 ", ["model"], "…"],
   "b08c65636c1e0169": ["正在下载 ", ["model"], " · ", ["percent"], "%"],
   "d43bc620c41b02e2": ["本地模型 · ", ["size"]],

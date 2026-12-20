@@ -2696,7 +2696,11 @@
   "805d4132c9755233": "Die Versionen wurden nicht geprüft. Verbinde den Host neu und prüfe die Versionen.",
   "ee8f10f9673d9aa2": "Update ausstehend. Die erforderlichen Tools werden bei der nächsten Verwendung automatisch installiert. Der Host braucht Netzwerkzugriff; eine ältere Installation wird nicht als Ersatz verwendet.",
   "97ecf466ac79272d": "Erforderliche Tools werden bei Bedarf automatisch installiert. Das Prüfen der Versionen installiert oder startet nichts.",
-  "6f99299bcc321604": "Der T3-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
+  "6f80368325a2a924": [
+    "This environment's ",
+    ["product"],
+    " server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server."
+  ],
   "eb6ece736b73c30b": "Kein DPoP-Signierer verfügbar, um die Anfrage an die Umgebung zu autorisieren.",
   "1cc3606699b32265": "Der Autorisierungsnachweis für die Anfrage an die Umgebung konnte nicht erstellt werden.",
   "80f2e896f90df81a": "Die Umgebung ist nicht verbunden.",
@@ -9118,6 +9122,7 @@
   "ea32f6cc2405afb2": "Einen Ordner auf der Festplatte durchsuchen",
   "feb51d2aa0bc4416": "Neues Projekt",
   "49d1fea9aeb4b81f": "Lokaler Ordner",
+  "98221e86b713e652": "Wird geprüft…",
   "98c8a37e64c214c8": "Diese Verbindung kann keine Projekte klonen.",
   "3cdc82d6554f7846": "Weiter",
   "6ed794c5b109c48f": "Repository suchen",
@@ -11354,7 +11359,6 @@
   "ad4b2266be8e33a7": ["Downloadfortschritt von ", ["model"]],
   "a135458db20815f8": "Lokales Modell",
   "89761ede903fb92e": "In dieser Umgebung nicht verfügbar",
-  "98221e86b713e652": "Wird geprüft…",
   "7e5e2d5fb7782e28": [["model"], " wird verifiziert…"],
   "b08c65636c1e0169": [["model"], " wird heruntergeladen · ", ["percent"], " %"],
   "d43bc620c41b02e2": ["Lokales Modell · ", ["size"]],
