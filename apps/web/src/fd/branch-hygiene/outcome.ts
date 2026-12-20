@@ -34,3 +34,9 @@ export const branchCountText = (
       },
     )}`,
   );
+
+/** Why every control is greyed on a connection that may not change branches; null when it may. */
+export const readOnlyText = (allowed: boolean, resolve: MessageResolver = m): string | null =>
+  allowed
+    ? null
+    : resolve(msg("This connection can view branches and worktrees but cannot change them."));
