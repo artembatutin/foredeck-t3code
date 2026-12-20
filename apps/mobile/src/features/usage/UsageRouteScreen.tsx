@@ -324,6 +324,7 @@ function UsageScreen(props: {
                   now={limits.now}
                   failedLabels={limits.failedLabels}
                   selectedEnvironmentIds={selectedEnvironmentIds}
+                  environmentCount={environments.length}
                   wide={wide}
                 />
               ) : (

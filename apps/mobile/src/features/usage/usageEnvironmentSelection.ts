@@ -14,3 +14,11 @@ export function toggleUsageEnvironment(
   }
   return ids.every((id) => next.has(id)) ? null : next;
 }
+
+export function usageLimitsEmptyReason(
+  environmentCount: number,
+  selectedCount: number,
+): "connect" | "select" | "no-limits" {
+  if (environmentCount === 0) return "connect";
+  return selectedCount === 0 ? "select" : "no-limits";
+}
