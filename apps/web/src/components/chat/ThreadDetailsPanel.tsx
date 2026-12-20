@@ -97,7 +97,7 @@ export interface ThreadDetailsPanelProps extends Pick<
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest: () => void;
   onOpenChanges?: () => void;
-  onRunProjectScript: (script: ProjectScript) => void;
+  onRunProjectScript?: ((script: ProjectScript) => void) | undefined;
   onAddProjectScript: ComponentProps<typeof ProjectScriptsControl>["onAddScript"];
   onUpdateProjectScript: ComponentProps<typeof ProjectScriptsControl>["onUpdateScript"];
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
