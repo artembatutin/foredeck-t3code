@@ -8258,6 +8258,8 @@
   "1f5e04895bb5ed00": ["Fil, ", ["title"]],
   "06bdcfa05cbfd906": "Choisir un fil",
   "113f80410a1d881b": "Rechercher des fils ou des projets...",
+  "1d8d91aaf8102116": "Searching threads…",
+  "a7301b3ea5084f7f": "Couldn't search older threads.",
   "2f664754d005d9a7": "Aucun fil actif trouvé.",
   "6095e59daf8ac2d6": "Associé",
   "957f597e50409e51": "Fil terminé",
@@ -17315,6 +17317,7 @@
       "c": "En savoir plus"
     }
   ],
+  "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
     "Alertes système quand un fil se termine, échoue ou attend une réponse ou une approbation. S’applique à cet appareil tant que ",
     ["appName"],

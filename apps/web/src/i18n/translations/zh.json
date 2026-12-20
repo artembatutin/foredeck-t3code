@@ -7496,6 +7496,8 @@
   "1f5e04895bb5ed00": ["会话，", ["title"]],
   "06bdcfa05cbfd906": "选择会话",
   "113f80410a1d881b": "搜索会话或项目…",
+  "1d8d91aaf8102116": "Searching threads…",
+  "a7301b3ea5084f7f": "Couldn't search older threads.",
   "2f664754d005d9a7": "未找到活动会话。",
   "6095e59daf8ac2d6": "已关联",
   "957f597e50409e51": "会话已完成",
@@ -15999,6 +16001,7 @@
       "c": "了解详情"
     }
   ],
+  "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
     "会话完成、失败或需要输入或批准时发送系统提醒。仅在此设备上打开 ",
     ["appName"],

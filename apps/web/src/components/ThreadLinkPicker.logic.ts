@@ -7,3 +7,15 @@ export function threadLinkMatcher(query: string, locale?: string) {
     text.toLocaleLowerCase(locale).includes(localQuery) ||
     normalizeSearchText(text).includes(foldedQuery);
 }
+
+export type ThreadLinkEmptyState = "searching" | "failed" | "none";
+
+export function threadLinkEmptyState(
+  rowCount: number,
+  isPending: boolean,
+  failed: boolean,
+): ThreadLinkEmptyState | null {
+  if (rowCount > 0) return null;
+  if (isPending) return "searching";
+  return failed ? "failed" : "none";
+}
