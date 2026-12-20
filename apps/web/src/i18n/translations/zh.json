@@ -20556,6 +20556,7 @@
       }
     ]
   ],
+  "22849e20dbb12061": "This connection can view branches and worktrees but cannot change them.",
   "0034e46e85c856c8": "The branch request failed.",
   "6f04479aa3123c2b": "已接受",
   "29299604c16fc252": "误报",

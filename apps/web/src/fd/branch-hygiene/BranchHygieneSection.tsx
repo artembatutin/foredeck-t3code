@@ -43,7 +43,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdEmpty, FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { CleanupDialog } from "./CleanupDialog";
-import { branchCountText } from "./outcome";
+import { branchCountText, readOnlyText } from "./outcome";
 import { branchHygieneEnvironment } from "./state";
 import { type BranchProject, useBranchActions } from "./useBranchActions";
 
@@ -122,6 +122,7 @@ function ProjectBranches({
   const own = summary?.remotes.find(({ deletable }) => deletable)?.name;
   const shownRemote = remote ?? own ?? summary?.remotes[0]?.name;
   const blocked = !actions.allowed || actions.pending !== null;
+  const readOnly = readOnlyText(actions.allowed, messages);
 
   return (
     <SettingsSection
@@ -194,6 +195,7 @@ function ProjectBranches({
             </>
           )}
         </div>
+        {readOnly === null ? null : <p className="text-muted-foreground text-xs">{readOnly}</p>}
         {actions.error === null || cleaning ? null : <FdInlineError>{actions.error}</FdInlineError>}
         {view === "worktrees" ? (
           <Worktrees project={project} disabled={blocked} onDelete={setConfirming} />
