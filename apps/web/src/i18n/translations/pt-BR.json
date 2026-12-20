@@ -20082,6 +20082,7 @@
   "7093490e3e3d7f13": "Mais precisos",
   "b0666712d61dddd1": "Mais rápidos",
   "4d8e39af5dac3ee2": "Todos os idiomas",
+  "0094a4ba49b20fe9": "Could not load the transcription models.",
   "49948e775d2c43a0": ["Este ambiente não consegue transcrever áudio: ", ["reason"], "."],
   "5dfc522fe7e3f728": [
     "As notas e os segundos por 30 s usam a ",

@@ -18719,6 +18719,7 @@
   "7093490e3e3d7f13": "最准确",
   "b0666712d61dddd1": "最快",
   "4d8e39af5dac3ee2": "所有语言",
+  "0094a4ba49b20fe9": "Could not load the transcription models.",
   "49948e775d2c43a0": ["此环境无法转写音频：", ["reason"], "。"],
   "5dfc522fe7e3f728": [
     "等级和每 30 秒耗时基于 Handy 的参考 ",

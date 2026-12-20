@@ -19102,6 +19102,7 @@
   "7093490e3e3d7f13": "가장 정확함",
   "b0666712d61dddd1": "가장 빠름",
   "4d8e39af5dac3ee2": "모든 언어",
+  "0094a4ba49b20fe9": "Could not load the transcription models.",
   "49948e775d2c43a0": ["이 환경에서는 오디오를 받아쓸 수 없습니다: ", ["reason"], "."],
   "5dfc522fe7e3f728": [
     "등급과 30초당 소요 초는 사용자의 하드웨어가 아닌 Handy 참조 ",
