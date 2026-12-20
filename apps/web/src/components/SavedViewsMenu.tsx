@@ -283,7 +283,11 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
                     )}`}
               </DialogTitle>
               <DialogDescription>
-                <T>Save your search, filters, and sort order on this device.</T>
+                {editor?.id ? (
+                  <T>Its search, filters, and sort order stay as saved.</T>
+                ) : (
+                  <T>Save your search, filters, and sort order on this device.</T>
+                )}
               </DialogDescription>
             </DialogHeader>
             <DialogPanel>
