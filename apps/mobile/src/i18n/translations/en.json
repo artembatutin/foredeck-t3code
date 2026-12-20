@@ -8379,6 +8379,7 @@
   "c2553b323479499a": "This app knows no other machines. Add them under Environments first.",
   "03860d65c4052ab5": "Checking which machines are already linked…",
   "78258a630e2c20fe": ["Linked from ", ["environment"]],
+  "6ae265d3fb660da8": "Could not load linked environments",
   "795a90347cecb382": "Expired. Link it again with a new pairing code.",
   "5b60debdda719afc": "Not answering right now.",
   "03620c7b7897054d": [

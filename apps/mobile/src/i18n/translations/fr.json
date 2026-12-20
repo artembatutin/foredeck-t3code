@@ -8592,6 +8592,7 @@
   "c2553b323479499a": "Cette app ne connaît aucune autre machine. Ajoutez-les d’abord dans Environnements.",
   "03860d65c4052ab5": "Vérification des machines déjà associées…",
   "78258a630e2c20fe": ["Associé depuis ", ["environment"]],
+  "6ae265d3fb660da8": "Could not load linked environments",
   "795a90347cecb382": "Expirée. Associez-la à nouveau avec un nouveau code d’appairage.",
   "5b60debdda719afc": "Ne répond pas pour le moment.",
   "03620c7b7897054d": [

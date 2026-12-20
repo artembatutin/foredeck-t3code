@@ -8493,6 +8493,7 @@
   "c2553b323479499a": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
   "78258a630e2c20fe": ["Länkad från ", ["environment"]],
+  "6ae265d3fb660da8": "Could not load linked environments",
   "795a90347cecb382": "Har gått ut. Länka den igen med en ny parkopplingskod.",
   "5b60debdda719afc": "Svarar inte just nu.",
   "03620c7b7897054d": [
