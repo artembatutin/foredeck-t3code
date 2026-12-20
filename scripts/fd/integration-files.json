@@ -1626,6 +1626,8 @@
     "apps/mobile/src/state/use-thread-composer-state.ts": "Shows the review comment images the draft had no room for in a Some images were not added alert, instead of the connection-error atom nothing reads.",
     "apps/mobile/src/state/use-thread-composer-state.test.ts": "Checks that a review comment whose images did not fit in the draft raises the Some images were not added alert, and that one whose images fit raises none.",
     "apps/web/src/components/projectScriptEditor.tsx": "Names the action Delete asks about by its saved name rather than the unsaved text in the name box, so the question names the action that is deleted.",
-    "apps/web/src/components/projectScriptEditor.browser.test.tsx": "Checks that Delete's confirmation names the saved action whatever the name box holds, that Cancel keeps the typed name, and that confirming deletes the opened action."
+    "apps/web/src/components/projectScriptEditor.browser.test.tsx": "Checks that Delete's confirmation names the saved action whatever the name box holds, that Cancel keeps the typed name, and that confirming deletes the opened action.",
+    "apps/web/src/components/settings/BackgroundActivitySettings.tsx": "Says that Battery saver turns automatic Git fetch off and that a Git fetch interval of 0 turns it off; the profiles and the server already read 0 as off, and the settings gave no line explaining it.",
+    "apps/web/src/components/settings/BackgroundActivitySettings.browser.test.tsx": "Checks the Battery saver and Balanced row descriptions and the Advanced dialog's Git fetch interval description."
   }
 }

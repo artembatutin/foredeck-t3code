@@ -58,7 +58,9 @@ const BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS: Record<BackgroundActivityProfile
   performance: msg(
     "Allows scoped background probes while any subscribed client remains connected.",
   ),
-  "battery-saver": msg("Also pauses background probes when the host or client is on battery."),
+  "battery-saver": msg(
+    "Also pauses background probes when the host or client is on battery, and turns automatic Git fetch off.",
+  ),
 };
 
 const BACKGROUND_ACTIVITY_BOOLEAN_OVERRIDES: ReadonlyArray<{
@@ -185,7 +187,7 @@ function BackgroundActivityAdvancedDialog({
                   {searchableSetting("git-fetch-interval").title}
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  <T>Refresh remote branch status in the background.</T>
+                  <T>Refresh remote branch status in the background. 0 turns it off.</T>
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
