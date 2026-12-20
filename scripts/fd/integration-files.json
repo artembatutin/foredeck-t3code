@@ -1,5 +1,8 @@
 {
   "integrationFiles": {
+    "apps/web/src/components/settings/SnapShotSettings.tsx": "Shows the capture shortcut row's line through snapShotShortcutStatusLine, so recording the shortcut already saved no longer says it is ready to save.",
+    "apps/web/src/components/settings/SnapShotSettings.logic.ts": "Adds snapShotShortcutStatusLine, the pure choice of the capture shortcut row's line from recording, whether the shortcut changed, the conflict, the check and the fallback.",
+    "apps/web/src/components/settings/SnapShotSettings.logic.test.ts": "Checks snapShotShortcutStatusLine for an unchanged shortcut, recording, and a changed shortcut's conflict, check, readiness and refusal.",
     "apps/web/src/components/settings/SecretsSettings.tsx": "Says when the session can view secret providers but lacks the grant to change them, and drops the empty state's add instruction then, through secretProvidersNotice.",
     "apps/web/src/components/settings/SecretsSettings.logic.ts": "Adds secretProvidersNotice, the pure choice of the secret providers section's note and empty-state description from the access kind and project scope.",
     "apps/web/src/components/settings/SecretsSettings.logic.test.ts": "Checks secretProvidersNotice for read-only, editable, loading, unavailable, error and project-scoped access.",

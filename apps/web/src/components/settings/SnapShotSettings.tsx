@@ -35,6 +35,7 @@ import { commandLabel } from "./KeybindingsSettings.logic";
 import {
   snapShotStatus,
   snapShotShortcutStatus,
+  snapShotShortcutStatusLine,
   snapShotSetupButtonLabel,
   snapShotUnavailableMessage,
   snapShotSoundPatch,
@@ -265,21 +266,28 @@ export function SnapShotSettings() {
       }),
   });
 
-  const shortcutStatus = recording
-    ? gt`Press your shortcut. Esc cancels.`
-    : candidateConflict
-      ? gt`T3 Code already uses this for "${{ command: commandLabel(candidateConflict, messages) }}".`
-      : shortcutCheck.status === "checking"
-        ? gt`Checking shortcut…`
-        : shortcutCheck.availability
-          ? shortcutCheck.availability.available
+  const shortcutStatusLine = snapShotShortcutStatusLine({
+    recording,
+    shortcutChanged,
+    conflict: candidateConflict,
+    check: shortcutCheck,
+    fallback:
+      state?.mode === "portal" && !state.shortcutLabel && isModifierPairShortcut(displayShortcut)
+        ? gt`Try a shortcut such as Ctrl+Shift+2.`
+        : snapShotShortcutStatus(state, messages),
+  });
+  const shortcutStatus =
+    shortcutStatusLine.kind === "recording"
+      ? gt`Press your shortcut. Esc cancels.`
+      : shortcutStatusLine.kind === "conflict"
+        ? gt`T3 Code already uses this for "${{ command: commandLabel(shortcutStatusLine.conflict, messages) }}".`
+        : shortcutStatusLine.kind === "checking"
+          ? gt`Checking shortcut…`
+          : shortcutStatusLine.kind === "ready"
             ? gt`Ready to save.`
-            : shortcutCheck.availability.message
-          : state?.mode === "portal" &&
-              !state.shortcutLabel &&
-              isModifierPairShortcut(displayShortcut)
-            ? gt`Try a shortcut such as Ctrl+Shift+2.`
-            : snapShotShortcutStatus(state, messages);
+            : shortcutStatusLine.kind === "refused"
+              ? shortcutStatusLine.message
+              : shortcutStatusLine.status;
 
   const openSetup = async (requested: CaptureSetupStep | "resume" = "resume") => {
     if (!state || setupBusy) return;
