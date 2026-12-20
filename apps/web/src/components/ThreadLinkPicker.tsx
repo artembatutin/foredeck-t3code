@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import { useThreadSearch } from "~/state/queries";
 
-import { threadLinkMatcher } from "./ThreadLinkPicker.logic";
+import { threadLinkEmptyState, threadLinkMatcher } from "./ThreadLinkPicker.logic";
 import { Command, CommandInput, CommandItem, CommandList } from "./ui/command";
 
 type ThreadShell = ReturnType<typeof useVisibleThreadShells>[number];
@@ -28,7 +28,7 @@ export function ThreadLinkPicker({
   const projects = useProjects();
   const [query, setQuery] = useState("");
   // Mounts older settled threads matching the query, which shells may leave out.
-  useThreadSearch([environmentId], query, { titlesOnly: true });
+  const search = useThreadSearch([environmentId], query, { titlesOnly: true });
   const projectNames = new Map(
     projects
       .filter((project) => project.environmentId === environmentId)
@@ -43,13 +43,20 @@ export function ThreadLinkPicker({
         matches(`${thread.title} ${projectNames.get(thread.projectId) ?? ""}`),
     )
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const emptyState = threadLinkEmptyState(candidates.length, search.isPending, search.failed);
   return (
     <Command mode="none" value={query} onValueChange={setQuery} aria-label={gt`Choose a thread`}>
       <CommandInput placeholder={gt`Search threads or projects...`} disabled={pending} />
       <CommandList className="max-h-80 overflow-y-auto">
-        {candidates.length === 0 ? (
-          <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-            <T>No active threads found.</T>
+        {emptyState !== null ? (
+          <div role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">
+            {emptyState === "searching" ? (
+              <T>Searching threads…</T>
+            ) : emptyState === "failed" ? (
+              <T>Couldn't search older threads.</T>
+            ) : (
+              <T>No active threads found.</T>
+            )}
           </div>
         ) : (
           candidates.map((thread) => {

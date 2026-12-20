@@ -6633,6 +6633,7 @@
   ],
   "77494a56d6315a2e": "Klona via",
   "1c7a3992dd8e38af": "Kopiera ignorerade filer",
+  "9bbecec926c3b695": "Försök igen",
   "7d4bb884e519b298": "Filerna kopieras när kloningen är klar. Mappar som git ignorerar helt, som node_modules, utelämnas.",
   "10da7d087cc8511f": "Stäng",
   "68c3fc91482c027e": "Stäng (Esc)",
@@ -8163,6 +8164,8 @@
   "1f5e04895bb5ed00": ["Tråd, ", ["title"]],
   "06bdcfa05cbfd906": "Välj en tråd",
   "113f80410a1d881b": "Sök trådar eller projekt...",
+  "1d8d91aaf8102116": "Searching threads…",
+  "a7301b3ea5084f7f": "Couldn't search older threads.",
   "2f664754d005d9a7": "Inga aktiva trådar hittades.",
   "6095e59daf8ac2d6": "Länkad",
   "957f597e50409e51": "Tråden slutfördes",
@@ -10177,7 +10180,6 @@
       "v": "v"
     }
   ],
-  "9bbecec926c3b695": "Försök igen",
   "de5331276861cb54": "Kopiera meddelande",
   "e9425ec49c42b470": "Tanke",
   "eb3d2650a8b6632a": "Webbsökning",
@@ -16158,9 +16160,11 @@
   "0868ef671189f03c": "Misslyckades",
   "11323027ec760800": "Värdar på samma dator hoppas över.",
   "28dc849a7db65cd8": "SSH-mål",
+  "be84590611d8a32b": "Enter one SSH destination, such as user@host or an SSH alias, with no spaces. Put the port and key under SSH options.",
   "3b4e21681f58e79f": "SSH-alternativ",
   "fb6aec30fa6cb71c": "Identitetsfil",
   "314f73e9224b0f02": "Valfritt. Löses separat i varje miljö.",
+  "1050718cbc05d154": "The port is a whole number from 1 to 65535.",
   "3c19380bfa6b6f38": "Testa anslutning",
   "0b94a344e96fcd76": "Redan tillgänglig lokalt",
   "6f07262f55e55748": "Ansluten",
@@ -17163,6 +17167,7 @@
       "c": "Mer info"
     }
   ],
+  "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
     "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan ",
     ["appName"],
@@ -22660,6 +22665,7 @@
   "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
   "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
   "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
+  "61eb4b3061c7057d": ["Removed ", ["name"]],
   "9d4cdf63ca7a1b9c": [
     "Återanvändbara promptar för ",
     ["label"],

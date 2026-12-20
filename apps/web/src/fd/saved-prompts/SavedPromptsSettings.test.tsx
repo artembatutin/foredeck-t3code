@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   settings: null as unknown as { savedPrompts: Prompt[] },
   otherCheckout: null as { savedPrompts: Prompt[] } | null,
   update: vi.fn(),
+  toastAdd: vi.fn((_toast: unknown) => "toast-1"),
   writable: true,
 }));
 
@@ -22,6 +23,9 @@ vi.mock("~/components/ui/button", () => ({
 }));
 vi.mock("~/components/ui/input", () => ({
   Input: (props: object) => <input {...props} />,
+}));
+vi.mock("~/components/ui/toast", () => ({
+  toastManager: { add: mocks.toastAdd, close: vi.fn() },
 }));
 vi.mock("~/components/ui/textarea", () => ({
   Textarea: (props: object) => <textarea {...props} />,
@@ -80,6 +84,7 @@ beforeEach(() => {
   mocks.settings = { savedPrompts: [REVIEW, FIX] };
   mocks.otherCheckout = null;
   mocks.update.mockReset();
+  mocks.toastAdd.mockClear();
   mocks.writable = true;
 });
 afterEach(async () => {
@@ -190,4 +195,38 @@ it("cannot edit when the checkouts keep different lists", async () => {
   mocks.otherCheckout = { savedPrompts: [FIX] };
   const section = await render();
   expect(button(section, "Edit Review branch").props.disabled).toBe(true);
+});
+
+type UndoToast = { title: string; actionProps: { children: string; onClick: () => void } };
+const removeFirst = async () => {
+  const section = await render();
+  await act(async () => button(section, "Remove Review branch").props.onClick());
+  expect(mocks.update).toHaveBeenCalledExactlyOnceWith({ savedPrompts: [FIX] });
+  expect(mocks.toastAdd).toHaveBeenCalledOnce();
+  const toast = mocks.toastAdd.mock.calls[0]![0] as UndoToast;
+  expect(toast.title).toContain("Review branch");
+  expect(toast.actionProps.children).toBe("Undo");
+  return { section, undo: toast.actionProps.onClick };
+};
+const rerender = async (section: ReactTestRenderer) => {
+  await act(async () => section.update(<SavedPromptsSettings />));
+};
+
+it("offers Undo that puts a removed prompt back where it was", async () => {
+  const { section, undo } = await removeFirst();
+  mocks.settings = { savedPrompts: [FIX] };
+  await rerender(section);
+
+  await act(async () => undo());
+  expect(mocks.update).toHaveBeenCalledTimes(2);
+  expect(mocks.update).toHaveBeenLastCalledWith({ savedPrompts: [REVIEW, FIX] });
+});
+
+it("writes nothing on Undo when another prompt took the removed one's name", async () => {
+  const { section, undo } = await removeFirst();
+  mocks.settings = { savedPrompts: [FIX, { id: "c", name: "review BRANCH", prompt: "Other." }] };
+  await rerender(section);
+
+  await act(async () => undo());
+  expect(mocks.update).toHaveBeenCalledOnce();
 });

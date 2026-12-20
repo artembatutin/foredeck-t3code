@@ -144,6 +144,7 @@ export function PullRequestThreadDialog({
       pullRequestResolution.isPending ||
       pullRequestResolution.isFetching);
   const statusTone = pullRequestStatusTone(resolvedPullRequest?.state);
+  const primaryMode = worktreeUnavailableReason || !canOperateThread ? "local" : "worktree";
 
   const handleConfirm = async (mode: "local" | "worktree") => {
     if (
@@ -297,7 +298,7 @@ export function PullRequestThreadDialog({
                 }
                 event.preventDefault();
                 if (!isResolving && !preparePullRequestThreadAction.isPending) {
-                  void handleConfirm("worktree");
+                  void handleConfirm(primaryMode);
                 }
               }}
             />
@@ -363,7 +364,7 @@ export function PullRequestThreadDialog({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant={primaryMode === "local" ? "default" : "outline"}
             onClick={() => handleConfirm("local")}
             disabled={
               !preparePullRequestThreadAction.isAllowed ||
@@ -380,6 +381,7 @@ export function PullRequestThreadDialog({
           <Button
             type="button"
             size="sm"
+            variant={primaryMode === "worktree" ? "default" : "outline"}
             onClick={() => handleConfirm("worktree")}
             disabled={
               !preparePullRequestThreadAction.isAllowed ||

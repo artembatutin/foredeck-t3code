@@ -6753,6 +6753,7 @@
   ],
   "77494a56d6315a2e": "Klonen über",
   "1c7a3992dd8e38af": "Ignorierte Dateien kopieren",
+  "9bbecec926c3b695": "Wiederholen",
   "7d4bb884e519b298": "Dateien werden nach dem Klonen kopiert. Ordner, die git komplett ignoriert, etwa node_modules, werden ausgelassen.",
   "10da7d087cc8511f": "Schließen",
   "68c3fc91482c027e": "Schließen (Esc)",
@@ -8277,6 +8278,8 @@
   "1f5e04895bb5ed00": ["Thread, ", ["title"]],
   "06bdcfa05cbfd906": "Thread wählen",
   "113f80410a1d881b": "Threads oder Projekte durchsuchen...",
+  "1d8d91aaf8102116": "Searching threads…",
+  "a7301b3ea5084f7f": "Couldn't search older threads.",
   "2f664754d005d9a7": "Keine aktiven Threads gefunden.",
   "6095e59daf8ac2d6": "Verknüpft",
   "957f597e50409e51": "Thread abgeschlossen",
@@ -10305,7 +10308,6 @@
       "v": "v"
     }
   ],
-  "9bbecec926c3b695": "Wiederholen",
   "de5331276861cb54": "Nachricht kopieren",
   "e9425ec49c42b470": "Gedanke",
   "eb3d2650a8b6632a": "Websuche",
@@ -16280,9 +16282,11 @@
   "0868ef671189f03c": "Fehlgeschlagen",
   "11323027ec760800": "Hosts auf demselben Rechner werden übersprungen.",
   "28dc849a7db65cd8": "SSH-Ziel",
+  "be84590611d8a32b": "Enter one SSH destination, such as user@host or an SSH alias, with no spaces. Put the port and key under SSH options.",
   "3b4e21681f58e79f": "SSH-Optionen",
   "fb6aec30fa6cb71c": "Identitätsdatei",
   "314f73e9224b0f02": "Optional. Wird in jeder Umgebung separat aufgelöst.",
+  "1050718cbc05d154": "The port is a whole number from 1 to 65535.",
   "3c19380bfa6b6f38": "Verbindung testen",
   "0b94a344e96fcd76": "Lokal bereits verfügbar",
   "6f07262f55e55748": "Verbunden",
@@ -17304,6 +17308,7 @@
       "c": "Mehr Infos"
     }
   ],
+  "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
     "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange ",
     ["appName"],
@@ -22843,6 +22848,7 @@
   "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
   "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
   "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
+  "61eb4b3061c7057d": ["Removed ", ["name"]],
   "9d4cdf63ca7a1b9c": [
     "Wiederverwendbare Prompts für ",
     ["label"],

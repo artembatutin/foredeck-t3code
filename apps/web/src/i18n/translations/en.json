@@ -6533,6 +6533,7 @@
   ],
   "77494a56d6315a2e": "Clone over",
   "1c7a3992dd8e38af": "Copy ignored files",
+  "9bbecec926c3b695": "Retry",
   "7d4bb884e519b298": "Files are copied after the clone finishes. Folders git ignores whole, like node_modules, are left out.",
   "10da7d087cc8511f": "Close",
   "68c3fc91482c027e": "Close (Esc)",
@@ -8059,6 +8060,8 @@
   "1f5e04895bb5ed00": ["Thread, ", ["title"]],
   "06bdcfa05cbfd906": "Choose a thread",
   "113f80410a1d881b": "Search threads or projects...",
+  "1d8d91aaf8102116": "Searching threads…",
+  "a7301b3ea5084f7f": "Couldn't search older threads.",
   "2f664754d005d9a7": "No active threads found.",
   "6095e59daf8ac2d6": "Linked",
   "957f597e50409e51": "Thread completed",
@@ -10036,7 +10039,6 @@
       "v": "v"
     }
   ],
-  "9bbecec926c3b695": "Retry",
   "de5331276861cb54": "Copy message",
   "e9425ec49c42b470": "Thought",
   "eb3d2650a8b6632a": "Web search",
@@ -16008,9 +16010,11 @@
   "0868ef671189f03c": "Failed",
   "11323027ec760800": "Hosts on the same machine are skipped.",
   "28dc849a7db65cd8": "SSH target",
+  "be84590611d8a32b": "Enter one SSH destination, such as user@host or an SSH alias, with no spaces. Put the port and key under SSH options.",
   "3b4e21681f58e79f": "SSH options",
   "fb6aec30fa6cb71c": "Identity file",
   "314f73e9224b0f02": "Optional. Resolved separately on each environment.",
+  "1050718cbc05d154": "The port is a whole number from 1 to 65535.",
   "3c19380bfa6b6f38": "Test connection",
   "0b94a344e96fcd76": "Already available locally",
   "6f07262f55e55748": "Connected",
@@ -17015,6 +17019,7 @@
       "c": "More info"
     }
   ],
+  "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
     "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while ",
     ["appName"],
@@ -22482,6 +22487,7 @@
   "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
   "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
   "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
+  "61eb4b3061c7057d": ["Removed ", ["name"]],
   "9d4cdf63ca7a1b9c": [
     "Reusable prompts for ",
     ["label"],

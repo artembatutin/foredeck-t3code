@@ -20,6 +20,7 @@ import { DeviceHostAvailability } from "../device/DeviceHostAvailability";
 import { useHostConnectionChecks } from "./useHostConnectionChecks";
 import {
   deviceHostConnectionKey,
+  deviceHostDraftProblems,
   parseDeviceHostDraft,
   type DeviceHostCheckTarget,
 } from "./deviceHostConnectionChecks";
@@ -87,6 +88,7 @@ function DeviceHostEditorForm({
   const checking = Object.values(results ?? {}).some((check) => check.status === "pending");
   const input = parseDeviceHostDraft({ ...draft, label: draft.label.trim() || draft.target });
   const valid = Option.isSome(input);
+  const problems = deviceHostDraftProblems(draft);
   const failed = Object.values(results ?? {}).filter((check) => check.status === "failed").length;
   const checksOpen =
     targets.length === 1 ||
@@ -152,6 +154,14 @@ function DeviceHostEditorForm({
             placeholder={gt`user@host or SSH alias`}
           />
         </label>
+        {problems.includes("target") ? (
+          <p className="text-xs text-destructive" role="alert">
+            <T>
+              Enter one SSH destination, such as user@host or an SSH alias, with no spaces. Put the
+              port and key under SSH options.
+            </T>
+          </p>
+        ) : null}
         <details
           open={host.port !== undefined || host.identityFile !== undefined || undefined}
           className="text-sm"
@@ -202,6 +212,11 @@ function DeviceHostEditorForm({
             <T>Optional. Resolved separately on each environment.</T>
           </p>
         </details>
+        {problems.includes("port") ? (
+          <p className="text-xs text-destructive" role="alert">
+            <T>The port is a whole number from 1 to 65535.</T>
+          </p>
+        ) : null}
         <Collapsible
           open={checksOpen}
           onOpenChange={(open) => setExpandedChecks({ key: connectionKey, open })}

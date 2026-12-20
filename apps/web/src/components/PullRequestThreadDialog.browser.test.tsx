@@ -395,3 +395,103 @@ it("clears the branch search query when selecting or creating a branch with Ente
   await userEvent.click(trigger);
   await expect.element(searchInput).toHaveValue("");
 });
+
+async function pressEnterInReferenceBox(
+  name: string,
+  worktreeUnavailableReason: string | undefined,
+) {
+  const environmentId = EnvironmentId.make(`${name}-env`);
+  const threadId = ThreadId.make(`${name}-thread`);
+  const pullRequest = {
+    number: 42,
+    title: "Add checkout",
+    url: "https://github.com/acme/demo/pull/42",
+    baseBranch: "main",
+    headBranch: "feature/checkout",
+    state: "open",
+  } as const;
+  const sessionAtom = Atom.make(
+    AsyncResult.success({
+      authenticated: true,
+      scopes: [AuthSourceControlWriteScope, AuthOrchestrationOperateScope],
+    }),
+  );
+  using _session = vi
+    .spyOn(environmentSession, "sessionStateAtom")
+    .mockReturnValue(sessionAtom as never);
+  using _resolve = vi
+    .spyOn(gitEnvironment, "pullRequestResolution")
+    .mockReturnValue(Atom.make(AsyncResult.success({ pullRequest })) as never);
+  using prepare = vi.spyOn(gitEnvironment.preparePullRequestThread, "run").mockReturnValue(
+    Effect.succeed({
+      pullRequest,
+      branch: pullRequest.headBranch,
+      worktreePath: null,
+      isOnPullRequestHead: true,
+    }) as never,
+  );
+
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <PullRequestThreadDialog
+        environmentId={environmentId}
+        cwd="/repo"
+        open
+        initialReference="#42"
+        threadId={threadId}
+        worktreeUnavailableReason={worktreeUnavailableReason}
+        onOpenChange={() => {}}
+        onPrepared={() => {}}
+      />
+    </AppAtomRegistryProvider>,
+  );
+
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByText("Add checkout")).toBeVisible();
+  await userEvent.click(dialog.getByRole("textbox"));
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+  return prepare.mock.calls.map(([, { input }]) => input.mode);
+}
+
+it("checks out locally on Enter when a worktree cannot be used", async () => {
+  const modes = await pressEnterInReferenceBox(
+    "enter-local",
+    "Worktrees are unavailable for this project.",
+  );
+  expect(modes).toEqual(["local"]);
+});
+
+it("checks out in a worktree on Enter when a worktree can be used", async () => {
+  const modes = await pressEnterInReferenceBox("enter-worktree", undefined);
+  expect(modes).toEqual(["worktree"]);
+});
+
+it("fills the Local button when a worktree cannot be used", async () => {
+  const environmentId = EnvironmentId.make("primary-local-env");
+  using _resolve = vi
+    .spyOn(gitEnvironment, "pullRequestResolution")
+    .mockReturnValue(Atom.make(AsyncResult.initial<GitResolvePullRequestResult, never>(true)));
+
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <PullRequestThreadDialog
+        environmentId={environmentId}
+        cwd="/repo"
+        open
+        initialReference={null}
+        threadId={ThreadId.make("primary-local-thread")}
+        worktreeUnavailableReason="Worktrees are unavailable for this project."
+        onOpenChange={() => {}}
+        onPrepared={() => {}}
+      />
+    </AppAtomRegistryProvider>,
+  );
+
+  const dialog = page.getByRole("dialog");
+  const local = dialog.getByRole("button", { name: "Local" }).element();
+  const worktree = dialog.getByRole("button", { name: "Worktree" }).element();
+  const cancel = dialog.getByRole("button", { name: "Cancel" }).element();
+  expect(worktree.className).toBe(cancel.className);
+  expect(local.className).not.toBe(cancel.className);
+});

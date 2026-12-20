@@ -74,3 +74,23 @@ export function editSavedPrompt(
   if ("refusal" in checked) return checked;
   return { prompts: prompts.map((entry) => (entry.id === input.id ? checked : entry)) };
 }
+
+/**
+ * Puts a removed prompt back at `index` (or at the end of a shorter list), or null when the list
+ * already holds its id or its name without regard to case, or is full.
+ */
+export function restoreSavedPrompt(
+  prompts: readonly SavedPrompt[],
+  removed: SavedPrompt,
+  index: number,
+): readonly SavedPrompt[] | null {
+  const key = removed.name.toLocaleLowerCase();
+  if (
+    prompts.length >= SAVED_PROMPTS_MAX ||
+    prompts.some((entry) => entry.id === removed.id || entry.name.toLocaleLowerCase() === key)
+  ) {
+    return null;
+  }
+  const at = Math.min(index, prompts.length);
+  return [...prompts.slice(0, at), removed, ...prompts.slice(at)];
+}

@@ -35,6 +35,7 @@ import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkflowSubjectOpener, workflowSubjectLine } from "./WorkflowSubject";
+import { showsWorkflowsEmptyState } from "./workflowsEmptyState";
 
 const TABS = [
   {
@@ -254,7 +255,13 @@ export function WorkflowsScreen() {
   const withRuns = sections.flatMap(({ environment, snapshot }) =>
     snapshot !== null && snapshot.runs.length > 0 ? [{ environment, snapshot }] : [],
   );
-  const settled = sections.every(({ snapshot, error }) => snapshot !== null || error !== null);
+  const showsEmptyState = showsWorkflowsEmptyState(
+    sections.map(({ snapshot, error }) => ({
+      loaded: snapshot !== null,
+      failed: snapshot === null && error !== null,
+      hasRuns: snapshot !== null && snapshot.runs.length > 0,
+    })),
+  );
   // Open on the most pressing list any environment has.
   const opening =
     TAB_ORDER.find((candidate) =>
@@ -298,7 +305,7 @@ export function WorkflowsScreen() {
           : [],
       )}
       {withRuns.length === 0 ? (
-        settled ? (
+        showsEmptyState ? (
           <EmptyState
             variant="plain"
             title={gt`No workflow runs yet`}
