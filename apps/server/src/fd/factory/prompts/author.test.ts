@@ -45,16 +45,15 @@ describe("renderAuthorPrompt", () => {
     expect(prompt).not.toContain("verify command");
   });
 
-  it("requires tests that fail without their change, self-review, foreground checks, a commit before the turn ends, server-owned full verification and stops for credentials or owner decisions", () => {
+  it("requires tests that fail without their change, self-review, foreground checks, a commit before the turn ends, server-owned full verification and asks the owner through the tool, not a stop-and-say-so rule", () => {
     const prompt = renderAuthorPrompt({ item, branch: "feature/export", verifyCommand: null });
 
     expect(prompt).toContain("Review your own diff before you commit.");
     expect(prompt).toContain(
       "Run focused checks while you work. The server runs the project's full verification after you finish.",
     );
-    expect(prompt).toContain(
-      "Stop and say so when you need credentials you do not have or a decision only the owner can make.",
-    );
+    expect(prompt).toContain(ASK_OWNER);
+    expect(prompt).not.toContain("Stop and say so");
     expect(prompt).toContain(
       "Run checks in the foreground and wait for their results. Factory reads the branch the moment your turn ends, whatever is still running, and marking background work as awaited with `t3_background_wait` does not hold the turn open. When a check ends up in the background, run it again in the foreground with the longest time limit your shell allows, in smaller parts when it does not fit; never end your turn planning to pick a result up later. When a check still cannot finish inside the turn, commit and say in your summary which check was not seen to pass.",
     );
@@ -116,7 +115,7 @@ describe("renderAuthorPrompt", () => {
       rulesOverride: "Project rules",
     });
 
-    expect(prompt).toContain("Project rules");
+    expect(prompt).toContain("\n\nProject rules\n\n");
     expect(prompt).not.toContain(DEPENDENT_TESTS);
   });
 });
@@ -272,7 +271,6 @@ describe("a delivery across repositories", () => {
       - Never push, merge, switch branches, edit outside this worktree or rewrite existing commits.
       - Never name an AI agent, model or provider in commits, and add no AI attribution (Generated-by, Assisted-by, generated with, AI co-authors).
       - Leave the Work item's status alone; Factory updates it.
-      - Stop and say so when you need credentials you do not have or a decision only the owner can make.
       - Do not edit \`tasks/export.md\` in this worktree.
 
       When the description lists no acceptance criteria, first infer them: the few observable behaviors it asks for, each one a test can check. Build to those, without widening the task.

@@ -259,6 +259,7 @@ describe("a repair turn's ask-owner section", () => {
       renderFixReviewPrompt(reviewInput),
     ]) {
       expect(prompt).toContain(`\n\n${ASK_OWNER}\n\nRules:\n`);
+      expect(prompt).not.toContain("Stop and say so");
     }
   });
 
@@ -835,7 +836,6 @@ describe("repair turns across repositories", () => {
       - Work on \`work/fd-aaaaaa\`: never push, merge, switch branches, edit outside this worktree or rewrite existing commits.
       - Commit with Conventional Commits (\`type(scope): summary\`) and leave the worktree clean: nothing staged, modified or untracked.
       - Never name an AI agent, model or provider in commits, and add no AI attribution (Generated-by, Assisted-by, generated with, AI co-authors).
-      - Stop and say so when you need credentials you do not have or a decision only the owner can make.
 
       Reply with the cause you found, what you changed and the committed tests that cover it."
     `);
@@ -865,7 +865,6 @@ describe("repair turns across repositories", () => {
       - Work on \`work/fd-aaaaaa\`: never push, merge, switch branches, edit outside this worktree or rewrite existing commits.
       - Commit with Conventional Commits (\`type(scope): summary\`) and leave the worktree clean: nothing staged, modified or untracked.
       - Never name an AI agent, model or provider in commits, and add no AI attribution (Generated-by, Assisted-by, generated with, AI co-authors).
-      - Stop and say so when you need credentials you do not have or a decision only the owner can make.
 
       Finish with a reply that goes through the findings by id: what you changed for each and the committed tests that cover it, or why it needs no change. The reviewer checks your reply against the code."
     `);
