@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type {
   StorageCleanupReport,
   StorageCleanupSettings,
@@ -400,6 +401,9 @@ const storageCleanupPermissionsAtom = environmentAtomList(
   serverEnvironment.runStorageCleanup.permissionAtom,
 );
 
+const commandFailureText = (error: unknown) =>
+  error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
+
 function CleanupSection() {
   const messages = useMessages();
   const setting = useSearchableSetting();
@@ -496,7 +500,7 @@ function CleanupSection() {
             toastManager.add({
               type: "error",
               title: gt`Could not run cleanup on ${{ label: environment.label }}`,
-              description: String(squashAtomCommandFailure(result)),
+              description: commandFailureText(squashAtomCommandFailure(result)),
             });
           }
         }),

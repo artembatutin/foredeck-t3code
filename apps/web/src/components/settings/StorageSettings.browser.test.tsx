@@ -1,6 +1,12 @@
 import { act, fakeTimers, render, type Screen } from "../../../test/render";
 import { RegistryProvider } from "@effect/atom-react";
-import { DEFAULT_SERVER_SETTINGS, type StorageCleanupReport } from "@t3tools/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  EnvironmentAuthorizationError,
+  type StorageCleanupReport,
+} from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -94,6 +100,7 @@ vi.mock(import("../ui/toast"), async (original) => {
   return { ...actual, toastManager: { ...actual.toastManager, add: vi.fn() } };
 });
 
+import { toastManager } from "../ui/toast";
 import { StorageCleanupSections } from "./StorageSettings";
 
 function setup() {
@@ -118,6 +125,7 @@ function setup() {
   state.report = null;
   state.run.mockReset();
   state.update.mockReset();
+  vi.mocked(toastManager.add).mockClear();
 }
 
 function setRetentionValues(
@@ -377,4 +385,50 @@ it("settles mixed retention statuses independently across selected machines", as
   await screen.rerender(panel());
   await advance(300);
   await expect.element(screen.getByTestId("logs-retention-status")).not.toBeInTheDocument();
+});
+
+it.each([
+  {
+    kind: "a tagged error",
+    cause: Cause.fail<unknown>(
+      new EnvironmentAuthorizationError({
+        message: "This client may not change settings here.",
+        requiredScope: "settings:write",
+      }),
+    ),
+    description: "This client may not change settings here.",
+  },
+  {
+    kind: "a failure that is not an Error",
+    cause: Cause.fail<unknown>(42),
+    description: "42",
+  },
+])("says why cleanup could not run after $kind", async ({ cause, description }) => {
+  setup();
+  setRetentionValues([8], [null], ["env-a"]);
+  state.run.mockResolvedValue(AsyncResult.failure(cause));
+  await using screen = await render(panel());
+
+  await act(async () => deleteButton(screen.container).click());
+
+  await vi.waitFor(() =>
+    expect(toastManager.add).toHaveBeenCalledExactlyOnceWith({
+      type: "error",
+      title: "Could not run cleanup on env-a",
+      description,
+    }),
+  );
+});
+
+it("shows no toast when the cleanup command is interrupted", async () => {
+  setup();
+  setRetentionValues([8], [null], ["env-a"]);
+  state.run.mockResolvedValue(AsyncResult.failure(Cause.interrupt()));
+  await using screen = await render(panel());
+
+  await act(async () => deleteButton(screen.container).click());
+
+  await vi.waitFor(() => expect(state.run).toHaveBeenCalledOnce());
+  await act(async () => {});
+  expect(toastManager.add).not.toHaveBeenCalled();
 });
