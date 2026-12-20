@@ -6,16 +6,24 @@ import { describe, expect, it } from "vite-plus/test";
 const SRC = NodePath.resolve(import.meta.dirname, "../..");
 const BOOT_ERROR = "lib/bootError.ts";
 
-const FILES_THAT_NAME_THE_APP = [BOOT_ERROR];
+const FILES_THAT_NAME_THE_APP = [
+  BOOT_ERROR,
+  "components/sidebar/SidebarHostPressureWarning.tsx",
+  "components/chat/ThreadDetailsMachineLoad.tsx",
+  "components/settings/DatabaseStorageNotice.tsx",
+];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
 
 describe("web app product name", () => {
-  it.each(FILES_THAT_NAME_THE_APP)("%s names the app Foredeck, not T3 Code", (file) => {
-    const source = read(file);
-    expect(source).not.toContain("T3 Code");
-    expect(source).toContain("FOREDECK_PRODUCT_NAME");
-  });
+  it.each(FILES_THAT_NAME_THE_APP)(
+    "%s names the app from FOREDECK_PRODUCT_NAME or APP_BASE_NAME, not T3 Code",
+    (file) => {
+      const source = read(file);
+      expect(source).not.toContain("T3 Code");
+      expect(source).toMatch(/FOREDECK_PRODUCT_NAME|APP_BASE_NAME/);
+    },
+  );
 
   it("does not send a failed start to the upstream download page or repository", () => {
     const source = read(BOOT_ERROR);

@@ -10723,7 +10723,7 @@
   "2a38ecc77815d9a8": "Os agentes ficam esperando enquanto o sistema libera memória.",
   "b4d3e3d43fd03323": "Disco",
   "76e2fbdd0af19a6b": [["free"], " livres"],
-  "b1f5101e4ce5006d": "Onde o T3 Code guarda seus dados e worktrees",
+  "d087bb97c50418cd": ["Where ", ["product"], " keeps its data and worktrees"],
   "8ab1235557b08956": "Escolha o que mostrar",
   "f3e7ef7251a8e6f4": "Adicionado ao editor de mensagens",
   "14f9582ca9470f21": "A tarefa está no editor de mensagens. Revise e envie.",
@@ -16204,14 +16204,12 @@
   "60edca873aeab5aa": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Execute o comando em cada máquina para recuperá-lo. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se ele hospedar o ambiente.",
   "63e94f9165c2d8be": [["amount"], " em ", ["environment"]],
   "5e566004b35a229c": ["Recuperando ", ["amount"], " em ", ["environment"]],
-  "b1212aaa86cd9e37": [
-    "O T3 Code nessa máquina reinicia e volta em cerca de ",
-    ["minutes"],
-    " min."
-  ],
+  "667bfd130e61534d": [["product"], " there restarts and is back in about ", ["minutes"], " min."],
   "891e6a0042a5823d": ["Não foi possível recuperar espaço em ", ["environment"]],
-  "ef19ce3a31623053": [
-    "Reinicia o T3 Code nessa máquina. Ele ficará offline por cerca de ",
+  "33367cd73086b623": [
+    "Restarts ",
+    ["product"],
+    " there. It will be offline for about ",
     ["minutes"],
     " min."
   ],
@@ -16231,18 +16229,22 @@
     },
     "?"
   ],
-  "40864ced7f2450e1": [
-    "O T3 Code em ",
+  "76b18ef4fdabc153": [
     {
       "i": 1,
       "v": "v"
     },
-    " para, recria o banco de dados e inicia novamente. Ele ficará offline por cerca de ",
+    " on ",
     {
       "i": 2,
       "v": "v"
     },
-    " min. Os agentes em execução param quando ele reiniciar."
+    " stops, rebuilds its database, and starts again. It will be offline for about ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " min. Running agents stop when it restarts."
   ],
   "c56b618d212bf018": "Reiniciar e recuperar",
   "2f712bd044f73b7d": "Verificando ambientes…",
@@ -20634,10 +20636,11 @@
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
-  "54088d2b7b56b87b": [
-    "Restam ",
+  "b0a1ef91c126140a": [
     ["free"],
-    " onde o T3 Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
+    " left where ",
+    ["product"],
+    " keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
   "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",

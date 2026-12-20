@@ -10070,7 +10070,7 @@
   "2a38ecc77815d9a8": "시스템이 메모리를 확보하는 동안 에이전트가 계속 기다리고 있습니다.",
   "b4d3e3d43fd03323": "디스크",
   "76e2fbdd0af19a6b": [["free"], " 남음"],
-  "b1f5101e4ce5006d": "T3 Code가 데이터와 워크트리를 보관하는 곳",
+  "d087bb97c50418cd": ["Where ", ["product"], " keeps its data and worktrees"],
   "8ab1235557b08956": "표시할 항목 선택",
   "f3e7ef7251a8e6f4": "입력창에 추가됨",
   "14f9582ca9470f21": "작업이 입력창에 들어 있습니다. 검토한 후 보내세요.",
@@ -15329,12 +15329,14 @@
   "60edca873aeab5aa": "이 데이터베이스에는 기록 정리로 확보된 공간이 아직 남아 있습니다. 각 머신에서 명령을 실행해 공간을 회수하세요. 백그라운드 서비스가 다시 시작됩니다. 데스크톱 앱이 환경을 호스팅한다면 먼저 앱을 종료하세요.",
   "63e94f9165c2d8be": [["environment"], "의 ", ["amount"]],
   "5e566004b35a229c": [["environment"], "에서 ", ["amount"], " 회수 중"],
-  "b1212aaa86cd9e37": ["해당 T3 Code가 다시 시작되며 약 ", ["minutes"], "분 후 복구됩니다."],
+  "667bfd130e61534d": [["product"], " there restarts and is back in about ", ["minutes"], " min."],
   "891e6a0042a5823d": [["environment"], "에서 공간을 회수할 수 없습니다"],
-  "ef19ce3a31623053": [
-    "해당 T3 Code를 다시 시작합니다. 약 ",
+  "33367cd73086b623": [
+    "Restarts ",
+    ["product"],
+    " there. It will be offline for about ",
     ["minutes"],
-    "분 동안 오프라인 상태가 됩니다."
+    " min."
   ],
   "127d03b4d22e1c7e": ["마지막 시도 실패: ", ["reason"]],
   "2b083cdcf213ce2f": "회수",
@@ -15351,17 +15353,22 @@
     },
     "에서 회수할까요?"
   ],
-  "40864ced7f2450e1": [
+  "76b18ef4fdabc153": [
     {
       "i": 1,
       "v": "v"
     },
-    "의 T3 Code가 중지되고 데이터베이스를 다시 빌드한 뒤 다시 시작됩니다. 약 ",
+    " on ",
     {
       "i": 2,
       "v": "v"
     },
-    "분 동안 오프라인 상태가 됩니다. 실행 중인 에이전트는 다시 시작할 때 중지됩니다."
+    " stops, rebuilds its database, and starts again. It will be offline for about ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " min. Running agents stop when it restarts."
   ],
   "c56b618d212bf018": "다시 시작하고 회수",
   "2f712bd044f73b7d": "환경 확인 중…",
@@ -19638,10 +19645,11 @@
   "20de429f218cecde": [["name"], " 과부하"],
   "cc68f10e6c5a1150": "시스템이 메모리를 확보하는 동안 에이전트가 계속 기다리므로 응답하지 않을 수 있습니다. 가장 큰 에이전트를 중지하면 나머지에 도움이 됩니다.",
   "86bfd4007360f1b2": "디스크가 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요.",
-  "54088d2b7b56b87b": [
-    "T3 Code가 데이터와 워크트리를 보관하는 곳에 ",
+  "b0a1ef91c126140a": [
     ["free"],
-    " 남았습니다. 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요."
+    " left where ",
+    ["product"],
+    " keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "작업이 대부분의 시간 동안 여유 CPU를 기다리고 있어 에이전트와 빌드가 느리게 실행됩니다.",
   "a6932d527b6e3772": "작업이 대부분의 시간 동안 디스크 읽기와 쓰기를 기다리고 있어 에이전트가 느리게 실행됩니다.",

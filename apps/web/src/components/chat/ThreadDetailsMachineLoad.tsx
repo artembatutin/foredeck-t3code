@@ -7,6 +7,7 @@ import {
 import { useGT, plural, part } from "gt-react";
 import { useState } from "react";
 
+import { APP_BASE_NAME } from "../../branding";
 import { formatBytes } from "../../lib/formatBytes";
 import { useServerConfigs } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
@@ -103,7 +104,7 @@ export function ThreadDetailsMachineLoad({
             value={gt`${{ free: formatBytes(diskFree) }} free`}
             tooltip={
               <span className="text-foreground">
-                {gt`Where T3 Code keeps its data and worktrees`}
+                {gt`Where ${{ product: APP_BASE_NAME }} keeps its data and worktrees`}
               </span>
             }
           />
