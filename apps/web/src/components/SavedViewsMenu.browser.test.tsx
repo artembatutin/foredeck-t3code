@@ -49,6 +49,8 @@ async function choose(label: string) {
   await act(() => item!.click());
 }
 
+const dialogText = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
+
 async function nameView(name: string) {
   const input = document.querySelector<HTMLInputElement>("input")!;
   await act(() => {
@@ -77,6 +79,7 @@ describe("SavedViewsMenu", () => {
     await openMenu(first);
     await choose("Save current view…");
     expect(document.querySelector("input")?.value).toBe("PRs Requesting My Review");
+    expect(dialogText()).toContain("Save your search, filters, and sort order on this device.");
     await submit();
     expect(storedViews()).toEqual([
       { id: expect.any(String), name: "PRs Requesting My Review", preferences: reviewing },
@@ -109,6 +112,8 @@ describe("SavedViewsMenu", () => {
     expect(storedViews()[0]?.preferences.checks).toBe("passing");
     await openMenu(screen);
     await choose("Rename view…");
+    expect(dialogText()).toContain("Its search, filters, and sort order stay as saved.");
+    expect(dialogText()).not.toContain("Save your search, filters, and sort order on this device.");
     await nameView("My PRs");
     expect(document.body.textContent).toContain("A view with this name already exists.");
     await nameView("  Ready to review  ");
