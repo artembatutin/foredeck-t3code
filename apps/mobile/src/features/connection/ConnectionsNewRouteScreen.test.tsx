@@ -166,3 +166,21 @@ it("offers pairing by address and code", () => {
     act(() => root.unmount());
   }
 });
+
+it("points the scan card at the desktop's Sharing & access settings", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal("__DEV__", false);
+  harness.pendingConnectionError = null;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+
+  try {
+    act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    expect(container.textContent).toContain(
+      "Scan the code from t3 pair or the desktop's Settings → Sharing & access",
+    );
+    expect(container.textContent).not.toContain("Connections settings");
+  } finally {
+    act(() => root.unmount());
+  }
+});

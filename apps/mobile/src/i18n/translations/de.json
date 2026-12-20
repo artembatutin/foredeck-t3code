@@ -8541,10 +8541,10 @@
   ],
   "db241d2806290873": "Für Rechner in deinem lokalen Netzwerk oder Tailnet. Der Rechner behält seine eigenen Anbieter-Anmeldedaten.",
   "7faad0b047fe4aa9": "QR-Code scannen",
-  "fe7ed9a799b19956": [
-    "Scanne den Code von ",
+  "fca29383906ae91f": [
+    "Scan the code from ",
     ["command"],
-    " oder aus den Verbindungseinstellungen am Desktop"
+    " or the desktop's Settings → Sharing & access"
   ],
   "b39cfcc77695cca9": "Oder gib ihn ein",
   "5aecefdf7630f733": "Zum Scannen tippen",
@@ -9090,11 +9090,11 @@
   "e0d8f72e5eb2c0a9": [["provider"], "-Repository"],
   "50202720d8a9c7b6": "Von einer Remote-URL klonen",
   "43041d19ddc9da7c": [["provider"], " ", ["hint"], " klonen"],
-  "feb51d2aa0bc4416": "Neues Projekt",
-  "cf93d7faa23297bd": "Ein neues Git-Repository mit einem Namen anlegen",
-  "49d1fea9aeb4b81f": "Lokaler Ordner",
-  "ea32f6cc2405afb2": "Einen Ordner auf der Festplatte durchsuchen",
   "5082405bb2a3d920": "Diese Verbindung kann keine Projekte hinzufügen.",
+  "cf93d7faa23297bd": "Ein neues Git-Repository mit einem Namen anlegen",
+  "ea32f6cc2405afb2": "Einen Ordner auf der Festplatte durchsuchen",
+  "feb51d2aa0bc4416": "Neues Projekt",
+  "49d1fea9aeb4b81f": "Lokaler Ordner",
   "98c8a37e64c214c8": "Diese Verbindung kann keine Projekte klonen.",
   "3cdc82d6554f7846": "Weiter",
   "6ed794c5b109c48f": "Repository suchen",
