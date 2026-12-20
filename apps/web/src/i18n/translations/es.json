@@ -8017,6 +8017,8 @@
   "6cf8e3fc407b9cd7": "El almacenamiento local no está disponible o está lleno. Vuelve a intentarlo después de liberar espacio o permitir el almacenamiento.",
   "58c9fc072b6ec7bd": "Se eliminó esta vista guardada",
   "014ce9d78c4cf59d": "Se conservó tu nombre. Guárdalo como una vista nueva o cancela.",
+  "e6443bec9d10d441": ["Deleted ", ["view"]],
+  "c9d86f68f5e2e61f": "Deshacer",
   "14b4373cc4e23ae9": [["view"], " (modified)"],
   "9970a739c4907e43": [
     [
@@ -9049,7 +9051,6 @@
     ]
   ],
   "5c08b15651d839e7": [["shortcut"], " para deshacer"],
-  "c9d86f68f5e2e61f": "Deshacer",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
   "1cb8a5dbdef2d085": ["La API del portapapeles no está disponible al copiar ", ["target"], "."],
   "7ee89f8b69b18700": ["No se pudo copiar ", ["target"], " al portapapeles."],
