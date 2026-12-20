@@ -1,12 +1,16 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { EnvironmentId, type PeerLinkSummary } from "@t3tools/contracts";
+import { EnvironmentId, PeerLinkError, type PeerLinkSummary } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, AtomRegistry } from "effect/reactivity";
+import * as Effect from "effect/Effect";
+import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { peerLinkEnvironment } from "~/state/peerLinks";
 import { render } from "../../../test/render";
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { toastManager } from "../ui/toast";
 import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
 
 const hostId = EnvironmentId.make("mac");
@@ -29,6 +33,10 @@ const server = vi.hoisted(() => ({
   interrupted: 0,
   failures: 0,
   answer: Promise.resolve(),
+  // Whether this client may link and unlink; each test's own registry sets it.
+  permitted: null as unknown as Atom.Writable<boolean>,
+  link: vi.fn(),
+  unlink: vi.fn(),
 }));
 
 function setup() {
@@ -37,7 +45,15 @@ function setup() {
   server.interrupted = 0;
   server.failures = 0;
   server.answer = Promise.resolve();
+  server.link.mockReset();
+  server.unlink.mockReset();
+  vi.mocked(toastManager.add).mockClear();
 }
+
+vi.mock(import("../ui/toast"), async (original) => {
+  const actual = await original();
+  return { ...actual, toastManager: { ...actual.toastManager, add: vi.fn() } };
+});
 
 vi.mock(import("~/state/peerLinks"), async (original) => {
   const actual = await original();
@@ -65,14 +81,22 @@ vi.mock(import("~/state/peerLinks"), async (original) => {
       ),
     ),
   ).pipe(AtomModule.swr({ staleTime: 10_000, revalidateOnMount: true }));
-  const denied = AtomModule.make(false);
+  server.permitted = AtomModule.make(false);
   return {
     ...actual,
     peerLinkEnvironment: {
       ...actual.peerLinkEnvironment,
       list: (() => list) as never,
-      link: { ...actual.peerLinkEnvironment.link, permissionAtom: () => denied },
-      unlink: { ...actual.peerLinkEnvironment.unlink, permissionAtom: () => denied },
+      link: {
+        ...actual.peerLinkEnvironment.link,
+        run: server.link,
+        permissionAtom: () => server.permitted,
+      },
+      unlink: {
+        ...actual.peerLinkEnvironment.unlink,
+        run: server.unlink,
+        permissionAtom: () => server.permitted,
+      },
     },
   };
 });
@@ -240,5 +264,82 @@ describe("LinkedEnvironmentsSettings", () => {
     await expect.element(retry).toBeDisabled();
     answer();
     await expect.element(screen.getByRole("heading", { name: "boat-task" })).toBeVisible();
+  });
+
+  it("says why a forget failed without the error's class name", async () => {
+    setup();
+    const forgetHostId = EnvironmentId.make("mac-forget");
+    server.links = [vmLink];
+    server.unlink.mockReturnValue(
+      Effect.fail(
+        new PeerLinkError({ reason: "storage", message: "The link could not be removed." }),
+      ),
+    );
+    const registry = AtomRegistry.make();
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    registry.set(server.permitted, true);
+    await using screen = await render(
+      <RegistryContext.Provider value={registry}>
+        <LinkedEnvironmentsSettings
+          environmentId={forgetHostId}
+          environmentLabel={null}
+          isSearchTarget={false}
+        />
+        <ConfirmDialogHost />
+      </RegistryContext.Provider>,
+    );
+
+    await screen.getByRole("button", { name: "Forget" }).click();
+    await userEvent.click(page.getByRole("button", { name: "Confirm", exact: true }));
+
+    await vi.waitFor(() =>
+      expect(toastManager.add).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: "error",
+          title: "Could not forget the link",
+          description: "The link could not be removed.",
+        }),
+      ),
+    );
+  });
+
+  it("says why a link failed without the error's class name", async () => {
+    setup();
+    const linkHostId = EnvironmentId.make("mac-link");
+    server.link.mockReturnValue(
+      Effect.fail(
+        new PeerLinkError({ reason: "unreachable", message: "Nothing answered at that address." }),
+      ),
+    );
+    const registry = AtomRegistry.make();
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    registry.set(server.permitted, true);
+    await using screen = await render(
+      <RegistryContext.Provider value={registry}>
+        <LinkedEnvironmentsSettings
+          environmentId={linkHostId}
+          environmentLabel={null}
+          isSearchTarget={false}
+        />
+      </RegistryContext.Provider>,
+    );
+
+    await screen.getByRole("button", { name: "Link" }).click();
+    await userEvent.fill(
+      page.getByPlaceholder("https://box.example.ts.net"),
+      "https://nobody.example.ts.net",
+    );
+    await userEvent.fill(page.getByPlaceholder("From Sharing & access there, or t3 pair"), "CODE");
+    await userEvent.click(page.getByRole("button", { name: "Link", exact: true }).last());
+
+    await vi.waitFor(() =>
+      expect(toastManager.add).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: "error",
+          title: "Could not link the environment",
+          description: "Nothing answered at that address.",
+        }),
+      ),
+    );
   });
 });

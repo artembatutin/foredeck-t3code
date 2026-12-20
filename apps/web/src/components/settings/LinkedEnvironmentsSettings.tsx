@@ -4,6 +4,7 @@ import {
   linkBatchFailureLabel,
   linkWithMintedCode,
 } from "@t3tools/client-runtime/link-batch";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ANOTHER_ADDRESS, linkRequestFailureMessage } from "@t3tools/client-runtime/link-request";
 import {
   AuthAccessWriteScope,
@@ -69,6 +70,11 @@ const LINK_COMMAND_LABEL = "link environment";
 
 const failureToast = (title: string, description: string) =>
   toastManager.add(stackedThreadToast({ type: "error", title, description }));
+
+const commandFailureText = (error: unknown) =>
+  error instanceof Error
+    ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+    : String(error);
 
 export function LinkedEnvironmentsSettings({
   environmentId,
@@ -480,7 +486,10 @@ export function LinkEnvironmentDialog({
       }
       handleOpenChange(false);
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt`Could not link the environment`, String(squashAtomCommandFailure(result)));
+      failureToast(
+        gt`Could not link the environment`,
+        commandFailureText(squashAtomCommandFailure(result)),
+      );
     }
   };
   return (
@@ -686,7 +695,10 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
         });
       }
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt`Could not forget the link`, String(squashAtomCommandFailure(result)));
+      failureToast(
+        gt`Could not forget the link`,
+        commandFailureText(squashAtomCommandFailure(result)),
+      );
     }
   };
   return { busy, forget };
