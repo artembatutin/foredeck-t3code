@@ -57,7 +57,6 @@ export const repairRules = (input: {
     `Work on \`${input.branch}\`: never push, merge, switch branches, edit outside this worktree or rewrite existing commits.`,
     "Commit with Conventional Commits (`type(scope): summary`) and leave the worktree clean: nothing staged, modified or untracked.",
     "Never name an AI agent, model or provider in commits, and add no AI attribution (Generated-by, Assisted-by, generated with, AI co-authors).",
-    "Stop and say so when you need credentials you do not have or a decision only the owner can make.",
   ];
   return `Rules:\n${rules.map((rule) => `- ${rule}`).join("\n")}`;
 };

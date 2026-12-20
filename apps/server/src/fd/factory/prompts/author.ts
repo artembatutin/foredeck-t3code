@@ -74,7 +74,6 @@ const RULES = [
   "Never push, merge, switch branches, edit outside this worktree or rewrite existing commits.",
   "Never name an AI agent, model or provider in commits, and add no AI attribution (Generated-by, Assisted-by, generated with, AI co-authors).",
   "Leave the Work item's status alone; Factory updates it.",
-  "Stop and say so when you need credentials you do not have or a decision only the owner can make.",
 ];
 
 /**
