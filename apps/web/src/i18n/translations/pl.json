@@ -7482,6 +7482,20 @@
   "08313078e159e90b": "Wybierz referencję",
   "f652df7b3176c9d3": ["Z ", ["branch"], " (remote)"],
   "26219f91e1ed3059": ["Z ", ["branch"]],
+  "707019ccc7785f68": "Wczytywanie referencji...",
+  "8dfc8635a4ea9bc3": "Wczytywanie kolejnych referencji...",
+  "669c523c18fcea29": [
+    [
+      "total",
+      "plural",
+      {
+        "few": ["Wyświetlanie ", ["shown"], " z ", ["total"], " referencji"],
+        "many": ["Wyświetlanie ", ["shown"], " z ", ["total"], " referencji"],
+        "one": ["Wyświetlanie ", ["shown"], " z ", ["total"], " referencji"],
+        "other": ["Wyświetlanie ", ["shown"], " z ", ["total"], " referencji"]
+      }
+    ]
+  ],
   "3751256d2cd6d469": "Skopiuj pełną ścieżkę",
   "59761d631db4f3bb": "Clipboard API jest niedostępne podczas kopiowania ścieżki workspace.",
   "537cb48a8fd3a338": "Nie udało się skopiować ścieżki workspace do schowka.",
@@ -7497,20 +7511,6 @@
   "7c2184e604649f63": "Zatrzymaj bieżącą turę, aby przełączyć worktree.",
   "780bf019846f3721": "Clipboard API jest niedostępne podczas kopiowania nazwy gałęzi.",
   "3dad39d8368e9841": "Nie udało się skopiować nazwy gałęzi do schowka.",
-  "707019ccc7785f68": "Wczytywanie referencji...",
-  "8dfc8635a4ea9bc3": "Wczytywanie kolejnych referencji...",
-  "669c523c18fcea29": [
-    [
-      "total",
-      "plural",
-      {
-        "few": ["Wyświetlanie ", ["shown"], " z ", ["total"], " referencji"],
-        "many": ["Wyświetlanie ", ["shown"], " z ", ["total"], " referencji"],
-        "one": ["Wyświetlanie ", ["shown"], " z ", ["total"], " referencji"],
-        "other": ["Wyświetlanie ", ["shown"], " z ", ["total"], " referencji"]
-      }
-    ]
-  ],
   "476a92fc75aeca50": "Nie udało się skopiować nazwy gałęzi",
   "620720c79310b6cc": "Skopiuj nazwę gałęzi",
   "9cfd588a0efbbefe": "Akcja niedostępna",
@@ -23691,6 +23691,7 @@
   "7bdb3fbf172e2e5f": "Zapisz",
   "b31be2c0e7b8d1ad": "Bramka jakości blokuje dostarczenie",
   "f8b1ccb11445236e": "Niezaliczona bramka jakości liczy się jako nieudany check, więc Factory i wątki śledzące pull request na nią reagują. Gdy wyłączone, bramka jest raportowana bez wstrzymywania czegokolwiek.",
+  "555a6c22fdbe78dd": "This session can view the SonarQube connection but can't change it.",
   "e024ddcf8c07c078": "Usuń",
   "e7538d47f8dcdb18": ["Linia ", ["start"], " niepokryta testami"],
   "50724189e68e9e51": [

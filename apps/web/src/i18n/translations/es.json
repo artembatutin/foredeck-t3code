@@ -6739,6 +6739,18 @@
   "08313078e159e90b": "Seleccionar ref",
   "f652df7b3176c9d3": ["Desde ", ["branch"], " (remota)"],
   "26219f91e1ed3059": ["Desde ", ["branch"]],
+  "707019ccc7785f68": "Cargando refs...",
+  "8dfc8635a4ea9bc3": "Cargando más refs...",
+  "669c523c18fcea29": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Se muestra ", ["shown"], " de ", ["total"], " ref"],
+        "other": ["Se muestran ", ["shown"], " de ", ["total"], " refs"]
+      }
+    ]
+  ],
   "3751256d2cd6d469": "Copiar ruta completa",
   "59761d631db4f3bb": "La API del portapapeles no está disponible al copiar la ruta del espacio de trabajo.",
   "537cb48a8fd3a338": "No se pudo copiar la ruta del espacio de trabajo al portapapeles.",
@@ -6754,18 +6766,6 @@
   "7c2184e604649f63": "Detén el turno actual para cambiar de worktree.",
   "780bf019846f3721": "La API del portapapeles no está disponible al copiar el nombre de la rama.",
   "3dad39d8368e9841": "No se pudo copiar el nombre de la rama al portapapeles.",
-  "707019ccc7785f68": "Cargando refs...",
-  "8dfc8635a4ea9bc3": "Cargando más refs...",
-  "669c523c18fcea29": [
-    [
-      "total",
-      "plural",
-      {
-        "one": ["Se muestra ", ["shown"], " de ", ["total"], " ref"],
-        "other": ["Se muestran ", ["shown"], " de ", ["total"], " refs"]
-      }
-    ]
-  ],
   "476a92fc75aeca50": "No se pudo copiar el nombre de la rama",
   "620720c79310b6cc": "Copiar nombre de la rama",
   "9cfd588a0efbbefe": "Acción no disponible",
@@ -22068,6 +22068,7 @@
   "7bdb3fbf172e2e5f": "Guardar",
   "b31be2c0e7b8d1ad": "El umbral de calidad bloquea la entrega",
   "f8b1ccb11445236e": "Un umbral de calidad fallido cuenta como una comprobación fallida, así que Factory y los hilos que siguen el pull request actúan en consecuencia. Si está desactivado, informa del umbral sin retener nada.",
+  "555a6c22fdbe78dd": "This session can view the SonarQube connection but can't change it.",
   "e024ddcf8c07c078": "Quitar",
   "e7538d47f8dcdb18": ["Línea ", ["start"], " no cubierta por pruebas"],
   "50724189e68e9e51": ["Línea ", ["start"], " cubierta en parte: algunas ramas no se prueban"],

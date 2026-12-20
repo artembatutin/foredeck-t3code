@@ -6662,6 +6662,18 @@
   "08313078e159e90b": "Välj ref",
   "f652df7b3176c9d3": ["Från ", ["branch"], " (fjärr)"],
   "26219f91e1ed3059": ["Från ", ["branch"]],
+  "707019ccc7785f68": "Läser in refs...",
+  "8dfc8635a4ea9bc3": "Läser in fler refs...",
+  "669c523c18fcea29": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Visar ", ["shown"], " av ", ["total"], " ref"],
+        "other": ["Visar ", ["shown"], " av ", ["total"], " refs"]
+      }
+    ]
+  ],
   "3751256d2cd6d469": "Kopiera fullständig sökväg",
   "59761d631db4f3bb": "Urklipps-API:t är inte tillgängligt vid kopiering av arbetsytans sökväg.",
   "537cb48a8fd3a338": "Kunde inte kopiera arbetsytans sökväg till urklipp.",
@@ -6677,18 +6689,6 @@
   "7c2184e604649f63": "Stoppa den aktuella omgången för att byta worktree.",
   "780bf019846f3721": "Urklipps-API:t är inte tillgängligt vid kopiering av grennamnet.",
   "3dad39d8368e9841": "Kunde inte kopiera grennamnet till urklipp.",
-  "707019ccc7785f68": "Läser in refs...",
-  "8dfc8635a4ea9bc3": "Läser in fler refs...",
-  "669c523c18fcea29": [
-    [
-      "total",
-      "plural",
-      {
-        "one": ["Visar ", ["shown"], " av ", ["total"], " ref"],
-        "other": ["Visar ", ["shown"], " av ", ["total"], " refs"]
-      }
-    ]
-  ],
   "476a92fc75aeca50": "Det gick inte att kopiera grennamnet",
   "620720c79310b6cc": "Kopiera grennamn",
   "9cfd588a0efbbefe": "Åtgärden är inte tillgänglig",
@@ -21939,6 +21939,7 @@
   "7bdb3fbf172e2e5f": "Spara",
   "b31be2c0e7b8d1ad": "Kvalitetsgrinden blockerar leverans",
   "f8b1ccb11445236e": "En underkänd kvalitetsgrind räknas som en misslyckad kontroll, så Factory och trådar som bevakar pull requesten agerar på den. Av rapporterar grinden utan att hålla tillbaka något.",
+  "555a6c22fdbe78dd": "This session can view the SonarQube connection but can't change it.",
   "e024ddcf8c07c078": "Ta bort",
   "e7538d47f8dcdb18": ["Rad ", ["start"], " täcks inte av tester"],
   "50724189e68e9e51": ["Rad ", ["start"], " täcks delvis: vissa grenar testas inte"],

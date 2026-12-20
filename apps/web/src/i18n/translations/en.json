@@ -6562,6 +6562,18 @@
   "08313078e159e90b": "Select ref",
   "f652df7b3176c9d3": ["From ", ["branch"], " (remote)"],
   "26219f91e1ed3059": ["From ", ["branch"]],
+  "707019ccc7785f68": "Loading refs...",
+  "8dfc8635a4ea9bc3": "Loading more refs...",
+  "669c523c18fcea29": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Showing ", ["shown"], " of ", ["total"], " refs"],
+        "other": ["Showing ", ["shown"], " of ", ["total"], " refs"]
+      }
+    ]
+  ],
   "3751256d2cd6d469": "Copy full path",
   "59761d631db4f3bb": "Clipboard API is unavailable while copying workspace path.",
   "537cb48a8fd3a338": "Failed to copy workspace path to the clipboard.",
@@ -6577,18 +6589,6 @@
   "7c2184e604649f63": "Stop the current turn to switch worktrees.",
   "780bf019846f3721": "Clipboard API is unavailable while copying branch name.",
   "3dad39d8368e9841": "Failed to copy branch name to the clipboard.",
-  "707019ccc7785f68": "Loading refs...",
-  "8dfc8635a4ea9bc3": "Loading more refs...",
-  "669c523c18fcea29": [
-    [
-      "total",
-      "plural",
-      {
-        "one": ["Showing ", ["shown"], " of ", ["total"], " refs"],
-        "other": ["Showing ", ["shown"], " of ", ["total"], " refs"]
-      }
-    ]
-  ],
   "476a92fc75aeca50": "Failed to copy branch name",
   "620720c79310b6cc": "Copy branch name",
   "9cfd588a0efbbefe": "Action unavailable",
@@ -21765,6 +21765,7 @@
   "7bdb3fbf172e2e5f": "Save",
   "b31be2c0e7b8d1ad": "Quality gate blocks delivery",
   "f8b1ccb11445236e": "A failed quality gate counts as a failing check, so Factory and threads watching the pull request act on it. Off reports the gate without holding anything.",
+  "555a6c22fdbe78dd": "This session can view the SonarQube connection but can't change it.",
   "e024ddcf8c07c078": "Remove",
   "e7538d47f8dcdb18": ["Line ", ["start"], " not covered by tests"],
   "50724189e68e9e51": ["Line ", ["start"], " partly covered: some branches are not tested"],
