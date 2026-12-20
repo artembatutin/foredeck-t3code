@@ -137,6 +137,10 @@ interface World {
   onItemRead: Effect.Effect<void, WorkDomainError>;
   /** Runs inside the stacked action, before it pushes the branch. */
   beforePush: Effect.Effect<void>;
+  /** Answers the driver's `execute` in place of Git when it returns an answer. */
+  answerGit: (
+    input: GitVcsDriver.ExecuteGitInput,
+  ) => Effect.Effect<GitVcsDriver.ExecuteGitResult> | undefined;
   /** Each Git process the driver starts goes through this first, which can hold it. */
   beforeGit: (command: ChildProcess.StandardCommand) => Effect.Effect<ChildProcess.StandardCommand>;
   /** The action pushes HEAD whatever commit it is given, as one that predates the field would. */
@@ -327,7 +331,17 @@ const makeLayer = (world: World) =>
     Layer.provideMerge(FactorySettings.layer),
     Layer.provideMerge(Factory.layerPersistence),
     Layer.provideMerge(SqlitePersistence.layerMemory),
-    Layer.provideMerge(GitVcsDriver.layer),
+    Layer.provideMerge(
+      Layer.effect(
+        GitVcsDriver.GitVcsDriver,
+        Effect.map(GitVcsDriver.GitVcsDriver, (driver) =>
+          GitVcsDriver.GitVcsDriver.of({
+            ...driver,
+            execute: (input) => world.answerGit(input) ?? driver.execute(input),
+          }),
+        ),
+      ).pipe(Layer.provideMerge(GitVcsDriver.layer)),
+    ),
     Layer.provide(spawningThrough((command) => world.beforeGit(command))),
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "fd-factory-pr-" })),
     Layer.provideMerge(VcsProcess.layer),
@@ -341,6 +355,7 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     item,
     onItemRead: Effect.void,
     beforePush: Effect.void,
+    answerGit: () => undefined,
     beforeGit: Effect.succeed,
     ignoresExpectedCommit: false,
     pushesThroughDriver: false,
@@ -4018,6 +4033,106 @@ describe("the PR stage of a workspace of several repositories", () => {
           "Nothing was published: in repository web, ",
         );
         assert.isUndefined(state.repositories?.find(({ pullRequest }) => pullRequest));
+      }),
+    ),
+  );
+});
+
+describe("a merge whose base cannot be read", () => {
+  const unreadable =
+    "Factory could not read the base branch of pull request #7. Check that its worktree can fetch from its remote, then Resume.";
+
+  /** The delivery once its pull request is open, which the host holds open on `main`. */
+  const opened = (world: World) =>
+    Effect.gen(function* () {
+      world.saved = (sent) =>
+        Effect.succeed({ ...sent, state: "open", baseBranch: "main" } as Saved);
+      const { deliveryId } = yield* reviewAccepted(world);
+      yield* runEnds(deliveryId, reviewer, reviewRun);
+      assert.strictEqual((yield* stateOf(deliveryId)).status, "pr_open");
+      return deliveryId;
+    });
+
+  const merging = (deliveryId: FactoryDeliveryId) =>
+    Effect.gen(function* () {
+      const pullRequests = yield* FactoryPullRequest.FactoryPullRequest;
+      return yield* Effect.flip(
+        pullRequests.merge(yield* storedOf(deliveryId), { verifiesOnBase: true }),
+      );
+    });
+
+  it("appends the reason to today's sentence, and reads as today without one", () => {
+    const deliveryId = FactoryDeliveryId.make("delivery-1");
+    assert.strictEqual(
+      new FactoryPullRequest.FactoryPullRequestBaseUnreadableError({ deliveryId, number: 7 })
+        .message,
+      unreadable,
+    );
+    assert.strictEqual(
+      new FactoryPullRequest.FactoryPullRequestBaseUnreadableError({
+        deliveryId,
+        number: 7,
+        reason: "The fetched tip of main could not be read.",
+      }).message,
+      `${unreadable} The fetched tip of main could not be read.`,
+    );
+  });
+
+  it.effect("says the pull request could not be read from its host, and fetches nothing", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const deliveryId = yield* opened(world);
+        const fetches: Array<string> = [];
+        world.answerGit = (input) => {
+          if (input.operation === "FactoryBaseConflict.fetch") fetches.push(input.cwd ?? "");
+          return undefined;
+        };
+        world.saved = () =>
+          Effect.fail(new PullRequestUnavailableError({ reason: "provider-unsupported" }));
+
+        const error = yield* merging(deliveryId);
+        assert.strictEqual(error._tag, "FactoryPullRequestBaseUnreadableError");
+        assert.strictEqual(
+          error.message,
+          `${unreadable} The pull request could not be read from its host, so its base was not fetched.`,
+        );
+        assert.deepStrictEqual(fetches, []);
+      }),
+    ),
+  );
+
+  it.effect("carries the fetch's reason when every fetch fails", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const deliveryId = yield* opened(world);
+        const fetched = yield* Queue.unbounded<number>();
+        let fetches = 0;
+        world.answerGit = (input) =>
+          input.operation === "FactoryBaseConflict.fetch"
+            ? Effect.suspend(() => Queue.offer(fetched, ++fetches)).pipe(
+                Effect.as({
+                  exitCode: 128,
+                  stdout: "",
+                  stderr:
+                    "fatal: could not read Username for 'https://example.com': terminal prompts disabled\n",
+                  stdoutTruncated: false,
+                  stderrTruncated: false,
+                } as GitVcsDriver.ExecuteGitResult),
+              )
+            : undefined;
+
+        const fiber = yield* Effect.forkChild(merging(deliveryId));
+        assert.strictEqual(yield* Queue.take(fetched), 1);
+        yield* TestClock.adjust("5 seconds");
+        assert.strictEqual(yield* Queue.take(fetched), 2);
+        yield* TestClock.adjust("20 seconds");
+        assert.strictEqual(yield* Queue.take(fetched), 3);
+        const error = yield* Fiber.join(fiber);
+        assert.strictEqual(error._tag, "FactoryPullRequestBaseUnreadableError");
+        assert.strictEqual(
+          error.message,
+          `${unreadable} The last of 3 fetches of main exited 128: fatal: could not read Username for 'https://example.com': terminal prompts disabled`,
+        );
       }),
     ),
   );
