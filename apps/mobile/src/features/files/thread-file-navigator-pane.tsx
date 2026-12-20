@@ -22,6 +22,7 @@ export function ThreadFileNavigatorPane(props: {
   readonly environmentId: EnvironmentId;
   readonly projectName: string;
   readonly selectedPath: string | null;
+  readonly rootedAtFolder?: boolean;
   readonly onSelectFile: (path: string) => void;
 }) {
   const gt = useGT();
@@ -69,6 +70,7 @@ export function ThreadFileNavigatorPane(props: {
           <RepositorySelector workspace={props.repositoryWorkspace} />
         ) : undefined
       }
+      rootedAtFolder={props.rootedAtFolder}
       revealSelection={entriesQuery.revealSelection}
       expandedPaths={entriesQuery.expandedPaths}
       setExpandedPaths={entriesQuery.setExpandedPaths}

@@ -909,6 +909,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         repositoryTarget={directoryPath === null ? repositoryTarget : undefined}
         environmentId={environmentId}
         projectName={directoryPath ?? projectName}
+        rootedAtFolder={directoryPath !== null}
         selectedPath={directoryPath === null ? relativePath : null}
         onSelectFile={(path) => {
           if (directoryPath !== null) entriesQuery.selectPath(path);
@@ -1128,6 +1129,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         <ScreenContent>
           <FileTreeBrowser
             key={JSON.stringify([environmentId, directoryPath])}
+            rootedAtFolder
             revealSelection={entriesQuery.revealSelection}
             expandedPaths={entriesQuery.expandedPaths}
             setExpandedPaths={entriesQuery.setExpandedPaths}

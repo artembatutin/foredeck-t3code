@@ -124,6 +124,8 @@ export function FileTreeBrowser(props: {
   readonly onSelectFile: (path: string) => void;
   /** Content shown above the tree inside the scrolled list, such as fd repository selection. */
   readonly listHeader?: ReactNode;
+  /** True when the tree is rooted at a folder inside the workspace rather than the workspace. */
+  readonly rootedAtFolder?: boolean;
 }) {
   const { expandedPaths, setExpandedPaths } = props;
   const gt = useGT();
@@ -156,6 +158,7 @@ export function FileTreeBrowser(props: {
     error: props.error,
     isPending: props.isPending,
     hasSearch: props.searchQuery.trim().length > 0,
+    rootedAtWorkspace: !props.rootedAtFolder,
   });
 
   const { revealSelection } = props;
@@ -296,7 +299,9 @@ export function FileTreeBrowser(props: {
               <Text className="mt-1 text-xs leading-normal text-foreground-muted">
                 {emptyState === "noMatches"
                   ? gt`Try a different search.`
-                  : gt`The workspace is empty.`}
+                  : emptyState === "emptyFolder"
+                    ? gt`This folder is empty.`
+                    : gt`The workspace is empty.`}
               </Text>
             </>
           )}
