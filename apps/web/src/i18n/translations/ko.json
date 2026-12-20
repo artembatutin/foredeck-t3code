@@ -6253,6 +6253,7 @@
   ],
   "77494a56d6315a2e": "복제 방식",
   "1c7a3992dd8e38af": "무시된 파일 복사",
+  "9bbecec926c3b695": "다시 시도",
   "7d4bb884e519b298": "파일은 복제가 끝난 후 복사됩니다. node_modules처럼 git이 통째로 무시하는 폴더는 제외됩니다.",
   "10da7d087cc8511f": "닫기",
   "68c3fc91482c027e": "닫기(Esc)",
@@ -9634,7 +9635,6 @@
       "v": "v"
     }
   ],
-  "9bbecec926c3b695": "다시 시도",
   "de5331276861cb54": "메시지 복사",
   "e9425ec49c42b470": "생각",
   "eb3d2650a8b6632a": "웹 검색",
@@ -21709,6 +21709,7 @@
   "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
   "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
   "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
+  "61eb4b3061c7057d": ["Removed ", ["name"]],
   "9d4cdf63ca7a1b9c": [
     ["label"],
     "용 재사용 가능한 프롬프트입니다. 작성기의 저장된 프롬프트 메뉴에서 삽입하세요."
