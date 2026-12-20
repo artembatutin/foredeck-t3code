@@ -5,6 +5,7 @@ import {
   ALREADY_DONE,
   ASK_OWNER,
   authorThreadTitle,
+  CHECKS_IN_FOREGROUND,
   DEPENDENT_TESTS,
   renderAuthorPrompt,
 } from "./author.ts";
@@ -55,7 +56,7 @@ describe("renderAuthorPrompt", () => {
       "Stop and say so when you need credentials you do not have or a decision only the owner can make.",
     );
     expect(prompt).toContain(
-      "Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.",
+      "Run checks in the foreground and wait for their results. Factory reads the branch the moment your turn ends, whatever is still running, and marking background work as awaited with `t3_background_wait` does not hold the turn open. When a check ends up in the background, run it again in the foreground with the longest time limit your shell allows, in smaller parts when it does not fit; never end your turn planning to pick a result up later. When a check still cannot finish inside the turn, commit and say in your summary which check was not seen to pass.",
     );
     expect(prompt).toContain(
       "Commit your work before you end your turn; work left uncommitted is not delivered.",
@@ -65,6 +66,27 @@ describe("renderAuthorPrompt", () => {
       "Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.",
     );
     expect(prompt).toContain("says which tests you saw fail without their change");
+  });
+
+  it("tells the author in one rule line that the branch is read when the turn ends, however a check was awaited", () => {
+    const prompt = renderAuthorPrompt({ item, branch: "feature/export", verifyCommand: null });
+    const lines = prompt
+      .split("\n")
+      .filter(
+        (line) =>
+          line.startsWith("- ") &&
+          line.includes("`t3_background_wait`") &&
+          line.includes("Factory reads the branch the moment your turn ends") &&
+          line.includes("commit and say in your summary which check was not seen to pass"),
+      );
+
+    expect(lines).toEqual([`- ${CHECKS_IN_FOREGROUND}`]);
+    expect(CHECKS_IN_FOREGROUND).toContain(
+      "Run checks in the foreground and wait for their results.",
+    );
+    expect(CHECKS_IN_FOREGROUND).toContain(
+      "run it again in the foreground with the longest time limit your shell allows, in smaller parts when it does not fit",
+    );
   });
 
   it("has the author run the tests that import or mock what it changed, with or without a verify command", () => {
@@ -243,7 +265,7 @@ describe("a delivery across repositories", () => {
       - Never weaken, skip or delete checks or tests, and never adjust expected results to hide a bug.
       - Run focused checks while you work. Once your work is ready, run the project's verify command \`vp run check:changed\` in the foreground, fix what it reports, and commit only after it passes; the server runs it again after you finish. If you cannot run it, say so and why in your summary.
       - Before you commit, find the test files that import or mock what you changed (search for the changed module, service or method name) and run them in the foreground too; the project's verification runs only the tests beside the files you changed. When you add a method to a service, update every test mock of that service that reaches it. Fix a test your change broke: change the test only where this task asks for the new behavior, otherwise fix the code.
-      - Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.
+      - Run checks in the foreground and wait for their results. Factory reads the branch the moment your turn ends, whatever is still running, and marking background work as awaited with \`t3_background_wait\` does not hold the turn open. When a check ends up in the background, run it again in the foreground with the longest time limit your shell allows, in smaller parts when it does not fit; never end your turn planning to pick a result up later. When a check still cannot finish inside the turn, commit and say in your summary which check was not seen to pass.
       - Review your own diff before you commit.
       - Commit your work before you end your turn; work left uncommitted is not delivered.
       - Commit with Conventional Commits (\`type(scope): summary\`) and leave the worktree clean: nothing staged, modified or untracked.

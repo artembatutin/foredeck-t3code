@@ -51,7 +51,7 @@ export const verifyRule = (verifyCommand: string) =>
 export const TEST_FAILS_WITHOUT_CHANGE =
   "Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.";
 export const CHECKS_IN_FOREGROUND =
-  "Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.";
+  "Run checks in the foreground and wait for their results. Factory reads the branch the moment your turn ends, whatever is still running, and marking background work as awaited with `t3_background_wait` does not hold the turn open. When a check ends up in the background, run it again in the foreground with the longest time limit your shell allows, in smaller parts when it does not fit; never end your turn planning to pick a result up later. When a check still cannot finish inside the turn, commit and say in your summary which check was not seen to pass.";
 export const DEPENDENT_TESTS =
   "Before you commit, find the test files that import or mock what you changed (search for the changed module, service or method name) and run them in the foreground too; the project's verification runs only the tests beside the files you changed. When you add a method to a service, update every test mock of that service that reaches it. Fix a test your change broke: change the test only where this task asks for the new behavior, otherwise fix the code.";
 export const STATEMENT_IN_A_FILE =
