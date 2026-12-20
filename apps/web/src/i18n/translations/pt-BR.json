@@ -6696,6 +6696,7 @@
   ],
   "77494a56d6315a2e": "Clonar via",
   "1c7a3992dd8e38af": "Copiar arquivos ignorados",
+  "9bbecec926c3b695": "Tentar novamente",
   "7d4bb884e519b298": "Os arquivos são copiados depois que o clone termina. Pastas que o git ignora por inteiro, como node_modules, ficam de fora.",
   "10da7d087cc8511f": "Fechar",
   "68c3fc91482c027e": "Fechar (Esc)",
@@ -10263,7 +10264,6 @@
       "v": "v"
     }
   ],
-  "9bbecec926c3b695": "Tentar novamente",
   "de5331276861cb54": "Copiar mensagem",
   "e9425ec49c42b470": "Raciocínio",
   "eb3d2650a8b6632a": "Pesquisa na web",
@@ -22802,6 +22802,7 @@
   "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
   "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
   "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
+  "61eb4b3061c7057d": ["Removed ", ["name"]],
   "9d4cdf63ca7a1b9c": [
     "Prompts reutilizáveis para ",
     ["label"],

@@ -6003,6 +6003,7 @@
   ],
   "77494a56d6315a2e": "克隆方式",
   "1c7a3992dd8e38af": "复制被忽略的文件",
+  "9bbecec926c3b695": "重试",
   "7d4bb884e519b298": "克隆完成后会复制这些文件。Git 整体忽略的文件夹（如 node_modules）不会被复制。",
   "10da7d087cc8511f": "关闭",
   "68c3fc91482c027e": "关闭（Esc）",
@@ -9335,7 +9336,6 @@
       "v": "v"
     }
   ],
-  "9bbecec926c3b695": "重试",
   "de5331276861cb54": "复制消息",
   "e9425ec49c42b470": "已思考",
   "eb3d2650a8b6632a": "网络搜索",
@@ -21270,6 +21270,7 @@
   "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
   "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
   "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
+  "61eb4b3061c7057d": ["Removed ", ["name"]],
   "9d4cdf63ca7a1b9c": [["label"], " 的可复用提示词。可从输入框的已保存提示词菜单中插入。"],
   "fb1fea409fdcb70a": "这些检出保存的提示词不同。请选择一个检出来编辑其列表。",
   "1cc41f17ded822c8": ["Name of ", ["name"]],

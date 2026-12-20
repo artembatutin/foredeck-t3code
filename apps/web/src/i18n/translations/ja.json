@@ -6379,6 +6379,7 @@
   ],
   "77494a56d6315a2e": "クローンの方式",
   "1c7a3992dd8e38af": "無視されたファイルをコピー",
+  "9bbecec926c3b695": "再試行",
   "7d4bb884e519b298": "ファイルはクローンの完了後にコピーされます。node_modules のように git がフォルダーごと無視しているものは除外されます。",
   "10da7d087cc8511f": "閉じる",
   "68c3fc91482c027e": "閉じる (Esc)",
@@ -9752,7 +9753,6 @@
       "v": "v"
     }
   ],
-  "9bbecec926c3b695": "再試行",
   "de5331276861cb54": "メッセージをコピー",
   "e9425ec49c42b470": "思考",
   "eb3d2650a8b6632a": "Web 検索",
@@ -21852,6 +21852,7 @@
   "958f1591fb439a6b": ["Write a prompt of at most ", ["max"], " characters."],
   "afcd0cd2c6f5f700": "Another saved prompt already has this name.",
   "40e737472e7b7dd4": ["A project keeps at most ", ["max"], " saved prompts. Remove one first."],
+  "61eb4b3061c7057d": ["Removed ", ["name"]],
   "9d4cdf63ca7a1b9c": [
     ["label"],
     " の再利用可能なプロンプトです。コンポーザーの保存済みプロンプトメニューから挿入できます。"
