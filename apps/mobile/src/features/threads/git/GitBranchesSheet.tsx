@@ -159,7 +159,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
           branchesLoading
             ? gt`Loading branches...`
             : availableBranches.length === 0
-              ? gt`No local branches found.`
+              ? (branchPages.error ?? gt`No local branches found.`)
               : undefined
         }
       >

@@ -144,6 +144,38 @@ const expectAuthorTurnRules = (prompt: string) => {
   }
 };
 
+/** The foreground-checks rule line, found by what it must say rather than by its exact text. */
+const backgroundCheckLines = (prompt: string) =>
+  prompt
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(
+      (line) =>
+        line.startsWith("- ") &&
+        line.includes("`t3_background_wait`") &&
+        line.includes("Factory reads the branch the moment your turn ends") &&
+        line.includes("commit and say in your summary which check was not seen to pass"),
+    );
+
+describe("a repair turn's background-check rule", () => {
+  it("is the author prompt's line in a fix-verify and a fix-review turn", () => {
+    const authorLines = backgroundCheckLines(authorPrompt);
+    expect(authorLines).toEqual([`- ${CHECKS_IN_FOREGROUND}`]);
+    for (const prompt of [
+      renderFixVerifyPrompt({ receipt: receipt(), tail, branch, round: 1 }),
+      renderFixReviewPrompt({
+        headSha: "a".repeat(40),
+        findings: [emptyTable],
+        otherReasons: [],
+        branch,
+        round: 1,
+      }),
+    ]) {
+      expect(backgroundCheckLines(prompt)).toEqual(authorLines);
+    }
+  });
+});
+
 describe("repairRules", () => {
   it("has a repair turn put a statement the item asks for in a file, never only a commit message", () => {
     for (const round of [1, 2]) {
@@ -765,7 +797,7 @@ describe("repair turns across repositories", () => {
       - When the item asks you to say or state something, such as whether another client is affected, check it in the code first, then put the answer in a file this branch changes: a test that proves it where one can, otherwise the doc that owns the subject. A commit message or your summary alone does not count, and never add an empty commit.
       - Run focused checks while you work. Once your work is ready, run the project's verify command \`vp test run\` in the foreground, fix what it reports, and commit only after it passes; the server runs it again after you finish. If you cannot run it, say so and why in your summary.
       - Before you commit, find the test files that import or mock what you changed (search for the changed module, service or method name) and run them in the foreground too; the project's verification runs only the tests beside the files you changed. When you add a method to a service, update every test mock of that service that reaches it. Fix a test your change broke: change the test only where this task asks for the new behavior, otherwise fix the code.
-      - Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.
+      - Run checks in the foreground and wait for their results. Factory reads the branch the moment your turn ends, whatever is still running, and marking background work as awaited with \`t3_background_wait\` does not hold the turn open. When a check ends up in the background, run it again in the foreground with the longest time limit your shell allows, in smaller parts when it does not fit; never end your turn planning to pick a result up later. When a check still cannot finish inside the turn, commit and say in your summary which check was not seen to pass.
       - Commit your work before you end your turn; work left uncommitted is not delivered.
       - Work on \`work/fd-aaaaaa\`: never push, merge, switch branches, edit outside this worktree or rewrite existing commits.
       - Commit with Conventional Commits (\`type(scope): summary\`) and leave the worktree clean: nothing staged, modified or untracked.
@@ -793,7 +825,7 @@ describe("repair turns across repositories", () => {
       - When the item asks you to say or state something, such as whether another client is affected, check it in the code first, then put the answer in a file this branch changes: a test that proves it where one can, otherwise the doc that owns the subject. A commit message or your summary alone does not count, and never add an empty commit.
       - Run focused checks while you work. The server verifies the commit again after your turn.
       - Before you commit, find the test files that import or mock what you changed (search for the changed module, service or method name) and run them in the foreground too; the project's verification runs only the tests beside the files you changed. When you add a method to a service, update every test mock of that service that reaches it. Fix a test your change broke: change the test only where this task asks for the new behavior, otherwise fix the code.
-      - Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.
+      - Run checks in the foreground and wait for their results. Factory reads the branch the moment your turn ends, whatever is still running, and marking background work as awaited with \`t3_background_wait\` does not hold the turn open. When a check ends up in the background, run it again in the foreground with the longest time limit your shell allows, in smaller parts when it does not fit; never end your turn planning to pick a result up later. When a check still cannot finish inside the turn, commit and say in your summary which check was not seen to pass.
       - Commit your work before you end your turn; work left uncommitted is not delivered.
       - Work on \`work/fd-aaaaaa\`: never push, merge, switch branches, edit outside this worktree or rewrite existing commits.
       - Commit with Conventional Commits (\`type(scope): summary\`) and leave the worktree clean: nothing staged, modified or untracked.

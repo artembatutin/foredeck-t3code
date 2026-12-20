@@ -1,5 +1,6 @@
 import type { VcsListRefsInput, VcsListRefsResult, VcsRef } from "@t3tools/contracts";
 import { RegistryContext } from "@effect/atom-react";
+import { Cause } from "effect";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { act, useLayoutEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -17,6 +18,9 @@ const harness = vi.hoisted(() => ({
   footer: undefined as string | undefined,
   // Requests this returns true for stay unanswered until the test sets their atom.
   holds: (_input: VcsListRefsInput): boolean => false,
+  // Requests this returns an error for fail with it instead of answering.
+  fails: (_input: VcsListRefsInput): Error | null => null,
+  refs: null as VcsRef[] | null,
 }));
 
 // Holds a row or button for as long as it is mounted, with its latest props: React skips a child
@@ -34,6 +38,7 @@ vi.mock("@react-navigation/native", () => ({
   useFocusEffect: () => {},
   useNavigation: () => ({ goBack: () => {}, isFocused: () => true }),
 }));
+vi.mock("../../../components/ui/AppText", () => ({ AppText: () => null }));
 vi.mock("../../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }));
 vi.mock("../../../components/ui/FitSheet", () => ({
   FitSheet: ({ children }: { children: ReactNode }) => children,
@@ -64,7 +69,10 @@ vi.mock("../../../state/use-thread-selection", () => ({
   useThreadSelection: () => ({ selectedThread: { environmentId: "environment-1", branch: null } }),
 }));
 vi.mock("../../../state/use-selected-thread-worktree", () => ({
-  useSelectedThreadWorktree: () => ({ selectedThreadCwd: harness.cwd }),
+  useSelectedThreadWorktree: () => ({
+    selectedThreadCwd: harness.cwd,
+    repositoryWorkspace: { isMultiRepository: false, selected: null },
+  }),
 }));
 vi.mock("../../../state/use-selected-thread-git-actions", () => ({
   useSelectedThreadGitActions: () => ({
@@ -96,7 +104,14 @@ vi.mock("../../../state/vcs", () => ({
       if (!harness.pages.has(key)) {
         harness.pages.set(
           key,
-          Atom.make(harness.holds(input) ? AsyncResult.initial(true) : answer(input)),
+          Atom.make(
+            harness.holds(input)
+              ? AsyncResult.initial(true)
+              : (() => {
+                  const error = harness.fails(input);
+                  return error === null ? answer(input) : AsyncResult.failure(Cause.fail(error));
+                })(),
+          ),
         );
       }
       return harness.pages.get(key);
@@ -125,11 +140,12 @@ const remoteRefs: VcsRef[] = Array.from({ length: 50 }, (_, index) => ({
 // Pages refs the way the server's listRefs does: filtered by refKind, then sliced by cursor.
 function listRefsPage(input: VcsListRefsInput): VcsListRefsResult {
   const refs =
-    input.refKind === "local"
+    harness.refs ??
+    (input.refKind === "local"
       ? localRefs
       : input.refKind === "remote"
         ? remoteRefs
-        : [...localRefs, ...remoteRefs];
+        : [...localRefs, ...remoteRefs]);
   const start = input.cursor ?? 0;
   const end = start + (input.limit ?? refs.length);
   return {
@@ -174,6 +190,8 @@ function setup() {
       act(() => root.unmount());
       registry.dispose();
       harness.holds = () => false;
+      harness.fails = () => null;
+      harness.refs = null;
     },
   };
 }
@@ -213,4 +231,18 @@ it("shows the saved branch list while local pages are unanswered", () => {
   expect(harness.rows.size).toBe(100);
   expect(harness.footer).toBeUndefined();
   expect(harness.buttons.has("Load more")).toBe(false);
+});
+
+it("says why when the branches failed to load and none is saved", () => {
+  harness.fails = () => new Error("fatal: not a git repository");
+  using _screen = setup();
+  expect(harness.rows.size).toBe(0);
+  expect(harness.footer).toBe("fatal: not a git repository");
+});
+
+it("still says no local branches when the branches loaded empty", () => {
+  harness.refs = [];
+  using _screen = setup();
+  expect(harness.rows.size).toBe(0);
+  expect(harness.footer).toBe("No local branches found.");
 });
