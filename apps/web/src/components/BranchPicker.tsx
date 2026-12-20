@@ -34,6 +34,7 @@ export function BranchPicker({
   onLoadNext,
   statusText,
   isLoadingRefs = false,
+  hasLoadError = false,
   notice,
   originControl,
   popupProps,
@@ -54,6 +55,8 @@ export function BranchPicker({
   onLoadNext: () => void;
   statusText: string | null;
   isLoadingRefs?: boolean;
+  /** The status line shows the load error, so the empty list must not claim there are no refs. */
+  hasLoadError?: boolean;
   notice?: string | null | undefined;
   originControl?: { checked: boolean; onCheckedChange: (checked: boolean) => void } | undefined;
   popupProps: Omit<ComponentProps<typeof ComboboxPopup>, "children">;
@@ -130,7 +133,7 @@ export function BranchPicker({
           }}
         />
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {!isLoadingRefs ? (
+          {!isLoadingRefs && !hasLoadError ? (
             <ComboboxEmpty>
               <T>No refs found.</T>
             </ComboboxEmpty>

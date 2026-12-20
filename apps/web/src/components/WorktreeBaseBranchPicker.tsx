@@ -132,6 +132,7 @@ export function WorktreeBaseBranchPicker({
       onLoadNext={branches.loadNext}
       statusText={statusText}
       isLoadingRefs={branches.isLoadingFirstPage}
+      hasLoadError={branches.error !== null}
       originControl={
         hasPrimaryRemote === false
           ? undefined

@@ -814,6 +814,7 @@ describe("repair turns across repositories", () => {
             "criterion": 1,
             "requirement": "The criterion in one sentence.",
             "status": "verified",
+            "checked_at": "review",
             "evidence": "What shows the criterion is met.",
             "paths": ["src/module.test.ts"]
           }
