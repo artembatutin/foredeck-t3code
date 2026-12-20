@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
 import { Button } from "../../components/ui/Button";
+import { EmptyState } from "../../components/ui/EmptyState";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { compareTimestamps, relativeTime } from "../../lib/time";
 import { composerPullRequests } from "../../state/pull-requests";
@@ -36,6 +37,7 @@ import { pullRequestReviewKey } from "./pullRequestReviewDrafts";
 import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
 import { usePullRequestCompletions } from "./usePullRequestCompletions";
 import { m } from "../../i18n/messages";
+import { discussionBodyState } from "./PullRequestDiscussionScreen.logic";
 
 export function PullRequestDiscussionScreen({
   route,
@@ -70,6 +72,11 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
     pullRequestConversationThreads(activity.data).find(
       (thread) => thread.id === params.discussionId,
     );
+  const bodyState = discussionBodyState({
+    pending: activity.isPending,
+    error: activity.error,
+    hasThread: Boolean(thread),
+  });
   const filePath = thread?.path ?? null;
   const [body, setBody] = useState("");
   const completions = usePullRequestCompletions({
@@ -211,7 +218,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
               paddingBottom: canReply ? composerHeight + bottomInset + 24 : 24,
             }}
           >
-            {activity.isPending && !thread ? <AppActivityIndicator /> : null}
+            {bodyState === "loading" ? <AppActivityIndicator /> : null}
             {thread ? (
               <View className="gap-2 pb-4">
                 {thread.path === null ? null : (
@@ -237,7 +244,15 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                   />
                 )}
               </View>
-            ) : !activity.isPending ? (
+            ) : bodyState === "failed" ? (
+              <EmptyState
+                variant="plain"
+                title={gt`This discussion could not be loaded`}
+                detail={activity.error ?? ""}
+                actionLabel={gt`Try again`}
+                onAction={refresh}
+              />
+            ) : bodyState === "gone" ? (
               <Text>
                 <T>This discussion is no longer available.</T>
               </Text>
@@ -291,7 +306,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                 onPress={() => void more()}
               />
             ) : null}
-            {error || activity.error ? (
+            {error || (bodyState !== "failed" && activity.error) ? (
               <Text selectable className="py-4 text-sm text-danger-foreground">
                 {error ?? activity.error}
               </Text>
