@@ -1,4 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import { useGT } from "gt-react-native";
 import { useEffect } from "react";
 import { BackHandler, Keyboard } from "react-native";
@@ -58,7 +59,7 @@ export function ListSearchToolbar(props: {
   }, [searching, closeSearch, navigation, isTabActive]);
   return (
     <AppBar
-      title="T3 Code"
+      title={FOREDECK_PRODUCT_NAME}
       titleContent={
         <WorkspaceBrandTitle
           accessibilityLabel={gt`${{ product: "Foredeck" }}, ${{ title: gt`Pull requests` }}`}
