@@ -3,7 +3,7 @@ import { EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { type Locator, page, userEvent } from "vite-plus/test/browser";
 import { isMacPlatform } from "~/lib/utils";
 
 vi.mock(import("~/state/session"), async (original) => ({
@@ -45,6 +45,11 @@ const open = (screen: Screen, nextRequest: ProjectScriptEditorRequest) =>
     </StrictMode>,
   );
 
+// A Base UI inert layer intercepts pointer clicks on the dialog's buttons here, so dispatch the click.
+const press = (locator: Locator) =>
+  act(() => {
+    locator.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
 const submit = () => document.querySelector("form")!.requestSubmit();
 const saveButton = () => document.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 
@@ -148,5 +153,33 @@ describe("project action editor keybinding capture", () => {
     await userEvent.keyboard("{Escape}");
     await expect.element(field).toHaveValue("shift+esc");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("project action editor delete", () => {
+  it("names the action by its saved name, whatever the name box holds", async () => {
+    setup();
+    await using screen = await render(null);
+    await open(screen, request("build"));
+    const nameField = page.getByLabelText("Name");
+    const deleteButton = page.getByRole("button", { name: "Delete", exact: true });
+
+    await nameField.fill("lint");
+    await press(deleteButton);
+    const confirmation = page.getByRole("alertdialog");
+    await expect.element(confirmation.getByRole("heading")).toMatchTextContent("build");
+    await expect.element(confirmation.getByRole("heading")).not.toMatchTextContent("lint");
+
+    await press(confirmation.getByRole("button", { name: "Cancel" }));
+    await expect.element(confirmation).not.toBeInTheDocument();
+    await expect.element(nameField).toHaveValue("lint");
+
+    await nameField.clear();
+    await press(deleteButton);
+    await expect.element(confirmation.getByRole("heading")).toMatchTextContent("build");
+
+    await press(confirmation.getByRole("button", { name: "Delete action" }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onDelete).toHaveBeenCalledWith("build");
   });
 });
