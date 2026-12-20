@@ -1,4 +1,5 @@
 import type { DeviceServiceState } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import { mFallback } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -48,10 +49,46 @@ describe("deviceToolVersionsAlert", () => {
     );
   });
 
-  it("carries a failed check's text", () => {
+  it("ends with a failed check's message without its class name", () => {
+    const { message } = deviceToolVersionsAlert(
+      state,
+      "local",
+      mFallback,
+      Cause.fail(new Error("host unreachable")),
+    );
+    expect(message.endsWith("\nhost unreachable")).toBe(true);
+    expect(message).not.toContain("Error:");
+  });
+
+  it("says the connection dropped for an interrupted check", () => {
     expect(
-      deviceToolVersionsAlert(state, "local", mFallback, "Device hub is not reachable").message,
-    ).toContain("Device hub is not reachable");
+      deviceToolVersionsAlert(state, "local", mFallback, Cause.interrupt()).message.endsWith(
+        "\nThe connection dropped before this finished.",
+      ),
+    ).toBe(true);
+  });
+
+  it("says the request failed for a failed check without a message", () => {
+    expect(
+      deviceToolVersionsAlert(
+        state,
+        "local",
+        mFallback,
+        Cause.fail(new Error("")),
+      ).message.endsWith("\nThe environment request failed."),
+    ).toBe(true);
+  });
+
+  it("ends with the host's inspection error without a failed check", () => {
+    const failed = {
+      ...state,
+      hosts: [{ ...state.hosts[0]!, toolInspectionError: "ssh: connection refused" }],
+    };
+    expect(
+      deviceToolVersionsAlert(failed, "local", mFallback).message.endsWith(
+        "\nssh: connection refused",
+      ),
+    ).toBe(true);
   });
 
   it("says versions have not been checked for a host without versions", () => {
