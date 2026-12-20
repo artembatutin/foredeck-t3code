@@ -48,17 +48,17 @@ export function RepositoryStatus({
               onPress={query.refresh}
               className="py-2"
             >
-              <Text className="text-sm text-muted">
+              <Text className="text-sm text-foreground-muted">
                 <T>Refresh checkout snapshot</T>
               </Text>
             </Pressable>
             {query.isPending ? (
-              <Text className="text-xs text-muted">
+              <Text className="text-xs text-foreground-muted">
                 <T>Reading repositories…</T>
               </Text>
             ) : null}
             {query.error ? (
-              <Text accessibilityRole="alert" className="text-xs text-destructive">
+              <Text accessibilityRole="alert" className="text-xs text-danger-foreground">
                 {query.error}
               </Text>
             ) : null}
@@ -73,7 +73,7 @@ export function RepositoryStatus({
                 className="gap-1 rounded-lg bg-card p-3"
               >
                 <Text className="text-sm text-foreground">{repository.name}</Text>
-                <Text className="text-xs text-muted">
+                <Text className="text-xs text-foreground-muted">
                   {status
                     ? gt`${{ branch: status.branch ?? gt`Detached HEAD` }} · ${plural({ files: status.files }, { one: part`${{ files: status.files }} changed file`, other: part`${{ files: status.files }} changed files` })} · +${{ insertions: status.insertions }} −${{ deletions: status.deletions }}`
                     : (error ?? gt`Repository status is unavailable.`)}
