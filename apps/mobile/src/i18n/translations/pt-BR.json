@@ -7251,11 +7251,6 @@
   "a1a79b14515e8dba": "Não foi possível carregar este vídeo. Verifique a conexão e tente novamente.",
   "df9802dc2391f80d": "Não foi possível abrir o vídeo",
   "1f38fd1449f594cc": "Não foi possível carregar ou reproduzir este vídeo. Verifique a conexão ou toque e segure o vídeo para salvar ou compartilhar o original.",
-  "e8f98f2a2e56029c": "Não foi possível parar esta atribuição. Verifique a conexão e tente novamente.",
-  "174c3fa98eb512d4": "Não foi possível retomar esta atribuição. Verifique a conexão e tente novamente.",
-  "42ad2d38cde376a9": "Não foi possível tentar esta atribuição novamente. Verifique a conexão e tente novamente.",
-  "f765e741c556799e": "Não foi possível cancelar esta atribuição. Verifique a conexão e tente novamente.",
-  "ef1e9882f2f982ba": [["message"], " Verifique a conexão e tente novamente."],
   "da5753607bcbc448": "Voltar ao assistente",
   "db330a304b3c7a17": "Não conectado",
   "9ab4864a1c3a3c94": "Reconnect to this environment to see this assignment.",
@@ -7422,6 +7417,10 @@
     ]
   ],
   "056c5c5a167444b8": "Ideias e atribuições",
+  "e8f98f2a2e56029c": "Não foi possível parar esta atribuição. Verifique a conexão e tente novamente.",
+  "174c3fa98eb512d4": "Não foi possível retomar esta atribuição. Verifique a conexão e tente novamente.",
+  "42ad2d38cde376a9": "Não foi possível tentar esta atribuição novamente. Verifique a conexão e tente novamente.",
+  "f765e741c556799e": "Não foi possível cancelar esta atribuição. Verifique a conexão e tente novamente.",
   "891e6a0042a5823d": ["Could not reclaim space on ", ["environment"]],
   "9bb9794a247a25eb": ["Reclaim ", ["size"], " GiB on ", ["environment"], "?"],
   "23650fd8a35f9a57": [

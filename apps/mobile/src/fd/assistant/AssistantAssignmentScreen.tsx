@@ -15,10 +15,9 @@ import {
   factoryPendingActionDestination,
   factoryPendingActionTarget,
 } from "@t3tools/client-runtime/fd/factory";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -44,19 +43,13 @@ import {
   useAssistantThread,
   useFactoryCancelFamily,
 } from "./state";
+import { assignmentActionError } from "./assignmentActionError";
 import { missingRowState } from "./missingRow";
 import { useAssistantOverview } from "./useAssistantOverview";
 
 export type AssistantAssignmentParams = {
   readonly environmentId: EnvironmentId;
   readonly assignmentId: string;
-};
-
-const ACTION_FAILURES: Record<AssignmentAction, string> = {
-  stop: msg("Could not stop this assignment. Check the connection and try again."),
-  resume: msg("Could not resume this assignment. Check the connection and try again."),
-  retry: msg("Could not retry this assignment. Check the connection and try again."),
-  cancel: msg("Could not cancel this assignment. Check the connection and try again."),
 };
 
 /** One assignment the assistant started: what it needs next, its evidence and its controls. */
@@ -146,14 +139,8 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
       environmentId,
       input: { assignmentId, managerThreadId: manager.id, action },
     });
-    if (result._tag === "Failure") {
-      const failure = squashAtomCommandFailure(result);
-      setError(
-        failure instanceof Error && failure.message.trim() !== ""
-          ? m(msg`${{ message: failure.message }} Check the connection and try again.`)
-          : m(ACTION_FAILURES[action]),
-      );
-    } else refresh();
+    if (result._tag === "Failure") setError(assignmentActionError(action, result));
+    else refresh();
     setBusy(null);
   };
 

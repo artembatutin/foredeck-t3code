@@ -7281,11 +7281,6 @@
   "a1a79b14515e8dba": "Impossible de charger cette vidéo. Vérifiez la connexion et réessayez.",
   "df9802dc2391f80d": "Impossible d’ouvrir la vidéo",
   "1f38fd1449f594cc": "Cette vidéo n’a pas pu être chargée ou lue. Vérifiez la connexion, ou appuyez longuement sur la vidéo pour enregistrer ou partager l’original.",
-  "e8f98f2a2e56029c": "Impossible d’arrêter cette affectation. Vérifiez la connexion et réessayez.",
-  "174c3fa98eb512d4": "Impossible de reprendre cette affectation. Vérifiez la connexion et réessayez.",
-  "42ad2d38cde376a9": "Impossible de relancer cette affectation. Vérifiez la connexion et réessayez.",
-  "f765e741c556799e": "Impossible d’annuler cette affectation. Vérifiez la connexion et réessayez.",
-  "ef1e9882f2f982ba": [["message"], " Vérifiez la connexion et réessayez."],
   "da5753607bcbc448": "Retour à l’assistant",
   "db330a304b3c7a17": "Non connecté",
   "9ab4864a1c3a3c94": "Reconnect to this environment to see this assignment.",
@@ -7455,6 +7450,10 @@
     ]
   ],
   "056c5c5a167444b8": "Idées et affectations",
+  "e8f98f2a2e56029c": "Impossible d’arrêter cette affectation. Vérifiez la connexion et réessayez.",
+  "174c3fa98eb512d4": "Impossible de reprendre cette affectation. Vérifiez la connexion et réessayez.",
+  "42ad2d38cde376a9": "Impossible de relancer cette affectation. Vérifiez la connexion et réessayez.",
+  "f765e741c556799e": "Impossible d’annuler cette affectation. Vérifiez la connexion et réessayez.",
   "891e6a0042a5823d": ["Could not reclaim space on ", ["environment"]],
   "9bb9794a247a25eb": ["Reclaim ", ["size"], " GiB on ", ["environment"], "?"],
   "23650fd8a35f9a57": [

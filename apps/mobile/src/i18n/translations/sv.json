@@ -7196,11 +7196,6 @@
   "a1a79b14515e8dba": "Kunde inte läsa in videon. Kontrollera anslutningen och försök igen.",
   "df9802dc2391f80d": "Kunde inte öppna videon",
   "1f38fd1449f594cc": "Videon kunde inte läsas in eller spelas upp. Kontrollera anslutningen, eller tryck och håll på videon för att spara eller dela originalet.",
-  "e8f98f2a2e56029c": "Det gick inte att stoppa det här uppdraget. Kontrollera anslutningen och försök igen.",
-  "174c3fa98eb512d4": "Det gick inte att återuppta det här uppdraget. Kontrollera anslutningen och försök igen.",
-  "42ad2d38cde376a9": "Det gick inte att försöka med det här uppdraget igen. Kontrollera anslutningen och försök igen.",
-  "f765e741c556799e": "Det gick inte att avbryta det här uppdraget. Kontrollera anslutningen och försök igen.",
-  "ef1e9882f2f982ba": [["message"], " Kontrollera anslutningen och försök igen."],
   "da5753607bcbc448": "Tillbaka till assistenten",
   "db330a304b3c7a17": "Inte ansluten",
   "9ab4864a1c3a3c94": "Reconnect to this environment to see this assignment.",
@@ -7367,6 +7362,10 @@
     ]
   ],
   "056c5c5a167444b8": "Idéer och uppdrag",
+  "e8f98f2a2e56029c": "Det gick inte att stoppa det här uppdraget. Kontrollera anslutningen och försök igen.",
+  "174c3fa98eb512d4": "Det gick inte att återuppta det här uppdraget. Kontrollera anslutningen och försök igen.",
+  "42ad2d38cde376a9": "Det gick inte att försöka med det här uppdraget igen. Kontrollera anslutningen och försök igen.",
+  "f765e741c556799e": "Det gick inte att avbryta det här uppdraget. Kontrollera anslutningen och försök igen.",
   "891e6a0042a5823d": ["Could not reclaim space on ", ["environment"]],
   "9bb9794a247a25eb": ["Reclaim ", ["size"], " GiB on ", ["environment"], "?"],
   "23650fd8a35f9a57": [

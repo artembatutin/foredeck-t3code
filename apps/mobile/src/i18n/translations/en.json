@@ -7086,11 +7086,6 @@
   "a1a79b14515e8dba": "Could not load this video. Check the connection and try again.",
   "df9802dc2391f80d": "Could not open video",
   "1f38fd1449f594cc": "This video couldn't be loaded or played. Check the connection, or touch and hold the video to save or share the original.",
-  "e8f98f2a2e56029c": "Could not stop this assignment. Check the connection and try again.",
-  "174c3fa98eb512d4": "Could not resume this assignment. Check the connection and try again.",
-  "42ad2d38cde376a9": "Could not retry this assignment. Check the connection and try again.",
-  "f765e741c556799e": "Could not cancel this assignment. Check the connection and try again.",
-  "ef1e9882f2f982ba": [["message"], " Check the connection and try again."],
   "da5753607bcbc448": "Back to the assistant",
   "db330a304b3c7a17": "Not connected",
   "9ab4864a1c3a3c94": "Reconnect to this environment to see this assignment.",
@@ -7257,6 +7252,10 @@
     ]
   ],
   "056c5c5a167444b8": "Ideas and assignments",
+  "e8f98f2a2e56029c": "Could not stop this assignment. Check the connection and try again.",
+  "174c3fa98eb512d4": "Could not resume this assignment. Check the connection and try again.",
+  "42ad2d38cde376a9": "Could not retry this assignment. Check the connection and try again.",
+  "f765e741c556799e": "Could not cancel this assignment. Check the connection and try again.",
   "891e6a0042a5823d": ["Could not reclaim space on ", ["environment"]],
   "9bb9794a247a25eb": ["Reclaim ", ["size"], " GiB on ", ["environment"], "?"],
   "23650fd8a35f9a57": [

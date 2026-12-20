@@ -7306,11 +7306,6 @@
   "a1a79b14515e8dba": "Dieses Video konnte nicht geladen werden. Prüfe die Verbindung und versuch es erneut.",
   "df9802dc2391f80d": "Video konnte nicht geöffnet werden",
   "1f38fd1449f594cc": "Dieses Video konnte nicht geladen oder abgespielt werden. Prüfe die Verbindung oder halte das Video gedrückt, um das Original zu speichern oder zu teilen.",
-  "e8f98f2a2e56029c": "Diese Zuweisung konnte nicht gestoppt werden. Prüfe die Verbindung und versuche es erneut.",
-  "174c3fa98eb512d4": "Diese Zuweisung konnte nicht fortgesetzt werden. Prüfe die Verbindung und versuche es erneut.",
-  "42ad2d38cde376a9": "Diese Zuweisung konnte nicht wiederholt werden. Prüfe die Verbindung und versuche es erneut.",
-  "f765e741c556799e": "Diese Zuweisung konnte nicht abgebrochen werden. Prüfe die Verbindung und versuche es erneut.",
-  "ef1e9882f2f982ba": [["message"], " Prüfe die Verbindung und versuche es erneut."],
   "da5753607bcbc448": "Zurück zum Assistenten",
   "db330a304b3c7a17": "Nicht verbunden",
   "9ab4864a1c3a3c94": "Reconnect to this environment to see this assignment.",
@@ -7477,6 +7472,10 @@
     ]
   ],
   "056c5c5a167444b8": "Ideen und Zuweisungen",
+  "e8f98f2a2e56029c": "Diese Zuweisung konnte nicht gestoppt werden. Prüfe die Verbindung und versuche es erneut.",
+  "174c3fa98eb512d4": "Diese Zuweisung konnte nicht fortgesetzt werden. Prüfe die Verbindung und versuche es erneut.",
+  "42ad2d38cde376a9": "Diese Zuweisung konnte nicht wiederholt werden. Prüfe die Verbindung und versuche es erneut.",
+  "f765e741c556799e": "Diese Zuweisung konnte nicht abgebrochen werden. Prüfe die Verbindung und versuche es erneut.",
   "891e6a0042a5823d": ["Could not reclaim space on ", ["environment"]],
   "9bb9794a247a25eb": ["Reclaim ", ["size"], " GiB on ", ["environment"], "?"],
   "23650fd8a35f9a57": [
