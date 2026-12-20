@@ -1,3 +1,5 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+
 /**
  * What a new version of the file on disk means for an editor holding `baseline`. A change that
  * lands while a save is out is never the save's own unless it is the saved text itself.
@@ -21,3 +23,10 @@ export interface DiskChange {
 /** The warning after a save: the change the person saved over is settled, any later one stays. */
 export const staleAfterSave = (now: DiskChange | null, overwrote: DiskChange | null) =>
   now === overwrote ? null : now;
+
+/** What a failed save or delete says: the error's own sentence, without its class name. */
+export const definitionFailureText = (
+  error: unknown,
+  resolve?: Parameters<typeof thrownErrorMessage>[1],
+) =>
+  error instanceof Error ? (thrownErrorMessage(error, resolve) ?? error.message) : String(error);

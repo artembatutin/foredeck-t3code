@@ -1,6 +1,11 @@
+import { WorkflowRequestError } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { diskChange, staleAfterSave } from "./WorkflowDefinitionEditor.logic";
+import {
+  definitionFailureText,
+  diskChange,
+  staleAfterSave,
+} from "./WorkflowDefinitionEditor.logic";
 
 describe("diskChange", () => {
   it.each([
@@ -51,5 +56,26 @@ describe("staleAfterSave", () => {
     // The disk went B → A → B while the save was out: back at the same text, but a change of its own.
     const bAgain = { source: "B" };
     expect(staleAfterSave(bAgain, b)).toBe(bAgain);
+  });
+});
+
+describe("definitionFailureText", () => {
+  it("gives a tagged error's sentence without its class name", () => {
+    const error = new WorkflowRequestError({ message: "The file is read-only." });
+    expect(definitionFailureText(error)).toBe("The file is read-only.");
+  });
+
+  it("gives a translatable error's sentence in the active language", () => {
+    const error = Object.assign(new Error("Could not write the file."), {
+      i18nMessage: ["Could not write the file."],
+    });
+    const french = ((text: unknown) => `[fr] ${String(text)}`) as NonNullable<
+      Parameters<typeof definitionFailureText>[1]
+    >;
+    expect(definitionFailureText(error, french)).toBe("[fr] Could not write the file.");
+  });
+
+  it("gives a failure that is not an Error as text", () => {
+    expect(definitionFailureText(404)).toBe("404");
   });
 });
