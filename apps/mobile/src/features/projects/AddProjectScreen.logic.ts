@@ -93,6 +93,7 @@ export function addProjectCreateRowState(input: {
 /**
  * Clone needs both source control write and project creation on a connected environment.
  * The reason shows only once the host has refused either scope, not while its answer is unknown.
+ * A source that is not ready says it is being checked until the provider discovery first answers.
  */
 export function addProjectCloneRowState(input: {
   readonly connected: boolean;
@@ -101,7 +102,9 @@ export function addProjectCloneRowState(input: {
   readonly sourceControlRefused: boolean;
   readonly createRefused: boolean;
   readonly sourceReady: boolean;
+  readonly checking: boolean;
   readonly subtitle: string;
+  readonly checkingSubtitle: string;
   readonly cannotCloneSubtitle: string;
 }): { readonly ready: boolean; readonly subtitle: string } {
   return {
@@ -109,6 +112,8 @@ export function addProjectCloneRowState(input: {
     subtitle:
       input.sourceControlRefused || input.createRefused
         ? input.cannotCloneSubtitle
-        : input.subtitle,
+        : input.checking && !input.sourceReady
+          ? input.checkingSubtitle
+          : input.subtitle,
   };
 }

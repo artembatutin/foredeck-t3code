@@ -641,6 +641,7 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
   );
   const messages = useMessages();
   const readiness = buildAddProjectRemoteSourceReadiness(discoveryState.data, messages);
+  const providerStatusChecking = discoveryState.isPending && discoveryState.data === null;
   const gt = useGT();
   const cannotAddSubtitle = gt`This connection cannot add projects.`;
   const newProjectRow = addProjectCreateRowState({
@@ -762,9 +763,11 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                 sourceControlRefused,
                 createRefused: createProjectRefused,
                 sourceReady: sourceReadiness.ready,
+                checking: providerStatusChecking,
                 subtitle: sourceReadiness.ready
                   ? addProjectRemoteSourcePathHint(candidate, messages)
                   : (sourceReadiness.hint ?? ""),
+                checkingSubtitle: gt`Checking…`,
                 cannotCloneSubtitle: gt`This connection cannot clone projects.`,
               });
               return (
@@ -1724,7 +1727,9 @@ export function AddProjectDestinationScreen(props: {
     sourceControlRefused,
     createRefused: createProjectRefused,
     sourceReady: true,
+    checking: false,
     subtitle: "",
+    checkingSubtitle: "",
     cannotCloneSubtitle: gt`This connection cannot clone projects.`,
   });
 
