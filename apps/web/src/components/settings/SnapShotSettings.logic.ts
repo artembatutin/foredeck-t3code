@@ -181,7 +181,8 @@ export type SnapShotShortcutStatusLine<Conflict> =
   | { readonly kind: "fallback"; readonly status: string | null };
 
 // The desktop answers available for the shortcut it registered itself, so a check of the saved
-// (or desktop-managed) shortcut would read "Ready to save." with nothing to save.
+// (or desktop-managed) shortcut would read "Ready to save." with nothing to save. A recorder
+// error (recording could not start, or a refused key) still shows, since it explains the press.
 export function snapShotShortcutStatusLine<Conflict>(input: {
   readonly recording: boolean;
   readonly shortcutChanged: boolean;
@@ -190,11 +191,15 @@ export function snapShotShortcutStatusLine<Conflict>(input: {
     readonly status: "idle" | "checking" | "checked";
     readonly availability: DesktopSnapShotShortcutAvailability | null;
   };
+  readonly recorderError: string | null;
   readonly fallback: string | null;
 }): SnapShotShortcutStatusLine<Conflict> {
   if (input.recording) return { kind: "recording" };
   const fallback = { kind: "fallback", status: input.fallback } as const;
-  if (!input.shortcutChanged) return fallback;
+  if (!input.shortcutChanged)
+    return input.recorderError !== null
+      ? { kind: "refused", message: input.recorderError }
+      : fallback;
   if (input.conflict !== null) return { kind: "conflict", conflict: input.conflict };
   if (input.check.status === "checking") return { kind: "checking" };
   const availability = input.check.availability;

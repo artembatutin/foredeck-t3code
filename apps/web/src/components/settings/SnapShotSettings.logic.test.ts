@@ -177,6 +177,7 @@ it("falls back for an unchanged shortcut the desktop answers available for", () 
       recording: false,
       shortcutChanged: false,
       conflict: null,
+      recorderError: null,
       check: availableCheck,
       fallback: "Shortcut saved.",
     }),
@@ -189,6 +190,7 @@ it("falls back for an unchanged shortcut a check refused", () => {
       recording: false,
       shortcutChanged: false,
       conflict: null,
+      recorderError: null,
       check: { status: "checked", availability: { available: false, message: "Taken." } },
       fallback: null,
     }),
@@ -201,6 +203,7 @@ it("says to press the shortcut while recording", () => {
       recording: true,
       shortcutChanged: false,
       conflict: null,
+      recorderError: null,
       check: { status: "idle", availability: null },
       fallback: "Shortcut saved.",
     }),
@@ -213,6 +216,7 @@ it("is ready to save a changed shortcut the desktop answers available for", () =
       recording: false,
       shortcutChanged: true,
       conflict: null,
+      recorderError: null,
       check: availableCheck,
       fallback: "Shortcut saved.",
     }),
@@ -225,6 +229,7 @@ it("is checking a changed shortcut while its check runs", () => {
       recording: false,
       shortcutChanged: true,
       conflict: null,
+      recorderError: null,
       check: { status: "checking", availability: null },
       fallback: "Shortcut saved.",
     }),
@@ -237,6 +242,7 @@ it("shows a changed shortcut's conflict and its check's refusal", () => {
       recording: false,
       shortcutChanged: true,
       conflict: "chat.new",
+      recorderError: null,
       check: availableCheck,
       fallback: null,
     }),
@@ -246,8 +252,25 @@ it("shows a changed shortcut's conflict and its check's refusal", () => {
       recording: false,
       shortcutChanged: true,
       conflict: null,
+      recorderError: null,
       check: { status: "checked", availability: { available: false, message: "Taken." } },
       fallback: null,
     }),
   ).toEqual({ kind: "refused", message: "Taken." });
+});
+
+it("shows a recorder error for an unchanged shortcut", () => {
+  expect(
+    snapShotShortcutStatusLine({
+      recording: false,
+      shortcutChanged: false,
+      conflict: null,
+      recorderError: "Could not start shortcut recording.",
+      check: {
+        status: "checked",
+        availability: { available: false, message: "Could not start shortcut recording." },
+      },
+      fallback: "Shortcut saved.",
+    }),
+  ).toEqual({ kind: "refused", message: "Could not start shortcut recording." });
 });

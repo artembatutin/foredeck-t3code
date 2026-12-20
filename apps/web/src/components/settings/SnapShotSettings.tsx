@@ -80,6 +80,7 @@ type ShortcutCheck =
       readonly shortcut: SnapShotShortcut;
       readonly savedShortcut: SnapShotShortcut;
       readonly availability: DesktopSnapShotShortcutAvailability;
+      readonly fromRecorder?: true;
     };
 
 export function SnapShotSettings() {
@@ -263,6 +264,7 @@ export function SnapShotSettings() {
         shortcut: candidate,
         savedShortcut,
         availability: { available: false, message },
+        fromRecorder: true,
       }),
   });
 
@@ -271,6 +273,10 @@ export function SnapShotSettings() {
     shortcutChanged,
     conflict: candidateConflict,
     check: shortcutCheck,
+    recorderError:
+      shortcutCheck.status === "checked" && shortcutCheck.fromRecorder
+        ? shortcutCheck.availability.message
+        : null,
     fallback:
       state?.mode === "portal" && !state.shortcutLabel && isModifierPairShortcut(displayShortcut)
         ? gt`Try a shortcut such as Ctrl+Shift+2.`
