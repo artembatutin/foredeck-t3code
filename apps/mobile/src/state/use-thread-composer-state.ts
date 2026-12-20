@@ -1,3 +1,4 @@
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Effect from "effect/Effect";
@@ -951,7 +952,7 @@ export function useThreadComposerState(input: {
     }
     if (serverConfig.environment.capabilities.sideChats !== true) {
       return resolve(
-        msg`Update this environment's ${{ product: "T3 Code" }} server to use side chats.`,
+        msg`Update this environment's ${{ product: FOREDECK_PRODUCT_NAME }} server to use side chats.`,
       );
     }
     if (selectedThreadCreation !== null) {

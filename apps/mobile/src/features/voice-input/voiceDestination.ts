@@ -1,3 +1,4 @@
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import { msg } from "gt-react-native";
 
 import { m } from "../../i18n/messages";
@@ -178,7 +179,9 @@ function environmentTranscriber(
       if (!native?.decodeRecording)
         throw new VoiceTranscriptionError({
           code: "unavailable",
-          message: m(msg("Update T3 Code to transcribe on an environment.")),
+          message: m(
+            msg`Update ${{ product: FOREDECK_PRODUCT_NAME }} to transcribe on an environment.`,
+          ),
         });
       return native.decodeRecording(uri);
     },

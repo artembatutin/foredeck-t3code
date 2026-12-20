@@ -9,6 +9,12 @@ const FILES_THAT_NAME_THE_APP = [
   "lib/authClientMetadata.ts",
   "features/threads/ThreadNavigationSidebar.tsx",
   "features/layout/workspace/ListSearchToolbar.android.tsx",
+  "features/threads/ThreadQueueControl.tsx",
+  "state/use-thread-composer-state.ts",
+  "features/voice-input/voiceDestination.ts",
+  "features/browser/LocalPreviewRouteScreen.tsx",
+  "features/home/HostPressurePill.tsx",
+  "features/usage/UsageAccessCard.tsx",
 ];
 
 describe("phone app product name", () => {
