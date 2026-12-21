@@ -9184,7 +9184,7 @@
     " to change its settings."
   ],
   "886648d451e3a22e": "Preview is desktop-only",
-  "5941315e5a7107f4": "Open T3 Code in the desktop app to use the in-app preview.",
+  "28cf58699b585dc0": ["Open ", ["product"], " in the desktop app to use the in-app preview."],
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -12777,7 +12777,7 @@
   ],
   "ea8745cfdf25286d": "Clear cookies",
   "2f7b5572591cd41e": "Clear cache",
-  "08f60905277199d4": "Preview is only available in the T3 Code desktop app.",
+  "df0af8e4370bc22c": ["Preview is only available in the ", ["product"], " desktop app."],
   "4c3c081c81a78125": "Pair this client again with preview access to control browser previews.",
   "62b5ae473fdf126c": ["Remove ", ["url"], " from history"],
   "88520f583bd9918c": "Hide details",
@@ -12846,7 +12846,14 @@
   "b0a1af4e89b4e8f3": "Could not capture the picked element",
   "41ac21fdaa637d6d": "The annotation was kept without the screenshot.",
   "9549a160004549ab": "Page didn't load. Pick is unavailable until the page renders",
-  "770d6036de8dbcb7": "This tab is open in the T3 Code desktop app.",
+  "20dcf35ba048eaa2": [
+    "This tab is open in the ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " desktop app."
+  ],
   "f106196e1bc1a00a": "Unable to pop out preview",
   "0e3e43dd1a4b9723": "Floating browser preview",
   "8e68e7854bab1b9f": "Close popped-out preview",
