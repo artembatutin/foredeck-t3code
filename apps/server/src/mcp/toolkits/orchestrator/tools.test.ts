@@ -27,3 +27,11 @@ it("refuses a t3_thread_update whose fields do not fit its action", () => {
     true,
   );
 });
+
+// timeOfDay and runAt are decoding transforms, so their own descriptions never reach the
+// advertised schema; the schedule's description is where an agent learns both formats.
+it("states the timeOfDay and runAt formats in the schedule_task schema", () => {
+  const schema = JSON.stringify(Tool.getJsonSchema(OrchestratorToolkit.tools.schedule_task));
+  expect(schema).toContain("HH:MM");
+  expect(schema).toContain("offset");
+});
