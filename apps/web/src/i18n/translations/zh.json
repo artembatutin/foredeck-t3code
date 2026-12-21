@@ -14479,8 +14479,16 @@
   "cd5e05a529847cb4": "无法打开系统设置，请再次点击“允许”。",
   "47fc369e9a4a7dd4": "完全磁盘访问权限",
   "a7d90441942c4c42": ["读取 ", ["browser"], " 的 Cookie 以进行此次导入。"],
-  "77251d338cdf52b3": "仍需要访问权限。如果你刚刚授权，请退出并重新打开 T3 Code，然后重试导入。",
-  "21e392c4f60f319d": "如果授权后权限状态未更新，请退出并重新打开 T3 Code，然后重试导入。",
+  "f9667b0aa0827216": [
+    "Access is still required. Quit and reopen ",
+    ["product"],
+    " if you just allowed it, then retry the import."
+  ],
+  "13987e9de3e19ee3": [
+    "If access doesn't update after you allow it, quit and reopen ",
+    ["product"],
+    ", then retry the import."
+  ],
   "e4955b221bd7c8ed": "浏览器配置数量已达上限，请选择已有配置作为导入目标。",
   "85ad4f28189b521f": "来源",
   "d61bde17529b8cf1": "目标",
@@ -14546,21 +14554,31 @@
     " 正在运行，因此暂时无法读取其 Cookie。请退出后继续。"
   ],
   "33e46d95a6e43975": "我已退出",
-  "9623c035979e93f8": [
-    "允许 T3 Code 读取 ",
+  "c065692885db9064": [
+    "Let ",
     {
       "i": 1,
       "v": "v"
     },
-    " 的 Cookie"
+    " read ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "’s cookies"
   ],
-  "a3129436abe86cbd": [
-    "要从 ",
+  "b8d11acf1c59abcf": [
+    "To import cookies from ",
     {
       "i": 1,
       "v": "v"
     },
-    " 导入 Cookie，T3 Code 需要完全磁盘访问权限。请在系统设置中开启，然后返回完成导入。导入完成后你可以再次撤销。"
+    ", ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " needs Full Disk Access. Turn it on in System Settings, then come back to finish the import. You can revoke it again once the import is done."
   ],
   "defcbc970d66a405": [
     "从 ",
