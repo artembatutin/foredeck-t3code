@@ -1723,7 +1723,7 @@
     "packages/contracts/src/relay.test.ts": "Removed with T3 Connect: the fork reaches other machines only through direct pairing.",
     "packages/contracts/src/relay.ts": "Removed with T3 Connect: the fork reaches other machines only through direct pairing.",
     "packages/contracts/src/relayClient.ts": "Removed with T3 Connect: the fork reaches other machines only through direct pairing.",
-    "packages/contracts/src/scheduledTask.ts": "Drops T3 Connect; direct pairing is unchanged.",
+    "packages/contracts/src/scheduledTask.ts": "Drops T3 Connect; direct pairing is unchanged. The webhook signature description says that an update leaving it out removes the stored check and secret.",
     "packages/provider-core/src/server/McpProviderSessions.ts": "Drops T3 Connect; direct pairing is unchanged.",
     "packages/shared/src/connectAuth.test.ts": "Removed with T3 Connect: the fork reaches other machines only through direct pairing.",
     "packages/shared/src/dpop.ts": "Drops T3 Connect; direct pairing is unchanged.",
