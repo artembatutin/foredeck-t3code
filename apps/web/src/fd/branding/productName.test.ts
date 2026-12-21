@@ -18,6 +18,9 @@ const FILES_THAT_NAME_THE_APP = [
   "components/sidebar/SidebarFolderDrop.tsx",
   "components/RightPanelTabs.tsx",
   "components/EnvironmentContextChip.tsx",
+  "components/settings/settingsSearch.ts",
+  "components/settings/SettingsPanels.logic.ts",
+  "components/settings/IntegrationsSettings.tsx",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");

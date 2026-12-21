@@ -94,6 +94,15 @@ describe("getChangedBrowserSettingLabels", () => {
       }),
     ).toEqual(["Search engine"]);
   });
+
+  it("names Foredeck for a changed pull request link setting", () => {
+    expect(
+      getChangedBrowserSettingLabels({
+        ...DEFAULT_UNIFIED_SETTINGS,
+        pullRequestLinksOpenInApp: !DEFAULT_UNIFIED_SETTINGS.pullRequestLinksOpenInApp,
+      }),
+    ).toContain("Open pull requests in Foredeck");
+  });
 });
 
 describe("auto-settle days field", () => {
