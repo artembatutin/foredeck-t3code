@@ -20120,7 +20120,7 @@
   "3d9a2f6b9c114039": "プロバイダー",
   "f4baf8deafbb227d": "スキップ",
   "f938bb483eb3d189": "最後に再起動",
-  "c7a96a282279387e": "そのマシンで T3 Code を更新してください",
+  "4ee84e36de6de545": ["update ", ["product"], " on that machine"],
   "4a537961b4c9ed6d": "未接続",
   "b65827a0bb2842d9": "手動での更新が必要",
   "034c3b83bc55849a": [["channel"], " チャネル"],
@@ -20360,12 +20360,13 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": [["minutes"], " 分経っても復帰しません"],
   "2d7f09fb99b5c4a9": "更新は適用されませんでした",
-  "03deefc7f37055c1": [
-    "T3 Code はまだ ",
+  "d21aff6319d340c2": [
+    ["product"],
+    " is still on ",
     ["current"],
-    " です。更新ボタンからもう一度 ",
+    ". Install ",
     ["version"],
-    " をインストールしてください。"
+    " again from the update button."
   ],
   "9e415f0ae5ad30e1": "プロバイダーの更新が中断されました",
   "aed147971ae54e39": "コピーできませんでした",

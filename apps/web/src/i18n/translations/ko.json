@@ -19983,7 +19983,7 @@
   "3d9a2f6b9c114039": "제공자",
   "f4baf8deafbb227d": "건너뜀",
   "f938bb483eb3d189": "마지막에 다시 시작",
-  "c7a96a282279387e": "해당 기기에서 T3 Code를 업데이트하세요",
+  "4ee84e36de6de545": ["update ", ["product"], " on that machine"],
   "4a537961b4c9ed6d": "연결되지 않음",
   "b65827a0bb2842d9": "수동 업데이트 필요",
   "034c3b83bc55849a": [["channel"], " 채널"],
@@ -20223,12 +20223,13 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": [["minutes"], "분이 지나도 돌아오지 않음"],
   "2d7f09fb99b5c4a9": "업데이트가 적용되지 않았습니다",
-  "03deefc7f37055c1": [
-    "T3 Code가 아직 ",
+  "d21aff6319d340c2": [
+    ["product"],
+    " is still on ",
     ["current"],
-    "입니다. 업데이트 버튼에서 ",
+    ". Install ",
     ["version"],
-    "을(를) 다시 설치하세요."
+    " again from the update button."
   ],
   "9e415f0ae5ad30e1": "제공자 업데이트가 중단되었습니다",
   "aed147971ae54e39": "복사하지 못했습니다",

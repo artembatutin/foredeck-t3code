@@ -19592,7 +19592,7 @@
   "3d9a2f6b9c114039": "智能体提供方",
   "f4baf8deafbb227d": "已跳过",
   "f938bb483eb3d189": "最后重启",
-  "c7a96a282279387e": "请在该机器上更新 T3 Code",
+  "4ee84e36de6de545": ["update ", ["product"], " on that machine"],
   "4a537961b4c9ed6d": "未连接",
   "b65827a0bb2842d9": "需要手动更新",
   "034c3b83bc55849a": ["使用 ", ["channel"], " 通道"],
@@ -19817,12 +19817,13 @@
   "ef55990f7990c126": [["machine"], "：", ["failure"]],
   "a7be9c004ebea0fa": [["minutes"], " 分钟后仍未恢复"],
   "2d7f09fb99b5c4a9": "更新未生效",
-  "03deefc7f37055c1": [
-    "T3 Code 仍为 ",
+  "d21aff6319d340c2": [
+    ["product"],
+    " is still on ",
     ["current"],
-    "。请通过更新按钮重新安装 ",
+    ". Install ",
     ["version"],
-    "。"
+    " again from the update button."
   ],
   "9e415f0ae5ad30e1": "提供方更新已中断",
   "aed147971ae54e39": "复制失败",
