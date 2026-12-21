@@ -55,3 +55,50 @@ describe("work_update", () => {
     expect(description).toContain("work_read");
   });
 });
+
+const parameterDescriptions = (tool: Parameters<typeof Tool.getJsonSchema>[0]) =>
+  (
+    Tool.getJsonSchema(tool) as {
+      properties: Record<string, { description?: string }>;
+    }
+  ).properties;
+
+describe("work_set_status", () => {
+  const properties = () => parameterDescriptions(WorkToolkit.tools.work_set_status);
+
+  it("tells the model expectedRevision guards the status change, not a title or body edit", () => {
+    const description = properties().expectedRevision?.description ?? "";
+    expect(description).not.toContain("title or body");
+    expect(description).toContain("work_read");
+    expect(description).toContain("no longer current fails with the current item");
+  });
+
+  it("tells the model where a transitionId comes from", () => {
+    const description = properties().transitionId?.description ?? "";
+    expect(description).toContain("Jira transition");
+    expect(description).toContain("withTransitions");
+  });
+});
+
+describe("assignee", () => {
+  it("tells the model work_create takes the assignee id work_read shows, not a display name", () => {
+    const description =
+      parameterDescriptions(WorkToolkit.tools.work_create).assignee?.description ?? "";
+    expect(description).toContain("work_read");
+    expect(description).toContain("not a display name");
+  });
+
+  it("tells the model work_update takes the assignee id work_read shows and null clears it", () => {
+    const description =
+      parameterDescriptions(WorkToolkit.tools.work_update).assignee?.description ?? "";
+    expect(description).toContain("work_read");
+    expect(description).toContain("not a display name");
+    expect(description).toContain("null clears the assignee");
+  });
+
+  it("keeps work_update's expectedRevision about title and body edits", () => {
+    const description =
+      parameterDescriptions(WorkToolkit.tools.work_update).expectedRevision?.description ?? "";
+    expect(description).toContain("title or body");
+  });
+});
