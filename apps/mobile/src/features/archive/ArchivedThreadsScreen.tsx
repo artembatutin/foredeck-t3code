@@ -29,11 +29,12 @@ import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { RelativeTime } from "../../components/RelativeTime";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useServerConfigs } from "../../state/entities";
-import { useEnvironmentScope } from "../../state/session";
+import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import {
   archivedThreadListEmptyState,
   archivedThreadRowSubtitle,
+  hasViewOnlyArchivedThreads,
   type ArchivedThreadGroup,
   type ArchivedThreadSortOrder,
 } from "./archivedThreadList";
@@ -352,6 +353,20 @@ export function ArchivedThreadsScreen(props: {
       openSwipeableRef.current = null;
     }
   };
+  const listedEnvironments = useMemo(
+    () =>
+      [
+        ...new Set(
+          props.groups.flatMap((group) => group.threads.map((thread) => thread.environmentId)),
+        ),
+      ].map((environmentId) => ({ environmentId })),
+    [props.groups],
+  );
+  const operableEnvironmentIds = useEnvironmentsWithScope(
+    listedEnvironments,
+    AuthOrchestrationOperateScope,
+  );
+  const showViewOnlyNotice = hasViewOnlyArchivedThreads(props.groups, operableEnvironmentIds);
   const isInitialLoad = props.isLoading && props.groups.length === 0 && props.error === null;
   const isFiltered = props.searchQuery.trim().length > 0 || props.selectedEnvironmentId !== null;
   const renderListItem = ({ item }: { item: ArchivedThreadListItem }) => {
@@ -445,7 +460,18 @@ export function ArchivedThreadsScreen(props: {
             keyExtractor={(item) => item.key}
             ListEmptyComponent={listEmptyComponent}
             ListHeaderComponent={
-              props.error ? <ArchiveError message={props.error} onRetry={props.onRefresh} /> : null
+              props.error || showViewOnlyNotice ? (
+                <View className="gap-3">
+                  {props.error ? (
+                    <ArchiveError message={props.error} onRetry={props.onRefresh} />
+                  ) : null}
+                  {showViewOnlyNotice ? (
+                    <Text className="text-sm text-foreground-muted">
+                      <T>This connection can view archived threads but cannot change them.</T>
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null
             }
             onScrollBeginDrag={() => openSwipeableRef.current?.close()}
             refreshControl={
