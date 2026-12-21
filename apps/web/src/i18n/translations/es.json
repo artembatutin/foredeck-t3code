@@ -7548,6 +7548,7 @@
   "b8d3d9ed62bb71cf": "Déjalo vacío para generarlo automáticamente",
   "63a7449d504a9ef5": "¿Ejecutar la acción en la rama predeterminada?",
   "2c9f15303f6643dd": "Proveedor",
+  "fc05a3512bf05489": "Comprobando…",
   "662ee5f0f9e31760": "Visibilidad",
   "18c4c0ec6803e392": "Avanzado",
   "3c6d1caef66f3135": "Remoto",
@@ -12884,7 +12885,6 @@
     }
   ],
   "2eb756ce7da7d95d": "Listo",
-  "fc05a3512bf05489": "Comprobando…",
   "8ea6b18a95b11d41": [
     "Ejecuta",
     " ",
@@ -15421,6 +15421,7 @@
   "d63271c7d563fbea": "Eliminar",
   "a71dbfe78544267d": ["Eliminar ", ["title"]],
   "e2bc2d1444889418": "Falló la acción sobre el hilo archivado",
+  "4cbe102b961e4fab": "This connection can view archived threads but cannot change them.",
   "b248f0d328e78d43": "Cargando hilos archivados",
   "27c561953cf60eb0": "No se pudieron cargar los hilos archivados",
   "e15dec65e9af7991": "No hay hilos archivados",

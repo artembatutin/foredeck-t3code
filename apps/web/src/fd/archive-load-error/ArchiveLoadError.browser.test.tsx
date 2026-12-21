@@ -14,6 +14,12 @@ const world = vi.hoisted(() => ({
   },
   refresh: vi.fn(),
   unarchiveThread: vi.fn(),
+  operableEnvironments: new Set<string>(["env-a", "env-b"]) as ReadonlySet<string>,
+}));
+
+vi.mock("~/state/session", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useEnvironmentsWithScope: () => world.operableEnvironments,
 }));
 
 vi.mock("../../lib/archivedThreadsState", () => ({
@@ -62,6 +68,7 @@ document.head.append(style);
 
 function given(state: typeof world.state) {
   world.state = state;
+  world.operableEnvironments = new Set(["env-a", "env-b"]);
   world.refresh.mockReset();
   world.unarchiveThread.mockReset();
 }
@@ -134,4 +141,35 @@ it("shows no failure line or Try again when every archive loaded", async () => {
   await expect.element(page.getByText("Fix the login form")).toBeVisible();
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+});
+
+const VIEW_ONLY_LINE = "This connection can view archived threads but cannot change them.";
+
+it("turns off Unarchive and Delete and says why when the connection cannot change the thread's environment", async () => {
+  given({ snapshots: [loadedSnapshot], error: null, isLoading: false });
+  world.operableEnvironments = new Set(["env-b"]);
+  await using _screen = await render(<ArchivedThreadsPanel />);
+
+  const unarchive = page.getByRole("button", { name: "Unarchive Fix the login form" });
+  await expect.element(unarchive).toBeDisabled();
+  await expect
+    .element(page.getByRole("button", { name: "Delete Fix the login form" }))
+    .toBeDisabled();
+  await expect.element(page.getByText(VIEW_ONLY_LINE)).toBeVisible();
+  expect(page.getByText(VIEW_ONLY_LINE).elements()).toHaveLength(1);
+  await unarchive.click({ force: true });
+  expect(world.unarchiveThread).not.toHaveBeenCalled();
+});
+
+it("keeps Unarchive and Delete on and shows no view-only line when the connection can change the thread", async () => {
+  given({ snapshots: [loadedSnapshot], error: null, isLoading: false });
+  await using _screen = await render(<ArchivedThreadsPanel />);
+
+  await expect
+    .element(page.getByRole("button", { name: "Unarchive Fix the login form" }))
+    .toBeEnabled();
+  await expect
+    .element(page.getByRole("button", { name: "Delete Fix the login form" }))
+    .toBeEnabled();
+  await expect.element(page.getByText(VIEW_ONLY_LINE)).not.toBeInTheDocument();
 });

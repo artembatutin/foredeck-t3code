@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { ContextMenuSource } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { m as resolveMessage } from "~/i18n/messages";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
@@ -16,6 +16,7 @@ import {
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { readLocalApi } from "../../localApi";
+import { useEnvironmentsWithScope } from "~/state/session";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { RelativeTime } from "../RelativeTime";
 import { Button } from "../ui/button";
@@ -99,6 +100,10 @@ export function ArchivedThreadsPanel() {
     isLoading: isLoadingArchive,
     refresh: refreshArchivedThreads,
   } = useArchivedThreadSnapshots(scope.environmentIds);
+  const operableEnvironments = useEnvironmentsWithScope(
+    archivedSnapshots,
+    AuthOrchestrationOperateScope,
+  );
 
   const { groups: archivedGroups, hasMultipleEnvironments } = (() => {
     const selectedProjectKeys =
@@ -199,6 +204,9 @@ export function ArchivedThreadsPanel() {
   })();
 
   type ArchivedThread = (typeof archivedGroups)[number]["threads"][number];
+  const hasViewOnlyThreads = archivedGroups.some((group) =>
+    group.threads.some((thread) => !operableEnvironments.has(thread.environmentId)),
+  );
 
   const reportFailure = (result: AtomCommandResult<unknown, unknown> | null, title: string) => {
     if (result?._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
@@ -244,6 +252,7 @@ export function ArchivedThreadsPanel() {
     position: { x: number; y: number },
     source: ContextMenuSource,
   ) => {
+    if (!operableEnvironments.has(thread.environmentId)) return;
     const pending = pendingActionsRef.current;
     if (pending.has(scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)))) return;
     const result = await settlePromise(async () => {
@@ -298,7 +307,9 @@ export function ArchivedThreadsPanel() {
                     variant={action === "delete" ? "destructive-outline" : "outline"}
                     size="icon-sm"
                     aria-label={m(threadLabel({ title: thread.title }))}
-                    disabled={pendingKeys.has(threadKey)}
+                    disabled={
+                      pendingKeys.has(threadKey) || !operableEnvironments.has(thread.environmentId)
+                    }
                     onClick={() => void handleThreadAction(action, thread)}
                   />
                 }
@@ -315,6 +326,11 @@ export function ArchivedThreadsPanel() {
 
   return (
     <SettingsPageContainer>
+      {hasViewOnlyThreads ? (
+        <p className="text-xs text-muted-foreground">
+          {gt`This connection can view archived threads but cannot change them.`}
+        </p>
+      ) : null}
       {archiveError && archivedGroups.length > 0 ? (
         <ArchiveLoadError
           message={archiveError}
