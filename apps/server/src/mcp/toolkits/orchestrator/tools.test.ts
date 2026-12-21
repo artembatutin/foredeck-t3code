@@ -35,3 +35,9 @@ it("states the timeOfDay and runAt formats in the schedule_task schema", () => {
   expect(schema).toContain("HH:MM");
   expect(schema).toContain("offset");
 });
+
+// An update that leaves `signature` out turns signing off, unlike `filters`, which keeps its stored value.
+it("states in the schedule_task schema that an update without signature removes the stored check", () => {
+  const schema = JSON.stringify(Tool.getJsonSchema(OrchestratorToolkit.tools.schedule_task));
+  expect(schema).toContain("removes the stored check and secret");
+});

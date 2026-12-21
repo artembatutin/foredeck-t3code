@@ -183,7 +183,8 @@ const ScheduledTaskUpsertWebhookSchedule = Schema.Struct({
       }),
     ),
   ).annotate({
-    description: "Omit for URL token only.",
+    description:
+      "Omit or null: URL token only. On an update that removes the stored check and secret; resend it to keep them.",
   }),
   dedupe: Schema.optional(ScheduledTaskWebhookDedupe),
   filters: Schema.optional(ScheduledTaskWebhookFilters),
