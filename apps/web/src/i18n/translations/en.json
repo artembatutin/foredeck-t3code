@@ -21451,6 +21451,7 @@
     }
   ],
   "3d9761e81798fcd8": "Resume",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "8cebd63fc4c967d5": "Only the failed step runs again; what finished before it is kept.",
   "bc1e0a2a0f1e9552": "Needs you",
   "5ff658b6115e1070": [
@@ -21463,6 +21464,7 @@
     " ",
     "· the run waits for you"
   ],
+  "9de4e24c9273b496": "This connection can read runs but not answer them.",
   "02dfe6c63fd0b8a1": "Add a reason",
   "19abd94828a3bdbc": "Ask the agent first",
   "15cf3d003cde7ed7": [

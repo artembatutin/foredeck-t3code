@@ -20820,6 +20820,7 @@
     " 上のスレッド"
   ],
   "3d9761e81798fcd8": "再開",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "8cebd63fc4c967d5": "失敗したステップだけが再実行されます。それより前に完了したものは保持されます。",
   "bc1e0a2a0f1e9552": "要対応",
   "5ff658b6115e1070": [
@@ -20831,6 +20832,7 @@
     " ",
     "· 実行はあなたの回答を待っています"
   ],
+  "9de4e24c9273b496": "This connection can read runs but not answer them.",
   "02dfe6c63fd0b8a1": "理由を追加",
   "19abd94828a3bdbc": "先にエージェントに質問",
   "15cf3d003cde7ed7": [
