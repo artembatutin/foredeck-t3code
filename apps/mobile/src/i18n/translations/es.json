@@ -13956,6 +13956,7 @@
   "391e76391af3a049": "Añadir a este hilo un repositorio seguido",
   "303cd42c8d9bc7e3": "Añadir un worktree de un repositorio seguido",
   "562eeedc0de805fe": "No hay otros repositorios",
+  "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "Cargando el estado de la rama…",
   "bb85590a7cccb3ff": "No es un repositorio git",
   "667361f558d716a7": [

@@ -13975,6 +13975,7 @@
   "391e76391af3a049": "Ein verfolgtes Repository zu diesem Thread hinzufügen",
   "303cd42c8d9bc7e3": "Einen Worktree eines verfolgten Repositorys hinzufügen",
   "562eeedc0de805fe": "Keine weiteren Repositorys",
+  "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "Branch-Status wird geladen…",
   "bb85590a7cccb3ff": "Kein Git-Repository",
   "667361f558d716a7": [

@@ -13715,6 +13715,7 @@
   "391e76391af3a049": "Add a tracked repository to this thread",
   "303cd42c8d9bc7e3": "Add a worktree of a tracked repository",
   "562eeedc0de805fe": "No other repositories",
+  "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "Loading branch status…",
   "bb85590a7cccb3ff": "Not a git repository",
   "667361f558d716a7": [
