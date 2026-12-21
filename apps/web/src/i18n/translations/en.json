@@ -16982,13 +16982,23 @@
   "0437f14dc850d81d": [["environment"], " load preference"],
   "a49a651079f9664d": "New threads in shared projects start on the machine with the most free CPU and memory, weighted by each machine's preference.",
   "eee9cceb562f819c": "Couldn't change this setting.",
-  "d05c902c7595fac6": "Run agents on this computer. Turn off to use T3 Code only with remote environments.",
+  "f84121b259cc2c8b": [
+    "Run agents on this computer. Turn off to use ",
+    ["product"],
+    " only with remote environments."
+  ],
   "6dae9abc78e31699": "Turned off. Agents only run in remote environments.",
   "c876a52d35e9bda6": "Local environment",
   "98f22d2462790e6b": "Turn off local environment?",
   "b0923967c1b81c03": "Turn on local environment?",
-  "7df5338e0ff40aa1": "T3 Code will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
-  "e23483a27292247a": "T3 Code will restart and start running a server on this computer again.",
+  "491faa8be9ae2245": [
+    ["product"],
+    " will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected."
+  ],
+  "88af25c3a001b388": [
+    ["product"],
+    " will restart and start running a server on this computer again."
+  ],
   "ad4c0dc7cb149010": "Restart and turn off",
   "6cf55bab5d92fa90": "Restart and turn on",
   "cf6dd5eb5d624b4b": "Microphones, preferred first",
@@ -19969,7 +19979,11 @@
   "d0e96f3fe761fab8": "Custom API endpoint",
   "8666717172688da8": "Checking provider status",
   "e855a298a345f695": "Waiting for the server to report installation and authentication details.",
-  "c0e943a50a58a9bf": "This provider is installed but disabled for new sessions in T3 Code.",
+  "e5ff718a553228ab": [
+    "This provider is installed but disabled for new sessions in ",
+    ["product"],
+    "."
+  ],
   "0e32cc7d63961210": "Not found",
   "f07b905ec4f8c3cb": "CLI not detected on PATH.",
   "08edaeb8f59af541": ["Not authenticated · ", ["method"]],

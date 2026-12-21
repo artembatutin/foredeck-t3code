@@ -13,6 +13,8 @@ const FILES_THAT_NAME_THE_APP = [
   "components/chat/ThreadDetailsMachineLoad.tsx",
   "components/settings/DatabaseStorageNotice.tsx",
   MULTIPLE_ACCOUNTS_NOTE,
+  "components/settings/LocalEnvironmentSetting.tsx",
+  "components/settings/providerStatus.ts",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");

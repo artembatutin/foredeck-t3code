@@ -16332,13 +16332,23 @@
   "0437f14dc850d81d": [["environment"], " 부하 기본 설정"],
   "a49a651079f9664d": "공유 프로젝트의 새 스레드는 각 머신의 기본 설정을 반영해 CPU와 메모리 여유가 가장 많은 머신에서 시작됩니다.",
   "eee9cceb562f819c": "이 설정을 변경할 수 없습니다.",
-  "d05c902c7595fac6": "이 컴퓨터에서 에이전트를 실행합니다. 끄면 원격 환경에서만 T3 Code를 사용합니다.",
+  "f84121b259cc2c8b": [
+    "Run agents on this computer. Turn off to use ",
+    ["product"],
+    " only with remote environments."
+  ],
   "6dae9abc78e31699": "꺼져 있습니다. 에이전트는 원격 환경에서만 실행됩니다.",
   "c876a52d35e9bda6": "로컬 환경",
   "98f22d2462790e6b": "로컬 환경을 끌까요?",
   "b0923967c1b81c03": "로컬 환경을 켤까요?",
-  "7df5338e0ff40aa1": "T3 Code가 이 컴퓨터에서 서버를 실행하지 않은 상태로 다시 시작됩니다. 여기서 실행 중인 에이전트와 터미널은 중지되고, 다른 기기는 더 이상 이 컴퓨터에 연결할 수 없습니다. 프로젝트, 기록, 원격 환경에는 영향이 없습니다.",
-  "e23483a27292247a": "T3 Code가 다시 시작되고 이 컴퓨터에서 서버를 다시 실행합니다.",
+  "491faa8be9ae2245": [
+    ["product"],
+    " will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected."
+  ],
+  "88af25c3a001b388": [
+    ["product"],
+    " will restart and start running a server on this computer again."
+  ],
   "ad4c0dc7cb149010": "다시 시작하고 끄기",
   "6cf55bab5d92fa90": "다시 시작하고 켜기",
   "cf6dd5eb5d624b4b": "마이크, 우선순위 순",
@@ -19276,7 +19286,11 @@
   "d0e96f3fe761fab8": "사용자 지정 엔드포인트",
   "8666717172688da8": "제공자 상태 확인 중",
   "e855a298a345f695": "서버가 설치 및 인증 정보를 보고하기를 기다리는 중입니다.",
-  "c0e943a50a58a9bf": "이 제공자는 설치되어 있지만 T3 Code의 새 세션에서는 사용 안 함으로 설정되어 있습니다.",
+  "e5ff718a553228ab": [
+    "This provider is installed but disabled for new sessions in ",
+    ["product"],
+    "."
+  ],
   "0e32cc7d63961210": "찾을 수 없음",
   "f07b905ec4f8c3cb": "PATH에서 CLI를 찾을 수 없습니다.",
   "08edaeb8f59af541": ["인증되지 않음 · ", ["method"]],

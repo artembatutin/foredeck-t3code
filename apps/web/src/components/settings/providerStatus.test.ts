@@ -23,6 +23,13 @@ const provider: ServerProvider = {
 };
 
 describe("getProviderSummary", () => {
+  it("names Foredeck when a disabled provider sends no message of its own", () => {
+    expect(getProviderSummary({ ...provider, enabled: false })).toEqual({
+      headline: "Disabled",
+      detail: "This provider is installed but disabled for new sessions in Foredeck.",
+    });
+  });
+
   it("does not hide a provider error behind a previous authenticated state", () => {
     expect(
       getProviderSummary({
