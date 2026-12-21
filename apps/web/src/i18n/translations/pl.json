@@ -17000,8 +17000,16 @@
     ["browser"],
     " na potrzeby tego importu."
   ],
-  "77251d338cdf52b3": "Dostęp jest nadal wymagany. Zamknij i otwórz ponownie T3 Code, jeśli właśnie na to zezwoliłeś, a następnie ponów import.",
-  "21e392c4f60f319d": "Jeśli dostęp nie zaktualizuje się po zezwoleniu, zamknij i otwórz ponownie T3 Code, a następnie ponów import.",
+  "f9667b0aa0827216": [
+    "Access is still required. Quit and reopen ",
+    ["product"],
+    " if you just allowed it, then retry the import."
+  ],
+  "13987e9de3e19ee3": [
+    "If access doesn't update after you allow it, quit and reopen ",
+    ["product"],
+    ", then retry the import."
+  ],
   "e4955b221bd7c8ed": "Osiągnięto limit profili. Wybierz istniejący profil, do którego chcesz zaimportować.",
   "85ad4f28189b521f": "Z",
   "d61bde17529b8cf1": "Do",
@@ -17100,21 +17108,31 @@
     " jest otwarta, więc jej pliki cookie nie mogą być jeszcze odczytane. Zamknij ją, a następnie kontynuuj."
   ],
   "33e46d95a6e43975": "Zamknąłem ją",
-  "9623c035979e93f8": [
-    "Pozwól T3 Code odczytać pliki cookie ",
+  "c065692885db9064": [
+    "Let ",
     {
       "i": 1,
       "v": "v"
     },
-    ""
+    " read ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "’s cookies"
   ],
-  "a3129436abe86cbd": [
-    "Aby zaimportować pliki cookie z ",
+  "b8d11acf1c59abcf": [
+    "To import cookies from ",
     {
       "i": 1,
       "v": "v"
     },
-    ", T3 Code potrzebuje pełnego dostępu do dysku. Włącz go w ustawieniach systemowych, a potem wróć, aby dokończyć import. Możesz cofnąć dostęp po zakończeniu importu."
+    ", ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " needs Full Disk Access. Turn it on in System Settings, then come back to finish the import. You can revoke it again once the import is done."
   ],
   "defcbc970d66a405": [
     "Importuj z ",

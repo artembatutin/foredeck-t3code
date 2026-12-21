@@ -14828,8 +14828,16 @@
   "cd5e05a529847cb4": "시스템 설정을 열 수 없습니다. 허용을 다시 시도하세요.",
   "47fc369e9a4a7dd4": "전체 디스크 접근 권한",
   "a7d90441942c4c42": ["이번 가져오기를 위해 ", ["browser"], "의 쿠키를 읽습니다."],
-  "77251d338cdf52b3": "아직 액세스 권한이 필요합니다. 방금 허용했다면 T3 Code를 종료했다가 다시 연 후 가져오기를 다시 시도하세요.",
-  "21e392c4f60f319d": "허용한 후에도 액세스가 업데이트되지 않으면 T3 Code를 종료했다가 다시 연 후 가져오기를 다시 시도하세요.",
+  "f9667b0aa0827216": [
+    "Access is still required. Quit and reopen ",
+    ["product"],
+    " if you just allowed it, then retry the import."
+  ],
+  "13987e9de3e19ee3": [
+    "If access doesn't update after you allow it, quit and reopen ",
+    ["product"],
+    ", then retry the import."
+  ],
   "e4955b221bd7c8ed": "프로필 한도에 도달했습니다. 가져올 기존 프로필을 선택하세요.",
   "85ad4f28189b521f": "원본",
   "d61bde17529b8cf1": "대상",
@@ -14894,20 +14902,31 @@
     "이(가) 열려 있어 아직 쿠키를 읽을 수 없습니다. 종료한 후 계속하세요."
   ],
   "33e46d95a6e43975": "종료했습니다",
-  "9623c035979e93f8": [
-    "T3 Code가 ",
+  "c065692885db9064": [
+    "Let ",
     {
       "i": 1,
       "v": "v"
     },
-    "의 쿠키를 읽도록 허용"
+    " read ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "’s cookies"
   ],
-  "a3129436abe86cbd": [
+  "b8d11acf1c59abcf": [
+    "To import cookies from ",
     {
       "i": 1,
       "v": "v"
     },
-    "에서 쿠키를 가져오려면 T3 Code에 전체 디스크 접근 권한이 필요합니다. 시스템 설정에서 켠 다음 돌아와서 가져오기를 완료하세요. 가져오기가 끝나면 다시 취소할 수 있습니다."
+    ", ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " needs Full Disk Access. Turn it on in System Settings, then come back to finish the import. You can revoke it again once the import is done."
   ],
   "defcbc970d66a405": [
     {
