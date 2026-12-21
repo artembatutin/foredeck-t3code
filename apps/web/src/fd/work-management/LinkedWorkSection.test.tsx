@@ -2,6 +2,7 @@ import { isValidElement, type ReactNode, useSyncExternalStore } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { Cause } from "effect";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
 type SourcesView = { data: { sources: Array<object> } | null; error: string | null };
@@ -62,7 +63,10 @@ vi.mock("../../state/query", () => ({
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.setLink }));
 vi.mock("./LinkWorkItemDialog", () => ({ openLinkWorkItemDialog: () => undefined }));
-vi.mock("./shared", () => ({ STATUS_LABELS: { todo: "To do", done: "Done" } }));
+vi.mock("./shared", async (importOriginal) => ({
+  STATUS_LABELS: { todo: "To do", done: "Done" },
+  workCommandError: (await importOriginal<typeof import("./shared")>()).workCommandError,
+}));
 vi.mock("./state", () => ({
   useWorkReadable: () => true,
   useWorkWritable: () => true,
@@ -298,6 +302,7 @@ describe("a linked item whose project is not known", () => {
     ["could not be read", { data: null, error: "Work sources could not be read." }],
   ])("says the project is unavailable when the list %s, and can still unlink", async (_, view) => {
     mocks.sources.mockReturnValue(view);
+    mocks.setLink.mockResolvedValue({ _tag: "Success", value: undefined });
     const rendered = await render();
 
     expect(row(rendered, "fd-aaaaaa").props.disabled).toBe(true);
@@ -446,5 +451,52 @@ describe("a narrow Work card", () => {
     }
     expect(truncating).toEqual([]);
     expect(key.props.className).toContain("shrink-0");
+  });
+});
+
+describe("unlinking an item", () => {
+  const failed = (message: string) => ({ _tag: "Failure", cause: Cause.fail(new Error(message)) });
+  const succeeded = { _tag: "Success", value: undefined };
+  const alerts = (view: ReactTestRenderer) =>
+    view.root.findAll((node) => node.props.role === "alert" && typeof node.type === "string");
+
+  beforeEach(() => {
+    mocks.links = [link(ownSource, "fd-aaaaaa")];
+    mocks.sources.mockReturnValue(listed({ sourceId: ownSource, projectId: itemOwner }));
+  });
+
+  it("says which item could not be unlinked and why, and keeps its row", async () => {
+    mocks.setLink.mockResolvedValue(failed("The link is held by a running delivery."));
+    const view = await render();
+
+    await click(unlink(view)[0]!);
+    const [alert] = alerts(view);
+    expect(textOf(alert!)).toContain("Couldn't unlink fd-aaaaaa");
+    expect(textOf(alert!)).toContain("The link is held by a running delivery.");
+    expect(String(alert!.props.className)).toContain("text-destructive");
+    expect(rowText(view, "fd-aaaaaa")).toContain("Title of fd-aaaaaa");
+  });
+
+  it("shows no alert when the unlink succeeds", async () => {
+    mocks.setLink.mockResolvedValue(succeeded);
+    const view = await render();
+
+    await click(unlink(view)[0]!);
+    expect(alerts(view)).toHaveLength(0);
+  });
+
+  it("clears the message on a new attempt, and keeps it cleared once that attempt succeeds", async () => {
+    mocks.setLink.mockResolvedValueOnce(failed("Source offline."));
+    const view = await render();
+    await click(unlink(view)[0]!);
+    expect(alerts(view)).toHaveLength(1);
+
+    let settle!: (result: object) => void;
+    mocks.setLink.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+    await click(unlink(view)[0]!);
+    expect(alerts(view)).toHaveLength(0);
+
+    await act(async () => settle(succeeded));
+    expect(alerts(view)).toHaveLength(0);
   });
 });
