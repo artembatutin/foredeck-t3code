@@ -8306,6 +8306,7 @@
   "b8d3d9ed62bb71cf": "Zostaw puste, aby wygenerować automatycznie",
   "63a7449d504a9ef5": "Wykonać działanie na domyślnej gałęzi?",
   "2c9f15303f6643dd": "Dostawca",
+  "fc05a3512bf05489": "Sprawdzanie…",
   "662ee5f0f9e31760": "Widoczność",
   "18c4c0ec6803e392": "Zaawansowane",
   "3c6d1caef66f3135": "Remote",
@@ -13996,7 +13997,6 @@
     " "
   ],
   "2eb756ce7da7d95d": "Gotowe",
-  "fc05a3512bf05489": "Sprawdzanie…",
   "8ea6b18a95b11d41": [
     "Uruchom",
     " ",
@@ -16764,6 +16764,7 @@
   "d63271c7d563fbea": "Usuń",
   "a71dbfe78544267d": ["Usuń ", ["title"]],
   "e2bc2d1444889418": "Akcja na zarchiwizowanym wątku nie powiodła się",
+  "4cbe102b961e4fab": "This connection can view archived threads but cannot change them.",
   "b248f0d328e78d43": "Wczytywanie zarchiwizowanych wątków",
   "27c561953cf60eb0": "Nie udało się wczytać zarchiwizowanych wątków",
   "e15dec65e9af7991": "Brak zarchiwizowanych wątków",
