@@ -1,3 +1,7 @@
+import {
+  isAtomCommandInterrupted,
+  type AtomCommandResult,
+} from "@t3tools/client-runtime/state/runtime";
 import { type KnownTerminalSession } from "@t3tools/client-runtime/state/terminal";
 import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@t3tools/contracts";
 import { fileBasename, isWindowsAbsolutePath } from "@t3tools/shared/path";
@@ -8,6 +12,7 @@ import * as Order from "effect/Order";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
+import { formatEnvironmentQueryError } from "../../state/query";
 
 export { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 
@@ -188,4 +193,13 @@ export function projectScriptMenuIcon(icon: ProjectScript["icon"]) {
   if (icon === "build") return "hammer";
   if (icon === "debug") return "ladybug";
   return "play";
+}
+
+/** The message for a Close terminal that failed, or null when it succeeded or was interrupted. */
+export function closeTerminalFailureMessage(
+  result: AtomCommandResult<unknown, unknown>,
+  resolve: MessageResolver = m,
+): string | null {
+  if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return null;
+  return formatEnvironmentQueryError(result.cause, resolve);
 }

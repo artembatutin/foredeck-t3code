@@ -859,7 +859,12 @@ function ScheduledTaskRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not update scheduled task`,
+          title:
+            action === "run"
+              ? gt`Could not run task`
+              : action === "delete"
+                ? gt`Could not delete task`
+                : gt`Could not update task`,
           description:
             error instanceof Error
               ? (thrownErrorMessage(error, m) ?? error.message)
