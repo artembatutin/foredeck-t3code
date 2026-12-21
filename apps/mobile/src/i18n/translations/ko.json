@@ -2129,19 +2129,23 @@
     "의 T3 Code를 업데이트하세요."
   ],
   "061db4286660c980": "이 기기는 오프라인입니다",
-  "48914c27b7c236c1": [["host"], "에서 이전 버전의 T3 Code를 실행 중입니다"],
+  "089482b34f996dd9": [["host"], " runs an older ", ["product"]],
   "1264a8595d7f54c0": "이 기기의 시계가 맞지 않습니다",
   "0e7c41f9168ff3d4": "이 기기에서 연결을 준비할 수 없습니다",
-  "51ae508ed80acee6": [["host"], "의 T3 Code가 이 기기를 수락하지 않았습니다"],
-  "0bdc021cb93821d7": [["host"], "의 T3 Code가 응답하지 않았습니다"],
-  "b3fb340aca1c3cf1": "이 기기를 인터넷에 연결하세요. T3 Code가 자동으로 다시 연결합니다.",
-  "2cdb53a074eaf3e2": [["host"], "의 T3 Code를 업데이트하세요."],
+  "0b1ff0d3260d185d": [["product"], " on ", ["host"], " did not accept this device"],
+  "bf8a26bad3c9306e": [["product"], " on ", ["host"], " did not answer"],
+  "fab936a5bac802f8": [
+    "Connect this device to the internet. ",
+    ["product"],
+    " reconnects on its own."
+  ],
+  "248bfe09c97eda5f": ["Update ", ["product"], " on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "이 기기와 ",
     ["host"],
     "에서 날짜 및 시간 자동 설정을 켠 다음 다시 시도하세요."
   ],
-  "66be29976146fa46": "이 기기에서 T3 Code를 다시 시작하세요.",
+  "cd1c30d5d483a79c": ["Restart ", ["product"], " on this device."],
   "a06bdd94d9a766d7": ["계속 실패하면 이 기기에서 ", ["host"], "을(를) 제거한 후 다시 추가하세요."],
   "a13e24621d73dee1": [
     "이 기기의 ",
@@ -2150,10 +2154,10 @@
     ["host"],
     "의 새 페어링 링크로 다시 페어링하세요."
   ],
-  "af6e26f55b8534f4": [["host"], "에서 T3 Code가 실행 중인지 확인하세요."],
+  "635393636befdfc5": ["Make sure ", ["product"], " is running on ", ["host"], "."],
   "908211dc25baaa25": "다시 시도하세요. 계속 실패하면 진단 정보를 복사하세요.",
   "d794ec1b0592d85a": "이 기기",
-  "77cf0dd437e97fc8": [["host"], "의 T3 Code"],
+  "6087c74205c28a60": [["product"], " on ", ["host"]],
   "19525502f7f9d83d": "원인",
   "142615b813f083e3": "HTTP 상태",
   "5097e97ca9105f0b": "시도 횟수",

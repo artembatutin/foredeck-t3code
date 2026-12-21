@@ -2174,19 +2174,23 @@
     " の T3 Code を更新してください。"
   ],
   "061db4286660c980": "このデバイスはオフラインです",
-  "48914c27b7c236c1": [["host"], " の T3 Code は古いバージョンです"],
+  "089482b34f996dd9": [["host"], " runs an older ", ["product"]],
   "1264a8595d7f54c0": "このデバイスの時計がずれています",
   "0e7c41f9168ff3d4": "このデバイスは接続を準備できませんでした",
-  "51ae508ed80acee6": [["host"], " の T3 Code がこのデバイスを受け付けませんでした"],
-  "0bdc021cb93821d7": [["host"], " の T3 Code が応答しませんでした"],
-  "b3fb340aca1c3cf1": "このデバイスをインターネットに接続してください。T3 Code は自動的に再接続します。",
-  "2cdb53a074eaf3e2": [["host"], " の T3 Code を更新してください。"],
+  "0b1ff0d3260d185d": [["product"], " on ", ["host"], " did not accept this device"],
+  "bf8a26bad3c9306e": [["product"], " on ", ["host"], " did not answer"],
+  "fab936a5bac802f8": [
+    "Connect this device to the internet. ",
+    ["product"],
+    " reconnects on its own."
+  ],
+  "248bfe09c97eda5f": ["Update ", ["product"], " on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "このデバイスと ",
     ["host"],
     " で日付と時刻の自動設定をオンにしてから、再試行してください。"
   ],
-  "66be29976146fa46": "このデバイスで T3 Code を再起動してください。",
+  "cd1c30d5d483a79c": ["Restart ", ["product"], " on this device."],
   "a06bdd94d9a766d7": [
     "失敗が続く場合は、このデバイスから ",
     ["host"],
@@ -2199,10 +2203,10 @@
     ["host"],
     " の新しいペアリングリンクでもう一度ペアリングしてください。"
   ],
-  "af6e26f55b8534f4": [["host"], " で T3 Code が実行中であることを確認してください。"],
+  "635393636befdfc5": ["Make sure ", ["product"], " is running on ", ["host"], "."],
   "908211dc25baaa25": "再試行してください。失敗が続く場合は、診断情報をコピーしてください。",
   "d794ec1b0592d85a": "このデバイス",
-  "77cf0dd437e97fc8": [["host"], " の T3 Code"],
+  "6087c74205c28a60": [["product"], " on ", ["host"]],
   "19525502f7f9d83d": "原因",
   "142615b813f083e3": "HTTP ステータス",
   "5097e97ca9105f0b": "試行回数",
