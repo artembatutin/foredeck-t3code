@@ -2,9 +2,8 @@ import { RepositorySelector, useRepositoryWorkspace } from "../fd/multirepo";
 import { folderGitState } from "../fd/removed-worktree";
 import type { RepositoryTarget } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
 import { msg, T, useGT, useMessages, Var, select } from "gt-react";
-import { m, type MessageResolver } from "../i18n/messages";
+import { m } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -23,7 +22,6 @@ import {
 import type {
   GitStackedAction,
   SourceControlCloneProtocol,
-  SourceControlProviderDiscoveryItem,
   SourceControlPublishRepositoryResult,
   SourceControlRepositoryVisibility,
   VcsStatusResult,
@@ -70,6 +68,7 @@ import {
   resolveGitActionResultToastTiming,
   resolveLiveThreadBranchUpdate,
   getMenuActionDisabledReason,
+  getPublishProviderReadiness,
   resolveThreadBranchMetadataPatch,
   resolveQuickAction,
   resolveThreadBranchUpdate,
@@ -256,40 +255,6 @@ function publishProviderOption(provider: SourceControlProviderKind) {
     PUBLISH_PROVIDER_OPTIONS.find((option) => option.value === provider) ??
     PUBLISH_PROVIDER_OPTIONS[0]!
   );
-}
-
-function getPublishProviderReadiness(
-  input: {
-    provider: SourceControlProviderKind;
-    sourceControlProviders: ReadonlyArray<SourceControlProviderDiscoveryItem>;
-  },
-  resolve: MessageResolver = m,
-): { readonly ready: boolean; readonly hint: string | null } {
-  const discovered = input.sourceControlProviders.find(
-    (provider) => provider.kind === input.provider,
-  );
-  if (!discovered) {
-    return {
-      ready: false,
-      hint: resolve(
-        msg("Provider status unavailable. Open Settings -> Source control and rescan."),
-      ),
-    };
-  }
-  if (discovered.status !== "available") {
-    return { ready: false, hint: sourceControlInstallHintText(discovered.installHint, resolve) };
-  }
-  if (discovered.auth.status === "unauthenticated") {
-    return {
-      ready: false,
-      hint:
-        Option.getOrNull(discovered.auth.detail) ??
-        resolve(
-          msg`${{ provider: discovered.label }} is not authenticated. Open Settings -> Source control for setup guidance.`,
-        ),
-    };
-  }
-  return { ready: true, hint: null };
 }
 
 const COMMIT_DIALOG_TITLE = msg("Commit changes");
@@ -514,13 +479,14 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
         {
           provider: option.value,
           sourceControlProviders: publishSourceControlProviders,
+          checking: sourceControlDiscovery.isPending && sourceControlDiscovery.data === null,
         },
         messages,
       ),
     ]),
   );
   const publishProviderReadiness = (provider: SourceControlProviderKind) =>
-    publishReadinessByProvider.get(provider) ?? { ready: false, hint: null };
+    publishReadinessByProvider.get(provider) ?? { ready: false, checking: false, hint: null };
   const offeredPublishProviderOptions = PUBLISH_PROVIDER_OPTIONS.filter((option) =>
     isSourceControlProviderOffered(props.offeredProviders, option.value),
   );
@@ -687,26 +653,32 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                         {option.label}
                       </span>
-                      <SharedTooltipTrigger
-                        render={
-                          <Button
-                            variant="warning-outline"
-                            size="micro"
-                            onClick={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              openSourceControlSettings();
-                            }}
-                          >
-                            <T>Setup Required</T>
-                          </Button>
-                        }
-                        label={
-                          readiness.hint ??
-                          gt`Open Settings -> Source control to configure this provider.`
-                        }
-                        align="end"
-                      />
+                      {readiness.checking ? (
+                        <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                          <Spinner size="xs" /> <T>Checking…</T>
+                        </span>
+                      ) : (
+                        <SharedTooltipTrigger
+                          render={
+                            <Button
+                              variant="warning-outline"
+                              size="micro"
+                              onClick={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                openSourceControlSettings();
+                              }}
+                            >
+                              <T>Setup Required</T>
+                            </Button>
+                          }
+                          label={
+                            readiness.hint ??
+                            gt`Open Settings -> Source control to configure this provider.`
+                          }
+                          align="end"
+                        />
+                      )}
                     </div>
                   );
                 }

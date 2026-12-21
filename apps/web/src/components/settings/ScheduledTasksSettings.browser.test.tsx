@@ -66,6 +66,7 @@ const state = vi.hoisted(() => ({
   tasksLoaded: true,
   remove: vi.fn(),
   rotate: vi.fn(),
+  runNow: vi.fn(),
   tasks: [] as ScheduledTask[],
   secondary: false,
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
@@ -92,6 +93,7 @@ function setup() {
   state.tasksLoaded = true;
   state.remove.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
   state.rotate.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.runNow.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
   vi.mocked(toastManager.add).mockClear();
   state.tasks = [task];
   state.secondary = false;
@@ -161,6 +163,10 @@ vi.mock(import("../../state/server"), async (original) => {
         run: state.remove,
       },
       providersValueAtom: (() => state.providers) as never,
+      runScheduledTaskNow: {
+        ...actual.serverEnvironment.runScheduledTaskNow,
+        run: state.runNow,
+      },
       rotateScheduledTaskWebhookToken: {
         ...actual.serverEnvironment.rotateScheduledTaskWebhookToken,
         run: state.rotate,
@@ -327,7 +333,27 @@ describe("ScheduledTasksSettings", () => {
       expect(toastManager.add).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           type: "error",
-          title: "Could not update scheduled task",
+          title: "Could not delete task",
+          description: "Scheduled task not found.",
+        }),
+      ),
+    );
+  });
+
+  it("says a Run now failed and why", async () => {
+    setup();
+    state.runNow.mockReturnValue(
+      Effect.fail(new ScheduledTaskError({ message: "Scheduled task not found." })),
+    );
+    await using screen = await render(<ScheduledTasksSettings />);
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Review issues" }));
+    await userEvent.click(page.getByRole("menuitem", { name: "Run now", exact: true }));
+
+    await vi.waitFor(() =>
+      expect(toastManager.add).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: "error",
+          title: "Could not run task",
           description: "Scheduled task not found.",
         }),
       ),

@@ -1,4 +1,9 @@
-import { SourceControlProviderKind, type VcsStatusResult } from "@t3tools/contracts";
+import {
+  SourceControlProviderKind,
+  type SourceControlProviderDiscoveryItem,
+  type VcsStatusResult,
+} from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveAutoFeatureBranchName } from "@t3tools/shared/git";
 import { assert, describe, it } from "vite-plus/test";
@@ -14,6 +19,7 @@ import {
   resolveLiveThreadBranchUpdate,
   resolveQuickAction,
   getMenuActionDisabledReason,
+  getPublishProviderReadiness,
 } from "./GitActionsControl.logic";
 
 function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
@@ -492,5 +498,58 @@ describe("hasChangesToShow", () => {
         files: [{ path: "logo.png", previousPath: null, additions: 0, deletions: 0 }],
       }),
     );
+  });
+});
+
+describe("getPublishProviderReadiness", () => {
+  const github = SourceControlProviderKind.make("github");
+  const signedInGithub: SourceControlProviderDiscoveryItem = {
+    kind: github,
+    label: "GitHub",
+    status: "available",
+    version: Option.none(),
+    installHint: "Install GitHub CLI",
+    detail: Option.none(),
+    auth: {
+      status: "authenticated",
+      account: Option.none(),
+      host: Option.none(),
+      detail: Option.none(),
+    },
+  };
+
+  it("marks an undiscovered provider as checking, with no hint, while the first scan runs", () => {
+    assert.deepStrictEqual(
+      getPublishProviderReadiness({ provider: github, sourceControlProviders: [], checking: true }),
+      { ready: false, checking: true, hint: null },
+    );
+  });
+
+  it("tells the user to rescan an undiscovered provider once the scan has answered", () => {
+    assert.deepStrictEqual(
+      getPublishProviderReadiness({
+        provider: github,
+        sourceControlProviders: [],
+        checking: false,
+      }),
+      {
+        ready: false,
+        checking: false,
+        hint: "Provider status unavailable. Open Settings -> Source control and rescan.",
+      },
+    );
+  });
+
+  it("answers ready for a discovered, available, signed-in provider whether or not it is checking", () => {
+    for (const checking of [true, false]) {
+      assert.deepStrictEqual(
+        getPublishProviderReadiness({
+          provider: github,
+          sourceControlProviders: [signedInGithub],
+          checking,
+        }),
+        { ready: true, checking: false, hint: null },
+      );
+    }
   });
 });

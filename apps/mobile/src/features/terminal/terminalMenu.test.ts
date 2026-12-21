@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { DEFAULT_TERMINAL_ID } from "@t3tools/contracts";
+import { DEFAULT_TERMINAL_ID, TerminalSessionLookupError } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 
 import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
 
 import {
   basename,
+  closeTerminalFailureMessage,
   closeTerminalMenuRow,
   newTerminalMenuSubtitle,
   nextOpenTerminalId,
@@ -139,5 +142,25 @@ describe("closeTerminalMenuRow", () => {
   it("gives Android no row, since its app bar button closes the terminal", () => {
     expect(closeTerminalMenuRow({ platform: "android", canOperateTerminal: true })).toBeNull();
     expect(closeTerminalMenuRow({ platform: "android", canOperateTerminal: false })).toBeNull();
+  });
+});
+
+describe("closeTerminalFailureMessage", () => {
+  it("answers a failed close with the error's message alone", () => {
+    const message = closeTerminalFailureMessage(
+      AsyncResult.failure(
+        Cause.fail(new TerminalSessionLookupError({ threadId: "thread-1", terminalId: "term-2" })),
+      ),
+    );
+    expect(message).toBe("Unknown terminal thread: thread-1, terminal: term-2");
+    expect(message).not.toContain("TerminalSessionLookupError");
+  });
+
+  it("answers null for an interrupted close", () => {
+    expect(closeTerminalFailureMessage(AsyncResult.failure(Cause.interrupt()))).toBeNull();
+  });
+
+  it("answers null for a close that succeeds", () => {
+    expect(closeTerminalFailureMessage(AsyncResult.success(undefined))).toBeNull();
   });
 });

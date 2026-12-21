@@ -3,8 +3,12 @@ import type {
   GitStackedAction,
   PullRequestChangeBreakdown,
   ReviewDiffPreviewSource,
+  SourceControlProviderDiscoveryItem,
+  SourceControlProviderKind,
   VcsStatusResult,
 } from "@t3tools/contracts";
+import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
+import * as Option from "effect/Option";
 import { summarizeChangedFiles } from "@t3tools/shared/changedFileKind";
 import { isTemporaryWorktreeBranch } from "@t3tools/shared/git";
 import { msg, select } from "gt-react";
@@ -747,4 +751,49 @@ export function resolveChangesTotals(
           )
         : null,
   };
+}
+
+export function getPublishProviderReadiness(
+  input: {
+    provider: SourceControlProviderKind;
+    sourceControlProviders: ReadonlyArray<SourceControlProviderDiscoveryItem>;
+    /** The first discovery scan has not answered, so a missing provider is not yet known missing. */
+    checking: boolean;
+  },
+  resolve: MessageResolver = m,
+): { readonly ready: boolean; readonly checking: boolean; readonly hint: string | null } {
+  const discovered = input.sourceControlProviders.find(
+    (provider) => provider.kind === input.provider,
+  );
+  if (!discovered) {
+    if (input.checking) {
+      return { ready: false, checking: true, hint: null };
+    }
+    return {
+      ready: false,
+      checking: false,
+      hint: resolve(
+        msg("Provider status unavailable. Open Settings -> Source control and rescan."),
+      ),
+    };
+  }
+  if (discovered.status !== "available") {
+    return {
+      ready: false,
+      checking: false,
+      hint: sourceControlInstallHintText(discovered.installHint, resolve),
+    };
+  }
+  if (discovered.auth.status === "unauthenticated") {
+    return {
+      ready: false,
+      checking: false,
+      hint:
+        Option.getOrNull(discovered.auth.detail) ??
+        resolve(
+          msg`${{ provider: discovered.label }} is not authenticated. Open Settings -> Source control for setup guidance.`,
+        ),
+    };
+  }
+  return { ready: true, checking: false, hint: null };
 }
