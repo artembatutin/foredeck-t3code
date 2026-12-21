@@ -11416,6 +11416,11 @@
   "f2114d3e53c54952": "프로젝트 없이 작업 시작",
   "7299e21472c048ce": "일치하는 프로젝트 없음",
   "d99c1065f27bc4be": "다른 프로젝트 이름이나 작업 영역 경로를 사용해 보세요.",
+  "c9abb1f1d73b02f5": "Command approval",
+  "477d148a74f0ac47": "File change approval",
+  "869abeccaab20e89": "File read approval",
+  "aeb4576691e3b4e5": "App permission approval",
+  "d59f43c16eeb635a": "App access approval",
   "f1a84eb2e1519fa6": [
     [
       "count",
