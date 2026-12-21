@@ -21685,21 +21685,15 @@
     }
   ],
   "2400254d362de84d": "Läser in arbetsflödeskörningar…",
-  "783e616cb0476c17": [
-    "Ett arbetsflöde knyter ihop agenter, kod, scheman och frågor till dig i en enda körning som överlever omstarter. Skriv ett under",
+  "8d0d31a11ee3bc1f": [
+    "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
     " ",
     {
       "t": "button",
       "i": 1,
-      "c": "Definitioner"
+      "c": "Definitions"
     },
-    ", eller be en agent göra det.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Läs guiden"
-    }
+    ", or ask an agent to."
   ],
   "5d8d278ff828102d": "Alla arbetsflöden",
   "3b0f1659172107e4": "Alla typer",

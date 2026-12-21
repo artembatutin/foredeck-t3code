@@ -20743,21 +20743,15 @@
     }
   ],
   "2400254d362de84d": "워크플로 실행을 불러오는 중…",
-  "783e616cb0476c17": [
-    "워크플로는 에이전트, 코드, 일정, 사용자에게 묻는 질문을 다시 시작해도 유지되는 하나의 실행으로 묶습니다.",
+  "8d0d31a11ee3bc1f": [
+    "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
     " ",
     {
       "t": "button",
       "i": 1,
-      "c": "정의"
+      "c": "Definitions"
     },
-    "에서 직접 작성하거나 에이전트에게 요청하세요.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "가이드 읽기"
-    }
+    ", or ask an agent to."
   ],
   "5d8d278ff828102d": "모든 워크플로",
   "3b0f1659172107e4": "모든 유형",
