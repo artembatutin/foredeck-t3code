@@ -15742,7 +15742,7 @@
   "23c1cb8450787fa4": "Förbereder ändringar…",
   "e5303c69b96c06dc": "Granska ändringar",
   "c2ab637b0bf64772": "Ansluter till ditt skrivbord…",
-  "a0b6b4d806b5ec1a": "Starta om T3 Code för att slutföra anslutningen av ditt kortkommando.",
+  "b9c49c270ca4c0a9": ["Restart ", ["product"], " to finish connecting your shortcut."],
   "85474a0da7454f91": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. En anpassad --config eller NIRI_CONFIG kan ändra dess plats.",
   "b62fb1454a000d47": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. På Omarchy använder du din egen bindningsfil, inte dess standardfil.",
   "1fea9b88e86bfcea": ["Säkerhetskopia: ", ["path"]],
@@ -15756,10 +15756,23 @@
   "256a718904049152": "Kortkommando",
   "8e69f303e7e62311": "Tryck på ditt kortkommando. Esc avbryter.",
   "8ab8ef3dc5c9ccbe": "Bara de här ändringarna sparas. Vi behåller en säkerhetskopia.",
-  "95e47bf4ef6fd9ca": "Låt T3 Code läsa dina skrivbordsinställningar. Du granskar eventuella ändringar här innan de sparas.",
+  "35504dfc10536dbe": [
+    "Allow ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to read your desktop settings. You'll review any changes here before saving."
+  ],
   "0f3ce8b38a3b806f": "Felsökning",
   "b472a7b2482b54bf": "Inställningsfil",
-  "09015c1f17899798": "T3 Code läser också alla filer som den här filen inkluderar.",
+  "e7c67a4d63ffa637": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " also reads any files included by this file."
+  ],
   "527020f2ae8b43af": [
     "Länkad till ",
     {
@@ -15772,14 +15785,19 @@
   "e1fcc4b74faaae02": "Ta bort kortkommando…",
   "efa55bbb1d3aa45e": "Granska ändringar",
   "3e02b74615e20d82": "Manuell konfiguration",
-  "5d5c589966c37d41": [
-    "Stäng av inspelning i T3 Code för att stoppa den. Ta bort kortkommandot från ",
+  "446be3e29b668121": [
+    "Turn capture off in ",
     {
       "i": 1,
       "v": "v"
     },
+    " to stop it. Remove the shortcut from",
     " ",
-    "för att frigöra tangenterna."
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " to free up the keys."
   ],
   "4bf700ad94c0c486": "Jag har lagt till kortkommandot",
   "cfbbe439fd61d6dd": "ChatGPT-konto att ansluta",

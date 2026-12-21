@@ -48,6 +48,7 @@ const FILES_THAT_NAME_THE_APP = [
   "components/settings/ScheduledTasksSettings.tsx",
   "components/settings/scopedSettings.ts",
   "components/settings/BrowserImportWizard.tsx",
+  "components/settings/CaptureShortcutConfig.tsx",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
