@@ -6,6 +6,7 @@ import * as Cause from "effect/Cause";
 import { msg, T, useGT, Var } from "gt-react";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 
+import { APP_BASE_NAME } from "../../branding";
 import { m } from "../../i18n/messages";
 
 import { useDeadlinePassed } from "../../hooks/useDeadline";
@@ -177,8 +178,9 @@ function ActiveSshPasswordPrompt({
               <code>
                 <Var>{target}</Var>
               </code>
-              . T3 Code passes your response to the local SSH process and keeps it in memory to
-              reuse for this host. T3 Code does not write it to disk.
+              . <Var>{APP_BASE_NAME}</Var> passes your response to the local SSH process and keeps
+              it in memory to reuse for this host. <Var>{APP_BASE_NAME}</Var> does not write it to
+              disk.
             </T>
           </DialogDescription>
         </DialogHeader>

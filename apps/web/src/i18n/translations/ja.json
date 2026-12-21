@@ -11362,7 +11362,9 @@
   "be40f211fbbc30c2": "SSH の確認プロンプトが失敗しました。",
   "525b4957642458df": "この SSH の確認プロンプトは期限切れです。もう一度接続してください。",
   "f76ea65218a25f9f": "SSH の確認が必要です",
-  "cfbb06329c48922a": [
+  "c7a00ff4bff9c78e": [
+    "Enter the password or verification code required by",
+    " ",
     {
       "t": "code",
       "i": 1,
@@ -11371,7 +11373,17 @@
         "v": "v"
       }
     },
-    " が要求するパスワードまたは確認コードを入力してください。T3 Code は応答をローカルの SSH プロセスに渡し、このホストで再利用するためにメモリに保持します。ディスクには書き込みません。"
+    ". ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " passes your response to the local SSH process and keeps it in memory to reuse for this host. ",
+    {
+      "i": 4,
+      "v": "v"
+    },
+    " does not write it to disk."
   ],
   "1c26f62937f27d39": "SSH キーでパスワードを代用できる場合もありますが、サーバーによっては確認コードが必要です。",
   "542ef10ed251b050": "折りたたみコマンドがタイムアウトしました。",
