@@ -7606,7 +7606,14 @@
   "6df5a5badc04a75a": "Este equipo está apagado",
   "ae659281075cedc6": "No hay ningún equipo conectado",
   "3ad17519c118edf8": "Vuelve a encenderlo o conecta otro equipo.",
-  "5ba39b13f1bfe4f5": "Tus agentes se ejecutan en tu equipo. Inicia T3 Code allí primero.",
+  "8ea532e2871c8917": [
+    "Your agents run on your computer. Start ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " there first."
+  ],
   "0e2f68b7c6915c72": "Abrir Entornos",
   "c65de112b48a66ed": "Añadir enlace de emparejamiento",
   "bc8ab792af1d656f": "Ejecuta en tu equipo:",
@@ -19978,7 +19985,7 @@
   "2d5c2ae988aab0e2": "Ese archivo de tema no es válido.",
   "e0dba26c06830eb7": "Elegir archivos",
   "7a0519cb192a9918": "Leyendo…",
-  "d9faaa2e9a656592": "Suelta archivos .json de T3 Code o VS Code",
+  "8f1cdc39730923cf": ["Drop ", ["product"], " or VS Code .json files"],
   "d9b33fc9ec6e71e5": "Añadir un tema",
   "bd980445dcea2bc1": "o importa un archivo",
   "00980f2deaad3a4c": "JSON del tema",

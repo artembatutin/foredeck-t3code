@@ -27,6 +27,7 @@ import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import { ThemeSearchSection } from "./ThemeSearchSection";
+import { APP_BASE_NAME } from "../../branding";
 import { msg, T, useGT } from "gt-react";
 import { m } from "../../i18n/messages";
 
@@ -555,7 +556,7 @@ function ThemeImportBody({
                   <T>Theme file</T>
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {fileName ?? gt`Drop T3 Code or VS Code .json files`}
+                  {fileName ?? gt`Drop ${{ product: APP_BASE_NAME }} or VS Code .json files`}
                 </p>
               </div>
               {chooseButton()}
