@@ -12744,6 +12744,7 @@
     "には理由が必要です。"
   ],
   "9de4e24c9273b496": "この接続では実行を閲覧できますが、回答はできません。",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "de0fac3298075778": [
     {
       "i": 1,
