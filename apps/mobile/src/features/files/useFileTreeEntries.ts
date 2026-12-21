@@ -1,5 +1,6 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";
+import { isLostTransportCause } from "@t3tools/client-runtime/rpc";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import {
   ProjectListEntriesError,
@@ -18,7 +19,7 @@ import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
 import { useDebouncedValue } from "../../state/queries";
-import { useEnvironmentQuery } from "../../state/query";
+import { ENVIRONMENT_REQUEST_INTERRUPTED, useEnvironmentQuery } from "../../state/query";
 
 const isProjectListEntriesError = Schema.is(ProjectListEntriesError);
 
@@ -284,9 +285,11 @@ export function useFileTreeEntries(input: {
           validatedDirectories,
           errors: new Map(current.errors).set(
             directoryPath,
-            error instanceof Error
-              ? (errorDisplayMessage(error, m) ?? error.message)
-              : m(msg("Files unavailable")),
+            isLostTransportCause(result.cause)
+              ? m(ENVIRONMENT_REQUEST_INTERRUPTED)
+              : error instanceof Error
+                ? (errorDisplayMessage(error, m) ?? error.message)
+                : m(msg("Files unavailable")),
           ),
         };
       });
