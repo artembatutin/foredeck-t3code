@@ -74,7 +74,7 @@ const ReadyLabel = TrimmedNonEmptyString.check(Schema.isMaxLength(256)).annotate
 export const FactoryToolkit = Toolkit.make(
   Tool.make("factory_submit_review", {
     description:
-      "Submit your Factory review of the verified commit. Only the reviewer thread of an active Factory review may call it, once per round. An invalid review comes back with the problems to correct; a second invalid one blocks the delivery.",
+      "Submit your Factory review of the verified commit. Only the reviewer thread of an active Factory review may call it. One submission is accepted per round: an invalid review comes back with the problems to correct, so correct them and call it again; a second invalid one blocks the delivery.",
     parameters: Schema.Struct({ review: SubmittedReview }),
     success: Schema.Unknown,
     failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
@@ -87,7 +87,7 @@ export const FactoryToolkit = Toolkit.make(
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("factory_submit_plan", {
     description:
-      "Submit your Factory plan for the Work item. Only the planner thread of an active Factory plan may call it, once per round. An invalid plan comes back with the problems to correct; a second invalid one blocks the delivery. An empty task list ends planning with your note.",
+      "Submit your Factory plan for the Work item. Only the planner thread of an active Factory plan may call it. One submission is accepted per round: an invalid plan comes back with the problems to correct, so correct them and call it again; a second invalid one blocks the delivery. An empty task list ends planning with your note.",
     parameters: Schema.Struct({ plan: SubmittedPlan }),
     success: Schema.Unknown,
     failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
