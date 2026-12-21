@@ -65,6 +65,31 @@ describe("filterSettingsSections", () => {
     expect(visible(query)).toEqual(expected);
   });
 
+  describe("About", () => {
+    const ABOUT_SECTIONS = [{ rows: [{ id: "SettingsAbout", label: "About" }] }];
+    const aboutVisible = (query: string) =>
+      filterSettingsSections(ABOUT_SECTIONS, query).map((section) =>
+        section.rows.map((row) => row.label),
+      );
+
+    it("is not found by diagnostics, which it does not hold", () => {
+      expect(aboutVisible("diagnostics")).toEqual([]);
+    });
+
+    it.each([
+      "licenses",
+      "version",
+      "client storage",
+      "cache",
+      "legal",
+      "privacy",
+      "terms",
+      "open source licenses",
+    ])("is found by %s", (query) => {
+      expect(aboutVisible(query)).toEqual([["About"]]);
+    });
+  });
+
   it("drops sections that start empty", () => {
     expect(filterSettingsSections([{ rows: [] }, ...SECTIONS], "").length).toBe(SECTIONS.length);
   });
