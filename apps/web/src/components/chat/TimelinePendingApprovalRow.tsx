@@ -146,6 +146,11 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
             </Popover>
           ) : null}
         </div>
+        {canRespond && onRespondToApproval && !canOperateThread ? (
+          <span className="text-muted-foreground">
+            <T>This connection cannot respond to approvals.</T>
+          </span>
+        ) : null}
       </div>
     </WorkLogRow>
   );
