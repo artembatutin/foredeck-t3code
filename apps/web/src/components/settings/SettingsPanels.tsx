@@ -1,6 +1,7 @@
 import { VoiceSettings } from "~/fd/assistant";
 import { NotificationSettings } from "./NotificationSettings";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
+import { APP_BASE_NAME } from "../../branding";
 import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -2247,7 +2248,7 @@ export function AboutSettingsPanel() {
         />
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt`Notices for dependencies, assets, and optional tools used by T3 Code.`}
+          description={gt`Notices for dependencies, assets, and optional tools used by ${{ product: APP_BASE_NAME }}.`}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

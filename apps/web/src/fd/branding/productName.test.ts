@@ -9,6 +9,8 @@ const MULTIPLE_ACCOUNTS_NOTE = "components/settings/MultipleAccountsNote.tsx";
 const WORKFLOW_RUNS_VIEW = "components/workflows/WorkflowRunsView.tsx";
 const CONNECT_AGENT_SURFACE = "components/auth/ConnectAgentSurface.tsx";
 const LINKED_ENVIRONMENTS_SETTINGS = "components/settings/LinkedEnvironmentsSettings.tsx";
+const WELCOME_PAGE = "components/onboarding/WelcomePage.tsx";
+const SETTINGS_PANELS = "components/settings/SettingsPanels.tsx";
 
 const FILES_THAT_NAME_THE_APP = [
   BOOT_ERROR,
@@ -96,5 +98,17 @@ describe("web app product name", () => {
     expect(source).not.toContain("running T3 Code");
     expect(source).toContain("APP_BASE_NAME");
     expect(source).toContain('Revoke "T3 Code · …"');
+  });
+
+  it("names Foredeck in the welcome page's Bring in your projects row", () => {
+    const source = read(WELCOME_PAGE);
+    expect(source).not.toContain("T3 Code can read");
+    expect(source).toContain("<Var>{APP_BASE_NAME}</Var> can read your");
+  });
+
+  it("names Foredeck in the About Open source licenses row", () => {
+    const source = read(SETTINGS_PANELS);
+    expect(source).not.toContain("used by T3 Code");
+    expect(source).toContain("optional tools used by ${{ product: APP_BASE_NAME }}.");
   });
 });
