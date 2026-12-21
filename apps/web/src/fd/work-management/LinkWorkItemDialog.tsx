@@ -29,6 +29,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useProject, useThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { FdInlineError } from "../states";
 import { useOpenProjectSettings } from "./projectSettingsLink";
 import { WorkStatusBadge, workCommandError } from "./shared";
 import { WorkNoSourcesText } from "./WorkNoSources";
@@ -145,6 +146,8 @@ export function LinkWorkItemDialog({
             {available.length === 0 ? (
               sources.isPending ? (
                 <p className="text-muted-foreground text-sm">{gt`Loading sources…`}</p>
+              ) : sources.error ? (
+                <ReadFailure message={sources.error} onRetry={sources.refresh} />
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-muted-foreground text-sm">
@@ -207,7 +210,7 @@ export function LinkWorkItemDialog({
                 onPick={(row) => void link(row.item)}
                 inputLabel={gt`Search items`}
                 placeholder={gt`Search items`}
-                empty={list.data ? gt`No item matches.` : gt`Loading items…`}
+                empty={list.data ? gt`No item matches.` : list.error ? "" : gt`Loading items…`}
               />
             )}
             {!canLink ? (
@@ -215,7 +218,11 @@ export function LinkWorkItemDialog({
                 <T>This connection cannot link Work items right now.</T>
               </p>
             ) : null}
-            {list.error ? <p className="text-destructive text-xs">{list.error}</p> : null}
+            {list.error === null ? null : list.data ? (
+              <FdInlineError>{list.error}</FdInlineError>
+            ) : (
+              <ReadFailure message={list.error} onRetry={list.refresh} />
+            )}
             {error ? <p className="text-destructive text-xs">{error}</p> : null}
           </div>
         </DialogPanel>
@@ -226,5 +233,16 @@ export function LinkWorkItemDialog({
         </DialogFooter>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+function ReadFailure({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <FdInlineError>{message}</FdInlineError>
+      <Button size="xs" variant="outline" onClick={onRetry}>
+        <T>Retry</T>
+      </Button>
+    </div>
   );
 }
