@@ -8270,9 +8270,21 @@
   "d8b012879dd4aea8": ["画像の添付ファイル、", ["name"], "、", ["size"]],
   "c8cd74c7315ff2e9": ["利用できないコンテキスト、", ["label"]],
   "37f1cbba3275d771": "このインストールは正しいアーキテクチャを使用しています。",
-  "0a9ab095e055f9f1": "この Mac は Apple Silicon ですが、T3 Code はまだ Rosetta で Intel ビルドを実行しています。ネイティブの Apple Silicon ビルドに切り替えるには、利用可能な更新をダウンロードしてください。",
-  "f7fa423b8e364a86": "この Mac は Apple Silicon ですが、T3 Code はまだ Rosetta で Intel ビルドを実行しています。ダウンロードした Apple Silicon ビルドをインストールするには再起動してください。",
-  "8f474b265b1c1c18": "この Mac は Apple Silicon ですが、T3 Code はまだ Rosetta で Intel ビルドを実行しています。次回のアプリ更新でネイティブの Apple Silicon ビルドに置き換えられます。",
+  "41451b9725748d2e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build."
+  ],
+  "ad04b24f6d4d2a8e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build."
+  ],
+  "b18520e551b87a06": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build."
+  ],
   "58403ab5a809153d": [
     "更新 ",
     ["version"],
@@ -8305,12 +8317,18 @@
     " のリリースを無視します。切り替えを完了するには、設定で更新トラックを確認してください。"
   ],
   "da7dbb06eb0521bc": "最新の状態です",
-  "3ac5c5f3a546423a": [
-    "更新 ",
+  "2aa74a36ab5fd853": [
+    "Install update ",
     ["version"],
-    " をインストールして T3 Code を再起動しますか？\n\n実行中のタスクはすべて中断されます。準備ができていることを確認してから続行してください。"
+    " and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
   ],
-  "3675d866837f3ca0": "更新をインストールして T3 Code を再起動しますか？\n\n実行中のタスクはすべて中断されます。準備ができていることを確認してから続行してください。",
+  "77ddcc9f9f81d988": [
+    "Install update and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
+  ],
   "592fa6b64e637926": "このビルドでは自動更新を利用できません。",
   "21f3082feec7a4a3": "更新を利用できません",
   "785d723afe13e35d": "更新を確認",

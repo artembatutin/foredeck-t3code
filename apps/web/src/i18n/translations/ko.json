@@ -8170,9 +8170,21 @@
   "d8b012879dd4aea8": ["이미지 첨부 파일, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["사용할 수 없는 컨텍스트, ", ["label"]],
   "37f1cbba3275d771": "이 설치는 올바른 아키텍처를 사용하고 있습니다.",
-  "0a9ab095e055f9f1": "이 Mac은 Apple Silicon을 사용하지만 T3 Code는 아직 Rosetta에서 Intel 빌드로 실행 중입니다. 사용 가능한 업데이트를 다운로드하여 네이티브 Apple Silicon 빌드로 전환하세요.",
-  "f7fa423b8e364a86": "이 Mac은 Apple Silicon을 사용하지만 T3 Code는 아직 Rosetta에서 Intel 빌드로 실행 중입니다. 다운로드한 Apple Silicon 빌드를 설치하려면 다시 시작하세요.",
-  "8f474b265b1c1c18": "이 Mac은 Apple Silicon을 사용하지만 T3 Code는 아직 Rosetta에서 Intel 빌드로 실행 중입니다. 다음 앱 업데이트 때 네이티브 Apple Silicon 빌드로 교체됩니다.",
+  "41451b9725748d2e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build."
+  ],
+  "ad04b24f6d4d2a8e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build."
+  ],
+  "b18520e551b87a06": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build."
+  ],
   "58403ab5a809153d": [
     "업데이트 ",
     ["version"],
@@ -8199,12 +8211,18 @@
     " 릴리스를 무시합니다. 전환을 완료하려면 설정에서 업데이트 트랙을 확인하세요."
   ],
   "da7dbb06eb0521bc": "최신 상태",
-  "3ac5c5f3a546423a": [
-    "업데이트 ",
+  "2aa74a36ab5fd853": [
+    "Install update ",
     ["version"],
-    "을(를) 설치하고 T3 Code를 다시 시작할까요?\n\n실행 중인 작업은 모두 중단됩니다. 계속하기 전에 준비가 되었는지 확인하세요."
+    " and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
   ],
-  "3675d866837f3ca0": "업데이트를 설치하고 T3 Code를 다시 시작할까요?\n\n실행 중인 작업은 모두 중단됩니다. 계속하기 전에 준비가 되었는지 확인하세요.",
+  "77ddcc9f9f81d988": [
+    "Install update and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
+  ],
   "592fa6b64e637926": "이 빌드에서는 자동 업데이트를 사용할 수 없습니다.",
   "21f3082feec7a4a3": "업데이트를 사용할 수 없음",
   "785d723afe13e35d": "업데이트 확인",

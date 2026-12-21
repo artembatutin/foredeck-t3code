@@ -9592,9 +9592,21 @@
   "d8b012879dd4aea8": ["Изображение, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Недоступный контекст, ", ["label"]],
   "37f1cbba3275d771": "Эта установка использует правильную архитектуру.",
-  "0a9ab095e055f9f1": "На этом Mac процессор Apple Silicon, но T3 Code всё ещё работает в сборке для Intel через Rosetta. Скачайте доступное обновление, чтобы перейти на нативную сборку для Apple Silicon.",
-  "f7fa423b8e364a86": "На этом Mac процессор Apple Silicon, но T3 Code всё ещё работает в сборке для Intel через Rosetta. Перезапустите приложение, чтобы установить скачанную сборку для Apple Silicon.",
-  "8f474b265b1c1c18": "На этом Mac процессор Apple Silicon, но T3 Code всё ещё работает в сборке для Intel через Rosetta. Следующее обновление заменит её нативной сборкой для Apple Silicon.",
+  "41451b9725748d2e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build."
+  ],
+  "ad04b24f6d4d2a8e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build."
+  ],
+  "b18520e551b87a06": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build."
+  ],
   "58403ab5a809153d": ["Обновление ", ["version"], " не применилось. Нажмите, чтобы повторить."],
   "5bfbd8914c1139f8": ["Не удалось скачать ", ["version"], ". Нажмите, чтобы повторить."],
   "2e6c772c4d4be938": "Доступно обновление для загрузки",
@@ -9617,12 +9629,18 @@
     ". Проверьте канал обновлений в настройках, чтобы завершить переключение."
   ],
   "da7dbb06eb0521bc": "Последняя версия",
-  "3ac5c5f3a546423a": [
-    "Установить обновление ",
+  "2aa74a36ab5fd853": [
+    "Install update ",
     ["version"],
-    " и перезапустить T3 Code?\n\nВсе выполняющиеся задачи будут прерваны. Убедитесь, что вы готовы."
+    " and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
   ],
-  "3675d866837f3ca0": "Установить обновление и перезапустить T3 Code?\n\nВсе выполняющиеся задачи будут прерваны. Убедитесь, что вы готовы.",
+  "77ddcc9f9f81d988": [
+    "Install update and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
+  ],
   "592fa6b64e637926": "Автоматические обновления недоступны в этой сборке.",
   "21f3082feec7a4a3": "Обновления недоступны",
   "785d723afe13e35d": "Проверить обновления",
