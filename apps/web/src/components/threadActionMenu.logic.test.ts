@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildThreadActionMenuItems, type ThreadActionMenuState } from "./threadActionMenu.logic";
+import {
+  buildThreadActionMenuItems,
+  canRegenerateThreadTitle,
+  type ThreadActionMenuState,
+} from "./threadActionMenu.logic";
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,
@@ -95,5 +99,16 @@ describe("buildThreadActionMenuItems", () => {
   it("disables only rename where no inline title editor exists", () => {
     const items = buildThreadActionMenuItems({ ...baseState, canRename: false });
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
+  });
+});
+
+describe("canRegenerateThreadTitle", () => {
+  it.each([
+    ["no config", false, null],
+    ["title generation off", false, { settings: { threadTitleGenerationEnabled: false } }],
+    ["title generation on", true, { settings: { threadTitleGenerationEnabled: true } }],
+    ["title generation not set", true, { settings: {} }],
+  ] as const)("%s allows regeneration: %s", (_name, allowed, config) => {
+    expect(canRegenerateThreadTitle(config)).toBe(allowed);
   });
 });

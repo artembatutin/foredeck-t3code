@@ -54,6 +54,7 @@ import { useUiStateStore } from "../../uiStateStore";
 import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
 import { AlarmClockIcon, CheckCircle2Icon } from "lucide-react";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { canRegenerateThreadTitle } from "../threadActionMenu.logic";
 import { titleRegenerationToast } from "../threadTitleRegenerationToast";
 import { newMessageId } from "~/lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -747,7 +748,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     "thread.regenerateTitle": ({ event }) => {
       if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null) return false;
       if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
-      if (event.repeat || !activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
+      if (event.repeat || !activeThreadShell || !activeThreadRef) return;
+      if (!canRegenerateThreadTitle(serverConfig)) return;
       if (activeThreadShell.titleRegeneration != null) return;
       void regenerateThreadTitle({
         environmentId: activeThreadRef.environmentId,
