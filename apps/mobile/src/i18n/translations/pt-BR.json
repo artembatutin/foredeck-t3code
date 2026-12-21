@@ -8598,6 +8598,21 @@
     ]
   ],
   "b76bd86598f18228": "Acessível",
+  "0c2beb684fd0c722": [["label"], " did not answer"],
+  "17acf807aa38a29a": [
+    "Revoke \"T3 Code · …\" in ",
+    ["label"],
+    "'s Sharing & access to end the session there too."
+  ],
+  "135dc50eb50cd920": "Could not forget the link",
+  "27f71c8c19d5b9e2": "Forgetting…",
+  "fe2704928c9f0189": "Forget",
+  "4c3a326123ea9638": ["Forget ", ["label"], "?"],
+  "518dee85f98b805d": [
+    "Agents here stop working there, and their session on ",
+    ["label"],
+    " ends too if it answers."
+  ],
   "4c6b2d924da2c94d": "Nenhum ambiente conectado ainda.",
   "28494052dfb4647a": [
     "Toque em ",
