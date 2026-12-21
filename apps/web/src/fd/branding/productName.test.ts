@@ -31,6 +31,7 @@ const FILES_THAT_NAME_THE_APP = [
   "components/pullRequest/PullRequestsPage.tsx",
   "components/chat/RightPanelSurfaceContent.tsx",
   "components/usage/UsageAccessDialog.tsx",
+  "components/usage/UsageAccessReads.tsx",
   "components/desktop/SshPasswordPromptDialog.tsx",
   "components/settings/ConnectionsSettings.tsx",
   "components/desktopUpdate.logic.ts",

@@ -385,6 +385,19 @@ export function pullRequestFilterChoices(input: {
   ]).slice(0, FILTER_CHOICE_LIMIT);
 }
 
+/**
+ * Whether a filter picker says, under the rows it still lists, that the host was not searched.
+ * Without rows the empty state already says so.
+ */
+export function pullRequestFilterSearchFailedNote(input: {
+  readonly failed: boolean;
+  readonly waiting: boolean;
+  readonly settled: boolean;
+  readonly rowCount: number;
+}): boolean {
+  return input.failed && !input.waiting && input.settled && input.rowCount > 0;
+}
+
 /** Each value once whatever its case; the first spelling wins. Hosts match labels and logins that way. */
 export function distinctIgnoringCase(values: readonly string[]) {
   const seen = new Set<string>();
