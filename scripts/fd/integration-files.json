@@ -343,6 +343,8 @@
     "apps/web/src/components/ui/select.tsx": "The owning select uses fd field materials and popup elevation while preserving native interaction and validation.",
     "apps/web/src/components/ui/textarea.tsx": "The owning textarea primitive uses fd field material and radius while retaining auto-growth and validation.",
     "apps/web/src/components/ui/tooltip.tsx": "The owning tooltip uses fd elevation and flat surface highlights while preserving positioning and dismissal.",
+    "apps/web/src/components/workflows/WorkflowRunFeed.tsx": "A run whose steps failed to load offers Retry beside the error, which reads the steps again and is disabled while that read runs.",
+    "apps/web/src/components/workflows/WorkflowRunsView.browser.test.tsx": "Checks that a run whose steps failed to load offers Retry, that a click reads the steps again, that it is disabled while the read runs, and that loaded steps offer none.",
     "apps/web/src/bundledDev.test.ts": "Resolves the shared Foredeck product name that the copied startup failure page imports, since the test bundles that page outside the workspace.",
     "apps/web/src/diffFileActions.ts": "Opens selected historical or working-copy diff files with their repository identity preserved.",
     "apps/web/src/diffPanelStore.test.ts": "Verifies same-name file selections, branch bases and cleanup remain independent between repository views. Verifies full-conversation, turn and working-copy selections remain independent across repositories.",
