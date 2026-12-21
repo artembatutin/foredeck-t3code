@@ -1498,7 +1498,7 @@
     "apps/mobile/src/features/settings/scheduledTaskDraft.test.ts": "Drops T3 Connect; direct pairing is unchanged.",
     "apps/mobile/src/features/settings/scheduledTaskDraft.ts": "Drops T3 Connect; direct pairing is unchanged.",
     "apps/mobile/src/features/settings/settings-navigation.ts": "Drops T3 Connect; direct pairing is unchanged.",
-    "apps/mobile/src/features/settings/settings-search.ts": "Drops T3 Connect; direct pairing is unchanged.",
+    "apps/mobile/src/features/settings/settings-search.ts": "Drops T3 Connect; direct pairing is unchanged. Drops the diagnostics keyword from About, which holds no Diagnostics row, so searching diagnostics no longer lists About; settings-search.test.ts checks it.",
     "apps/mobile/src/features/showcase/showcaseAgentActivity.ts": "Drops T3 Connect; direct pairing is unchanged.",
     "apps/mobile/src/features/showcase/showcaseEnvironmentRows.ts": "Drops T3 Connect; direct pairing is unchanged.",
     "apps/mobile/src/features/threads/LinkRequestCard.tsx": "Drops T3 Connect; direct pairing is unchanged.",
