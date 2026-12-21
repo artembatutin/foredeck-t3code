@@ -15,6 +15,9 @@ const FILES_THAT_NAME_THE_APP = [
   MULTIPLE_ACCOUNTS_NOTE,
   "components/settings/LocalEnvironmentSetting.tsx",
   "components/settings/providerStatus.ts",
+  "components/sidebar/SidebarFolderDrop.tsx",
+  "components/RightPanelTabs.tsx",
+  "components/EnvironmentContextChip.tsx",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");

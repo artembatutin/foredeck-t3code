@@ -7,6 +7,7 @@ import { FolderPlusIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 
+import { APP_BASE_NAME } from "../../branding";
 import { useOpenLocalWorkspace } from "../../hooks/useOpenLocalWorkspace";
 import { randomUUID } from "../../lib/utils";
 import { resolveDroppedFolderPath } from "../chat/folderDrop";
@@ -74,7 +75,9 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
         stackedThreadToast({
           type: "error",
           title: gt`Could not add "${{ name: folder.name }}"`,
-          description: response?.message ?? gt`T3 Code could not read the folder's path.`,
+          description:
+            response?.message ??
+            gt`${{ product: APP_BASE_NAME }} could not read the folder's path.`,
         }),
       );
     }
