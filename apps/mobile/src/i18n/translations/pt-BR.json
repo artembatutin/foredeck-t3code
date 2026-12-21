@@ -11972,18 +11972,19 @@
     },
     " foi fechado"
   ],
-  "7989f0baf0758d24": [
-    "O app ",
+  "e6defbe5d3326761": [
+    "The ",
     {
       "i": 1,
       "v": "v"
     },
-    " precisa de um servidor ",
+    " app needs a newer ",
     {
       "i": 2,
       "v": "v"
     },
-    " mais recente neste ambiente. Atualize o servidor para usá-lo."
+    " ",
+    "server on this environment. Update the server to use it."
   ],
   "d71d9f0421ae5254": [
     "O app ",

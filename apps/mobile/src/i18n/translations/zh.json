@@ -10918,17 +10918,19 @@
     },
     " 应用已关闭"
   ],
-  "7989f0baf0758d24": [
+  "e6defbe5d3326761": [
+    "The ",
     {
       "i": 1,
       "v": "v"
     },
-    " 应用需要此环境中有更新的 ",
+    " app needs a newer ",
     {
       "i": 2,
       "v": "v"
     },
-    " 服务器。请更新服务器后再使用。"
+    " ",
+    "server on this environment. Update the server to use it."
   ],
   "d71d9f0421ae5254": [
     {

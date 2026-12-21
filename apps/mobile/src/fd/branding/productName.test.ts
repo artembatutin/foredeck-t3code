@@ -20,6 +20,7 @@ const FILES_THAT_NAME_THE_APP = [
   "features/settings/SettingsScheduledTasksRouteScreen.tsx",
   "features/settings/ThreadSettingsSections.tsx",
   "features/settings/VoiceModelSection.tsx",
+  "features/threads/McpAppWebView.tsx",
 ];
 
 describe("phone app product name", () => {

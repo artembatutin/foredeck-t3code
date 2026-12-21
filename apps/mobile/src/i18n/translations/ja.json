@@ -11363,17 +11363,19 @@
     },
     " アプリが閉じられました"
   ],
-  "7989f0baf0758d24": [
+  "e6defbe5d3326761": [
+    "The ",
     {
       "i": 1,
       "v": "v"
     },
-    " アプリには、この環境により新しい ",
+    " app needs a newer ",
     {
       "i": 2,
       "v": "v"
     },
-    " サーバーが必要です。使うにはサーバーを更新してください。"
+    " ",
+    "server on this environment. Update the server to use it."
   ],
   "d71d9f0421ae5254": [
     {
