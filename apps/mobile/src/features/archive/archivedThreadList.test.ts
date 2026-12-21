@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { archivedThreadListEmptyState } from "./archivedThreadList";
+import { archivedThreadListEmptyState, archivedThreadRowSubtitle } from "./archivedThreadList";
 
 describe("archivedThreadListEmptyState", () => {
   it("shows the loading line while the first load runs", () => {
@@ -29,5 +29,16 @@ describe("archivedThreadListEmptyState", () => {
         ).toBeNull();
       }
     }
+  });
+});
+
+describe("archivedThreadRowSubtitle", () => {
+  it("gives the branch alone, without the environment the heading names", () => {
+    expect(archivedThreadRowSubtitle({ branch: "feature/archive" })).toBe("feature/archive");
+  });
+
+  it("gives no line for a thread without a branch", () => {
+    expect(archivedThreadRowSubtitle({ branch: null })).toBeNull();
+    expect(archivedThreadRowSubtitle({ branch: "" })).toBeNull();
   });
 });
