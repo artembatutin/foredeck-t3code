@@ -9433,7 +9433,7 @@
     " neu, um die Einstellungen zu ändern."
   ],
   "886648d451e3a22e": "Vorschau nur auf dem Desktop",
-  "5941315e5a7107f4": "Öffne T3 Code in der Desktop-App, um die App-Vorschau zu nutzen.",
+  "28cf58699b585dc0": ["Open ", ["product"], " in the desktop app to use the in-app preview."],
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -13128,7 +13128,7 @@
   ],
   "ea8745cfdf25286d": "Cookies löschen",
   "2f7b5572591cd41e": "Cache leeren",
-  "08f60905277199d4": "Die Vorschau ist nur in der T3-Code-Desktop-App verfügbar.",
+  "df0af8e4370bc22c": ["Preview is only available in the ", ["product"], " desktop app."],
   "4c3c081c81a78125": "Kopple diesen Client erneut mit Vorschauzugriff, um Browservorschauen zu steuern.",
   "62b5ae473fdf126c": [["url"], " aus dem Verlauf entfernen"],
   "88520f583bd9918c": "Details ausblenden",
@@ -13197,7 +13197,14 @@
   "b0a1af4e89b4e8f3": "Das ausgewählte Element konnte nicht erfasst werden",
   "41ac21fdaa637d6d": "Die Anmerkung wurde ohne Screenshot behalten.",
   "9549a160004549ab": "Die Seite wurde nicht geladen. Auswählen ist erst möglich, wenn die Seite gerendert ist",
-  "770d6036de8dbcb7": "Dieser Tab ist in der T3-Code-Desktop-App geöffnet.",
+  "20dcf35ba048eaa2": [
+    "This tab is open in the ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " desktop app."
+  ],
   "f106196e1bc1a00a": "Vorschau kann nicht ausgelagert werden",
   "0e3e43dd1a4b9723": "Schwebende Browservorschau",
   "8e68e7854bab1b9f": "Ausgelagerte Vorschau schließen",

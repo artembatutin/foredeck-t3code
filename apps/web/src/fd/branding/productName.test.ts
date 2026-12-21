@@ -42,6 +42,9 @@ const FILES_THAT_NAME_THE_APP = [
   "hooks/useStartTriage.ts",
   "hooks/useOpenLocalWorkspace.ts",
   "components/onboarding/FirstRunGate.tsx",
+  "components/preview/PreviewPanel.tsx",
+  "components/preview/PreviewView.tsx",
+  "shortcuts/chatRouteCommands.ts",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
