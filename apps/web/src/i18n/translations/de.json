@@ -7590,6 +7590,7 @@
   "b8d3d9ed62bb71cf": "Leer lassen für automatische Erzeugung",
   "63a7449d504a9ef5": "Aktion auf dem Standard-Branch ausführen?",
   "2c9f15303f6643dd": "Anbieter",
+  "fc05a3512bf05489": "Wird geprüft…",
   "662ee5f0f9e31760": "Sichtbarkeit",
   "18c4c0ec6803e392": "Erweitert",
   "3c6d1caef66f3135": "Remote",
@@ -12993,7 +12994,6 @@
     "-Verlauf"
   ],
   "2eb756ce7da7d95d": "Bereit",
-  "fc05a3512bf05489": "Wird geprüft…",
   "8ea6b18a95b11d41": [
     "Führe",
     " ",
@@ -15455,6 +15455,7 @@
   "d63271c7d563fbea": "Löschen",
   "a71dbfe78544267d": [["title"], " löschen"],
   "e2bc2d1444889418": "Aktion für archivierten Thread fehlgeschlagen",
+  "4cbe102b961e4fab": "This connection can view archived threads but cannot change them.",
   "b248f0d328e78d43": "Archivierte Threads werden geladen",
   "27c561953cf60eb0": "Archivierte Threads konnten nicht geladen werden",
   "e15dec65e9af7991": "Keine archivierten Threads",

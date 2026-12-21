@@ -7472,6 +7472,7 @@
   "b8d3d9ed62bb71cf": "Lämna tomt för att generera automatiskt",
   "63a7449d504a9ef5": "Köra åtgärden på standardgrenen?",
   "2c9f15303f6643dd": "Leverantör",
+  "fc05a3512bf05489": "Kontrollerar…",
   "662ee5f0f9e31760": "Synlighet",
   "18c4c0ec6803e392": "Avancerat",
   "3c6d1caef66f3135": "Remote",
@@ -12816,7 +12817,6 @@
     "-historik"
   ],
   "2eb756ce7da7d95d": "Redo",
-  "fc05a3512bf05489": "Kontrollerar…",
   "8ea6b18a95b11d41": [
     "Kör",
     " ",
@@ -15353,6 +15353,7 @@
   "d63271c7d563fbea": "Ta bort",
   "a71dbfe78544267d": ["Ta bort ", ["title"]],
   "e2bc2d1444889418": "Åtgärden för den arkiverade tråden misslyckades",
+  "4cbe102b961e4fab": "This connection can view archived threads but cannot change them.",
   "b248f0d328e78d43": "Läser in arkiverade trådar",
   "27c561953cf60eb0": "Kunde inte läsa in arkiverade trådar",
   "e15dec65e9af7991": "Inga arkiverade trådar",

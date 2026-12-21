@@ -7539,6 +7539,7 @@
   "b8d3d9ed62bb71cf": "Deixe vazio para gerar automaticamente",
   "63a7449d504a9ef5": "Executar a ação no branch padrão?",
   "2c9f15303f6643dd": "Provedor",
+  "fc05a3512bf05489": "Verificando…",
   "662ee5f0f9e31760": "Visibilidade",
   "18c4c0ec6803e392": "Avançado",
   "3c6d1caef66f3135": "Remoto",
@@ -12905,7 +12906,6 @@
     }
   ],
   "2eb756ce7da7d95d": "Pronto",
-  "fc05a3512bf05489": "Verificando…",
   "8ea6b18a95b11d41": [
     "Execute",
     " ",
@@ -15447,6 +15447,7 @@
   "d63271c7d563fbea": "Excluir",
   "a71dbfe78544267d": ["Excluir ", ["title"]],
   "e2bc2d1444889418": "Falha na ação da thread arquivada",
+  "4cbe102b961e4fab": "This connection can view archived threads but cannot change them.",
   "b248f0d328e78d43": "Carregando as threads arquivadas",
   "27c561953cf60eb0": "Não foi possível carregar as threads arquivadas",
   "e15dec65e9af7991": "Nenhuma thread arquivada",

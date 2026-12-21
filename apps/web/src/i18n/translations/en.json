@@ -7372,6 +7372,7 @@
   "b8d3d9ed62bb71cf": "Leave empty to auto-generate",
   "63a7449d504a9ef5": "Run action on default branch?",
   "2c9f15303f6643dd": "Provider",
+  "fc05a3512bf05489": "Checking…",
   "662ee5f0f9e31760": "Visibility",
   "18c4c0ec6803e392": "Advanced",
   "3c6d1caef66f3135": "Remote",
@@ -12642,7 +12643,6 @@
     " history"
   ],
   "2eb756ce7da7d95d": "Ready",
-  "fc05a3512bf05489": "Checking…",
   "8ea6b18a95b11d41": [
     "Run",
     " ",
@@ -15204,6 +15204,7 @@
   "d63271c7d563fbea": "Delete",
   "a71dbfe78544267d": ["Delete ", ["title"]],
   "e2bc2d1444889418": "Archived thread action failed",
+  "4cbe102b961e4fab": "This connection can view archived threads but cannot change them.",
   "b248f0d328e78d43": "Loading archived threads",
   "27c561953cf60eb0": "Could not load archived threads",
   "e15dec65e9af7991": "No archived threads",
