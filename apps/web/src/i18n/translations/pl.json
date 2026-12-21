@@ -17183,7 +17183,7 @@
   "23c1cb8450787fa4": "Przygotowywanie zmian…",
   "e5303c69b96c06dc": "Przejrzyj zmiany",
   "c2ab637b0bf64772": "Łączenie z Twoim pulpitem…",
-  "a0b6b4d806b5ec1a": "Uruchom ponownie T3 Code, aby dokończyć podłączanie skrótu.",
+  "b9c49c270ca4c0a9": ["Restart ", ["product"], " to finish connecting your shortcut."],
   "85474a0da7454f91": "Użyj pliku ustawień skrótów Twojego pulpitu. Niestandardowy parametr --config albo NIRI_CONFIG może zmienić jego położenie.",
   "b62fb1454a000d47": "Użyj pliku ustawień skrótów Twojego pulpitu. W Omarchy użyj własnego pliku powiązań, nie jego domyślnych.",
   "1fea9b88e86bfcea": ["Kopia zapasowa: ", ["path"]],
@@ -17197,10 +17197,23 @@
   "256a718904049152": "Skrót",
   "8e69f303e7e62311": "Naciśnij swój skrót. Esc anuluje.",
   "8ab8ef3dc5c9ccbe": "Tylko te zmiany zostaną zapisane. Zachowamy kopię zapasową.",
-  "95e47bf4ef6fd9ca": "Pozwól T3 Code odczytać ustawienia Twojego pulpitu. Przejrzysz tutaj wszystkie zmiany przed zapisaniem.",
+  "35504dfc10536dbe": [
+    "Allow ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to read your desktop settings. You'll review any changes here before saving."
+  ],
   "0f3ce8b38a3b806f": "Rozwiązywanie problemów",
   "b472a7b2482b54bf": "Plik ustawień",
-  "09015c1f17899798": "T3 Code odczytuje też wszystkie pliki dołączone przez ten plik.",
+  "e7c67a4d63ffa637": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " also reads any files included by this file."
+  ],
   "527020f2ae8b43af": [
     "Powiązane z ",
     {
@@ -17213,14 +17226,19 @@
   "e1fcc4b74faaae02": "Usuń skrót…",
   "efa55bbb1d3aa45e": "Przejrzyj zmiany",
   "3e02b74615e20d82": "Konfiguracja ręczna",
-  "5d5c589966c37d41": [
-    "Wyłącz przechwytywanie w T3 Code, aby to zatrzymać. Usuń skrót z ",
+  "446be3e29b668121": [
+    "Turn capture off in ",
     {
       "i": 1,
       "v": "v"
     },
+    " to stop it. Remove the shortcut from",
     " ",
-    "aby zwolnić klawisze."
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " to free up the keys."
   ],
   "4bf700ad94c0c486": "Dodałem skrót",
   "cfbbe439fd61d6dd": "Konto ChatGPT do połączenia",

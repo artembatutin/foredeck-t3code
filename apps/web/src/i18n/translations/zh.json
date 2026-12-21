@@ -14631,7 +14631,7 @@
   "23c1cb8450787fa4": "正在准备更改…",
   "e5303c69b96c06dc": "查看更改",
   "c2ab637b0bf64772": "正在连接桌面…",
-  "a0b6b4d806b5ec1a": "重启 T3 Code 以完成快捷键连接。",
+  "b9c49c270ca4c0a9": ["Restart ", ["product"], " to finish connecting your shortcut."],
   "85474a0da7454f91": "使用桌面的快捷键设置文件。自定义 --config 或 NIRI_CONFIG 可以更改其位置。",
   "b62fb1454a000d47": "使用桌面的快捷键设置文件。在 Omarchy 上，请使用自己的快捷键配置文件，不要使用默认配置。",
   "1fea9b88e86bfcea": ["备份：", ["path"]],
@@ -14645,10 +14645,23 @@
   "256a718904049152": "快捷键",
   "8e69f303e7e62311": "请按下快捷键，按 Esc 取消。",
   "8ab8ef3dc5c9ccbe": "只会保存这些更改，并保留备份。",
-  "95e47bf4ef6fd9ca": "允许 T3 Code 读取桌面设置。保存前，你可以在此检查所有更改。",
+  "35504dfc10536dbe": [
+    "Allow ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to read your desktop settings. You'll review any changes here before saving."
+  ],
   "0f3ce8b38a3b806f": "故障排查",
   "b472a7b2482b54bf": "设置文件",
-  "09015c1f17899798": "T3 Code 还会读取此文件引用的其他文件。",
+  "e7c67a4d63ffa637": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " also reads any files included by this file."
+  ],
   "527020f2ae8b43af": [
     "已链接到 ",
     {
@@ -14661,14 +14674,19 @@
   "e1fcc4b74faaae02": "移除快捷键…",
   "efa55bbb1d3aa45e": "查看更改",
   "3e02b74615e20d82": "手动设置",
-  "5d5c589966c37d41": [
-    "在 T3 Code 中关闭截图即可停止。从 ",
+  "446be3e29b668121": [
+    "Turn capture off in ",
     {
       "i": 1,
       "v": "v"
     },
+    " to stop it. Remove the shortcut from",
     " ",
-    "中移除快捷键以释放按键。"
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " to free up the keys."
   ],
   "4bf700ad94c0c486": "我已添加快捷键",
   "cfbbe439fd61d6dd": "要连接的 ChatGPT 账户",
