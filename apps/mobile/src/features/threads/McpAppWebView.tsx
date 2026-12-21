@@ -12,6 +12,7 @@ import {
   type McpAppHostContext,
 } from "@t3tools/client-runtime/mcp-apps";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { CommandId, MessageId } from "@t3tools/contracts";
 import {
@@ -50,7 +51,6 @@ import { mcpAppRelayDocument } from "./mcpAppRelayDocument";
 import { MCP_APP_INLINE_MAX_HEIGHT, mcpAppInlineHeight } from "./mcpAppSizing";
 
 const ROW_BOTTOM_MARGIN = 8;
-const PRODUCT_NAME = "T3 Code";
 
 const commandFailure = (result: {
   readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
@@ -545,8 +545,8 @@ export function ThreadMcpApp(props: {
         <View className="flex-1 items-center justify-center rounded-lg border border-border px-4">
           <Text className="text-center text-sm text-foreground-muted">
             <T>
-              The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> server on this
-              environment. Update the server to use it.
+              The <Var>{app.server}</Var> app needs a newer <Var>{FOREDECK_PRODUCT_NAME}</Var>{" "}
+              server on this environment. Update the server to use it.
             </T>
           </Text>
         </View>

@@ -13001,18 +13001,19 @@
     },
     " została zamknięta"
   ],
-  "7989f0baf0758d24": [
-    "Aplikacja ",
+  "e6defbe5d3326761": [
+    "The ",
     {
       "i": 1,
       "v": "v"
     },
-    " wymaga nowszego serwera ",
+    " app needs a newer ",
     {
       "i": 2,
       "v": "v"
     },
-    " w tym środowisku. Zaktualizuj serwer, aby z niej korzystać."
+    " ",
+    "server on this environment. Update the server to use it."
   ],
   "d71d9f0421ae5254": [
     "Aplikacja ",

@@ -11975,18 +11975,19 @@
       "v": "v"
     }
   ],
-  "7989f0baf0758d24": [
-    "La app ",
+  "e6defbe5d3326761": [
+    "The ",
     {
       "i": 1,
       "v": "v"
     },
-    " necesita un servidor de ",
+    " app needs a newer ",
     {
       "i": 2,
       "v": "v"
     },
-    " más reciente en este entorno. Actualiza el servidor para usarla."
+    " ",
+    "server on this environment. Update the server to use it."
   ],
   "d71d9f0421ae5254": [
     "La app ",
