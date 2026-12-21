@@ -211,6 +211,15 @@ describe("factory_guide", () => {
     assert.include(description, "refuses every start");
   });
 
+  it("names every answer factory_deliver's next gives when it starts nothing", () => {
+    const description = FactoryToolkit.tools.factory_deliver.description ?? "";
+    assert.include(description, "waiting");
+    assert.include(description, "main_check_running");
+    assert.include(description, "usage_limited");
+    assert.include(description, "resetAt");
+    assert.include(description, "blocked for the same reason at the same stage");
+  });
+
   it("describes factory_deliver's next as the guide orders the queue", () => {
     assert.include(NEXT_READY_DESCRIPTION, "priority");
     assert.include(NEXT_READY_DESCRIPTION, "oldest");
