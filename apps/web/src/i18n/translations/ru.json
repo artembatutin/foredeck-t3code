@@ -22707,8 +22707,20 @@
   "e7bc1ae8c3cc7ad1": [["step"], ", шаг ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", шаг ", ["number"]],
   "8d802467f2a7f93b": "Показывать использование агентов?",
-  "7722abfa18e471c0": "T3 Code читает это у каждого агента по всей системе. Выберите, каким агентам это разрешить.",
-  "250d799b5d88ea0b": "T3 Code reads these from each agent, system-wide.",
+  "234f2ce115355f88": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " reads these from each agent, system-wide. Pick which agents to allow."
+  ],
+  "36703dc52949e2b4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " reads these from each agent, system-wide."
+  ],
   "d0eb90f0a42166b7": "Не разрешать",
   "c23c1f8ee3808edb": "Разрешить",
   "bdce0ad68690fdc1": "Читает историю сеансов, а также данные входа, чтобы привязать лимиты к вашему аккаунту и узнать у Anthropic ваши кредиты сброса.",

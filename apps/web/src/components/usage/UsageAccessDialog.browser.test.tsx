@@ -51,7 +51,7 @@ it("says what each agent's access reads and saves only the agents left on", asyn
   await expect
     .element(
       screen.getByText(
-        "T3 Code reads these from each agent, system-wide. Pick which agents to allow.",
+        "Foredeck reads these from each agent, system-wide. Pick which agents to allow.",
       ),
     )
     .toBeVisible();
@@ -85,7 +85,7 @@ it.each([
     );
     await expect
       .element(
-        screen.getByText("T3 Code reads these from each agent, system-wide.", { exact: true }),
+        screen.getByText("Foredeck reads these from each agent, system-wide.", { exact: true }),
       )
       .toBeVisible();
     expect(screen.getByText("Pick which agents to allow.", { exact: false }).elements()).toEqual(
@@ -117,7 +117,9 @@ it("forgets a decline once the question drops to the one agent left, so Allow sa
 
   await screen.rerender(question([prompt("codex")]));
   await expect
-    .element(screen.getByText("T3 Code reads these from each agent, system-wide.", { exact: true }))
+    .element(
+      screen.getByText("Foredeck reads these from each agent, system-wide.", { exact: true }),
+    )
     .toBeVisible();
   expect(screen.getByRole("switch").elements()).toEqual([]);
   await expect.element(screen.getByRole("button", { name: "Allow", exact: true })).toBeEnabled();

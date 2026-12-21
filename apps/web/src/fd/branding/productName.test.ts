@@ -24,6 +24,7 @@ const FILES_THAT_NAME_THE_APP = [
   "components/ChatView.tsx",
   "components/pullRequest/PullRequestsPage.tsx",
   "components/chat/RightPanelSurfaceContent.tsx",
+  "components/usage/UsageAccessDialog.tsx",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");

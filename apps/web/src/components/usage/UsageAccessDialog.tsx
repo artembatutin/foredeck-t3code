@@ -12,9 +12,10 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
+import { APP_BASE_NAME } from "~/branding";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
@@ -204,9 +205,14 @@ function UsageAccessTitle() {
 
 function UsageAccessIntro({ count }: { readonly count: number }) {
   return count > 1 ? (
-    <T>T3 Code reads these from each agent, system-wide. Pick which agents to allow.</T>
+    <T>
+      <Var>{APP_BASE_NAME}</Var> reads these from each agent, system-wide. Pick which agents to
+      allow.
+    </T>
   ) : (
-    <T>T3 Code reads these from each agent, system-wide.</T>
+    <T>
+      <Var>{APP_BASE_NAME}</Var> reads these from each agent, system-wide.
+    </T>
   );
 }
 
