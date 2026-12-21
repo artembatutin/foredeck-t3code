@@ -156,6 +156,16 @@ export function canMarkLatestRunUnread(
   return run?.completedAt != null && run.status !== "interrupted" && run.status !== "cancelled";
 }
 
+/** With title generation off the server judges nothing and answers "unchanged", so offer no regeneration. */
+export function canRegenerateThreadTitle(
+  config:
+    | { readonly settings: { readonly threadTitleGenerationEnabled?: boolean } }
+    | null
+    | undefined,
+): boolean {
+  return config != null && config.settings.threadTitleGenerationEnabled !== false;
+}
+
 export function isThreadTriageAction(action: string): boolean {
   return (
     action === "settle" ||
