@@ -2417,10 +2417,12 @@
     ["host"],
     "."
   ],
-  "c74f5d4944999841": [
-    "Este cliente exige um servidor mais recente. Atualize o T3 Code em ",
+  "f9a83c272c3fb2d2": [
+    "This client requires a newer server. Update ",
+    ["product"],
+    " on ",
     ["host"],
-    " para se conectar."
+    " to connect."
   ],
   "061db4286660c980": "Este dispositivo está offline",
   "089482b34f996dd9": [["host"], " runs an older ", ["product"]],
@@ -2921,12 +2923,24 @@
   "94e485621988ab44": ["Caminho: ", ["path"]],
   "ff56417bdb195448": ["Ambiente: ", ["environment"]],
   "d4c2ae84e841347e": ["Isto remove ", ["count"], " entradas de projeto agrupadas."],
-  "883dcb0264d65bf1": "Essas threads e as threads arquivadas são excluídas do T3 Code. As sessões do provedor são mantidas.",
-  "f8991a490732b907": "As threads arquivadas são excluídas do T3 Code. As sessões do provedor são mantidas.",
+  "1c49c1be8fe56467": [
+    "Those threads and any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
+  "2447651907a12bd2": [
+    "Any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
   "bebcd316dae945d9": "Isto remove apenas as entradas do projeto, não os arquivos no disco.",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "0e54bead1984a4c7": "Esta ação não pode ser desfeita.",
-  "fc2ffe5f298d89fa": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o T3 Code.",
+  "0079cf9d4f59ac06": [
+    "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen ",
+    ["product"],
+    "."
+  ],
   "f35ed412353e4761": "O ambiente não respondeu à solicitação do PR.",
   "fbd8f6c6e68baa18": "O ambiente foi removido.",
   "d08ccb18ce9f350f": "A conexão HTTP do ambiente não está pronta.",

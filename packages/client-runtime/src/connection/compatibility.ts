@@ -1,3 +1,4 @@
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import {
@@ -31,7 +32,7 @@ export function orchestrationProtocolCompatibilityError(
     : new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
-          msg`This client requires a newer server. Update T3 Code on ${{ host: descriptor.label }} to connect.`,
+          msg`This client requires a newer server. Update ${{ product: FOREDECK_PRODUCT_NAME }} on ${{ host: descriptor.label }} to connect.`,
         ),
         ...(canSelfUpdate(descriptor) ? { serverUpdateRequired: true } : {}),
       });

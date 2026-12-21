@@ -2974,10 +2974,12 @@
     ["host"],
     "."
   ],
-  "c74f5d4944999841": [
-    "Ten klient wymaga nowszego serwera. Zaktualizuj T3 Code na ",
+  "f9a83c272c3fb2d2": [
+    "This client requires a newer server. Update ",
+    ["product"],
+    " on ",
     ["host"],
-    ", aby się połączyć."
+    " to connect."
   ],
   "061db4286660c980": "To urządzenie jest offline",
   "089482b34f996dd9": [["host"], " runs an older ", ["product"]],
@@ -3477,12 +3479,24 @@
   "94e485621988ab44": ["Ścieżka: ", ["path"]],
   "ff56417bdb195448": ["Środowisko: ", ["environment"]],
   "d4c2ae84e841347e": ["To usuwa ", ["count"], " zgrupowanych wpisów projektów."],
-  "883dcb0264d65bf1": "Te wątki i wszystkie zarchiwizowane wątki zostają usunięte z T3 Code. Sesje dostawców są zachowane.",
-  "f8991a490732b907": "Wszystkie zarchiwizowane wątki zostają usunięte z T3 Code. Sesje dostawców są zachowane.",
+  "1c49c1be8fe56467": [
+    "Those threads and any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
+  "2447651907a12bd2": [
+    "Any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
   "bebcd316dae945d9": "To usuwa tylko wpisy projektów, a nie pliki na dysku.",
   "35dbd4fa0d95b57e": "Inne wpisy w tym zgrupowanym projekcie pozostają bez zmian.",
   "0e54bead1984a4c7": "Tej akcji nie można cofnąć.",
-  "fc2ffe5f298d89fa": "Ta sesja środowiska nie jest już ważna (invalid_credential). Odśwież stronę albo wyjdź i otwórz ponownie T3 Code.",
+  "0079cf9d4f59ac06": [
+    "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen ",
+    ["product"],
+    "."
+  ],
   "f35ed412353e4761": "Środowisko nie odpowiedziało na żądanie PR.",
   "fbd8f6c6e68baa18": "Środowisko zostało usunięte.",
   "d08ccb18ce9f350f": "Połączenie HTTP środowiska nie jest gotowe.",

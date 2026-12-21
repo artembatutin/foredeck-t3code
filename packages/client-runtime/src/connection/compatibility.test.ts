@@ -1,3 +1,7 @@
+// @effect-diagnostics nodeBuiltinImport:off - one case reads client sources from disk.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -78,5 +82,17 @@ describe("orchestration protocol compatibility", () => {
         desktopAppUpdate: true,
       }),
     ).toMatchObject({ serverUpdateRequired: true });
+  });
+});
+
+describe("product name in client messages", () => {
+  it.each([
+    "connection/compatibility.ts",
+    "state/projectRemoval.ts",
+    "state/pullRequestDiffHttp.ts",
+  ])("%s names the app from FOREDECK_PRODUCT_NAME, not T3 Code", (path) => {
+    const source = NodeFS.readFileSync(NodePath.join(import.meta.dirname, "..", path), "utf8");
+    expect(source).not.toContain("T3 Code");
+    expect(source).toContain("FOREDECK_PRODUCT_NAME");
   });
 });
