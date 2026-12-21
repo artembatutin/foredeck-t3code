@@ -259,7 +259,11 @@ export const ProjectUpdatePayload = Schema.Struct({
   projectIcon: Schema.optional(Schema.NullOr(ProjectIconOverride)),
   faviconPath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   defaultThreadEnvMode: Schema.optional(Schema.NullOr(ThreadEnvMode)),
-  scripts: Schema.optional(Schema.Array(ProjectScript)),
+  scripts: Schema.optional(
+    Schema.Array(ProjectScript).annotate({
+      description: "Replaces the whole list; send the ones from `t3_project_read` you keep.",
+    }),
+  ),
   trackedFolders: Schema.optional(
     ProjectAddedFolders.annotate({
       description: "Extra folders by absolute path. Replaces the whole list.",
