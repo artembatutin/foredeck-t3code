@@ -204,6 +204,13 @@ describe("factory_guide", () => {
     );
   });
 
+  it("names every reason factory_status gives for an item not starting", () => {
+    const description = FactoryToolkit.tools.factory_status.description ?? "";
+    assert.include(description, "start_failed");
+    assert.include(description, "retryAt");
+    assert.include(description, "refuses every start");
+  });
+
   it("describes factory_deliver's next as the guide orders the queue", () => {
     assert.include(NEXT_READY_DESCRIPTION, "priority");
     assert.include(NEXT_READY_DESCRIPTION, "oldest");

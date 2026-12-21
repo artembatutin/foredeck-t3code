@@ -7,6 +7,8 @@ import {
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
+import { RpcClientError } from "effect/rpc";
+import * as Socket from "effect/socket/Socket";
 import { act, useLayoutEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -291,10 +293,14 @@ function setup(withBrowser = false) {
         });
       });
     },
-    async fail(index: number, message = "Directory unavailable") {
+    async fail(
+      index: number,
+      message = "Directory unavailable",
+      cause: Cause.Cause<Error> = Cause.fail(new Error(message)),
+    ) {
       renders = 0;
       await act(async () => {
-        requests[index]!.resolve({ _tag: "Failure", cause: Cause.fail(new Error(message)) });
+        requests[index]!.resolve({ _tag: "Failure", cause });
       });
     },
     [Symbol.dispose]: unmount,
@@ -426,6 +432,23 @@ describe("file tree workspace state", () => {
     expect(screen.current.loadedDirectories.size).toBe(0);
     expect(screen.current.expandedPaths.size).toBe(0);
     expect(screen.current.selectedPath).toBeNull();
+  });
+
+  it("says the connection dropped when a folder read lost its socket", async () => {
+    using screen = setup(true);
+    screen.render();
+
+    screen.press("src");
+    expect(screen.requests).toHaveLength(1);
+    await screen.fail(
+      0,
+      undefined,
+      Cause.fail(
+        new RpcClientError.RpcClientError({ reason: new Socket.SocketCloseError({ code: 1006 }) }),
+      ),
+    );
+    expect(screen.current.error).toBe("The connection dropped before this finished.");
+    expect(screen.current.error).not.toContain("SocketCloseError");
   });
 
   it("retries a failed folder only when the user expands it again", async () => {
