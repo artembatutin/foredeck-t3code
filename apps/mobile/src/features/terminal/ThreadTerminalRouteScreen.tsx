@@ -83,6 +83,7 @@ import {
 import {
   basename,
   buildTerminalMenuSessions,
+  closeTerminalFailureMessage,
   closeTerminalMenuRow,
   getTerminalStatusLabel,
   newTerminalMenuSubtitle,
@@ -807,8 +808,12 @@ function ThreadTerminal(props: {
           environmentId: selectedThread.environmentId,
           input: { threadId: selectedThread.id, terminalId, deleteHistory: true },
         });
-        if (AsyncResult.isSuccess(result)) exitNavigation.exited();
-        else Dialog.alert(gt`Couldn't close terminal`, gt`Check the connection and try again.`);
+        if (AsyncResult.isSuccess(result)) {
+          exitNavigation.exited();
+          return;
+        }
+        const failureMessage = closeTerminalFailureMessage(result);
+        if (failureMessage !== null) Dialog.alert(gt`Couldn't close terminal`, failureMessage);
       },
     });
   };
