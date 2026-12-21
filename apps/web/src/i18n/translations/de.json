@@ -16138,7 +16138,7 @@
   "4b3ae2362abf9fda": "WSL-Backend",
   "40054beb65cb31c5": "(Standard)",
   "d239ed7c6e542da6": "Nur WSL",
-  "b9afdfa7a2a0bdc8": "Nur das WSL-Backend ausführen. T3 Code startet neu, wenn sich dies ändert.",
+  "ab06b6d63f944c3b": ["Run only the WSL backend. ", ["product"], " restarts when this changes."],
   "ba3bf51fa2a6ae22": "Nur WSL ausführen",
   "6a8d63ab52d247dd": "Tailscale Serve verwenden, um dieses Backend über eine MagicDNS-HTTPS-URL freizugeben.",
   "98d6a6eacdf5ff2b": "Tailscale HTTPS aktivieren",
@@ -16165,8 +16165,18 @@
   "a353886ba6693ab7": "Autorisierte Clients",
   "320abbac2c297ca3": "Netzwerkzugriff aktivieren?",
   "e3f8e8aa11137a18": "Netzwerkzugriff deaktivieren?",
-  "3b8f7de77090e308": "Lass deine anderen Geräte sich über das Netzwerk mit T3 Code verbinden. Kopple Geräte, um ihnen Zugriff zu geben. T3 Code wird neu gestartet.",
-  "df21e17f49bca126": "Devices connected over your local network will disconnect. Tailscale HTTPS keeps working. T3 Code will restart.",
+  "a243b821c73ac5c4": [
+    "Let your other devices connect to ",
+    ["product"],
+    " over the network. Pair devices to give them access. ",
+    ["product"],
+    " will restart."
+  ],
+  "435157693d64f3ae": [
+    "Devices connected over your local network will disconnect. Tailscale HTTPS keeps working. ",
+    ["product"],
+    " will restart."
+  ],
   "cbe80eca0e698d0a": "Neu starten und aktivieren",
   "2628614d596fcd69": "Neu starten und deaktivieren",
   "a2d5eb6f5a1d67ea": "WSL deaktivieren und zu Windows zurückwechseln?",
@@ -16175,12 +16185,28 @@
   "25514bc3306419ab": "WSL-Backend starten",
   "05274816cd0b8669": "Nur das WSL-Backend ausführen?",
   "c3e67c8230a47a12": "Windows-Backend wieder aktivieren?",
-  "3cc29418bc44d000": "T3 Code startet mit dem Windows-Backend neu. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution und sind wieder verfügbar, wenn du WSL erneut aktivierst.",
-  "fe18ba9e7509e759": "Das WSL-Backend wird gestoppt. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution, sind in T3 Code aber nicht verfügbar, bis du WSL erneut aktivierst.",
-  "fbf7274fe7a1fbfe": "T3 Code startet das WSL-Backend mit der neuen Distribution neu. Sitzungen, die noch in der aktuellen Distribution laufen, werden unterbrochen.",
+  "1f77a9a46cf703d9": [
+    ["product"],
+    " will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL."
+  ],
+  "6d3afd2a17e0e3d6": [
+    "The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in ",
+    ["product"],
+    " until you re-enable WSL."
+  ],
+  "70fe8a9b73f04b9b": [
+    ["product"],
+    " will restart the WSL backend on the new distro. Sessions still running on the current distro will be interrupted."
+  ],
   "bf5ef5a44a36a059": "Das WSL-Backend neben dem Windows-Backend ausführen oder das Windows-Backend stoppen und nur WSL verwenden? Du kannst das später in den Einstellungen ändern.",
-  "0255a98cce960cf6": "T3 Code startet neu und startet nur das WSL-Backend. Deine Projekte auf der Windows-Seite sind nicht zugänglich, bis du dies wieder ausschaltest.",
-  "1014abcc6eb046f1": "T3 Code startet neu und bringt das Windows-Backend neben WSL wieder hoch.",
+  "d8c9ef68fc4c363a": [
+    ["product"],
+    " will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again."
+  ],
+  "1e210431de5beb7a": [
+    ["product"],
+    " will restart and bring the Windows backend back up alongside WSL."
+  ],
   "033c5775e5fb5b00": "Nur WSL verwenden",
   "c920939b5c6dd8af": "Beide Backends ausführen",
   "81c78109f4ae0e38": "Zu Windows wechseln",
@@ -16209,10 +16235,22 @@
   "5efa21c55ba2ac54": "Diese Verbindung kann Zugriffslinks erstellen, aber keine autorisierten Clients anzeigen.",
   "40335d08877bc746": "Wird angewendet…",
   "84fc63fcbcce915e": "Tailscale HTTPS deaktivieren?",
-  "ffc4349140138783": "T3 Code startet das lokale Backend ohne Tailscale Serve neu.",
+  "10baee2f0ac427e3": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " will restart the local backend without Tailscale Serve."
+  ],
   "336b538d6e55ed78": "Wird neu gestartet…",
   "cd7ad8d91a063d09": "Tailscale HTTPS einrichten?",
-  "fba4061567111460": "T3 Code startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
+  "c9292292a93a3f96": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " will restart the local backend with Tailscale Serve enabled and ask Tailscale to proxy HTTPS traffic to this backend."
+  ],
   "2a0148ea9068a814": "HTTPS-Port",
   "7f4f2ba57d3d1c76": "Gib einen Port von 1 bis 65535 ein.",
   "82af9c66caf2f40c": "HTTPS-Endpunkt",
