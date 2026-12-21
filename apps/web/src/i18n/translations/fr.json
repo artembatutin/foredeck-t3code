@@ -7566,6 +7566,7 @@
   "b8d3d9ed62bb71cf": "Laissez vide pour générer automatiquement",
   "63a7449d504a9ef5": "Lancer l’action sur la branche par défaut ?",
   "2c9f15303f6643dd": "Fournisseur",
+  "fc05a3512bf05489": "Vérification…",
   "662ee5f0f9e31760": "Visibilité",
   "18c4c0ec6803e392": "Avancé",
   "3c6d1caef66f3135": "Remote",
@@ -12927,7 +12928,6 @@
     }
   ],
   "2eb756ce7da7d95d": "Prêt",
-  "fc05a3512bf05489": "Vérification…",
   "8ea6b18a95b11d41": [
     "Exécutez",
     " ",
@@ -15468,6 +15468,7 @@
   "d63271c7d563fbea": "Supprimer",
   "a71dbfe78544267d": ["Supprimer ", ["title"]],
   "e2bc2d1444889418": "Échec de l’action sur le fil archivé",
+  "4cbe102b961e4fab": "This connection can view archived threads but cannot change them.",
   "b248f0d328e78d43": "Chargement des fils archivés",
   "27c561953cf60eb0": "Impossible de charger les fils archivés",
   "e15dec65e9af7991": "Aucun fil archivé",
