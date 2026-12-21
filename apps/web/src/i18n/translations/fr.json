@@ -11919,8 +11919,8 @@
   "be40f211fbbc30c2": "Échec de la demande de vérification SSH.",
   "525b4957642458df": "Cette demande de vérification SSH a expiré. Essayez de vous reconnecter.",
   "f76ea65218a25f9f": "Vérification SSH requise",
-  "cfbb06329c48922a": [
-    "Saisissez le mot de passe ou le code de vérification demandé par",
+  "c7a00ff4bff9c78e": [
+    "Enter the password or verification code required by",
     " ",
     {
       "t": "code",
@@ -11930,7 +11930,17 @@
         "v": "v"
       }
     },
-    ". T3 Code transmet votre réponse au processus SSH local et la garde en mémoire pour la réutiliser avec cet hôte. T3 Code ne l’écrit pas sur le disque."
+    ". ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " passes your response to the local SSH process and keeps it in memory to reuse for this host. ",
+    {
+      "i": 4,
+      "v": "v"
+    },
+    " does not write it to disk."
   ],
   "1c26f62937f27d39": "Des clés SSH peuvent remplacer un mot de passe, mais votre serveur peut toujours exiger un code de vérification.",
   "542ef10ed251b050": "Délai dépassé pour la commande de pliage.",

@@ -354,6 +354,7 @@
     "apps/web/src/components/sidebar/SidebarHostPressureWarning.tsx": "Names the app in the disk warning from APP_BASE_NAME, so it reads Foredeck as the phone's does.",
     "apps/web/src/components/chat/ThreadDetailsMachineLoad.tsx": "Names the app in the disk bar's tooltip from APP_BASE_NAME, so it reads Foredeck.",
     "apps/web/src/components/settings/DatabaseStorageNotice.tsx": "Names the app in the reclaim row, its confirmation and its toast from APP_BASE_NAME, so they read Foredeck.",
+    "apps/web/src/components/desktop/SshPasswordPromptDialog.tsx": "Names the app in the SSH verification dialog's description from APP_BASE_NAME, so it reads Foredeck.",
     "apps/web/src/components/settings/MultipleAccountsNote.tsx": "Names the app in the multiple accounts note from APP_BASE_NAME, so it reads Foredeck, and drops its link to the upstream project's FAQ, which describes the upstream product.",
     "apps/web/src/components/settings/LocalEnvironmentSetting.tsx": "Names the app in the local environment row and its confirmation from APP_BASE_NAME, so they read Foredeck.",
     "apps/web/src/components/settings/providerStatus.ts": "Names the app in a disabled provider's fallback status from APP_BASE_NAME, so it reads Foredeck.",
