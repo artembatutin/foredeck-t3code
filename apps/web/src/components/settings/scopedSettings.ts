@@ -29,6 +29,7 @@ import { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 
 import { m } from "../../i18n/messages";
+import { APP_BASE_NAME } from "../../branding";
 
 import type { ResolvedSettingsScope } from "./settingsScope";
 
@@ -687,7 +688,9 @@ async function persistScopedSettingsPlan(
       return [
         {
           ...environment,
-          message: m(msg("This environment does not support this setting. Update T3 Code on it.")),
+          message: m(
+            msg`This environment does not support this setting. Update ${{ product: APP_BASE_NAME }} on it.`,
+          ),
         },
       ];
     }
