@@ -14,12 +14,20 @@ import {
   PUSH_HOOKS_APPROVAL_QUESTION,
   pushHooksApprovalRows,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
+import { msg, T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import type { PendingApproval } from "../../lib/threadActivity";
+
+const APPROVAL_KIND_LABEL = {
+  command: msg("Command approval"),
+  "file-change": msg("File change approval"),
+  "file-read": msg("File read approval"),
+  permission: msg("App permission approval"),
+  "mcp-elicitation": msg("App access approval"),
+} satisfies Record<PendingApproval["requestKind"], string>;
 
 export interface PendingApprovalCardProps {
   readonly canOperateThread: boolean;
@@ -53,7 +61,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
       <Text className="font-t3-bold text-lg text-foreground">
         {pushHooks
           ? m(PUSH_HOOKS_APPROVAL_QUESTION)
-          : (props.approval.appName ?? props.approval.requestKind)}
+          : (props.approval.appName ?? m(APPROVAL_KIND_LABEL[props.approval.requestKind]))}
       </Text>
       {pushHooks ? (
         <View className="gap-1.5">
