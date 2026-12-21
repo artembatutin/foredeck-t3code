@@ -21039,7 +21039,7 @@
   "3d9a2f6b9c114039": "Anbieter",
   "f4baf8deafbb227d": "Übersprungen",
   "f938bb483eb3d189": "startet zuletzt neu",
-  "c7a96a282279387e": "T3 Code auf diesem Rechner aktualisieren",
+  "4ee84e36de6de545": ["update ", ["product"], " on that machine"],
   "4a537961b4c9ed6d": "nicht verbunden",
   "b65827a0bb2842d9": "erfordert manuelles Update",
   "034c3b83bc55849a": ["im Kanal ", ["channel"]],
@@ -21295,12 +21295,13 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Nach ", ["minutes"], " Minuten nicht zurück"],
   "2d7f09fb99b5c4a9": "Update wurde nicht angewendet",
-  "03deefc7f37055c1": [
-    "T3 Code ist noch auf ",
+  "d21aff6319d340c2": [
+    ["product"],
+    " is still on ",
     ["current"],
-    ". Installiere ",
+    ". Install ",
     ["version"],
-    " erneut über die Update-Schaltfläche."
+    " again from the update button."
   ],
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",

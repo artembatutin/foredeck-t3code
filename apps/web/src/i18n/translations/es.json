@@ -20989,7 +20989,7 @@
   "3d9a2f6b9c114039": "Proveedores",
   "f4baf8deafbb227d": "Omitido",
   "f938bb483eb3d189": "se reinicia el último",
-  "c7a96a282279387e": "actualiza T3 Code en ese equipo",
+  "4ee84e36de6de545": ["update ", ["product"], " on that machine"],
   "4a537961b4c9ed6d": "sin conexión",
   "b65827a0bb2842d9": "requiere una actualización manual",
   "034c3b83bc55849a": ["en el canal ", ["channel"]],
@@ -21237,12 +21237,13 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["No ha vuelto tras ", ["minutes"], " minutos"],
   "2d7f09fb99b5c4a9": "No se aplicó la actualización",
-  "03deefc7f37055c1": [
-    "T3 Code sigue en ",
+  "d21aff6319d340c2": [
+    ["product"],
+    " is still on ",
     ["current"],
-    ". Vuelve a instalar ",
+    ". Install ",
     ["version"],
-    " desde el botón de actualizar."
+    " again from the update button."
   ],
   "9e415f0ae5ad30e1": "Actualización del proveedor interrumpida",
   "aed147971ae54e39": "No se pudo copiar",

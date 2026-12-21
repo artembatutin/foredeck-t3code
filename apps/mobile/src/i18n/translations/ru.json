@@ -12909,6 +12909,11 @@
   "f2114d3e53c54952": "Начать задачу без проекта",
   "7299e21472c048ce": "Нет подходящих проектов",
   "d99c1065f27bc4be": "Попробуйте другое название проекта или путь рабочей области.",
+  "c9abb1f1d73b02f5": "Command approval",
+  "477d148a74f0ac47": "File change approval",
+  "869abeccaab20e89": "File read approval",
+  "aeb4576691e3b4e5": "App permission approval",
+  "d59f43c16eeb635a": "App access approval",
   "f1a84eb2e1519fa6": [
     [
       "count",

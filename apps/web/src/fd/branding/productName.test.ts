@@ -29,6 +29,9 @@ const FILES_THAT_NAME_THE_APP = [
   "components/desktop/SshPasswordPromptDialog.tsx",
   "components/settings/ConnectionsSettings.tsx",
   "components/desktopUpdate.logic.ts",
+  "components/sidebar/UpdateEverythingDialog.tsx",
+  "components/sidebar/updateEverything.logic.ts",
+  "components/sidebar/updateEverythingRun.tsx",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
