@@ -11267,17 +11267,19 @@
     },
     " 앱이 닫혔습니다"
   ],
-  "7989f0baf0758d24": [
+  "e6defbe5d3326761": [
+    "The ",
     {
       "i": 1,
       "v": "v"
     },
-    " 앱에는 이 환경에 더 최신 ",
+    " app needs a newer ",
     {
       "i": 2,
       "v": "v"
     },
-    " 서버가 필요합니다. 사용하려면 서버를 업데이트하세요."
+    " ",
+    "server on this environment. Update the server to use it."
   ],
   "d71d9f0421ae5254": [
     {
