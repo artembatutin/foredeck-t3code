@@ -13803,6 +13803,7 @@
   "391e76391af3a049": "Lägg till ett spårat repo i den här tråden",
   "303cd42c8d9bc7e3": "Lägg till en worktree av ett spårat repo",
   "562eeedc0de805fe": "Inga andra repon",
+  "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "Läser in grenstatus…",
   "bb85590a7cccb3ff": "Inte ett Git-repo",
   "667361f558d716a7": [

@@ -13953,6 +13953,7 @@
   "391e76391af3a049": "Adicionar um repositório rastreado a esta thread",
   "303cd42c8d9bc7e3": "Adicionar um worktree de um repositório rastreado",
   "562eeedc0de805fe": "Nenhum outro repositório",
+  "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "Carregando status do branch…",
   "bb85590a7cccb3ff": "Não é um repositório git",
   "667361f558d716a7": [

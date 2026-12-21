@@ -156,8 +156,8 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   const currentStatusSummary =
     repository !== undefined
       ? gitStatus.data?.isRepo
-        ? `${gitStatus.data.refName ?? gt`Detached HEAD`} · ${statusSummary(gitStatus.data, m)}`
-        : statusSummary(gitStatus.data, m)
+        ? `${gitStatus.data.refName ?? gt`Detached HEAD`} · ${statusSummary(gitStatus.data, m, gitStatus.error)}`
+        : statusSummary(gitStatus.data, m, gitStatus.error)
       : taskFolder !== null && trackedRepositoryCount > 0
         ? gt`${plural(
             { count: taskFolder.repositories.length },
@@ -174,7 +174,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
                 other: part`${{ count: trackedRepositoryCount }} repositories`,
               },
             )}`
-          : statusSummary(gitStatus.data, m);
+          : statusSummary(gitStatus.data, m, gitStatus.error);
   const currentWorktreePath = repository === undefined ? selectedThreadWorktreePath : null;
   const gitOperationLabel = gitState.gitOperationLabel;
   const busy = gitOperationLabel !== null;

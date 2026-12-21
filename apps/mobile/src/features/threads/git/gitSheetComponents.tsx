@@ -40,9 +40,12 @@ export function statusSummary(
     readonly sourceControlProvider?: { readonly kind: string } | null;
   } | null,
   resolve: MessageResolver,
+  error?: string | null,
 ): string {
   if (!gitStatus) {
-    return resolve(msg("Loading branch status\u2026"));
+    return error
+      ? resolve(msg`Could not read branch status: ${{ error }}`)
+      : resolve(msg("Loading branch status\u2026"));
   }
 
   if (!gitStatus.isRepo) {
