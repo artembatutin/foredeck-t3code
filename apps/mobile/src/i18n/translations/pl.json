@@ -14185,6 +14185,7 @@
   ],
   "1f8486f9b5a75976": "Nie udało się zapisać dostępu do użycia",
   "411d9136c9e0dae3": "Pokazać użycie agentów?",
+  "6909f74ef5675d75": [["product"], " reads these from each agent, system-wide."],
   "5c5532392eb94bb3": [
     ["product"],
     " reads these from each agent, system-wide. Pick which agents to allow."
