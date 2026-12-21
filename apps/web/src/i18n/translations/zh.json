@@ -8887,6 +8887,7 @@
     " 需要批准"
   ],
   "1b1131295f62c44c": "提供方进程已退出。请中断或重启子会话后再回应。",
+  "72eea7fa7943b0d7": "This connection cannot respond to approvals.",
   "410ca2b79a82f31f": [
     "无法加载输出：",
     {

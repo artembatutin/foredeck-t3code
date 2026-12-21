@@ -9762,6 +9762,7 @@
     }
   ],
   "1b1131295f62c44c": "El proceso del proveedor ya no existe. Interrumpe o reinicia el hilo secundario para responder.",
+  "72eea7fa7943b0d7": "This connection cannot respond to approvals.",
   "410ca2b79a82f31f": [
     "No se pudo cargar la salida: ",
     {
