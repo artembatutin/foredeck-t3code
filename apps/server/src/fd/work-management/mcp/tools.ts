@@ -124,13 +124,26 @@ export const WorkToolkit = Toolkit.make(
               "Only items in these of the tracker's own statuses, such as In Review (Jira).",
           }),
       ),
-      labels: Schema.optionalKey(Schema.Array(Schema.String)),
+      labels: Schema.optionalKey(
+        Schema.Array(Schema.String).annotate({
+          description:
+            "Only items that carry every label given; for items with any one of several, make one call per label.",
+        }),
+      ),
       parent: Schema.optionalKey(
         Schema.String.annotate({ description: "Only the children of this item, such as an epic." }),
       ),
       search: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000))),
-      cursor: Schema.optionalKey(Schema.String),
-      limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+      cursor: Schema.optionalKey(
+        Schema.String.annotate({
+          description: "The nextCursor of the page before; it is null on the last page.",
+        }),
+      ),
+      limit: Schema.optionalKey(
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })).annotate({
+          description: "Items one page lists; 50 when absent.",
+        }),
+      ),
     }),
   }).annotate(Tool.Readonly, true),
   Tool.make("work_read", {
