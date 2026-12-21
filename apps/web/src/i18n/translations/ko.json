@@ -12498,6 +12498,26 @@
   "27642c7640321f3b": "링크된 프롬프트를 열 수 없습니다",
   "261991dd979b4b5a": "프롬프트 링크를 복사할 수 없습니다",
   "c677c4eeee78cf78": "이 프롬프트에 숨겨진 문자가 있었습니다. 악성일 수 있습니다",
+  "af1df7a61258d23d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden character. Read the prompt before you send it."
+        ],
+        "other": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden characters. Read the prompt before you send it."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "링크에서 프롬프트 추가됨",
   "eaf174bab9eb655f": "보내기 전에 읽어 보세요.",
   "41fe38af8bdc565f": "링크된 프롬프트 준비됨",

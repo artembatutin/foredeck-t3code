@@ -14314,6 +14314,26 @@
   "27642c7640321f3b": "Nie udało się otworzyć podlinkowanego promptu",
   "261991dd979b4b5a": "Nie udało się skopiować linku do promptu",
   "c677c4eeee78cf78": "Ten prompt zawierał ukryte znaki, może być złośliwy",
+  "af1df7a61258d23d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden character. Read the prompt before you send it."
+        ],
+        "other": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden characters. Read the prompt before you send it."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Prompt dodany z linku",
   "eaf174bab9eb655f": "Przeczytaj go przed wysłaniem.",
   "41fe38af8bdc565f": "Podlinkowany prompt gotowy",

@@ -14244,6 +14244,26 @@
   "27642c7640321f3b": "Не удалось открыть промпт по ссылке",
   "261991dd979b4b5a": "Не удалось скопировать ссылку на промпт",
   "c677c4eeee78cf78": "В этом промпте были скрытые символы, он может быть вредоносным",
+  "af1df7a61258d23d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden character. Read the prompt before you send it."
+        ],
+        "other": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden characters. Read the prompt before you send it."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Промпт добавлен по ссылке",
   "eaf174bab9eb655f": "Прочитайте его перед отправкой.",
   "41fe38af8bdc565f": "Промпт по ссылке готов",

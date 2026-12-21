@@ -13221,6 +13221,26 @@
   "27642c7640321f3b": "Não foi possível abrir o prompt do link",
   "261991dd979b4b5a": "Não foi possível copiar o link do prompt",
   "c677c4eeee78cf78": "Este prompt tinha caracteres ocultos e pode ser malicioso",
+  "af1df7a61258d23d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden character. Read the prompt before you send it."
+        ],
+        "other": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden characters. Read the prompt before you send it."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "Prompt adicionado a partir de um link",
   "eaf174bab9eb655f": "Leia antes de enviar.",
   "41fe38af8bdc565f": "Prompt do link pronto",

@@ -12658,6 +12658,26 @@
   "27642c7640321f3b": "リンクされたプロンプトを開けませんでした",
   "261991dd979b4b5a": "プロンプトのリンクをコピーできませんでした",
   "c677c4eeee78cf78": "このプロンプトには隠し文字が含まれていました。悪意がある可能性があります",
+  "af1df7a61258d23d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden character. Read the prompt before you send it."
+        ],
+        "other": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden characters. Read the prompt before you send it."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "リンクからプロンプトを追加しました",
   "eaf174bab9eb655f": "送信する前に内容を読んでください。",
   "41fe38af8bdc565f": "リンクされたプロンプトの準備ができました",

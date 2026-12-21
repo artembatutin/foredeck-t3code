@@ -40,6 +40,7 @@ const FILES_THAT_NAME_THE_APP = [
   "components/settings/KeybindingsSettings.tsx",
   "desktopAppActivation.ts",
   "components/promptLinks/NewThreadLinkView.tsx",
+  "components/promptLinks/linkedPrompt.ts",
   "hooks/useStartTriage.ts",
   "hooks/useOpenLocalWorkspace.ts",
   "components/onboarding/FirstRunGate.tsx",
