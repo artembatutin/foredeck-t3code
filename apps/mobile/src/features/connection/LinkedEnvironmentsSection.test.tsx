@@ -32,6 +32,31 @@ vi.mock("@react-navigation/native", async () => {
     nativeRequire("@react-navigation/core");
   return { NavigationContext, useFocusEffect };
 });
+// What Forget may do, what it was asked and how it answers, and the dialogs it showed.
+const unlinks = vi.hoisted(() => ({
+  allowed: true,
+  calls: [] as Array<unknown>,
+  gate: Promise.resolve(),
+  open: () => {},
+  answer: { removed: true, endedThere: true } as
+    | { removed: boolean; endedThere: boolean }
+    | { error: string }
+    | "interrupted",
+  alerts: [] as Array<{
+    title: string;
+    message?: string;
+    buttons?: ReadonlyArray<{ text?: string; style?: string; onPress?: () => void }>;
+  }>,
+}));
+vi.mock("../../components/ui/Dialog", () => ({
+  alert: (
+    title: string,
+    message?: string,
+    buttons?: ReadonlyArray<{ text?: string; style?: string; onPress?: () => void }>,
+  ) => {
+    unlinks.alerts.push({ title, message, buttons });
+  },
+}));
 const appState = vi.hoisted(() => ({ listeners: new Set<(state: string) => void>() }));
 
 vi.mock("react-native", () => ({
@@ -93,7 +118,21 @@ vi.mock("../../state/peerLinks", async () => {
       ),
     ),
   );
-  return { peerLinkEnvironment: { list: () => list } };
+  class UnlinkFailed extends TaggedError("UnlinkFailed")<{ readonly message: string }> {}
+  const unlink = {
+    label: "test:unlink",
+    permissionAtom: () => Atom.make(unlinks.allowed),
+    run: (_registry: unknown, input: unknown) =>
+      EffectModule.gen(function* () {
+        unlinks.calls.push(input);
+        yield* EffectModule.promise(() => unlinks.gate);
+        const answer = unlinks.answer;
+        if (answer === "interrupted") return yield* EffectModule.interrupt;
+        if ("error" in answer) return yield* new UnlinkFailed({ message: answer.error });
+        return answer;
+      }),
+  };
+  return { peerLinkEnvironment: { list: () => list, unlink } };
 });
 
 import { LinkedEnvironmentsSection } from "./LinkedEnvironmentsSection";
@@ -118,11 +157,18 @@ function createNavigation() {
   };
 }
 
-function setup() {
+function setup({ canUnlink = true } = {}) {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   fetches.started = 0;
   fetches.interrupted = 0;
   fetches.answer = { links: [] };
+  unlinks.allowed = canUnlink;
+  unlinks.calls = [];
+  unlinks.alerts = [];
+  unlinks.answer = { removed: true, endedThere: true };
+  unlinks.gate = new Promise((resolve) => {
+    unlinks.open = resolve;
+  });
   fetches.gate = new Promise((resolve) => {
     fetches.open = resolve;
   });
@@ -241,4 +287,99 @@ it("renders nothing while the first read runs or when it answers no links", asyn
   await screen.settle();
   expect(fetches.started).toBe(1);
   expect(screen.container.textContent).toBe("");
+});
+
+const forgetButton = (container: HTMLElement) =>
+  [...container.querySelectorAll("button")].find((button) =>
+    button.textContent?.startsWith("Forget"),
+  );
+
+async function listVps(options?: { canUnlink: boolean }) {
+  const screen = setup(options);
+  fetches.answer = { links: ["VPS"] };
+  await screen.settle();
+  expect(screen.container.textContent).toContain("VPS");
+  return screen;
+}
+
+const choose = (text: string) =>
+  act(() =>
+    unlinks.alerts
+      .at(-1)
+      ?.buttons?.find((button) => button.text === text)
+      ?.onPress?.(),
+  );
+
+it("offers Forget on a listed link when the connection may unlink", async () => {
+  using screen = await listVps();
+  expect(forgetButton(screen.container)?.disabled).toBe(false);
+});
+
+it("offers no Forget when the connection may not unlink", async () => {
+  using screen = await listVps({ canUnlink: false });
+  expect(forgetButton(screen.container)).toBeUndefined();
+});
+
+it("asks before forgetting and does nothing on Cancel", async () => {
+  using screen = await listVps();
+  act(() => forgetButton(screen.container)?.click());
+  expect(unlinks.alerts).toHaveLength(1);
+  const [question] = unlinks.alerts;
+  expect(question?.title).toBe("Forget VPS?");
+  expect(question?.message).toBe(
+    "Agents here stop working there, and their session on VPS ends too if it answers.",
+  );
+  expect(question?.buttons?.map((button) => button.style)).toEqual(["cancel", "destructive"]);
+  choose("Cancel");
+  expect(unlinks.calls).toEqual([]);
+  expect(unlinks.alerts).toHaveLength(1);
+});
+
+it("forgets the link once on confirm, disabled while it runs", async () => {
+  using screen = await listVps();
+  act(() => forgetButton(screen.container)?.click());
+  choose("Forget");
+  expect(unlinks.calls).toEqual([{ environmentId: "mac", input: { environmentId: "VPS" } }]);
+  expect(forgetButton(screen.container)?.disabled).toBe(true);
+  await act(async () => {
+    unlinks.open();
+    await unlinks.gate;
+  });
+  expect(forgetButton(screen.container)?.disabled).toBe(false);
+  expect(unlinks.calls).toHaveLength(1);
+  // Both ends answered, so nothing more is said.
+  expect(unlinks.alerts).toHaveLength(1);
+});
+
+async function forgetAnswering(answer: (typeof unlinks)["answer"]) {
+  const screen = await listVps();
+  unlinks.answer = answer;
+  act(() => forgetButton(screen.container)?.click());
+  choose("Forget");
+  await act(async () => {
+    unlinks.open();
+    await unlinks.gate;
+  });
+  return screen;
+}
+
+it("says the other machine did not answer when its session there may still run", async () => {
+  using _screen = await forgetAnswering({ removed: true, endedThere: false });
+  expect(unlinks.alerts.at(-1)).toMatchObject({
+    title: "VPS did not answer",
+    message: 'Revoke "T3 Code · …" in VPS\'s Sharing & access to end the session there too.',
+  });
+});
+
+it("shows why forgetting failed", async () => {
+  using _screen = await forgetAnswering({ error: "VPS link is busy." });
+  expect(unlinks.alerts.at(-1)).toMatchObject({
+    title: "Could not forget the link",
+    message: "VPS link is busy.",
+  });
+});
+
+it("says nothing when the dropped connection interrupted the request", async () => {
+  using _screen = await forgetAnswering("interrupted");
+  expect(unlinks.alerts).toHaveLength(1);
 });
