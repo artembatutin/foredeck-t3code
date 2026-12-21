@@ -9,6 +9,7 @@ import {
   FACTORY_AUTOPILOT_LABEL,
   FactoryDeliveryId,
   type FactoryErrorReason,
+  type FactoryFinishedDelivery,
   FactoryMcpFailure,
   factoryMainCheckCommand,
 } from "@t3tools/contracts/fd/factory";
@@ -244,6 +245,19 @@ const queuedItem = ({ ref, key, title }: WorkItemSummary) => ({
   title,
 });
 
+/** A delivery that ended, as a status read lists it: its item named once, by reference. */
+const finishedEntry = (delivery: FactoryFinishedDelivery) => ({
+  deliveryId: delivery.deliveryId,
+  item: workItemRefString(delivery.itemRef),
+  key: delivery.key ?? null,
+  title: delivery.title ?? null,
+  status: delivery.status,
+  stage: delivery.stage ?? null,
+  pullRequest: delivery.pullRequest ?? null,
+  startedAt: delivery.startedAt,
+  endedAt: delivery.endedAt,
+});
+
 /** Why a labeled todo item will not start, with what holds it. */
 const skipReasonOf = (skip: FactoryService.FactoryQueueSkip) => {
   switch (skip.reason) {
@@ -338,7 +352,7 @@ const projectStatus = Effect.fn("handlers.projectStatus")(function* (requested?:
         onSome: ({ commit, startedAt }) => ({ commit, startedAt }),
       }),
     },
-    finished,
+    finished: { ...finished, deliveries: finished.deliveries.map(finishedEntry) },
     buildBehind: overview.buildBehind,
   };
 });

@@ -200,6 +200,46 @@ describe("factory_status for a project", () => {
     ),
   );
 
+  it.live("names each finished delivery's item once, by the reference work_read takes", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const state = yield* stateOf(yield* startNext(world));
+        const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+        const itemRef = { sourceId: world.itemRef.sourceId, itemId: WorkItemId.make("fd-d00001") };
+        yield* store.insert({
+          deliveryId: FactoryDeliveryId.make("delivery-done"),
+          projectId: world.projectId,
+          itemRef,
+          state: { ...state, status: "done", block: null },
+        });
+        yield* endedAgo("delivery-done", 1);
+
+        const answer = yield* projectStatus(threadIn(world.projectId));
+
+        const [entry] = answer.finished.deliveries as ReadonlyArray<Record<string, unknown>>;
+        assert.strictEqual(answer.finished.deliveries.length, 1);
+        assert.deepStrictEqual(Object.keys(entry ?? {}).toSorted(), [
+          "deliveryId",
+          "endedAt",
+          "item",
+          "key",
+          "pullRequest",
+          "stage",
+          "startedAt",
+          "status",
+          "title",
+        ]);
+        assert.strictEqual(entry?.item, `${itemRef.sourceId}:${itemRef.itemId}`);
+        assert.strictEqual(entry?.deliveryId, "delivery-done");
+        assert.strictEqual(entry?.status, "done");
+        assert.notProperty(entry, "projectId");
+        assert.notProperty(entry, "itemRef");
+        assert.strictEqual(answer.finished.done, 1);
+        assert.strictEqual(answer.finished.cancelled, 0);
+      }),
+    ),
+  );
+
   it.live("says the next start is held at the project's limit", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
