@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { archivedThreadListEmptyState, archivedThreadRowSubtitle } from "./archivedThreadList";
+import type { EnvironmentId } from "@t3tools/contracts";
+
+import {
+  archivedThreadListEmptyState,
+  archivedThreadRowSubtitle,
+  hasViewOnlyArchivedThreads,
+  type ArchivedThreadGroup,
+} from "./archivedThreadList";
 
 describe("archivedThreadListEmptyState", () => {
   it("shows the loading line while the first load runs", () => {
@@ -40,5 +47,30 @@ describe("archivedThreadRowSubtitle", () => {
   it("gives no line for a thread without a branch", () => {
     expect(archivedThreadRowSubtitle({ branch: null })).toBeNull();
     expect(archivedThreadRowSubtitle({ branch: "" })).toBeNull();
+  });
+});
+
+describe("hasViewOnlyArchivedThreads", () => {
+  const local = "env-local" as EnvironmentId;
+  const remote = "env-remote" as EnvironmentId;
+  const group = (...environmentIds: ReadonlyArray<EnvironmentId>) =>
+    ({
+      threads: environmentIds.map((environmentId) => ({ environmentId })),
+    }) as unknown as ArchivedThreadGroup;
+
+  it("answers true when a listed thread's connection cannot change it", () => {
+    expect(hasViewOnlyArchivedThreads([group(local), group(local, remote)], new Set([local]))).toBe(
+      true,
+    );
+  });
+
+  it("answers false when every listed thread can be changed", () => {
+    expect(
+      hasViewOnlyArchivedThreads([group(local), group(remote)], new Set([local, remote])),
+    ).toBe(false);
+  });
+
+  it("answers false when no thread is listed", () => {
+    expect(hasViewOnlyArchivedThreads([], new Set())).toBe(false);
   });
 });
