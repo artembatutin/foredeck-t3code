@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import { msg } from "gt-i18n";
 import { dpopFailureText } from "../authorization/dpopFailure.ts";
 import type { RemoteEnvironmentAuthError } from "../authorization/remote.ts";
@@ -42,7 +43,7 @@ export function environmentMismatchError(input: {
   return new ConnectionBlockedError({
     reason: "configuration",
     ...translatableDetail(
-      msg`This address now runs a different T3 Code install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
+      msg`This address now runs a different ${{ product: FOREDECK_PRODUCT_NAME }} install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
     ),
   });
 }
