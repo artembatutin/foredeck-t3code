@@ -158,7 +158,7 @@ export function SettingsClientStorageRouteScreen() {
               appearance preferences.
             </T>
           </Text>
-          {AsyncResult.isFailure(summaryResult) || AsyncResult.isFailure(clearResult) ? (
+          {!AsyncResult.isFailure(summaryResult) && AsyncResult.isFailure(clearResult) ? (
             <Text selectable className="px-2 text-sm text-danger-foreground">
               <T>Client storage is temporarily unavailable. Try again after restarting the app.</T>
             </Text>
