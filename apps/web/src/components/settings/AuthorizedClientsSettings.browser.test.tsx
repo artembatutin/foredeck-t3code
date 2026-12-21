@@ -13,7 +13,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
-import type { ServerClientSessionRecord } from "~/environments/primary";
+import type { ServerClientSessionRecord, ServerPairingLinkRecord } from "~/environments/primary";
 import { AuthorizedClientsHeaderAction, PairingClientsList } from "./AuthorizedClientsSettings";
 
 const localId = EnvironmentId.make("local");
@@ -261,5 +261,87 @@ describe("PairingClientsList", () => {
     await using screen = await renderEmptyList(true);
 
     await expect.element(screen.getByText("No pairing links or client sessions.")).toBeVisible();
+  });
+});
+
+describe("pairing value reveal after a failed copy", () => {
+  const credential = "PAIRCODE123";
+  const pairingLink = {
+    id: "link-1",
+    scopes: [],
+    subject: "pairing",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    expiresAt: "2999-01-01T00:00:00.000Z",
+  } as unknown as ServerPairingLinkRecord;
+
+  const renderUnexpiredLink = () =>
+    render(
+      <PairingClientsList
+        servedByEnvironment={false}
+        endpointUrl="http://192.168.1.20:3773"
+        endpoints={[]}
+        defaultEndpointKey={null}
+        isLoading={false}
+        isListRead
+        pairingLinks={[pairingLink]}
+        createdPairingCredentials={new Map([[pairingLink.id, credential]])}
+        sharedPairingLinkId={null}
+        clientSessions={[]}
+        revokingPairingLinkId={null}
+        revokingClientSessionId={null}
+        onRevokePairingLink={() => {}}
+        onRevokeClientSession={() => {}}
+        canRevoke
+      />,
+    );
+
+  const rejectClipboardWrites = () =>
+    vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValue(new Error("Clipboard write denied"));
+
+  it("copies the link the dialog shows after a failed Copy link", async () => {
+    const writeText = rejectClipboardWrites();
+    try {
+      await using screen = await renderUnexpiredLink();
+      await screen.getByRole("button", { name: "Share" }).click();
+      await screen.getByRole("button", { name: "Copy link", exact: true }).click();
+
+      const dialog = screen.getByRole("dialog");
+      await expect.element(dialog.getByRole("heading", { name: "Pairing link" })).toBeVisible();
+      const shownUrl = dialog.getByRole("textbox").element() as HTMLTextAreaElement;
+      expect(shownUrl.value).toContain(credential);
+      expect(shownUrl.value).not.toBe(credential);
+      expect(dialog.getByRole("button", { name: "Copy code" }).query()).toBeNull();
+
+      writeText.mockClear();
+      await dialog.getByRole("button", { name: "Copy link" }).click();
+
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      expect(writeText).toHaveBeenCalledWith(shownUrl.value);
+    } finally {
+      writeText.mockRestore();
+    }
+  });
+
+  it("still copies the code after a failed Copy code only", async () => {
+    const writeText = rejectClipboardWrites();
+    try {
+      await using screen = await renderUnexpiredLink();
+      await screen.getByRole("button", { name: "Share" }).click();
+      await screen.getByRole("button", { name: "Copy code only" }).click();
+
+      const dialog = screen.getByRole("dialog");
+      await expect.element(dialog.getByRole("heading", { name: "Pairing code" })).toBeVisible();
+      expect(dialog.getByRole("button", { name: "Copy link" }).query()).toBeNull();
+
+      writeText.mockClear();
+      await dialog.getByRole("button", { name: "Copy code" }).click();
+
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      expect(writeText).toHaveBeenCalledWith(credential);
+    } finally {
+      writeText.mockRestore();
+    }
   });
 });
