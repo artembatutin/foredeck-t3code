@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { act, render } from "../../../test/render";
+import { act, render, stubGlobal } from "../../../test/render";
 import {
   __resetClientSettingsPersistenceForTests,
   updateClientSettings,
@@ -188,6 +188,43 @@ describe("ThemeImportDialog", () => {
 
     await userEvent.fill(editor, "{}");
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { label: "unreadable", file: { name: "Locked.json", size: 0, text: "" }, read: false },
+    {
+      label: "readable",
+      file: { name: "Dusk.json", size: 2, text: '{"name":"Dusk"}' },
+      read: true,
+    },
+  ])("reads the $label file picked in the desktop app", async ({ file, read }) => {
+    const pickThemeFiles = vi.fn(async () => [file]);
+    using _bridge = stubGlobal("desktopBridge", { pickThemeFiles });
+    await using _screen = await render(
+      <ThemeImportDialog
+        open
+        onOpenChange={() => {}}
+        onImported={() => true}
+        onImportedMany={() => {}}
+      />,
+    );
+    const editor = page.getByRole("textbox", { name: "Theme JSON" });
+    await userEvent.fill(editor, '{"name":"Typed"}');
+
+    await page.getByRole("button", { name: "Choose files" }).click();
+    await expect.poll(() => pickThemeFiles.mock.calls.length).toBe(1);
+
+    if (read) {
+      await expect.element(editor).toHaveValue(file.text);
+      await expect.element(page.getByText(file.name)).toBeVisible();
+      await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+    } else {
+      await expect
+        .element(page.getByRole("alert"))
+        .toHaveTextContent("Could not read that file. Paste the JSON below instead.");
+      await expect.element(editor).toHaveValue('{"name":"Typed"}');
+      await expect.element(page.getByText(file.name)).not.toBeInTheDocument();
+    }
   });
 });
 
