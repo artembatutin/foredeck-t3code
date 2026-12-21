@@ -2423,19 +2423,23 @@
     " para se conectar."
   ],
   "061db4286660c980": "Este dispositivo está offline",
-  "48914c27b7c236c1": [["host"], " usa uma versão antiga do T3 Code"],
+  "089482b34f996dd9": [["host"], " runs an older ", ["product"]],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
   "0e7c41f9168ff3d4": "Este dispositivo não conseguiu preparar a conexão",
-  "51ae508ed80acee6": ["O T3 Code em ", ["host"], " não aceitou este dispositivo"],
-  "0bdc021cb93821d7": ["O T3 Code em ", ["host"], " não respondeu"],
-  "b3fb340aca1c3cf1": "Conecte este dispositivo à internet. O T3 Code se reconecta sozinho.",
-  "2cdb53a074eaf3e2": ["Atualize o T3 Code em ", ["host"], "."],
+  "0b1ff0d3260d185d": [["product"], " on ", ["host"], " did not accept this device"],
+  "bf8a26bad3c9306e": [["product"], " on ", ["host"], " did not answer"],
+  "fab936a5bac802f8": [
+    "Connect this device to the internet. ",
+    ["product"],
+    " reconnects on its own."
+  ],
+  "248bfe09c97eda5f": ["Update ", ["product"], " on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Ative data e hora automáticas neste dispositivo e em ",
     ["host"],
     " e tente novamente."
   ],
-  "66be29976146fa46": "Reinicie o T3 Code neste dispositivo.",
+  "cd1c30d5d483a79c": ["Restart ", ["product"], " on this device."],
   "a06bdd94d9a766d7": [
     "Se continuar falhando, remova ",
     ["host"],
@@ -2448,10 +2452,10 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Verifique se o T3 Code está em execução em ", ["host"], "."],
+  "635393636befdfc5": ["Make sure ", ["product"], " is running on ", ["host"], "."],
   "908211dc25baaa25": "Tente novamente. Se continuar falhando, copie o diagnóstico.",
   "d794ec1b0592d85a": "Este dispositivo",
-  "77cf0dd437e97fc8": ["T3 Code em ", ["host"]],
+  "6087c74205c28a60": [["product"], " on ", ["host"]],
   "19525502f7f9d83d": "Causa",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Tentativas",

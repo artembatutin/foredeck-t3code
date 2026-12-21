@@ -1,7 +1,11 @@
+// @effect-diagnostics nodeBuiltinImport:off - one case reads diagnosis.ts from disk.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { EnvironmentAuthInvalidError } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
-import { presentConnectionDiagnosis } from "./diagnosis.ts";
+import { connectionDiagnosisText, presentConnectionDiagnosis } from "./diagnosis.ts";
 import { credentialMissingError, mapRemoteEnvironmentError } from "./errors.ts";
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -33,7 +37,7 @@ const results = (state: SupervisorConnectionState) =>
 
 describe("presentConnectionDiagnosis", () => {
   it("blames the host when it did not answer", () => {
-    expect(diagnose(backoff(unreachable))?.headline).toBe("T3 Code on Mac mini did not answer");
+    expect(diagnose(backoff(unreachable))?.headline).toBe("Foredeck on Mac mini did not answer");
     expect(results(backoff(unreachable))).toEqual(["device:ok", "server:failed"]);
   });
 
@@ -41,6 +45,7 @@ describe("presentConnectionDiagnosis", () => {
     const state = backoff(credentialMissingError("bearer-1"));
     expect(diagnose(state)?.headline).toBe("This device could not prepare the connection");
     expect(results(state)).toEqual(["device:failed", "server:unchecked"]);
+    expect(diagnose(state)?.steps).toContain("Restart Foredeck on this device.");
   });
 
   it("reports this device as offline before any other hop", () => {
@@ -49,7 +54,7 @@ describe("presentConnectionDiagnosis", () => {
     expect(results(state)?.[0]).toBe("device:failed");
   });
 
-  it("tells a host that refused this device's login to pair again, not to start T3 Code", () => {
+  it("tells a host that refused this device's login to pair again, not to start Foredeck", () => {
     const failure = mapRemoteEnvironmentError(
       new EnvironmentAuthInvalidError({
         code: "auth_invalid",
@@ -58,7 +63,7 @@ describe("presentConnectionDiagnosis", () => {
       }),
     );
     const steps = diagnose(backoff(failure))?.steps.join(" ");
-    expect(steps).not.toContain("Make sure T3 Code is running");
+    expect(steps).not.toContain("Make sure Foredeck is running");
     expect(steps).toMatch(/pair it again/i);
   });
 
@@ -68,5 +73,23 @@ describe("presentConnectionDiagnosis", () => {
       detail: "Mac mini did not respond during connection setup.",
     });
     expect(results(backoff(failure))).toEqual(["device:unchecked", "server:failed"]);
+  });
+});
+
+describe("connectionDiagnosisText", () => {
+  it("names Foredeck in its first line", () => {
+    const diagnosis = diagnose(backoff(unreachable));
+    if (diagnosis === null) throw new Error("expected a diagnosis");
+    expect(connectionDiagnosisText("Mac mini", diagnosis)).toMatch(
+      /^Foredeck connection to Mac mini: Foredeck on Mac mini did not answer\n/,
+    );
+  });
+});
+
+describe("diagnosis.ts product name", () => {
+  it("names the app from FOREDECK_PRODUCT_NAME, not T3 Code", () => {
+    const source = NodeFS.readFileSync(NodePath.join(import.meta.dirname, "diagnosis.ts"), "utf8");
+    expect(source).not.toContain("T3 Code");
+    expect(source).toContain("FOREDECK_PRODUCT_NAME");
   });
 });
