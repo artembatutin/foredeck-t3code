@@ -220,6 +220,19 @@ describe("factory_guide", () => {
     assert.include(description, "blocked for the same reason at the same stage");
   });
 
+  it("tells the reviewer and the planner to call again after an invalid submission", () => {
+    for (const tool of [
+      FactoryToolkit.tools.factory_submit_review,
+      FactoryToolkit.tools.factory_submit_plan,
+    ]) {
+      const description = tool.description ?? "";
+      assert.notInclude(description, "may call it, once per round", tool.name);
+      assert.include(description, "One submission is accepted per round", tool.name);
+      assert.include(description, "correct them and call it again", tool.name);
+      assert.include(description, "a second invalid one blocks the delivery", tool.name);
+    }
+  });
+
   it("describes factory_deliver's next as the guide orders the queue", () => {
     assert.include(NEXT_READY_DESCRIPTION, "priority");
     assert.include(NEXT_READY_DESCRIPTION, "oldest");
