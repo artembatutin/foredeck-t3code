@@ -45,6 +45,8 @@ const FILES_THAT_NAME_THE_APP = [
   "components/preview/PreviewPanel.tsx",
   "components/preview/PreviewView.tsx",
   "shortcuts/chatRouteCommands.ts",
+  "components/settings/ScheduledTasksSettings.tsx",
+  "components/settings/scopedSettings.ts",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");

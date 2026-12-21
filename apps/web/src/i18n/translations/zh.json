@@ -16993,7 +16993,11 @@
   "4f24fa4f183c947d": "间隔无效",
   "20ff7cde5d7004c3": "请输入至少一分钟的间隔。",
   "5e234c337a1af33b": "此环境不支持单次运行",
-  "5c0fceefa6b12b2c": "此环境运行的是旧版 T3 Code。请更新后再创建单次定时任务，或选择其他定时规则。",
+  "68c10cbbb0399ed2": [
+    "This environment runs an older ",
+    ["product"],
+    ". Update it to schedule a one-time task, or pick another schedule."
+  ],
   "99799e968e7056d2": "请填写工作副本路径",
   "cab08d42617e77cc": "请输入任务运行所在的工作副本路径。",
   "e9cb2528597b7ea5": "无法保存定时任务",
@@ -19065,7 +19069,11 @@
   "12036a935185b94f": "连接一个环境以保存此设置。",
   "a13bf104e9658b64": "请连接所选工作副本，或更新它们所在的环境，以重置此覆盖设置。",
   "ccbf9b85953438d9": "请连接这些环境以重置覆盖设置。",
-  "1e152e52e1854268": "此环境不支持该设置，请更新该环境上的 T3 Code。",
+  "21ef4c92afc62974": [
+    "This environment does not support this setting. Update ",
+    ["product"],
+    " on it."
+  ],
   "bb07d11abf370eed": "后台策略详情",
   "0a8e9faa011e7f80": ["重置 ", ["title"], " 为默认值"],
   "c0b6755ebd063022": "重置覆盖设置为默认值",
