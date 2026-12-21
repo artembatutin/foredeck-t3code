@@ -65,6 +65,24 @@ export function reportBrowserTabFailure(
   Dialog.alert(title, formatEnvironmentQueryError(result.cause));
 }
 
+const LOCAL_ACTION_IDS = new Set(["open-on-device", "paste", "release-control"]);
+
+const disableAction = (action: MenuAction): MenuAction => ({
+  ...action,
+  attributes: { ...action.attributes, disabled: true },
+  ...(action.subactions && { subactions: action.subactions.map(disableAction) }),
+});
+
+// iOS ignores `disabled` on a submenu, so its rows are greyed one by one.
+export function browserTabMenuActionsFor(
+  actions: readonly MenuAction[],
+  canOperate: boolean,
+): MenuAction[] {
+  return actions.map((action) =>
+    canOperate || LOCAL_ACTION_IDS.has(action.id ?? "") ? action : disableAction(action),
+  );
+}
+
 export function BrowserTabMenu({
   environmentId,
   tab,
@@ -83,7 +101,7 @@ export function BrowserTabMenu({
   const adjust = useAtomCommand(previewEnvironment.adjust, "browser tab change");
   const resize = useAtomCommand(previewEnvironment.resize, "browser viewport change");
   const close = useAtomCommand(previewEnvironment.close, "browser tab close");
-  const canClose = useAtomValue(previewEnvironment.close.permissionAtom(environmentId));
+  const canOperate = useAtomValue(previewEnvironment.close.permissionAtom(environmentId));
   const gt = useGT();
   const resolveMessage = useMessages();
   const target = { threadId: tab.threadId as PreviewAdjustInput["threadId"], tabId: tab.tabId };
@@ -101,7 +119,7 @@ export function BrowserTabMenu({
     id: "close",
     title: gt`Close tab`,
     image: "xmark",
-    attributes: { destructive: true, disabled: !canClose },
+    attributes: { destructive: true },
   };
   const deviceUrl = tunnelOff ? null : loopbackUrlForDevice(browserTabUrl(tab));
   // The device preview has its own webview and tunnel, so it doesn't wait for the stream.
@@ -180,6 +198,7 @@ export function BrowserTabMenu({
   };
 
   const onAction = (id: string) => {
+    if (!canOperate && !LOCAL_ACTION_IDS.has(id)) return;
     if (id === "close") {
       void close({ environmentId, input: target }).then((result) =>
         reportBrowserTabFailure(m(msg("Could not close this browser tab")), result),
@@ -221,7 +240,10 @@ export function BrowserTabMenu({
       accessible
       accessibilityLabel={gt`Browser tab options`}
       accessibilityRole="button"
-      actions={streaming ? actions : [...openOnDevice, closeAction]}
+      actions={browserTabMenuActionsFor(
+        streaming ? actions : [...openOnDevice, closeAction],
+        canOperate,
+      )}
       onPressAction={({ nativeEvent }) => onAction(nativeEvent.event)}
     >
       <ControlPill icon="ellipsis" accessibilityLabel={gt`Browser tab options`} />
