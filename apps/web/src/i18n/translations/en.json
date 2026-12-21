@@ -17018,19 +17018,19 @@
   "9c44d877725e13a7": "Connect to your server from your phone or tablet.",
   "a70037f5ab490816": [["store"], " link"],
   "cdcdc54a444a3636": "Scan with your phone camera.",
-  "3f2d35c74165d3fb": [
+  "b93c6f89fd4859bd": [
     "We do not recommend managing multiple ",
     {
       "i": 1,
       "v": "v"
     },
-    " accounts in T3 Code.",
+    " accounts in",
     " ",
     {
-      "t": "a",
       "i": 2,
-      "c": "More info"
-    }
+      "v": "v"
+    },
+    "."
   ],
   "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
