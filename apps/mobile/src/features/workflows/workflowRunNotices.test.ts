@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { workflowRunStepsRetry } from "./workflowRunNotices";
+import { showsResumeDenied, workflowRunStepsRetry } from "./workflowRunNotices";
 
 describe("workflowRunStepsRetry", () => {
   it("offers a retry when the steps failed to load", () => {
@@ -26,5 +26,20 @@ describe("workflowRunStepsRetry", () => {
     expect(workflowRunStepsRetry({ hasSteps: true, hasError: false, isPending: false })).toBe(null);
     expect(workflowRunStepsRetry({ hasSteps: true, hasError: true, isPending: false })).toBe(null);
     expect(workflowRunStepsRetry({ hasSteps: true, hasError: true, isPending: true })).toBe(null);
+  });
+});
+
+describe("showsResumeDenied", () => {
+  it("says why Resume now is greyed when the connection may not operate runs", () => {
+    expect(showsResumeDenied({ canOperate: false, retired: false })).toBe(true);
+  });
+
+  it("says nothing when the connection may operate runs", () => {
+    expect(showsResumeDenied({ canOperate: true, retired: false })).toBe(false);
+  });
+
+  it("leaves a retired run to its own line, whether allowed or not", () => {
+    expect(showsResumeDenied({ canOperate: true, retired: true })).toBe(false);
+    expect(showsResumeDenied({ canOperate: false, retired: true })).toBe(false);
   });
 });

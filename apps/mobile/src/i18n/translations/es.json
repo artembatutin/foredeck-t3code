@@ -13437,6 +13437,7 @@
     " necesita un motivo."
   ],
   "9de4e24c9273b496": "Esta conexión puede leer ejecuciones, pero no responderlas.",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "de0fac3298075778": [
     {
       "i": 1,
