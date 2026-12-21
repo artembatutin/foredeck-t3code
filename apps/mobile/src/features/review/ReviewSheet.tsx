@@ -56,7 +56,7 @@ import { useReviewFileVisibility } from "./reviewFileVisibility";
 import { useReviewSections } from "./useReviewSections";
 import { useNativeReviewDiffBridge } from "./useNativeReviewDiffBridge";
 import { useReviewCommentSelectionController } from "./useReviewCommentSelectionController";
-import { resolveReviewAvailability } from "./reviewAvailability";
+import { resolveReviewAvailability, reviewRetryState } from "./reviewAvailability";
 import { resolveSelectedReviewFileId } from "./reviewPaneSelection";
 import { buildReviewSectionMenu } from "./review-section-menu";
 import { reportShowcaseSceneRendered } from "../showcase/showcaseRenderSignal";
@@ -661,12 +661,26 @@ export function ReviewSheet(props: ReviewSheetProps) {
     const children: ReactElement[] = [];
 
     if (error) {
+      const retryState = reviewRetryState({
+        hasError: true,
+        hasSelectedSection: selectedSection !== null,
+        hasSelectedDiff: selectedSection?.diff != null,
+        isPending: isPullRefreshing || isSelectedSectionPending,
+      });
       children.push(
         <ContentBand key="review-error">
           <Text className="text-sm font-t3-bold text-foreground">
             <T>Review unavailable</T>
           </Text>
           <Text className="text-xs leading-normal text-foreground-muted">{error}</Text>
+          {retryState === null ? null : (
+            <Button
+              label={gt`Try again`}
+              tone="contrast"
+              disabled={retryState === "retrying"}
+              onPress={() => void handlePullToRefresh()}
+            />
+          )}
         </ContentBand>,
       );
     }
