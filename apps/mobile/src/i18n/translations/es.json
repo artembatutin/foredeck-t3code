@@ -13110,6 +13110,7 @@
   ],
   "1f8486f9b5a75976": "No se pudo guardar el acceso al uso",
   "411d9136c9e0dae3": "¿Mostrar el uso de los agentes?",
+  "6909f74ef5675d75": [["product"], " reads these from each agent, system-wide."],
   "5c5532392eb94bb3": [
     ["product"],
     " reads these from each agent, system-wide. Pick which agents to allow."

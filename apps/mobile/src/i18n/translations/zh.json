@@ -11998,6 +11998,7 @@
   ],
   "1f8486f9b5a75976": "无法保存用量访问设置",
   "411d9136c9e0dae3": "显示智能体用量吗？",
+  "6909f74ef5675d75": [["product"], " reads these from each agent, system-wide."],
   "5c5532392eb94bb3": [
     ["product"],
     " reads these from each agent, system-wide. Pick which agents to allow."

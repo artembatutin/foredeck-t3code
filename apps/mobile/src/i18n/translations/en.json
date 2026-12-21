@@ -12882,6 +12882,7 @@
   ],
   "1f8486f9b5a75976": "Could not save usage access",
   "411d9136c9e0dae3": "Show agent usage?",
+  "6909f74ef5675d75": [["product"], " reads these from each agent, system-wide."],
   "5c5532392eb94bb3": [
     ["product"],
     " reads these from each agent, system-wide. Pick which agents to allow."

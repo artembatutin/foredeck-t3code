@@ -50,6 +50,9 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const showEnvironment = new Set(prompts.map((prompt) => prompt.environmentId)).size > 1;
+  // One agent leaves nothing to pick, so a decline kept from a longer list no longer applies.
+  const single = prompts.length === 1;
+  const isDeclined = (prompt: UsageAccessPrompt) => !single && declined.has(promptKey(prompt));
 
   const answer = async (allowSelected: boolean) => {
     const configs = prompts.map((prompt) =>
@@ -65,7 +68,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
     const results = await Promise.all(
       prompts.map((prompt, index) => {
         const access: ProviderUsageAccess =
-          allowSelected && !declined.has(promptKey(prompt)) ? "allowed" : "denied";
+          allowSelected && !isDeclined(prompt) ? "allowed" : "denied";
         const config = configs[index];
         return mutateProviderInstance({
           environmentId: prompt.environmentId,
@@ -103,7 +106,11 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
       <EmptyState
         variant="plain"
         title={gt`Show agent usage?`}
-        detail={gt`${{ product: FOREDECK_PRODUCT_NAME }} reads these from each agent, system-wide. Pick which agents to allow.`}
+        detail={
+          single
+            ? gt`${{ product: FOREDECK_PRODUCT_NAME }} reads these from each agent, system-wide.`
+            : gt`${{ product: FOREDECK_PRODUCT_NAME }} reads these from each agent, system-wide. Pick which agents to allow.`
+        }
       />
       <View className="gap-5">
         <SettingsSection
@@ -132,20 +139,22 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
                 }
                 disabled={saving}
                 accessory={
-                  <ThemedSwitch
-                    accessibilityLabel={label}
-                    disabled={saving}
-                    style={{ alignSelf: "center" }}
-                    value={allowed}
-                    onValueChange={(value) =>
-                      setDeclined((current) => {
-                        const next = new Set(current);
-                        if (value) next.delete(key);
-                        else next.add(key);
-                        return next;
-                      })
-                    }
-                  />
+                  single ? undefined : (
+                    <ThemedSwitch
+                      accessibilityLabel={label}
+                      disabled={saving}
+                      style={{ alignSelf: "center" }}
+                      value={allowed}
+                      onValueChange={(value) =>
+                        setDeclined((current) => {
+                          const next = new Set(current);
+                          if (value) next.delete(key);
+                          else next.add(key);
+                          return next;
+                        })
+                      }
+                    />
+                  )
                 }
               />
             );
@@ -158,7 +167,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
             tone="primary"
             fullWidth
             loading={saving}
-            disabled={prompts.every((prompt) => declined.has(promptKey(prompt)))}
+            disabled={prompts.every(isDeclined)}
             onPress={() => void answer(true)}
           />
           <Button
