@@ -42,6 +42,7 @@ import {
 import { WORKFLOW_TONE_CLASS, WorkflowChip } from "./WorkflowsScreen";
 import { useWorkflowSubjectOpener, workflowSubjectLine } from "./WorkflowSubject";
 import { WorkflowTimeline } from "./WorkflowTimeline";
+import { workflowRunStepsRetry } from "./workflowRunNotices";
 
 export type WorkflowRunParams = {
   readonly environmentId: string;
@@ -246,6 +247,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
   const state = workflowRunState(node, m);
   const steps = detail.data?.steps;
   const feed = steps === undefined ? null : workflowRunFeedOf(node, steps);
+  const stepsRetry = workflowRunStepsRetry({
+    hasSteps: feed !== null,
+    hasError: detail.error !== null,
+    isPending: detail.isPending,
+  });
   const beats = (feed ?? []).flatMap((row) =>
     row.kind === "quick" ? [] : row.kind === "together" ? row.beats : [row],
   );
@@ -348,6 +354,14 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
           <Text className="px-1 text-sm text-foreground-muted">
             {detail.error ?? gt`Loading the run's steps…`}
           </Text>
+          {stepsRetry === null ? null : (
+            <Button
+              label={gt`Try again`}
+              tone="secondary"
+              loading={stepsRetry === "retrying"}
+              onPress={detail.refresh}
+            />
+          )}
           {/* What waits on a person comes with the run, not its steps, so it stays answerable. */}
           {run.status === "paused" ? pause : null}
           {node.questions.map((asked) => question(asked))}
