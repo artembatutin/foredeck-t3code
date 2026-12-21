@@ -20322,22 +20322,15 @@
     }
   ],
   "2400254d362de84d": "正在加载工作流运行…",
-  "783e616cb0476c17": [
-    "工作流将智能体、代码、定时计划和向你提出的问题串联成一次重启后仍会继续的运行。可在",
+  "8d0d31a11ee3bc1f": [
+    "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
     " ",
     {
       "t": "button",
       "i": 1,
-      "c": "定义"
+      "c": "Definitions"
     },
-    " ",
-    "中编写，或让智能体代写。",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "阅读指南"
-    }
+    ", or ask an agent to."
   ],
   "5d8d278ff828102d": "全部工作流",
   "3b0f1659172107e4": "所有类型",

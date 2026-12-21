@@ -20878,21 +20878,15 @@
     }
   ],
   "2400254d362de84d": "ワークフローの実行を読み込んでいます…",
-  "783e616cb0476c17": [
-    "ワークフローは、エージェント、コード、スケジュール、あなたへの質問を、再起動後も継続する 1 つの実行にまとめます。",
+  "8d0d31a11ee3bc1f": [
+    "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
+    " ",
     {
       "t": "button",
       "i": 1,
-      "c": "定義"
+      "c": "Definitions"
     },
-    " ",
-    "で作成するか、エージェントに依頼してください。",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "ガイドを読む"
-    }
+    ", or ask an agent to."
   ],
   "5d8d278ff828102d": "すべてのワークフロー",
   "3b0f1659172107e4": "すべての種類",
