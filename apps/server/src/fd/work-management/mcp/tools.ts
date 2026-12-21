@@ -36,6 +36,8 @@ const ClientRequestId = Schema.String.check(Schema.isBetweenLength(1, 256)).anno
 const ExpectedRevision = Schema.String.annotate({
   description: "The item's revision from work_read; required to change the title or body.",
 });
+const AssigneeId =
+  "The assignee id work_read shows, such as a Jira account id or a GitHub login, not a display name.";
 
 const LabelsPatch = Schema.Struct({
   add: Schema.Array(Schema.String),
@@ -201,7 +203,7 @@ export const WorkToolkit = Toolkit.make(
       body: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(16_000))),
       priority: Schema.optionalKey(WorkPriority),
       labels: Schema.optionalKey(Schema.Array(Schema.String)),
-      assignee: Schema.optionalKey(Schema.String),
+      assignee: Schema.optionalKey(Schema.String.annotate({ description: AssigneeId })),
       parent: Schema.optionalKey(Schema.String),
       type: Schema.optionalKey(
         Schema.String.check(Schema.isBetweenLength(1, 255)).annotate({
@@ -232,7 +234,11 @@ export const WorkToolkit = Toolkit.make(
       priority: Schema.optionalKey(Schema.NullOr(WorkPriority)),
       labels: Schema.optionalKey(LabelsPatchInput),
       fixVersions: Schema.optionalKey(FixVersionsPatchInput),
-      assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      assignee: Schema.optionalKey(
+        Schema.NullOr(Schema.String).annotate({
+          description: `${AssigneeId} null clears the assignee.`,
+        }),
+      ),
       parent: Schema.optionalKey(Schema.NullOr(Schema.String)),
       blockedBy: Schema.optionalKey(
         Schema.Array(Schema.String).annotate({
@@ -251,8 +257,17 @@ export const WorkToolkit = Toolkit.make(
       sourceId: Schema.optionalKey(SourceId),
       projectId: Schema.optionalKey(TargetProject),
       status: Schema.optionalKey(WorkNativeStatus),
-      transitionId: Schema.optionalKey(Schema.String),
-      expectedRevision: Schema.optionalKey(ExpectedRevision),
+      transitionId: Schema.optionalKey(
+        Schema.String.annotate({
+          description: "A Jira transition's id, as work_read lists them with withTransitions.",
+        }),
+      ),
+      expectedRevision: Schema.optionalKey(
+        Schema.String.annotate({
+          description:
+            "Optional: the item's revision from work_read. When given, a revision that is no longer current fails with the current item instead of changing the status.",
+        }),
+      ),
     }),
   }).annotate(Tool.Idempotent, true),
   Tool.make("work_comment", {
