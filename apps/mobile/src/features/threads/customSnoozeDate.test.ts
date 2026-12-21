@@ -1,9 +1,13 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { resolveLocaleSelection, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import { describe, expect, it } from "vite-plus/test";
 
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locales";
 import {
   applySnoozePickerDate,
+  customSnoozeDateRange,
   snoozeDateToPickerDate,
   snoozePickerLabels,
 } from "./customSnoozeDate";
@@ -43,5 +47,23 @@ describe("custom snooze calendar conversion", () => {
       date: test.dateLabel,
       time: "14:30",
     });
+  });
+});
+
+describe("custom snooze wheel range", () => {
+  it("starts the range at the given opening time and leaves it open-ended", () => {
+    const openedAt = new Date(2026, 11, 21, 9, 15, 30);
+    const range = customSnoozeDateRange(openedAt);
+    expect(range).toEqual({ start: openedAt });
+    expect(range).not.toHaveProperty("end");
+  });
+
+  it("passes the range to the iOS wheel date picker", () => {
+    const source = NodeFS.readFileSync(
+      NodePath.join(import.meta.dirname, "CustomSnoozeSheet.tsx"),
+      "utf8",
+    );
+    const picker = source.slice(source.indexOf("<DatePicker"));
+    expect(picker.slice(0, picker.indexOf("/>"))).toContain("range=");
   });
 });

@@ -33,6 +33,8 @@ import { useState, type ReactNode } from "react";
 import { StandaloneStack } from "../layout/nested-stacks";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 
+import { customSnoozeDateRange } from "./customSnoozeDate";
+
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
 const durationAmounts = Array.from({ length: 99 }, (_, index) => index + 1);
@@ -54,6 +56,7 @@ export function CustomSnoozeSheet(props: {
   const m = useMessages();
   const { width, height } = useWindowDimensions();
   const [mode, setMode] = useState<CustomSnoozeInput["mode"]>("date");
+  const [dateRange] = useState(() => customSnoozeDateRange(new Date()));
   const [date, setDate] = useState(() => new Date(Date.now() + 3_600_000));
   const [amount, setAmount] = useState(2);
   const [unit, setUnit] = useState<"minutes" | "hours" | "days">("hours");
@@ -136,6 +139,7 @@ export function CustomSnoozeSheet(props: {
                   <DatePicker
                     title={gt`Snooze until`}
                     selection={date}
+                    range={dateRange}
                     displayedComponents={["date", "hourAndMinute"]}
                     onDateChange={updateDate}
                     modifiers={[
