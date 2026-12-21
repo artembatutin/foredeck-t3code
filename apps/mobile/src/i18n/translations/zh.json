@@ -8486,6 +8486,7 @@
   "437648969f55db6f": "托管平台未响应。请稍后重试。",
   "cc0cae803c3b94fd": "搜索此列表所涵盖仓库的标签。",
   "e318789916f3d4fc": "在仓库所在的托管平台上按姓名或用户名搜索人员。",
+  "846406fa47f2fe09": "Couldn't search the host. These are from the pull requests already loaded and your selection.",
   "bac7725617e0f96f": "编辑审查评论",
   "ebabfd5ade14ab44": "审查评论",
   "cd67e5a8864abc63": "保存草稿",

@@ -17,6 +17,7 @@ import {
   PR_LIST_PAGE_SIZE,
   patchPullRequestListEntry,
   pullRequestFilterChoices,
+  pullRequestFilterSearchFailedNote,
   pullRequestLabelColors,
   pullRequestListDiffStatsLabel,
   pullRequestListFacets,
@@ -489,6 +490,30 @@ describe("pullRequestFilterChoices", () => {
     });
     expect(rows).toHaveLength(100);
     expect(rows[50]).toBe("label-from-host");
+  });
+});
+
+describe("pullRequestFilterSearchFailedNote", () => {
+  const failedSearch = { failed: true, waiting: false, settled: true, rowCount: 1 };
+
+  it("shows under the rows a settled search the host failed still lists", () => {
+    expect(pullRequestFilterSearchFailedNote(failedSearch)).toBe(true);
+  });
+
+  it("leaves a failed search without rows to the empty state", () => {
+    expect(pullRequestFilterSearchFailedNote({ ...failedSearch, rowCount: 0 })).toBe(false);
+  });
+
+  it("stays away when the host answered", () => {
+    expect(pullRequestFilterSearchFailedNote({ ...failedSearch, failed: false })).toBe(false);
+  });
+
+  it("waits while the host is still asked", () => {
+    expect(pullRequestFilterSearchFailedNote({ ...failedSearch, waiting: true })).toBe(false);
+  });
+
+  it("waits until the search catches up with the typing", () => {
+    expect(pullRequestFilterSearchFailedNote({ ...failedSearch, settled: false })).toBe(false);
   });
 });
 

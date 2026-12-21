@@ -8791,6 +8791,7 @@
   "437648969f55db6f": "호스트가 응답하지 않았습니다. 잠시 후 다시 시도하세요.",
   "cc0cae803c3b94fd": "이 목록에 포함된 저장소의 레이블을 검색합니다.",
   "e318789916f3d4fc": "저장소 호스트에서 이름이나 핸들로 사용자를 검색합니다.",
+  "846406fa47f2fe09": "Couldn't search the host. These are from the pull requests already loaded and your selection.",
   "bac7725617e0f96f": "검토 댓글 편집",
   "ebabfd5ade14ab44": "검토 댓글",
   "cd67e5a8864abc63": "초안 저장",
