@@ -14512,6 +14512,7 @@
     " wymaga podania powodu."
   ],
   "9de4e24c9273b496": "To połączenie może odczytywać uruchomienia, ale nie może na nie odpowiadać.",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "de0fac3298075778": [
     {
       "i": 1,

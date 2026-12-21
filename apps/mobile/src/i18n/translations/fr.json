@@ -13460,6 +13460,7 @@
     " nécessite une raison."
   ],
   "9de4e24c9273b496": "Cette connexion peut lire les exécutions, mais pas y répondre.",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "de0fac3298075778": [
     {
       "i": 1,

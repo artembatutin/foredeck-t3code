@@ -42,7 +42,7 @@ import {
 import { WORKFLOW_TONE_CLASS, WorkflowChip } from "./WorkflowsScreen";
 import { useWorkflowSubjectOpener, workflowSubjectLine } from "./WorkflowSubject";
 import { WorkflowTimeline } from "./WorkflowTimeline";
-import { workflowRunStepsRetry } from "./workflowRunNotices";
+import { showsResumeDenied, workflowRunStepsRetry } from "./workflowRunNotices";
 
 export type WorkflowRunParams = {
   readonly environmentId: string;
@@ -293,6 +293,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
         loading={busy}
         onPress={() => void resumeRun()}
       />
+      {showsResumeDenied({ canOperate, retired: run.retired }) ? (
+        <Text className="text-xs text-foreground-muted">
+          <T>This connection can read runs but not resume them.</T>
+        </Text>
+      ) : null}
     </Card>
   );
   const ended = run.endedAt !== null;
