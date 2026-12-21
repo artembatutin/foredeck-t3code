@@ -2118,12 +2118,14 @@
   "1a0b465bc6ae14a6": [["host"], " 在所有已保存的路由上均无响应。"],
   "f5ab5f07f6647836": ["连接配置 ", ["connectionId"], " 不可用。"],
   "1b71a62f4551088c": ["连接凭据 ", ["connectionId"], " 不可用。"],
-  "14c3786a3f156c23": [
-    "此地址现在运行的是另一个 T3 Code 安装（",
+  "b77d4fda9395e4f7": [
+    "This address now runs a different ",
+    ["product"],
+    " install (",
     ["actual"],
-    "，而非 ",
+    ", not ",
     ["expected"],
-    "）。请移除此连接后重新添加。"
+    "). Remove this connection and add it again."
   ],
   "6a7eefcdebd51956": "环境凭据无效。",
   "0a923bdf389555ac": "环境凭据未授予所需的访问权限。",
@@ -2132,15 +2134,21 @@
   "c168c9fffdde7ad8": "环境无法授权此连接。",
   "306dc7a7b3d1ea18": [["host"], " 卡顿了 ", ["seconds"], " 秒"],
   "3fefb8cc98706b0e": ["其 CPU 过载（", ["cpuCount"], " 核负载 ", ["load"], "）。"],
-  "c8b5aa11f271a13f": [["host"], " 上的 T3 Code 太忙，未能响应。"],
+  "ba5d20b599766189": [["product"], " on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "配对信息无效。",
   "f0d1a3ad1f6a872f": ["该地址指向另一台机器 ", ["host"], "。请将其添加为独立环境。"],
   "9e0bfb0117e752dd": "环境 URL 无效。",
   "78b74c9039fcde9a": "只能编辑已保存的 bearer 环境。",
   "3aebd53b885b54da": "已保存的 bearer 凭据不可用。",
   "91944040850cf263": "环境名称不能为空。",
-  "b621c5f18bf15dbe": ["请手动更新 ", ["host"], " 上的 T3 Code；它无法自行更新。"],
-  "eb5348123c451d7e": [["host"], " 重启后未运行兼容的 T3 Code 版本。"],
+  "faaa3a0e96cc8e48": [
+    "Update ",
+    ["product"],
+    " on ",
+    ["host"],
+    " manually; it cannot update itself."
+  ],
+  "220aa935593ed377": [["host"], " did not come back on a compatible ", ["product"], " version."],
   "967e098b5f1cd486": "可用",
   "7ca97056e5a14fad": "离线",
   "e5178e2feb17b236": "正在连接…",

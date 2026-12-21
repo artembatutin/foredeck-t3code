@@ -1,9 +1,17 @@
-import { EnvironmentAuthInvalidError } from "@t3tools/contracts";
+// @effect-diagnostics nodeBuiltinImport:off - one case reads errors.ts from disk.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
+import { EnvironmentAuthInvalidError, EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import { DPOP_UNKNOWN_HINT } from "../authorization/dpopFailure.ts";
 import { RemoteEnvironmentAuthFetchError, RemoteEnvironmentAuthTimeoutError } from "../rpc/http.ts";
-import { isHostCredentialRefusal, mapRemoteDpopEnvironmentError } from "./errors.ts";
+import {
+  environmentMismatchError,
+  isHostCredentialRefusal,
+  mapRemoteDpopEnvironmentError,
+} from "./errors.ts";
 
 const refusedCredential = (dpopFailureReason?: "time_window") =>
   mapRemoteDpopEnvironmentError(
@@ -55,5 +63,23 @@ describe("mapRemoteDpopEnvironmentError", () => {
       traceId: "trace-1",
     });
     expect(isHostCredentialRefusal(mapped)).toBe(true);
+  });
+});
+
+describe("environmentMismatchError", () => {
+  it("names Foredeck when the address runs a different install", () => {
+    const error = environmentMismatchError({
+      expected: EnvironmentId.make("env-expected"),
+      actual: EnvironmentId.make("env-actual"),
+    });
+    expect(error.detail).toBe(
+      "This address now runs a different Foredeck install (env-actual, not env-expected). Remove this connection and add it again.",
+    );
+  });
+
+  it("names the app from FOREDECK_PRODUCT_NAME, not T3 Code", () => {
+    const source = NodeFS.readFileSync(NodePath.join(import.meta.dirname, "errors.ts"), "utf8");
+    expect(source).not.toContain("T3 Code");
+    expect(source).toContain("FOREDECK_PRODUCT_NAME");
   });
 });

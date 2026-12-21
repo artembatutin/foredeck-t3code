@@ -1,3 +1,7 @@
+// @effect-diagnostics nodeBuiltinImport:off - one case reads outdatedHostUpdate.ts from disk.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -305,7 +309,10 @@ describe("updateOutdatedHost", () => {
           ),
         ),
       );
-      expect(error).toMatchObject({ _tag: "OutdatedHostUpdateError" });
+      expect(error).toMatchObject({
+        _tag: "OutdatedHostUpdateError",
+        message: "Update Foredeck on Build Mac manually; it cannot update itself.",
+      });
       expect(opened).toBe(false);
     }),
   );
@@ -407,4 +414,13 @@ describe("updateOutdatedHost", () => {
       expect(calls).toEqual(["compatibility:clear", "enabled:true"]);
     }),
   );
+
+  it("names the app from FOREDECK_PRODUCT_NAME, not T3 Code", () => {
+    const source = NodeFS.readFileSync(
+      NodePath.join(import.meta.dirname, "outdatedHostUpdate.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("T3 Code");
+    expect(source).toContain("FOREDECK_PRODUCT_NAME");
+  });
 });
