@@ -2486,12 +2486,14 @@
     ["connectionId"],
     " ne sont pas disponibles."
   ],
-  "14c3786a3f156c23": [
-    "Cette adresse exécute désormais une autre installation de T3 Code (",
+  "b77d4fda9395e4f7": [
+    "This address now runs a different ",
+    ["product"],
+    " install (",
     ["actual"],
-    ", et non ",
+    ", not ",
     ["expected"],
-    "). Supprimez cette connexion et ajoutez-la à nouveau."
+    "). Remove this connection and add it again."
   ],
   "6a7eefcdebd51956": "Les identifiants de l’environnement ne sont pas valides.",
   "0a923bdf389555ac": "Les identifiants de l’environnement n’accordent pas l’accès requis.",
@@ -2513,7 +2515,7 @@
     ],
     ")."
   ],
-  "c8b5aa11f271a13f": ["T3 Code sur ", ["host"], " était trop occupé pour répondre."],
+  "ba5d20b599766189": [["product"], " on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "Les informations d’appairage ne sont pas valides.",
   "f0d1a3ad1f6a872f": [
     "Cette adresse mène à ",
@@ -2524,12 +2526,14 @@
   "78b74c9039fcde9a": "Seuls les environnements bearer enregistrés peuvent être modifiés.",
   "3aebd53b885b54da": "Les identifiants bearer enregistrés ne sont pas disponibles.",
   "91944040850cf263": "Le libellé de l’environnement ne peut pas être vide.",
-  "b621c5f18bf15dbe": [
-    "Mettez à jour T3 Code sur ",
+  "faaa3a0e96cc8e48": [
+    "Update ",
+    ["product"],
+    " on ",
     ["host"],
-    " manuellement ; il ne peut pas se mettre à jour seul."
+    " manually; it cannot update itself."
   ],
-  "eb5348123c451d7e": [["host"], " n’est pas revenu sur une version compatible de T3 Code."],
+  "220aa935593ed377": [["host"], " did not come back on a compatible ", ["product"], " version."],
   "967e098b5f1cd486": "Disponible",
   "7ca97056e5a14fad": "Hors ligne",
   "e5178e2feb17b236": "Connexion...",

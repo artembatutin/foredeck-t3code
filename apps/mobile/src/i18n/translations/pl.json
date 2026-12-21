@@ -3024,12 +3024,14 @@
   "1a0b465bc6ae14a6": [["host"], " nie odpowiedział na żadnej zapisanej trasie."],
   "f5ab5f07f6647836": ["Profil połączenia ", ["connectionId"], " jest niedostępny."],
   "1b71a62f4551088c": ["Poświadczenie połączenia ", ["connectionId"], " jest niedostępne."],
-  "14c3786a3f156c23": [
-    "Ten adres prowadzi teraz do innej instalacji T3 Code (",
+  "b77d4fda9395e4f7": [
+    "This address now runs a different ",
+    ["product"],
+    " install (",
     ["actual"],
-    ", nie ",
+    ", not ",
     ["expected"],
-    "). Usuń to połączenie i dodaj je ponownie."
+    "). Remove this connection and add it again."
   ],
   "6a7eefcdebd51956": "Poświadczenie środowiska jest nieprawidłowe.",
   "0a923bdf389555ac": "Poświadczenie środowiska nie przyznaje wymaganego dostępu.",
@@ -3053,7 +3055,7 @@
     ],
     ")."
   ],
-  "c8b5aa11f271a13f": ["T3 Code na ", ["host"], " był zbyt zajęty, żeby odpowiedzieć."],
+  "ba5d20b599766189": [["product"], " on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "Dane parowania są nieprawidłowe.",
   "f0d1a3ad1f6a872f": [
     "Ten adres prowadzi do ",
@@ -3064,12 +3066,14 @@
   "78b74c9039fcde9a": "Edytować można tylko środowiska z zapisanym bearer.",
   "3aebd53b885b54da": "Zapisane poświadczenie bearer jest niedostępne.",
   "91944040850cf263": "Etykieta środowiska nie może być pusta.",
-  "b621c5f18bf15dbe": [
-    "Zaktualizuj T3 Code na ",
+  "faaa3a0e96cc8e48": [
+    "Update ",
+    ["product"],
+    " on ",
     ["host"],
-    " ręcznie; nie może zaktualizować się sam."
+    " manually; it cannot update itself."
   ],
-  "eb5348123c451d7e": [["host"], " nie wrócił na zgodnej wersji T3 Code."],
+  "220aa935593ed377": [["host"], " did not come back on a compatible ", ["product"], " version."],
   "967e098b5f1cd486": "Dostępny",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Łączenie...",

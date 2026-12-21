@@ -2473,12 +2473,14 @@
   "1a0b465bc6ae14a6": [["host"], " no respondió en ninguna de las rutas guardadas."],
   "f5ab5f07f6647836": ["El perfil de conexión ", ["connectionId"], " no está disponible."],
   "1b71a62f4551088c": ["La credencial de conexión ", ["connectionId"], " no está disponible."],
-  "14c3786a3f156c23": [
-    "Esta dirección ahora ejecuta otra instalación de T3 Code (",
+  "b77d4fda9395e4f7": [
+    "This address now runs a different ",
+    ["product"],
+    " install (",
     ["actual"],
-    ", no ",
+    ", not ",
     ["expected"],
-    "). Elimina esta conexión y vuelve a añadirla."
+    "). Remove this connection and add it again."
   ],
   "6a7eefcdebd51956": "La credencial del entorno no es válida.",
   "0a923bdf389555ac": "La credencial del entorno no concede el acceso necesario.",
@@ -2500,7 +2502,7 @@
     ],
     ")."
   ],
-  "c8b5aa11f271a13f": ["T3 Code en ", ["host"], " estaba demasiado ocupado para responder."],
+  "ba5d20b599766189": [["product"], " on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "Los datos de emparejamiento no son válidos.",
   "f0d1a3ad1f6a872f": [
     "Esa dirección lleva a ",
@@ -2511,12 +2513,14 @@
   "78b74c9039fcde9a": "Solo se pueden editar los entornos bearer guardados.",
   "3aebd53b885b54da": "La credencial bearer guardada no está disponible.",
   "91944040850cf263": "La etiqueta del entorno no puede estar vacía.",
-  "b621c5f18bf15dbe": [
-    "Actualiza T3 Code en ",
+  "faaa3a0e96cc8e48": [
+    "Update ",
+    ["product"],
+    " on ",
     ["host"],
-    " manualmente; no puede actualizarse solo."
+    " manually; it cannot update itself."
   ],
-  "eb5348123c451d7e": [["host"], " no volvió con una versión compatible de T3 Code."],
+  "220aa935593ed377": [["host"], " did not come back on a compatible ", ["product"], " version."],
   "967e098b5f1cd486": "Disponible",
   "7ca97056e5a14fad": "Sin conexión",
   "e5178e2feb17b236": "Conectando...",

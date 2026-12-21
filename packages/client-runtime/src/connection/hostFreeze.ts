@@ -1,4 +1,5 @@
 import type { ServerEventLoopStall } from "@t3tools/contracts";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import { mFallback, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -33,6 +34,8 @@ export function hostFreezeNotice(
               },
             )}).`,
           )
-        : resolve(msg`T3 Code on ${{ host: hostLabel }} was too busy to answer.`),
+        : resolve(
+            msg`${{ product: FOREDECK_PRODUCT_NAME }} on ${{ host: hostLabel }} was too busy to answer.`,
+          ),
   };
 }

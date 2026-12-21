@@ -2169,12 +2169,14 @@
   "1a0b465bc6ae14a6": [["host"], "이(가) 저장된 경로 중 어디에서도 응답하지 않았습니다."],
   "f5ab5f07f6647836": ["연결 프로필 ", ["connectionId"], "을(를) 사용할 수 없습니다."],
   "1b71a62f4551088c": ["연결 자격 증명 ", ["connectionId"], "을(를) 사용할 수 없습니다."],
-  "14c3786a3f156c23": [
-    "이 주소에서 이제 다른 T3 Code 설치가 실행 중입니다(",
-    ["expected"],
-    "이(가) 아닌 ",
+  "b77d4fda9395e4f7": [
+    "This address now runs a different ",
+    ["product"],
+    " install (",
     ["actual"],
-    "). 이 연결을 삭제한 후 다시 추가하세요."
+    ", not ",
+    ["expected"],
+    "). Remove this connection and add it again."
   ],
   "6a7eefcdebd51956": "환경 자격 증명이 올바르지 않습니다.",
   "0a923bdf389555ac": "환경 자격 증명에 필요한 액세스 권한이 없습니다.",
@@ -2189,7 +2191,7 @@
     ["load"],
     ")."
   ],
-  "c8b5aa11f271a13f": [["host"], "의 T3 Code가 너무 바빠서 응답하지 못했습니다."],
+  "ba5d20b599766189": [["product"], " on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "페어링 정보가 올바르지 않습니다.",
   "f0d1a3ad1f6a872f": [
     "이 주소는 다른 머신인 ",
@@ -2200,8 +2202,14 @@
   "78b74c9039fcde9a": "저장된 bearer 환경만 편집할 수 있습니다.",
   "3aebd53b885b54da": "저장된 bearer 자격 증명을 사용할 수 없습니다.",
   "91944040850cf263": "환경 레이블은 비워 둘 수 없습니다.",
-  "b621c5f18bf15dbe": [["host"], "의 T3 Code는 스스로 업데이트할 수 없으니 직접 업데이트하세요."],
-  "eb5348123c451d7e": [["host"], "이(가) 호환되는 T3 Code 버전으로 돌아오지 않았습니다."],
+  "faaa3a0e96cc8e48": [
+    "Update ",
+    ["product"],
+    " on ",
+    ["host"],
+    " manually; it cannot update itself."
+  ],
+  "220aa935593ed377": [["host"], " did not come back on a compatible ", ["product"], " version."],
   "967e098b5f1cd486": "사용 가능",
   "7ca97056e5a14fad": "오프라인",
   "e5178e2feb17b236": "연결하는 중...",
