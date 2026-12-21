@@ -2123,10 +2123,12 @@
     ["host"],
     "에 연결하려면 앱을 업데이트하거나 호환되는 릴리스를 사용하세요."
   ],
-  "c74f5d4944999841": [
-    "이 클라이언트에는 더 최신 서버가 필요합니다. 연결하려면 ",
+  "f9a83c272c3fb2d2": [
+    "This client requires a newer server. Update ",
+    ["product"],
+    " on ",
     ["host"],
-    "의 T3 Code를 업데이트하세요."
+    " to connect."
   ],
   "061db4286660c980": "이 기기는 오프라인입니다",
   "089482b34f996dd9": [["host"], " runs an older ", ["product"]],
@@ -2593,12 +2595,24 @@
   "94e485621988ab44": ["경로: ", ["path"]],
   "ff56417bdb195448": ["환경: ", ["environment"]],
   "d4c2ae84e841347e": ["그룹화된 프로젝트 항목 ", ["count"], "개를 제거합니다."],
-  "883dcb0264d65bf1": "해당 스레드와 보관된 스레드는 T3 Code에서 삭제됩니다. 제공자 세션은 유지됩니다.",
-  "f8991a490732b907": "보관된 스레드는 T3 Code에서 삭제됩니다. 제공자 세션은 유지됩니다.",
+  "1c49c1be8fe56467": [
+    "Those threads and any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
+  "2447651907a12bd2": [
+    "Any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
   "bebcd316dae945d9": "디스크의 파일이 아닌 프로젝트 항목만 제거합니다.",
   "35dbd4fa0d95b57e": "이 그룹화된 프로젝트의 다른 항목은 영향을 받지 않습니다.",
   "0e54bead1984a4c7": "이 작업은 되돌릴 수 없습니다.",
-  "fc2ffe5f298d89fa": "이 환경 세션은 더 이상 유효하지 않습니다(invalid_credential). 페이지를 새로 고치거나 T3 Code를 종료했다가 다시 여세요.",
+  "0079cf9d4f59ac06": [
+    "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen ",
+    ["product"],
+    "."
+  ],
   "f35ed412353e4761": "환경이 PR 요청에 응답하지 않았습니다.",
   "fbd8f6c6e68baa18": "환경이 제거되었습니다.",
   "d08ccb18ce9f350f": "환경 HTTP 연결이 준비되지 않았습니다.",

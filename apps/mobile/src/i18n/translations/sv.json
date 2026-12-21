@@ -2424,10 +2424,12 @@
     ["host"],
     "."
   ],
-  "c74f5d4944999841": [
-    "Den här klienten kräver en nyare server. Uppdatera T3 Code på ",
+  "f9a83c272c3fb2d2": [
+    "This client requires a newer server. Update ",
+    ["product"],
+    " on ",
     ["host"],
-    " för att ansluta."
+    " to connect."
   ],
   "061db4286660c980": "Den här enheten är offline",
   "089482b34f996dd9": [["host"], " runs an older ", ["product"]],
@@ -2894,12 +2896,24 @@
   "94e485621988ab44": ["Sökväg: ", ["path"]],
   "ff56417bdb195448": ["Miljö: ", ["environment"]],
   "d4c2ae84e841347e": ["Det här tar bort ", ["count"], " grupperade projektposter."],
-  "883dcb0264d65bf1": "De trådarna och eventuella arkiverade trådar tas bort från T3 Code. Leverantörssessioner behålls.",
-  "f8991a490732b907": "Eventuella arkiverade trådar tas bort från T3 Code. Leverantörssessioner behålls.",
+  "1c49c1be8fe56467": [
+    "Those threads and any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
+  "2447651907a12bd2": [
+    "Any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
   "bebcd316dae945d9": "Det här tar bara bort projektposterna, inte filerna på disken.",
   "35dbd4fa0d95b57e": "Andra poster i det här grupperade projektet påverkas inte.",
   "0e54bead1984a4c7": "Den här åtgärden kan inte ångras.",
-  "fc2ffe5f298d89fa": "Den här miljösessionen är inte längre giltig (invalid_credential). Uppdatera sidan eller avsluta och öppna T3 Code igen.",
+  "0079cf9d4f59ac06": [
+    "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen ",
+    ["product"],
+    "."
+  ],
   "f35ed412353e4761": "Miljön svarade inte på PR-begäran.",
   "fbd8f6c6e68baa18": "Miljön togs bort.",
   "d08ccb18ce9f350f": "Miljöns HTTP-anslutning är inte klar.",

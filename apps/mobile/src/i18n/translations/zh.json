@@ -2080,7 +2080,13 @@
     ["host"],
     "。"
   ],
-  "c74f5d4944999841": ["此客户端需要更新的服务器。请更新 ", ["host"], " 上的 T3 Code 后再连接。"],
+  "f9a83c272c3fb2d2": [
+    "This client requires a newer server. Update ",
+    ["product"],
+    " on ",
+    ["host"],
+    " to connect."
+  ],
   "061db4286660c980": "此设备离线",
   "089482b34f996dd9": [["host"], " runs an older ", ["product"]],
   "1264a8595d7f54c0": "此设备的时钟不准确",
@@ -2476,12 +2482,24 @@
   "94e485621988ab44": ["路径：", ["path"]],
   "ff56417bdb195448": ["环境：", ["environment"]],
   "d4c2ae84e841347e": ["将移除 ", ["count"], " 个已分组的项目条目。"],
-  "883dcb0264d65bf1": "这些会话及所有已归档会话将从 T3 Code 中删除。提供方自身保存的对话记录会保留。",
-  "f8991a490732b907": "所有已归档会话将从 T3 Code 中删除。提供方自身保存的对话记录会保留。",
+  "1c49c1be8fe56467": [
+    "Those threads and any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
+  "2447651907a12bd2": [
+    "Any archived threads are deleted from ",
+    ["product"],
+    ". Provider sessions are kept."
+  ],
   "bebcd316dae945d9": "仅移除项目条目，磁盘上的文件会保留。",
   "35dbd4fa0d95b57e": "此项目组中的其他条目不受影响。",
   "0e54bead1984a4c7": "此操作无法撤销。",
-  "fc2ffe5f298d89fa": "此环境的登录状态已失效（invalid_credential）。请刷新页面，或退出并重新打开 T3 Code。",
+  "0079cf9d4f59ac06": [
+    "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen ",
+    ["product"],
+    "."
+  ],
   "f35ed412353e4761": "环境未响应 PR 请求。",
   "fbd8f6c6e68baa18": "环境已被移除。",
   "d08ccb18ce9f350f": "环境 HTTP 连接尚未就绪。",

@@ -1,6 +1,7 @@
 import { isListedThreadLineage } from "@t3tools/contracts";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import { mFallback, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -70,14 +71,12 @@ export function planProjectRemoval<
     ...(threadCount > 0
       ? [
           resolve(
-            msg(
-              "Those threads and any archived threads are deleted from T3 Code. Provider sessions are kept.",
-            ),
+            msg`Those threads and any archived threads are deleted from ${{ product: FOREDECK_PRODUCT_NAME }}. Provider sessions are kept.`,
           ),
         ]
       : [
           resolve(
-            msg("Any archived threads are deleted from T3 Code. Provider sessions are kept."),
+            msg`Any archived threads are deleted from ${{ product: FOREDECK_PRODUCT_NAME }}. Provider sessions are kept.`,
           ),
         ]),
     isWholeGroup && !hasOtherMembers
