@@ -221,7 +221,12 @@ export const WorkToolkit = Toolkit.make(
       fixVersions: Schema.optionalKey(FixVersionsPatchInput),
       assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
       parent: Schema.optionalKey(Schema.NullOr(Schema.String)),
-      blockedBy: Schema.optionalKey(Schema.Array(Schema.String)),
+      blockedBy: Schema.optionalKey(
+        Schema.Array(Schema.String).annotate({
+          description:
+            "Ids of the items that must be done first. The list replaces the item's blockers and an empty list clears them; to add one, pass the existing blockers as work_read shows them with the new one.",
+        }),
+      ),
     }),
   }).annotate(Tool.Idempotent, true),
   Tool.make("work_set_status", {
