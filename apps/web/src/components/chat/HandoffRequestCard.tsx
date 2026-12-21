@@ -241,6 +241,9 @@ function PendingHandoffRequest(props: {
           ))}
         </SelectPopup>
       </Select>
+      {targets.data !== null && options.length === 0 && linkable.length === 0 ? (
+        <p className="text-xs text-muted-foreground">{gt`This machine has no linked machines.`}</p>
+      ) : null}
       {toLink !== undefined ? (
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-xs text-muted-foreground">
@@ -255,7 +258,22 @@ function PendingHandoffRequest(props: {
           {chosen?.reason ?? gt`No project is available on this machine.`}
         </p>
       ) : null}
-      {(error ?? targets.error) !== null ? (
+      {error === null && targets.data === null && targets.error !== null ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="alert" className="text-xs text-destructive">
+            {targets.error}
+          </p>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={targets.refresh}
+            disabled={targets.isPending}
+          >
+            <T>Retry</T>
+          </Button>
+        </div>
+      ) : (error ?? targets.error) !== null ? (
         <p role="alert" className="text-xs text-destructive">
           {error ?? targets.error}
         </p>
