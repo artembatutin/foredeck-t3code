@@ -14,6 +14,7 @@ import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOver
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
 import { configuredHostedAppUrl } from "../hostedPairing";
+import { APP_BASE_NAME } from "../branding";
 import {
   announcedRun,
   isDetailBehindShell,
@@ -3269,7 +3270,7 @@ export default function ChatView(props: ChatViewProps) {
         : serverConfig === null
           ? gt`Side chats are not ready yet. Try again in a moment.`
           : serverConfig.environment.capabilities.sideChats !== true
-            ? gt`Update this environment's T3 Code server to use side chats.`
+            ? gt`Update this environment's ${{ product: APP_BASE_NAME }} server to use side chats.`
             : sideChatsOffered && !isServerThread
               ? gt`Side chats start after the first message.`
               : sideChat.available &&

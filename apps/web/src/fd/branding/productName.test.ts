@@ -21,6 +21,9 @@ const FILES_THAT_NAME_THE_APP = [
   "components/settings/settingsSearch.ts",
   "components/settings/SettingsPanels.logic.ts",
   "components/settings/IntegrationsSettings.tsx",
+  "components/ChatView.tsx",
+  "components/pullRequest/PullRequestsPage.tsx",
+  "components/chat/RightPanelSurfaceContent.tsx",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
