@@ -312,6 +312,7 @@
     "apps/web/src/components/files/fileSaveSessions.ts": "Captures repository authority for each file-save session and refreshes the corresponding query after persistence.",
     "apps/web/src/components/onboarding/WelcomePage.tsx": "Uses the fd product name in the welcome title. Drops the Phone section, which connected a phone only through a T3 Connect sign-in.",
     "apps/web/src/components/promptLinks/NewThreadLinkView.tsx": "Disables worktree PR checkout links using the fd handoff availability reason. Names Foredeck from the shared product name in its new thread failure and its clone update hint.",
+    "apps/web/src/components/promptLinks/linkedPrompt.ts": "Names Foredeck from the shared product name in the warning that hidden characters were removed from a linked prompt.",
     "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx": "Targets the resolved checkout for PR actions, disables multi-repository worktree handoffs, and preserves the conversation default workspace. Wires the fd Review with agent start, its menu items and its keybinding through the pull request review entry point.",
     "apps/web/src/components/pullRequest/usePullRequestActions.ts": "Checks fd shared-checkout restrictions before preparing PR handoff worktrees.",
     "apps/web/src/components/search/ProjectContentSearchDialog.composition.browser.test.tsx": "Mocks the fd repository selector and file opener so existing content-search coverage keeps checking the shared file panel.",

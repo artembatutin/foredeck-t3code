@@ -12150,6 +12150,26 @@
   "27642c7640321f3b": "无法打开链接中的提示词",
   "261991dd979b4b5a": "无法复制提示词链接",
   "c677c4eeee78cf78": "此提示词含有隐藏字符，可能是恶意内容",
+  "af1df7a61258d23d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden character. Read the prompt before you send it."
+        ],
+        "other": [
+          ["product"],
+          " removed ",
+          ["count"],
+          " hidden characters. Read the prompt before you send it."
+        ]
+      }
+    ]
+  ],
   "19abc2b1ac4dbf6e": "已从链接添加提示词",
   "eaf174bab9eb655f": "发送前请先阅读。",
   "41fe38af8bdc565f": "链接中的提示词已就绪",
