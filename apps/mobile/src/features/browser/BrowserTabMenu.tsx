@@ -10,6 +10,10 @@ import {
   type PreviewViewportSetting,
 } from "@t3tools/contracts";
 import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
+import {
+  isAtomCommandInterrupted,
+  type AtomCommandResult,
+} from "@t3tools/client-runtime/state/runtime";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import { ControlPill } from "../../components/ui/ControlPill";
@@ -17,6 +21,7 @@ import { Menu } from "../../components/ui/Menu";
 import { m } from "../../i18n/messages";
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
+import { formatEnvironmentQueryError } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { browserTabUrl, loopbackUrlForDevice } from "./browserTabs";
 import { browserTabZoomSteps } from "./browserTabZoom";
@@ -51,6 +56,14 @@ const VIEWPORTS = [
     return [{ id: `preset:${preset.id}`, title, setting }];
   }),
 ];
+
+export function reportBrowserTabFailure(
+  title: string,
+  result: AtomCommandResult<unknown, unknown>,
+) {
+  if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+  Dialog.alert(title, formatEnvironmentQueryError(result.cause));
+}
 
 export function BrowserTabMenu({
   environmentId,
@@ -163,14 +176,14 @@ export function BrowserTabMenu({
 
   const run = async (change: Omit<PreviewAdjustInput, "threadId" | "tabId">) => {
     const result = await adjust({ environmentId, input: { ...target, ...change } });
-    if (result._tag === "Failure") Dialog.alert(m(msg("Could not change this browser tab")));
+    reportBrowserTabFailure(m(msg("Could not change this browser tab")), result);
   };
 
   const onAction = (id: string) => {
     if (id === "close") {
-      void close({ environmentId, input: target }).then((result) => {
-        if (result._tag === "Failure") Dialog.alert(m(msg("Could not close this browser tab")));
-      });
+      void close({ environmentId, input: target }).then((result) =>
+        reportBrowserTabFailure(m(msg("Could not close this browser tab")), result),
+      );
       return;
     }
     if (id === "open-on-device" && deviceUrl) {
@@ -195,9 +208,7 @@ export function BrowserTabMenu({
       const option = VIEWPORTS.find((candidate) => `viewport:${candidate.id}` === id);
       if (!option) return;
       void resize({ environmentId, input: { ...target, viewport: option.setting } }).then(
-        (result) => {
-          if (result._tag === "Failure") Dialog.alert(m(msg("Could not change the viewport")));
-        },
+        (result) => reportBrowserTabFailure(m(msg("Could not change the viewport")), result),
       );
     }
   };
