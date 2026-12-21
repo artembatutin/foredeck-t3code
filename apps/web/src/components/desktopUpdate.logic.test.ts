@@ -6,6 +6,7 @@ import {
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateReleaseHistoryUrl,
   getDesktopUpdateActionError,
+  getDesktopUpdateInstallConfirmationMessage,
   getDesktopUpdateReleaseUrl,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
@@ -175,5 +176,28 @@ describe("canCheckForUpdate", () => {
         downloadedVersion: "1.1.0",
       }),
     ).toBe(true);
+  });
+});
+
+describe("getDesktopUpdateInstallConfirmationMessage", () => {
+  const runningTasksLine =
+    "\n\nAny running tasks will be interrupted. Make sure you're ready before continuing.";
+
+  it("asks to restart Foredeck for a downloaded version", () => {
+    expect(
+      getDesktopUpdateInstallConfirmationMessage({
+        availableVersion: "1.1.0",
+        downloadedVersion: "1.1.0",
+      }),
+    ).toBe(`Install update 1.1.0 and restart Foredeck?${runningTasksLine}`);
+  });
+
+  it("asks to restart Foredeck when no version is known", () => {
+    expect(
+      getDesktopUpdateInstallConfirmationMessage({
+        availableVersion: null,
+        downloadedVersion: null,
+      }),
+    ).toBe(`Install update and restart Foredeck?${runningTasksLine}`);
   });
 });

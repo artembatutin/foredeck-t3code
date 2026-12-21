@@ -8732,9 +8732,21 @@
   "d8b012879dd4aea8": ["Imagen adjunta, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Contexto no disponible, ", ["label"]],
   "37f1cbba3275d771": "Esta instalación usa la arquitectura correcta.",
-  "0a9ab095e055f9f1": "Este Mac tiene Apple Silicon, pero T3 Code sigue ejecutando la versión para Intel con Rosetta. Descarga la actualización disponible para cambiar a la versión nativa para Apple Silicon.",
-  "f7fa423b8e364a86": "Este Mac tiene Apple Silicon, pero T3 Code sigue ejecutando la versión para Intel con Rosetta. Reinicia para instalar la versión para Apple Silicon descargada.",
-  "8f474b265b1c1c18": "Este Mac tiene Apple Silicon, pero T3 Code sigue ejecutando la versión para Intel con Rosetta. La próxima actualización de la app la sustituirá por la versión nativa para Apple Silicon.",
+  "41451b9725748d2e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build."
+  ],
+  "ad04b24f6d4d2a8e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build."
+  ],
+  "b18520e551b87a06": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build."
+  ],
   "58403ab5a809153d": [
     "No se aplicó la actualización ",
     ["version"],
@@ -8761,12 +8773,18 @@
     ". Revisa el canal de actualizaciones en Ajustes para terminar el cambio."
   ],
   "da7dbb06eb0521bc": "Actualizado",
-  "3ac5c5f3a546423a": [
-    "¿Instalar la actualización ",
+  "2aa74a36ab5fd853": [
+    "Install update ",
     ["version"],
-    " y reiniciar T3 Code?\n\nSe interrumpirán las tareas en curso. Asegúrate de estar listo antes de continuar."
+    " and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
   ],
-  "3675d866837f3ca0": "¿Instalar la actualización y reiniciar T3 Code?\n\nSe interrumpirán las tareas en curso. Asegúrate de estar listo antes de continuar.",
+  "77ddcc9f9f81d988": [
+    "Install update and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
+  ],
   "592fa6b64e637926": "Las actualizaciones automáticas no están disponibles en esta compilación.",
   "21f3082feec7a4a3": "Actualizaciones no disponibles",
   "785d723afe13e35d": "Buscar actualizaciones",

@@ -7912,9 +7912,21 @@
   "d8b012879dd4aea8": ["图片附件，", ["name"], "，", ["size"]],
   "c8cd74c7315ff2e9": ["不可用的上下文：", ["label"]],
   "37f1cbba3275d771": "当前安装使用了正确的架构。",
-  "0a9ab095e055f9f1": "这台 Mac 使用 Apple Silicon，但 T3 Code 仍以 Rosetta 运行 Intel 版本。下载可用更新即可切换到原生的 Apple Silicon 版本。",
-  "f7fa423b8e364a86": "这台 Mac 使用 Apple Silicon，但 T3 Code 仍以 Rosetta 运行 Intel 版本。重启即可安装已下载的 Apple Silicon 版本。",
-  "8f474b265b1c1c18": "这台 Mac 使用 Apple Silicon，但 T3 Code 仍以 Rosetta 运行 Intel 版本。下次应用更新会将其替换为原生的 Apple Silicon 版本。",
+  "41451b9725748d2e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build."
+  ],
+  "ad04b24f6d4d2a8e": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build."
+  ],
+  "b18520e551b87a06": [
+    "This Mac has Apple Silicon, but ",
+    ["product"],
+    " is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build."
+  ],
   "58403ab5a809153d": ["更新 ", ["version"], " 未生效。点击重试。"],
   "5bfbd8914c1139f8": ["下载 ", ["version"], " 失败。点击重试。"],
   "2e6c772c4d4be938": "有可下载的更新",
@@ -7933,12 +7945,18 @@
     " 版本。请在设置中检查更新通道以完成切换。"
   ],
   "da7dbb06eb0521bc": "已是最新版本",
-  "3ac5c5f3a546423a": [
-    "安装更新 ",
+  "2aa74a36ab5fd853": [
+    "Install update ",
     ["version"],
-    " 并重启 T3 Code？\n\n正在运行的任务会被中断。请确认已准备好再继续。"
+    " and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
   ],
-  "3675d866837f3ca0": "安装更新并重启 T3 Code？\n\n正在运行的任务会被中断。请确认已准备好再继续。",
+  "77ddcc9f9f81d988": [
+    "Install update and restart ",
+    ["product"],
+    "?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
+  ],
   "592fa6b64e637926": "此版本不支持自动更新。",
   "21f3082feec7a4a3": "更新不可用",
   "785d723afe13e35d": "检查更新",
