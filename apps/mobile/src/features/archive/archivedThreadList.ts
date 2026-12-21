@@ -30,6 +30,13 @@ function matchesQuery(value: string | null, query: string): boolean {
   return value?.toLocaleLowerCase().includes(query) ?? false;
 }
 
+// The project heading already names the environment, so a row shows only its branch.
+export function archivedThreadRowSubtitle(
+  thread: Pick<EnvironmentThreadShell, "branch">,
+): string | null {
+  return thread.branch ? thread.branch : null;
+}
+
 export function buildArchivedThreadGroups(input: {
   readonly snapshots: ReadonlyArray<ArchivedSnapshotEntry>;
   readonly environmentLabels: Readonly<Record<string, string>>;
