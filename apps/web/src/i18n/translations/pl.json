@@ -24726,6 +24726,7 @@
   "7699d66a7dd669e0": "Praca",
   "1b7c419184fef3b6": "Powiąż element Pracy",
   "8291edd601f8134e": "Projekt niedostępny",
+  "a2062fef31d25f9d": ["Couldn't unlink ", ["key"]],
   "b56b588c7cfa2085": "Brak powiązanych elementów Pracy.",
   "0873c92c97f73f56": "Odłącz",
   "fb7e24a540256d04": ["Przenieś ", ["status"], " w górę"],

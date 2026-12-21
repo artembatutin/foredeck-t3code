@@ -12,7 +12,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { ListChecksIcon, PlusIcon } from "lucide-react";
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 
 import { ThreadDetailsControl } from "../../components/chat/ThreadDetailsControl";
 import { ThreadDetailsSection } from "../../components/chat/ThreadDetailsSection";
@@ -20,7 +20,7 @@ import { useThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { openLinkWorkItemDialog } from "./LinkWorkItemDialog";
-import { STATUS_LABELS } from "./shared";
+import { STATUS_LABELS, workCommandError } from "./shared";
 import { useWorkReadable, useWorkWritable, workCommands, workEnvironment } from "./state";
 
 /**
@@ -135,6 +135,7 @@ function LinkedWorkRow({
   const messages = useMessages();
   const navigate = useNavigate();
   const setLink = useAtomCommand(workCommands.setLink);
+  const [unlinkError, setUnlinkError] = useState<string | null>(null);
   // The link's snapshot is the item as it was when linked; show it only until the item is read.
   const current =
     useEnvironmentQuery(workEnvironment.detail({ environmentId, input: { ref: link.ref } })).data ??
@@ -143,49 +144,59 @@ function LinkedWorkRow({
     projectId === undefined && sourcesRead
       ? gt`Project unavailable`
       : messages(STATUS_LABELS[current.status]);
+  const unlink = async () => {
+    setUnlinkError(null);
+    const result = await setLink({
+      environmentId,
+      input: { ref: link.ref, threadId, action: "unlink" },
+    });
+    if (result._tag !== "Success") setUnlinkError(workCommandError(result));
+  };
   return (
-    <li className="flex items-center gap-1">
-      <ThreadDetailsControl
-        multiline
-        disabled={projectId === undefined}
-        onClick={() => {
-          if (projectId === undefined) return;
-          void navigate(workItemLinkTarget({ environmentId, projectId, ref: link.ref }));
-        }}
-        className="min-w-0 flex-1"
-      >
-        <ListChecksIcon aria-hidden className="size-3.5 shrink-0 self-start" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex items-center gap-1">
-            <span className="shrink-0 text-muted-foreground text-xs">{link.snapshot.key}</span>
-            {/* Narrow, the badge clips to its tinted edge; the key always reads whole. */}
-            <span className="ml-auto flex min-w-0 overflow-hidden text-muted-foreground text-xs">
-              {ItemSignal ? (
-                <ItemSignal environmentId={environmentId} item={link} fallback={statusText} />
-              ) : (
-                statusText
-              )}
-            </span>
-          </span>
-          <span className="min-w-0 truncate text-left">{current.title}</span>
-        </span>
-      </ThreadDetailsControl>
-      {canWrite ? (
+    <li className="flex flex-col gap-1">
+      <div className="flex items-center gap-1">
         <ThreadDetailsControl
-          panel={false}
-          size="xs"
-          variant="ghost"
-          tone="muted"
-          onClick={() =>
-            void setLink({
-              environmentId,
-              input: { ref: link.ref, threadId, action: "unlink" },
-            })
-          }
+          multiline
+          disabled={projectId === undefined}
+          onClick={() => {
+            if (projectId === undefined) return;
+            void navigate(workItemLinkTarget({ environmentId, projectId, ref: link.ref }));
+          }}
+          className="min-w-0 flex-1"
         >
-          <T>Unlink</T>
+          <ListChecksIcon aria-hidden className="size-3.5 shrink-0 self-start" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex items-center gap-1">
+              <span className="shrink-0 text-muted-foreground text-xs">{link.snapshot.key}</span>
+              {/* Narrow, the badge clips to its tinted edge; the key always reads whole. */}
+              <span className="ml-auto flex min-w-0 overflow-hidden text-muted-foreground text-xs">
+                {ItemSignal ? (
+                  <ItemSignal environmentId={environmentId} item={link} fallback={statusText} />
+                ) : (
+                  statusText
+                )}
+              </span>
+            </span>
+            <span className="min-w-0 truncate text-left">{current.title}</span>
+          </span>
         </ThreadDetailsControl>
-      ) : null}
+        {canWrite ? (
+          <ThreadDetailsControl
+            panel={false}
+            size="xs"
+            variant="ghost"
+            tone="muted"
+            onClick={() => void unlink()}
+          >
+            <T>Unlink</T>
+          </ThreadDetailsControl>
+        ) : null}
+      </div>
+      {unlinkError === null ? null : (
+        <p role="alert" className="px-2 text-destructive text-xs">
+          {gt`Couldn't unlink ${{ key: link.snapshot.key }}`}: {unlinkError}
+        </p>
+      )}
     </li>
   );
 }
