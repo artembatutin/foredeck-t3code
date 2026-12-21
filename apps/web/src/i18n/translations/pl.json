@@ -18232,9 +18232,13 @@
   "82af8a0e0d14fc69": "Niestandardowy adres URL wyszukiwania",
   "31d7676b713825e4": "Użyj %s tam, gdzie mają trafić szukane hasła.",
   "a34a786b38317a5a": "Podaj adres http lub https zawierający %s. Do tego czasu wyszukiwania używają DuckDuckGo.",
-  "990d57f287b68a18": "Kliknięcie linku pull request otwiera go w T3 Code. Wyłącz, aby otwierać linki pull request jak każdy inny, na Twoim hoście gita.",
-  "7db68e9926f245ec": "Resetuj otwieranie pull requestów w T3 Code do wartości domyślnej",
-  "90aa1603550454ad": "Otwieraj pull requesty w T3 Code",
+  "c0a0e335e9865fc8": [
+    "Clicking a pull request link opens it in ",
+    ["product"],
+    ". Turn off to open pull request links like any other link, on your git host."
+  ],
+  "f056bf779771d40e": ["Reset open pull requests in ", ["product"], " to default"],
+  "52581f19a783601e": ["Open pull requests in ", ["product"]],
   "62017ef7b25bf4cd": "Ustawienia urządzenia niezapisane na wszystkich środowiskach",
   "1fa14cc049b3d8bc": ["Nie udało się zaktualizować ", ["environments"], "."],
   "b54d5742ca89d371": "Aktualizuj",

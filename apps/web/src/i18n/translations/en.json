@@ -16584,9 +16584,13 @@
   "82af8a0e0d14fc69": "Custom search URL",
   "31d7676b713825e4": "Use %s where the search terms go.",
   "a34a786b38317a5a": "Enter an http or https URL containing %s. Searches use DuckDuckGo until then.",
-  "990d57f287b68a18": "Clicking a pull request link opens it in T3 Code. Turn off to open pull request links like any other link, on your git host.",
-  "7db68e9926f245ec": "Reset open pull requests in T3 Code to default",
-  "90aa1603550454ad": "Open pull requests in T3 Code",
+  "c0a0e335e9865fc8": [
+    "Clicking a pull request link opens it in ",
+    ["product"],
+    ". Turn off to open pull request links like any other link, on your git host."
+  ],
+  "f056bf779771d40e": ["Reset open pull requests in ", ["product"], " to default"],
+  "52581f19a783601e": ["Open pull requests in ", ["product"]],
   "62017ef7b25bf4cd": "Device settings not saved on all environments",
   "1fa14cc049b3d8bc": ["Could not update ", ["environments"], "."],
   "b54d5742ca89d371": "Update",

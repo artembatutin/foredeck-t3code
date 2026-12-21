@@ -22,6 +22,7 @@ import {
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-react";
+import { APP_BASE_NAME } from "~/branding";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -176,7 +177,7 @@ export function getChangedBrowserSettingLabels(
       ? [resolve(msg("Floating preview"))]
       : []),
     ...(settings.pullRequestLinksOpenInApp !== DEFAULT_UNIFIED_SETTINGS.pullRequestLinksOpenInApp
-      ? [resolve(msg("Open pull requests in T3 Code"))]
+      ? [resolve(msg`Open pull requests in ${{ product: APP_BASE_NAME }}`)]
       : []),
   ];
 }
