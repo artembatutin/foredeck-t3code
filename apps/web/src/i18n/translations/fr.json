@@ -8954,17 +8954,21 @@
     ["label"],
     ", une autre machine. Ajoutez-la plutôt comme environnement à part entière."
   ],
-  "5931f5f876e1383d": [
+  "57b441f55e9774a8": [
     ["label"],
-    " exécute T3 Code ",
+    " runs ",
+    ["product"],
+    " ",
     ["serverVersion"],
-    ", mais cette app desktop est en ",
+    ", but this desktop is ",
     ["appVersion"],
-    ", et ce serveur n’a pas pu accepter l’appairage. Redémarrez le serveur T3 sur ",
+    ", and that server could not accept its pairing. Restart the ",
+    ["product"],
+    " server on ",
     ["label"],
-    " pour qu’il exécute ",
+    " so it runs ",
     ["appVersion"],
-    ", puis réessayez."
+    ", then retry."
   ],
   "584160a2f4e6cbc8": [
     "Impossible de charger l’identifiant principal de l’app desktop : ",

@@ -8936,17 +8936,21 @@
     ["label"],
     ", otra máquina. Añádelo como un entorno propio."
   ],
-  "5931f5f876e1383d": [
+  "57b441f55e9774a8": [
     ["label"],
-    " ejecuta T3 Code ",
+    " runs ",
+    ["product"],
+    " ",
     ["serverVersion"],
-    ", pero este escritorio tiene la ",
+    ", but this desktop is ",
     ["appVersion"],
-    ", y ese servidor no pudo aceptar su emparejamiento. Reinicia el servidor T3 en ",
+    ", and that server could not accept its pairing. Restart the ",
+    ["product"],
+    " server on ",
     ["label"],
-    " para que ejecute la ",
+    " so it runs ",
     ["appVersion"],
-    " y vuelve a intentarlo."
+    ", then retry."
   ],
   "584160a2f4e6cbc8": ["No se pudo cargar la credencial principal del escritorio: ", ["cause"]],
   "a35015b99f6767d7": "Los entornos SSH solo están disponibles en la app de escritorio.",

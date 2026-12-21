@@ -8480,17 +8480,21 @@
     ["label"],
     " に接続されます。代わりに独立した環境として追加してください。"
   ],
-  "5931f5f876e1383d": [
+  "57b441f55e9774a8": [
     ["label"],
-    " では T3 Code ",
+    " runs ",
+    ["product"],
+    " ",
     ["serverVersion"],
-    " が実行されていますが、このデスクトップは ",
+    ", but this desktop is ",
     ["appVersion"],
-    " のため、サーバーがペアリングを受け付けられませんでした。",
+    ", and that server could not accept its pairing. Restart the ",
+    ["product"],
+    " server on ",
     ["label"],
-    " の T3 サーバーを再起動して ",
+    " so it runs ",
     ["appVersion"],
-    " を実行してから、再試行してください。"
+    ", then retry."
   ],
   "584160a2f4e6cbc8": ["デスクトップのプライマリ資格情報を読み込めませんでした: ", ["cause"]],
   "a35015b99f6767d7": "SSH 環境はデスクトップアプリでのみ利用できます。",

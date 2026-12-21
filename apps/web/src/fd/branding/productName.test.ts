@@ -52,6 +52,7 @@ const FILES_THAT_NAME_THE_APP = [
   "components/settings/CaptureShortcutConfig.tsx",
   "components/HostedEmptyState.tsx",
   "components/settings/ThemeImportDialog.tsx",
+  "connection/platform.ts",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");

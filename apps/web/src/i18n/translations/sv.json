@@ -8867,17 +8867,21 @@
     ["label"],
     ", en annan dator. Lägg till den som en egen miljö i stället."
   ],
-  "5931f5f876e1383d": [
+  "57b441f55e9774a8": [
     ["label"],
-    " kör T3 Code ",
+    " runs ",
+    ["product"],
+    " ",
     ["serverVersion"],
-    ", men den här skrivbordsappen är ",
+    ", but this desktop is ",
     ["appVersion"],
-    ", och servern kunde inte ta emot parkopplingen. Starta om T3-servern på ",
+    ", and that server could not accept its pairing. Restart the ",
+    ["product"],
+    " server on ",
     ["label"],
-    " så att den kör ",
+    " so it runs ",
     ["appVersion"],
-    " och försök sedan igen."
+    ", then retry."
   ],
   "584160a2f4e6cbc8": [
     "Kunde inte läsa in skrivbordsappens primära autentiseringsuppgift: ",
