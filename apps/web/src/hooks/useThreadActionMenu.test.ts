@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   granted: new Set<string>(),
   effects: [] as string[],
   latestRun: null as { readonly status: string; readonly completedAt: string | null } | null,
+  threadTitleGenerationEnabled: undefined as boolean | undefined,
   completed: deferred<void>(),
   show: vi.fn<
     (
@@ -49,6 +50,9 @@ vi.mock("../state/session", () => ({
   readEnvironmentScopeDenied: (environmentId: string) => !state.granted.has(environmentId),
 }));
 vi.mock("../state/entities", () => ({
+  readEnvironmentServerConfig: () => ({
+    settings: { threadTitleGenerationEnabled: state.threadTitleGenerationEnabled },
+  }),
   readEnvironmentServerConfigLoaded: () => true,
   readEnvironmentSupportsAutoSettleOptOut: () => true,
   readThreadShell: () => ({
@@ -172,6 +176,7 @@ beforeEach(() => {
   state.granted = new Set(["primary"]);
   state.effects = [];
   state.latestRun = null;
+  state.threadTitleGenerationEnabled = undefined;
   state.completed = deferred<void>();
   state.show.mockReset().mockResolvedValue(null);
 });
@@ -222,5 +227,17 @@ describe("thread menu mark unread", () => {
     createMenu().openMenu(position);
     const items = state.show.mock.calls[0]![0];
     expect(items.some((item) => item.id === "mark-unread")).toBe(offered);
+  });
+});
+
+describe("thread menu title regeneration", () => {
+  it.each([
+    [false, false],
+    [true, true],
+    [undefined, true],
+  ] as const)("title generation %s offers Regenerate title: %s", (enabled, offered) => {
+    state.threadTitleGenerationEnabled = enabled;
+    const items = createMenu().readMenu()!.items;
+    expect(items.some((item) => item.id === "regenerate-title")).toBe(offered);
   });
 });
