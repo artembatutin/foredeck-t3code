@@ -5,12 +5,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 const SRC = NodePath.resolve(import.meta.dirname, "../..");
 const BOOT_ERROR = "lib/bootError.ts";
+const MULTIPLE_ACCOUNTS_NOTE = "components/settings/MultipleAccountsNote.tsx";
 
 const FILES_THAT_NAME_THE_APP = [
   BOOT_ERROR,
   "components/sidebar/SidebarHostPressureWarning.tsx",
   "components/chat/ThreadDetailsMachineLoad.tsx",
   "components/settings/DatabaseStorageNotice.tsx",
+  MULTIPLE_ACCOUNTS_NOTE,
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
@@ -29,5 +31,9 @@ describe("web app product name", () => {
     const source = read(BOOT_ERROR);
     expect(source).not.toContain("t3.codes/download");
     expect(source).not.toContain("pingdotgg/t3code");
+  });
+
+  it("does not send the multiple accounts note to the upstream repository", () => {
+    expect(read(MULTIPLE_ACCOUNTS_NOTE)).not.toContain("pingdotgg/t3code");
   });
 });

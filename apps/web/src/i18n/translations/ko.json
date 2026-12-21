@@ -16368,19 +16368,19 @@
   "9c44d877725e13a7": "휴대폰이나 태블릿에서 서버에 연결하세요.",
   "a70037f5ab490816": [["store"], " 링크"],
   "cdcdc54a444a3636": "휴대폰 카메라로 스캔하세요.",
-  "3f2d35c74165d3fb": [
-    "T3 Code에서 여러 ",
+  "b93c6f89fd4859bd": [
+    "We do not recommend managing multiple ",
     {
       "i": 1,
       "v": "v"
     },
-    " 계정을 관리하는 것은 권장하지 않습니다.",
+    " accounts in",
     " ",
     {
-      "t": "a",
       "i": 2,
-      "c": "자세히 알아보기"
-    }
+      "v": "v"
+    },
+    "."
   ],
   "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [

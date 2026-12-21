@@ -17307,19 +17307,19 @@
   "9c44d877725e13a7": "Verbinde dich von deinem Smartphone oder Tablet mit deinem Server.",
   "a70037f5ab490816": [["store"], "-Link"],
   "cdcdc54a444a3636": "Mit der Kamera deines Smartphones scannen.",
-  "3f2d35c74165d3fb": [
-    "Wir raten davon ab, mehrere ",
+  "b93c6f89fd4859bd": [
+    "We do not recommend managing multiple ",
     {
       "i": 1,
       "v": "v"
     },
-    "-Konten in T3 Code zu verwalten.",
+    " accounts in",
     " ",
     {
-      "t": "a",
       "i": 2,
-      "c": "Mehr Infos"
-    }
+      "v": "v"
+    },
+    "."
   ],
   "66a05567abb3431f": "This browser is not allowing notifications, so no system alert will show. Allow them for this site in your browser or system settings.",
   "e51f3ee3d1c6cd44": [
