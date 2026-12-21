@@ -21258,8 +21258,20 @@
   "e7bc1ae8c3cc7ad1": [["step"], ", Schritt ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", Schritt ", ["number"]],
   "8d802467f2a7f93b": "Agenten-Nutzung anzeigen?",
-  "7722abfa18e471c0": "T3 Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
-  "250d799b5d88ea0b": "T3 Code reads these from each agent, system-wide.",
+  "234f2ce115355f88": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " reads these from each agent, system-wide. Pick which agents to allow."
+  ],
+  "36703dc52949e2b4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " reads these from each agent, system-wide."
+  ],
   "d0eb90f0a42166b7": "Nicht erlauben",
   "c23c1f8ee3808edb": "Erlauben",
   "bdce0ad68690fdc1": "Liest den Sitzungsverlauf und die Anmeldung, um Limits deinem Konto zuzuordnen und bei Anthropic deine Reset-Guthaben abzufragen.",
