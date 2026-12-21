@@ -2,9 +2,10 @@ import { expect, it } from "@effect/vitest";
 import { PreviewSessionLookupError } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
+import type { MenuAction } from "@react-native-menu/menu";
 import { vi } from "vite-plus/test";
 
-import { reportBrowserTabFailure } from "./BrowserTabMenu";
+import { browserTabMenuActionsFor, reportBrowserTabFailure } from "./BrowserTabMenu";
 
 const { alert } = vi.hoisted(() => ({ alert: vi.fn() }));
 
@@ -44,4 +45,53 @@ it("alerts nothing for a browser tab request that succeeds", () => {
   alert.mockReset();
   reportBrowserTabFailure("Could not change the viewport", AsyncResult.success(undefined));
   expect(alert).not.toHaveBeenCalled();
+});
+
+const localActions: MenuAction[] = [
+  { id: "open-on-device", title: "Open on this device" },
+  { id: "paste", title: "Paste" },
+  { id: "release-control", title: "Release control" },
+];
+const operateActions: MenuAction[] = [
+  { id: "hard-reload", title: "Hard reload" },
+  {
+    id: "appearance",
+    title: "Appearance",
+    subactions: [{ id: "appearance:dark", title: "Dark", state: "on" }],
+  },
+  {
+    id: "zoom",
+    title: "Zoom",
+    subactions: [
+      { id: "zoom:in", title: "Zoom in", attributes: { disabled: false } },
+      { id: "zoom:reset", title: "Actual size", attributes: { disabled: true } },
+    ],
+  },
+  { id: "viewport", title: "Viewport", subactions: [{ id: "viewport:fill", title: "Fit" }] },
+  {
+    id: "site-data",
+    title: "Site data",
+    subactions: [
+      { id: "clear:cookies", title: "Clear cookies", attributes: { destructive: true } },
+    ],
+  },
+  { id: "close", title: "Close tab", attributes: { destructive: true } },
+];
+const isGreyed = (action: MenuAction): boolean =>
+  action.attributes?.disabled === true && (action.subactions ?? []).every(isGreyed);
+
+it("greys every row that changes the tab, and its subrows, without the operate permission", () => {
+  const actions = browserTabMenuActionsFor([...localActions, ...operateActions], false);
+  const byId = new Map(actions.map((action) => [action.id, action]));
+  for (const id of ["hard-reload", "appearance", "zoom", "viewport", "site-data", "close"]) {
+    expect(isGreyed(byId.get(id)!), id).toBe(true);
+  }
+  expect(byId.get("site-data")?.subactions?.[0]?.attributes?.destructive).toBe(true);
+  expect(byId.get("appearance")?.subactions?.[0]?.state).toBe("on");
+  expect(actions.slice(0, localActions.length)).toStrictEqual(localActions);
+});
+
+it("keeps every row as given with the operate permission", () => {
+  const given = [...localActions, ...operateActions];
+  expect(browserTabMenuActionsFor(given, true)).toStrictEqual(given);
 });

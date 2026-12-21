@@ -275,7 +275,7 @@ export function ThreadAutomationsPanel(props: {
           </li>
         ))}
       </ul>
-      {canOperate ? null : (
+      {canOperate || boundTasks.length === 0 ? null : (
         <p className="px-2.5 py-1.5 text-2xs text-muted-foreground">
           {gt`This connection can view scheduled tasks but cannot change them.`}
         </p>
