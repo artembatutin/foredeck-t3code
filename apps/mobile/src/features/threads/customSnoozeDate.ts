@@ -26,3 +26,8 @@ export function snoozePickerLabels(date: Date, locale: string, is24Hour: boolean
     }),
   };
 }
+
+/** The iOS wheel's lower bound, so no moment before the sheet opened can be dialed. */
+export function customSnoozeDateRange(openedAt: Date): { readonly start: Date } {
+  return { start: openedAt };
+}
