@@ -42,7 +42,7 @@ export function ThreadHandoffDialogHost() {
   );
 }
 
-function ThreadHandoffDialog({
+export function ThreadHandoffDialog({
   threadRef,
   onClose,
 }: {
@@ -120,9 +120,19 @@ function ThreadHandoffDialog({
               <T>Asking linked machines…</T>
             </p>
           ) : targets.data === null ? (
-            <p role="alert" className="text-destructive text-sm">
-              {targets.error}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p role="alert" className="text-destructive text-sm">
+                {targets.error}
+              </p>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={targets.refresh}
+                disabled={targets.isPending}
+              >
+                <T>Retry</T>
+              </Button>
+            </div>
           ) : options.length === 0 ? (
             <p className="text-muted-foreground text-sm">
               {gt`This machine has no linked machines.`}{" "}
