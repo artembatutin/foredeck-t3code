@@ -20,6 +20,7 @@ import { useState } from "react";
 import { Platform } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { AppText as Text } from "../../components/ui/AppText";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SelectionRow } from "../../components/ui/SelectionRow";
 import { composerPullRequests } from "../../state/pull-requests";
@@ -27,6 +28,7 @@ import { useDebouncedValue } from "../../state/queries";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
 import {
   pullRequestFilterChoices,
+  pullRequestFilterSearchFailedNote,
   pullRequestLabelColors,
   toggledPullRequestLabels,
 } from "./pullRequestList";
@@ -201,6 +203,18 @@ export function PullRequestFilterSearchScreen({
                 variant="plain"
               />
             )
+          }
+          ListFooterComponent={
+            pullRequestFilterSearchFailedNote({
+              failed: hosted.failed,
+              waiting: hosted.waiting,
+              settled,
+              rowCount: rows.length,
+            }) ? (
+              <Text className="py-4 text-xs text-foreground-muted">
+                {gt`Couldn't search the host. These are from the pull requests already loaded and your selection.`}
+              </Text>
+            ) : undefined
           }
         />
       )}
