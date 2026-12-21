@@ -14,6 +14,7 @@ const FILES_THAT_NAME_THE_APP = [
   BOOT_ERROR,
   "components/sidebar/SidebarHostPressureWarning.tsx",
   "components/chat/ThreadDetailsMachineLoad.tsx",
+  "components/chat/turnDetailAnnouncement.ts",
   "components/settings/DatabaseStorageNotice.tsx",
   MULTIPLE_ACCOUNTS_NOTE,
   "components/settings/LocalEnvironmentSetting.tsx",
