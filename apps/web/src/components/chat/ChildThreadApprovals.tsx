@@ -85,6 +85,11 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           }}
         />
       </div>
+      {!canRespond && approval.responseCapability === "live" ? (
+        <p className="mt-2 text-muted-foreground">
+          <T>This connection cannot respond to approvals.</T>
+        </p>
+      ) : null}
       {error !== null ? (
         <p role="alert" className="mt-2 text-destructive">
           {error}
