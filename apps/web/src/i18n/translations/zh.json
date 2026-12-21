@@ -11868,13 +11868,17 @@
   "41c978af6006ea19": "ACP Registry 中的更多智能体",
   "2e2db5059c528f47": "浏览",
   "53d6f3510e1d2505": "导入你的项目",
-  "01c6bbc1f4d6794d": [
-    "T3 Code 可以读取你的 ",
+  "9a104df0a71d6dd8": [
     {
       "i": 1,
       "v": "v"
     },
-    " 会话历史，以找到你工作过的文件夹及其 git 远程仓库。"
+    " can read your ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " session history to find the folders you worked in, and their git remotes."
   ],
   "f38cfff76578bff1": "查找我的项目",
   "1c90379ba4454864": "同时显示这些代理的用量统计（可能会读取其登录信息以查询限额）",
@@ -17511,7 +17515,11 @@
   "4caaafb5bd6e5556": "法律信息",
   "3f03f3e80b3c8c28": "我们如何处理你的数据，包括 T3 Code 收集的假名化产品使用数据。",
   "839480a750be0623": ["我们如何处理你的数据。", ["telemetryOff"]],
-  "54519fa37a8ba2b2": "T3 Code 使用的依赖项、素材和可选工具的声明。",
+  "03c1a3ddcc0a51e3": [
+    "Notices for dependencies, assets, and optional tools used by ",
+    ["product"],
+    "."
+  ],
   "cbf6a6bbc17e75e1": "当应用处于前台，其他会话完成、失败或需要输入或批准时显示提示。",
   "83ca942c7163904f": "将不同环境中的相同仓库合并显示。",
   "609da998ca13521e": "侧边栏项目选择器和命令面板中的项目排序。",
