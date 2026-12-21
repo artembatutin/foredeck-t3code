@@ -17134,13 +17134,23 @@
   "0437f14dc850d81d": ["Belastningsinställning för ", ["environment"]],
   "a49a651079f9664d": "Nya trådar i delade projekt startar på den dator som har mest ledig CPU och minne, viktat efter varje dators inställning.",
   "eee9cceb562f819c": "Det gick inte att ändra inställningen.",
-  "d05c902c7595fac6": "Kör agenter på den här datorn. Stäng av för att bara använda T3 Code med fjärrmiljöer.",
+  "f84121b259cc2c8b": [
+    "Run agents on this computer. Turn off to use ",
+    ["product"],
+    " only with remote environments."
+  ],
   "6dae9abc78e31699": "Avstängd. Agenter körs bara i fjärrmiljöer.",
   "c876a52d35e9bda6": "Lokal miljö",
   "98f22d2462790e6b": "Stänga av den lokala miljön?",
   "b0923967c1b81c03": "Aktivera den lokala miljön?",
-  "7df5338e0ff40aa1": "T3 Code startar om utan att köra en server på den här datorn. Agenter och terminaler som körs här stoppas, och andra enheter kan inte längre ansluta till den här datorn. Dina projekt, din historik och dina fjärrmiljöer påverkas inte.",
-  "e23483a27292247a": "T3 Code startar om och börjar köra en server på den här datorn igen.",
+  "491faa8be9ae2245": [
+    ["product"],
+    " will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected."
+  ],
+  "88af25c3a001b388": [
+    ["product"],
+    " will restart and start running a server on this computer again."
+  ],
   "ad4c0dc7cb149010": "Starta om och stäng av",
   "6cf55bab5d92fa90": "Starta om och aktivera",
   "cf6dd5eb5d624b4b": "Mikrofoner, föredragen först",
@@ -20154,7 +20164,11 @@
   "d0e96f3fe761fab8": "Anpassad API-slutpunkt",
   "8666717172688da8": "Kontrollerar leverantörsstatus",
   "e855a298a345f695": "Väntar på att servern rapporterar detaljer om installation och autentisering.",
-  "c0e943a50a58a9bf": "Leverantören är installerad men inaktiverad för nya sessioner i T3 Code.",
+  "e5ff718a553228ab": [
+    "This provider is installed but disabled for new sessions in ",
+    ["product"],
+    "."
+  ],
   "0e32cc7d63961210": "Hittades inte",
   "f07b905ec4f8c3cb": "CLI:t hittades inte i PATH.",
   "08edaeb8f59af541": ["Inte autentiserad · ", ["method"]],

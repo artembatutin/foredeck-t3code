@@ -15969,13 +15969,23 @@
   "0437f14dc850d81d": [["environment"], " 的负载偏好"],
   "a49a651079f9664d": "共享项目的新会话会根据各机器的偏好权重，在空闲 CPU 和内存最多的机器上启动。",
   "eee9cceb562f819c": "无法更改此设置。",
-  "d05c902c7595fac6": "在本机上运行智能体。关闭后，T3 Code 将仅使用远程环境。",
+  "f84121b259cc2c8b": [
+    "Run agents on this computer. Turn off to use ",
+    ["product"],
+    " only with remote environments."
+  ],
   "6dae9abc78e31699": "已关闭。智能体仅在远程环境中运行。",
   "c876a52d35e9bda6": "本地环境",
   "98f22d2462790e6b": "关闭本地环境？",
   "b0923967c1b81c03": "开启本地环境？",
-  "7df5338e0ff40aa1": "T3 Code 将重启，不再在本机上运行服务器。本机上运行的智能体和终端将停止，其他设备也将无法连接本机。你的项目、历史记录和远程环境不受影响。",
-  "e23483a27292247a": "T3 Code 将重启，并重新在本机上运行服务器。",
+  "491faa8be9ae2245": [
+    ["product"],
+    " will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected."
+  ],
+  "88af25c3a001b388": [
+    ["product"],
+    " will restart and start running a server on this computer again."
+  ],
   "ad4c0dc7cb149010": "重启并关闭",
   "6cf55bab5d92fa90": "重启并开启",
   "cf6dd5eb5d624b4b": "麦克风，优先使用排在前面的设备",
@@ -18890,7 +18900,11 @@
   "d0e96f3fe761fab8": "自定义 API 端点",
   "8666717172688da8": "正在检查提供方状态",
   "e855a298a345f695": "正在等待服务器返回安装和认证信息。",
-  "c0e943a50a58a9bf": "此提供方已安装，但已停用，无法用于 T3 Code 的新会话。",
+  "e5ff718a553228ab": [
+    "This provider is installed but disabled for new sessions in ",
+    ["product"],
+    "."
+  ],
   "0e32cc7d63961210": "未找到",
   "f07b905ec4f8c3cb": "未在 PATH 中找到 CLI。",
   "08edaeb8f59af541": ["未认证 · ", ["method"]],

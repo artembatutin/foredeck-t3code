@@ -5,6 +5,7 @@ import type {
 } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
+import { APP_BASE_NAME } from "../../branding";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 export const PROVIDER_STATUS_STYLES = {
@@ -73,7 +74,9 @@ export function getProviderSummary(
       headline: resolve(msg({ context: "provider status" })`Disabled`),
       detail:
         provider.message ??
-        resolve(msg("This provider is installed but disabled for new sessions in T3 Code.")),
+        resolve(
+          msg`This provider is installed but disabled for new sessions in ${{ product: APP_BASE_NAME }}.`,
+        ),
     };
   }
   if (!provider.installed) {
