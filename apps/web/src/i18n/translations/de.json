@@ -17389,7 +17389,11 @@
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
   "6ae265d3fb660da8": "Verknüpfte Umgebungen konnten nicht geladen werden",
   "0b6c86f601844b68": "Keine verknüpften Umgebungen",
-  "d50466100b38d76a": "Verknüpfe einen anderen Rechner mit T3 Code, etwa einen VPS, damit Agenten hier dort Threads starten und steuern können.",
+  "db3c412ba3cb3674": [
+    "Link another machine running ",
+    ["product"],
+    ", such as a VPS, so agents here can launch and drive threads there."
+  ],
   "193ef0f7d070bed2": [["via"], " konnte keinen Kopplungscode von ", ["target"], " abrufen"],
   "bd3cdefd7c725f7f": "Gib stattdessen die Adresse und einen Kopplungscode von dort ein.",
   "0e731b3862330fb5": "Umgebung konnte nicht verknüpft werden",
@@ -19193,7 +19197,7 @@
   "f39eb68f8fe1edc6": "Dieses Tastenkürzel konnte nicht geprüft werden.",
   "3f6cbae9912730a2": "Versuch ein Tastenkürzel wie Ctrl+Shift+2.",
   "33de3826e1268c6a": "Drücke dein Tastenkürzel. Esc bricht ab.",
-  "fe5dae7423558ddf": ["T3 Code verwendet das bereits für „", ["command"], "“."],
+  "822a7a4652ff7da0": [["product"], " already uses this for \"", ["command"], "\"."],
   "eb34ce091b425e55": "Tastenkürzel wird geprüft…",
   "8babdbdd84de9c84": "Bereit zum Speichern.",
   "2c6b81d2ab02f19e": "Aufnahmezugriff konnte nicht verifiziert werden",

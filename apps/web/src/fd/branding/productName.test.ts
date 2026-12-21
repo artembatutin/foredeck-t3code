@@ -8,6 +8,7 @@ const BOOT_ERROR = "lib/bootError.ts";
 const MULTIPLE_ACCOUNTS_NOTE = "components/settings/MultipleAccountsNote.tsx";
 const WORKFLOW_RUNS_VIEW = "components/workflows/WorkflowRunsView.tsx";
 const CONNECT_AGENT_SURFACE = "components/auth/ConnectAgentSurface.tsx";
+const LINKED_ENVIRONMENTS_SETTINGS = "components/settings/LinkedEnvironmentsSettings.tsx";
 
 const FILES_THAT_NAME_THE_APP = [
   BOOT_ERROR,
@@ -54,6 +55,7 @@ const FILES_THAT_NAME_THE_APP = [
   "components/HostedEmptyState.tsx",
   "components/settings/ThemeImportDialog.tsx",
   "connection/platform.ts",
+  "components/settings/SnapShotSettings.tsx",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
@@ -86,5 +88,12 @@ describe("web app product name", () => {
     const source = read(CONNECT_AGENT_SURFACE);
     expect(source).not.toContain("in another app");
     expect(source).toContain("Sharing & access");
+  });
+
+  it("names Foredeck in the empty Linked environments row but keeps the link session's server name", () => {
+    const source = read(LINKED_ENVIRONMENTS_SETTINGS);
+    expect(source).not.toContain("running T3 Code");
+    expect(source).toContain("APP_BASE_NAME");
+    expect(source).toContain('Revoke "T3 Code · …"');
   });
 });

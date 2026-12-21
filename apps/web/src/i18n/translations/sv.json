@@ -17258,7 +17258,11 @@
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
   "6ae265d3fb660da8": "Kunde inte läsa in länkade miljöer",
   "0b6c86f601844b68": "Inga länkade miljöer",
-  "d50466100b38d76a": "Länka en annan dator som kör T3 Code, till exempel en VPS, så att agenter här kan starta och styra trådar där.",
+  "db3c412ba3cb3674": [
+    "Link another machine running ",
+    ["product"],
+    ", such as a VPS, so agents here can launch and drive threads there."
+  ],
   "193ef0f7d070bed2": [["via"], " kunde inte hämta en parkopplingskod från ", ["target"]],
   "bd3cdefd7c725f7f": "Ange dess adress och en parkopplingskod därifrån i stället.",
   "0e731b3862330fb5": "Kunde inte länka miljön",
@@ -19062,7 +19066,7 @@
   "f39eb68f8fe1edc6": "Kunde inte kontrollera kortkommandot.",
   "3f6cbae9912730a2": "Prova ett kortkommando som Ctrl+Shift+2.",
   "33de3826e1268c6a": "Tryck på ditt kortkommando. Esc avbryter.",
-  "fe5dae7423558ddf": ["T3 Code använder redan detta för ”", ["command"], "”."],
+  "822a7a4652ff7da0": [["product"], " already uses this for \"", ["command"], "\"."],
   "eb34ce091b425e55": "Kontrollerar kortkommandot…",
   "8babdbdd84de9c84": "Redo att spara.",
   "2c6b81d2ab02f19e": "Kunde inte verifiera åtkomst för skärmfångst",
