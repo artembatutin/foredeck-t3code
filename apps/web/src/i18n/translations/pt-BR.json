@@ -15868,12 +15868,14 @@
   "e2965944edd98775": "Não foi possível instalar o t3",
   "53d25c6a8148e181": "Não foi possível remover o t3",
   "c5e4d388ae5d901d": "Não foi possível adicionar o t3 ao PATH",
-  "c194e14b8355cfd1": [
-    "Outro t3 em ",
+  "3f979d7a265c0cff": [
+    "Another t3 at ",
     ["path"],
-    " roda primeiro em um novo terminal. Remova-o para usar o do T3 Code."
+    " runs first in a new terminal. Remove it to use ",
+    ["product"],
+    "'s."
   ],
-  "003d296d65c98d09": "Execute o CLI do T3 Code como `t3` em qualquer terminal.",
+  "958d38b6bab2d615": ["Run ", ["product"], "'s CLI as `t3` from any terminal."],
   "497204e7b2dfae2d": ["Instalado em ", ["path"], ". Abra um novo terminal para usá-lo."],
   "08a21c563e58a6e1": [
     "Instalado em ",
@@ -17123,7 +17125,13 @@
   "0d1271defa812dae": "Abrir keybindings.json",
   "ba861fd9cbf4595e": "Conecte um ambiente para alterar os atalhos de teclado.",
   "d2579ef5c9a5da83": "Esta conexão pode ver os atalhos de teclado, mas não alterá-los.",
-  "64b7e0256ef5677d": "O T3 Code ainda não reconhece esta condição. Ela pode ser salva, mas talvez não corresponda a menos que o runtime a forneça.",
+  "13439a67b22b9ac0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " does not recognize this condition yet. It can still be saved, but it may not match unless the runtime provides it."
+  ],
   "be1f3ea0fa490562": "O atalho correspondente mais recente vence quando as duas condições se aplicam.",
   "bc73d7a0c9ccc021": "Corrija a expressão acima para continuar editando visualmente.",
   "7189314b73d9fe61": "Não atribuído",
@@ -18418,13 +18426,18 @@
   "64f4418aeb64d5dc": "Adicione uma conta do 1Password e escolha-a como origem de uma variável de provedor.",
   "89f807b5e63060fe": "Alternar visibilidade da conta",
   "c65abbd37077ac5b": ["Provedor sem suporte (", ["kind"], ")"],
-  "4894cdf29cd39a41": [
-    "Atualize o T3 Code em ",
+  "f0dab0a1a89bed24": [
+    "Update ",
     {
       "i": 1,
       "v": "v"
     },
-    " para gerenciar os provedores de segredos dele."
+    " on ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " to manage its secret providers."
   ],
   "13d4f258e93f1dc1": "Conecte um ambiente para gerenciar os provedores de segredos de onde as variáveis de provedor dele leem.",
   "88466f5a03be2419": "Configuração do ambiente inteiro. Selecione um ambiente para alterá-la.",

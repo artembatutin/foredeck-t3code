@@ -34,6 +34,9 @@ const FILES_THAT_NAME_THE_APP = [
   "components/sidebar/updateEverythingRun.tsx",
   "components/ServerUpdateAction.tsx",
   "versionSkew.ts",
+  "components/settings/CliCommandSettingsRow.tsx",
+  "components/settings/SecretsSettings.tsx",
+  "components/settings/KeybindingsSettings.tsx",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");

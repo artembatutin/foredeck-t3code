@@ -1,11 +1,12 @@
 {
   "integrationFiles": {
+    "apps/web/src/components/settings/CliCommandSettingsRow.tsx": "Names Foredeck from `APP_BASE_NAME` in the t3 command row's descriptions.",
     "apps/web/src/components/settings/ThemeImportDialog.tsx": "Treats a single desktop-picked theme file that comes back with size 0 and no text as a failed read, so the dialog says it could not read the file and keeps the pasted JSON.",
     "apps/web/src/components/settings/ThemeImportDialog.browser.test.tsx": "Checks that an unreadable desktop-picked theme file shows the read failure and keeps the typed JSON, and that a readable one still loads.",
     "apps/web/src/components/settings/SnapShotSettings.tsx": "Shows the capture shortcut row's line through snapShotShortcutStatusLine, so recording the shortcut already saved no longer says it is ready to save.",
     "apps/web/src/components/settings/SnapShotSettings.logic.ts": "Adds snapShotShortcutStatusLine, the pure choice of the capture shortcut row's line from recording, whether the shortcut changed, the conflict, the check and the fallback.",
     "apps/web/src/components/settings/SnapShotSettings.logic.test.ts": "Checks snapShotShortcutStatusLine for an unchanged shortcut, recording, and a changed shortcut's conflict, check, readiness and refusal.",
-    "apps/web/src/components/settings/SecretsSettings.tsx": "Says when the session can view secret providers but lacks the grant to change them, and drops the empty state's add instruction then, through secretProvidersNotice.",
+    "apps/web/src/components/settings/SecretsSettings.tsx": "Says when the session can view secret providers but lacks the grant to change them, and drops the empty state's add instruction then, through secretProvidersNotice. Names Foredeck from `APP_BASE_NAME` in the notice asking to update an environment for secret providers.",
     "apps/web/src/components/settings/SecretsSettings.logic.ts": "Adds secretProvidersNotice, the pure choice of the secret providers section's note and empty-state description from the access kind and project scope.",
     "apps/web/src/components/settings/SecretsSettings.logic.test.ts": "Checks secretProvidersNotice for read-only, editable, loading, unavailable, error and project-scoped access.",
     "apps/web/src/components/settings/TypographySettings.tsx": "Says in a typed font family row's status line why a refused name was not used, not found on this device or not fixed-width for code and terminal, through fontFamilyRefusal.",
@@ -658,7 +659,7 @@
     "apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx": "Takes an optional extra menu item, where the fd Review with agent item renders.",
     "apps/web/src/components/settings/KeybindingsSettings.logic.ts": "Labels the fd pullRequest.reviewWithAgent, work.open, work.undo and factory.open commands in keybinding settings. A search no longer matches Default rows by their unshown source tag, so a query inside the word default finds only rows whose own text contains it.",
     "apps/web/src/components/settings/KeybindingsSettings.logic.test.ts": "Verifies a search inside the word default finds only default rows whose command, label, shortcut or When condition contains it.",
-    "apps/web/src/components/settings/KeybindingsSettings.tsx": "A bare Esc in a saved row's shortcut field puts back the row's saved draft, the When condition as well as the shortcut, so it discards any edit to the row.",
+    "apps/web/src/components/settings/KeybindingsSettings.tsx": "A bare Esc in a saved row's shortcut field puts back the row's saved draft, the When condition as well as the shortcut, so it discards any edit to the row. Names Foredeck from `APP_BASE_NAME` in the unknown When condition warning.",
     "apps/web/src/components/settings/KeybindingsSettings.browser.test.tsx": "Verifies Esc in an existing row's shortcut field discards an edited When condition, alone or with an edited shortcut.",
     "apps/web/src/components/pullRequest/pullRequestList.logic.ts": "Matches a list search that is a change request's web link through the fd pull request search entry point, so hosts without a host-side search, and loaded rows, find the request the link names.",
     "apps/web/src/components/pullRequest/pullRequestList.logic.test.ts": "Verifies a pasted GitLab or GitHub link matches the row it names and no other.",
