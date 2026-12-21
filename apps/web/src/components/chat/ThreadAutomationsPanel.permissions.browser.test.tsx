@@ -1,7 +1,12 @@
 import { EnvironmentId, ThreadId, ScheduledTaskId, type ScheduledTask } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
-const state = vi.hoisted(() => ({ allowed: true, toggle: vi.fn(), run: vi.fn() }));
+const state = vi.hoisted(() => ({
+  allowed: true,
+  toggle: vi.fn(),
+  run: vi.fn(),
+  query: null as { data: { tasks: ScheduledTask[] } | null; error: string | null } | null,
+}));
 vi.mock(import("../../state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentScope: () => state.allowed,
@@ -25,7 +30,7 @@ vi.mock(import("../../state/use-atom-command"), async (importOriginal) => {
 });
 vi.mock(import("../../state/query"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useEnvironmentQuery: (() => ({ data: { tasks: [task] }, error: null })) as never,
+  useEnvironmentQuery: (() => state.query ?? { data: { tasks: [task] }, error: null }) as never,
 }));
 
 import { act, render as renderUi } from "../../../test/render";
@@ -43,6 +48,7 @@ const task = {
 
 async function setup() {
   state.allowed = true;
+  state.query = null;
   state.toggle.mockReset().mockResolvedValue({ _tag: "Success" });
   state.run.mockReset().mockResolvedValue({ _tag: "Success" });
 
@@ -96,4 +102,24 @@ it.each([true, false])("says when the connection can only view its tasks (%s)", 
   const section = document.querySelector("[data-thread-automations-panel]")!;
   expect(section.textContent?.includes(VIEW_ONLY_NOTE)).toBe(!allowed);
   expect(byLabel("Run Daily review now").hasAttribute("disabled")).toBe(!allowed);
+});
+
+it("shows a failed load alone when no task is listed on a view-only connection", async () => {
+  await using fixture = await setup();
+  state.allowed = false;
+  state.query = { data: null, error: "network down" };
+  await fixture.renderPanel();
+  const section = document.querySelector("[data-thread-automations-panel]")!;
+  expect(section.textContent).toContain("Could not load automations: network down");
+  expect(section.textContent).not.toContain(VIEW_ONLY_NOTE);
+});
+
+it("keeps the view-only note beside a listed task when the load fails", async () => {
+  await using fixture = await setup();
+  state.allowed = false;
+  state.query = { data: { tasks: [task] }, error: "network down" };
+  await fixture.renderPanel();
+  const section = document.querySelector("[data-thread-automations-panel]")!;
+  expect(section.textContent).toContain("Could not load automations: network down");
+  expect(section.textContent).toContain(VIEW_ONLY_NOTE);
 });
