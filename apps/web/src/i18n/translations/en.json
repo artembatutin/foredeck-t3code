@@ -6413,7 +6413,11 @@
   "6d29eb163aa86dc7": ["Expires in ", ["duration"]],
   "33097b99f6ffff3b": "The file is unavailable on this computer.",
   "5e082ee6394012c0": "Unable to drag file",
-  "e053282fe38fdc95": "Version mismatch. Try syncing the client and server to the same T3 Code version.",
+  "37de8f1822e80666": [
+    "Version mismatch. Try syncing the client and server to the same ",
+    ["product"],
+    " version."
+  ],
   "5a9071da109c45cb": "That theme file is not valid JSON.",
   "891e0ec4c7b45484": "VS Code theme",
   "a7bcc4ed3e4e3383": "That VS Code theme has no \"editor.background\" color, so there is nothing to build a palette from.",
@@ -7883,8 +7887,10 @@
   "a44c52a5872e5f6a": "Failed to copy update command to the clipboard.",
   "d301890d58e8e79d": "Clipboard API is unavailable while copying relaunch command.",
   "2bf4d5fc40e2f0fa": "Failed to copy relaunch command to the clipboard.",
-  "5212684812814585": [
-    "Update the T3 Code desktop apps on ",
+  "078108c3e7b7dcd7": [
+    "Update the ",
+    ["product"],
+    " desktop apps on ",
     ["servers"],
     "? They will close and relaunch on those machines."
   ],
@@ -7906,8 +7912,10 @@
     "` using the same subcommand and options. This does not update an installed t3 command."
   ],
   "bb3c0629dd10fa7b": "Could not copy update command",
-  "1b9a7ec8537ef018": [
-    "Update the T3 Code desktop app that runs the ",
+  "f62a29b72043e050": [
+    "Update the ",
+    ["product"],
+    " desktop app that runs the ",
     ["serverLabel"],
     "? It will close and relaunch on that machine."
   ],

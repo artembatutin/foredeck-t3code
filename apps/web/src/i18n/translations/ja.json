@@ -6263,7 +6263,11 @@
   "6d29eb163aa86dc7": [["duration"], " 後に期限切れ"],
   "33097b99f6ffff3b": "このファイルはこのコンピューターでは利用できません。",
   "5e082ee6394012c0": "ファイルをドラッグできません",
-  "e053282fe38fdc95": "バージョンが一致しません。クライアントとサーバーを同じ T3 Code バージョンに揃えてください。",
+  "37de8f1822e80666": [
+    "Version mismatch. Try syncing the client and server to the same ",
+    ["product"],
+    " version."
+  ],
   "5a9071da109c45cb": "そのテーマファイルは有効な JSON ではありません。",
   "891e0ec4c7b45484": "VS Code テーマ",
   "a7bcc4ed3e4e3383": "その VS Code テーマには \"editor.background\" の色がないため、パレットを作成できません。",
@@ -7702,9 +7706,12 @@
   "a44c52a5872e5f6a": "更新コマンドをクリップボードにコピーできませんでした。",
   "d301890d58e8e79d": "再起動コマンドをコピーする際にクリップボード API を利用できませんでした。",
   "2bf4d5fc40e2f0fa": "再起動コマンドをクリップボードにコピーできませんでした。",
-  "5212684812814585": [
+  "078108c3e7b7dcd7": [
+    "Update the ",
+    ["product"],
+    " desktop apps on ",
     ["servers"],
-    " の T3 Code デスクトップアプリを更新しますか？それらのマシンでアプリが終了し、再起動します。"
+    "? They will close and relaunch on those machines."
   ],
   "4b615738deb70c94": "すべて更新",
   "fcd997c4fbc229c5": "更新コマンドをコピーしました",
@@ -7722,9 +7729,12 @@
     "` を使って再起動してください。インストール済みの t3 コマンドは更新されません。"
   ],
   "bb3c0629dd10fa7b": "更新コマンドをコピーできませんでした",
-  "1b9a7ec8537ef018": [
+  "f62a29b72043e050": [
+    "Update the ",
+    ["product"],
+    " desktop app that runs the ",
     ["serverLabel"],
-    " を実行している T3 Code デスクトップアプリを更新しますか？そのマシンでアプリが終了し、再起動します。"
+    "? It will close and relaunch on that machine."
   ],
   "791034d8f578b489": "更新コマンドをコピー",
   "e57d9acafee56822": "再起動コマンドをコピー",
