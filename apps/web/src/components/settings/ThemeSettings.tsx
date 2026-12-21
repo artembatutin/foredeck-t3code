@@ -42,6 +42,7 @@ import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
+import { selectImportedTheme } from "./ThemeSettings.logic";
 import { useSearchableSetting } from "./settingsSearch";
 import { useThemeEditorStore } from "./themeEditorStore";
 import {
@@ -656,16 +657,19 @@ export function ThemeLibrary({
       // Read raw before persistTheme clears the mix; unstreamed published halves must not fall back to the
       // base.
       const otherOwner = readThemeHalvesRaw()[otherAppearance] ?? baseCardId;
-      if (!persistTheme(appearanceMode === "system" ? "system" : appearanceMode)) return;
+      if (!persistTheme(appearanceMode === "system" ? "system" : appearanceMode)) return false;
       if (!setThemeHalf(otherAppearance, otherOwner)) {
         setTheme(theme);
         notifyThemeSaveFailure();
+        return false;
       }
-      return;
+      return true;
     }
     if (!setThemeHalf(appearance, cardId)) {
       notifyThemeSaveFailure();
+      return false;
     }
+    return true;
   };
 
   const activeThemeForAppearance =
@@ -934,27 +938,21 @@ export function ThemeLibrary({
           );
         }}
         onImported={(importedTheme) => {
-          const modes = getThemeModes(importedTheme);
-          if (modes.length === 1) {
-            assignHalf(modes[0]!, importedTheme.id);
-            toastManager.add(
-              stackedThreadToast({
-                type: "success",
-                title: gt`${{ label: importedTheme.label }} added`,
-                description:
-                  modes[0] === "light"
-                    ? gt`It’s now your light theme.`
-                    : gt`It’s now your dark theme.`,
-              }),
-            );
-            return true;
-          }
-          if (!persistTheme(importedTheme.id)) return false;
+          const selected = selectImportedTheme(getThemeModes(importedTheme), {
+            saveHalf: (appearance) => assignHalf(appearance, importedTheme.id),
+            persistTheme: () => persistTheme(importedTheme.id),
+          });
+          if (selected === null) return false;
           toastManager.add(
             stackedThreadToast({
               type: "success",
               title: gt`${{ label: importedTheme.label }} added`,
-              description: gt`It’s now active.`,
+              description:
+                selected === "light"
+                  ? gt`It’s now your light theme.`
+                  : selected === "dark"
+                    ? gt`It’s now your dark theme.`
+                    : gt`It’s now active.`,
             }),
           );
           return true;
