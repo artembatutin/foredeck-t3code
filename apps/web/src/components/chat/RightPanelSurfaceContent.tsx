@@ -17,6 +17,7 @@ import SideThreadPane from "./SideThreadPane";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
+import { APP_BASE_NAME } from "../../branding";
 import { ProposalItemPanel } from "../../fd/work-management";
 import { ReviewConcernPanel } from "../../fd/pull-request-review";
 import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
@@ -136,7 +137,7 @@ export function RightPanelSurfaceContent(props: {
         return (
           <PullRequestsUnavailableState
             title={gt`Pull requests unavailable`}
-            error={gt`Update this environment's T3 Code server to browse pull requests.`}
+            error={gt`Update this environment's ${{ product: APP_BASE_NAME }} server to browse pull requests.`}
           />
         );
       }
