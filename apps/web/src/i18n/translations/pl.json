@@ -23041,7 +23041,15 @@
   "bdce0ad68690fdc1": "Odczytuje historię sesji oraz dane logowania, aby przypisać limity do Twojego konta i zapytać Anthropic o Twoje kredyty resetu.",
   "693a46777fff9c2c": "Odczytuje bazę danych użycia oraz klucz Go, aby zapytać OpenCode o Twoje limity Go.",
   "53e3445f40979e50": "Odczytuje historię konwersacji.",
-  "c28218a21b0c1bc4": "Pyta Grok Build o użycie Twojego konta przy użyciu klucza API podanego w T3 Code.",
+  "14e52be127563b81": [
+    "Asks Grok Build for your account's usage, using the API key you gave",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "dd05e52097323d6a": "Odczytuje historię sesji.",
   "7c9ec5cf59c9dbda": "Przed tempem: zużywanie szybciej niż mija okno",
   "5c8b7faca2aff2b3": "W tempie okna",

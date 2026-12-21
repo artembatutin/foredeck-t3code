@@ -21466,7 +21466,15 @@
   "bdce0ad68690fdc1": "Liest den Sitzungsverlauf und die Anmeldung, um Limits deinem Konto zuzuordnen und bei Anthropic deine Reset-Guthaben abzufragen.",
   "693a46777fff9c2c": "Liest die Nutzungsdatenbank und den Go-Schlüssel, um bei OpenCode deine Go-Limits abzufragen.",
   "53e3445f40979e50": "Liest den Gesprächsverlauf.",
-  "c28218a21b0c1bc4": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du T3 Code gegeben hast.",
+  "14e52be127563b81": [
+    "Asks Grok Build for your account's usage, using the API key you gave",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "dd05e52097323d6a": "Liest den Sitzungsverlauf.",
   "7c9ec5cf59c9dbda": "Über dem Tempo: Verbrauch schneller als das Zeitfenster vergeht",
   "5c8b7faca2aff2b3": "Im Tempo des Zeitfensters",

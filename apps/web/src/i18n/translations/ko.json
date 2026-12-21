@@ -20397,7 +20397,15 @@
   "bdce0ad68690fdc1": "세션 기록과, 한도를 계정에 연결하고 Anthropic에 재설정 크레딧을 조회하기 위한 로그인 정보를 읽습니다.",
   "693a46777fff9c2c": "사용량 데이터베이스와, OpenCode에 Go 한도를 조회하기 위한 Go 키를 읽습니다.",
   "53e3445f40979e50": "대화 기록을 읽습니다.",
-  "c28218a21b0c1bc4": "T3 Code에 입력한 API 키로 Grok Build에 계정 사용량을 조회합니다.",
+  "14e52be127563b81": [
+    "Asks Grok Build for your account's usage, using the API key you gave",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "dd05e52097323d6a": "세션 기록을 읽습니다.",
   "7c9ec5cf59c9dbda": "속도 초과: 기간이 지나는 것보다 빠르게 사용 중",
   "5c8b7faca2aff2b3": "기간에 맞는 속도",
