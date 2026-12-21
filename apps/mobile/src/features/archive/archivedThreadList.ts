@@ -131,3 +131,13 @@ export function archivedThreadListEmptyState(input: {
   if (input.isLoading) return "loading";
   return input.isFiltered ? "none-matching" : "none-archived";
 }
+
+// Rows of an environment without the operate scope have no swipe actions, so the screen says why.
+export function hasViewOnlyArchivedThreads(
+  groups: ReadonlyArray<ArchivedThreadGroup>,
+  operableEnvironmentIds: ReadonlySet<EnvironmentId>,
+): boolean {
+  return groups.some((group) =>
+    group.threads.some((thread) => !operableEnvironmentIds.has(thread.environmentId)),
+  );
+}
