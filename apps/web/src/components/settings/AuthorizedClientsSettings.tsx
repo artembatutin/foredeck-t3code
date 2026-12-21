@@ -381,9 +381,17 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                 <Button variant="outline" onClick={() => setIsRevealDialogOpen(false)}>
                   <T>Done</T>
                 </Button>
-                {canCopyToClipboard ? (
-                  <Button variant="outline" onClick={handleCopyCode}>
-                    <T>Copy code</T>
+                {canCopyToClipboard && revealValue ? (
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      copyPairingValue(
+                        revealValue,
+                        isRevealValueUrl ? copyKindForUrl(revealValue) : "code",
+                      )
+                    }
+                  >
+                    {isRevealValueUrl ? <T>Copy link</T> : <T>Copy code</T>}
                   </Button>
                 ) : null}
               </DialogFooter>
