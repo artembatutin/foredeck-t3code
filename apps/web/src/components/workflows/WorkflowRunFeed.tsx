@@ -563,7 +563,18 @@ export function WorkflowRunFeed({
         (feed.length === 0 && run.status === "paused" && loose.length === 0) ? (
           <>
             {detail.error ? (
-              <p className="mt-4 text-xs text-destructive">{detail.error}</p>
+              <div className="mt-4 flex items-center gap-3">
+                <p className="text-xs text-destructive">{detail.error}</p>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={detail.isPending}
+                  onClick={detail.refresh}
+                >
+                  <T>Retry</T>
+                </Button>
+              </div>
             ) : feed === null ? (
               <p className="mt-4 text-xs text-muted-foreground" role="status">
                 <T>Loading steps…</T>
