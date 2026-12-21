@@ -61,6 +61,8 @@ const state = vi.hoisted(() => ({
   commands: [] as Array<readonly [label: string | undefined, input: unknown]>,
   permitted: true,
   detailError: null as string | null,
+  detailPending: false,
+  detailRefresh: (() => {}) as () => void,
   linked: [] as ReadonlyArray<string>,
   sessionId: null as string | null,
 }));
@@ -78,6 +80,8 @@ function setup(
   state.commands = [];
   state.permitted = true;
   state.detailError = null;
+  state.detailPending = false;
+  state.detailRefresh = () => {};
   state.linked = [];
   state.sessionId = null;
 }
@@ -118,8 +122,8 @@ vi.mock(import("../../state/query"), async (original) => ({
               references: state.references[request.runId ?? ""] ?? [],
             },
     error: request === state.live ? null : state.detailError,
-    isPending: false,
-    refresh: vi.fn(),
+    isPending: request === state.live ? false : state.detailPending,
+    refresh: request === state.live ? () => {} : state.detailRefresh,
   })) as never,
 }));
 vi.mock(import("../../state/use-atom-command"), async (original) => ({
@@ -328,6 +332,32 @@ describe("WorkflowRunsView", () => {
       .not.toBeInTheDocument();
     await screen.getByRole("button", { name: "Back to the runs" }).click();
     expect(select).toHaveBeenCalledWith(null);
+  });
+
+  it("offers Retry when a run's steps did not load, and reads them again", async () => {
+    setup({ runs: [run({ runId: "ship", title: "Release 1.2" })], questions: [] });
+    state.detailError = "The server did not answer.";
+    const refresh = vi.fn();
+    state.detailRefresh = refresh;
+    await using _desktop = await desktop();
+    {
+      await using screen = await render(page("ship"));
+      await expect.element(screen.getByText("The server did not answer.")).toBeVisible();
+      await screen.getByRole("button", { name: "Retry" }).click();
+      expect(refresh).toHaveBeenCalledTimes(1);
+    }
+
+    // While that read runs, Retry waits for it.
+    state.detailPending = true;
+    {
+      await using screen = await render(page("ship"));
+      await expect.element(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
+    }
+
+    // Steps that loaded, or load for the first time, offer no Retry.
+    state.detailError = null;
+    await using screen = await render(page("ship"));
+    await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
   it("shows a run its link names after the panel was closed", async () => {
