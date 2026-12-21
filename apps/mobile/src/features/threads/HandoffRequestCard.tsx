@@ -102,6 +102,7 @@ function PendingHandoffRequest(props: {
     scopedThreadKey(props.environmentId, item.threadId),
   );
   const options = targets.data?.options ?? [];
+  const readFailed = targets.data === null && targets.error !== null;
   // Machines this client is connected to that the thread's environment has no link to yet.
   // Linking is changed on this thread's machine too, which this session may not be allowed to.
   const mayLinkHere = useAtomValue(peerLinkEnvironment.link.permissionAtom(props.environmentId));
@@ -209,16 +210,31 @@ function PendingHandoffRequest(props: {
         <Text className="font-t3-bold text-base text-foreground">
           <T>Move this thread to another machine?</T>
         </Text>
-        <Text className="font-sans text-xs text-foreground-muted">
-          {outboxWaiting
-            ? gt`A message is still waiting to send from this device. Send or discard it first.`
-            : targets.data === null
-              ? (targets.error ?? gt`Asking linked machines…`)
-              : options.length === 0 && linkable.length === 0
-                ? gt`This machine has no linked machines.`
-                : gt`It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.`}
-        </Text>
+        {outboxWaiting || !readFailed ? (
+          <Text className="font-sans text-xs text-foreground-muted">
+            {outboxWaiting
+              ? gt`A message is still waiting to send from this device. Send or discard it first.`
+              : targets.data === null
+                ? gt`Asking linked machines…`
+                : options.length === 0 && linkable.length === 0
+                  ? gt`This machine has no linked machines.`
+                  : gt`It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.`}
+          </Text>
+        ) : null}
       </View>
+      {readFailed ? (
+        <View className="items-start gap-2">
+          <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
+            {targets.error}
+          </Text>
+          <Button
+            label={gt`Try again`}
+            size="compact"
+            disabled={targets.isPending}
+            onPress={targets.refresh}
+          />
+        </View>
+      ) : null}
       {error !== null ? (
         <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
           {error}
