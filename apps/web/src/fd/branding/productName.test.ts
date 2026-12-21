@@ -7,6 +7,7 @@ const SRC = NodePath.resolve(import.meta.dirname, "../..");
 const BOOT_ERROR = "lib/bootError.ts";
 const MULTIPLE_ACCOUNTS_NOTE = "components/settings/MultipleAccountsNote.tsx";
 const WORKFLOW_RUNS_VIEW = "components/workflows/WorkflowRunsView.tsx";
+const CONNECT_AGENT_SURFACE = "components/auth/ConnectAgentSurface.tsx";
 
 const FILES_THAT_NAME_THE_APP = [
   BOOT_ERROR,
@@ -77,5 +78,11 @@ describe("web app product name", () => {
 
   it("does not send the empty Workflows page to the upstream guide", () => {
     expect(read(WORKFLOW_RUNS_VIEW)).not.toContain("pingdotgg/t3code");
+  });
+
+  it("does not send an agent sign-in to the removed Use T3 Code in another app dialog", () => {
+    const source = read(CONNECT_AGENT_SURFACE);
+    expect(source).not.toContain("in another app");
+    expect(source).toContain("Sharing & access");
   });
 });

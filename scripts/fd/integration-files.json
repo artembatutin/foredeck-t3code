@@ -1112,7 +1112,7 @@
     "apps/web/src/components/cloud/RelayClientInstallDialog.tsx": "Removed: Foredeck has no T3 Code account: no code is left for T3 Connect sign-in, machine list, tunnel usage and relay client install.",
     "apps/web/src/components/cloud/TunnelUsage.tsx": "Removed: Foredeck has no T3 Code account: no code is left for T3 Connect sign-in, machine list, tunnel usage and relay client install.",
     "apps/web/src/components/cloud/cloudEnvironmentConnectionPresentation.ts": "Removed: Foredeck has no T3 Code account: no code is left for T3 Connect sign-in, machine list, tunnel usage and relay client install.",
-    "apps/web/src/components/auth/ConnectAgentSurface.tsx": "Keeps the MCP consent pieces private to the local agent sign-in page now that the T3 Connect approval page and wizard that shared them are gone.",
+    "apps/web/src/components/auth/ConnectAgentSurface.tsx": "Keeps the MCP consent pieces private to the local agent sign-in page now that the T3 Connect approval page and wizard that shared them are gone. The Sign-in code hint no longer names the removed Use T3 Code in another app dialog.",
     "apps/web/src/components/mcp/mcpApps.ts": "Drops the Something else steps, which only the removed T3 Connect MCP wizard showed.",
     "apps/web/src/state/peerPairingCode.ts": "Drops minting MCP approval codes, which only the removed T3 Connect MCP wizard used; peer pairing codes stay.",
     "packages/client-runtime/src/state/peerPairingCode.ts": "Drops the MCP approval code command, which only the web T3 Connect MCP wizard used; peer pairing codes stay. Drops the remaining T3 Connect code.",

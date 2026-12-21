@@ -9473,15 +9473,14 @@
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
   "e9f4b93c4ec30453": "Inloggningskod",
-  "33194f3e1b80f838": [
-    "Hämta en från Använd T3 Code i en annan app (MCP), Inställningar → Delning och åtkomst eller",
-    " ",
+  "f5fe823210291be5": [
+    "Get one from Settings → Sharing & access, or ",
     {
       "t": "code",
       "i": 1,
       "c": "t3 auth pairing create"
     },
-    " på den här datorn."
+    " on this machine."
   ],
   "49e3cf16b3ac3e5f": "Åtkomst",
   "9699d255b374e215": "Vad den får göra",
@@ -10012,6 +10011,7 @@
   "95aa1ee493ef0d9d": "Frågar länkade maskiner…",
   "3142a6397a47397d": "Välj en dator",
   "bd89fcb9c155edd4": [["machine"], " (inte länkad än)"],
+  "eb1ec0903b8ed338": "Den här datorn har inga länkade datorer.",
   "abb2b1c0ab8a69cf": [
     "Den här maskinen är inte länkad till ",
     ["machine"],
@@ -10898,7 +10898,6 @@
   "8b89c0dbe806dc05": ["Det gick inte att flytta till ", ["machine"]],
   "54aa046892677e0e": "Försök igen",
   "ad21c43bec138cbf": ["Det gick inte att flytta tråden till ", ["machine"]],
-  "eb1ec0903b8ed338": "Den här datorn har inga länkade datorer.",
   "36b67972144524cb": "Länka en i Inställningar",
   "6984eaf8ef935d1e": "Flytta tråd",
   "66e4b3e778f6dc5b": ["Flytta till ", ["machine"]],
