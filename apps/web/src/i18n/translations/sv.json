@@ -15581,8 +15581,16 @@
   "cd5e05a529847cb4": "Kunde inte öppna Systeminställningar. Försök med Tillåt igen.",
   "47fc369e9a4a7dd4": "Full skivåtkomst",
   "a7d90441942c4c42": ["Läs cookies från ", ["browser"], " för den här importen."],
-  "77251d338cdf52b3": "Åtkomst krävs fortfarande. Avsluta och öppna T3 Code igen om du precis tillät det, och försök sedan importera igen.",
-  "21e392c4f60f319d": "Om åtkomsten inte uppdateras efter att du har tillåtit den, avsluta och öppna T3 Code igen och försök sedan importera igen.",
+  "f9667b0aa0827216": [
+    "Access is still required. Quit and reopen ",
+    ["product"],
+    " if you just allowed it, then retry the import."
+  ],
+  "13987e9de3e19ee3": [
+    "If access doesn't update after you allow it, quit and reopen ",
+    ["product"],
+    ", then retry the import."
+  ],
   "e4955b221bd7c8ed": "Du har nått gränsen för profiler. Välj en befintlig profil att importera till.",
   "85ad4f28189b521f": "Från",
   "d61bde17529b8cf1": "Till",
@@ -15659,20 +15667,31 @@
     " är öppen, så dess cookies kan inte läsas än. Avsluta den och fortsätt sedan."
   ],
   "33e46d95a6e43975": "Jag har avslutat den",
-  "9623c035979e93f8": [
-    "Låt T3 Code läsa cookies från ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "a3129436abe86cbd": [
-    "För att importera cookies från ",
+  "c065692885db9064": [
+    "Let ",
     {
       "i": 1,
       "v": "v"
     },
-    " behöver T3 Code Full skivåtkomst. Aktivera det i Systeminställningar och kom sedan tillbaka för att slutföra importen. Du kan återkalla det igen när importen är klar."
+    " read ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "’s cookies"
+  ],
+  "b8d11acf1c59abcf": [
+    "To import cookies from ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " needs Full Disk Access. Turn it on in System Settings, then come back to finish the import. You can revoke it again once the import is done."
   ],
   "defcbc970d66a405": [
     "Importera från ",

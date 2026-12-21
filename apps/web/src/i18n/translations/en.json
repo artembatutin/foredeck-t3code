@@ -15432,8 +15432,16 @@
   "cd5e05a529847cb4": "Could not open System Settings. Try Allow again.",
   "47fc369e9a4a7dd4": "Full Disk Access",
   "a7d90441942c4c42": ["Read ", ["browser"], "'s cookies for this import."],
-  "77251d338cdf52b3": "Access is still required. Quit and reopen T3 Code if you just allowed it, then retry the import.",
-  "21e392c4f60f319d": "If access doesn't update after you allow it, quit and reopen T3 Code, then retry the import.",
+  "f9667b0aa0827216": [
+    "Access is still required. Quit and reopen ",
+    ["product"],
+    " if you just allowed it, then retry the import."
+  ],
+  "13987e9de3e19ee3": [
+    "If access doesn't update after you allow it, quit and reopen ",
+    ["product"],
+    ", then retry the import."
+  ],
   "e4955b221bd7c8ed": "You've reached the profile limit. Choose an existing profile to import into.",
   "85ad4f28189b521f": "From",
   "d61bde17529b8cf1": "Into",
@@ -15510,21 +15518,31 @@
     " is open, so its cookies can’t be read yet. Quit it, then continue."
   ],
   "33e46d95a6e43975": "I’ve quit it",
-  "9623c035979e93f8": [
-    "Let T3 Code read ",
+  "c065692885db9064": [
+    "Let ",
     {
       "i": 1,
       "v": "v"
     },
+    " read ",
+    {
+      "i": 2,
+      "v": "v"
+    },
     "’s cookies"
   ],
-  "a3129436abe86cbd": [
+  "b8d11acf1c59abcf": [
     "To import cookies from ",
     {
       "i": 1,
       "v": "v"
     },
-    ", T3 Code needs Full Disk Access. Turn it on in System Settings, then come back to finish the import. You can revoke it again once the import is done."
+    ", ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " needs Full Disk Access. Turn it on in System Settings, then come back to finish the import. You can revoke it again once the import is done."
   ],
   "defcbc970d66a405": [
     "Import from ",

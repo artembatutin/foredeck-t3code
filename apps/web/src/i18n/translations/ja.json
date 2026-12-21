@@ -14906,8 +14906,16 @@
   "cd5e05a529847cb4": "システム設定を開けませんでした。もう一度 [許可] を試してください。",
   "47fc369e9a4a7dd4": "フルディスクアクセス",
   "a7d90441942c4c42": ["このインポートのために ", ["browser"], " の Cookie を読み取ります。"],
-  "77251d338cdf52b3": "まだアクセス権が必要です。許可したばかりの場合は、T3 Code を終了して開き直してから、インポートを再試行してください。",
-  "21e392c4f60f319d": "許可した後もアクセスが反映されない場合は、T3 Code を終了して開き直してから、インポートを再試行してください。",
+  "f9667b0aa0827216": [
+    "Access is still required. Quit and reopen ",
+    ["product"],
+    " if you just allowed it, then retry the import."
+  ],
+  "13987e9de3e19ee3": [
+    "If access doesn't update after you allow it, quit and reopen ",
+    ["product"],
+    ", then retry the import."
+  ],
   "e4955b221bd7c8ed": "プロファイルの上限に達しました。インポート先の既存のプロファイルを選択してください。",
   "85ad4f28189b521f": "インポート元",
   "d61bde17529b8cf1": "インポート先",
@@ -14972,20 +14980,31 @@
     " が開いているため、まだ Cookie を読み取れません。終了してから続行してください。"
   ],
   "33e46d95a6e43975": "終了しました",
-  "9623c035979e93f8": [
-    "T3 Code に ",
+  "c065692885db9064": [
+    "Let ",
     {
       "i": 1,
       "v": "v"
     },
-    " の Cookie の読み取りを許可"
+    " read ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "’s cookies"
   ],
-  "a3129436abe86cbd": [
+  "b8d11acf1c59abcf": [
+    "To import cookies from ",
     {
       "i": 1,
       "v": "v"
     },
-    " から Cookie をインポートするには、T3 Code にフルディスクアクセスが必要です。システム設定でオンにしてから戻り、インポートを完了してください。インポートが終わったら再び取り消せます。"
+    ", ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " needs Full Disk Access. Turn it on in System Settings, then come back to finish the import. You can revoke it again once the import is done."
   ],
   "defcbc970d66a405": [
     {
