@@ -33,6 +33,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import {
   archivedThreadListEmptyState,
+  archivedThreadRowSubtitle,
   type ArchivedThreadGroup,
   type ArchivedThreadSortOrder,
 } from "./archivedThreadList";
@@ -135,7 +136,6 @@ type ArchivedThreadListItem =
   | {
       readonly kind: "thread";
       readonly key: string;
-      readonly environmentLabel: string | null;
       readonly isFirst: boolean;
       readonly isLast: boolean;
       readonly thread: EnvironmentThreadShell;
@@ -179,7 +179,6 @@ function ProjectGroupLabel(props: {
 }
 
 function ArchivedThreadRow(props: {
-  readonly environmentLabel: string | null;
   readonly isFirst: boolean;
   readonly isLast: boolean;
   readonly onDelete: () => void;
@@ -196,9 +195,7 @@ function ArchivedThreadRow(props: {
     props.thread.environmentId,
     AuthOrchestrationOperateScope,
   );
-  const subtitle = [props.environmentLabel, props.thread.branch].filter((part): part is string =>
-    Boolean(part),
-  );
+  const subtitle = archivedThreadRowSubtitle(props.thread);
   const rowContent = (
     <View
       className={`flex-row items-center gap-3 bg-grouped-card px-4 py-3 ${props.isLast ? "" : "border-b border-separator"}`}
@@ -224,7 +221,7 @@ function ArchivedThreadRow(props: {
             <RelativeTime timestamp={props.thread.archivedAt ?? props.thread.updatedAt} />
           </Text>
         </View>
-        {subtitle.length > 0 ? (
+        {subtitle !== null ? (
           <View className="flex-row items-center gap-1.5">
             <SymbolView
               name="arrow.triangle.branch"
@@ -236,7 +233,7 @@ function ArchivedThreadRow(props: {
               className="min-w-0 flex-1 font-mono text-2xs text-foreground-tertiary"
               numberOfLines={1}
             >
-              {subtitle.join(" · ")}
+              {subtitle}
             </Text>
           </View>
         ) : null}
@@ -336,7 +333,6 @@ export function ArchivedThreadsScreen(props: {
         items.push({
           kind: "thread",
           key: `${thread.environmentId}:${thread.id}`,
-          environmentLabel,
           isFirst: index === 0,
           isLast: index === group.threads.length - 1,
           thread,
@@ -373,7 +369,6 @@ export function ArchivedThreadsScreen(props: {
 
     return (
       <ArchivedThreadRow
-        environmentLabel={item.environmentLabel}
         isFirst={item.isFirst}
         isLast={item.isLast}
         onDelete={() => onDeleteThread(item.thread)}
