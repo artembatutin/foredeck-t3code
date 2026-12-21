@@ -19,6 +19,31 @@ describe("work_propose_items", () => {
   });
 });
 
+describe("work_list", () => {
+  const properties = () =>
+    (
+      Tool.getJsonSchema(WorkToolkit.tools.work_list) as {
+        properties: Record<string, { description?: string }>;
+      }
+    ).properties;
+
+  it("tells the model that several labels keep only items carrying every one", () => {
+    const description = properties().labels?.description ?? "";
+    expect(description).toContain("every");
+    expect(description).toContain("one call per label");
+  });
+
+  it("tells the model the cursor is the nextCursor of the page before", () => {
+    const description = properties().cursor?.description ?? "";
+    expect(description).toContain("nextCursor");
+    expect(description).toContain("null on the last page");
+  });
+
+  it("tells the model how many items a page lists without a limit", () => {
+    expect(properties().limit?.description ?? "").toContain("50");
+  });
+});
+
 describe("work_update", () => {
   it("tells the model that blockedBy replaces the item's blockers and an empty list clears them", () => {
     const schema = Tool.getJsonSchema(WorkToolkit.tools.work_update) as {
