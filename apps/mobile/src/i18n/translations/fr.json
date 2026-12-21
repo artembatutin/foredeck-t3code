@@ -13983,6 +13983,7 @@
   "391e76391af3a049": "Ajouter un dépôt suivi à ce fil",
   "303cd42c8d9bc7e3": "Ajouter un worktree d’un dépôt suivi",
   "562eeedc0de805fe": "Aucun autre dépôt",
+  "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "Chargement du statut de la branche…",
   "bb85590a7cccb3ff": "Pas un dépôt git",
   "667361f558d716a7": [
