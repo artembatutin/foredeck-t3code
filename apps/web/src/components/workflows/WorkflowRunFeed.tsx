@@ -346,6 +346,7 @@ export function WorkflowRunFeed({
       reason={reason}
       nowMs={nowMs}
       disabled={busy || !canResume || run.retired}
+      readOnly={!canResume}
       onResume={() => void resumeRun()}
       kept={(steps ?? []).some((step) => step.status === "completed")}
     />
@@ -1836,6 +1837,7 @@ function WorkflowPauseCard({
   reason,
   nowMs,
   disabled,
+  readOnly,
   onResume,
   kept,
 }: {
@@ -1846,6 +1848,8 @@ function WorkflowPauseCard({
   readonly reason: string | null;
   readonly nowMs: number;
   readonly disabled: boolean;
+  /** This connection may read runs but not resume them. */
+  readonly readOnly: boolean;
   readonly onResume: () => void;
   /** Steps before it finished, and resuming keeps them. */
   readonly kept: boolean;
@@ -1882,6 +1886,11 @@ function WorkflowPauseCard({
         }
       />
       {reason ? <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p> : null}
+      {readOnly && !run.retired ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          <T>This connection can read runs but not resume them.</T>
+        </p>
+      ) : null}
       {kept ? (
         <p className="mt-2 text-xs text-muted-foreground">
           <T>Only the failed step runs again; what finished before it is kept.</T>
@@ -1997,6 +2006,11 @@ function WorkflowQuestionCard({
           </div>
         ))}
       </div>
+      {canAnswer ? null : (
+        <p className="mt-2 text-xs text-muted-foreground">
+          <T>This connection can read runs but not answer them.</T>
+        </p>
+      )}
       {reason === null || (question.thread !== null && reachable) ? (
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {reason === null ? (

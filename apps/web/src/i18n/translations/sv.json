@@ -21626,6 +21626,7 @@
     }
   ],
   "3d9761e81798fcd8": "Återuppta",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "8cebd63fc4c967d5": "Bara det misslyckade steget körs igen; det som blev klart före det behålls.",
   "bc1e0a2a0f1e9552": "Behöver dig",
   "5ff658b6115e1070": [
@@ -21638,6 +21639,7 @@
     " ",
     "· körningen väntar på dig"
   ],
+  "9de4e24c9273b496": "This connection can read runs but not answer them.",
   "02dfe6c63fd0b8a1": "Lägg till ett skäl",
   "19abd94828a3bdbc": "Fråga agenten först",
   "15cf3d003cde7ed7": [

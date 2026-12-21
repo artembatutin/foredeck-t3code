@@ -434,6 +434,49 @@ describe("WorkflowRunsView", () => {
 
     await expect.element(screen.getByRole("button", { name: "Ship", exact: true })).toBeDisabled();
     await expect.element(screen.getByRole("button", { name: "Hold", exact: true })).toBeDisabled();
+    await expect
+      .element(screen.getByText("This connection can read runs but not answer them."))
+      .toBeVisible();
+  });
+
+  it("says a paused run cannot be resumed from a session that may not operate", async () => {
+    setup({
+      runs: [run({ runId: "sync", title: "Sync labels", status: "paused", detail: "503" })],
+      questions: [],
+    });
+    state.permitted = false;
+    await using _desktop = await desktop();
+    await using screen = await render(page());
+
+    const why = screen.getByRole("region", { name: "Why it paused" });
+    await expect.element(why.getByRole("button", { name: "Resume" })).toBeDisabled();
+    await expect
+      .element(why.getByText("This connection can read runs but not resume them."))
+      .toBeVisible();
+  });
+
+  it("says nothing of reading only where the session may answer and resume", async () => {
+    setup({
+      runs: [
+        run({ runId: "ship", title: "Release 1.2", status: "waiting" }),
+        run({ runId: "sync", title: "Sync labels", status: "paused", detail: "503" }),
+      ],
+      questions: [question],
+    });
+    await using _desktop = await desktop();
+    await using screen = await render(page("ship"));
+
+    await expect.element(screen.getByRole("button", { name: "Ship", exact: true })).toBeEnabled();
+    await expect.element(screen.getByText(/can read runs but not/)).not.toBeInTheDocument();
+    await screen.rerender(page("sync"));
+    await expect
+      .element(
+        screen
+          .getByRole("region", { name: "Why it paused" })
+          .getByRole("button", { name: "Resume" }),
+      )
+      .toBeEnabled();
+    await expect.element(screen.getByText(/can read runs but not/)).not.toBeInTheDocument();
   });
 
   it("shows what a run is about in its row, and opens it from there", async () => {

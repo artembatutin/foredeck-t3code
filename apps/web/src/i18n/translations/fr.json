@@ -21836,6 +21836,7 @@
     }
   ],
   "3d9761e81798fcd8": "Reprendre",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "8cebd63fc4c967d5": "Seule l’étape en échec est relancée ; ce qui s’est terminé avant est conservé.",
   "bc1e0a2a0f1e9552": "Vous attendent",
   "5ff658b6115e1070": [
@@ -21848,6 +21849,7 @@
     " ",
     "· l’exécution vous attend"
   ],
+  "9de4e24c9273b496": "This connection can read runs but not answer them.",
   "02dfe6c63fd0b8a1": "Ajouter une raison",
   "19abd94828a3bdbc": "Demander d’abord à l’agent",
   "15cf3d003cde7ed7": [

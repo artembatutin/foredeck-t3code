@@ -20265,6 +20265,7 @@
     " 上的会话"
   ],
   "3d9761e81798fcd8": "继续",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "8cebd63fc4c967d5": "只会重新运行失败的步骤；此前已完成的内容会保留。",
   "bc1e0a2a0f1e9552": "等你处理",
   "5ff658b6115e1070": [
@@ -20276,6 +20277,7 @@
     " ",
     "· 运行正在等你回答"
   ],
+  "9de4e24c9273b496": "This connection can read runs but not answer them.",
   "02dfe6c63fd0b8a1": "添加理由",
   "19abd94828a3bdbc": "先问问智能体",
   "15cf3d003cde7ed7": [

@@ -23376,6 +23376,7 @@
     }
   ],
   "3d9761e81798fcd8": "Wznów",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "8cebd63fc4c967d5": "Uruchamia się ponownie tylko nieudany krok; to, co zostało zakończone przed nim, jest zachowywane.",
   "bc1e0a2a0f1e9552": "Potrzebuje Ciebie",
   "5ff658b6115e1070": [
@@ -23388,6 +23389,7 @@
     " ",
     "· uruchomienie czeka na Ciebie"
   ],
+  "9de4e24c9273b496": "This connection can read runs but not answer them.",
   "02dfe6c63fd0b8a1": "Dodaj powód",
   "19abd94828a3bdbc": "Najpierw zapytaj agenta",
   "15cf3d003cde7ed7": [

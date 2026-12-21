@@ -21754,6 +21754,7 @@
     }
   ],
   "3d9761e81798fcd8": "Reanudar",
+  "ea105685030cc763": "This connection can read runs but not resume them.",
   "8cebd63fc4c967d5": "Solo se vuelve a ejecutar el paso que falló; lo que terminó antes se conserva.",
   "bc1e0a2a0f1e9552": "Te necesitan",
   "5ff658b6115e1070": [
@@ -21766,6 +21767,7 @@
     " ",
     "· la ejecución te espera"
   ],
+  "9de4e24c9273b496": "This connection can read runs but not answer them.",
   "02dfe6c63fd0b8a1": "Añadir un motivo",
   "19abd94828a3bdbc": "Preguntar antes al agente",
   "15cf3d003cde7ed7": [
