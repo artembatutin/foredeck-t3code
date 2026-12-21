@@ -552,6 +552,8 @@
     "apps/web/src/components/chat/ChatMarkdownMedia.tsx": "Opens a markdown image's source file through the fd repository-aware file opener.",
     "apps/web/src/components/chat/ChatOverlayHosts.tsx": "Passes the repository target and the reason worktree checkout is unavailable to the pull request thread dialog for multi-repository threads, and picks the rewind dialog's copy and buttons from the fd rewind helper.",
     "apps/web/src/components/chat/QueuedRunsControl.tsx": "Uses Foredeck in the queued message attribution.",
+    "apps/web/src/components/chat/QueuedRunsControl.browser.test.tsx": "Expects Foredeck in the queued message attribution.",
+    "apps/web/src/components/chat/McpAppFrame.browser.test.tsx": "Expects Foredeck, the app base name, in the app frame's newer-server notice.",
     "apps/web/src/components/chat/RightPanelSurfaceContent.tsx": "Opens file previews in the selected repository of a multi-repository thread, keyed by repository, and shows the fd repository selector above the files browser. Renders the fd proposal tab with the Work feature's `ProposalItemPanel`. Renders the fd review-concern tab with the pull request review feature's `ReviewConcernPanel`. Names Foredeck from `APP_BASE_NAME` in the pull request reason for an older server.",
     "apps/web/src/components/chat/TimelineAssistantRows.tsx": "Uses Foredeck as the assistant author heading. Gives the assistant action bar the 4px gap and muted resting colour of the other message actions. Gives the assistant status chip the same type as the user message status chip.",
     "apps/web/src/components/chat/TimelineV2EventRow.tsx": "Shows an expanded lifecycle group as an indented rule instead of a nested card, matching the other timeline groups.",
