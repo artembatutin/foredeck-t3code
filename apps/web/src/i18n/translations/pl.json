@@ -8364,7 +8364,14 @@
   "6df5a5badc04a75a": "Ten komputer jest wyłączony",
   "ae659281075cedc6": "Brak podłączonego komputera",
   "3ad17519c118edf8": "Włącz go ponownie lub podłącz inny komputer.",
-  "5ba39b13f1bfe4f5": "Twoi agenci działają na Twoim komputerze. Najpierw uruchom T3 Code tam.",
+  "8ea532e2871c8917": [
+    "Your agents run on your computer. Start ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " there first."
+  ],
   "0e2f68b7c6915c72": "Otwórz Środowiska",
   "c65de112b48a66ed": "Dodaj link parowania",
   "bc8ab792af1d656f": "Uruchom na swoim komputerze:",
@@ -21464,7 +21471,7 @@
   "2d5c2ae988aab0e2": "Ten plik motywu jest nieprawidłowy.",
   "e0dba26c06830eb7": "Wybierz pliki",
   "7a0519cb192a9918": "Czytanie…",
-  "d9faaa2e9a656592": "Upuść pliki .json T3 Code lub VS Code",
+  "8f1cdc39730923cf": ["Drop ", ["product"], " or VS Code .json files"],
   "d9b33fc9ec6e71e5": "Dodaj motyw",
   "bd980445dcea2bc1": "albo zaimportuj plik",
   "00980f2deaad3a4c": "JSON motywu",

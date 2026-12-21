@@ -7624,7 +7624,14 @@
   "6df5a5badc04a75a": "Cet ordinateur est éteint",
   "ae659281075cedc6": "Aucun ordinateur connecté",
   "3ad17519c118edf8": "Rallumez-le ou connectez un autre ordinateur.",
-  "5ba39b13f1bfe4f5": "Vos agents tournent sur votre ordinateur. Lancez d’abord T3 Code dessus.",
+  "8ea532e2871c8917": [
+    "Your agents run on your computer. Start ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " there first."
+  ],
   "0e2f68b7c6915c72": "Ouvrir Environnements",
   "c65de112b48a66ed": "Ajouter un lien d’appairage",
   "bc8ab792af1d656f": "Exécutez sur votre ordinateur :",
@@ -20052,7 +20059,7 @@
   "2d5c2ae988aab0e2": "Ce fichier de thème n’est pas valide.",
   "e0dba26c06830eb7": "Choisir des fichiers",
   "7a0519cb192a9918": "Lecture…",
-  "d9faaa2e9a656592": "Déposez des fichiers .json T3 Code ou VS Code",
+  "8f1cdc39730923cf": ["Drop ", ["product"], " or VS Code .json files"],
   "d9b33fc9ec6e71e5": "Ajouter un thème",
   "bd980445dcea2bc1": "ou importer un fichier",
   "00980f2deaad3a4c": "JSON du thème",

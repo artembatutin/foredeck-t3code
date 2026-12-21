@@ -7145,7 +7145,14 @@
   "6df5a5badc04a75a": "이 컴퓨터가 꺼져 있습니다",
   "ae659281075cedc6": "연결된 컴퓨터 없음",
   "3ad17519c118edf8": "다시 켜거나 다른 컴퓨터를 연결하세요.",
-  "5ba39b13f1bfe4f5": "에이전트는 내 컴퓨터에서 실행됩니다. 먼저 그 컴퓨터에서 T3 Code를 시작하세요.",
+  "8ea532e2871c8917": [
+    "Your agents run on your computer. Start ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " there first."
+  ],
   "0e2f68b7c6915c72": "환경 열기",
   "c65de112b48a66ed": "페어링 링크 추가",
   "bc8ab792af1d656f": "컴퓨터에서 실행:",
@@ -19021,7 +19028,7 @@
   "2d5c2ae988aab0e2": "테마 파일이 잘못되었습니다.",
   "e0dba26c06830eb7": "파일 선택",
   "7a0519cb192a9918": "읽는 중…",
-  "d9faaa2e9a656592": "T3 Code 또는 VS Code .json 파일을 끌어다 놓으세요",
+  "8f1cdc39730923cf": ["Drop ", ["product"], " or VS Code .json files"],
   "d9b33fc9ec6e71e5": "테마 추가",
   "bd980445dcea2bc1": "또는 파일 가져오기",
   "00980f2deaad3a4c": "테마 JSON",
