@@ -8970,17 +8970,21 @@
     ["label"],
     ", einen anderen Rechner. Füge ihn stattdessen als eigene Umgebung hinzu."
   ],
-  "5931f5f876e1383d": [
+  "57b441f55e9774a8": [
     ["label"],
-    " verwendet T3 Code ",
+    " runs ",
+    ["product"],
+    " ",
     ["serverVersion"],
-    ", dieser Desktop aber ",
+    ", but this desktop is ",
     ["appVersion"],
-    ", und der Server konnte die Kopplung nicht annehmen. Starte den T3-Server auf ",
+    ", and that server could not accept its pairing. Restart the ",
+    ["product"],
+    " server on ",
     ["label"],
-    " neu, damit er ",
+    " so it runs ",
     ["appVersion"],
-    " verwendet, und versuche es dann erneut."
+    ", then retry."
   ],
   "584160a2f4e6cbc8": [
     "Die primären Anmeldedaten des Desktops konnten nicht geladen werden: ",

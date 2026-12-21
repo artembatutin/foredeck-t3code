@@ -9860,17 +9860,21 @@
     ["label"],
     ", innego komputera. Dodaj go zamiast tego jako osobne środowisko."
   ],
-  "5931f5f876e1383d": [
+  "57b441f55e9774a8": [
     ["label"],
-    " uruchamia T3 Code ",
+    " runs ",
+    ["product"],
+    " ",
     ["serverVersion"],
-    ", ale ten desktop to ",
+    ", but this desktop is ",
     ["appVersion"],
-    " i tamten serwer nie mógł przyjąć parowania. Uruchom ponownie serwer T3 na ",
+    ", and that server could not accept its pairing. Restart the ",
+    ["product"],
+    " server on ",
     ["label"],
-    ", aby działał w wersji ",
+    " so it runs ",
     ["appVersion"],
-    ", a następnie ponów."
+    ", then retry."
   ],
   "584160a2f4e6cbc8": ["Nie udało się wczytać podstawowego poświadczenia desktopa: ", ["cause"]],
   "a35015b99f6767d7": "Środowiska SSH są dostępne tylko w aplikacji desktopowej.",

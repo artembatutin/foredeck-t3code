@@ -8102,17 +8102,21 @@
   "5bbacca51fb6de81": ["无法准备 SSH 环境：", ["message"]],
   "7961921fa0027283": "SSH 环境没有签发配对凭据。",
   "5f186df546f1f73c": ["该主机连接到的是另一台机器 ", ["label"], "。请将其作为单独的环境添加。"],
-  "5931f5f876e1383d": [
+  "57b441f55e9774a8": [
     ["label"],
-    " 运行的是 T3 Code ",
+    " runs ",
+    ["product"],
+    " ",
     ["serverVersion"],
-    "，但此桌面应用为 ",
+    ", but this desktop is ",
     ["appVersion"],
-    "，该服务器无法接受其配对。请重启 ",
+    ", and that server could not accept its pairing. Restart the ",
+    ["product"],
+    " server on ",
     ["label"],
-    " 上的 T3 服务器使其运行 ",
+    " so it runs ",
     ["appVersion"],
-    "，然后重试。"
+    ", then retry."
   ],
   "584160a2f4e6cbc8": ["无法加载桌面主凭据：", ["cause"]],
   "a35015b99f6767d7": "SSH 环境仅在桌面应用中可用。",
