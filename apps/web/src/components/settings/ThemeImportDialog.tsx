@@ -330,11 +330,14 @@ function ThemeImportBody({
     if (bridge) {
       void bridge.pickThemeFiles().then((picked) => {
         if (!picked || picked.length === 0) return;
+        // The desktop picker answers a file it could not stat or read as size 0 with no text.
+        const unreadable = picked.length === 1 && picked[0]!.size === 0 && picked[0]!.text === "";
         readThemeFiles(
           picked.map((file) => ({
             name: file.name,
             size: file.size,
-            text: () => Promise.resolve(file.text),
+            text: () =>
+              unreadable ? Promise.reject(new Error("unreadable")) : Promise.resolve(file.text),
           })),
         );
       });
