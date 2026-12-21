@@ -14,6 +14,7 @@ import * as Cause from "effect/Cause";
 import { useContext, useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
+import { APP_BASE_NAME } from "../../branding";
 import { useClientSettings, updateClientSettings } from "../../hooks/useSettings";
 import { getDesktopSnapShotBridge } from "../../lib/desktopSnapShot";
 import {
@@ -286,7 +287,7 @@ export function SnapShotSettings() {
     shortcutStatusLine.kind === "recording"
       ? gt`Press your shortcut. Esc cancels.`
       : shortcutStatusLine.kind === "conflict"
-        ? gt`T3 Code already uses this for "${{ command: commandLabel(shortcutStatusLine.conflict, messages) }}".`
+        ? gt`${{ product: APP_BASE_NAME }} already uses this for "${{ command: commandLabel(shortcutStatusLine.conflict, messages) }}".`
         : shortcutStatusLine.kind === "checking"
           ? gt`Checking shortcut…`
           : shortcutStatusLine.kind === "ready"

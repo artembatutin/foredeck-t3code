@@ -17357,7 +17357,11 @@
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
   "6ae265d3fb660da8": "Não foi possível carregar os ambientes vinculados",
   "0b6c86f601844b68": "Nenhum ambiente vinculado",
-  "d50466100b38d76a": "Vincule outra máquina que rode o T3 Code, como uma VPS, para que os agentes daqui possam iniciar e conduzir threads lá.",
+  "db3c412ba3cb3674": [
+    "Link another machine running ",
+    ["product"],
+    ", such as a VPS, so agents here can launch and drive threads there."
+  ],
   "193ef0f7d070bed2": [["via"], " não conseguiu obter um código de pareamento de ", ["target"]],
   "bd3cdefd7c725f7f": "Informe o endereço e um código de pareamento dessa máquina.",
   "0e731b3862330fb5": "Não foi possível vincular o ambiente",
@@ -19169,7 +19173,7 @@
   "f39eb68f8fe1edc6": "Não foi possível verificar este atalho.",
   "3f6cbae9912730a2": "Tente um atalho como Ctrl+Shift+2.",
   "33de3826e1268c6a": "Pressione seu atalho. Esc cancela.",
-  "fe5dae7423558ddf": ["O T3 Code já usa este atalho para \"", ["command"], "\"."],
+  "822a7a4652ff7da0": [["product"], " already uses this for \"", ["command"], "\"."],
   "eb34ce091b425e55": "Verificando atalho…",
   "8babdbdd84de9c84": "Pronto para salvar.",
   "2c6b81d2ab02f19e": "Não foi possível verificar o acesso à captura",

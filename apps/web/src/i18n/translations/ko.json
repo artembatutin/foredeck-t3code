@@ -16454,7 +16454,11 @@
   "03860d65c4052ab5": "이미 연결된 머신을 확인하는 중…",
   "6ae265d3fb660da8": "연결된 환경을 불러올 수 없습니다",
   "0b6c86f601844b68": "연결된 환경 없음",
-  "d50466100b38d76a": "VPS처럼 T3 Code를 실행하는 다른 머신을 연결하면 이곳의 에이전트가 그곳에서 스레드를 시작하고 조작할 수 있습니다.",
+  "db3c412ba3cb3674": [
+    "Link another machine running ",
+    ["product"],
+    ", such as a VPS, so agents here can launch and drive threads there."
+  ],
   "193ef0f7d070bed2": [["via"], "에서 ", ["target"], "의 페어링 코드를 가져오지 못했습니다"],
   "bd3cdefd7c725f7f": "대신 해당 주소와 그곳에서 받은 페어링 코드를 입력하세요.",
   "0e731b3862330fb5": "환경을 연결할 수 없습니다",
@@ -18224,7 +18228,7 @@
   "f39eb68f8fe1edc6": "이 단축키를 확인할 수 없습니다.",
   "3f6cbae9912730a2": "Ctrl+Shift+2 같은 단축키를 사용해 보세요.",
   "33de3826e1268c6a": "단축키를 누르세요. Esc로 취소합니다.",
-  "fe5dae7423558ddf": ["T3 Code가 이미 \"", ["command"], "\"에 이 단축키를 사용합니다."],
+  "822a7a4652ff7da0": [["product"], " already uses this for \"", ["command"], "\"."],
   "eb34ce091b425e55": "단축키 확인 중…",
   "8babdbdd84de9c84": "저장할 준비가 되었습니다.",
   "2c6b81d2ab02f19e": "캡처 액세스를 확인할 수 없습니다",
