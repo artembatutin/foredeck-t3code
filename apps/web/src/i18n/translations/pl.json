@@ -7315,7 +7315,11 @@
   "6d29eb163aa86dc7": ["Wygasa za ", ["duration"]],
   "33097b99f6ffff3b": "Plik jest niedostępny na tym komputerze.",
   "5e082ee6394012c0": "Nie można przeciągnąć pliku",
-  "e053282fe38fdc95": "Niezgodność wersji. Zsynchronizuj klienta i serwer do tej samej wersji T3 Code.",
+  "37de8f1822e80666": [
+    "Version mismatch. Try syncing the client and server to the same ",
+    ["product"],
+    " version."
+  ],
   "5a9071da109c45cb": "Ten plik motywu nie jest prawidłowym formatem JSON.",
   "891e0ec4c7b45484": "Motyw VS Code",
   "a7bcc4ed3e4e3383": "Ten motyw VS Code nie ma koloru \"editor.background\", więc nie ma z czego zbudować palety.",
@@ -8841,10 +8845,12 @@
   "a44c52a5872e5f6a": "Nie udało się skopiować polecenia aktualizacji do schowka.",
   "d301890d58e8e79d": "Clipboard API jest niedostępne podczas kopiowania polecenia ponownego uruchomienia.",
   "2bf4d5fc40e2f0fa": "Nie udało się skopiować polecenia ponownego uruchomienia do schowka.",
-  "5212684812814585": [
-    "Zaktualizować aplikacje desktopowe T3 Code na ",
+  "078108c3e7b7dcd7": [
+    "Update the ",
+    ["product"],
+    " desktop apps on ",
     ["servers"],
-    "? Zostaną zamknięte i ponownie uruchomione na tych komputerach."
+    "? They will close and relaunch on those machines."
   ],
   "4b615738deb70c94": "Zaktualizuj wszystkie",
   "fcd997c4fbc229c5": "Polecenie aktualizacji skopiowane",
@@ -8864,10 +8870,12 @@
     "` używając tego samego podpolecenia i opcji. To nie aktualizuje zainstalowanego polecenia t3."
   ],
   "bb3c0629dd10fa7b": "Nie udało się skopiować polecenia aktualizacji",
-  "1b9a7ec8537ef018": [
-    "Zaktualizować aplikację desktopową T3 Code, która uruchamia ",
+  "f62a29b72043e050": [
+    "Update the ",
+    ["product"],
+    " desktop app that runs the ",
     ["serverLabel"],
-    "? Zostanie zamknięta i ponownie uruchomiona na tym komputerze."
+    "? It will close and relaunch on that machine."
   ],
   "791034d8f578b489": "Skopiuj polecenie aktualizacji",
   "e57d9acafee56822": "Skopiuj polecenie ponownego uruchomienia",

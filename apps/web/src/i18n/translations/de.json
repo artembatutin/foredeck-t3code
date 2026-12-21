@@ -6630,7 +6630,11 @@
   "6d29eb163aa86dc7": ["Läuft in ", ["duration"], " ab"],
   "33097b99f6ffff3b": "Die Datei ist auf diesem Computer nicht verfügbar.",
   "5e082ee6394012c0": "Datei kann nicht gezogen werden",
-  "e053282fe38fdc95": "Versionskonflikt. Bringe Client und Server auf dieselbe T3-Code-Version.",
+  "37de8f1822e80666": [
+    "Version mismatch. Try syncing the client and server to the same ",
+    ["product"],
+    " version."
+  ],
   "5a9071da109c45cb": "Diese Design-Datei ist kein gültiges JSON.",
   "891e0ec4c7b45484": "VS-Code-Design",
   "a7bcc4ed3e4e3383": "Dieses VS-Code-Design hat keine Farbe „editor.background“, daher lässt sich keine Palette daraus erstellen.",
@@ -8100,10 +8104,12 @@
   "a44c52a5872e5f6a": "Der Update-Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "d301890d58e8e79d": "Die Zwischenablage-API ist beim Kopieren des Neustart-Befehls nicht verfügbar.",
   "2bf4d5fc40e2f0fa": "Der Neustart-Befehl konnte nicht in die Zwischenablage kopiert werden.",
-  "5212684812814585": [
-    "Die T3-Code-Desktop-Apps auf ",
+  "078108c3e7b7dcd7": [
+    "Update the ",
+    ["product"],
+    " desktop apps on ",
     ["servers"],
-    " aktualisieren? Sie werden auf diesen Rechnern geschlossen und neu gestartet."
+    "? They will close and relaunch on those machines."
   ],
   "4b615738deb70c94": "Alle aktualisieren",
   "fcd997c4fbc229c5": "Update-Befehl kopiert",
@@ -8123,10 +8129,12 @@
     "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
   ],
   "bb3c0629dd10fa7b": "Update-Befehl konnte nicht kopiert werden",
-  "1b9a7ec8537ef018": [
-    "Die T3-Code-Desktop-App aktualisieren, auf der ",
+  "f62a29b72043e050": [
+    "Update the ",
+    ["product"],
+    " desktop app that runs the ",
     ["serverLabel"],
-    " läuft? Sie wird auf diesem Rechner geschlossen und neu gestartet."
+    "? It will close and relaunch on that machine."
   ],
   "791034d8f578b489": "Update-Befehl kopieren",
   "e57d9acafee56822": "Neustart-Befehl kopieren",

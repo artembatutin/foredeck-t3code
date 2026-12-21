@@ -5890,7 +5890,11 @@
   "6d29eb163aa86dc7": [["duration"], " 后过期"],
   "33097b99f6ffff3b": "这台计算机上无法使用该文件。",
   "5e082ee6394012c0": "无法拖动文件",
-  "e053282fe38fdc95": "版本不一致。请让客户端和服务器使用相同的 T3 Code 版本。",
+  "37de8f1822e80666": [
+    "Version mismatch. Try syncing the client and server to the same ",
+    ["product"],
+    " version."
+  ],
   "5a9071da109c45cb": "主题文件不是有效的 JSON。",
   "891e0ec4c7b45484": "VS Code 主题",
   "a7bcc4ed3e4e3383": "该 VS Code 主题没有“editor.background”颜色，无法据此生成配色。",
@@ -7324,10 +7328,12 @@
   "a44c52a5872e5f6a": "无法将更新命令复制到剪贴板。",
   "d301890d58e8e79d": "复制重新启动命令时剪贴板 API 不可用。",
   "2bf4d5fc40e2f0fa": "无法将重新启动命令复制到剪贴板。",
-  "5212684812814585": [
-    "要更新 ",
+  "078108c3e7b7dcd7": [
+    "Update the ",
+    ["product"],
+    " desktop apps on ",
     ["servers"],
-    " 上的 T3 Code 桌面应用吗？它们会在那些机器上关闭并重新启动。"
+    "? They will close and relaunch on those machines."
   ],
   "4b615738deb70c94": "全部更新",
   "fcd997c4fbc229c5": "已复制更新命令",
@@ -7347,10 +7353,12 @@
     "` 重新启动。这不会更新已安装的 t3 命令。"
   ],
   "bb3c0629dd10fa7b": "无法复制更新命令",
-  "1b9a7ec8537ef018": [
-    "要更新运行 ",
+  "f62a29b72043e050": [
+    "Update the ",
+    ["product"],
+    " desktop app that runs the ",
     ["serverLabel"],
-    " 的 T3 Code 桌面应用吗？它将在那台机器上关闭并重新启动。"
+    "? It will close and relaunch on that machine."
   ],
   "791034d8f578b489": "复制更新命令",
   "e57d9acafee56822": "复制重启命令",
