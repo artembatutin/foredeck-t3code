@@ -7,6 +7,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { DesktopAppActivationRequest } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
+import { APP_BASE_NAME } from "../branding";
 import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
 import { m } from "../i18n/messages";
 import { newProjectId } from "../lib/utils";
@@ -74,7 +75,7 @@ export function useOpenLocalWorkspace() {
           const error = squashAtomCommandFailure(result);
           throw error instanceof Error
             ? error
-            : new Error(m(msg("T3 Code could not add the project.")));
+            : new Error(m(msg`${{ product: APP_BASE_NAME }} could not add the project.`));
         }
         return projectId;
       },

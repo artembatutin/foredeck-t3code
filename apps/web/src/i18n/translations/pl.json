@@ -10055,7 +10055,7 @@
     ["error"],
     " Pojawi się na pasku bocznym, gdy ten klient nadrobi opóźnienie."
   ],
-  "d2c9a067a5175e4c": "T3 Code nie mógł dodać projektu.",
+  "ac2a18ec1c30887d": [["product"], " could not add the project."],
   "fb68ae7ea4686b5e": "Połącz wybrane środowisko i spróbuj ponownie.",
   "12c17fc60b42a941": ["Połącz ", ["environment"], " i spróbuj ponownie."],
   "03a98c96b3759e56": [["title"], " na bieżącym środowisku"],
@@ -10094,7 +10094,7 @@
     ["command"],
     " w terminalu na tym komputerze."
   ],
-  "540d71acaee1e158": "T3 Code nie mógł otworzyć nowego wątku.",
+  "9c9d13d0c1f24ee6": [["product"], " could not open a new thread."],
   "6e01e12de3f3f856": "Ten komputer nie może rozpoczynać wątków bez projektu.",
   "2154e532c4f5d9e7": "Rozpoczynanie triażu…",
   "73a5d7d37a9886ae": "Działania na wątkach niedostępne",
@@ -13789,7 +13789,7 @@
   "4c55f95d7bf70897": "Nie udało się odczytać ustawień",
   "a88b5d1676f9a308": "Nadal trwa łączenie",
   "a57764994115b134": "Nie udało się wczytać zapisanych ustawień.",
-  "ea18b97c64846a15": "T3 Code nie mógł potwierdzić tego obszaru roboczego.",
+  "6126d38e342fa1ac": [["product"], " could not confirm this workspace."],
   "cc423ba542c74378": "Przeładuj",
   "d3552539c76d387a": "Osiągnięto limit skanowania. Niektóre projekty lub rozmowy mogą nie zostać uwzględnione.",
   "27e2c59b9e59f246": "To połączenie nie może importować projektów ani historii wątków.",
@@ -14275,7 +14275,11 @@
     " tutaj nie oferuje, więc użyto jego domyślnego modelu."
   ],
   "4b20f4873b1cf837": "Żaden z Twoich komputerów nie może teraz rozpocząć wątku bez projektu.",
-  "fb8af8e37b486a3b": "Ten komputer nie może klonować z linku. Zaktualizuj na nim T3 Code lub sklonuj repozytorium z palety poleceń.",
+  "1317c42742343792": [
+    "This machine cannot clone from a link. Update ",
+    ["product"],
+    " on it, or clone the repository from the command palette."
+  ],
   "d15324f768b3e25e": "Klonowanie rozpoczęło się, ale projekt się nie pojawił.",
   "59be9c259fa76f57": ["Klonowanie ", ["repository"]],
   "1fe57bd1a1dcff23": "Otwórz ten link ponownie po zakończeniu klonowania.",

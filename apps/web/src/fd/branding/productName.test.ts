@@ -37,6 +37,11 @@ const FILES_THAT_NAME_THE_APP = [
   "components/settings/CliCommandSettingsRow.tsx",
   "components/settings/SecretsSettings.tsx",
   "components/settings/KeybindingsSettings.tsx",
+  "desktopAppActivation.ts",
+  "components/promptLinks/NewThreadLinkView.tsx",
+  "hooks/useStartTriage.ts",
+  "hooks/useOpenLocalWorkspace.ts",
+  "components/onboarding/FirstRunGate.tsx",
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
