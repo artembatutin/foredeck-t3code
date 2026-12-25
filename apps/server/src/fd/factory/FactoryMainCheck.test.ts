@@ -29,7 +29,12 @@ import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import { WorkService } from "../work-management/index.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
-import { alreadyPassed, runsAgain, workspaceIdentity } from "./FactoryMainCheck.ts";
+import {
+  alreadyPassed,
+  LAST_PASSED_ENV,
+  runsAgain,
+  workspaceIdentity,
+} from "./FactoryMainCheck.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as Factory from "./index.ts";
 import { realTaskFolders } from "./testkit/deliveryHarness.ts";
@@ -556,6 +561,48 @@ describe("FactoryMainCheck.run", () => {
         assert.strictEqual(yield* runCount(folder), 2);
         assert.strictEqual(again.commit, first.commit);
         assert.deepStrictEqual(yield* recorded, Option.some(again));
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("gives each check the last commit a check passed on, kept through a failure", () =>
+    Effect.gen(function* () {
+      const { root, merged, other } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-env-" });
+      const failFlag = path.join(folder, "fail");
+      yield* Effect.gen(function* () {
+        // Prints what it was given, and fails while the flag file exists.
+        yield* setMainCheck({
+          mainCheckCommand: node(
+            `console.log("last passed [" + process.env.${LAST_PASSED_ENV} + "]");
+             if (require("fs").existsSync(${JSON.stringify(failFlag)})) process.exit(1);`,
+          ),
+        });
+        const given = (result: { readonly logPath: string }) =>
+          readLog(result.logPath).pipe(Effect.map((log) => log.match(/last passed \[(.*)\]/)?.[1]));
+
+        // No check passed yet: an empty variable.
+        const first = Option.getOrThrow(yield* run);
+        assert.deepInclude(first, { commit: merged, passed: true, lastPassedCommit: merged });
+        assert.strictEqual(yield* given(first), "");
+
+        const later = yield* pushAnother(other);
+        yield* fileSystem.writeFileString(failFlag, "");
+        const failed = Option.getOrThrow(yield* run);
+        assert.deepInclude(failed, { commit: later, passed: false, lastPassedCommit: merged });
+        assert.strictEqual(yield* given(failed), merged);
+
+        // After the failure, still the commit that last passed.
+        yield* fileSystem.remove(failFlag);
+        const fixed = Option.getOrThrow(yield* run);
+        assert.deepInclude(fixed, { commit: later, passed: true, lastPassedCommit: later });
+        assert.strictEqual(yield* given(fixed), merged);
+
+        // Run again on the commit that passed: never that commit itself.
+        const again = Option.getOrThrow(yield* run);
+        assert.strictEqual(yield* given(again), "");
       }).pipe(Effect.provide(layerFor(root)));
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );

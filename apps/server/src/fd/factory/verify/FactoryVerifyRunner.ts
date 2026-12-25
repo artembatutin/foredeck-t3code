@@ -184,6 +184,8 @@ export class FactoryVerifyRunner extends Context.Service<
       readonly worktreePath: string;
       readonly commands: ReadonlyArray<FactoryCommand>;
       readonly timeoutMinutes: number;
+      /** Variables added to the server's environment for every command. */
+      readonly env?: Readonly<Record<string, string>>;
     }) => Effect.Effect<
       { readonly code: number | null; readonly timedOut: boolean; readonly logPath: string },
       | FactoryVerifyCommandError
@@ -220,6 +222,8 @@ const make = Effect.gen(function* () {
     readonly logPath: string;
     /** Appends to a log an earlier command of the same run wrote. */
     readonly append?: boolean;
+    /** Variables added to the server's environment. */
+    readonly env?: Readonly<Record<string, string>> | undefined;
     /** The error for a command that could not be run or read. */
     readonly failed: (cause: ProcessRunner.ProcessRunError) => E;
   }) {
@@ -255,6 +259,7 @@ const make = Effect.gen(function* () {
         command: input.executable,
         args: input.args,
         cwd: input.cwd,
+        ...(input.env === undefined ? {} : { env: input.env }),
         timeout: Duration.minutes(input.timeoutMinutes),
         timeoutBehavior: "timedOutResult",
         maxOutputBytes: BUFFERED_OUTPUT_BYTES,
@@ -415,6 +420,7 @@ const make = Effect.gen(function* () {
           cwd: input.worktreePath,
           logPath,
           append: index > 0,
+          env: input.env,
           failed: (cause) => new FactoryVerifyCommandError({ path: input.worktreePath, cause }),
         });
         ended = { code, timedOut };
