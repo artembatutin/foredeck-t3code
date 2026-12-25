@@ -93,7 +93,8 @@ function mobileColors(appearance: "light" | "dark"): ThemeColors {
   return {
     canvas: c.bg,
     chrome: c.bg,
-    toolbar: c.surface,
+    // Dark grouped cards use the surface, so a dark header stays on the page to keep them distinct.
+    toolbar: appearance === "dark" ? c.bg : c.surface,
     toolbarForeground: c.text,
     toolbarBorder: c.border,
     toolbarControl: c.surface,

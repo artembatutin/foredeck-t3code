@@ -167,12 +167,12 @@ export function useOpenAssistant() {
     opening.add(key);
     setPending(true);
     setFailure(null);
-    try {
-      setFailure(await run(environmentId, projectId));
-    } finally {
-      opening.delete(key);
-      setPending(false);
-    }
+    await run(environmentId, projectId)
+      .then(setFailure)
+      .finally(() => {
+        opening.delete(key);
+        setPending(false);
+      });
   };
 
   return { open, pending, failure };
