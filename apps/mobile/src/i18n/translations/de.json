@@ -16,10 +16,12 @@
   "ece7c59acc26a52f": "Deltas werden aufgelöst",
   "72ff7998c0bc5796": "Dateien werden ausgecheckt",
   "f999afca00c8768e": "Stockt",
-  "1c0b60942485e277": [["organization"], " verwaltet die Updates von T3 Code."],
-  "3790963245580be2": [
+  "4b14566eb5ed0f81": [["organization"], " manages ", ["product"], " updates."],
+  "5158052b5d55ff38": [
     ["organization"],
-    " verwaltet die Updates von T3 Code. Nur stabile Versionen können installiert werden."
+    " manages ",
+    ["product"],
+    " updates. Only stable releases can be installed."
   ],
   "78f24f0bffc911e5": [["organization"], " beschränkt Threads auf „Beaufsichtigt“."],
   "3d01047596ba4f86": [
@@ -60,7 +62,11 @@
   "173fdc5b4643db9d": "Auf diesem Rechner nicht installiert.",
   "844111bf06abda7b": "Benötigt Zugriff auf den Schlüsselbund, um die Cookies zu lesen.",
   "5200d1e06ba2b6af": "Kein Verschlüsselungsschlüssel in deinem Schlüsselbund. Melde dich einmal in diesem Browser an und versuche es dann erneut.",
-  "5ca851d41763ed6e": "Gib T3 Code in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
+  "8290cda57878ad2f": [
+    "Give ",
+    ["product"],
+    " Full Disk Access in System Settings → Privacy & Security, then retry."
+  ],
   "0014fd338f658c7e": "Beende zuerst den Browser, damit seine Cookie-Datenbank gelesen werden kann.",
   "a9c9b92f663fa340": "Der Import aus diesem Browser ist auf dieser Plattform nicht möglich.",
   "d8429a8868b599d8": "Auf den System-Schlüsselbund konnte nicht zugegriffen werden. Stelle sicher, dass der Schlüsselbund deines Desktops läuft und entsperrt ist, und versuche es dann erneut.",
@@ -3196,7 +3202,11 @@
   "86fd5e56fce46f08": "Konfigurierter Hook",
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
-  "ec72bcb7a2beb08b": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. T3 Code kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
+  "9b29ccf74b29cd0d": [
+    "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ",
+    ["product"],
+    " can't turn these off, so check the request and approve it if it's what you expect."
+  ],
   "1c7d050a23500052": [
     [
       "count",
@@ -7688,22 +7698,6 @@
   ],
   "6d9d3cb2e12af0d4": "Nachweispfade",
   "b6bcd5a674924f68": "Pull Requests",
-  "399998f7ef2e4730": "Review anzeigen",
-  "4bf7edf61602629b": "JSON anzeigen",
-  "4337f1828110da57": ["Hohe Schwere (", ["count"], ")"],
-  "f271a1f788cb34bc": ["Mittlere Schwere (", ["count"], ")"],
-  "f98c8644ebc374ff": ["Niedrige Schwere (", ["count"], ")"],
-  "098b9e2f07fce0ea": "Verifiziert",
-  "d291c68d83db2c91": "Fehlgeschlagen",
-  "55250512f6deb3b0": "Ungetestet",
-  "c30a10c5701f1761": "Factory-Review",
-  "da71c5d7f336c657": "Bestanden",
-  "270f17cdcab2a354": "Änderungen erforderlich",
-  "f498622283676a30": "Erforderlich",
-  "e2308f51e089a1a7": "Optional",
-  "9b9821869a1432e6": "Akzeptanz",
-  "a23adc330fb9a3a3": "Weniger anzeigen",
-  "c269e209043238c5": "Mehr anzeigen",
   "833b222fdf25ca0c": "Notizen des Reviewers",
   "92a3f5b9f07b7d82": [
     [
@@ -7885,6 +7879,22 @@
     ],
     " zusammengeführt."
   ],
+  "399998f7ef2e4730": "Review anzeigen",
+  "4bf7edf61602629b": "JSON anzeigen",
+  "4337f1828110da57": ["Hohe Schwere (", ["count"], ")"],
+  "f271a1f788cb34bc": ["Mittlere Schwere (", ["count"], ")"],
+  "f98c8644ebc374ff": ["Niedrige Schwere (", ["count"], ")"],
+  "098b9e2f07fce0ea": "Verifiziert",
+  "d291c68d83db2c91": "Fehlgeschlagen",
+  "55250512f6deb3b0": "Ungetestet",
+  "c30a10c5701f1761": "Factory-Review",
+  "da71c5d7f336c657": "Bestanden",
+  "270f17cdcab2a354": "Änderungen erforderlich",
+  "f498622283676a30": "Erforderlich",
+  "e2308f51e089a1a7": "Optional",
+  "9b9821869a1432e6": "Akzeptanz",
+  "a23adc330fb9a3a3": "Weniger anzeigen",
+  "c269e209043238c5": "Mehr anzeigen",
   "7c277a8e814ddfc6": "Gesprächs-Snapshots · wähle ein Repository, um seinen Diff zu lesen",
   "86f77ff50bf1662e": [
     "Snapshots von Runde ",
@@ -8052,6 +8062,9 @@
     ["key"],
     " hat sich seit dem Laden geändert. Es wurde neu geladen; versuche es erneut."
   ],
+  "bd28534f6928d496": "Discard your edit?",
+  "501c62fb1608ee03": ["Your changes to ", ["key"], " are not saved."],
+  "b71bcddd9aa77510": "Discard edit",
   "6aa77014b87c242c": [["key"], " hat sich geändert, während du bearbeitet hast."],
   "6ad12eb2170e430e": ["Aktuelle Version: ", ["current"]],
   "d016468aeddc1f00": "(leer)",

@@ -21,15 +21,16 @@ import type {
   WorkItemPatch,
   WorkItemSummary,
 } from "@t3tools/contracts/fd/work-management";
-import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { type StaticScreenProps, useNavigation, usePreventRemove } from "@react-navigation/native";
 import { msg, T, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
+import * as Dialog from "../../components/ui/Dialog";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -141,7 +142,8 @@ function useItemUpdate({ environmentId, item, reload }: SheetProps) {
 
 /**
  * A title or description edit. A stale save keeps the text and shows the current version once it
- * has reloaded; the owner then reapplies their edit on top of it or discards it.
+ * has reloaded; the owner then reapplies their edit on top of it or discards it. Closing a changed
+ * one, by Cancel, a swipe or Back, asks first.
  */
 function TextSheet({
   environmentId,
@@ -159,6 +161,25 @@ function TextSheet({
   const label = field === "title" ? gt`Title` : gt`Description`;
   const current = field === "title" ? (draft.conflict?.current?.title ?? item.title) : item.body;
   const loaded = workDraftConflictReady(draft, item.revision);
+  const leaving = useRef(false);
+  const leave = () => {
+    leaving.current = true;
+    navigation.goBack();
+  };
+  usePreventRemove(workDraftChanged(draft, item), ({ data }) => {
+    if (leaving.current) return navigation.dispatch(data.action);
+    Dialog.alert(gt`Discard your edit?`, gt`Your changes to ${{ key: item.key }} are not saved.`, [
+      { text: gt`Keep editing`, style: "cancel" },
+      {
+        text: gt`Discard edit`,
+        style: "destructive",
+        onPress: () => {
+          leaving.current = true;
+          navigation.dispatch(data.action);
+        },
+      },
+    ]);
+  });
 
   const save = async () => {
     if (!workDraftChanged(draft, item)) return navigation.goBack();
@@ -168,7 +189,7 @@ function TextSheet({
       await updateItem({ environmentId, input: workDraftPatch(item.ref, draft) }),
     );
     setPending(false);
-    if (outcome._tag === "success") return navigation.goBack();
+    if (outcome._tag === "success") return leave();
     if (outcome._tag === "failed") setError(outcome.message);
     if (outcome._tag === "stale") reload();
     setDraft((previous) => settleWorkDraft(previous, outcome) ?? previous);
@@ -218,12 +239,7 @@ function TextSheet({
               disabled={!loaded}
               onPress={() => setDraft((previous) => rebaseWorkDraft(previous, item.revision))}
             />
-            <Button
-              size="compact"
-              tone="text"
-              label={gt`Discard my edit`}
-              onPress={() => navigation.goBack()}
-            />
+            <Button size="compact" tone="text" label={gt`Discard my edit`} onPress={leave} />
           </View>
         </View>
       ) : null}

@@ -331,6 +331,10 @@ vi.mock("./WorkLabelPicker", () => ({
 }));
 import { WorkBoard } from "./WorkBoard";
 import { DraftConflict, WorkItemDetail, type WorkItemSection } from "./WorkItemDetail";
+import { useWorkTextDrafts } from "./textDraft";
+
+// Unsaved title and description edits outlive a panel, so each test starts without any.
+afterEach(() => useWorkTextDrafts.setState({ byKey: {} }));
 
 const ref = {
   sourceId: WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"),
@@ -492,6 +496,95 @@ const sectionsNamed = (view: ReactTestRenderer, label: string) =>
 /** The heading row of a panel section: its title, status and actions. */
 const headingRow = (view: ReactTestRenderer, label: string) =>
   section(view, label).children[0] as ReactTestInstance;
+
+describe("an unsaved description", () => {
+  const otherRef = { sourceId: ref.sourceId, itemId: WorkItemId.make("fd-bbbbbb") };
+  /** Opens an item in a fresh panel, as the page does when the selected item changes. */
+  const open = async (item: WorkItemDetailValue) => {
+    shownItem = item;
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <WorkItemDetail
+          environmentId={EnvironmentId.make("env")}
+          projectId={ProjectId.make("project")}
+          itemRef={item.ref}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    return view;
+  };
+  const descriptionField = (view: ReactTestRenderer) =>
+    view.root.findAll(
+      (node) => node.type === "textarea" && node.props["aria-label"] === "Description",
+    );
+  const startEditing = (view: ReactTestRenderer) =>
+    act(async () => buttonsNamed(headingRow(view, "Description"), "Edit")[0]!.props.onClick());
+  const typeDescription = (view: ReactTestRenderer, value: string) =>
+    act(async () => descriptionField(view)[0]!.props.onChange({ target: { value } }));
+
+  beforeEach(() => atomCommand.mockReset());
+
+  it("survives opening another item and coming back, and is gone after Cancel", async () => {
+    let view = await open(detailItem({ body: "Old" }));
+    await startEditing(view);
+    await typeDescription(view, "Half-written plan");
+    await act(async () => view.unmount());
+
+    view = await open(detailItem({ ref: otherRef, key: "fd-bbbbbb", body: "Other" }));
+    expect(descriptionField(view)).toHaveLength(0);
+    await act(async () => view.unmount());
+
+    view = await open(detailItem({ body: "Old" }));
+    expect(descriptionField(view)[0]?.props.value).toBe("Half-written plan");
+    expect(buttonsNamed(view.root, "Save")).toHaveLength(1);
+    await act(async () => buttonsNamed(view.root, "Cancel")[0]!.props.onClick());
+    expect(descriptionField(view)).toHaveLength(0);
+    await act(async () => view.unmount());
+
+    view = await open(detailItem({ body: "Old" }));
+    expect(descriptionField(view)).toHaveLength(0);
+    await act(async () => view.unmount());
+  });
+
+  it("saves a kept draft against the revision it started from, then forgets it", async () => {
+    let view = await open(detailItem({ body: "Old", revision: "r1" }));
+    await startEditing(view);
+    await typeDescription(view, "New plan");
+    await act(async () => view.unmount());
+
+    // The item changed elsewhere meanwhile; the draft still guards the version it was written on.
+    view = await open(detailItem({ body: "Old", revision: "r2" }));
+    atomCommand.mockResolvedValueOnce({
+      _tag: "Success",
+      value: { ...detailItem({ body: "New plan", revision: "r3" }) },
+    });
+    await act(async () => buttonsNamed(view.root, "Save")[0]!.props.onClick());
+    expect(atomCommand).toHaveBeenCalledWith({
+      environmentId: "env",
+      input: { ref, body: "New plan", expectedRevision: "r1" },
+    });
+    expect(descriptionField(view)).toHaveLength(0);
+    await act(async () => view.unmount());
+
+    view = await open(detailItem({ body: "New plan", revision: "r3" }));
+    expect(descriptionField(view)).toHaveLength(0);
+    await act(async () => view.unmount());
+  });
+
+  it("is not kept when it changes nothing", async () => {
+    let view = await open(detailItem({ body: "Old" }));
+    await startEditing(view);
+    await typeDescription(view, "Old");
+    await act(async () => view.unmount());
+    expect(useWorkTextDrafts.getState().byKey).toEqual({});
+
+    view = await open(detailItem({ body: "Old" }));
+    expect(descriptionField(view)).toHaveLength(0);
+    await act(async () => view.unmount());
+  });
+});
 
 it("shows only an Add link button on the Description's heading row with no relationships", async () => {
   const view = await renderDetail(detailItem());

@@ -25,7 +25,25 @@ const { Button } = vi.hoisted(() => ({
 vi.mock("react-native", () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ goBack: vi.fn() }) }));
+// Leaving the sheet, by Cancel, a swipe or Back, is a removal the screen's guard sees first.
+const nav = vi.hoisted(() => ({
+  guard: null as { prevent: boolean; onPrevent: (event: unknown) => void } | null,
+  removed: vi.fn(),
+  alert: vi.fn(),
+}));
+const leaveSheet = () =>
+  act(() => {
+    const action = { type: "GO_BACK" };
+    if (nav.guard?.prevent) nav.guard.onPrevent({ data: { action } });
+    else nav.removed(action);
+  });
+vi.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({ goBack: leaveSheet, dispatch: nav.removed }),
+  usePreventRemove: (prevent: boolean, onPrevent: (event: unknown) => void) => {
+    nav.guard = { prevent, onPrevent };
+  },
+}));
+vi.mock("../../components/ui/Dialog", () => ({ alert: nav.alert }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
@@ -79,7 +97,12 @@ vi.mock("../../state/use-atom-command", () => ({
 vi.mock("./shared", () => ({
   Field: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Rows: ({ children }: { children?: ReactNode }) => <>{children}</>,
-  WorkSheet: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  WorkSheet: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => (
+    <div>
+      {children}
+      {footer}
+    </div>
+  ),
 }));
 vi.mock("./state", () => ({
   useWorkItem: () => ({ item: world.item ?? item, query: { error: null, refresh: vi.fn() } }),
@@ -143,6 +166,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   world.canCreate = true;
   world.item = null;
+  nav.guard = null;
   world.items = [];
   world.versions = {
     versions: [version("1", "1.2"), version("2", "1.3"), version("0", "1.0", true)],
@@ -280,5 +304,62 @@ describe("the Blocked by sheet", () => {
       environmentId: params.environmentId,
       input: { ref, parent: "10005", expectedRevision: "r1" },
     });
+  });
+});
+
+describe("the title and description sheets", () => {
+  const alertButton = (text: string) =>
+    (nav.alert.mock.lastCall![2] as Array<{ text: string; onPress?: () => void }>).find(
+      (button) => button.text === text,
+    )!;
+
+  beforeEach(() => {
+    world.item = { ...item, title: "Ship", body: "Old plan" };
+  });
+
+  it("asks before closing a changed description, and keeps editing or discards", async () => {
+    render("body");
+    await type("New plan", "Description");
+
+    await leaveSheet();
+    expect(nav.alert).toHaveBeenCalledTimes(1);
+    expect(nav.alert.mock.lastCall![0]).toBe("Discard your edit?");
+    expect(nav.removed).not.toHaveBeenCalled();
+
+    // Keep editing leaves the sheet and its text as they were.
+    expect(alertButton("Keep editing").onPress).toBeUndefined();
+    expect((byLabel("Description") as HTMLInputElement).value).toBe("New plan");
+
+    act(() => alertButton("Discard edit").onPress!());
+    expect(nav.removed).toHaveBeenCalledWith({ type: "GO_BACK" });
+  });
+
+  it("asks before closing a changed title", async () => {
+    render("title");
+    await type("Ship it", "Title");
+    await leaveSheet();
+    expect(nav.alert).toHaveBeenCalledTimes(1);
+    expect(nav.removed).not.toHaveBeenCalled();
+  });
+
+  it("closes an unchanged sheet at once", async () => {
+    render("body");
+    await type("New plan", "Description");
+    await type("Old plan", "Description");
+    await leaveSheet();
+    expect(nav.alert).not.toHaveBeenCalled();
+    expect(nav.removed).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes without asking once the edit is saved", async () => {
+    render("body");
+    await type("New plan", "Description");
+    await press("Save");
+    expect(world.commands.updateItem).toHaveBeenCalledWith({
+      environmentId: params.environmentId,
+      input: { ref, body: "New plan", expectedRevision: "r1" },
+    });
+    expect(nav.alert).not.toHaveBeenCalled();
+    expect(nav.removed).toHaveBeenCalledTimes(1);
   });
 });

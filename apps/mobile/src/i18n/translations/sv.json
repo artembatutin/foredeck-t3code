@@ -16,10 +16,12 @@
   "ece7c59acc26a52f": "Löser deltan",
   "72ff7998c0bc5796": "Checkar ut filer",
   "f999afca00c8768e": "Har stannat",
-  "1c0b60942485e277": [["organization"], " hanterar uppdateringar av T3 Code."],
-  "3790963245580be2": [
+  "4b14566eb5ed0f81": [["organization"], " manages ", ["product"], " updates."],
+  "5158052b5d55ff38": [
     ["organization"],
-    " hanterar uppdateringar av T3 Code. Bara stabila versioner kan installeras."
+    " manages ",
+    ["product"],
+    " updates. Only stable releases can be installed."
   ],
   "78f24f0bffc911e5": [["organization"], " begränsar trådar till Övervakat."],
   "3d01047596ba4f86": [["organization"], " begränsar trådar till Godkänn ändringar automatiskt."],
@@ -56,7 +58,11 @@
   "173fdc5b4643db9d": "Inte installerad på den här datorn.",
   "844111bf06abda7b": "Behöver åtkomst till nyckelringen för att läsa sina cookies.",
   "5200d1e06ba2b6af": "Ingen krypteringsnyckel i nyckelringen. Logga in i webbläsaren en gång och försök sedan igen.",
-  "5ca851d41763ed6e": "Ge T3 Code Full skivåtkomst i Systeminställningar → Integritet och säkerhet och försök sedan igen.",
+  "8290cda57878ad2f": [
+    "Give ",
+    ["product"],
+    " Full Disk Access in System Settings → Privacy & Security, then retry."
+  ],
   "0014fd338f658c7e": "Avsluta webbläsaren först så att dess cookie-databas kan läsas.",
   "a9c9b92f663fa340": "Import från den här webbläsaren går inte på den här plattformen.",
   "d8429a8868b599d8": "Systemets nyckelring kunde inte nås. Kontrollera att skrivbordets nyckelring körs och är upplåst och försök sedan igen.",
@@ -3153,7 +3159,11 @@
   "86fd5e56fce46f08": "Konfigurerad hook",
   "983f531acc51c3c2": "Varför får jag den här frågan?",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
-  "ec72bcb7a2beb08b": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. T3 Code kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
+  "9b29ccf74b29cd0d": [
+    "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ",
+    ["product"],
+    " can't turn these off, so check the request and approve it if it's what you expect."
+  ],
   "1c7d050a23500052": [
     [
       "count",
@@ -7581,22 +7591,6 @@
   ],
   "6d9d3cb2e12af0d4": "Beläggsökvägar",
   "b6bcd5a674924f68": "Pull requests",
-  "399998f7ef2e4730": "Visa granskning",
-  "4bf7edf61602629b": "Visa JSON",
-  "4337f1828110da57": ["Hög allvarlighetsgrad (", ["count"], ")"],
-  "f271a1f788cb34bc": ["Medelhög allvarlighetsgrad (", ["count"], ")"],
-  "f98c8644ebc374ff": ["Låg allvarlighetsgrad (", ["count"], ")"],
-  "098b9e2f07fce0ea": "Verifierad",
-  "d291c68d83db2c91": "Misslyckad",
-  "55250512f6deb3b0": "Otestad",
-  "c30a10c5701f1761": "Factory-granskning",
-  "da71c5d7f336c657": "Godkänd",
-  "270f17cdcab2a354": "Ändringar krävs",
-  "f498622283676a30": "Krävs",
-  "e2308f51e089a1a7": "Valfritt",
-  "9b9821869a1432e6": "Acceptans",
-  "a23adc330fb9a3a3": "Visa mindre",
-  "c269e209043238c5": "Visa mer",
   "833b222fdf25ca0c": "Granskarens anteckningar",
   "92a3f5b9f07b7d82": [
     [
@@ -7778,6 +7772,22 @@
     ],
     "."
   ],
+  "399998f7ef2e4730": "Visa granskning",
+  "4bf7edf61602629b": "Visa JSON",
+  "4337f1828110da57": ["Hög allvarlighetsgrad (", ["count"], ")"],
+  "f271a1f788cb34bc": ["Medelhög allvarlighetsgrad (", ["count"], ")"],
+  "f98c8644ebc374ff": ["Låg allvarlighetsgrad (", ["count"], ")"],
+  "098b9e2f07fce0ea": "Verifierad",
+  "d291c68d83db2c91": "Misslyckad",
+  "55250512f6deb3b0": "Otestad",
+  "c30a10c5701f1761": "Factory-granskning",
+  "da71c5d7f336c657": "Godkänd",
+  "270f17cdcab2a354": "Ändringar krävs",
+  "f498622283676a30": "Krävs",
+  "e2308f51e089a1a7": "Valfritt",
+  "9b9821869a1432e6": "Acceptans",
+  "a23adc330fb9a3a3": "Visa mindre",
+  "c269e209043238c5": "Visa mer",
   "7c277a8e814ddfc6": "Ögonblicksbilder av konversationen · välj ett repo för att läsa dess diff",
   "86f77ff50bf1662e": [
     "Ögonblicksbilder för omgång ",
@@ -7945,6 +7955,9 @@
     ["key"],
     " har ändrats sedan det lästes in. Det har lästs in igen; försök igen."
   ],
+  "bd28534f6928d496": "Discard your edit?",
+  "501c62fb1608ee03": ["Your changes to ", ["key"], " are not saved."],
+  "b71bcddd9aa77510": "Discard edit",
   "6aa77014b87c242c": [["key"], " ändrades medan du redigerade."],
   "6ad12eb2170e430e": ["Aktuell version: ", ["current"]],
   "d016468aeddc1f00": "(tom)",
