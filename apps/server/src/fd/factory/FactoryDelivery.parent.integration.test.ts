@@ -102,6 +102,15 @@ const sourceItems = (world: World) =>
     return items;
   }).pipe(Effect.orDie);
 
+/** The bodies of the item's comments, oldest first. */
+const itemComments = (world: World) =>
+  Effect.flatMap(WorkService.WorkService, (work) =>
+    work.getItem(reader, { ref: world.itemRef }),
+  ).pipe(
+    Effect.orDie,
+    Effect.map((item) => item.comments.map(({ body }) => body)),
+  );
+
 const attemptsOf = (deliveryId: FactoryDeliveryId) =>
   Effect.flatMap(FactoryStageRunStore.FactoryStageRunStore, (runs) =>
     runs.listByDelivery(deliveryId),
@@ -307,6 +316,7 @@ describe("Factory parent delivery end to end", () => {
           before.map(({ ref }) => ref.itemId),
           [world.itemRef.itemId],
         );
+        const commentsBefore = yield* itemComments(world);
 
         yield* factory.rejectPlan(planner.deliveryId);
         yield* drainFactory;
@@ -318,15 +328,28 @@ describe("Factory parent delivery end to end", () => {
         assert.deepStrictEqual(state.children, []);
         assert.isNull(state.awaiting);
         // The source lists no new item, and no task, child delivery or thread turn followed. The
-        // item itself now holds the cancelled delivery's result for the owner.
+        // item itself now holds the cancelled delivery's result for the owner, and its one write is
+        // the comment an owner's cancel posts (intended since 2fa0d06237), so only its revision and
+        // update time moved.
         const after = yield* sourceItems(world);
         assert.deepStrictEqual(
           after.map(({ held }) => [held?.ended, held?.outcome]),
           [["delivery", "stopped"]],
         );
+        const unwritten = ({
+          revision: _revision,
+          updatedAt: _updatedAt,
+          ...item
+        }: WorkItemSummary) => item;
         assert.deepStrictEqual(
-          after.map(({ held: _held, ...item }) => item),
-          before,
+          after.map(({ held: _held, ...item }) => unwritten(item)),
+          before.map(unwritten),
+        );
+        const commentsAfter = yield* itemComments(world);
+        assert.deepStrictEqual(commentsAfter.slice(0, -1), commentsBefore);
+        assert.strictEqual(
+          commentsAfter.at(-1),
+          `The delivery was cancelled. Factory delivery ${planner.deliveryId}, update ${commentsBefore.length + 1}.`,
         );
         assert.deepStrictEqual(
           yield* Effect.flatMap(FactoryTaskStore.FactoryTaskStore, (store) =>

@@ -334,7 +334,17 @@ describe("Factory single-item delivery", () => {
           ],
         );
         assert.strictEqual(world.provider.started.length, 2);
-        assert.isFalse(yield* world.exists(world.evidenceDir(author.deliveryId)));
+        // No verify ran: the evidence folder holds only the criteria the first launch classed, an
+        // intended write since 47d5ff6aea.
+        const evidence = world.evidenceDir(author.deliveryId);
+        const fileSystem = yield* FileSystem.FileSystem;
+        assert.deepStrictEqual(yield* fileSystem.readDirectory(evidence), ["criteria.json"]);
+        assert.deepStrictEqual(
+          JSON.parse(
+            yield* fileSystem.readFileString((yield* Path.Path).join(evidence, "criteria.json")),
+          ),
+          { version: 1, criteria: [] },
+        );
       }),
     ),
   );
