@@ -20,7 +20,7 @@ import {
   type SelectionCopyEvent,
   type TextSelectionMenuConfig,
 } from "react-native-enriched-markdown";
-import { factoryReviewCodeBlock } from "../fd/factory";
+import { factoryReviewCodeBlock } from "../fd/factory-review-block";
 import { codeFenceRenderer } from "./codeBlockMarkdown";
 import { HighlightedCodeBlock } from "./HighlightedCodeBlock";
 import { MermaidCodeBlock } from "./MermaidCodeBlock";
