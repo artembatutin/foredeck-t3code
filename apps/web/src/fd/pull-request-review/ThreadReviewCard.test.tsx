@@ -36,7 +36,11 @@ vi.mock("../../components/ui/button", () => ({
   Button: ({ render: _render, ...props }: { render?: unknown }) => <button {...props} />,
 }));
 vi.mock("../../components/ui/badge", () => ({
-  Badge: ({ children }: { children?: ReactNode }) => <span data-badge>{children}</span>,
+  Badge: ({ children, ...props }: { children?: ReactNode }) => (
+    <span data-badge {...props}>
+      {children}
+    </span>
+  ),
 }));
 vi.mock("../../components/ui/checkbox", () => ({
   Checkbox: ({
@@ -284,6 +288,29 @@ it("renders one row per concern with its severity, location, first line and stat
     to: "/$environmentId/$threadId",
     params: { environmentId: "env-1", threadId: "fix-thread" },
   });
+});
+
+it("draws each concern with the shared review row and severity badge", async () => {
+  mocks.proposal = review([
+    concern("blocking", { severity: "blocking" }),
+    concern("nit", { severity: "nit" }),
+  ]);
+  const rows = rowsOf(await render());
+  expect(rows.map((row) => row.props["data-review-row"])).toEqual(["", ""]);
+  expect(
+    rows.map(
+      (row) => row.find((node) => node.props["data-review-badge"] !== undefined).props.variant,
+    ),
+  ).toEqual(["error", "outline"]);
+  const verdict = view!.root.find(
+    (node) => node.props["data-review-badge"] !== undefined && textOf(node) === "Request changes",
+  );
+  expect(verdict.props.variant).toBe("error");
+  expect(
+    textOf(
+      view!.root.find((node) => node.type === "ul" && node.props["aria-label"] === "Not verified"),
+    ),
+  ).toBe("The mobile client");
 });
 
 it("discards a concern and restores it", async () => {

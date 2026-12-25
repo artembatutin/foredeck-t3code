@@ -209,7 +209,7 @@ vi.mock("../../components/ui/menu", () => ({
 }));
 vi.mock("../../components/ui/spinner", () => ({ Spinner: () => <svg /> }));
 vi.mock("../../components/ui/badge", () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Badge: ({ children, ...props }: { children: ReactNode }) => <span {...props}>{children}</span>,
 }));
 vi.mock("../../components/ui/tooltip", () => ({
   Tooltip: ({ children }: { children?: ReactNode }) => children,
@@ -1500,9 +1500,42 @@ describe("reviewer notes on a card ready for review", () => {
     const { card, notes } = await mountReady([passed(1)]);
     expect(notes).toHaveLength(1);
     expect(notes[0]).toContain("The reviewer left 1 note for you.");
-    expect(notes[0]).toContain("Low src/file1.ts:1");
+    expect(notes[0]).toContain("Nitsrc/file1.ts:1Reviewer note 1.");
     expect(notes[0]).toContain("Reviewer note 1.");
     expect(card.indexOf("Reviewer note 1.")).toBeLessThan(card.indexOf("review: 1 low"));
+  });
+
+  it("draws each note with the shared review row, Blocking for one that blocked the commit", async () => {
+    const blocked = { ...finding(2), blocking: true };
+    await mountReady([
+      passed(1, {
+        details: {
+          findings: [finding(1), blocked],
+          criteria: [],
+          missingEvidence: [],
+          omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+        },
+      }),
+    ]);
+    const list = root()
+      .find((node) => node.props["aria-label"] === "Reviewer notes")
+      .find((node) => node.type === "ul" && node.props["aria-label"] === "Review findings");
+    const rows = list.findAll((node) => node.type === "li" && node.props["data-review-row"] === "");
+    expect(
+      rows.map((row) => {
+        const badge = row.find((node) => node.props["data-review-badge"] !== undefined);
+        return [textOf(badge), badge.props.variant];
+      }),
+    ).toEqual([
+      ["Nit", "outline"],
+      ["Blocking", "error"],
+    ]);
+    const button = rows[0]!.find((node) => node.type === "button");
+    expect(button.props["aria-expanded"]).toBe(false);
+    await act(async () => button.props.onClick());
+    expect(
+      list.findAll((node) => node.type === "button" && node.props["aria-expanded"] === true),
+    ).toHaveLength(1);
   });
 
   it("shows only the last review's notes", async () => {

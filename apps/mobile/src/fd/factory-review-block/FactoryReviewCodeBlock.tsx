@@ -1,14 +1,13 @@
-import { decodeFactoryReviewBlock } from "@t3tools/client-runtime/fd/factory";
-import type {
-  FactoryAcceptanceStatus,
-  FactoryFindingSeverity,
-  FactoryReview,
-} from "@t3tools/contracts/fd/factory";
+import {
+  decodeFactoryReviewBlock,
+  factoryFindingSeverity,
+  factoryFindingsInOrder,
+} from "@t3tools/client-runtime/fd/factory";
+import type { FactoryAcceptanceStatus, FactoryReview } from "@t3tools/contracts/fd/factory";
 import { useGT } from "gt-react-native";
 import { useState, type ReactElement } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { StatusPill } from "../../components/StatusPill";
 import { useMarkdownCodeHighlight } from "../../features/threads/markdownCodeHighlightState";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { type HighlightScheme, withTokenStarts } from "../../lib/highlights";
@@ -16,23 +15,19 @@ import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { CodeBlockFrame, CodeBlockHeaderButton } from "../../native/CodeBlockFrame";
 import type { NativeMarkdownTextStyle } from "../../native/SelectableMarkdownText.types";
 import {
-  factoryFindingLocation,
-  factoryReviewFindingGroups,
-  isLongReviewText,
-  REVIEW_CLAMP_LINES,
-} from "./reviewCard";
+  NotVerifiedSection,
+  ReviewBadge,
+  type ReviewTone,
+  ReviewRow,
+  SeverityBadge,
+} from "../review-findings";
+import { factoryFindingLocation } from "./reviewCard";
 
-const TONES = {
-  success: ["bg-adaptive-emerald-500-a12-a16", "text-adaptive-emerald-700-300"],
-  error: ["bg-danger", "text-danger-foreground"],
-  warning: ["bg-warning", "text-warning-foreground"],
-  neutral: ["bg-subtle", "text-foreground-secondary"],
-} as const;
 const STATUS_TONES = {
   verified: "success",
-  failed: "error",
+  failed: "blocking",
   untested: "warning",
-} as const satisfies Record<FactoryAcceptanceStatus, keyof typeof TONES>;
+} as const satisfies Record<FactoryAcceptanceStatus, ReviewTone>;
 
 /** A closed ```json fence holding a Factory review, drawn as a card; undefined leaves the native block. */
 export function factoryReviewCodeBlock(
@@ -129,16 +124,13 @@ function ReviewCard(props: {
 }) {
   const { review, textStyle } = props;
   const gt = useGT();
-  const severityHeading = (severity: FactoryFindingSeverity, count: number) => {
-    switch (severity) {
-      case "high":
-        return gt`High severity (${{ count }})`;
-      case "medium":
-        return gt`Medium severity (${{ count }})`;
-      case "low":
-        return gt`Low severity (${{ count }})`;
-    }
-  };
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (key: string) =>
+    setToggled((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   const statusLabels: Record<FactoryAcceptanceStatus, string> = {
     verified: gt`Verified`,
     failed: gt({ context: "acceptance status" })`Failed`,
@@ -167,111 +159,65 @@ function ReviewCard(props: {
           {gt`Factory review`}
         </Text>
         {review.verdict === "pass" ? (
-          <Pill tone="success" label={gt({ context: "review verdict" })`Pass`} />
+          <ReviewBadge tone="success" label={gt({ context: "review verdict" })`Pass`} />
         ) : (
-          <Pill tone="error" label={gt`Changes required`} />
+          <ReviewBadge tone="blocking" label={gt`Changes required`} />
         )}
       </View>
-      {factoryReviewFindingGroups(review).map(({ severity, findings }) => (
-        <View key={severity} style={styles.section}>
-          <Text style={heading}>{severityHeading(severity, findings.length)}</Text>
-          {findings.map((finding) => (
-            <View key={finding.id} style={styles.entry}>
-              <View style={[styles.row, styles.wrap]}>
-                <Pill
-                  tone={finding.required ? "warning" : "neutral"}
-                  label={finding.required ? gt`Required` : gt`Optional`}
-                />
-                <Text selectable style={[mono, styles.shrink]}>
-                  {factoryFindingLocation(finding.file, finding.line)}
-                </Text>
-              </View>
-              <ClampedText text={finding.detail} textStyle={textStyle} />
-            </View>
-          ))}
+      {review.findings.length > 0 ? (
+        <View accessibilityLabel={gt`Findings`} style={styles.section}>
+          {factoryFindingsInOrder(review.findings).map((finding) => {
+            const key = `finding:${finding.id}`;
+            return (
+              <ReviewRow
+                key={key}
+                badge={<SeverityBadge severity={factoryFindingSeverity(finding)} />}
+                location={factoryFindingLocation(finding.file, finding.line)}
+                text={finding.detail}
+                expanded={toggled.has(key)}
+                onPress={() => toggle(key)}
+              />
+            );
+          })}
         </View>
-      ))}
+      ) : null}
       {review.acceptance.length > 0 ? (
-        <View style={styles.section}>
+        <View accessibilityLabel={gt`Acceptance`} style={styles.section}>
           <Text style={heading}>{gt`Acceptance`}</Text>
-          {review.acceptance.map((entry) => (
-            <View key={entry.criterion} style={styles.entry}>
-              <View style={[styles.row, styles.top]}>
-                <Text style={mono}>{entry.criterion}.</Text>
-                <Text selectable style={[body, styles.grow]}>
-                  {entry.requirement ?? ""}
-                </Text>
-                <Pill tone={STATUS_TONES[entry.status]} label={statusLabels[entry.status]} />
-              </View>
-              <ClampedText text={entry.evidence} textStyle={textStyle} />
-              {entry.paths.length > 0 ? (
-                <Text selectable style={mono}>
-                  {entry.paths.join("\n")}
-                </Text>
-              ) : null}
-            </View>
-          ))}
+          {review.acceptance.map((entry) => {
+            const key = `criterion:${entry.criterion}`;
+            // A criterion that did not pass starts open; choosing it flips that.
+            const expanded = toggled.has(key) !== (entry.status !== "verified");
+            return (
+              <ReviewRow
+                key={key}
+                badge={
+                  <ReviewBadge
+                    tone={STATUS_TONES[entry.status]}
+                    label={statusLabels[entry.status]}
+                  />
+                }
+                location={`${entry.criterion}.`}
+                text={entry.requirement ?? entry.evidence}
+                expanded={expanded}
+                onPress={() => toggle(key)}
+              >
+                {entry.requirement === undefined ? null : (
+                  <Text selectable style={[body, { color: textStyle.mutedColor }]}>
+                    {entry.evidence}
+                  </Text>
+                )}
+                {entry.paths.length > 0 ? (
+                  <Text selectable style={mono}>
+                    {entry.paths.join("\n")}
+                  </Text>
+                ) : null}
+              </ReviewRow>
+            );
+          })}
         </View>
       ) : null}
-      {review.missing_evidence.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={heading}>{gt`Missing evidence`}</Text>
-          {review.missing_evidence.map((missing) => (
-            <View key={missing} style={[styles.row, styles.top]}>
-              <Text style={body}>•</Text>
-              <View style={styles.grow}>
-                <ClampedText text={missing} textStyle={textStyle} />
-              </View>
-            </View>
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function Pill(props: { readonly tone: keyof typeof TONES; readonly label: string }) {
-  const [pillClassName, textClassName] = TONES[props.tone];
-  return (
-    <StatusPill
-      label={props.label}
-      size="compact"
-      pillClassName={pillClassName}
-      textClassName={textClassName}
-    />
-  );
-}
-
-function ClampedText(props: {
-  readonly text: string;
-  readonly textStyle: NativeMarkdownTextStyle;
-}) {
-  const { text, textStyle } = props;
-  const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
-  const long = isLongReviewText(text);
-  const fontSize = textStyle.fontSize * 0.9;
-  return (
-    <View style={styles.clamp}>
-      <Text
-        selectable
-        numberOfLines={long && !expanded ? REVIEW_CLAMP_LINES : undefined}
-        style={{
-          color: textStyle.mutedColor,
-          fontFamily: textStyle.fontFamily,
-          fontSize,
-          lineHeight: fontSize * 1.4,
-        }}
-      >
-        {text}
-      </Text>
-      {long ? (
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setExpanded(!expanded)}>
-          <Text style={{ color: textStyle.linkColor, fontSize }}>
-            {expanded ? gt`Show less` : gt`Show more`}
-          </Text>
-        </Pressable>
-      ) : null}
+      <NotVerifiedSection items={review.missing_evidence} />
     </View>
   );
 }
@@ -280,11 +226,5 @@ const styles = StyleSheet.create({
   content: { padding: 12 },
   card: { gap: 16 },
   section: { gap: 8 },
-  entry: { gap: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  wrap: { flexWrap: "wrap" },
-  top: { alignItems: "flex-start" },
-  grow: { flex: 1, minWidth: 0 },
-  shrink: { flexShrink: 1 },
-  clamp: { alignItems: "flex-start", gap: 2 },
 });
