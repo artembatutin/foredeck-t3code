@@ -6085,15 +6085,21 @@
   "b6696b946a92478c": [["name"], " (installation, när klar)"],
   "28876a1af0f91aaf": [["name"], " (installation)"],
   "88cabe9d3d76aa3c": [["name"], " (när klar)"],
-  "1d532ae8b2574e59": [
-    "Den här prompten är längre än ",
+  "2cca4c2202adf999": [
+    "This prompt is longer than ",
     ["maxLength"],
-    " tecken, så T3 Code öppnade den inte."
+    " characters, so ",
+    ["product"],
+    " did not open it."
   ],
-  "6c259b0d84925fb1": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. T3 Code öppnade den inte.",
-  "5ce2e1997e265e92": "Den här länken pekar på en pull request som T3 Code inte kan läsa.",
+  "f212be7da9428bf3": [
+    "This prompt had only hidden characters, so it may be malicious. ",
+    ["product"],
+    " did not open it."
+  ],
+  "cffe1e0041fcf613": ["This link names a pull request ", ["product"], " cannot read."],
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
-  "a1c2c8fb58478ef7": "Den här länken pekar på ett repo som T3 Code inte kan läsa.",
+  "d8d294da1d701d92": ["This link names a repository ", ["product"], " cannot read."],
   "f6dd82054d2c8b75": [
     "När du stoppar skickar ",
     ["environment"],

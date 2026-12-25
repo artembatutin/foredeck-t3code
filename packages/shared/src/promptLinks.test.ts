@@ -1,3 +1,7 @@
+// @effect-diagnostics nodeBuiltinImport:off - one case reads the link copy from disk.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -10,6 +14,7 @@ import {
   sanitizeLinkedPrompt,
   withoutPromptLinkParams,
 } from "./promptLinks.ts";
+import { parseNewThreadLink as parseTranslatedNewThreadLink } from "./promptLinksCopy.ts";
 import { hostedThreadLink } from "./threadLinks.ts";
 
 describe("sanitizeLinkedPrompt", () => {
@@ -93,6 +98,26 @@ describe("parseNewThreadLink", () => {
       parseNewThreadLink(new URLSearchParams({ prompt: "x", repo: treeLink }).toString()).ok,
     ).toBe(false);
     expect(parseNewThreadLink(`?prompt=${"x".repeat(8_001)}`).ok).toBe(false);
+  });
+
+  it("names Foredeck in the reason a link is refused", () => {
+    for (const parse of [parseNewThreadLink, parseTranslatedNewThreadLink]) {
+      const tooLong = parse(`?prompt=${"x".repeat(8_001)}`);
+      expect(tooLong.ok).toBe(false);
+      expect(!tooLong.ok && tooLong.error).toMatch(/, so Foredeck did not open it\.$/);
+      expect(parse("?prompt=x&repo=../etc")).toEqual({
+        ok: false,
+        error: "This link names a repository Foredeck cannot read.",
+      });
+    }
+  });
+
+  it("names the app from FOREDECK_PRODUCT_NAME, not T3 Code", () => {
+    for (const file of ["promptLinks.ts", "promptLinksCopy.ts"]) {
+      const source = NodeFS.readFileSync(NodePath.join(import.meta.dirname, file), "utf8");
+      expect(source).not.toContain("T3 Code");
+      expect(source).toContain("FOREDECK_PRODUCT_NAME");
+    }
   });
 });
 

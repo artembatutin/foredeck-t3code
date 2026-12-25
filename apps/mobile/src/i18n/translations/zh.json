@@ -5512,11 +5512,21 @@
   "b6696b946a92478c": [["name"], "（设置，收尾时）"],
   "28876a1af0f91aaf": [["name"], "（设置）"],
   "88cabe9d3d76aa3c": [["name"], "（收尾时）"],
-  "1d532ae8b2574e59": ["此提示词超过 ", ["maxLength"], " 个字符，因此 T3 Code 未打开它。"],
-  "6c259b0d84925fb1": "此提示词只包含隐藏字符，可能是恶意内容。T3 Code 未打开它。",
-  "5ce2e1997e265e92": "此链接指向 T3 Code 无法读取的 pull request。",
+  "2cca4c2202adf999": [
+    "This prompt is longer than ",
+    ["maxLength"],
+    " characters, so ",
+    ["product"],
+    " did not open it."
+  ],
+  "f212be7da9428bf3": [
+    "This prompt had only hidden characters, so it may be malicious. ",
+    ["product"],
+    " did not open it."
+  ],
+  "cffe1e0041fcf613": ["This link names a pull request ", ["product"], " cannot read."],
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
-  "a1c2c8fb58478ef7": "此链接指向 T3 Code 无法读取的仓库。",
+  "d8d294da1d701d92": ["This link names a repository ", ["product"], " cannot read."],
   "f6dd82054d2c8b75": [
     "停止录音后，",
     ["environment"],
