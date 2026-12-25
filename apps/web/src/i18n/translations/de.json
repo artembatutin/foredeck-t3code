@@ -18849,7 +18849,7 @@
   "cd3bbca43f9ed096": "Die ausgewählten Ziele verwenden unterschiedliche Streaming-Modi.",
   "8875da1dd20012e8": "Antwort-Streaming auf Standard zurücksetzen",
   "474db3fce8eb73f9": "Updates",
-  "c509b1f3f867965e": "Installierte Anbieter-CLIs auf neuere Versionen prüfen und Aktualisierungen des Modellkatalogs abrufen. Wenn aus, erscheinen neue Modelle eventuell nicht.",
+  "fa65ca4092c463a8": "Check installed provider CLIs for newer available versions.",
   "0f07e21a024523ec": "Update-Prüfung für Anbieter auf Standard zurücksetzen",
   "be59e72e2dd9153b": "Anbieterversionen prüfen",
   "300f34b1fe2a3b6a": "Unterbrochene Threads nach einem Update, Absturz oder Neustart des Rechners in den ausgewählten Umgebungen automatisch fortsetzen.",

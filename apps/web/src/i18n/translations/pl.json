@@ -20259,7 +20259,7 @@
   "cd3bbca43f9ed096": "Wybrane cele używają różnych trybów streamowania.",
   "8875da1dd20012e8": "Zresetuj streamowanie odpowiedzi do domyślnego",
   "474db3fce8eb73f9": "Aktualizacje",
-  "c509b1f3f867965e": "Sprawdzaj, czy dla zainstalowanych CLI dostawców są nowsze wersje, i pobieraj aktualizacje katalogu modeli. Gdy wyłączone, nowe modele mogą się nie pojawiać.",
+  "fa65ca4092c463a8": "Check installed provider CLIs for newer available versions.",
   "0f07e21a024523ec": "Zresetuj sprawdzanie aktualizacji dostawców do domyślnego",
   "be59e72e2dd9153b": "Sprawdzaj wersje dostawców",
   "300f34b1fe2a3b6a": "Automatycznie wznawiaj przerwane wątki po aktualizacji, awarii lub restarcie komputera na wybranych środowiskach.",
