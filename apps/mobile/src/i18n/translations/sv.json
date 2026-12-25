@@ -11140,7 +11140,7 @@
   "ce7cbc4e256df670": "Server- och leverantörsuppdateringar",
   "474db3fce8eb73f9": "Uppdateringar",
   "09f80834666668e9": "Sök efter leverantörsuppdateringar",
-  "a3835242b9d3f31e": "Sök efter nyare versioner av installerade leverantörs-CLI:er och hämta uppdateringar av modellkatalogen. När det är avstängt visas nya modeller kanske inte.",
+  "bb0e120d2404a5cd": "Check installed provider CLIs for newer versions.",
   "c215cdcdd8d10f69": "Fortsätt efter omstart",
   "cc219dda86f357ab": "Återuppta avbrutna trådar efter en uppdatering eller omstart.",
   "ed2b58aa84b4ca1c": "Håll vaken medan agenter arbetar",

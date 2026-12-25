@@ -11,10 +11,10 @@ const provideEnv = (env: Readonly<Record<string, string>>) =>
 it.effect("rejects malformed or insecure hosted app URLs", () =>
   Effect.gen(function* () {
     for (const value of [
-      "app.t3.codes",
-      "http://app.t3.codes",
-      "https://app.t3.codes/nested",
-      "https://app.t3.codes?alias=true",
+      "hosted.test",
+      "http://hosted.test",
+      "https://hosted.test/nested",
+      "https://hosted.test?alias=true",
     ]) {
       const result = yield* hostedAppUrlConfig.pipe(
         provideEnv({ T3CODE_HOSTED_APP_URL: value }),
@@ -22,5 +22,15 @@ it.effect("rejects malformed or insecure hosted app URLs", () =>
       );
       assert.isTrue(Result.isFailure(result), value);
     }
+  }),
+);
+
+it.effect("links open the app itself unless a hosted app is configured", () =>
+  Effect.gen(function* () {
+    assert.strictEqual(yield* hostedAppUrlConfig.pipe(provideEnv({})), "t3code:/");
+    assert.strictEqual(
+      yield* hostedAppUrlConfig.pipe(provideEnv({ T3CODE_HOSTED_APP_URL: "https://hosted.test" })),
+      "https://hosted.test",
+    );
   }),
 );
