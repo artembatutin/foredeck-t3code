@@ -1072,8 +1072,9 @@ describe("authority that no longer holds at a delivery's opening", () => {
   });
 });
 
-describe("what the handoff refuses, writing nothing", () => {
-  it.live("a multi-repository project is refused at enqueue and never claimed", () => {
+describe("a project of several repositories", () => {
+  // e466a13bb8 removed the refusal of Factory starts in such a project on purpose.
+  it.live("an assignment made after the project gains a repository is accepted and queued", () => {
     const spy = spyOnFactoryPort();
     return withProject(
       verifyCommands.passes,
@@ -1083,11 +1084,8 @@ describe("what the handoff refuses, writing nothing", () => {
           const path = yield* Path.Path;
           const projects = yield* ProjectService.ProjectService;
           yield* startAssistantThread(world);
-          const ref = yield* agreeAndCapture(world, "queued-first");
-          yield* assignToFactory(world, "queued-first");
           yield* agreeAndCapture(world, "export");
 
-          // The project gains a second repository, with one assignment already queued.
           const other = path.join(path.dirname(world.root), "beta");
           yield* fileSystem.makeDirectory(other);
           yield* git(other, ["init", "-b", "main"]);
@@ -1100,25 +1098,18 @@ describe("what the handoff refuses, writing nothing", () => {
             ],
           });
 
-          const before = yield* writtenRows;
-          const refused = yield* Effect.flip(assignToFactory(world, "export"));
-          assert.include(refused.message, "Multi-repository");
-          assert.deepStrictEqual(yield* writtenRows, before);
+          const accepted = yield* assignToFactory(world, "export");
+          assert.strictEqual(accepted.executor, "factory");
+          assert.strictEqual(accepted.state, "queued");
+          assert.strictEqual((yield* assignmentOf("export")).state, "queued");
           assert.strictEqual(yield* countOf("fd_assistant_assignments"), 1);
-
-          // What was queued before is not eligible while the project stays that way.
-          yield* tick;
-          yield* tick;
-          assert.strictEqual((yield* assignmentOf("queued-first")).state, "queued");
-          assert.strictEqual(spy.count("start"), 0);
-          assert.deepStrictEqual(yield* deliveriesOf(ref), []);
-          assert.strictEqual(yield* countOf("fd_assistant_managed_roots"), 0);
-          assert.strictEqual(yield* slotsInUse, 0);
         }),
       stack(spy),
     );
   });
+});
 
+describe("what the handoff refuses, writing nothing", () => {
   it.live("a parent, even of a tracker source, is refused, naming Break down", () => {
     const spy = spyOnFactoryPort();
     return withProject(
