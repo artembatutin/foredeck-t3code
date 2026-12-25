@@ -77,7 +77,14 @@ import {
   XIcon,
 } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { type ComponentType, type ReactNode, useRef, useState } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -109,6 +116,7 @@ import {
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
 import { withStatusVersionCounts } from "./versionCounts";
 import { consumeEditEscape, useEditOpener } from "./editEscape";
+import { forgetUnchangedWorkTextDrafts, useWorkTextDraft } from "./textDraft";
 import { WorkItemFieldControls, workPriorityLabel } from "./WorkItemFields";
 import { WorkRelationships } from "./WorkRelationships";
 import { WorkLabelPicker } from "./WorkLabelPicker";
@@ -333,9 +341,15 @@ function LoadedWorkItem({
   const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const canLink = useWorkWritable(environmentId, workCommands.setLink, "links");
   const canStart = useWorkWritable(environmentId, workCommands.startThread, "threads.start");
-  // Each draft keeps the revision it was started from; refreshes below never touch it.
-  const [titleDraft, setTitleDraft] = useState<WorkDraft | null>(null);
-  const [bodyDraft, setBodyDraft] = useState<WorkDraft | null>(null);
+  // Each draft keeps the revision it was started from; refreshes below never touch it. Drafts
+  // outlive the panel, so opening the item again shows an unsaved edit.
+  const [titleDraft, setTitleDraft] = useWorkTextDraft(environmentId, item.ref, "title");
+  const [bodyDraft, setBodyDraft] = useWorkTextDraft(environmentId, item.ref, "body");
+  const forgetUnchangedDrafts = useEffectEvent(() =>
+    forgetUnchangedWorkTextDrafts(environmentId, item),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closing the item forgets the drafts that change nothing, so only real edits outlive it
+  useEffect(() => () => forgetUnchangedDrafts(), []);
   const [relationshipsOpen, setRelationshipsOpen] = useState(false);
   const {
     attach: attachTitleOpener,
@@ -357,8 +371,6 @@ function LoadedWorkItem({
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   const [startTarget, setStartTarget] = useState<StartWorkThreadTarget | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
-
-  // The page keys this component by item, so drafts never carry over to another item.
 
   const shellById = new Map(
     shells
