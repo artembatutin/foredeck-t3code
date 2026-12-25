@@ -172,7 +172,7 @@ export class FactoryWorker extends Context.Service<
     readonly stepThread: (event: FactoryThreadEvent) => Effect.Effect<void, FactoryStoreError>;
     /**
      * Catches up a delivery awaiting an effect whose job died with an earlier process: one safe to
-     * repeat (`isRepeatableEffect`, or a workspace's merge) runs again, any other blocks. One deferred by admission stays
+     * repeat (`isRepeatableEffect`) runs again, any other blocks. One deferred by admission stays
      * marked for redispatch. A parent awaiting a started child takes that start and any approval.
      */
     readonly failInterruptedEffect: (
@@ -1846,12 +1846,8 @@ const make = Effect.gen(function* () {
         if (deferred) {
           return yield* stepLocked(deliveryId, { type: "admission.deferred", effectId: effect.id });
         }
-        // Issued again as the same effect, so it counts once toward the delivery's limits. A
-        // workspace's merge reads each pull request before it asks, so it goes on with the rest.
-        if (
-          isRepeatableEffect(effect) ||
-          (effect.type === "merge_pr" && current.value.state.repositories !== undefined)
-        ) {
+        // Issued again as the same effect, so it counts once toward the delivery's limits.
+        if (isRepeatableEffect(effect)) {
           yield* queueJob({
             delivery: current.value,
             effect,

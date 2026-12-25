@@ -1366,10 +1366,11 @@ clear as `unavailable`. That is safe: by exhaustion, every later wake on that pr
 A deferred effect is recorded twice: as a demand in the assistant's tables and as `admissionWait` in
 Factory's state, with no shared transaction. The demand commits first, so a crash between them leaves
 an awaited effect with a demand and no mark. Factory's boot sweep treats an awaited effect with no job
-as lost, so it first asks `deferredDemand` and re-marks one that was deferred. A lost effect that
-only reads (`isRepeatableEffect` in [`state.ts`](../../apps/server/src/fd/factory/pipeline/state.ts):
-the settle check, the verify command, the fallback reads) is issued again as the same effect, so it
-counts once and a later restart repeats it again; any other blocks, and a deferral read that fails
+as lost, so it first asks `deferredDemand` and re-marks one that was deferred. A lost effect safe to
+repeat (`isRepeatableEffect` in [`state.ts`](../../apps/server/src/fd/factory/pipeline/state.ts):
+the settle check, the verify command, the fallback reads, and the merge, which reads each pull
+request first and asks only at the approved head) is issued again as the same effect, so it counts
+once and a later restart repeats it again; any other blocks, and a deferral read that fails
 reads as not deferred, so it blocks rather than running twice. Each tick also repairs the
 other way, through `ensureDeferred` and `ensureEffectDemand`: a lost mark is written again, a marked
 effect with no demand gets one, and a demand for an effect no longer awaited is dropped with a notice
