@@ -18,6 +18,7 @@ import {
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
 } from "@t3tools/contracts";
 import type { IdleCompactionMode } from "@t3tools/contracts/settings";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import { mFallback, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -75,13 +76,13 @@ export function projectCloneProgressSummary(
 
 /** @public */
 export function managedUpdatesMessage(organization: string, resolve: M = mFallback): string {
-  return resolve(msg`${{ organization }} manages T3 Code updates.`);
+  return resolve(msg`${{ organization }} manages ${{ product: FOREDECK_PRODUCT_NAME }} updates.`);
 }
 
 /** @public */
 export function managedNightlyDeniedMessage(organization: string, resolve: M = mFallback): string {
   return resolve(
-    msg`${{ organization }} manages T3 Code updates. Only stable releases can be installed.`,
+    msg`${{ organization }} manages ${{ product: FOREDECK_PRODUCT_NAME }} updates. Only stable releases can be installed.`,
   );
 }
 
@@ -205,15 +206,13 @@ export function idleCompactionModeLabel(
   return resolve(IDLE_COMPACTION_MODE_LABELS[mode]);
 }
 
-const BROWSER_IMPORT_FAILURE_MESSAGES: Record<BrowserImportFailureReason, string> = {
+const BROWSER_IMPORT_FAILURE_MESSAGES: Record<BrowserImportFailureReason, string | Msg> = {
   notInstalled: msg("Not installed on this machine."),
   needsKeychainApproval: msg("Needs Keychain access to read its cookies."),
   keychainItemMissing: msg(
     "No encryption key in your Keychain. Sign in to that browser once, then retry.",
   ),
-  needsFullDiskAccess: msg(
-    "Give T3 Code Full Disk Access in System Settings → Privacy & Security, then retry.",
-  ),
+  needsFullDiskAccess: msg`Give ${{ product: FOREDECK_PRODUCT_NAME }} Full Disk Access in System Settings → Privacy & Security, then retry.`,
   browserRunning: msg("Quit the browser first so its cookie database can be read."),
   unsupportedPlatform: msg("Importing from this browser isn't possible on this platform."),
   keychainUnavailable: msg(

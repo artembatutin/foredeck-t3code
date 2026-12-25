@@ -16,10 +16,12 @@
   "ece7c59acc26a52f": "Resolvendo deltas",
   "72ff7998c0bc5796": "Fazendo checkout dos arquivos",
   "f999afca00c8768e": "Travado",
-  "1c0b60942485e277": [["organization"], " gerencia as atualizações do T3 Code."],
-  "3790963245580be2": [
+  "4b14566eb5ed0f81": [["organization"], " manages ", ["product"], " updates."],
+  "5158052b5d55ff38": [
     ["organization"],
-    " gerencia as atualizações do T3 Code. Só é possível instalar versões estáveis."
+    " manages ",
+    ["product"],
+    " updates. Only stable releases can be installed."
   ],
   "78f24f0bffc911e5": [["organization"], " limita as threads a Supervisionado."],
   "3d01047596ba4f86": [["organization"], " limita as threads a Aceitar edições automaticamente."],
@@ -57,7 +59,11 @@
   "173fdc5b4643db9d": "Não instalado nesta máquina.",
   "844111bf06abda7b": "Precisa de acesso ao Keychain para ler os cookies.",
   "5200d1e06ba2b6af": "Não há chave de criptografia no seu Keychain. Entre nesse navegador uma vez e tente novamente.",
-  "5ca851d41763ed6e": "Dê ao T3 Code Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
+  "8290cda57878ad2f": [
+    "Give ",
+    ["product"],
+    " Full Disk Access in System Settings → Privacy & Security, then retry."
+  ],
   "0014fd338f658c7e": "Feche o navegador primeiro para que o banco de dados de cookies possa ser lido.",
   "a9c9b92f663fa340": "Não é possível importar deste navegador nesta plataforma.",
   "d8429a8868b599d8": "Não foi possível acessar o keyring do sistema. Verifique se o keyring da área de trabalho está em execução e desbloqueado e tente novamente.",
@@ -3180,7 +3186,11 @@
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
-  "ec72bcb7a2beb08b": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O T3 Code não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
+  "9b29ccf74b29cd0d": [
+    "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ",
+    ["product"],
+    " can't turn these off, so check the request and approve it if it's what you expect."
+  ],
   "1c7d050a23500052": [
     [
       "count",
