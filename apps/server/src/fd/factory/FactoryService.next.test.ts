@@ -1144,6 +1144,103 @@ describe("FactoryService.startNext over a listing it cannot read whole", () => {
   );
 });
 
+const CONFLICT = ["<<<<<<< HEAD", "Ours.", "=======", "Theirs.", ">>>>>>> other"].join("\n");
+
+describe("FactoryService.startNext past finished task files", () => {
+  const startsHarnessItem = (world: World) =>
+    Effect.gen(function* () {
+      const next = started(yield* startNext({ projectId: world.projectId }));
+      assert.strictEqual(key(next.itemRef), key(world.itemRef));
+      yield* world.launched(next.deliveryId);
+    });
+
+  const holds = (world: World) =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+        type: "nothing_ready",
+        incomplete: true,
+      });
+      assert.deepStrictEqual(yield* deliveredItems(world), []);
+    });
+
+  it.live("starts a Ready item past a done file with a conflict marker", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-e00001", title: "Merged badly", status: "done", day: 9, body: CONFLICT },
+        ]);
+        const work = yield* WorkService.WorkService;
+        const listed = yield* work
+          .listItems(owner, { sourceId: world.itemRef.sourceId, limit: 100 })
+          .pipe(Effect.orDie);
+        // Its status still reads, so Work knows it is finished despite the marker.
+        assert.deepStrictEqual(
+          listed.items.map(({ ref, status, invalid }) => [ref.itemId, status, invalid?.code]),
+          [
+            ["fd-e00001", "done", "conflict_markers"],
+            [world.itemRef.itemId, "todo", undefined],
+          ],
+        );
+        yield* startsHarnessItem(world);
+      }),
+    ),
+  );
+
+  it.live("starts a Ready item past two finished files sharing an id", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-e00002", title: "Twice", status: "done", day: 9, file: "fd-e00002-a" },
+          { id: "fd-e00002", title: "Twice", status: "done", day: 8, file: "fd-e00002-b" },
+        ]);
+        yield* startsHarnessItem(world);
+      }),
+    ),
+  );
+
+  it.live("starts the one Ready item among more than 2,000 finished files", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const finished = FactoryService.NEXT_PAGES_PER_SOURCE * 100 + 1;
+        yield* writeTasks(
+          world,
+          "tasks",
+          Array.from({ length: finished }, (_, index) => ({
+            id: `fd-f${String(index).padStart(5, "0")}`,
+            title: `Finished ${index}`,
+            status: "done" as const,
+            day: 1 + (index % 28),
+          })),
+        );
+        yield* startsHarnessItem(world);
+      }),
+    ),
+  );
+
+  it.live("still holds at a todo file with a conflict marker", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-e00003", title: "Open, merged badly", status: "todo", day: 9, body: CONFLICT },
+        ]);
+        yield* holds(world);
+      }),
+    ),
+  );
+
+  it.live("still holds when a finished and a todo file share an id", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-e00004", title: "Twice", status: "done", day: 9, file: "fd-e00004-a" },
+          { id: "fd-e00004", title: "Twice", status: "todo", day: 8, file: "fd-e00004-b" },
+        ]);
+        yield* holds(world);
+      }),
+    ),
+  );
+});
+
 describe("FactoryService.startNext with concurrent starts", () => {
   it.live("starts each item once when two calls run together", () =>
     withProject(verifyCommands.passes, (world) =>

@@ -2043,9 +2043,10 @@ const make = Effect.gen(function* () {
       incomplete,
     });
     for (const source of sources) {
-      // Markdown lists unreadable task files as unlabeled items of unknown status, which its own
-      // filters would hide, so it is listed whole and filtered here. The remote sources fail the
-      // page instead, so they filter at the source and skip reading every closed issue.
+      // Markdown lists unreadable task files as unlabeled items of unknown status, which a label
+      // or `todo` filter would hide, so it is listed without its finished items only and filtered
+      // here. A finished file, invalid or a duplicate, can never be picked, so it holds nothing.
+      // The remote sources fail the page instead, so they filter at the source.
       const filtered = source.kind !== "markdown";
       let cursor: string | null = null;
       let pages = 0;
@@ -2058,7 +2059,7 @@ const make = Effect.gen(function* () {
             sourceId: source.sourceId,
             ...(filtered
               ? { statuses: ["todo"], ...(label === undefined ? {} : { labels: [label] }) }
-              : {}),
+              : { statuses: ["todo", "in_progress", "unknown"] }),
             limit: NEXT_PAGE,
             ...(cursor === null ? {} : { cursor }),
           }),
