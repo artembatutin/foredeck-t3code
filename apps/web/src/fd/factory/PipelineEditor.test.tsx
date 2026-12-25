@@ -2,7 +2,6 @@ import {
   factorySettingsDraft,
   type FactorySettingsDraft,
   factorySettingsSave,
-  factoryStageStrip,
 } from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
@@ -10,6 +9,10 @@ import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vite-plus/test";
+
+vi.mock("../settings-model-picker", () => ({
+  SettingsModelPicker: () => <div data-model-picker />,
+}));
 
 import { PipelineEditor } from "./PipelineEditor";
 
@@ -50,37 +53,10 @@ vi.mock("../../components/ui/textarea", () => ({
 vi.mock("../../components/ui/switch", () => ({
   Switch: (props: { "aria-label"?: string }) => <input type="checkbox" {...props} />,
 }));
-vi.mock("../../components/ui/select", () => {
-  const Part = ({ children }: { children?: ReactNode }) => <>{children}</>;
-  return {
-    Select: ({ children }: { children?: ReactNode }) => <div data-select>{children}</div>,
-    SelectItem: Part,
-    SelectPopup: Part,
-    SelectTrigger: Part,
-    SelectValue: Part,
-  };
-});
 vi.mock("../../components/ui/toggle-group", () => ({
   ToggleGroup: ({ children }: { children?: ReactNode }) => <div role="group">{children}</div>,
   Toggle: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
-
-/** The checkboxes standing in for switches whose `aria-labelledby` names an element holding `name`. */
-const switchesNamed = (root: ReactTestInstance, name: string) => {
-  const text = (node: ReactTestInstance | string): string =>
-    typeof node === "string" ? node : node.children.map(text).join("");
-  return root.findAll(
-    (node) =>
-      node.type === "input" &&
-      typeof node.props["aria-labelledby"] === "string" &&
-      root.findAll(
-        (label) =>
-          typeof label.type === "string" &&
-          label.props.id === node.props["aria-labelledby"] &&
-          text(label) === name,
-      ).length === 1,
-  );
-};
 
 const SETTINGS = Schema.decodeSync(FactoryProjectSettings)({
   verifyCommand: { executable: "vp", args: ["test"] },
@@ -106,7 +82,8 @@ const render = (
       <PipelineEditor
         draft={draft}
         errors={{}}
-        providers={[]}
+        target={{ environmentId: EnvironmentId.make("env-1"), projectId: ProjectId.make("p1") }}
+        reviewerModel={null}
         disabled={false}
         scheduledStartNotice={scheduledStartNotice}
         onOpenScheduledTasks={onOpenScheduledTasks}
@@ -136,32 +113,13 @@ const rowNames = (root: ReactTestRenderer["root"]) =>
   rows(root).map((row) => row.props.label as string);
 
 describe("PipelineEditor", () => {
-  it("lists the queue choice, then the stage strip's steps under its names and in its order", () => {
-    const strip = factoryStageStrip({ status: "running", stageRuns: [], childIds: [] }).map(
-      (step) => step.label,
-    );
-    expect(strip).toStrictEqual(["Author", "Verify", "Review", "Pull request", "Merge"]);
-    const { root } = render();
-    expect(rowNames(root)).toStrictEqual([
+  it("lists only the steps a project decides, in the order a delivery reaches them", () => {
+    expect(rowNames(render().root)).toStrictEqual([
       "Start queued items",
       "Authorize the rater's proposals",
-      ...strip,
+      "Review",
+      "Merge",
     ]);
-  });
-
-  it("gives the steps a project cannot change one line of what they do and no control", () => {
-    const { root, renderer } = render();
-    const fixed = rows(root).filter((row) =>
-      ["Author", "Verify", "Pull request"].includes(row.props.label),
-    );
-    expect(fixed.map((row) => row.props.label)).toStrictEqual(["Author", "Verify", "Pull request"]);
-    for (const row of fixed) {
-      expect(row.props.detail).toMatch(/\S/);
-      expect(row.props.control).toBeUndefined();
-      expect(row.props.children).toBeUndefined();
-      expect(row.findAll((node) => node.props["aria-label"] !== undefined)).toStrictEqual([]);
-    }
-    expect(JSON.stringify(renderer.toJSON())).not.toMatch(/by themselves in between/);
   });
 
   it("shows only lines each locale's catalog translates", () => {
@@ -176,7 +134,7 @@ describe("PipelineEditor", () => {
     const lines = shown.filter(
       (text): text is string => typeof text === "string" && text.endsWith("."),
     );
-    expect(lines).toContain("The built-in review of the change.");
+    expect(lines).toContain("Waits for you to start each item.");
     for (const [locale, catalog] of Object.entries(LOCALES)) {
       const untranslated = lines.filter((line) =>
         Object.entries(ENGLISH).every(
@@ -202,7 +160,9 @@ describe("PipelineEditor", () => {
     const { root } = render(withReviewer);
     const review = rows(root).find((row) => row.props.label === "Review");
     if (review === undefined) throw new Error("No Review row.");
-    expect(switchesNamed(review, "Code review")).toHaveLength(1);
+    expect(
+      review.findAll((node) => node.type === "input" && node.props["aria-label"] === "Code review"),
+    ).toHaveLength(1);
     expect(review.findAllByProps({ "aria-label": "Security name" }).length).toBeGreaterThan(0);
     expect(review.findAllByProps({ children: "Add reviewer" }).length).toBeGreaterThan(0);
   });
@@ -255,10 +215,13 @@ describe("PipelineEditor", () => {
     expect(onDraft.mock.calls[0]?.[0].pipeline.planApproval).toBe("automatic");
   });
 
-  it("renders no select when there are no reviewers", () => {
-    expect(DRAFT.pipeline.reviewers).toStrictEqual([]);
-    const { root } = render();
-    expect(root.findAll((node) => node.props["data-select"] === true)).toStrictEqual([]);
+  it("offers a model picker for each reviewer and none without reviewers", () => {
+    const pickers = (root: ReactTestInstance) => root.findAllByProps({ "data-model-picker": true });
+    expect(pickers(render().root)).toHaveLength(0);
+    const reviewers = [{ id: "r1", name: "Security", instructions: "Check auth.", model: null }];
+    expect(
+      pickers(render({ ...DRAFT, pipeline: { ...DRAFT.pipeline, reviewers } }).root),
+    ).toHaveLength(1);
   });
 
   it.each([true, false])(

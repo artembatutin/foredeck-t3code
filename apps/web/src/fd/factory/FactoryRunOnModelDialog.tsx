@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
+import type { ModelSelection } from "@t3tools/contracts";
 
 import {
   AlertDialog,
@@ -17,13 +18,7 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
+import { SettingsModelPicker } from "../settings-model-picker";
 import { useServerConfigs } from "../../state/entities";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -54,19 +49,18 @@ export function FactoryRunOnModelDialog({
     projectId,
   );
   const runOnModel = useAtomCommand(factoryEnvironment.runOnModel);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<ModelSelection | null>(null);
   const [running, setRunning] = useState(false);
   const options =
     limitedModel === undefined ? [] : factoryOtherModelChoices(providers, limitedModel, messages);
-  const selected = options.find((option) => option.value === chosen);
 
   const run = async () => {
-    if (selected === undefined) return;
+    if (chosen === null) return;
     setRunning(true);
     onError(null);
     const result = await runOnModel({
       environmentId,
-      input: { deliveryId, modelSelection: selected.selection },
+      input: { deliveryId, modelSelection: chosen },
     });
     setRunning(false);
     onOpenChange(false);
@@ -95,25 +89,29 @@ export function FactoryRunOnModelDialog({
               <T>This environment offers no other model.</T>
             </p>
           ) : (
-            <Select value={chosen ?? ""} onValueChange={(value) => setChosen(value as string)}>
-              <SelectTrigger aria-label={gt`Model`} size="sm">
-                <SelectValue>{selected?.label ?? gt`Choose a model`}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                {options.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
+            <SettingsModelPicker
+              environmentId={environmentId}
+              projectId={projectId}
+              value={chosen}
+              ariaLabel={gt`Model`}
+              excluded={
+                limitedModel === undefined
+                  ? undefined
+                  : {
+                      instanceId: limitedModel.instanceId,
+                      model: limitedModel.model,
+                      reason: gt`This model reached its usage limit.`,
+                    }
+              }
+              onChange={setChosen}
+            />
           )}
         </div>
         <AlertDialogFooter>
           <AlertDialogClose render={<Button size="sm" variant="outline" />}>
             <T>Cancel</T>
           </AlertDialogClose>
-          <Button size="sm" disabled={selected === undefined || running} onClick={() => void run()}>
+          <Button size="sm" disabled={chosen === null || running} onClick={() => void run()}>
             {running ? gt`Starting…` : gt`Run on this model`}
           </Button>
         </AlertDialogFooter>

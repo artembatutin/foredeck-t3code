@@ -32,7 +32,12 @@ vi.mock("~/components/ui/textarea", () => ({
 }));
 vi.mock("~/components/settings/settingsLayout", () => ({
   SettingsSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
-  SettingsRow: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  SettingsRow: ({ control, children }: { control?: ReactNode; children?: ReactNode }) => (
+    <div>
+      {control}
+      {children}
+    </div>
+  ),
 }));
 vi.mock("~/components/settings/SettingsScopeContext", () => {
   const scope = {
@@ -94,6 +99,7 @@ afterEach(async () => {
 
 it("edits a prompt in place, keeping its id and position", async () => {
   const section = await render();
+  await openForm(section);
   await act(async () =>
     field(section, "Saved prompt name").props.onChange({ target: { value: "Draft" } }),
   );
@@ -123,7 +129,10 @@ const failWrite = async (call = 0) => {
   const options = mocks.update.mock.calls[call]![1] as Failed;
   await act(async () => options.onFailed());
 };
+const openForm = (section: ReactTestRenderer) =>
+  act(async () => button(section, "Add prompt").props.onClick());
 const typeDraft = async (section: ReactTestRenderer, name: string, prompt: string) => {
+  await openForm(section);
   await act(async () =>
     field(section, "Saved prompt name").props.onChange({ target: { value: name } }),
   );
@@ -132,7 +141,7 @@ const typeDraft = async (section: ReactTestRenderer, name: string, prompt: strin
   );
 };
 
-it("empties the add form on a write that succeeds", async () => {
+it("closes the add form on a save, empty when it opens again", async () => {
   const section = await render();
   await typeDraft(section, "Ship", "Ship it.");
   await act(async () => button(section, "Save prompt").props.onClick());
@@ -141,6 +150,8 @@ it("empties the add form on a write that succeeds", async () => {
     { savedPrompts: [REVIEW, FIX, expect.objectContaining({ name: "Ship", prompt: "Ship it." })] },
     expect.anything(),
   );
+  expect(fields(section, "Saved prompt name")).toEqual([]);
+  await openForm(section);
   expect(field(section, "Saved prompt name").props.value).toBe("");
   expect(field(section, "Saved prompt text").props.value).toBe("");
 });
@@ -159,6 +170,7 @@ it("keeps a newer draft when an earlier add fails", async () => {
   const section = await render();
   await typeDraft(section, "Ship", "Ship it.");
   await act(async () => button(section, "Save prompt").props.onClick());
+  await openForm(section);
   await act(async () =>
     field(section, "Saved prompt text").props.onChange({ target: { value: "Newer" } }),
   );
@@ -255,11 +267,12 @@ it("refuses another prompt's name beside the row and writes nothing", async () =
 
   expect(mocks.update).not.toHaveBeenCalled();
   const statuses = section.root.findAll((node) => node.props.role === "status").map(textOf);
-  expect(statuses).toEqual(["Another saved prompt already has this name.", ""]);
+  expect(statuses).toEqual(["Another saved prompt already has this name."]);
 });
 
 it("shows the add refusal through the message catalog", async () => {
   const section = await render();
+  await openForm(section);
   await act(async () => button(section, "Save prompt").props.onClick());
   expect(textOf(section.root.find((node) => node.props.role === "status"))).toBe(
     "Give the prompt a name of at most 80 characters.",

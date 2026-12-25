@@ -24,6 +24,7 @@ import {
   scrollSettingsTargetIntoPane,
 } from "../../fd/settings-target-follow";
 import { useScopeSentencePinned } from "../../fd/project-settings-band";
+import { SettingHelp, useCompactSettingRows } from "../../fd/setting-help";
 import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -349,6 +350,7 @@ export function SettingsRow({
   children?: ReactNode;
 }) {
   const gt = useGT();
+  const compactRows = useCompactSettingRows();
   const targetRef = useSettingsSearchTarget<HTMLDivElement>(rowProps.id);
   const primarySettingsAvailable = usePrimarySettingsAvailable();
   const context = useOptionalSettingsScope();
@@ -384,7 +386,12 @@ export function SettingsRow({
   const isProjectScope =
     context !== null && (context.scope.kind === "project" || context.scope.kind === "checkout");
   const scopedKeys = settingKeys.filter(isProjectScopedSettingKey);
-  const environmentWide = isProjectScope && serverScoped && scopedKeys.length === 0;
+  // A row naming only managed paths, such as `agentReview`, still holds a project setting.
+  const environmentWide =
+    isProjectScope &&
+    serverScoped &&
+    scopedKeys.length === 0 &&
+    !managedPaths.some((path) => isProjectScopedSettingKey(path.split(".")[0] ?? path));
   const deviceReadOnly = isProjectScope && devicePreference;
   const mixed =
     mixedOverride ?? (context !== null && scopedSettingsAreMixed(context.targets, settingKeys));
@@ -522,6 +529,8 @@ export function SettingsRow({
       />
     ) : null;
   const renderedStatus = status;
+  if (compactRows && environmentWide) return null;
+  const helpInTooltip = compactRows && typeof description === "string" && description !== "";
 
   return (
     <div
@@ -539,6 +548,11 @@ export function SettingsRow({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
             <h3 className="text-sm font-medium text-foreground">{title}</h3>
+            {helpInTooltip ? (
+              <SettingHelp about={typeof title === "string" ? title : undefined}>
+                {description}
+              </SettingHelp>
+            ) : null}
             {renderedInheritance ? (
               <span
                 className={cn(
@@ -556,7 +570,7 @@ export function SettingsRow({
               {renderedReset}
             </span>
           </div>
-          {description ? (
+          {description && !helpInTooltip ? (
             <p className="max-w-2xl text-pretty text-xs leading-normal text-muted-foreground">
               {description}
             </p>

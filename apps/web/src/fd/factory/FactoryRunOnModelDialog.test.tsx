@@ -16,6 +16,7 @@ vi.mock("@effect/atom-react", () => ({ useAtomValue: () => [] }));
 vi.mock("../../state/entities", () => ({ useServerConfigs: () => new Map() }));
 vi.mock("../../state/server", () => ({ providersIgnoringCheckedAtAtom: () => null }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
+vi.mock("../settings-model-picker", () => ({ SettingsModelPicker: () => null }));
 vi.mock("./state", () => ({ factoryEnvironment: { runOnModel: "runOnModel" } }));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,

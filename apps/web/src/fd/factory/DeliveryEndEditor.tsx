@@ -5,14 +5,10 @@ import type {
 } from "@t3tools/client-runtime/fd/factory";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 
+import { SettingsRow, SettingsSection } from "../../components/settings/settingsLayout";
 import { Input } from "../../components/ui/input";
+import { Switch } from "../../components/ui/switch";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
-import { FdSwitchRow } from "../settings-rows";
-import { FactorySettingsHeading } from "./FactorySettingsHeading";
-
-/** The block's name, which its heading and the Factory settings link to it share. */
-export const DELIVERY_END_LABEL = msg({ context: "Factory settings block" })`After a delivery`;
-export const DELIVERY_END_ID = "factory-after-delivery";
 
 const ON_CANCEL: ReadonlyArray<{
   readonly value: FactoryCleanupDraft["onCancel"];
@@ -43,52 +39,52 @@ export function DeliveryEndEditor({
   const cancelLabel = gt`A cancelled delivery's branch`;
   const daysLabel = gt`Propose old branches for deletion`;
   const daysError = errors["cleanup.proposeAfterDays"];
+  const switchRow = (
+    key: "deleteRemoteAfterMerge" | "deleteLocalAfterMerge" | "removeWorktree",
+    title: string,
+    help?: string,
+  ) => (
+    <SettingsRow
+      title={title}
+      description={help}
+      control={
+        <Switch
+          aria-label={title}
+          disabled={disabled}
+          checked={cleanup[key]}
+          onCheckedChange={(checked) => set({ [key]: checked })}
+        />
+      }
+    />
+  );
   return (
-    <div className="space-y-2">
-      <FactorySettingsHeading id={DELIVERY_END_ID}>
-        {messages(DELIVERY_END_LABEL)}
-      </FactorySettingsHeading>
-      <ol className="divide-y rounded-md border text-xs">
-        <li className="p-3">
-          <FdSwitchRow
-            label={<span className="font-medium">{gt`Delete the remote branch after merge`}</span>}
-            help={gt`GitHub can do this for every pull request instead: "Automatically delete head branches" in the repository's settings there.`}
-            disabled={disabled}
-            checked={cleanup.deleteRemoteAfterMerge}
-            onCheckedChange={(deleteRemoteAfterMerge) => set({ deleteRemoteAfterMerge })}
-          />
-        </li>
-        <li className="p-3">
-          <FdSwitchRow
-            label={<span className="font-medium">{gt`Delete the local branch after merge`}</span>}
-            disabled={disabled}
-            checked={cleanup.deleteLocalAfterMerge}
-            onCheckedChange={(deleteLocalAfterMerge) => set({ deleteLocalAfterMerge })}
-          />
-        </li>
-        <li className="p-3">
-          <FdSwitchRow
-            label={<span className="font-medium">{gt`Remove the worktree`}</span>}
-            help={gt`One with uncommitted changes, or with a thread working in it, always stays, and so does its branch.`}
-            disabled={disabled}
-            checked={cleanup.removeWorktree}
-            onCheckedChange={(removeWorktree) => set({ removeWorktree })}
-          />
-        </li>
-        <li className="flex flex-wrap items-center justify-between gap-3 p-3">
-          <div className="min-w-0 flex-1 basis-56">
-            <p className="font-medium">{cancelLabel}</p>
-            <p className="text-muted-foreground">
-              {cleanup.onCancel === "keep_local"
-                ? gt`Stays here and is not pushed. It goes once the item is done and its commits are merged or on the remote.`
-                : cleanup.onCancel === "push"
-                  ? gt`Is pushed and stays. It goes here once the item is done, and on the remote once merged.`
-                  : gt`Goes here and on the remote, merged or not. One with commits that were never pushed stays until you delete it.`}
-            </p>
-          </div>
+    <SettingsSection
+      id="factory-after-delivery"
+      title={gt({ context: "Factory settings block" })`After a delivery`}
+    >
+      {switchRow(
+        "deleteRemoteAfterMerge",
+        gt`Delete the remote branch after merge`,
+        gt`GitHub can do this for every pull request instead: "Automatically delete head branches" in the repository's settings there.`,
+      )}
+      {switchRow("deleteLocalAfterMerge", gt`Delete the local branch after merge`)}
+      {switchRow(
+        "removeWorktree",
+        gt`Remove the worktree`,
+        gt`One with uncommitted changes, or with a thread working in it, always stays, and so does its branch.`,
+      )}
+      <SettingsRow
+        title={cancelLabel}
+        description={
+          cleanup.onCancel === "keep_local"
+            ? gt`Stays here and is not pushed. It goes once the item is done and its commits are merged or on the remote.`
+            : cleanup.onCancel === "push"
+              ? gt`Is pushed and stays. It goes here once the item is done, and on the remote once merged.`
+              : gt`Goes here and on the remote, merged or not. One with commits that were never pushed stays until you delete it.`
+        }
+        control={
           <ToggleGroup
             aria-label={cancelLabel}
-            className="shrink-0"
             value={[cleanup.onCancel]}
             disabled={disabled}
             onValueChange={(next) => {
@@ -102,26 +98,26 @@ export function DeliveryEndEditor({
               </Toggle>
             ))}
           </ToggleGroup>
-        </li>
-        <li className="p-3">
-          <label className="block space-y-1">
-            <span className="font-medium">{daysLabel}</span>
-            <span className="block text-muted-foreground">
-              {gt`Days after which an ended delivery's unmerged branch is listed for cleanup under Worktrees. Nothing is deleted until you confirm. Empty for never.`}
-            </span>
-            <Input
-              size="sm"
-              inputMode="numeric"
-              aria-label={daysLabel}
-              aria-invalid={daysError !== undefined}
-              disabled={disabled}
-              value={cleanup.proposeAfterDays}
-              onChange={(event) => set({ proposeAfterDays: event.target.value })}
-            />
-            {daysError ? <span className="block text-destructive">{daysError}</span> : null}
-          </label>
-        </li>
-      </ol>
-    </div>
+        }
+      />
+      <SettingsRow
+        title={daysLabel}
+        description={gt`Days after which an ended delivery's unmerged branch is listed for cleanup under Worktrees. Nothing is deleted until you confirm. Empty for never.`}
+        status={daysError ? <span className="text-destructive">{daysError}</span> : undefined}
+        control={
+          <Input
+            size="sm"
+            inputMode="numeric"
+            className="w-full sm:w-24"
+            aria-label={daysLabel}
+            aria-invalid={daysError !== undefined}
+            placeholder={gt({ context: "days field left empty" })`Never`}
+            disabled={disabled}
+            value={cleanup.proposeAfterDays}
+            onChange={(event) => set({ proposeAfterDays: event.target.value })}
+          />
+        }
+      />
+    </SettingsSection>
   );
 }

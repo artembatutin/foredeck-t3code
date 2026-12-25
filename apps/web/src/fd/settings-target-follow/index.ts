@@ -53,7 +53,8 @@ export function followSettingsTarget(target: HTMLElement, realign: () => void): 
   let height = pane.scrollHeight;
   const unobserve = observeResize([...pane.children], () => {
     if (signal.aborted) return;
-    if (!target.isConnected) {
+    // A target behind another tab has no box to follow.
+    if (!target.isConnected || target.getClientRects().length === 0) {
       stop();
       return;
     }

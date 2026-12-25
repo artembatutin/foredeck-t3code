@@ -69,6 +69,9 @@ function SavedPromptsSection({ label }: { label: string }) {
   const writable = useScopedSettingsWriteAllowed() && shared !== null;
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
+  const [adding, setAdding] = useState(false);
+  // A failed save puts its text back, which opens the form again.
+  const formShown = adding || name !== "" || prompt !== "";
   const [refusal, setRefusal] = useState<SavedPromptRefusal | null>(null);
   const [editing, setEditing] = useState<SavedPrompt | null>(null);
   const [editRefusal, setEditRefusal] = useState<SavedPromptRefusal | null>(null);
@@ -125,15 +128,20 @@ function SavedPromptsSection({ label }: { label: string }) {
     cancelEdit();
   };
 
+  const closeForm = () => {
+    setAdding(false);
+    setRefusal(null);
+    setName("");
+    setPrompt("");
+  };
+
   const add = () => {
     const result = addSavedPrompt(prompts, { id: randomUUID(), name, prompt });
     if ("refusal" in result) {
       setRefusal(result.refusal);
       return;
     }
-    setRefusal(null);
-    setName("");
-    setPrompt("");
+    closeForm();
     update(
       { savedPrompts: result.prompts },
       {
@@ -151,15 +159,27 @@ function SavedPromptsSection({ label }: { label: string }) {
       <SettingsRow
         serverScoped
         managedPaths={SAVED_PROMPTS_MANAGED_PATHS}
-        title={gt`Saved prompts`}
+        title={gt`Prompts`}
         description={gt`Reusable prompts for ${{ label }}. Insert one from the composer's saved prompts menu.`}
         status={
           shared === null
             ? gt`These checkouts keep different saved prompts. Pick one checkout to edit its list.`
             : undefined
         }
+        control={
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!writable || formShown}
+            onClick={() => setAdding(true)}
+          >
+            <PlusIcon />
+            <T>Add prompt</T>
+          </Button>
+        }
       >
-        <div className="mt-3 flex flex-col gap-2 pb-2">
+        <div className="mt-3 flex flex-col gap-2 pb-2 empty:hidden">
           {prompts.length > 0 ? (
             <ul aria-label={gt`Saved prompts`} className="flex flex-col gap-1.5">
               {prompts.map((entry, index) =>
@@ -238,31 +258,39 @@ function SavedPromptsSection({ label }: { label: string }) {
               )}
             </ul>
           ) : null}
-          <Input
-            value={name}
-            maxLength={NAME_MAX_LENGTH}
-            disabled={!writable}
-            placeholder={gt`Name, such as Review this branch`}
-            aria-label={gt`Saved prompt name`}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <Textarea
-            value={prompt}
-            rows={3}
-            disabled={!writable}
-            placeholder={gt`Prompt text`}
-            aria-label={gt`Saved prompt text`}
-            onChange={(event) => setPrompt(event.target.value)}
-          />
-          <div className="flex items-center justify-between gap-3">
-            <p role="status" className="text-destructive-foreground text-xs">
-              {refusal ? refusalText(refusal) : null}
-            </p>
-            <Button type="button" variant="outline" disabled={!writable} onClick={add}>
-              <PlusIcon />
-              <T>Save prompt</T>
-            </Button>
-          </div>
+          {formShown ? (
+            <>
+              <Input
+                value={name}
+                maxLength={NAME_MAX_LENGTH}
+                disabled={!writable}
+                placeholder={gt`Name, such as Review this branch`}
+                aria-label={gt`Saved prompt name`}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <Textarea
+                value={prompt}
+                rows={3}
+                disabled={!writable}
+                placeholder={gt`Prompt text`}
+                aria-label={gt`Saved prompt text`}
+                onChange={(event) => setPrompt(event.target.value)}
+              />
+              <div className="flex items-center justify-between gap-3">
+                <p role="status" className="text-destructive-foreground text-xs">
+                  {refusal ? refusalText(refusal) : null}
+                </p>
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" variant="ghost" onClick={closeForm}>
+                    <T>Cancel</T>
+                  </Button>
+                  <Button type="button" size="sm" disabled={!writable} onClick={add}>
+                    <T>Save prompt</T>
+                  </Button>
+                </div>
+              </div>
+            </>
+          ) : null}
         </div>
       </SettingsRow>
     </SettingsSection>

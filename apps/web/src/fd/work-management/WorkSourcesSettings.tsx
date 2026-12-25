@@ -268,7 +268,7 @@ function SourcesEditor({
               <>
                 {active ? (
                   <Button
-                    size="xs"
+                    size="sm"
                     variant="outline"
                     disabled={!permitted}
                     onClick={() => void testSource(source)}
@@ -277,7 +277,7 @@ function SourcesEditor({
                   </Button>
                 ) : null}
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="outline"
                   disabled={!permitted}
                   onClick={() => void toggle(source)}
@@ -291,7 +291,7 @@ function SourcesEditor({
                     <MenuTrigger
                       disabled={!permitted}
                       aria-label={gt`More actions for ${{ source: source.label }}`}
-                      render={<Button size="icon-xs" variant="ghost" />}
+                      render={<Button size="icon-sm" variant="ghost" />}
                     >
                       <EllipsisIcon />
                     </MenuTrigger>
@@ -363,7 +363,7 @@ function SourcesEditor({
           description={addSourceDescription}
           control={
             adding ? undefined : (
-              <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
+              <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
                 <PlusIcon />
                 <T>Add source</T>
               </Button>

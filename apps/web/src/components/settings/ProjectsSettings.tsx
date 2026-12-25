@@ -64,7 +64,6 @@ export function ProjectsSettings() {
           environmentId={value.machine ? EnvironmentId.make(value.machine) : null}
           checkoutKey={value.checkout ?? null}
           unavailable={unavailable}
-          footer={importProjects}
         />
       ) : unavailable ? (
         unavailable

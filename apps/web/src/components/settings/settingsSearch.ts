@@ -1424,9 +1424,9 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "project-repositories",
-    title: msg("Repositories"),
+    title: msg("Tracked folders"),
     to: "/settings/projects",
-    searchTerms: [msg("tracked folders multi repo workspace code-workspace rescan add folder")],
+    searchTerms: [msg("repositories multi repo workspace code-workspace rescan add folder")],
   },
   {
     id: "environment-icon",

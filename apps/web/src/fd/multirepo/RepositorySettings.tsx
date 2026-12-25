@@ -10,13 +10,16 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ProjectRepositoryInputs, ServerConfig } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
+import { ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../../components/settings/settingsLayout";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { SettingHelp } from "../setting-help";
 
 const commands = createRepositoryCommands(connectionAtomRuntime, createEnvironmentRpcCommand);
 
@@ -63,103 +66,118 @@ export function RepositorySettings({
           ? gt`Repositories · ${{ environment: environmentLabel }}`
           : gt`Repositories`
       }
+      titleAction={
+        <SettingHelp about={gt`Repositories`}>{m(repositoryMembershipHelp)}</SettingHelp>
+      }
+      headerAction={
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={disabled || repositories.length >= 16}
+          onClick={() => setDraft([...repositories, { name: "", rootPath: "" }])}
+        >
+          <PlusIcon />
+          <T>Add repository</T>
+        </Button>
+      }
     >
-      <div className="space-y-4 p-4">
-        <p className="text-sm text-muted-foreground">{m(repositoryMembershipHelp)}</p>
-        {!supported ? (
-          <p className="text-sm text-muted-foreground">
-            <T>Connect to an updated server to configure repositories.</T>
-          </p>
-        ) : null}
-        {!permitted ? (
-          <p className="text-sm text-muted-foreground">
+      {!supported || !permitted ? (
+        <p className="px-3 py-3 text-muted-foreground text-xs sm:px-4">
+          {supported ? (
             <T>
               This connection needs settings and conversation permissions to change repositories.
             </T>
-          </p>
-        ) : null}
-        {repositories.map((repository, index) => (
-          <div key={repository.id ?? index} className="space-y-2">
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <Input
-                  aria-label={gt`Repository ${{ number: index + 1 }} name`}
-                  value={repository.name}
-                  disabled={disabled}
-                  placeholder={gt`Repository name`}
-                  onChange={(event) => update(index, { name: event.target.value })}
-                />
-              </div>
-              {index === 0 ? (
-                <span className="text-xs text-muted-foreground">
-                  {gt({ context: "the first, main repository of a project" })`Primary`}
-                </span>
+          ) : (
+            <T>Connect to an updated server to configure repositories.</T>
+          )}
+        </p>
+      ) : null}
+      {repositories.map((repository, index) => {
+        const name = repository.name.trim() || gt`Repository ${{ number: index + 1 }}`;
+        return (
+          <div
+            key={repository.id ?? index}
+            className="flex flex-wrap items-center gap-2 px-3 py-2.5 sm:flex-nowrap sm:px-4"
+          >
+            <Input
+              size="sm"
+              className="min-w-0 flex-1 sm:max-w-48"
+              aria-label={gt`Repository ${{ number: index + 1 }} name`}
+              value={repository.name}
+              disabled={disabled}
+              placeholder={gt`Repository name`}
+              onChange={(event) => update(index, { name: event.target.value })}
+            />
+            <div className="order-last w-full min-w-0 sm:order-none sm:flex-1">
+              {repository.id !== undefined || index === 0 ? (
+                <p className="break-all font-mono text-muted-foreground text-xs">
+                  {repository.rootPath}
+                </p>
               ) : (
-                <>
-                  {index > 1 ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={disabled}
-                      onClick={() =>
-                        setDraft(
-                          repositories.map((entry, i) =>
-                            i === index - 1
-                              ? repositories[index]!
-                              : i === index
-                                ? repositories[index - 1]!
-                                : entry,
-                          ),
-                        )
-                      }
-                    >
-                      <T>Move up</T>
-                    </Button>
-                  ) : null}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={disabled}
-                    onClick={() => setDraft(repositories.filter((_, i) => i !== index))}
-                  >
-                    <T>Remove</T>
-                  </Button>
-                </>
+                <Input
+                  size="sm"
+                  font="mono"
+                  aria-label={gt`Repository ${{ number: index + 1 }} path on ${{ environment: environmentLabel }}`}
+                  value={repository.rootPath}
+                  disabled={disabled}
+                  placeholder={gt`Absolute path on this environment`}
+                  onChange={(event) => update(index, { rootPath: event.target.value })}
+                />
               )}
             </div>
-            <Input
-              aria-label={gt`Repository ${{ number: index + 1 }} path on ${{ environment: environmentLabel }}`}
-              value={repository.rootPath}
-              readOnly={repository.id !== undefined || index === 0}
-              disabled={disabled}
-              placeholder={gt`Absolute path on this environment`}
-              onChange={(event) => update(index, { rootPath: event.target.value })}
-            />
+            {index === 0 ? (
+              <Badge variant="outline">
+                {gt({ context: "the first, main repository of a project" })`Primary`}
+              </Badge>
+            ) : (
+              <div className="flex shrink-0 gap-1">
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Move ${{ name }} earlier`}
+                  disabled={disabled || index === 1}
+                  onClick={() =>
+                    setDraft(
+                      repositories.map((entry, i) =>
+                        i === index - 1
+                          ? repository
+                          : i === index
+                            ? repositories[index - 1]!
+                            : entry,
+                      ),
+                    )
+                  }
+                >
+                  <ArrowUpIcon />
+                </Button>
+                <Button
+                  size="icon-xs"
+                  variant="ghost-destructive"
+                  aria-label={gt`Remove ${{ name }}`}
+                  disabled={disabled}
+                  onClick={() => setDraft(repositories.filter((_, i) => i !== index))}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+            )}
           </div>
-        ))}
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={disabled || repositories.length >= 16}
-            onClick={() => setDraft([...repositories, { name: "", rootPath: "" }])}
-          >
-            <T>Add repository</T>
+        );
+      })}
+      {draft !== null ? (
+        <div className="flex justify-end gap-2 px-3 py-3 sm:px-4">
+          <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
+            <T>Cancel</T>
           </Button>
           <Button
             size="sm"
-            disabled={disabled || draft === null || !validRepositoryDraft(repositories)}
+            disabled={disabled || !validRepositoryDraft(repositories)}
             onClick={() => void saveRepositories()}
           >
             {saving ? gt`Saving…` : gt`Save repositories`}
           </Button>
-          {draft !== null ? (
-            <Button size="sm" variant="outline" disabled={saving} onClick={() => setDraft(null)}>
-              <T>Cancel</T>
-            </Button>
-          ) : null}
         </div>
-      </div>
+      ) : null}
     </SettingsSection>
   );
 }

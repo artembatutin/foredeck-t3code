@@ -1,4 +1,3 @@
-import type { ModelSelection } from "@t3tools/contracts";
 import type {
   AgentReviewSeverity,
   AgentReviewSettings as AgentReviewSettingsValue,
@@ -7,14 +6,11 @@ import {
   AGENT_REVIEW_CHECK_COMMANDS_MAX_LENGTH,
   AGENT_REVIEW_INSTRUCTIONS_MAX_LENGTH,
 } from "@t3tools/contracts/fd/agent-review";
-import { pickModelSelection } from "@t3tools/shared/model";
-import { T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { T, useGT } from "gt-react";
+import { type ReactNode, useState } from "react";
 
-import { ProviderModelPicker } from "~/components/chat/ProviderModelPicker";
-import { resolveDefaultModelSettingsPresentation } from "~/components/settings/ProjectDefaultsSettings.logic";
 import {
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SettingResetButton,
   SettingsRow,
   SettingsSection,
 } from "~/components/settings/settingsLayout";
@@ -31,11 +27,12 @@ import {
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Textarea } from "~/components/ui/textarea";
-import { getCustomModelOptionsByInstance } from "~/modelSelection";
+
 import { providerInstanceEntriesFor } from "~/providerInstances";
 import { useEnvironmentProviders } from "~/state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "~/state/server";
 
+import { SettingsModelPicker } from "../settings-model-picker";
 import { SEVERITIES, useSeverityLabel } from "../pull-request-review";
 
 const AGENT_REVIEW_MANAGED_PATHS = ["agentReview"] as const;
@@ -108,34 +105,77 @@ function AgentReviewForm({
       ),
     });
   const save = () => update({ agentReview: stored(draft) });
+  const { target } = useSettingsScope();
+  const settings = useScopedSettings();
+  const entries = useScopedProviderEntries();
+  const modelDisabledReason = useScopedModelDisabledReason(settings, entries);
+
+  const row = {
+    serverScoped: true,
+    managedPaths: AGENT_REVIEW_MANAGED_PATHS,
+  } as const;
 
   return (
-    <SettingsRow
-      serverScoped
-      managedPaths={AGENT_REVIEW_MANAGED_PATHS}
-      title={gt`Agent review`}
-      description={gt`Review with agent uses these for this project's pull requests.`}
-      status={
-        shared
-          ? undefined
-          : gt`These checkouts keep different Agent review settings. Pick one checkout to edit them.`
-      }
-    >
-      <div className="mt-3 flex flex-col gap-3 pb-2 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-xs">
-            <T>Model</T>
-          </span>
-          <ReviewModelPicker
-            value={draft.modelSelection}
-            disabled={!writable}
-            onChange={(modelSelection) => setDraft({ ...draft, modelSelection })}
-          />
-        </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-xs">
-            <T>Review instructions</T>
-          </span>
+    <>
+      <SettingsRow
+        {...row}
+        title={gt({ context: "an AI model" })`Model`}
+        description={gt`Runs Review with agent on this project's pull requests.`}
+        status={
+          shared
+            ? undefined
+            : gt`These checkouts keep different Agent review settings. Pick one checkout to edit them.`
+        }
+        resetAction={
+          draft.modelSelection !== null ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset review model to default`}
+              disabled={!writable}
+              onClick={() => setDraft({ ...draft, modelSelection: null })}
+            />
+          ) : null
+        }
+        control={
+          target?.projectId ? (
+            <SettingsModelPicker
+              environmentId={target.environmentId}
+              projectId={target.projectId}
+              value={draft.modelSelection}
+              defaultLabel={gt`Project default`}
+              ariaLabel={gt`Review model`}
+              disabled={!writable}
+              getModelDisabledReason={modelDisabledReason}
+              onChange={(modelSelection) => setDraft({ ...draft, modelSelection })}
+            />
+          ) : undefined
+        }
+      />
+      <SettingsRow
+        {...row}
+        title={gt`Severities that request changes`}
+        description={gt`A finding at one of these makes the review request changes.`}
+        control={
+          <div className="flex flex-wrap items-center gap-4">
+            {SEVERITIES.map((severity) => (
+              <label key={severity} className="flex min-h-6 items-center gap-2 text-sm">
+                <Checkbox
+                  aria-label={severityLabel(severity)}
+                  checked={draft.blockingSeverities.includes(severity)}
+                  disabled={!writable}
+                  onCheckedChange={(checked) => toggleSeverity(severity, checked === true)}
+                />
+                {severityLabel(severity)}
+              </label>
+            ))}
+          </div>
+        }
+      />
+      <SettingsRow
+        {...row}
+        title={gt`Review instructions`}
+        description={gt`Given to every reviewer of this project's pull requests.`}
+      >
+        <TextArea>
           <Textarea
             rows={3}
             value={draft.instructions}
@@ -144,11 +184,14 @@ function AgentReviewForm({
             placeholder={gt`What reviewers of this project look for`}
             onChange={(event) => setDraft({ ...draft, instructions: event.target.value })}
           />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-xs">
-            <T>Check commands, one per line</T>
-          </span>
+        </TextArea>
+      </SettingsRow>
+      <SettingsRow
+        {...row}
+        title={gt`Check commands`}
+        description={gt`Commands a reviewer may run to check the change, one per line.`}
+      >
+        <TextArea>
           <Textarea
             rows={3}
             value={draft.checkCommands}
@@ -157,101 +200,37 @@ function AgentReviewForm({
             placeholder={gt`vp run typecheck`}
             onChange={(event) => setDraft({ ...draft, checkCommands: event.target.value })}
           />
-        </label>
-        <fieldset className="flex flex-wrap items-center gap-3">
-          <legend className="mb-1 text-muted-foreground text-xs">
-            <T>Severities that request changes</T>
-          </legend>
-          {SEVERITIES.map((severity) => (
-            <label key={severity} className="flex items-center gap-1.5 text-xs">
-              <Checkbox
-                aria-label={severityLabel(severity)}
-                checked={draft.blockingSeverities.includes(severity)}
-                disabled={!writable}
-                onCheckedChange={(checked) => toggleSeverity(severity, checked === true)}
-              />
-              {severityLabel(severity)}
-            </label>
-          ))}
-        </fieldset>
-        <div className="flex items-center justify-end gap-2">
+        </TextArea>
+      </SettingsRow>
+      {edited ? (
+        <div className="flex items-center justify-end gap-2 px-3 py-3 sm:px-4">
           {tooLong ? (
-            <span role="status" className="text-destructive-foreground text-xs">
+            <span role="status" className="min-w-0 flex-1 text-destructive-foreground text-xs">
               <T>Instructions and check commands are limited to 4,000 characters each.</T>
             </span>
           ) : null}
-          <Button type="button" variant="ghost" disabled={!edited} onClick={() => setDraft(saved)}>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(saved)}>
             <T>Discard changes</T>
           </Button>
-          <Button type="button" disabled={!writable || !edited || tooLong} onClick={save}>
+          <Button type="button" size="sm" disabled={!writable || tooLong} onClick={save}>
             <T>Save</T>
           </Button>
         </div>
-      </div>
-    </SettingsRow>
+      ) : null}
+    </>
   );
 }
 
-/** The review model; none reviews with the project's default model. */
-function ReviewModelPicker({
-  value,
-  disabled,
-  onChange,
-}: {
-  readonly value: ModelSelection | null;
-  readonly disabled: boolean;
-  readonly onChange: (value: ModelSelection | null) => void;
-}) {
-  const gt = useGT();
-  const resolve = useMessages();
+function TextArea({ children }: { readonly children: ReactNode }) {
+  return <div className="mt-2 pb-2">{children}</div>;
+}
+
+function useScopedProviderEntries() {
   const settings = useScopedSettings();
   const { target } = useSettingsScope();
   const providersByEnvironment = useEnvironmentProviders();
   const providers =
     (target ? providersByEnvironment.get(target.environmentId) : undefined) ??
     EMPTY_SERVER_PROVIDERS;
-  const entries = providerInstanceEntriesFor(providers, settings, target?.projectId ?? null);
-  const projectDefault = resolveDefaultModelSettingsPresentation(
-    { entries, providers, settings, projectId: target?.projectId ?? null },
-    resolve,
-  ).selection;
-  const selection = value ?? projectDefault;
-  const modelOptions = getCustomModelOptionsByInstance(
-    settings,
-    providers,
-    selection?.instanceId,
-    selection?.model,
-  );
-  const modelDisabledReason = useScopedModelDisabledReason(settings, entries);
-  if (selection === null) {
-    return (
-      <span className="text-muted-foreground text-xs">
-        <T>No model available</T>
-      </span>
-    );
-  }
-  return (
-    <div className="flex items-center gap-1.5">
-      <ProviderModelPicker
-        environmentId={target?.environmentId ?? null}
-        activeInstanceId={selection.instanceId}
-        model={selection.model}
-        lockedProvider={null}
-        instanceEntries={entries}
-        modelOptionsByInstance={modelOptions}
-        disabled={disabled}
-        triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-        {...(value === null ? { triggerLabel: gt`Project default` } : {})}
-        getModelDisabledReason={modelDisabledReason}
-        onInstanceModelChange={(instanceId, model) =>
-          onChange(pickModelSelection(value, instanceId, model))
-        }
-      />
-      {value !== null ? (
-        <Button size="xs" variant="ghost" disabled={disabled} onClick={() => onChange(null)}>
-          <T>Use project default</T>
-        </Button>
-      ) : null}
-    </div>
-  );
+  return providerInstanceEntriesFor(providers, settings, target?.projectId ?? null);
 }

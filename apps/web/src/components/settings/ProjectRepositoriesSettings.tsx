@@ -19,6 +19,7 @@ import { FolderIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { useId, useState } from "react";
 
+import { SettingHelp } from "../../fd/setting-help";
 import { checkProjectAccess, reportProjectFailure } from "../../hooks/useProjectGroupUpdate";
 import type { SidebarProjectGroupMember } from "../../sidebarProjectGrouping";
 import { useEnvironments } from "../../state/environments";
@@ -64,7 +65,18 @@ export function ProjectRepositoriesSettings({
   const gt = useGT();
   if (checkouts.length === 0) return null;
   return (
-    <SettingsSection id="project-repositories" title={gt`Repositories`}>
+    <SettingsSection
+      id="project-repositories"
+      title={gt`Tracked folders`}
+      titleAction={
+        <SettingHelp about={gt`Tracked folders`}>
+          <T>
+            Repositories inside this folder are part of the project as soon as they are there. Add a
+            folder to bring in one from somewhere else.
+          </T>
+        </SettingHelp>
+      }
+    >
       {checkouts.map((member) => (
         <CheckoutRepositories key={member.physicalProjectKey} member={member} />
       ))}
@@ -146,7 +158,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
     <>
       <SettingsRow
         title={member.environmentLabel ?? gt`Environment`}
-        description={member.workspaceRoot}
+        status={<span className="block truncate">{member.workspaceRoot}</span>}
         control={
           <Button
             size="xs"
@@ -161,10 +173,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
       />
       {folders.length === 0 ? (
         <p className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm">
-          <T>
-            Repositories inside this folder are part of the project as soon as they are there. Add a
-            folder to bring in one from somewhere else.
-          </T>
+          <T>No folders added.</T>
         </p>
       ) : (
         folders.map((folder) => (

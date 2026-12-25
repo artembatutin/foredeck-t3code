@@ -6,6 +6,11 @@ import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+type SettingsRowProps = Record<
+  "title" | "description" | "status" | "resetAction" | "control" | "children",
+  ReactNode
+> & { id?: string };
+
 // GT is initialized only in the browser; this resolves its hooks to English like `m()` does.
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
@@ -112,9 +117,47 @@ vi.mock("../../state/use-atom-command", () => ({
 }));
 vi.mock("../../hooks/useSettings", () => ({ useClientSettings: () => "locale" }));
 vi.mock("../../components/settings/settingsLayout", () => ({
-  SettingsSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
-  scrollToSettingsTarget: () => undefined,
+  SettingsSection: ({
+    id,
+    title,
+    children,
+  }: {
+    id: string;
+    title: string;
+    children?: ReactNode;
+  }) => (
+    <section id={id}>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  ),
+  SettingsRow: ({
+    id,
+    title,
+    description,
+    status,
+    resetAction,
+    control,
+    children,
+  }: SettingsRowProps) => (
+    <div id={id}>
+      <h3>{title}</h3>
+      <p>{description}</p>
+      <p>{status}</p>
+      {resetAction}
+      {control}
+      {children}
+    </div>
+  ),
+  SettingResetButton: ({ ariaLabel, ...props }: { ariaLabel: string }) => (
+    <button aria-label={ariaLabel} {...props} />
+  ),
   useSettingsSearchTarget: () => undefined,
+}));
+vi.mock("../setting-help", () => ({ SettingHelp: () => null }));
+vi.mock("../settings-model-picker", () => ({
+  SettingsModelPicker: (props: object) => <div data-model-picker {...props} />,
+  useProjectDefaultModel: () => null,
 }));
 vi.mock("./CheckMainNow", () => ({
   CheckMainNow: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -184,11 +227,17 @@ const render = () => {
 const textOf = (renderer: ReactTestRenderer) => JSON.stringify(renderer.toJSON());
 
 describe("FactorySettings", () => {
-  it("shows no Planner picker and no Approve plan row; Role models names author and reviewer", () => {
-    const text = textOf(render());
-    expect(text).toContain("Author");
-    expect(text).toContain("Reviewer");
-    expect(text).toContain("the reviewer's default is the author's");
+  it("shows no Planner picker and no Approve plan row; Models names author and reviewer", () => {
+    const renderer = render();
+    const text = textOf(renderer);
+    expect(
+      renderer.root
+        .findAll((node) => node.type === "div" && node.props["data-model-picker"] === true)
+        .map((node) => [node.props.ariaLabel, node.props.defaultLabel]),
+    ).toStrictEqual([
+      ["Author model", "Project default"],
+      ["Reviewer model", "Same as author"],
+    ]);
     expect(text).not.toMatch(/planner/i);
     expect(text).not.toMatch(/approve plan/i);
   });
@@ -196,8 +245,10 @@ describe("FactorySettings", () => {
   it("writes the stored planner model and plan approval back unchanged on save", async () => {
     save.mockClear();
     const renderer = render();
-    const effort = renderer.root.findByProps({ "aria-label": "High-risk effort" });
-    act(() => effort.props.onChange({ target: { value: "high" } }));
+    const effort = renderer.root.find(
+      (node) => node.props.value === "xhigh" && node.props.onValueChange !== undefined,
+    );
+    act(() => effort.props.onValueChange("high"));
     const saveButton = renderer.root.find(
       (node) => node.type === "button" && node.props.children === "Save",
     );
@@ -269,7 +320,7 @@ describe("FactorySettings", () => {
       } as unknown as ServerProvider,
     ];
     world.settings = WITH_OPTIONS;
-    const value = (model: string) => JSON.stringify(["codex", model]);
+    const choice = (model: string) => ({ ...WITH_OPTIONS.roles.author!, model });
     const noDecisionButtons = (text: string) => {
       expect(text).not.toContain("Keep these options");
       expect(text).not.toContain("Remove them");
@@ -279,22 +330,20 @@ describe("FactorySettings", () => {
       const renderer = render();
       const authorModel = () =>
         renderer.root.find(
-          (node) =>
-            typeof node.props.onValueChange === "function" &&
-            (node.props.value === value("both") || node.props.value === value("effort-only")),
+          (node) => node.type === "div" && node.props.ariaLabel === "Author model",
         );
       noDecisionButtons(textOf(renderer));
 
-      act(() => authorModel().props.onValueChange(value("effort-only")));
-      expect(authorModel().props.value).toBe(value("effort-only"));
+      act(() => authorModel().props.onChange(choice("effort-only")));
+      expect(authorModel().props.value.model).toBe("effort-only");
       const changed = textOf(renderer);
       expect(changed).toContain(
         "Dropped, as the new model does not offer them: Service tier: Priority.",
       );
       noDecisionButtons(changed);
 
-      act(() => authorModel().props.onValueChange(value("both")));
-      expect(authorModel().props.value).toBe(value("both"));
+      act(() => authorModel().props.onChange(choice("both")));
+      expect(authorModel().props.value.model).toBe("both");
       expect(textOf(renderer)).not.toContain("Dropped,");
     } finally {
       world.providers = [];
@@ -326,13 +375,9 @@ describe("FactorySettings", () => {
     const pattern = renderer.root.findByProps({ "aria-label": "Parent branch pattern" });
     expect(pattern.props.value).toBe("release/{key}");
     act(() => pattern.props.onChange({ target: { value: "epic/{key}-{slug}" } }));
-    const draftLabel = renderer.root.find(
-      (node) =>
-        node.type === "p" &&
-        node.props.children?.props?.children === "Parent pull request as draft",
-    );
     const draftSwitch = renderer.root.find(
-      (node) => node.type === "input" && node.props["aria-labelledby"] === draftLabel.props.id,
+      (node) =>
+        node.type === "input" && node.props["aria-label"] === "Parent pull request as draft",
     );
     act(() => draftSwitch.props.onCheckedChange(true));
 
@@ -390,39 +435,29 @@ describe("FactorySettings", () => {
     expect(saveButton.props.disabled).toBe(true);
   });
 
-  it("folds Advanced with the shared fold, not a native details element", () => {
+  it("gives every block a link can name an element with that id", () => {
+    serverConfigs.set(project.environmentId, {
+      environment: { capabilities: { branchHygiene: true } },
+    });
     const renderer = render();
-    expect(renderer.root.findAllByType("details")).toHaveLength(0);
-    expect(renderer.root.findAllByType("summary")).toHaveLength(0);
-    const advanced = renderer.root.find(
-      (node) => node.type === "button" && node.props.id === "factory-advanced",
-    );
-    expect(advanced.props["aria-expanded"]).toBe(false);
-    act(() => advanced.props.onClick());
-    expect(advanced.props["aria-expanded"]).toBe(true);
-  });
-
-  it("names each jump link as the heading it jumps to", () => {
-    const renderer = render();
-    const text = (node: ReactTestInstance): string =>
-      node.children.map((child) => (typeof child === "string" ? child : text(child))).join("");
-    const nav = renderer.root.findByProps({ "aria-label": "Factory settings" });
-    const links = nav.findAllByType("a");
-    expect(links.map(text)).toStrictEqual([
-      "Commands",
-      "Role models",
-      "Pipeline",
-      "Branches",
-      "Limits",
-      "Advanced",
-    ]);
-    for (const link of links) {
-      const target = renderer.root.find(
-        (node) =>
-          typeof node.type === "string" && node.props.id === String(link.props.href).slice(1),
-      );
-      expect(text(target)).toBe(text(link));
+    for (const id of [
+      "factory",
+      "factory-commands",
+      "factory-verify",
+      "factory-setup",
+      "factory-main-check",
+      "factory-models",
+      "factory-pipeline",
+      "factory-branches",
+      "factory-after-delivery",
+      "factory-limits",
+    ]) {
+      expect(
+        renderer.root.findAll((node) => typeof node.type === "string" && node.props.id === id),
+        id,
+      ).toHaveLength(1);
     }
+    serverConfigs.clear();
   });
 
   describe("before the settings are read", () => {

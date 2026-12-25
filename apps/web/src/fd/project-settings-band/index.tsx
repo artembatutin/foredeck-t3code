@@ -18,7 +18,10 @@ export function ProjectSettingsBand({ children }: { readonly children: ReactNode
   return (
     <PinnedScopeSentenceContext value>
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="shrink-0 border-b border-border/60" data-project-settings-band>
+        <div
+          className="shrink-0 border-b border-border/60 has-[+[data-project-settings-tabs]]:border-b-0"
+          data-project-settings-band
+        >
           <WorkspacePageContainer className="py-3">
             <SettingsScopeSentence />
           </WorkspacePageContainer>

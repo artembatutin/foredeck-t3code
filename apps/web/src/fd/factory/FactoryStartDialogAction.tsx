@@ -228,6 +228,7 @@ export function FactoryStartDialogAction({
             <RoleEditor
               role="author"
               label={gt({ context: "Factory agent role" })`Author`}
+              target={target}
               draft={draft}
               providers={providers}
               disabled={disabled}

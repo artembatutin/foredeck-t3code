@@ -351,7 +351,13 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   return (
     <SettingsSection
       id={category === "source-control" ? "source-control-defaults" : "project-defaults"}
-      title={category === "source-control" ? gt`Repositories` : gt`New threads`}
+      title={
+        category !== "source-control"
+          ? gt`New threads`
+          : isProjectScope
+            ? gt`Pull & merge`
+            : gt`Repositories`
+      }
     >
       {category === "project" ? (
         <>

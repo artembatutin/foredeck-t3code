@@ -526,7 +526,7 @@ function DictionaryEditor(props: {
 }
 
 /** Vocabulary stored on the environment with the project, read by everyone who dictates there. */
-function ProjectDictionaryRow() {
+export function ProjectDictionaryRow() {
   const setting = useSearchableSetting();
   const gt = useGT();
   const scope = useOptionalSettingsScope();

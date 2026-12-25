@@ -7,6 +7,8 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { mapAtomCommandResult, settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
+import { serverFactorySupport } from "@t3tools/client-runtime/fd/factory";
+import { workSupport } from "@t3tools/client-runtime/fd/work-management";
 import { type EnvironmentId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
 import {
   checkProjectAccess,
@@ -15,7 +17,7 @@ import {
   type ProjectGroupUpdate,
 } from "../../hooks/useProjectGroupUpdate";
 import { Navigate, useLocation, useNavigate } from "@tanstack/react-router";
-import { InfoIcon, Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 
@@ -35,26 +37,17 @@ import { useThreadShells, waitForProjectRemoval } from "../../state/entities";
 import { refreshProjectFaviconUrl } from "../../state/assets";
 import { projectEnvironment } from "../../state/projects";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import {
-  SettingResetButton,
-  SettingsPageContainer,
-  SettingsRow,
-  SettingsSection,
-} from "./settingsLayout";
+import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import {
   canPickExternalProjectFavicon,
   ProjectFaviconPickerDialog,
 } from "./ProjectFaviconPickerDialog";
-import { ProjectActionsSettings } from "./ProjectActionsSettings";
-import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ProjectRepositoriesSettings } from "./ProjectRepositoriesSettings";
-import { ProjectWorktreeLayoutSettings } from "./ProjectWorktreeLayoutSettings";
 import {
   defaultProjectIcon,
   hasDefaultProjectIcon,
@@ -67,7 +60,10 @@ import { readUnloadedThreadCount } from "../../state/olderSettledShelf";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { CodeQualitySettings } from "../../fd/code-quality";
 import { FactorySettings } from "../../fd/factory";
-import { SavedPromptsSettings } from "../../fd/saved-prompts";
+import { ProjectSettingsTabs } from "../../fd/project-settings-tabs";
+import { ProjectGitPanel } from "../../fd/project-settings-tabs/GitPanel";
+import { ProjectThreadsPanel } from "../../fd/project-settings-tabs/ThreadsPanel";
+import { SettingHelp } from "../../fd/setting-help";
 import { AgentReviewSettings } from "../../fd/pull-request-review-settings";
 import { RepositorySettings } from "../../fd/multirepo";
 import { WorkSourcesSettings } from "../../fd/work-management";
@@ -181,14 +177,11 @@ export function ProjectSettingsPanel({
   environmentId = null,
   checkoutKey = null,
   unavailable,
-  footer,
 }: {
   projectKey: string;
   environmentId?: EnvironmentId | null;
   checkoutKey?: string | null;
   unavailable?: ReactNode;
-  /** Shown after the project's settings, before Danger. */
-  footer?: ReactNode;
 }) {
   const gt = useGT();
   const groups = useSettingsProjectGroups();
@@ -264,7 +257,6 @@ export function ProjectSettingsPanel({
       group={scopedGroup}
       allMembers={selected.memberProjects}
       hasOtherMembers={members.length < selected.memberProjects.length}
-      footer={footer}
     />
   );
 }
@@ -273,13 +265,11 @@ function ProjectDetail({
   group,
   allMembers,
   hasOtherMembers,
-  footer,
 }: {
   group: SidebarProjectSnapshot;
   /** Pin and archive belong to the whole project, even when one machine is picked. */
   allMembers: ReadonlyArray<SidebarProjectGroupMember>;
   hasOtherMembers: boolean;
-  footer: ReactNode;
 }) {
   const gt = useGT();
   const navigate = useNavigate({ from: "/settings" });
@@ -471,20 +461,25 @@ function ProjectDetail({
     </div>
   );
   const checkoutChoices = (
-    <SettingsSection title={gt`Checkouts`}>
-      <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-        <T>
-          Grouping rule decides how each checkout joins project groups in the sidebar. Changing it
-          can move a checkout to a different project.
-        </T>
-      </p>
+    <SettingsSection
+      id="project-checkouts"
+      title={gt`Checkouts`}
+      titleAction={
+        <SettingHelp about={gt`Checkouts`}>
+          <T>
+            Grouping rule decides how each checkout joins project groups in the sidebar. Changing it
+            can move a checkout to a different project.
+          </T>
+        </SettingHelp>
+      }
+    >
       {Array.from(checkoutsByEnvironment, ([environmentId, members]) => {
         if (checkoutsByEnvironment.size === 1) {
           return members.map((member) => (
             <SettingsRow
               key={member.physicalProjectKey}
               title={member.environmentLabel ?? gt`Environment`}
-              description={member.workspaceRoot}
+              status={<span className="block truncate">{member.workspaceRoot}</span>}
               control={checkoutControls(member)}
             />
           ));
@@ -545,241 +540,253 @@ function ProjectDetail({
     </SettingsSection>
   );
 
-  return (
+  const configOf = (member: SidebarProjectGroupMember) =>
+    environmentById.get(member.environmentId)?.serverConfig ?? null;
+  const environmentLabelOf = (member: SidebarProjectGroupMember) =>
+    environmentById.get(member.environmentId)?.label ?? gt`Environment`;
+  const isScratch = group.memberProjects.every((member) => member.isScratch);
+
+  const general = (
     <>
-      <SettingsPageContainer className="gap-6">
-        <Alert variant="info">
-          <InfoIcon aria-hidden />
-          <AlertDescription>
-            <T>
-              Can't find a setting? Keep this project picked above and hop to any other settings
-              page.
-            </T>
-          </AlertDescription>
-        </Alert>
-        <SettingsSection id="project-overview" title={gt`Project`} hideTitle>
-          {!canEditGroup ? (
-            <p className="px-3 py-2 text-sm text-muted-foreground sm:px-4">
-              {group.memberProjects.length > 1
-                ? gt`Shared settings require permission to change every checkout in this group.`
-                : gt`This connection cannot change this project.`}
-            </p>
-          ) : null}
-          <SettingsRow
-            title={gt`Name`}
-            description={gt`The shared name for this project group in the sidebar and thread lists.`}
-            resetAction={
-              canResetScratchTitle ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset project name to default`}
-                  disabled={!canEditGroup}
-                  onClick={() =>
-                    void updateAllMembers(
-                      { title: SCRATCH_PROJECT_TITLE },
-                      gt`Failed to rename project`,
-                    )
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Input
-                key={`${group.projectKey}:${group.displayName}`}
-                size="sm"
-                className="w-full sm:w-64"
-                aria-label={gt`Project name`}
+      <SettingsSection id="project-overview" title={gt`Project`} hideTitle>
+        {!canEditGroup ? (
+          <p className="px-3 py-2 text-sm text-muted-foreground sm:px-4">
+            {group.memberProjects.length > 1
+              ? gt`Shared settings require permission to change every checkout in this group.`
+              : gt`This connection cannot change this project.`}
+          </p>
+        ) : null}
+        <SettingsRow
+          title={gt`Name`}
+          description={gt`The shared name for this project group in the sidebar and thread lists.`}
+          resetAction={
+            canResetScratchTitle ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset project name to default`}
                 disabled={!canEditGroup}
-                defaultValue={group.displayName}
-                onChange={() => {
-                  projectNameEditedRef.current = true;
-                }}
-                onBlur={(event) => {
-                  const wasEdited = projectNameEditedRef.current;
-                  projectNameEditedRef.current = false;
-                  void renameGroup(event.currentTarget, wasEdited);
-                }}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                  if (event.key === "Enter") event.currentTarget.blur();
-                }}
-              />
-            }
-          />
-          <SettingsRow
-            title={gt`Project icon`}
-            description={
-              projectIcon?.kind === "lucide"
-                ? `${projectIcon.name} · ${projectIcon.color}`
-                : projectIcon?.kind === "monogram"
-                  ? `${projectIcon.text} · ${projectIcon.color}`
-                  : projectIcon?.kind === "emoji"
-                    ? projectIcon.emoji
-                    : (faviconPath ?? gt`Automatic`)
-            }
-            resetAction={
-              group.memberProjects.some((member) => !hasDefaultProjectIcon(member)) ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset project icon to default`}
-                  disabled={isSavingFavicon || !canEditGroup}
-                  onClick={() => void setProjectIcon(defaultProjectIcon)}
-                />
-              ) : null
-            }
-            control={
-              <div className="flex items-center gap-2">
-                <ProjectFavicon project={group} className="size-6" />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  type="button"
-                  aria-label={gt`Choose a project icon`}
-                  disabled={isSavingFavicon || !canEditGroup}
-                  onClick={() => setIconPickerOpen(true)}
-                >
-                  <T>Choose icon</T>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  type="button"
-                  aria-label={gt`Choose a project icon file`}
-                  disabled={isSavingFavicon || !canEditGroup}
-                  onClick={() => setFaviconPickerOpen(true)}
-                >
-                  <T>Choose file</T>
-                </Button>
-              </div>
-            }
-          />
-          {canOrganize ? (
-            <>
-              <SettingsRow
-                title={gt`Pin`}
-                description={gt`Pinned projects come first in project pickers.`}
-                control={
-                  <Switch
-                    checked={group.pinned}
-                    disabled={isOrganizing}
-                    onCheckedChange={(checked) =>
-                      void organize(
-                        { pinned: Boolean(checked) },
-                        checked ? gt`Failed to pin project` : gt`Failed to unpin project`,
-                      )
-                    }
-                    aria-label={gt`Pin project`}
-                  />
+                onClick={() =>
+                  void updateAllMembers(
+                    { title: SCRATCH_PROJECT_TITLE },
+                    gt`Failed to rename project`,
+                  )
                 }
               />
-              <SettingsRow
-                title={gt`Archive`}
-                description={
-                  group.archived
-                    ? gt`Hidden from project pickers. Threads and files are kept.`
-                    : gt`Hides the project from project pickers. Threads and files are kept.`
-                }
-                control={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isOrganizing}
-                    onClick={() =>
-                      void organize(
-                        { archived: !group.archived },
-                        group.archived
-                          ? gt`Failed to unarchive project`
-                          : gt`Failed to archive project`,
-                      )
-                    }
-                  >
-                    {group.archived
-                      ? gt`Unarchive`
-                      : gt({ context: "verb, archives a project" })`Archive`}
-                  </Button>
-                }
-              />
-            </>
-          ) : null}
-        </SettingsSection>
-        {group.memberProjects.map((member) => {
-          const environment = environmentById.get(member.environmentId);
-          return (
-            <RepositorySettings
-              key={`${member.environmentId}:${member.id}`}
-              project={member}
-              serverConfig={environment?.serverConfig ?? null}
-              environmentLabel={environment?.label ?? gt`Environment`}
+            ) : null
+          }
+          control={
+            <Input
+              key={`${group.projectKey}:${group.displayName}`}
+              size="sm"
+              className="w-full sm:w-64"
+              aria-label={gt`Project name`}
+              disabled={!canEditGroup}
+              defaultValue={group.displayName}
+              onChange={() => {
+                projectNameEditedRef.current = true;
+              }}
+              onBlur={(event) => {
+                const wasEdited = projectNameEditedRef.current;
+                projectNameEditedRef.current = false;
+                void renameGroup(event.currentTarget, wasEdited);
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
             />
-          );
-        })}
-        {group.memberProjects.map((member) => (
-          <WorkSourcesSettings
-            key={`work:${member.environmentId}:${member.id}`}
-            project={member}
-            serverConfig={environmentById.get(member.environmentId)?.serverConfig ?? null}
-            environmentLabel={environmentById.get(member.environmentId)?.label ?? gt`Environment`}
-          />
-        ))}
-        {group.memberProjects.map((member) => (
-          <FactorySettings
-            key={`factory:${member.environmentId}:${member.id}`}
-            project={member}
-            environmentLabel={environmentById.get(member.environmentId)?.label ?? gt`Environment`}
-          />
-        ))}
-        {group.memberProjects.map((member) => (
-          <CodeQualitySettings
-            key={`code-quality:${member.environmentId}:${member.id}`}
-            project={member}
-            environmentLabel={environmentById.get(member.environmentId)?.label ?? gt`Environment`}
-          />
-        ))}
-        <ProjectDefaultsSettings category="project" />
-        <ProjectActionsSettings />
-        <SavedPromptsSettings />
-        <AgentReviewSettings />
-        <ProjectRepositoriesSettings members={group.memberProjects} />
-        <ProjectWorktreeLayoutSettings members={group.memberProjects} />
-        {checkoutChoices}
-        {footer}
-        <SettingsSection title={gt`Danger`}>
+          }
+        />
+        <SettingsRow
+          title={gt`Project icon`}
+          status={
+            projectIcon?.kind === "lucide"
+              ? `${projectIcon.name} · ${projectIcon.color}`
+              : projectIcon?.kind === "monogram"
+                ? `${projectIcon.text} · ${projectIcon.color}`
+                : projectIcon?.kind === "emoji"
+                  ? projectIcon.emoji
+                  : (faviconPath ?? gt`Automatic`)
+          }
+          resetAction={
+            group.memberProjects.some((member) => !hasDefaultProjectIcon(member)) ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset project icon to default`}
+                disabled={isSavingFavicon || !canEditGroup}
+                onClick={() => void setProjectIcon(defaultProjectIcon)}
+              />
+            ) : null
+          }
+          control={
+            <div className="flex items-center gap-2">
+              <ProjectFavicon project={group} className="size-6" />
+              <Button
+                size="sm"
+                variant="outline"
+                type="button"
+                aria-label={gt`Choose a project icon`}
+                disabled={isSavingFavicon || !canEditGroup}
+                onClick={() => setIconPickerOpen(true)}
+              >
+                <T>Choose icon</T>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                type="button"
+                aria-label={gt`Choose a project icon file`}
+                disabled={isSavingFavicon || !canEditGroup}
+                onClick={() => setFaviconPickerOpen(true)}
+              >
+                <T>Choose file</T>
+              </Button>
+            </div>
+          }
+        />
+        {canOrganize ? (
           <SettingsRow
-            title={
-              hasOtherMembers
-                ? gt`Remove checkout`
-                : group.memberProjects.length > 1
-                  ? gt`Remove this project everywhere`
-                  : gt`Remove project`
+            title={gt`Pin`}
+            description={gt`Pinned projects come first in project pickers.`}
+            control={
+              <Switch
+                checked={group.pinned}
+                disabled={isOrganizing}
+                onCheckedChange={(checked) =>
+                  void organize(
+                    { pinned: Boolean(checked) },
+                    checked ? gt`Failed to pin project` : gt`Failed to unpin project`,
+                  )
+                }
+                aria-label={gt`Pin project`}
+              />
             }
+          />
+        ) : null}
+      </SettingsSection>
+      {group.memberProjects.map((member) => (
+        <RepositorySettings
+          key={`${member.environmentId}:${member.id}`}
+          project={member}
+          serverConfig={configOf(member)}
+          environmentLabel={environmentLabelOf(member)}
+        />
+      ))}
+      <ProjectRepositoriesSettings members={group.memberProjects} />
+      {checkoutChoices}
+      <SettingsSection title={gt`Archive & remove`}>
+        {canOrganize ? (
+          <SettingsRow
+            title={gt`Archive`}
             description={
-              hasOtherMembers
-                ? gt`Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.`
-                : group.memberProjects.length > 1
-                  ? gt`${plural(
-                      { count: group.memberProjects.length },
-                      {
-                        other: part`Deletes all ${{ count: group.memberProjects.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
-                      },
-                    )}`
-                  : gt`Deletes the project entry and its threads. Files on disk are not touched.`
+              group.archived
+                ? gt`Hidden from project pickers. Threads and files are kept.`
+                : gt`Hides the project from project pickers. Threads and files are kept.`
             }
             control={
               <Button
                 size="sm"
-                variant="destructive-outline"
-                disabled={!canEditGroup}
-                onClick={() => void removeMembers(group.memberProjects)}
+                variant="outline"
+                disabled={isOrganizing}
+                onClick={() =>
+                  void organize(
+                    { archived: !group.archived },
+                    group.archived
+                      ? gt`Failed to unarchive project`
+                      : gt`Failed to archive project`,
+                  )
+                }
               >
-                <Trash2Icon />
-                {hasOtherMembers
-                  ? gt`Remove checkout`
-                  : group.memberProjects.length > 1
-                    ? gt`Remove all entries`
-                    : gt`Remove project`}
+                {group.archived
+                  ? gt`Unarchive`
+                  : gt({ context: "verb, archives a project" })`Archive`}
               </Button>
             }
           />
-        </SettingsSection>
-      </SettingsPageContainer>
+        ) : null}
+        <SettingsRow
+          title={
+            hasOtherMembers
+              ? gt`Remove checkout`
+              : group.memberProjects.length > 1
+                ? gt`Remove this project everywhere`
+                : gt`Remove project`
+          }
+          description={
+            hasOtherMembers
+              ? gt`Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.`
+              : group.memberProjects.length > 1
+                ? gt`${plural(
+                    { count: group.memberProjects.length },
+                    {
+                      other: part`Deletes all ${{ count: group.memberProjects.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
+                    },
+                  )}`
+                : gt`Deletes the project entry and its threads. Files on disk are not touched.`
+          }
+          control={
+            <Button
+              size="sm"
+              variant="destructive-outline"
+              disabled={!canEditGroup}
+              onClick={() => void removeMembers(group.memberProjects)}
+            >
+              <Trash2Icon />
+              {hasOtherMembers
+                ? gt`Remove checkout`
+                : group.memberProjects.length > 1
+                  ? gt`Remove all entries`
+                  : gt`Remove project`}
+            </Button>
+          }
+        />
+      </SettingsSection>
+    </>
+  );
+  const review = isScratch ? undefined : (
+    <>
+      <AgentReviewSettings />
+      {group.memberProjects.map((member) => (
+        <CodeQualitySettings
+          key={`${member.environmentId}:${member.id}`}
+          project={member}
+          environmentLabel={environmentLabelOf(member)}
+        />
+      ))}
+    </>
+  );
+  const work = group.memberProjects.some((member) => workSupport(configOf(member)) !== undefined)
+    ? group.memberProjects.map((member) => (
+        <WorkSourcesSettings
+          key={`${member.environmentId}:${member.id}`}
+          project={member}
+          serverConfig={configOf(member)}
+          environmentLabel={environmentLabelOf(member)}
+        />
+      ))
+    : undefined;
+  const factory = group.memberProjects.some(
+    (member) => serverFactorySupport(configOf(member) ?? undefined) !== undefined,
+  )
+    ? group.memberProjects.map((member) => (
+        <FactorySettings
+          key={`${member.environmentId}:${member.id}`}
+          project={member}
+          environmentLabel={environmentLabelOf(member)}
+        />
+      ))
+    : undefined;
+
+  return (
+    <>
+      <ProjectSettingsTabs
+        panels={{
+          general,
+          threads: <ProjectThreadsPanel />,
+          git: <ProjectGitPanel members={group.memberProjects} />,
+          review,
+          work,
+          factory,
+        }}
+      />
 
       <ProjectFaviconPickerDialog
         key={`${filePickerProject.environmentId}:${filePickerProject.workspaceRoot}:${faviconPickerOpen}`}

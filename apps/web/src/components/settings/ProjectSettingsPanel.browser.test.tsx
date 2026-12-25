@@ -15,6 +15,7 @@ import {
   type AuthEnvironmentScope,
   type AuthSessionState,
 } from "@t3tools/contracts";
+import { FACTORY_CAPABILITY } from "@t3tools/contracts/fd/factory";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import {
@@ -135,7 +136,7 @@ vi.mock(
   () =>
     ({
       FactorySettings: (() => (
-        <section id="factory" className="h-96">
+        <section id="factory" className="h-[60rem] shrink-0">
           Factory
         </section>
       )) as never,
@@ -149,6 +150,7 @@ vi.mock(import("../files/projectFilesQueryState"), async (original) => ({
 
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { lastProjectSettingsTabAtom } from "../../fd/project-settings-tabs";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { assetEnvironment } from "../../state/assets";
 import { filesystemEnvironment } from "../../state/filesystem";
@@ -170,7 +172,10 @@ const environments = [primaryId, remoteId].map((environmentId) => ({
   serverConfig: {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     settings: DEFAULT_SERVER_SETTINGS,
-    environment: { platform: { machine: "server" }, capabilities: { projectOrganization: true } },
+    environment: {
+      platform: { machine: "server" },
+      capabilities: { projectOrganization: true, factory: FACTORY_CAPABILITY },
+    },
   },
 }));
 const session = (scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState => ({
@@ -196,6 +201,7 @@ function deferred<T>() {
 
 function setup() {
   vi.clearAllMocks();
+  appAtomRegistry.set(lastProjectSettingsTabAtom, "general");
   state.sessions.clear();
   for (const id of [primaryId, remoteId])
     state.sessions.set(id, Atom.make<SessionResult>(writable()).pipe(Atom.keepAlive));
@@ -807,7 +813,7 @@ describe("project settings scope", () => {
 });
 
 describe("pinned project band", () => {
-  it("keeps the project's name pinned above Factory while Import projects scrolls", async () => {
+  it("keeps the project's name and the tabs pinned above a scrolled Factory tab", async () => {
     setup();
     const style = document.createElement("style");
     style.textContent = appCss;
@@ -815,6 +821,8 @@ describe("pinned project band", () => {
     using _styles = { [Symbol.dispose]: () => style.remove() };
     await using screen = await mountSettings({ project: projectKey(), machine: primaryId });
     screen.container.style.cssText = "display: flex; flex-direction: column; height: 480px";
+    const tab = page.getByRole("tab", { name: "Factory" });
+    await userEvent.click(tab);
     const pane = await vi.waitFor(() => {
       const element = screen.container.querySelector<HTMLElement>("[data-settings-page-scroll]");
       expect(element?.querySelector("#factory")).not.toBeNull();
@@ -831,8 +839,8 @@ describe("pinned project band", () => {
     expect(pinned.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       pane.getBoundingClientRect().top,
     );
-    const importRow = page.getByText("Import projects and their threads").element();
-    expect(pane.contains(importRow)).toBe(true);
+    expect(pane.contains(tab.element())).toBe(false);
+    await expect.element(tab).toHaveAttribute("aria-selected", "true");
   });
 });
 

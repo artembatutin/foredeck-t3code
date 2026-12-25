@@ -42,15 +42,20 @@ vi.mock("../../components/settings/settingsLayout", () => ({
   SettingsSection: ({ children }: { children?: unknown }) => <section>{children as never}</section>,
   SettingsRow: ({
     description,
+    status,
     control,
     children,
   }: {
     description?: unknown;
+    status?: unknown;
     control?: unknown;
     children?: unknown;
   }) => (
     <div>
-      <p data-description>{description as never}</p>
+      <p data-description>
+        {description as never}
+        {status as never}
+      </p>
       {control as never}
       {children as never}
     </div>
@@ -68,6 +73,7 @@ vi.mock("./state", () => ({
     removeConnection: {},
   },
 }));
+vi.mock("../../state/environments", () => ({ useConnectedEnvironmentIds: () => ["env-a"] }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: () => ({ data: mocks.state, refresh: () => {} }),
 }));

@@ -12,6 +12,10 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 - Click the **layers icon** beside a server setting to inspect its inheritance chain, jump to overriding projects, or **Reset all** back to the environment default.
 - **Per-project providers**: With a project selected in **Settings → Providers**, toggling a provider enables or disables it for that project only (in either direction). Running turns finish; no new turns start on a disabled provider. Work, Factory, and the assistant follow it too: their model choices for the project leave the provider out, a default or calling agent's model on it is skipped, and a Factory role or assistant assignment set to it is refused with a message naming the provider.
 
+## One project's settings
+
+Pick a project in **Settings → Projects** to open its settings on web or desktop. They are split into tabs: **General**, **Threads**, **Git**, **Review**, **Work** and **Factory**. **Work** and **Factory** show only when an environment holding the project offers them. Hover over or click the info icon beside a setting to read what it does. Whatever you change here applies to this project only.
+
 ## Pin and archive projects
 
 - **Pin**: Pinned projects sort first in project pickers, the command palette, the sidebar filter, and mobile (`mod+shift+p` on a highlighted row, or **Settings → Projects**).
@@ -25,7 +29,7 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 
 ## Multiple repositories in one project
 
-Open the project's settings and use **Repositories** to add existing Git checkout paths
+Open the project's settings and use **General → Repositories** to add existing Git checkout paths
 and display names. On mobile, this is in **Settings → Projects & threads → Overview**.
 Paths belong to the selected environment: use server paths when connected remotely.
 Repositories can live in unrelated folders, but all must be on that environment.
@@ -56,7 +60,7 @@ clients before using multi-repository projects.
 
 ## Work sources
 
-Open the project's settings and use **Work sources** to add where the project's
+Open the **Work** tab of the project's settings and use **Work sources** to add where the project's
 [Work](./work.md) items come from. **Test** checks a source without changing it,
 **Disconnect** hides it and keeps its thread links, and **Restore** brings it back.
 Adding a source for the same folder or repository again restores the disconnected

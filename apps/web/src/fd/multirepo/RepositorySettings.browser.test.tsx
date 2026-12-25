@@ -20,8 +20,19 @@ vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => async () => AsyncResult.success(undefined),
 }));
 vi.mock("../../components/settings/settingsLayout", () => ({
-  SettingsSection: ({ title, children }: { title: string; children: ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  SettingsSection: ({
+    title,
+    headerAction,
+    children,
+  }: {
+    title: string;
+    headerAction: ReactNode;
+    children: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {headerAction}
+      {children}
+    </section>
   ),
 }));
 

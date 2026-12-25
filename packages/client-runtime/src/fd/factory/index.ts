@@ -76,8 +76,8 @@ export {
   type FactoryTimeline,
   type FactoryTimelineEntry,
   type FactoryStageStepKey,
-  FACTORY_STAGE_STEP_KEYS,
   factoryStepLabel,
+  serverFactorySupport,
 } from "./model.ts";
 export {
   addFactoryPlanCriterion,
@@ -199,7 +199,6 @@ export {
   factoryCommandToCheck,
   factoryRoleOptionControls,
   factorySettingsDraft,
-  factorySettingsDraftAdvanced,
   factorySettingsDraftChangeKeys,
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,

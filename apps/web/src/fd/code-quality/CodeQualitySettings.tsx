@@ -16,6 +16,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Switch } from "../../components/ui/switch";
 import { m } from "../../i18n/messages";
+import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { connectionNote } from "./settings.logic";
@@ -72,10 +73,14 @@ export function CodeQualitySettings({
       input: { projectId: project.id },
     }),
   );
+  const namesEnvironment = useConnectedEnvironmentIds().length > 1;
   if (query.data === null) return null;
   return (
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- a product name and an environment's own label
-    <SettingsSection id="code-quality" title={`SonarQube · ${environmentLabel}`}>
+    <SettingsSection
+      id="code-quality"
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- a product name and an environment's own label
+      title={namesEnvironment ? `SonarQube · ${environmentLabel}` : "SonarQube"}
+    >
       <ConnectionEditor project={project} state={query.data} onChanged={query.refresh} />
     </SettingsSection>
   );
@@ -181,26 +186,31 @@ function ConnectionEditor({
     <>
       <SettingsRow
         title={gt`Connection`}
-        description={
-          <>
-            {connection === null
-              ? gt`Show a pull request's quality gate, new issues and uncovered lines from SonarQube.`
-              : connection.hasToken
-                ? gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }}`
-                : gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }} · no token stored`}
-            {connectionNote({ canSave: writable }) === "view-only" ? (
-              <span className="mt-1 block text-muted-foreground">
-                <T>This session can view the SonarQube connection but can't change it.</T>
-              </span>
-            ) : null}
-          </>
+        description={gt`Show a pull request's quality gate, new issues and uncovered lines from SonarQube.`}
+        status={
+          connection !== null || connectionNote({ canSave: writable }) === "view-only" ? (
+            <>
+              {connection === null ? null : (
+                <span className="block">
+                  {connection.hasToken
+                    ? gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }}`
+                    : gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }} · no token stored`}
+                </span>
+              )}
+              {connectionNote({ canSave: writable }) === "view-only" ? (
+                <span className="block">
+                  <T>This session can view the SonarQube connection but can't change it.</T>
+                </span>
+              ) : null}
+            </>
+          ) : undefined
         }
         control={
           editing ? null : (
             <div className="flex items-center gap-1.5">
               {connection === null ? null : (
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="outline"
                   disabled={pending || !writable}
                   onClick={() =>
@@ -216,7 +226,7 @@ function ConnectionEditor({
                 </Button>
               )}
               <Button
-                size="xs"
+                size="sm"
                 variant="outline"
                 disabled={!writable}
                 onClick={() => {
@@ -230,7 +240,7 @@ function ConnectionEditor({
               </Button>
               {connection === null ? null : (
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="ghost"
                   disabled={pending || !writable}
                   onClick={async () => {
@@ -251,85 +261,89 @@ function ConnectionEditor({
           )
         }
       >
-        {editing ? (
-          <form
-            className="mt-3 max-w-2xl space-y-3 pb-3.5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            <Field
-              label={gt`Server URL`}
-              hint={gt`SonarQube Server, or ${{ url: "https://sonarcloud.io" }} for SonarQube Cloud.`}
-            >
-              <Input
-                size="sm"
-                placeholder="https://sonarqube.example.com"
-                value={serverUrl}
-                onChange={(event) => setServerUrl(event.target.value)}
-              />
-            </Field>
-            <div className="flex flex-wrap gap-3">
-              <Field
-                label={gt`Project key`}
-                hint={
-                  detected.projectKey === null
-                    ? gt`Or set ${{ property: "sonar.projectKey" }} in ${{ file: "sonar-project.properties" }}.`
-                    : gt`Leave empty to use ${{ projectKey: detected.projectKey }} from ${{ file: "sonar-project.properties" }}.`
-                }
+        {editing || notice !== null ? (
+          <>
+            {editing ? (
+              <form
+                className="mt-3 max-w-2xl space-y-3 pb-3.5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submit();
+                }}
               >
-                <Input
-                  size="sm"
-                  placeholder={detected.projectKey ?? "my_project"}
-                  value={projectKey}
-                  onChange={(event) => setProjectKey(event.target.value)}
-                />
-              </Field>
-              <Field label={gt`Organization`} hint={gt`SonarQube Cloud only.`}>
-                <Input
-                  size="sm"
-                  value={organization}
-                  onChange={(event) => setOrganization(event.target.value)}
-                />
-              </Field>
-            </div>
-            <Field
-              label={gt({ context: "an API token" })`Token`}
-              hint={gt`Stored on this environment once per server; every project on the server uses it. It needs Browse, and Administer Issues to accept or dismiss issues.`}
-            >
-              <SecretInput
-                size="sm"
-                configured={connection?.hasToken === true}
-                value={token}
-                onChange={(event) => setToken(event.target.value)}
-              />
-            </Field>
-            <div className="flex items-center gap-2">
-              <Button type="submit" size="xs" disabled={pending || !complete}>
-                {pending ? gt`Checking...` : gt({ context: "verb, saves a connection" })`Save`}
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={pending || !complete}
-                onClick={() => void check(entered)}
-              >
-                <T>Test connection</T>
-              </Button>
-              <Button type="button" size="xs" variant="outline" onClick={cancel}>
-                <T>Cancel</T>
-              </Button>
-            </div>
-          </form>
+                <Field
+                  label={gt`Server URL`}
+                  hint={gt`SonarQube Server, or ${{ url: "https://sonarcloud.io" }} for SonarQube Cloud.`}
+                >
+                  <Input
+                    size="sm"
+                    placeholder="https://sonarqube.example.com"
+                    value={serverUrl}
+                    onChange={(event) => setServerUrl(event.target.value)}
+                  />
+                </Field>
+                <div className="flex flex-wrap gap-3">
+                  <Field
+                    label={gt`Project key`}
+                    hint={
+                      detected.projectKey === null
+                        ? gt`Or set ${{ property: "sonar.projectKey" }} in ${{ file: "sonar-project.properties" }}.`
+                        : gt`Leave empty to use ${{ projectKey: detected.projectKey }} from ${{ file: "sonar-project.properties" }}.`
+                    }
+                  >
+                    <Input
+                      size="sm"
+                      placeholder={detected.projectKey ?? "my_project"}
+                      value={projectKey}
+                      onChange={(event) => setProjectKey(event.target.value)}
+                    />
+                  </Field>
+                  <Field label={gt`Organization`} hint={gt`SonarQube Cloud only.`}>
+                    <Input
+                      size="sm"
+                      value={organization}
+                      onChange={(event) => setOrganization(event.target.value)}
+                    />
+                  </Field>
+                </div>
+                <Field
+                  label={gt({ context: "an API token" })`Token`}
+                  hint={gt`Stored on this environment once per server; every project on the server uses it. It needs Browse, and Administer Issues to accept or dismiss issues.`}
+                >
+                  <SecretInput
+                    size="sm"
+                    configured={connection?.hasToken === true}
+                    value={token}
+                    onChange={(event) => setToken(event.target.value)}
+                  />
+                </Field>
+                <div className="flex items-center gap-2">
+                  <Button type="submit" size="sm" disabled={pending || !complete}>
+                    {pending ? gt`Checking...` : gt({ context: "verb, saves a connection" })`Save`}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={pending || !complete}
+                    onClick={() => void check(entered)}
+                  >
+                    <T>Test connection</T>
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={cancel}>
+                    <T>Cancel</T>
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+            {notice === null ? null : (
+              <Alert variant={notice.ok ? "success" : "error"}>
+                {notice.ok ? <CircleCheckIcon /> : <CircleAlertIcon />}
+                <AlertDescription>{notice.text}</AlertDescription>
+              </Alert>
+            )}
+          </>
         ) : null}
-        {notice === null ? null : (
-          <Alert variant={notice.ok ? "success" : "error"}>
-            {notice.ok ? <CircleCheckIcon /> : <CircleAlertIcon />}
-            <AlertDescription>{notice.text}</AlertDescription>
-          </Alert>
-        )}
       </SettingsRow>
       {connection === null ? null : (
         <SettingsRow
@@ -337,7 +351,6 @@ function ConnectionEditor({
           description={gt`A failed quality gate counts as a failing check, so Factory and threads watching the pull request act on it. Off reports the gate without holding anything.`}
           control={
             <Switch
-              size="sm"
               aria-label={gt`Quality gate blocks delivery`}
               disabled={pending || !writable}
               checked={connection.gateBlocksDelivery}

@@ -46,11 +46,22 @@ vi.mock("~/components/ui/checkbox", () => ({
   ),
 }));
 vi.mock("~/components/settings/settingsLayout", () => ({
-  SETTINGS_PICKER_TRIGGER_CLASSNAME: "",
+  SettingResetButton: ({ ariaLabel, ...props }: { ariaLabel: string }) => (
+    <button {...props}>{ariaLabel}</button>
+  ),
   SettingsSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
-  SettingsRow: ({ description, children }: { description: string; children?: ReactNode }) => (
+  SettingsRow: ({
+    resetAction,
+    control,
+    children,
+  }: {
+    resetAction?: ReactNode;
+    control?: ReactNode;
+    children?: ReactNode;
+  }) => (
     <div>
-      <p data-hint>{description}</p>
+      {resetAction}
+      {control}
       {children}
     </div>
   ),
@@ -74,27 +85,21 @@ vi.mock("~/components/settings/useScopedSettings", () => ({
 vi.mock("~/components/settings/useScopedModelAvailability", () => ({
   useScopedModelDisabledReason: () => () => null,
 }));
-vi.mock("~/components/settings/ProjectDefaultsSettings.logic", () => ({
-  resolveDefaultModelSettingsPresentation: () => ({
-    selection: { instanceId: "claudeAgent", model: "sonnet" },
-  }),
-}));
-vi.mock("~/components/chat/ProviderModelPicker", () => ({
-  ProviderModelPicker: ({
-    model,
-    triggerLabel,
-    onInstanceModelChange,
+vi.mock("../settings-model-picker", () => ({
+  SettingsModelPicker: ({
+    value,
+    defaultLabel,
+    onChange,
   }: {
-    model: string;
-    triggerLabel?: string;
-    onInstanceModelChange: (instanceId: string, model: string) => void;
+    value: { model: string } | null;
+    defaultLabel: string;
+    onChange: (value: object) => void;
   }) => (
-    <button data-model-picker onClick={() => onInstanceModelChange("claudeAgent", "opus")}>
-      {triggerLabel ?? model}
+    <button onClick={() => onChange({ instanceId: "claudeAgent", model: "opus" })}>
+      {value?.model ?? defaultLabel}
     </button>
   ),
 }));
-vi.mock("~/modelSelection", () => ({ getCustomModelOptionsByInstance: () => new Map() }));
 vi.mock("~/providerInstances", () => ({ providerInstanceEntriesFor: () => [] }));
 vi.mock("~/state/environments", () => ({ useEnvironmentProviders: () => new Map() }));
 vi.mock("~/state/server", () => ({ EMPTY_SERVER_PROVIDERS: [] }));
@@ -115,6 +120,8 @@ const button = (view: ReactTestRenderer, text: string) => {
   if (found === undefined) throw new Error(`No button "${text}"`);
   return found;
 };
+const hasButton = (view: ReactTestRenderer, text: string) =>
+  view.root.findAll((node) => node.type === "button" && textOf(node) === text).length > 0;
 const field = (view: ReactTestRenderer, label: string) =>
   view.root.find((node) => typeof node.type === "string" && node.props["aria-label"] === label);
 
@@ -136,17 +143,10 @@ afterEach(async () => {
   view = null;
 });
 
-it("says Review with agent uses these settings", async () => {
-  const section = await render();
-  expect(textOf(section.root.find((node) => node.props["data-hint"] === true))).toBe(
-    "Review with agent uses these for this project's pull requests.",
-  );
-});
-
 it("saves the model, instructions, check commands and blocking severities, and reloads them", async () => {
   const section = await render();
   expect(textOf(button(section, "Project default"))).toBe("Project default");
-  expect(button(section, "Save").props.disabled).toBe(true);
+  expect(hasButton(section, "Save")).toBe(false);
 
   await act(async () => button(section, "Project default").props.onClick());
   await act(async () =>
@@ -178,10 +178,10 @@ it("saves the model, instructions, check commands and blocking severities, and r
   expect(field(section, "Check commands").props.value).toBe("vp run typecheck\nvp test run");
   expect(field(section, "Should fix").props.checked).toBe(true);
   expect(field(section, "Nit").props.checked).toBe(false);
-  expect(button(section, "Save").props.disabled).toBe(true);
+  expect(hasButton(section, "Save")).toBe(false);
 
   // Back to the project's default model.
-  await act(async () => button(section, "Use project default").props.onClick());
+  await act(async () => button(section, "Reset review model to default").props.onClick());
   await act(async () => button(section, "Save").props.onClick());
   expect(mocks.update).toHaveBeenLastCalledWith({
     agentReview: { ...saved, modelSelection: null },
@@ -192,7 +192,7 @@ it("cannot save without the settings grant", async () => {
   mocks.writable = false;
   const section = await render();
   expect(field(section, "Review instructions").props.disabled).toBe(true);
-  expect(button(section, "Save").props.disabled).toBe(true);
+  expect(hasButton(section, "Save")).toBe(false);
 });
 
 it("does not count a trailing newline after the check commands as an edit", async () => {
@@ -205,8 +205,7 @@ it("does not count a trailing newline after the check commands as an edit", asyn
     }),
   );
   expect(field(section, "Check commands").props.value).toBe("vp run typecheck\n");
-  expect(button(section, "Save").props.disabled).toBe(true);
-  expect(button(section, "Discard changes").props.disabled).toBe(true);
+  expect(hasButton(section, "Save")).toBe(false);
 
   // A blank line between commands is an edit, saved as typed.
   await act(async () =>
@@ -231,8 +230,7 @@ it("does not count a trailing space on the instructions as an edit, but a new wo
     }),
   );
   expect(field(section, "Review instructions").props.value).toBe("Check the migrations. ");
-  expect(button(section, "Save").props.disabled).toBe(true);
-  expect(button(section, "Discard changes").props.disabled).toBe(true);
+  expect(hasButton(section, "Save")).toBe(false);
 
   await act(async () =>
     field(section, "Review instructions").props.onChange({

@@ -41,7 +41,7 @@ project's settings under **Factory**, and the defaults work:
   that may start while main fails. When a later main check passes, the hold ends, and the fix
   item is closed with a note if nothing started it. You can also fix the branch yourself, then
   **Check main now**.
-- **Role models** pick the author's and the reviewer's model and options, such as reasoning effort.
+- **Models** pick the author's and the reviewer's model and options, such as reasoning effort.
   The reviewer defaults to the author's model. An option is a request: the provider decides what
   it runs and how it bills.
 - **Pipeline** sets whether queued items start by themselves and whether pull requests merge by

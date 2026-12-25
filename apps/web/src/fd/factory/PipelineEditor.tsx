@@ -5,9 +5,7 @@ import {
   type FactoryReviewerDraft,
   type FactorySettingsDraft,
   type FactorySettingsErrors,
-  FACTORY_STAGE_STEP_KEYS,
   factoryRepositoryMergeOrder,
-  type FactoryStageStepKey,
   factoryStepLabel,
   moveFactoryRepository,
   moveFactoryReviewer,
@@ -15,25 +13,24 @@ import {
   updateFactoryReviewer,
   withFactoryProjectRepositories,
 } from "@t3tools/client-runtime/fd/factory";
-import type { ServerConfig } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import {
+  SettingResetButton,
+  SettingsRow,
+  SettingsSection,
+} from "../../components/settings/settingsLayout";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
+import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
-import { FdSwitchRow } from "../settings-rows";
-import { FactorySettingsHeading } from "./FactorySettingsHeading";
-import { factoryReviewerModelChoice } from "./settingsSection";
+import { SettingHelp } from "../setting-help";
+import { SettingsModelPicker } from "../settings-model-picker";
+import type { FactorySettingsTarget } from "./settingsSection";
 
 type StepRunner = FactoryPipelineDraft["start"];
 
@@ -42,26 +39,15 @@ const STEP_RUNNERS: ReadonlyArray<{ readonly value: StepRunner; readonly label: 
   { value: "automatic", label: msg({ context: "who does a delivery pipeline step" })`Automatic` },
 ];
 
-/** The Pipeline block's name, which its heading and the Factory settings link to it share. */
-export const PIPELINE_LABEL = msg({ context: "the stages a delivery runs through" })`Pipeline`;
+/** The steps a project decides, in the order a delivery reaches them. */
+const PIPELINE_STEPS = ["review", "merge"] as const;
 
-/** What a step the project cannot change does, in one line. */
-const FIXED_STEP_DETAILS: Partial<Record<FactoryStageStepKey, string | Msg>> = {
-  author: msg`An agent writes the change on its own branch.`,
-  verify: msg`Runs the verify command; a failure goes back to the author.`,
-  pr: msg`Opens the pull request.`,
-};
-
-/** A project's steps, as a single item's stage strip names and orders them. */
-const PIPELINE_STEPS = FACTORY_STAGE_STEP_KEYS.filter(
-  (key) => key !== "plan" && key !== "approve_plan",
-);
-
-/** One row per stage-strip step, after the queue's choice; only the steps a project decides hold a control. */
+/** Who does each step a project decides, and the reviewers; the other steps hold no choice. */
 export function PipelineEditor({
   draft,
   errors,
-  providers,
+  target,
+  reviewerModel,
   disabled,
   scheduledStartNotice,
   onOpenScheduledTasks,
@@ -70,7 +56,9 @@ export function PipelineEditor({
 }: {
   draft: FactorySettingsDraft;
   errors: FactorySettingsErrors;
-  providers: ServerConfig["providers"];
+  target: FactorySettingsTarget;
+  /** The reviewer role's model, which a reviewer without its own runs on. */
+  reviewerModel: ModelSelection | null;
   disabled: boolean;
   /** Names the scheduled tasks that also start items; null when there are none. */
   scheduledStartNotice: string | null;
@@ -95,7 +83,7 @@ export function PipelineEditor({
   const intakeLabel = gt({
     context: "pipeline choice of who authorizes work the rater proposes",
   })`Authorize the rater's proposals`;
-  const step = (key: FactoryStageStepKey) => {
+  const step = (key: (typeof PIPELINE_STEPS)[number]) => {
     const label = factoryStepLabel(key, messages);
     switch (key) {
       case "review":
@@ -105,11 +93,11 @@ export function PipelineEditor({
             label={label}
             detail={gt`Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.`}
           >
-            <ol className="divide-y rounded-md border">
-              <li className="p-3">
-                <FdSwitchRow
-                  label={<span className="font-medium">{gt`Code review`}</span>}
-                  help={gt`The built-in review of the change.`}
+            <ol className="divide-y rounded-lg border">
+              <li className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-sm">{gt`Code review`}</span>
+                <Switch
+                  aria-label={gt`Code review`}
                   disabled={disabled}
                   checked={pipeline.codeReview}
                   onCheckedChange={(codeReview) => setPipeline({ codeReview })}
@@ -123,7 +111,8 @@ export function PipelineEditor({
                     first={index === 0}
                     last={index === last}
                     errors={errors}
-                    providers={providers}
+                    target={target}
+                    reviewerModel={reviewerModel}
                     disabled={disabled}
                     onChange={(change) =>
                       onDraft(updateFactoryReviewer(draft, reviewer.id, change))
@@ -144,11 +133,11 @@ export function PipelineEditor({
                 <T>Add reviewer</T>
               </Button>
               {addBlocked !== undefined ? (
-                <span className="text-muted-foreground">{addBlocked}</span>
+                <span className="text-muted-foreground text-xs">{addBlocked}</span>
               ) : null}
             </div>
             {errors["pipeline.review"] ? (
-              <p className="text-destructive">{errors["pipeline.review"]}</p>
+              <p className="text-destructive text-xs">{errors["pipeline.review"]}</p>
             ) : null}
           </Stage>
         );
@@ -180,71 +169,64 @@ export function PipelineEditor({
             ) : null}
           </Stage>
         );
-      default: {
-        const detail = FIXED_STEP_DETAILS[key];
-        return (
-          <Stage
-            key={key}
-            label={label}
-            detail={detail === undefined ? undefined : messages(detail)}
-          />
-        );
-      }
     }
   };
   return (
-    <div className="space-y-2">
-      <FactorySettingsHeading id="factory-pipeline">
-        {messages(PIPELINE_LABEL)}
-      </FactorySettingsHeading>
-      <p className="text-muted-foreground text-xs">
-        <T>Steps run in this order, under the names an item's stage strip shows.</T>
-      </p>
-      <ol className="divide-y rounded-md border text-xs">
-        <Stage
-          label={startLabel}
-          detail={
-            pipeline.start === "automatic"
-              ? gt`Starts queued items by itself, highest priority first.`
-              : gt`Waits for you to start each item.`
-          }
-          control={
-            <StepRunnerChoice
-              label={startLabel}
-              value={pipeline.start}
-              disabled={disabled}
-              onChange={(start) => setPipeline({ start })}
-            />
-          }
-        >
-          {pipeline.start === "automatic" && scheduledStartNotice !== null ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-warning-foreground">{scheduledStartNotice}</p>
-              <Button size="xs" variant="outline" onClick={onOpenScheduledTasks}>
-                <T>Open scheduled tasks</T>
-              </Button>
-            </div>
-          ) : null}
-        </Stage>
-        <Stage
-          label={intakeLabel}
-          detail={
-            draft.intake === "automatic"
-              ? gt`The project assistant authorizes them within the project's limits. A proposal that changes Factory's own checks or settings still waits for you.`
-              : gt`Waits for you to authorize each proposal the rater makes.`
-          }
-          control={
-            <StepRunnerChoice
-              label={intakeLabel}
-              value={draft.intake}
-              disabled={disabled}
-              onChange={(intake) => onDraft({ ...draft, intake })}
-            />
-          }
-        />
-        {PIPELINE_STEPS.map(step)}
-      </ol>
-    </div>
+    <SettingsSection
+      id="factory-pipeline"
+      title={gt({ context: "the stages a delivery runs through" })`Pipeline`}
+      titleAction={
+        <SettingHelp about={gt({ context: "the stages a delivery runs through" })`Pipeline`}>
+          <T>
+            An agent writes the change on its own branch, the verify command checks it, reviewers
+            read it, and its pull request merges.
+          </T>
+        </SettingHelp>
+      }
+    >
+      <Stage
+        label={startLabel}
+        detail={
+          pipeline.start === "automatic"
+            ? gt`Starts queued items by itself, highest priority first.`
+            : gt`Waits for you to start each item.`
+        }
+        control={
+          <StepRunnerChoice
+            label={startLabel}
+            value={pipeline.start}
+            disabled={disabled}
+            onChange={(start) => setPipeline({ start })}
+          />
+        }
+      >
+        {pipeline.start === "automatic" && scheduledStartNotice !== null ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-warning-foreground text-xs">{scheduledStartNotice}</p>
+            <Button size="xs" variant="outline" onClick={onOpenScheduledTasks}>
+              <T>Open scheduled tasks</T>
+            </Button>
+          </div>
+        ) : null}
+      </Stage>
+      <Stage
+        label={intakeLabel}
+        detail={
+          draft.intake === "automatic"
+            ? gt`The project assistant authorizes them within the project's limits. A proposal that changes Factory's own checks or settings still waits for you.`
+            : gt`Waits for you to authorize each proposal the rater makes.`
+        }
+        control={
+          <StepRunnerChoice
+            label={intakeLabel}
+            value={draft.intake}
+            disabled={disabled}
+            onChange={(intake) => onDraft({ ...draft, intake })}
+          />
+        }
+      />
+      {PIPELINE_STEPS.map(step)}
+    </SettingsSection>
   );
 }
 
@@ -267,11 +249,11 @@ function RepositoryMergeOrder({
   const heading = gt`Merge order`;
   return (
     <div className="space-y-1">
-      <p className="font-medium">{heading}</p>
-      <p className="text-muted-foreground">
+      <p className="font-medium text-sm">{heading}</p>
+      <p className="text-muted-foreground text-xs">
         {gt`A delivery's pull requests merge in this order. If one fails to merge, the rest stay open.`}
       </p>
-      <ol aria-label={heading} className="divide-y rounded-md border">
+      <ol aria-label={heading} className="divide-y rounded-lg border text-sm">
         {order.map((path, index) => {
           const name =
             path === ""
@@ -355,16 +337,9 @@ function Stage({
   children?: ReactNode;
 }) {
   return (
-    <li className="space-y-2 p-3">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="font-medium">{label}</p>
-          {detail !== undefined ? <p className="text-muted-foreground">{detail}</p> : null}
-        </div>
-        {control !== undefined ? <div className="shrink-0">{control}</div> : null}
-      </div>
-      {children}
-    </li>
+    <SettingsRow title={label} description={detail} control={control}>
+      {children ? <div className="mt-2 space-y-2 pb-2">{children}</div> : null}
+    </SettingsRow>
   );
 }
 
@@ -374,7 +349,8 @@ function ReviewerEditor({
   first,
   last,
   errors,
-  providers,
+  target,
+  reviewerModel,
   disabled,
   onChange,
   onMove,
@@ -385,7 +361,8 @@ function ReviewerEditor({
   first: boolean;
   last: boolean;
   errors: FactorySettingsErrors;
-  providers: ServerConfig["providers"];
+  target: FactorySettingsTarget;
+  reviewerModel: ModelSelection | null;
   disabled: boolean;
   onChange: (change: Partial<Omit<FactoryReviewerDraft, "id">>) => void;
   onMove: (offset: -1 | 1) => void;
@@ -395,13 +372,20 @@ function ReviewerEditor({
   const title = reviewer.name.trim() || gt`Reviewer ${{ position }}`;
   const nameError = errors[`pipeline.reviewers.${reviewer.id}.name`];
   const instructionsError = errors[`pipeline.reviewers.${reviewer.id}.instructions`];
-  const choice = factoryReviewerModelChoice(providers, reviewer.model);
-  const selected = choice.options.find((option) => option.value === choice.value);
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-medium">{title}</p>
-        <div className="flex gap-1">
+      <div className="flex items-center gap-2">
+        <Input
+          size="sm"
+          className="min-w-0 flex-1"
+          aria-label={gt`${{ title }} name`}
+          aria-invalid={nameError !== undefined}
+          placeholder={gt`For example Security`}
+          disabled={disabled}
+          value={reviewer.name}
+          onChange={(event) => onChange({ name: event.target.value })}
+        />
+        <div className="flex shrink-0 gap-1">
           <Button
             size="icon-xs"
             variant="ghost"
@@ -431,67 +415,36 @@ function ReviewerEditor({
           </Button>
         </div>
       </div>
-      <label className="block space-y-1">
-        <span className="text-muted-foreground">
-          <T context="label of a reviewer's name field">Name</T>
-        </span>
-        <Input
-          size="sm"
-          aria-label={gt`${{ title }} name`}
-          aria-invalid={nameError !== undefined}
-          placeholder={gt`For example Security`}
+      {nameError ? <p className="text-destructive text-xs">{nameError}</p> : null}
+      <Textarea
+        size="sm"
+        aria-label={gt`${{ title }} instructions`}
+        aria-invalid={instructionsError !== undefined}
+        placeholder={gt`What this reviewer checks`}
+        disabled={disabled}
+        value={reviewer.instructions}
+        onChange={(event) => onChange({ instructions: event.target.value })}
+      />
+      {instructionsError ? <p className="text-destructive text-xs">{instructionsError}</p> : null}
+      <div className="flex items-start gap-1.5">
+        <SettingsModelPicker
+          environmentId={target.environmentId}
+          projectId={target.projectId}
+          value={reviewer.model}
+          inherited={reviewerModel}
+          defaultLabel={gt`Same as reviewer`}
+          ariaLabel={gt`${{ title }} model`}
           disabled={disabled}
-          value={reviewer.name}
-          onChange={(event) => onChange({ name: event.target.value })}
+          onChange={(model) => onChange({ model })}
         />
-        {nameError ? <span className="block text-destructive">{nameError}</span> : null}
-      </label>
-      <label className="block space-y-1">
-        <span className="text-muted-foreground">
-          <T context="label of a reviewer's instructions field">Instructions</T>
-        </span>
-        <Textarea
-          size="sm"
-          aria-label={gt`${{ title }} instructions`}
-          aria-invalid={instructionsError !== undefined}
-          placeholder={gt`What this reviewer checks`}
-          disabled={disabled}
-          value={reviewer.instructions}
-          onChange={(event) => onChange({ instructions: event.target.value })}
-        />
-        {instructionsError ? (
-          <span className="block text-destructive">{instructionsError}</span>
+        {reviewer.model !== null ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset ${{ title }} model to default`}
+            disabled={disabled}
+            onClick={() => onChange({ model: null })}
+          />
         ) : null}
-      </label>
-      <label className="block space-y-1">
-        <span className="text-muted-foreground">
-          <T context="label of a reviewer's AI model picker">Model</T>
-        </span>
-        <Select
-          value={choice.value}
-          disabled={disabled}
-          onValueChange={(value) => {
-            const option = choice.options.find((entry) => entry.value === value);
-            if (option !== undefined) onChange({ model: option.selection });
-          }}
-        >
-          <SelectTrigger aria-label={gt`${{ title }} model`} size="sm">
-            <SelectValue>{selected?.label}</SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            {choice.options.map((option) => (
-              <SelectItem key={option.value} value={option.value} disabled={option.unavailable}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-        {selected?.unavailable ? (
-          <span className="block text-warning-foreground">
-            <T>This environment no longer offers that model; it stays saved until you change it.</T>
-          </span>
-        ) : null}
-      </label>
+      </div>
     </div>
   );
 }

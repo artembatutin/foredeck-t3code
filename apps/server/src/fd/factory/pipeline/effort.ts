@@ -3,26 +3,12 @@ import type {
   ProviderOptionDescriptor,
   SelectProviderOptionDescriptor,
 } from "@t3tools/contracts";
-import type { FactoryTaskRisk } from "@t3tools/contracts/fd/factory";
-
-/**
- * The select options providers name a model's effort with: `effort` (Claude, Cursor),
- * `reasoningEffort` (Codex, Grok, Muse), `reasoning` (Cursor), `variant` (OpenCode's reasoning
- * variants) and `thinking` (Pi's levels). ACP registry agents name theirs freely and their
- * descriptors do not keep the `thought_level` category, so their turns are not escalated.
- */
-const EFFORT_OPTION_IDS: ReadonlySet<string> = new Set([
-  "effort",
-  "reasoningEffort",
-  "reasoning",
-  "variant",
-  "thinking",
-]);
+import { type FactoryTaskRisk, isFactoryEffortOptionId } from "@t3tools/contracts/fd/factory";
 
 const isEffortOption = (
   descriptor: ProviderOptionDescriptor,
 ): descriptor is SelectProviderOptionDescriptor =>
-  descriptor.type === "select" && EFFORT_OPTION_IDS.has(descriptor.id);
+  descriptor.type === "select" && isFactoryEffortOptionId(descriptor.id);
 
 /** Mechanical commit repairs use medium when offered, regardless of risk or round. */
 export const mechanicalEffort = (input: {
