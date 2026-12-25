@@ -5015,12 +5015,15 @@
     ["time"],
     "에 재설정될 때까지 이 모델에서는 아무것도 시작하지 않습니다."
   ],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "시작되지 않음: 사용할 수 있는 브랜치 이름이 없습니다. Factory가 나중에 또는 항목이 바뀌면 다시 시도합니다.",
   "b464b103418818a1": "시작되지 않음: 작업 폴더를 만들 수 없었습니다. Factory가 나중에 또는 항목이 바뀌면 다시 시도합니다.",
   "7cafecc9aef7e988": "시작되지 않음: 작업에서 읽을 수 없었습니다. Factory가 나중에 또는 항목이 바뀌면 다시 시도합니다.",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " 시작되지 않음: 사용할 수 있는 브랜치 이름이 없습니다"],
   "5f6be902f885d961": [["key"], " 시작되지 않음: 작업 폴더를 만들 수 없었습니다"],
   "5e718958df11e31d": [["key"], " 시작되지 않음: 작업에서 읽을 수 없었습니다"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [["n"], "개 항목이 시작되지 않음. Factory가 나중에 다시 시도합니다"],
   "4ae3a23433444681": ["딜리버리 ", ["n"], "개 중 하나가 끝나면 시작"],
   "65ccf9df80a686e4": [["key"], "을(를) 병합하면 시작"],
@@ -5031,6 +5034,7 @@
   "e7f4608bd3e458f2": "main 검사가 통과하면 시작",
   "433293bded5a2f8f": [["commit"], "의 main 검사가 통과하면 시작"],
   "e966f480d583252d": ["모델 사용 한도가 ", ["time"], "에 재설정되면 시작"],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [
     ["title"],
     ": '대기열 항목 시작'이 각 항목을 직접 시작할 때까지 기다립니다."

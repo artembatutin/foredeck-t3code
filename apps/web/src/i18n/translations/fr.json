@@ -5399,12 +5399,15 @@
     ["time"],
     "."
   ],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "Non démarré : aucun nom de branche n’est libre pour lui. Factory réessaiera plus tard, ou quand l’élément changera.",
   "b464b103418818a1": "Non démarré : son dossier de tâche n’a pas pu être créé. Factory réessaiera plus tard, ou quand l’élément changera.",
   "7cafecc9aef7e988": "Non démarré : Travail n’a pas pu le lire. Factory réessaiera plus tard, ou quand l’élément changera.",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " non démarré : aucun nom de branche n’est libre pour lui"],
   "5f6be902f885d961": [["key"], " non démarré : son dossier de tâche n’a pas pu être créé"],
   "5e718958df11e31d": [["key"], " non démarré : Travail n’a pas pu le lire"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [["n"], " éléments non démarrés ; Factory les réessaiera plus tard"],
   "4ae3a23433444681": ["démarre quand l’une des ", ["n"], " livraisons se termine"],
   "65ccf9df80a686e4": ["démarre après que vous avez fusionné ", ["key"]],
@@ -5423,6 +5426,7 @@
     "démarre quand la limite d'utilisation du modèle se réinitialise à ",
     ["time"]
   ],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [
     ["title"],
     ": « Démarrer les éléments en file » attend que vous démarriez chaque élément."

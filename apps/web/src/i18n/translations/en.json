@@ -5289,12 +5289,15 @@
     ["time"],
     "."
   ],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "Did not start: no branch name is free for it. Factory tries again later, or when the item changes.",
   "b464b103418818a1": "Did not start: its task folder could not be made. Factory tries again later, or when the item changes.",
   "7cafecc9aef7e988": "Did not start: Work could not read it. Factory tries again later, or when the item changes.",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " did not start: no branch name is free for it"],
   "5f6be902f885d961": [["key"], " did not start: its task folder could not be made"],
   "5e718958df11e31d": [["key"], " did not start: Work could not read it"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [["n"], " items did not start; Factory tries them again later"],
   "4ae3a23433444681": ["starts when one of ", ["n"], " deliveries finishes"],
   "65ccf9df80a686e4": ["starts after you merge ", ["key"]],
@@ -5305,6 +5308,7 @@
   "e7f4608bd3e458f2": "starts when the main check passes",
   "433293bded5a2f8f": ["starts when the main check on ", ["commit"], " passes"],
   "e966f480d583252d": ["starts when the model's usage limit resets at ", ["time"]],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [["title"], ": Start queued items waits for you to start each item."],
   "303170c3f76c97b7": [
     [
