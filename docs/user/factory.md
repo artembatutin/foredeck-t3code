@@ -33,6 +33,11 @@ project's settings under **Factory**, and the defaults work:
   lockfile installs from it (such as `npm ci` or `pnpm install --frozen-lockfile`).
 - **Main check** runs after a pull request merges, on the base branch's latest commit in a fresh
   worktree. Left empty, it runs the verify command; save a lighter command if that is too slow.
+  A command that tests only a branch's changes tests nothing on main, where the branch is the
+  base itself, unless it reads `FACTORY_MAIN_CHECK_LAST_PASSED`: the last commit whose main check
+  passed, kept through later failures, or empty when none did (or when it passed on this very
+  commit). Compare with it to test everything merged since. A project of several repositories
+  gets no such variable.
   A failure other than a timeout runs once more on the same commit, and only the second result
   counts. While the last main check failed, Factory starts nothing new by itself, so work
   does not pile onto a broken base branch. Instead it writes one high-priority item to fix main

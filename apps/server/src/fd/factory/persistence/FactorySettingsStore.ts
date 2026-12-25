@@ -23,6 +23,8 @@ export const StoredMainCheck = Schema.Struct({
   ...FactoryMainCheckResult.fields,
   logPath: Schema.String,
   fixItem: Schema.optionalKey(WorkItemRef),
+  /** The last commit a check passed on, kept through failures; only in a project of one. */
+  lastPassedCommit: Schema.optionalKey(Schema.String),
   repositories: Schema.optionalKey(
     Schema.Array(Schema.Struct({ name: Schema.String, commit: Schema.String })),
   ),
