@@ -14,7 +14,12 @@ describe("settings pairing URL helpers", () => {
     );
   });
 
-  it("uses hosted pairing URLs for HTTPS endpoints", () => {
+  it("pairs directly over HTTPS when the build names no hosted app", () => {
+    vi.stubEnv("VITE_HOSTED_APP_URL", "");
+    expect(resolveHostedPairingUrl("https://host.tailnet.example.ts.net", "PAIRCODE")).toBeNull();
+  });
+
+  it("uses the hosted app a build names for HTTPS endpoints", () => {
     vi.stubEnv("VITE_HOSTED_APP_URL", "https://preview.t3.codes");
 
     expect(resolveHostedPairingUrl("https://host.tailnet.example.ts.net:3773", "PAIRCODE")).toBe(

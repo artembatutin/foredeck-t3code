@@ -6,6 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 const mocks = vi.hoisted(() => ({
   passthrough: ({ children }: { children?: unknown }) => children ?? null,
 }));
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  // GT's testing entry renders the English source with no provider and no React.
+  const sourceGT = await (await import("gt-react/testing")).getGT();
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+});
 vi.mock("../ui/button", () => ({
   Button: (props: object) => <button {...props} />,
   InlineButton: (props: object) => <button {...props} />,

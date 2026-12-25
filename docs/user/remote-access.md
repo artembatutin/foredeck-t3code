@@ -1,6 +1,6 @@
 # Remote access
 
-Drive T3 Code from your phone, browser (`app.t3.codes`), or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
+Drive T3 Code from your phone, browser, or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
 
 To connect a device, you [pair](#pair-over-a-lan-or-private-network) it with the host over your local network or Tailscale. For a phone that should work away from home, follow [Connect your phone over Tailscale](#connect-your-phone-over-tailscale).
 
@@ -32,7 +32,7 @@ Turn on **Network access** first: until then, the **Tailscale HTTPS** switch is 
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network access** (T3 Code restarts) and create a one-time pairing link under **Authorized clients**.
 - **CLI host**: Run `t3 up --lan` (background service) or `t3 serve --lan` (foreground), then run `t3 pair` to generate a QR code / pairing URL (`t3code://pair` opens directly in the desktop app).
-- **Hosted web app (`app.t3.codes`)**: Requires an HTTPS endpoint (Tailscale HTTPS). For plain HTTP on a LAN, open the direct pairing URL in a local browser or pair from the desktop/mobile app. For custom CAs on Android, install the CA certificate in Android security settings.
+- **Browser**: Open the direct pairing URL in a local browser or pair from the desktop/mobile app. For custom CAs on Android, install the CA certificate in Android security settings.
 - **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
 
 ### Reach one machine several ways
