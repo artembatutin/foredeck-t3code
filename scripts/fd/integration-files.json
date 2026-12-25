@@ -1229,7 +1229,7 @@
     "apps/web/src/components/sidebar/SidebarUpdatePill.tsx": "Keeps the local download and install helpers private, since the About section and the track switch that imported them are removed.",
     "apps/web/src/components/sidebar/updateEverything.logic.ts": "Drops the track-switch retry check, whose only reader was the removed update track. The skipped reason for a machine updated on its own names Foredeck from APP_BASE_NAME.",
     "apps/web/src/components/sidebar/updateEverything.logic.test.ts": "Expects the skipped reason for a machine updated on its own, and the managed update messages, to name Foredeck.",
-    "packages/client-runtime/src/contractLabels.test.ts": "Checks that the managed update message names Foredeck from FOREDECK_PRODUCT_NAME.",
+    "packages/client-runtime/src/contractLabels.test.ts": "Checks that the managed update and Full Disk Access messages name Foredeck from FOREDECK_PRODUCT_NAME.",
     "apps/web/src/components/sidebar/UpdateEverythingDialog.tsx": "Names the app in the dialog description and the table's app column from APP_BASE_NAME, so they read Foredeck.",
     "apps/web/src/components/sidebar/updateEverythingRun.tsx": "Names the app in the failed update notice from APP_BASE_NAME, so it reads Foredeck.",
     "apps/web/src/components/ServerUpdateAction.tsx": "Names the app in the desktop app update questions from APP_BASE_NAME, so they read Foredeck.",
