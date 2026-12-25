@@ -1,3 +1,7 @@
+// @effect-diagnostics nodeBuiltinImport:off - one case reads threadRequests.ts from disk.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { presentThreadShell } from "./models.ts";
 import { threadKey } from "./entities.ts";
 import {
@@ -25,6 +29,7 @@ import {
   APPROVAL_TEXT_LIMIT,
   approvalTextParts,
   declinePendingApprovals,
+  fullAccessOverrideExplanation,
   sendApprovalFeedback,
   pushHooksApprovalRows,
   makeThreadRequestsResolvedAnnouncer,
@@ -1004,4 +1009,21 @@ it("splits long approval text the same way as a short one", () => {
   // Every other character named: one run each.
   expect(count(fill("a\r"))).toEqual([size, size / 2]);
   expect(count(fill("a"))).toEqual([1, 0]);
+});
+
+describe("product name", () => {
+  it("names Foredeck in the safety check explanation under full access", () => {
+    expect(fullAccessOverrideExplanation("provider_check")).toContain(
+      "Foredeck can't turn these off",
+    );
+  });
+
+  it("names the app from FOREDECK_PRODUCT_NAME, not T3 Code", () => {
+    const source = NodeFS.readFileSync(
+      NodePath.join(import.meta.dirname, "threadRequests.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("T3 Code");
+    expect(source).toContain("FOREDECK_PRODUCT_NAME");
+  });
 });

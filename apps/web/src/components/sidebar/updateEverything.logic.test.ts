@@ -169,7 +169,7 @@ describe("collectServerUpdateTargets", () => {
         entry.label,
         entry.reason,
       ]),
-    ).toEqual([["off", "Example Corp manages T3 Code updates."]]);
+    ).toEqual([["off", "Example Corp manages Foredeck updates."]]);
     expect(
       collectServerUpdateTargets(
         machines.map((entry) => ({
@@ -297,7 +297,7 @@ describe("collectChannelSwitchTargets", () => {
       ["behind-desktop", "update Foredeck on that machine"],
       [
         "no-nightly",
-        "Example Corp manages T3 Code updates. Only stable releases can be installed.",
+        "Example Corp manages Foredeck updates. Only stable releases can be installed.",
       ],
     ]);
   });
