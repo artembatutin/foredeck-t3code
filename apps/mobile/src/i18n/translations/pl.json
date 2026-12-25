@@ -6813,15 +6813,21 @@
   "b6696b946a92478c": [["name"], " (konfiguracja, przy dokończeniu)"],
   "28876a1af0f91aaf": [["name"], " (konfiguracja)"],
   "88cabe9d3d76aa3c": [["name"], " (przy dokończeniu)"],
-  "1d532ae8b2574e59": [
-    "Ten prompt ma więcej niż ",
+  "2cca4c2202adf999": [
+    "This prompt is longer than ",
     ["maxLength"],
-    " znaków, więc T3 Code go nie otworzyło."
+    " characters, so ",
+    ["product"],
+    " did not open it."
   ],
-  "6c259b0d84925fb1": "Ten prompt zawierał tylko ukryte znaki, więc może być złośliwy. T3 Code go nie otworzyło.",
-  "5ce2e1997e265e92": "Ten link wskazuje pull request, którego T3 Code nie może odczytać.",
+  "f212be7da9428bf3": [
+    "This prompt had only hidden characters, so it may be malicious. ",
+    ["product"],
+    " did not open it."
+  ],
+  "cffe1e0041fcf613": ["This link names a pull request ", ["product"], " cannot read."],
   "7e2a2a42f64ae9aa": "Ten link nie ma promptu.",
-  "a1c2c8fb58478ef7": "Ten link wskazuje repozytorium, którego T3 Code nie może odczytać.",
+  "d8d294da1d701d92": ["This link names a repository ", ["product"], " cannot read."],
   "f6dd82054d2c8b75": [
     "Po zatrzymaniu ",
     ["environment"],

@@ -5728,11 +5728,21 @@
   "b6696b946a92478c": [["name"], "(설정, 정리 시)"],
   "28876a1af0f91aaf": [["name"], "(설정)"],
   "88cabe9d3d76aa3c": [["name"], "(정리 시)"],
-  "1d532ae8b2574e59": ["이 프롬프트는 ", ["maxLength"], "자를 넘어 T3 Code에서 열지 않았습니다."],
-  "6c259b0d84925fb1": "이 프롬프트에는 숨겨진 문자만 있어 악성일 수 있습니다. T3 Code에서 열지 않았습니다.",
-  "5ce2e1997e265e92": "이 링크는 T3 Code가 읽을 수 없는 풀 리퀘스트를 가리킵니다.",
+  "2cca4c2202adf999": [
+    "This prompt is longer than ",
+    ["maxLength"],
+    " characters, so ",
+    ["product"],
+    " did not open it."
+  ],
+  "f212be7da9428bf3": [
+    "This prompt had only hidden characters, so it may be malicious. ",
+    ["product"],
+    " did not open it."
+  ],
+  "cffe1e0041fcf613": ["This link names a pull request ", ["product"], " cannot read."],
   "7e2a2a42f64ae9aa": "이 링크에는 프롬프트가 없습니다.",
-  "a1c2c8fb58478ef7": "이 링크는 T3 Code가 읽을 수 없는 저장소를 가리킵니다.",
+  "d8d294da1d701d92": ["This link names a repository ", ["product"], " cannot read."],
   "f6dd82054d2c8b75": [
     "녹음을 멈추면 ",
     ["environment"],

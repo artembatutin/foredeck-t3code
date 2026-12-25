@@ -6812,15 +6812,21 @@
   "b6696b946a92478c": [["name"], " (настройка, при разборе)"],
   "28876a1af0f91aaf": [["name"], " (настройка)"],
   "88cabe9d3d76aa3c": [["name"], " (при разборе)"],
-  "1d532ae8b2574e59": [
-    "Этот промпт длиннее ",
+  "2cca4c2202adf999": [
+    "This prompt is longer than ",
     ["maxLength"],
-    " символов, поэтому T3 Code не открыл его."
+    " characters, so ",
+    ["product"],
+    " did not open it."
   ],
-  "6c259b0d84925fb1": "Этот промпт состоял только из скрытых символов и может быть вредоносным. T3 Code не открыл его.",
-  "5ce2e1997e265e92": "Эта ссылка указывает на пул-реквест, который T3 Code не может прочитать.",
+  "f212be7da9428bf3": [
+    "This prompt had only hidden characters, so it may be malicious. ",
+    ["product"],
+    " did not open it."
+  ],
+  "cffe1e0041fcf613": ["This link names a pull request ", ["product"], " cannot read."],
   "7e2a2a42f64ae9aa": "В этой ссылке нет промпта.",
-  "a1c2c8fb58478ef7": "Эта ссылка указывает на репозиторий, который T3 Code не может прочитать.",
+  "d8d294da1d701d92": ["This link names a repository ", ["product"], " cannot read."],
   "f6dd82054d2c8b75": [
     "После остановки ",
     ["environment"],
