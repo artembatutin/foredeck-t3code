@@ -1782,6 +1782,78 @@ describe("FactoryService.startNext past an item that cannot start", () => {
       ),
   );
 
+  it.live("skips an item whose parent cannot be read, and starts the one behind it", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* FactoryService.FactoryService;
+        const tasks = world.itemRef.sourceId;
+        const orphan = refOf(tasks, "fd-p00001");
+        const behind = refOf(tasks, "fd-p00002");
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-p00001",
+            title: "Under a missing epic",
+            status: "todo",
+            labels: "auto",
+            day: 1,
+            created: 1,
+            parent: "fd-p99999",
+          },
+          { id: "fd-p00002", title: "Next", status: "todo", labels: "auto", day: 2, created: 2 },
+        ]);
+        const next = { projectId: world.projectId, label: "auto" };
+
+        const first = started(yield* startNext(next));
+        assert.strictEqual(key(first.itemRef), key(behind));
+        yield* world.launched(first.deliveryId);
+        assert.deepStrictEqual(
+          (yield* factory.notStarted(world.projectId)).map((failure) => [
+            key(failure.itemRef),
+            failure.reason,
+            failure.failures,
+          ]),
+          [[key(orphan), "parent_branch", 1]],
+        );
+        assert.deepStrictEqual(yield* deliveredItems(world), [key(behind)]);
+      }),
+    ),
+  );
+
+  it.live("ends the attempt when the remote cannot be read for a parent's branch", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* FactoryService.FactoryService;
+        const path = yield* Path.Path;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-q00009", title: "Epic", status: "todo", day: 3, created: 1 },
+          {
+            id: "fd-q00001",
+            title: "Under the epic",
+            status: "todo",
+            labels: "auto",
+            day: 1,
+            created: 1,
+            parent: "fd-q00009",
+          },
+          { id: "fd-q00002", title: "Next", status: "todo", labels: "auto", day: 2, created: 2 },
+        ]);
+        const unreachable = path.join(path.dirname(world.root), "no-such-remote.git");
+        yield* git(world.root, ["remote", "set-url", "origin", unreachable]);
+
+        // Every item would meet the same remote, so none is passed over for it.
+        const refused = yield* Effect.flip(
+          startNext({ projectId: world.projectId, label: "auto" }),
+        );
+        assert.deepStrictEqual(
+          refused._tag === "ParentBranchError" ? refused.reason : refused._tag,
+          "fetch_failed",
+        );
+        assert.deepStrictEqual(yield* factory.notStarted(world.projectId), []);
+        assert.deepStrictEqual(yield* deliveredItems(world), []);
+      }),
+    ),
+  );
+
   it.live("still ends the attempt on a failure that is not the item's", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {

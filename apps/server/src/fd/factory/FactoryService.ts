@@ -1207,7 +1207,9 @@ const START_RETRY_MAX = Duration.hours(1);
 
 /**
  * Why a start failed, when the failure is the item's own and the next item may still start: its
- * branch, its task folder, or Work's read of it. Anything else holds every item.
+ * branch, its task folder, Work's read of it, or its parent's branch. A parent branch the remote
+ * could not be read for is the remote's fault, shared by every item, so like anything else it
+ * ends the attempt.
  */
 const itemStartFailure = (error: FactoryStartError): FactoryStartFailureReason | undefined => {
   switch (error._tag) {
@@ -1222,6 +1224,8 @@ const itemStartFailure = (error: FactoryStartError): FactoryStartFailureReason |
     case "WorkStale":
     case "WorkConflict":
       return "item_unreadable";
+    case "ParentBranchError":
+      return error.reason === "fetch_failed" ? undefined : "parent_branch";
     default:
       return undefined;
   }

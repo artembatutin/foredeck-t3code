@@ -5360,12 +5360,15 @@
     ["time"],
     "."
   ],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "Startade inte: inget grennamn är ledigt för den. Factory försöker igen senare, eller när objektet ändras.",
   "b464b103418818a1": "Startade inte: dess uppgiftsmapp kunde inte skapas. Factory försöker igen senare, eller när objektet ändras.",
   "7cafecc9aef7e988": "Startade inte: Arbete kunde inte läsa den. Factory försöker igen senare, eller när objektet ändras.",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " startade inte: inget grennamn är ledigt för den"],
   "5f6be902f885d961": [["key"], " startade inte: dess uppgiftsmapp kunde inte skapas"],
   "5e718958df11e31d": [["key"], " startade inte: Arbete kunde inte läsa den"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [["n"], " objekt startade inte; Factory försöker igen senare"],
   "4ae3a23433444681": ["startar när en av ", ["n"], " leveranser är klar"],
   "65ccf9df80a686e4": ["startar när du har sammanfogat ", ["key"]],
@@ -5381,6 +5384,7 @@
   "e7f4608bd3e458f2": "startar när main-kontrollen går igenom",
   "433293bded5a2f8f": ["startar när main-kontrollen på ", ["commit"], " går igenom"],
   "e966f480d583252d": ["startar när modellens användningsgräns återställs ", ["time"]],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [["title"], ": ”Starta köade objekt” väntar på att du startar varje objekt."],
   "303170c3f76c97b7": [
     [
