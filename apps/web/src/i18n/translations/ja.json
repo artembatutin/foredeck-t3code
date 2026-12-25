@@ -16,11 +16,12 @@
   "ece7c59acc26a52f": "差分を解決しています",
   "72ff7998c0bc5796": "ファイルをチェックアウトしています",
   "f999afca00c8768e": "停滞中",
-  "1c0b60942485e277": ["T3 Code の更新は ", ["organization"], " が管理しています。"],
-  "3790963245580be2": [
-    "T3 Code の更新は ",
+  "4b14566eb5ed0f81": [["organization"], " manages ", ["product"], " updates."],
+  "5158052b5d55ff38": [
     ["organization"],
-    " が管理しています。インストールできるのは安定版のみです。"
+    " manages ",
+    ["product"],
+    " updates. Only stable releases can be installed."
   ],
   "78f24f0bffc911e5": [["organization"], " により、スレッドは「要承認」に制限されています。"],
   "3d01047596ba4f86": [
@@ -57,7 +58,11 @@
   "173fdc5b4643db9d": "このマシンにはインストールされていません。",
   "844111bf06abda7b": "Cookie を読み取るにはキーチェーンへのアクセスが必要です。",
   "5200d1e06ba2b6af": "キーチェーンに暗号化キーがありません。そのブラウザーに一度サインインしてから、再試行してください。",
-  "5ca851d41763ed6e": "システム設定 → プライバシーとセキュリティで T3 Code にフルディスクアクセスを許可してから、再試行してください。",
+  "8290cda57878ad2f": [
+    "Give ",
+    ["product"],
+    " Full Disk Access in System Settings → Privacy & Security, then retry."
+  ],
   "0014fd338f658c7e": "Cookie データベースを読み取れるように、先にブラウザーを終了してください。",
   "a9c9b92f663fa340": "このプラットフォームでは、このブラウザーからインポートできません。",
   "d8429a8868b599d8": "システムのキーリングにアクセスできませんでした。デスクトップのキーリングが実行中でロック解除されていることを確認してから、再試行してください。",
@@ -2921,7 +2926,11 @@
   "86fd5e56fce46f08": "設定されたフック",
   "983f531acc51c3c2": "なぜこれを尋ねられているのですか？",
   "2f74dfe54d8347e3": "フルアクセスでは承認がスキップされますが、エージェント自身の設定にある確認ルールがこの操作に一致するため、確認が求められます。このプロンプトを止めるには、そのルールを削除するか対象を絞ってください。",
-  "ec72bcb7a2beb08b": "フルアクセスでは承認がスキップされますが、エージェントには設定でスキップできない独自の安全確認がいくつかあります (パスを検証できない削除など)。T3 Code ではオフにできないため、リクエスト内容を確認し、想定どおりであれば承認してください。",
+  "9b29ccf74b29cd0d": [
+    "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ",
+    ["product"],
+    " can't turn these off, so check the request and approve it if it's what you expect."
+  ],
   "1c7d050a23500052": [
     [
       "count",

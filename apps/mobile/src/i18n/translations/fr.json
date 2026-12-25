@@ -16,10 +16,12 @@
   "ece7c59acc26a52f": "Résolution des deltas",
   "72ff7998c0bc5796": "Extraction des fichiers",
   "f999afca00c8768e": "Bloqué",
-  "1c0b60942485e277": [["organization"], " gère les mises à jour de T3 Code."],
-  "3790963245580be2": [
+  "4b14566eb5ed0f81": [["organization"], " manages ", ["product"], " updates."],
+  "5158052b5d55ff38": [
     ["organization"],
-    " gère les mises à jour de T3 Code. Seules les versions stables peuvent être installées."
+    " manages ",
+    ["product"],
+    " updates. Only stable releases can be installed."
   ],
   "78f24f0bffc911e5": [["organization"], " limite les fils au mode Supervisé."],
   "3d01047596ba4f86": [
@@ -60,7 +62,11 @@
   "173fdc5b4643db9d": "Non installé sur cette machine.",
   "844111bf06abda7b": "Nécessite l’accès au Trousseau pour lire ses cookies.",
   "5200d1e06ba2b6af": "Aucune clé de chiffrement dans votre Trousseau. Connectez-vous une fois à ce navigateur, puis réessayez.",
-  "5ca851d41763ed6e": "Accordez à T3 Code l’accès complet au disque dans Réglages Système → Confidentialité et sécurité, puis réessayez.",
+  "8290cda57878ad2f": [
+    "Give ",
+    ["product"],
+    " Full Disk Access in System Settings → Privacy & Security, then retry."
+  ],
   "0014fd338f658c7e": "Quittez d’abord le navigateur pour que sa base de cookies puisse être lue.",
   "a9c9b92f663fa340": "L’import depuis ce navigateur n’est pas possible sur cette plateforme.",
   "d8429a8868b599d8": "Impossible d’accéder au trousseau du système. Vérifiez que le trousseau de votre bureau est lancé et déverrouillé, puis réessayez.",
@@ -3191,7 +3197,11 @@
   "86fd5e56fce46f08": "Hook configuré",
   "983f531acc51c3c2": "Pourquoi cette question ?",
   "2f74dfe54d8347e3": "L’accès complet ignore les approbations, mais une règle « ask » dans les paramètres de l’agent correspond à cette action ; il demande donc quand même. Supprimez ou restreignez cette règle pour ne plus voir ces demandes.",
-  "ec72bcb7a2beb08b": "L’accès complet ignore les approbations, mais l’agent s’arrête quand même pour quelques contrôles de sécurité qui lui sont propres et qu’aucun paramètre ne peut ignorer, comme une suppression dont il ne peut pas vérifier le chemin. T3 Code ne peut pas les désactiver ; vérifiez donc la demande et approuvez-la si elle correspond à ce que vous attendez.",
+  "9b29ccf74b29cd0d": [
+    "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ",
+    ["product"],
+    " can't turn these off, so check the request and approve it if it's what you expect."
+  ],
   "1c7d050a23500052": [
     [
       "count",
@@ -7680,22 +7690,6 @@
   ],
   "6d9d3cb2e12af0d4": "Chemins de preuve",
   "b6bcd5a674924f68": "Pull requests",
-  "399998f7ef2e4730": "Afficher la revue",
-  "4bf7edf61602629b": "Afficher le JSON",
-  "4337f1828110da57": ["Gravité élevée (", ["count"], ")"],
-  "f271a1f788cb34bc": ["Gravité moyenne (", ["count"], ")"],
-  "f98c8644ebc374ff": ["Gravité faible (", ["count"], ")"],
-  "098b9e2f07fce0ea": "Vérifié",
-  "d291c68d83db2c91": "Échoué",
-  "55250512f6deb3b0": "Non testé",
-  "c30a10c5701f1761": "Revue Factory",
-  "da71c5d7f336c657": "Validé",
-  "270f17cdcab2a354": "Modifications requises",
-  "f498622283676a30": "Requis",
-  "e2308f51e089a1a7": "Facultatif",
-  "9b9821869a1432e6": "Acceptation",
-  "a23adc330fb9a3a3": "Afficher moins",
-  "c269e209043238c5": "Afficher plus",
   "833b222fdf25ca0c": "Notes du relecteur",
   "92a3f5b9f07b7d82": [
     [
@@ -7878,6 +7872,22 @@
     ],
     "."
   ],
+  "399998f7ef2e4730": "Afficher la revue",
+  "4bf7edf61602629b": "Afficher le JSON",
+  "4337f1828110da57": ["Gravité élevée (", ["count"], ")"],
+  "f271a1f788cb34bc": ["Gravité moyenne (", ["count"], ")"],
+  "f98c8644ebc374ff": ["Gravité faible (", ["count"], ")"],
+  "098b9e2f07fce0ea": "Vérifié",
+  "d291c68d83db2c91": "Échoué",
+  "55250512f6deb3b0": "Non testé",
+  "c30a10c5701f1761": "Revue Factory",
+  "da71c5d7f336c657": "Validé",
+  "270f17cdcab2a354": "Modifications requises",
+  "f498622283676a30": "Requis",
+  "e2308f51e089a1a7": "Facultatif",
+  "9b9821869a1432e6": "Acceptation",
+  "a23adc330fb9a3a3": "Afficher moins",
+  "c269e209043238c5": "Afficher plus",
   "7c277a8e814ddfc6": "Instantanés de la conversation · sélectionnez un dépôt pour lire son diff",
   "86f77ff50bf1662e": [
     "Instantanés du tour ",
@@ -8042,6 +8052,9 @@
   "4f6531eb4f7b1249": "Modifier les éléments bloquants",
   "6fac99b1c92867c1": ["Impossible de charger cet élément : ", ["error"]],
   "953d1eee5a67f79b": [["key"], " a changé depuis son chargement. Il a été rechargé ; réessayez."],
+  "bd28534f6928d496": "Discard your edit?",
+  "501c62fb1608ee03": ["Your changes to ", ["key"], " are not saved."],
+  "b71bcddd9aa77510": "Discard edit",
   "6aa77014b87c242c": [["key"], " a changé pendant votre modification."],
   "6ad12eb2170e430e": ["Version actuelle : ", ["current"]],
   "d016468aeddc1f00": "(vide)",

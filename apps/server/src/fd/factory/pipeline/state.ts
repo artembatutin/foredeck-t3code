@@ -272,9 +272,10 @@ export const isTurnEffect = (effect: FactoryEffect): effect is FactoryTurnEffect
   effect.type === "send_owner_answer_turn";
 
 /**
- * Whether an effect changes nothing outside Factory and so may simply run again when a restart
- * lost its job. Every other effect launches, sends, records or publishes something a second run
- * could duplicate, so a lost one blocks for the owner.
+ * Whether an effect may simply run again when a restart lost its job: it changes nothing outside
+ * Factory, or, as a merge, reads each pull request first and asks only at the approved head. Every
+ * other effect launches, sends, records or publishes something a second run could duplicate, so a
+ * lost one blocks for the owner.
  */
 const REPEATABLE: Readonly<Record<FactoryEffect["type"], boolean>> = {
   check_settle: true,
@@ -292,7 +293,7 @@ const REPEATABLE: Readonly<Record<FactoryEffect["type"], boolean>> = {
   send_owner_answer_turn: false,
   record_approval: false,
   open_pr: false,
-  merge_pr: false,
+  merge_pr: true,
   refresh_base: false,
   close_out: false,
   create_children: false,
