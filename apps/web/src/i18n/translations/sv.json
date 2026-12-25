@@ -18727,7 +18727,7 @@
   "cd3bbca43f9ed096": "De valda målen använder olika strömningslägen.",
   "8875da1dd20012e8": "Återställ strömning av svar till standard",
   "474db3fce8eb73f9": "Uppdateringar",
-  "c509b1f3f867965e": "Sök efter nyare versioner av installerade leverantörs-CLI:er och hämta uppdateringar av modellkatalogen. När det är avstängt visas nya modeller kanske inte.",
+  "fa65ca4092c463a8": "Check installed provider CLIs for newer available versions.",
   "0f07e21a024523ec": "Återställ uppdateringskontroller för leverantörer till standard",
   "be59e72e2dd9153b": "Kontrollera leverantörsversioner",
   "300f34b1fe2a3b6a": "Återuppta avbrutna trådar automatiskt efter en uppdatering, krasch eller omstart av datorn i de valda miljöerna.",

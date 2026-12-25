@@ -1,13 +1,15 @@
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/hostedApp";
+import { APP_LINK_ORIGIN } from "@t3tools/shared/hostedApp";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
-export const hostedAppUrlConfig = makePublicValueConfig(
-  "T3CODE_HOSTED_APP_URL",
-  DEFAULT_HOSTED_APP_URL,
-).pipe(Config.mapEffect(validateHostedAppUrl));
+/** The web app thread links go through, or the app itself when none is configured. */
+export const hostedAppUrlConfig = Config.NonEmptyString("T3CODE_HOSTED_APP_URL").pipe(
+  Config.map((value) => value.trim()),
+  Config.mapEffect(validateHostedAppUrl),
+  Config.withDefault(APP_LINK_ORIGIN),
+);
 
 function validateHostedAppUrl(value: string) {
   try {
@@ -35,11 +37,4 @@ function validateHostedAppUrl(value: string) {
       ),
     );
   }
-}
-
-function makePublicValueConfig(name: string, fallback: string) {
-  const runtimeConfig = Config.NonEmptyString(name);
-  return (fallback ? runtimeConfig.pipe(Config.withDefault(fallback)) : runtimeConfig).pipe(
-    Config.map((value) => value.trim()),
-  );
 }

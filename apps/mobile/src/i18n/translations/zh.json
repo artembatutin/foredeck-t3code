@@ -10228,7 +10228,7 @@
   "ce7cbc4e256df670": "服务器和提供方更新",
   "474db3fce8eb73f9": "更新",
   "09f80834666668e9": "检查提供方更新",
-  "a3835242b9d3f31e": "检查已安装的提供方 CLI 是否有新版本，并获取模型目录更新。关闭后可能看不到新模型。",
+  "bb0e120d2404a5cd": "Check installed provider CLIs for newer versions.",
   "c215cdcdd8d10f69": "重启后继续",
   "cc219dda86f357ab": "更新或重启后继续被中断的会话。",
   "ed2b58aa84b4ca1c": "智能体工作时保持唤醒",

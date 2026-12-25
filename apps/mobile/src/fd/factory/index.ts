@@ -1,6 +1,5 @@
 export { FactoryItemSection } from "./FactoryItemSection";
 export { FactoryListScreen } from "./FactoryListScreen";
-export { factoryReviewCodeBlock } from "./FactoryReviewCodeBlock";
 export { FactorySettingsEntry } from "./FactorySettingsEntry";
 export { FactorySettingsScreen, type FactorySettingsParams } from "./FactorySettingsScreen";
 export { FactoryStartAction, type FactoryStartActionProps } from "./FactoryStartAction";
