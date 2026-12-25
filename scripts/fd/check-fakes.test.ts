@@ -1,14 +1,25 @@
+// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
-import { describe, expect, it } from "vite-plus/test";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import {
   diagnoseKilledTests,
   HANG_CAUSE,
   killedTestStep,
+  mainCheckArgs,
+  mainCheckScope,
+  mainCheckSummary,
   refFromArgs,
   selectFakeTests,
 } from "./check-fakes.ts";
@@ -376,4 +387,130 @@ describe("diagnoseKilledTests", () => {
       }
     }),
   );
+});
+
+describe("mainCheckArgs", () => {
+  it("compares a main check with the last passed commit, or the first parent", () => {
+    expect(mainCheckArgs(["--timeout", "1500"], Option.none())).toEqual(["--timeout", "1500"]);
+    expect(mainCheckArgs(["--timeout", "1500"], Option.some("abc123"))).toEqual([
+      "--timeout",
+      "1500",
+      "abc123",
+    ]);
+    expect(mainCheckArgs([], Option.some(""))).toEqual(["HEAD^1"]);
+    // A ref given by hand wins.
+    expect(mainCheckArgs(["origin/release"], Option.some("abc123"))).toEqual(["origin/release"]);
+  });
+});
+
+describe("mainCheckSummary", () => {
+  it("says so when changed files selected no test", () => {
+    const lines = mainCheckSummary({
+      ref: "abc123",
+      base: "abc123",
+      changedFiles: ["docs/user/factory.md"],
+      tests: [],
+    });
+    expect(lines.join("\n")).toContain("selected no test");
+    expect(
+      mainCheckSummary({
+        ref: "abc123",
+        base: "abc123",
+        changedFiles: ["scripts/a.ts"],
+        tests: ["scripts/a.test.ts"],
+      }).join("\n"),
+    ).not.toContain("selected no test");
+  });
+});
+
+// Hooks export GIT_DIR and GIT_INDEX_FILE, and user config can ignore or sign fixture files.
+const gitConfigDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fd-check-config-"));
+const gitConfig = NodePath.join(gitConfigDir, "empty.gitconfig");
+NodeFS.writeFileSync(gitConfig, "");
+afterAll(() => NodeFS.rmSync(gitConfigDir, { recursive: true, force: true }));
+const gitEnv = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))),
+  GIT_CONFIG_GLOBAL: gitConfig,
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "Fixture",
+  GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+  GIT_COMMITTER_NAME: "Fixture",
+  GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+};
+
+// A -> B (a server file and its test) -> C (a doc), with HEAD and origin/main at C, as on main.
+function onMain() {
+  const root = NodeFS.realpathSync(NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fd-check-")));
+  const git = (...args: Array<string>) =>
+    NodeChildProcess.execFileSync("git", args, { cwd: root, encoding: "utf8", env: gitEnv }).trim();
+  const commits: Record<string, string> = {};
+  const commit = (name: string, files: ReadonlyArray<string>) => {
+    for (const file of files) {
+      NodeFS.mkdirSync(NodePath.join(root, NodePath.dirname(file)), { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(root, file), `${name}\n`);
+    }
+    git("add", ".");
+    git("commit", "--no-gpg-sign", "-m", name);
+    commits[name] = git("rev-parse", "HEAD");
+  };
+  git("init", "-b", "main");
+  commit("A", ["README.md"]);
+  commit("B", ["apps/server/src/x.ts", "apps/server/src/x.test.ts"]);
+  commit("C", ["docs/c.md"]);
+  git("remote", "add", "origin", NodePath.join(root, "missing"));
+  git("update-ref", "refs/remotes/origin/main", commits.C!);
+  return {
+    root,
+    commits,
+    [Symbol.dispose]() {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
+
+const inRepo = <A, E>(effect: Effect.Effect<A, E, ChildProcessSpawner.ChildProcessSpawner>) =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    return yield* effect.pipe(
+      Effect.provideService(
+        ChildProcessSpawner.ChildProcessSpawner,
+        ChildProcessSpawner.make((command) => spawner.spawn(ChildProcess.setEnv(command, gitEnv))),
+      ),
+      Effect.result,
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
+
+describe("mainCheckScope", () => {
+  it("on main, selects the files changed since the last passed commit", async () => {
+    using repo = onMain();
+    const scope = await inRepo(
+      mainCheckScope(repo.root, mainCheckArgs([], Option.some(repo.commits.A!))),
+    );
+    expect(scope._tag).toBe("Success");
+    if (scope._tag !== "Success") return;
+    expect(scope.success.base).toBe(repo.commits.A);
+    expect(scope.success.changedFiles).toEqual([
+      "apps/server/src/x.test.ts",
+      "apps/server/src/x.ts",
+      "docs/c.md",
+    ]);
+  });
+
+  it("compares with the first parent when no main check passed", async () => {
+    using repo = onMain();
+    const scope = await inRepo(mainCheckScope(repo.root, mainCheckArgs([], Option.some(""))));
+    expect(scope._tag === "Success" && scope.success).toMatchObject({
+      base: repo.commits.B,
+      changedFiles: ["docs/c.md"],
+    });
+  });
+
+  it("fails a main check that compares a commit with itself", async () => {
+    using repo = onMain();
+    // Without the variable, main compares with the remote's main: itself.
+    const scope = await inRepo(mainCheckScope(repo.root, mainCheckArgs([], Option.none())));
+    expect(scope._tag === "Failure" && scope.failure).toContain(
+      `compared ${repo.commits.C!.slice(0, 12)} with itself`,
+    );
+  });
 });
