@@ -5379,12 +5379,15 @@
     ["time"],
     "."
   ],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "No se inició: no hay ningún nombre de rama libre para él. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
   "b464b103418818a1": "No se inició: no se pudo crear su carpeta de tareas. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
   "7cafecc9aef7e988": "No se inició: Trabajo no pudo leerlo. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " no se inició: no hay ningún nombre de rama libre para él"],
   "5f6be902f885d961": [["key"], " no se inició: no se pudo crear su carpeta de tareas"],
   "5e718958df11e31d": [["key"], " no se inició: Trabajo no pudo leerlo"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [
     ["n"],
     " elementos no se iniciaron; Factory los intentará de nuevo más tarde"
@@ -5406,6 +5409,7 @@
     "empieza cuando el límite de uso del modelo se restablezca a las ",
     ["time"]
   ],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [
     ["title"],
     ": «Iniciar elementos en cola» espera a que inicies cada elemento."

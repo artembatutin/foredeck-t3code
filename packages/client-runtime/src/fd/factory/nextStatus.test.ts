@@ -11,6 +11,7 @@ import {
   factoryQueueHeldText,
   factoryUpNextReason,
 } from "./nextStatus.ts";
+import { factoryLocalTime } from "./model.ts";
 
 const after = (attempt: FactoryNextAttempt) => ({
   attempt,
@@ -109,6 +110,13 @@ describe("factoryNextStatusText", () => {
     const limited = after({ type: "usage_limited", resetAt: "2026-12-12T15:30:00.000Z" });
     expect(factoryNextStatusText(limited, undefined, false, (iso) => `<${iso}>`)).toBe(
       "Waiting for the model's usage limit: nothing starts on it until it resets at <2026-12-12T15:30:00.000Z>.",
+    );
+  });
+
+  it("says the last attempt failed, and when Factory tries again", () => {
+    const failed = after({ type: "failed", retryAt: "2026-12-05T10:00:30.000Z" });
+    expect(factoryNextStatusText(failed, undefined, false, (iso) => `<${iso}>`)).toBe(
+      "The last automatic start failed. Factory tries again at <2026-12-05T10:00:30.000Z>.",
     );
   });
 
@@ -325,6 +333,13 @@ describe("factoryUpNextReason", () => {
     );
   });
 
+  it("says the last start failed and when Factory tries again", () => {
+    const time = factoryLocalTime("2026-12-05T10:00:30.000Z");
+    expect(
+      factoryUpNextReason(after({ type: "failed", retryAt: "2026-12-05T10:00:30.000Z" }), []),
+    ).toBe(`the last start failed; Factory tries again at ${time}`);
+  });
+
   it("points at Work in lower case when a source could not be read whole", () => {
     expect(factoryUpNextReason(after({ type: "nothing_ready", incomplete: true }), [])).toBe(
       "a Work source could not be read completely, so nothing starts. Check the source in Work.",
@@ -406,7 +421,10 @@ describe("an item whose own start failed", () => {
     sourceId: "local" as WorkSourceId,
     itemId: itemId as WorkItemId,
   });
-  const skipped = (itemId: string, reason: "branch" | "task_folder" | "item_unreadable") => ({
+  const skipped = (
+    itemId: string,
+    reason: "branch" | "task_folder" | "item_unreadable" | "parent_branch",
+  ) => ({
     itemRef: ref(itemId),
     key: itemId,
     reason,
@@ -427,6 +445,9 @@ describe("an item whose own start failed", () => {
     expect(factoryQueuedItemStatusText(passedOver(skipped("fd-a", "task_folder")), item, 0)).toBe(
       "Did not start: its task folder could not be made. Factory tries again later, or when the item changes.",
     );
+    expect(factoryQueuedItemStatusText(passedOver(skipped("fd-a", "parent_branch")), item, 0)).toBe(
+      "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
+    );
     // Another queued item, and this one once it changed, say nothing of it.
     expect(factoryQueuedItemStatusText(status, { ...item, ref: ref("fd-b") }, 0)).toBeNull();
     expect(
@@ -437,6 +458,9 @@ describe("an item whose own start failed", () => {
   it("names it on the Up next line when nothing else holds the queue", () => {
     expect(factoryUpNextReason(passedOver(skipped("fd-a", "item_unreadable")), [])).toBe(
       "fd-a did not start: Work could not read it",
+    );
+    expect(factoryUpNextReason(passedOver(skipped("fd-a", "parent_branch")), [])).toBe(
+      "fd-a did not start: its parent's branch could not be worked out",
     );
     expect(
       factoryUpNextReason(passedOver(skipped("fd-a", "branch"), skipped("fd-b", "branch")), []),

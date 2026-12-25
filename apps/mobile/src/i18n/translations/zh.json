@@ -4856,12 +4856,15 @@
   "69042e98bc2e1e8e": "正在等待 main 检查完成。",
   "450203f1b6d100bf": ["正在等待 ", ["commit"], " 上的 main 检查完成。"],
   "9eac2ea5f5db29b1": ["等待模型用量限制：在 ", ["time"], " 重置前，不会在该模型上启动任何任务。"],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "未启动：没有可用的分支名称。Factory 会稍后重试，或在该条目变更时重试。",
   "b464b103418818a1": "未启动：无法创建它的任务文件夹。Factory 会稍后重试，或在该条目变更时重试。",
   "7cafecc9aef7e988": "未启动：工作无法读取它。Factory 会稍后重试，或在该条目变更时重试。",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " 未启动：没有可用的分支名称"],
   "5f6be902f885d961": [["key"], " 未启动：无法创建它的任务文件夹"],
   "5e718958df11e31d": [["key"], " 未启动：工作无法读取它"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [["n"], " 个条目未启动；Factory 会稍后重试"],
   "4ae3a23433444681": [["n"], " 个交付中有一个完成后开始"],
   "65ccf9df80a686e4": ["你合并 ", ["key"], " 后开始"],
@@ -4872,6 +4875,7 @@
   "e7f4608bd3e458f2": "main 检查通过后开始",
   "433293bded5a2f8f": [["commit"], " 上的 main 检查通过后开始"],
   "e966f480d583252d": ["在模型用量限制于 ", ["time"], " 重置后开始"],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [["title"], "：“启动队列中的项目”会等你启动每个项目。"],
   "303170c3f76c97b7": [
     [

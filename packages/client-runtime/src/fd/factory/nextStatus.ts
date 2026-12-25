@@ -66,6 +66,10 @@ export const factoryNextStatusText = (
         msg`Waiting for the model's usage limit: nothing starts on it until it resets at ${{ time }}.`,
       );
     }
+    case "failed": {
+      const time = formatTime(attempt.retryAt);
+      return resolve(msg`The last automatic start failed. Factory tries again at ${{ time }}.`);
+    }
   }
 };
 
@@ -90,6 +94,12 @@ const notStartedText = (reason: FactoryNotStarted["reason"], resolve: M): string
           "Did not start: Work could not read it. Factory tries again later, or when the item changes.",
         ),
       );
+    case "parent_branch":
+      return resolve(
+        msg(
+          "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
+        ),
+      );
   }
 };
 
@@ -102,6 +112,8 @@ const notStartedReason = ({ key, reason }: FactoryNotStarted, resolve: M): strin
       return resolve(msg`${{ key }} did not start: its task folder could not be made`);
     case "item_unreadable":
       return resolve(msg`${{ key }} did not start: Work could not read it`);
+    case "parent_branch":
+      return resolve(msg`${{ key }} did not start: its parent's branch could not be worked out`);
   }
 };
 
@@ -262,6 +274,10 @@ const attemptReason = (
     case "usage_limited": {
       const time = formatTime(attempt.resetAt);
       return resolve(msg`starts when the model's usage limit resets at ${{ time }}`);
+    }
+    case "failed": {
+      const time = formatTime(attempt.retryAt);
+      return resolve(msg`the last start failed; Factory tries again at ${{ time }}`);
     }
   }
 };

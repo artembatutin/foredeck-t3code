@@ -5384,12 +5384,15 @@
     ["time"],
     "."
   ],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "Não iniciado: nenhum nome de branch está livre para ele. O Factory tentará de novo mais tarde ou quando o item mudar.",
   "b464b103418818a1": "Não iniciado: não foi possível criar a pasta de tarefa dele. O Factory tentará de novo mais tarde ou quando o item mudar.",
   "7cafecc9aef7e988": "Não iniciado: Trabalho não conseguiu lê-lo. O Factory tentará de novo mais tarde ou quando o item mudar.",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " não iniciado: nenhum nome de branch está livre para ele"],
   "5f6be902f885d961": [["key"], " não iniciado: não foi possível criar a pasta de tarefa dele"],
   "5e718958df11e31d": [["key"], " não iniciado: Trabalho não conseguiu lê-lo"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [["n"], " itens não iniciados; o Factory tentará de novo mais tarde"],
   "4ae3a23433444681": ["começa quando uma de ", ["n"], " entregas terminar"],
   "65ccf9df80a686e4": ["começa depois que você mesclar ", ["key"]],
@@ -5405,6 +5408,7 @@
   "e7f4608bd3e458f2": "começa quando a verificação da main passar",
   "433293bded5a2f8f": ["começa quando a verificação da main em ", ["commit"], " passar"],
   "e966f480d583252d": ["começa quando o limite de uso do modelo for redefinido às ", ["time"]],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [["title"], ": “Iniciar itens da fila” espera você iniciar cada item."],
   "303170c3f76c97b7": [
     [

@@ -6033,12 +6033,15 @@
     ["time"],
     "."
   ],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "Nie uruchomiono: żadna nazwa gałęzi nie jest dla niego wolna. Factory spróbuje ponownie później lub gdy element się zmieni.",
   "b464b103418818a1": "Nie uruchomiono: nie udało się utworzyć jego folderu zadania. Factory spróbuje ponownie później lub gdy element się zmieni.",
   "7cafecc9aef7e988": "Nie uruchomiono: Praca nie mogła go odczytać. Factory spróbuje ponownie później lub gdy element się zmieni.",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " nie uruchomiono: żadna nazwa gałęzi nie jest dla niego wolna"],
   "5f6be902f885d961": [["key"], " nie uruchomiono: nie udało się utworzyć jego folderu zadania"],
   "5e718958df11e31d": [["key"], " nie uruchomiono: Praca nie mogła go odczytać"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [
     ["n"],
     " elementy nie zostały uruchomione; Factory spróbuje ponownie później"
@@ -6057,6 +6060,7 @@
   "e7f4608bd3e458f2": "startuje, gdy przejdzie sprawdzenie main",
   "433293bded5a2f8f": ["startuje, gdy przejdzie sprawdzenie main na ", ["commit"]],
   "e966f480d583252d": ["rusza, gdy limit użycia modelu zresetuje się o ", ["time"]],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [
     ["title"],
     ": „Uruchamiaj elementy z kolejki” czeka, aż uruchomisz każdy element."

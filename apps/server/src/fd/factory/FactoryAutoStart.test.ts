@@ -52,7 +52,7 @@ const started = (n: number): Result => ({
  */
 const world = (
   results: Array<Result | "fails" | Deferred.Deferred<void>> = [],
-  automaticProjects: ReadonlyArray<ProjectId> = [alpha],
+  automaticProjects: Array<ProjectId> = [alpha],
   notStarted: Array<FactoryNotStarted> = [],
   overlapping: Array<WorkItemRef> = [],
 ) =>
@@ -185,7 +185,7 @@ describe("FactoryAutoStart", () => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("forgets only the failing project's answer, until an attempt answers again", () =>
+  it.effect("says only the failing project's attempt failed, until an attempt answers again", () =>
     Effect.gen(function* () {
       const { autoStart, signals } = yield* world(
         [
@@ -214,7 +214,11 @@ describe("FactoryAutoStart", () => {
       yield* signals.signal(alpha);
       yield* signals.drain;
       yield* settle;
-      assert.isNull(yield* status(alpha));
+      // The test clock starts at 0: the first retry waits its first delay.
+      assert.deepStrictEqual((yield* status(alpha))?.attempt, {
+        type: "failed",
+        retryAt: "1970-01-01T00:00:30.000Z",
+      });
       assert.deepStrictEqual(yield* Queue.clear(changes), [3]);
       assert.deepStrictEqual((yield* status(beta))?.attempt, {
         type: "nothing_ready",
@@ -230,7 +234,7 @@ describe("FactoryAutoStart", () => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("forgets the answer when an attempt fails after starting items", () =>
+  it.effect("says the attempt failed when it fails after starting items", () =>
     Effect.gen(function* () {
       const { autoStart, signals } = yield* world([
         { type: "at_limit", active: 1, limit: 1 },
@@ -242,7 +246,130 @@ describe("FactoryAutoStart", () => {
       assert.isTrue(Option.isSome(yield* autoStart.status(alpha)));
       yield* signals.signal(alpha);
       yield* signals.drain;
+      assert.strictEqual(
+        (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.attempt.type,
+        "failed",
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("tries a failed project again by itself, and starts its item", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals, calls } = yield* world(["fails", started(1)]);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 1);
+
+      // Nothing signals: only the clock moves.
+      yield* settle;
+      yield* TestClock.adjust(Duration.seconds(29));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 0);
+      yield* TestClock.adjust(Duration.seconds(1));
+      yield* settle;
+      yield* signals.drain;
+      // The start, then the attempt that finds nothing more.
+      assert.lengthOf(yield* calls, 2);
+      assert.deepStrictEqual(
+        (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.attempt,
+        { type: "nothing_ready", incomplete: false },
+      );
+
+      // A success sets no further retry.
+      yield* TestClock.adjust(Duration.hours(2));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 0);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("waits twice as long after each failure in a row, up to its limit", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals, calls } = yield* world(Array(8).fill("fails"));
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      yield* calls;
+      const waits: Array<number> = [];
+      let now = 0;
+      for (let failure = 1; failure <= 7; failure += 1) {
+        const status = yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull));
+        if (status?.attempt.type !== "failed") return assert.fail(JSON.stringify(status));
+        const retryAt = Date.parse(status.attempt.retryAt);
+        waits.push((retryAt - now) / 1000);
+        yield* settle;
+        yield* TestClock.adjust(Duration.millis(retryAt - now));
+        now = retryAt;
+        yield* settle;
+        yield* signals.drain;
+        assert.lengthOf(yield* calls, 1);
+      }
+      assert.deepStrictEqual(waits, [30, 60, 120, 240, 480, 900, 900]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("starts the wait over on another signal, with one retry per project", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals, calls } = yield* world(["fails", "fails", "fails"]);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      yield* settle;
+      yield* TestClock.adjust(Duration.seconds(30));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 2);
+      // The retry failed too, so the next one waits a minute.
+      const retryAt = (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.attempt;
+      assert.deepStrictEqual(retryAt, { type: "failed", retryAt: "1970-01-01T00:01:30.000Z" });
+
+      // Ten seconds later something else signals and fails: the wait is the first one again, and
+      // it replaces the retry set before it.
+      yield* TestClock.adjust(Duration.seconds(10));
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 1);
+      assert.deepStrictEqual(
+        (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.attempt,
+        { type: "failed", retryAt: "1970-01-01T00:01:10.000Z" },
+      );
+      yield* settle;
+      yield* TestClock.adjust(Duration.seconds(30));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 1);
+      yield* TestClock.adjust(Duration.seconds(20));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 0, "a replaced retry still ran");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("stops retrying once the project's start is no longer automatic", () =>
+    Effect.gen(function* () {
+      const automaticProjects = [alpha];
+      const { autoStart, signals, calls } = yield* world(["fails", "fails"], automaticProjects);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      yield* calls;
+      assert.strictEqual(
+        (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.attempt.type,
+        "failed",
+      );
+
+      automaticProjects.length = 0;
+      yield* settle;
+      yield* TestClock.adjust(Duration.seconds(30));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 0);
       assert.isTrue(Option.isNone(yield* autoStart.status(alpha)));
+
+      // Turned on again, nothing was left waiting to try it.
+      automaticProjects.push(alpha);
+      yield* TestClock.adjust(Duration.hours(2));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 0);
     }).pipe(Effect.scoped),
   );
 

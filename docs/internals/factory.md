@@ -362,8 +362,15 @@ keeps in memory: the worker marks it before the step that stores a root delivery
 check ends it before the signal it gives, so the debounced Work signal cannot start an item on the
 result from before the merge. A failed check's one exception is the fix item it records with
 its result: that item alone may start under the failure, and a passing check closes it, if nothing
-started it, before its signal, or the lifted hold would start it like any other. There is no timer: every hold `startNext` reports clears only
-through one of those events, so polling would only repeat the same answer.
+started it, before its signal, or the lifted hold would start it like any other. Every hold
+`startNext` reports clears only through one of those events, so no timer polls for them. Two timers
+exist for what no event clears, one wake-up per project for whichever comes first: an item whose
+own start failed (its branch, task folder, Work's read of it, or its parent's branch unless the
+remote could not be read) is passed over and waits its retry delay while the items behind it start; and an attempt that
+fails on anything else, such as a fetch shared by every item, retries the project after a delay
+that doubles up to a cap. A success, or any signal not from that retry, starts the delay over;
+a project whose start is no longer automatic drops it. Until the retry, clients read the attempt
+as failed with its retry time, never its error, which stays in the server's log.
 
 ## Work never imports Factory
 
