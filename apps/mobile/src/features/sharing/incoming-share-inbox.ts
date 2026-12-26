@@ -106,7 +106,9 @@ export class IncomingShareInbox {
         await this.cleanup(built.cleanup);
         this.clearNativePayloads();
         throw new Error(
-          draft.warnings[0] ?? m(msg("The shared content is not supported by the composer.")),
+          draft.warnings.length > 0
+            ? draft.warnings.join("\n")
+            : m(msg("The shared content is not supported by the composer.")),
         );
       }
 
