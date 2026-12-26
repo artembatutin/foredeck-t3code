@@ -11,6 +11,7 @@ import {
   hasChangesToShow,
   requiresDefaultBranchConfirmation,
   resolveChangesTotals,
+  resolveFeatureBranchUnavailableReason,
   resolveLiveThreadBranchUpdate,
   resolveQuickAction,
   getMenuActionDisabledReason,
@@ -105,6 +106,20 @@ describe("when: on default ref without open PR", () => {
       label: "Commit & push",
       disabled: false,
     });
+  });
+
+  it("says the connection cannot change the thread's branch before the other reasons", () => {
+    const reason = (hasWorkingTreeChanges: boolean, threadBranchCanFollow: boolean) =>
+      resolveFeatureBranchUnavailableReason({
+        action: "commit_push",
+        branchName: "main",
+        hasWorkingTreeChanges,
+        threadBranchCanFollow,
+      });
+    const cannotFollow = "This connection cannot change the thread's branch.";
+    assert.equal(reason(true, false), cannotFollow);
+    assert.isNull(reason(true, true));
+    assert.equal(reason(false, false), cannotFollow);
   });
 });
 

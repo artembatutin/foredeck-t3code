@@ -33,6 +33,8 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as McpServer from "effect/ai/McpServer";
+import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import { FactoryThreadEffects } from "../../fd/factory/index.ts";
 
 import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
 import {
@@ -938,57 +940,103 @@ it.effect.each([
   },
 );
 
+const factoryThreadId = FactoryThreadEffects.launchThreadId(
+  FactoryDeliveryId.make("delivery-1"),
+  3,
+);
+
+const backgroundWaitLayer = layerOrchestratorServer({
+  seedThreads: [threadId, factoryThreadId].map((id) =>
+    McpToolAccessTestkit.liveThreadShell(id, { activeRunId: null }),
+  ),
+  wrapThreads: () => ({
+    awaitBackgroundTasks: ({ threadId, taskIds }) =>
+      taskIds.includes("checks")
+        ? Effect.succeed({ matched: taskIds, unmatched: [] })
+        : Effect.fail(
+            new ThreadManagement.ThreadManagementBackgroundWaitError({
+              threadId,
+              reason: "unmatched",
+              ...(taskIds.includes("finished") ? { unmatchedKind: "finished" as const } : {}),
+            }),
+          ),
+  }),
+});
+
+const callBackgroundWait = (
+  taskIds: ReadonlyArray<string>,
+  options: { readonly threadId?: ThreadId; readonly waiting?: boolean } = {},
+) =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    return yield* server
+      .callTool({
+        name: "t3_background_wait",
+        arguments:
+          options.waiting === undefined ? { taskIds } : { taskIds, waiting: options.waiting },
+      })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, {
+          ...scope,
+          thread: { ...scope.thread!, threadId: options.threadId ?? threadId },
+          capabilities: new Set<McpInvocationContext.McpCapability>([
+            "orchestration",
+            "background-wait",
+          ]),
+        }),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+  });
+
 it.effect(
   "t3_background_wait marks work from a turn Claude started before T3 started its run and reports unmatched tasks as task_not_found",
   () =>
     Effect.gen(function* () {
-      const server = yield* McpServer.McpServer;
-      const callWait = (taskIds: ReadonlyArray<string>) =>
-        server.callTool({ name: "t3_background_wait", arguments: { taskIds } }).pipe(
-          Effect.provideService(McpInvocationContext.McpInvocationContext, {
-            ...scope,
-            capabilities: new Set<McpInvocationContext.McpCapability>([
-              "orchestration",
-              "background-wait",
-            ]),
-          }),
-          Effect.provideService(McpSchema.McpServerClient, client),
-        );
-      const result = yield* callWait(["checks"]);
+      const result = yield* callBackgroundWait(["checks"]);
       expect(result.structuredContent).toEqual({ matched: ["checks"], unmatched: [] });
+      expect(result.structuredContent).not.toHaveProperty("note");
       const analytics: { code?: string } = {};
-      const missing = yield* callWait(["missing"]).pipe(
+      const missing = yield* callBackgroundWait(["missing"]).pipe(
         Effect.provideService(ToolFailures.ToolCallFailure, analytics),
       );
       expect(declaredFailure(missing)).toMatchObject({ code: "task_not_found" });
       expect(analytics.code).toBe("task_not_found");
-      const finished = yield* callWait(["finished"]).pipe(
+      const finished = yield* callBackgroundWait(["finished"]).pipe(
         Effect.provideService(ToolFailures.ToolCallFailure, analytics),
       );
       // The agent reads the same failure either way; only analytics tells the two apart.
       expect(declaredFailure(finished)).toEqual(declaredFailure(missing));
       expect(analytics.code).toBe("task_not_found_finished");
-    }).pipe(
-      Effect.provide(
-        layerOrchestratorServer({
-          seedThreads: [McpToolAccessTestkit.liveThreadShell(threadId, { activeRunId: null })],
-          wrapThreads: () => ({
-            awaitBackgroundTasks: ({ threadId, taskIds }) =>
-              taskIds.includes("checks")
-                ? Effect.succeed({ matched: taskIds, unmatched: [] })
-                : Effect.fail(
-                    new ThreadManagement.ThreadManagementBackgroundWaitError({
-                      threadId,
-                      reason: "unmatched",
-                      ...(taskIds.includes("finished")
-                        ? { unmatchedKind: "finished" as const }
-                        : {}),
-                    }),
-                  ),
-          }),
-        }),
-      ),
-    ),
+    }).pipe(Effect.provide(backgroundWaitLayer)),
+);
+
+it.effect(
+  "t3_background_wait tells a Factory delivery's thread that the mark does not hold its turn open",
+  () =>
+    Effect.gen(function* () {
+      const marked = yield* callBackgroundWait(["checks"], { threadId: factoryThreadId });
+      expect(marked.structuredContent).toMatchObject({ matched: ["checks"], unmatched: [] });
+      const note = (marked.structuredContent as { note?: unknown }).note;
+      expect(note).toEqual(expect.stringContaining("does not hold the turn open"));
+      expect(note).toEqual(expect.stringContaining("Factory acts on this thread the moment"));
+      expect(note).toEqual(expect.stringContaining("in the foreground"));
+
+      const explicit = yield* callBackgroundWait(["checks"], {
+        threadId: factoryThreadId,
+        waiting: true,
+      });
+      expect(explicit.structuredContent).toMatchObject({ note });
+
+      const cleared = yield* callBackgroundWait(["checks"], {
+        threadId: factoryThreadId,
+        waiting: false,
+      });
+      expect(cleared.structuredContent).toEqual({ matched: ["checks"], unmatched: [] });
+      expect(cleared.structuredContent).not.toHaveProperty("note");
+
+      const missing = yield* callBackgroundWait(["missing"], { threadId: factoryThreadId });
+      expect(declaredFailure(missing)).toMatchObject({ code: "task_not_found" });
+    }).pipe(Effect.provide(backgroundWaitLayer)),
 );
 
 it.effect("discovers workflow stop targets and requires orchestration capability", () => {

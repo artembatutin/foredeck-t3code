@@ -11,6 +11,9 @@ const CONNECT_AGENT_SURFACE = "components/auth/ConnectAgentSurface.tsx";
 const LINKED_ENVIRONMENTS_SETTINGS = "components/settings/LinkedEnvironmentsSettings.tsx";
 const WELCOME_PAGE = "components/onboarding/WelcomePage.tsx";
 const SETTINGS_PANELS = "components/settings/SettingsPanels.tsx";
+const STANDALONE_PAGE = "components/ui/standalone-page.tsx";
+const SNAPSHOT_SETUP_DIALOG = "components/settings/SnapShotSetupDialog.tsx";
+const LABS_SETTINGS_PANEL = "components/settings/LabsSettingsPanel.tsx";
 
 const FILES_THAT_NAME_THE_APP = [
   BOOT_ERROR,
@@ -59,6 +62,7 @@ const FILES_THAT_NAME_THE_APP = [
   "components/settings/SnapShotSettings.tsx",
   "components/settings/McpServerDialog.tsx",
   "components/settings/CodexSetupSection.tsx",
+  STANDALONE_PAGE,
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
@@ -110,5 +114,23 @@ describe("web app product name", () => {
     const source = read(SETTINGS_PANELS);
     expect(source).not.toContain("used by T3 Code");
     expect(source).toContain("optional tools used by ${{ product: APP_BASE_NAME }}.");
+  });
+
+  it("heads the pairing, agent sign-in and error pages with the product name, not the word Code", () => {
+    expect(read(STANDALONE_PAGE)).not.toContain(">Code<");
+  });
+
+  it("names Foredeck in the capture setup's access step but keeps the GNOME extension's name", () => {
+    const source = read(SNAPSHOT_SETUP_DIALOG);
+    expect(source).not.toContain("T3 Code's capture helper");
+    expect(source).not.toContain("Included with T3 Code");
+    expect(source).toContain("APP_BASE_NAME");
+    expect(source).toContain("T3 Code SnapShots");
+  });
+
+  it("names Foredeck at the end of the Labs Simlock row", () => {
+    const source = read(LABS_SETTINGS_PANEL);
+    expect(source).not.toContain("T3 Code never installs");
+    expect(source).toContain("APP_BASE_NAME");
   });
 });

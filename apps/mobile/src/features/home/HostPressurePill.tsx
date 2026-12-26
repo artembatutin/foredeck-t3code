@@ -12,7 +12,6 @@ import {
   shownHostPressureKinds,
 } from "@t3tools/client-runtime/host-pressure-dismissals";
 import { hostReportsMoveBlockers, threadCanMoveNow } from "@t3tools/client-runtime/state/peerLinks";
-import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
 import {
   HOST_PRESSURE_KINDS,
@@ -28,6 +27,7 @@ import { createContext, type ReactNode, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
+import { forceStopAlert } from "../../fd/force-stop";
 import * as Dialog from "../../components/ui/Dialog";
 import { Toast } from "../../components/ui/Toast";
 import { useNowMinuteMs } from "../../lib/clock";
@@ -298,6 +298,7 @@ function HostPressureAgentRow(props: {
   readonly onOpenThread: OpenThread;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const collapseWarning = use(CollapseWarning);
   const threadId = props.agent.threadId;
@@ -327,9 +328,8 @@ function HostPressureAgentRow(props: {
       input: runId === null ? { threadId: target } : { threadId: target, runId },
     });
     setStopping(false);
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      Dialog.alert(gt`Could not force stop the agent`);
-    }
+    const alert = forceStopAlert(result, m);
+    if (alert !== null) Dialog.alert(alert.title, alert.message);
   };
   return (
     <View className="flex-row items-center gap-3">

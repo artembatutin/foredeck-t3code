@@ -6,6 +6,8 @@ import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { otherWaySendKeys } from "../../fd/send-keys";
+import { DEFAULT_COMPOSER_ENTER_BEHAVIOR } from "../../lib/composerEnterBehavior";
 import { DEFAULT_FOLLOW_UP_BEHAVIOR, type FollowUpBehavior } from "../../lib/followUpBehavior";
 import {
   mobilePreferencesAtom,
@@ -54,6 +56,12 @@ export function SettingsFollowUpRouteScreen() {
   const resizeImageAttachments = AsyncResult.isSuccess(preferencesResult)
     ? resizeImageAttachmentsFromPreferences(preferencesResult.value)
     : true;
+  const otherWayKeys = otherWaySendKeys(
+    Platform.OS,
+    (AsyncResult.isSuccess(preferencesResult)
+      ? preferencesResult.value.composerEnterBehavior
+      : undefined) ?? DEFAULT_COMPOSER_ENTER_BEHAVIOR,
+  );
 
   const content = (
     <ScrollView
@@ -82,8 +90,7 @@ export function SettingsFollowUpRouteScreen() {
         <Text className="px-2 text-sm text-foreground-muted">
           <T>
             Long-press the send button to use the other option for a single message. With a hardware
-            keyboard, hold <Var>{Platform.OS === "android" ? "Ctrl" : "Command"}</Var> while
-            sending.
+            keyboard, press <Var>{otherWayKeys}</Var>.
           </T>
         </Text>
       </View>

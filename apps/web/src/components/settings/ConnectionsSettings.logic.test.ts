@@ -1,7 +1,12 @@
+/* oxlint-disable effecttsgo/node-builtin-import -- one case reads the Add environment dialog source. */
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 import {
   isServerNetworkAccessible,
+  parseRemotePairingFields,
   resolveLocalVersionStatusLabel,
 } from "./ConnectionsSettings.logic";
 
@@ -50,5 +55,29 @@ describe("resolveLocalVersionStatusLabel", () => {
         canRetry: row.availableVersion !== null,
       }),
     ).toBe(row.expected);
+  });
+});
+
+describe("parseRemotePairingFields", () => {
+  it("refuses an empty host without calling it a backend", () => {
+    expect(() => parseRemotePairingFields({ host: "  ", pairingCode: "ABC123" })).toThrow(
+      "Enter a host.",
+    );
+  });
+});
+
+describe("Add environment dialog copy", () => {
+  const source = NodeFS.readFileSync(
+    NodePath.resolve(import.meta.dirname, "AddEnvironmentDialog.tsx"),
+    "utf8",
+  );
+
+  it("names an environment or a route where it said backend", () => {
+    expect(source).toContain("Could not add environment");
+    expect(source).toContain("Could not add route");
+    expect(source).toContain("Environment added");
+    expect(source).not.toMatch(/\bbackend\b/);
+    expect(source).not.toContain("Backend added");
+    expect(source).not.toContain("Add Environment");
   });
 });

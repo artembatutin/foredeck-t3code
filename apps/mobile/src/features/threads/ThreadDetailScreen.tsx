@@ -120,8 +120,8 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from "react";
-import { useGT, useLocale, useMessages, plural, part } from "gt-react-native";
-
+import { useGT, useLocale, useMessages } from "gt-react-native";
+import { forceStopAlert } from "../../fd/force-stop";
 import {
   AppState,
   Keyboard,
@@ -774,27 +774,8 @@ function ThreadDetailBody(
           : { threadId: props.selectedThread.id, runId },
     });
     setForceStoppingKey((current) => (current === threadKey ? null : current));
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) Dialog.alert(gt`Could not force stop the agent`);
-      return;
-    }
-    const others = result.value.sharedWithThreadIds.length;
-    if (result.value.outcome === "releasing") {
-      Dialog.alert(gt`Turn stopped; the agent is still shutting down`);
-    }
-    if (result.value.outcome === "shared") {
-      Dialog.alert(
-        gt`Turn stopped; the agent process kept running`,
-        gt`${plural(
-          { count: others },
-          {
-            "=0": "It is shared with other working threads. Stop those to free it.",
-            one: part`It is shared with ${{ count: others }} working thread. Stop that thread to free it.`,
-            other: part`It is shared with ${{ count: others }} working threads. Stop those to free it.`,
-          },
-        )}`,
-      );
-    }
+    const alert = forceStopAlert(result, messages);
+    if (alert !== null) Dialog.alert(alert.title, alert.message);
   };
   const statusRequest = props.statusRequests[selectedThreadKey] ?? null;
   const statusPending = isBackgroundWorkStopPending(

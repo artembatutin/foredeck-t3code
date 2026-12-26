@@ -85,7 +85,7 @@ async function expectDefaultModeAfterReopen() {
   await userEvent.click(page.getByRole("button", { name: "Add environment" }));
   await expect.element(remoteCard()).toHaveAttribute("aria-pressed", "true");
   await expect.element(sshCard()).toHaveAttribute("aria-pressed", "false");
-  await expect.element(page.getByPlaceholder("backend.example.com")).toBeInTheDocument();
+  await expect.element(page.getByPlaceholder("host.example.com")).toBeInTheDocument();
 }
 
 describe("AddEnvironmentDialog", () => {
@@ -147,7 +147,7 @@ describe("AddEnvironmentDialog", () => {
       AsyncResult.failure(Cause.fail(new Error("pairing code rejected"))),
     );
     await userEvent.click(page.getByRole("button", { name: "Add environment" }));
-    await userEvent.fill(page.getByPlaceholder("backend.example.com"), "devbox.example.com");
+    await userEvent.fill(page.getByPlaceholder("host.example.com"), "devbox.example.com");
     await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "PAIRCODE");
     await userEvent.click(
       page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
@@ -175,7 +175,7 @@ describe("AddEnvironmentDialog", () => {
         }),
     );
     await userEvent.click(page.getByRole("button", { name: "Add environment" }));
-    await userEvent.fill(page.getByPlaceholder("backend.example.com"), "devbox.example.com");
+    await userEvent.fill(page.getByPlaceholder("host.example.com"), "devbox.example.com");
     await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "PAIRCODE");
     await userEvent.click(
       page.getByRole("dialog").getByRole("button", { name: "Add environment" }),

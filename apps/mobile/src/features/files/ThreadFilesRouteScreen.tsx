@@ -24,6 +24,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { FILE_COMMENT_SECTION_TITLE } from "@t3tools/shared/reviewCommentFormat";
 import { videoMimeType } from "@t3tools/shared/video";
+import { audioMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import {
   filePreviewKind,
   isWorkspaceBrowserPreviewPath,
@@ -844,12 +845,14 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     assetPreview.resource !== null &&
     "path" in assetPreview.resource &&
     typeof assetPreview.resource.path === "string" &&
-    (isImageFile || isVideoFile)
+    (isImageFile || isVideoFile || isAudioFile)
       ? {
           reference: mediaFileReference(assetPreview.resource.path, cwd),
           name: basename(relativePath),
           mimeType:
-            mediaMimeTypeFromExtension(relativePath.slice(relativePath.lastIndexOf("."))) ??
+            (isAudioFile
+              ? audioMimeTypeFromExtension(relativePath.slice(relativePath.lastIndexOf(".")))
+              : mediaMimeTypeFromExtension(relativePath.slice(relativePath.lastIndexOf(".")))) ??
             "application/octet-stream",
           environmentId,
           ...(threadId === null ? {} : { threadId }),
