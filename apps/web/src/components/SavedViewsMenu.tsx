@@ -172,6 +172,32 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
     });
   }
 
+  function updateView(updated: SavedView<Stored>) {
+    const earlier = updated.preferences;
+    const written = kind.normalize(preferences);
+    const isWritten = (view: SavedView<Stored>) =>
+      view.id === updated.id && JSON.stringify(view.preferences) === JSON.stringify(written);
+    const saved = persist((current) =>
+      current.map((view) => (view.id === updated.id ? { ...view, preferences: written } : view)),
+    );
+    if (!saved) return;
+    const toastId = toastManager.add({
+      type: "info",
+      title: gt`Updated ${{ view: updated.name }}`,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => {
+          toastManager.close(toastId);
+          persist((current) =>
+            current.some(isWritten)
+              ? current.map((view) => (isWritten(view) ? { ...view, preferences: earlier } : view))
+              : current,
+          );
+        },
+      },
+    });
+  }
+
   const triggerLabel =
     selectedView === undefined
       ? savedViewsLabel
@@ -226,17 +252,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
           {selectedView ? (
             <>
               {modified ? (
-                <MenuItem
-                  onClick={() =>
-                    persist((current) =>
-                      current.map((view) =>
-                        view.id === selectedView.id
-                          ? { ...view, preferences: kind.normalize(preferences) }
-                          : view,
-                      ),
-                    )
-                  }
-                >
+                <MenuItem onClick={() => updateView(selectedView)}>
                   <T>Update saved view</T>
                 </MenuItem>
               ) : null}
