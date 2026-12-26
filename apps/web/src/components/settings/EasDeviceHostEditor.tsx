@@ -33,6 +33,7 @@ import { parseEasDeviceHostDraft } from "./easDeviceHostsSettings.logic";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 
 const FROM_THREAD_PROJECT = "thread-project";
+const LIMIT_MIN = 1;
 
 const SIGNED_IN_MESSAGES: Record<
   DeviceEasAccount["credentialSource"],
@@ -106,14 +107,27 @@ export function EasDeviceHostEditor(props: {
       token.kind === "saved" ? props.host.accessToken : token.kind === "new" ? token.value : "",
   };
   const valid = tokenValid && Option.isSome(parseEasDeviceHostDraft(next));
-  // Why Save is off, for the limits the fields' ranges do not show.
+  const limits = [
+    { field: "maxConcurrentSessions", label: gt`Sessions at once`, max: 20 },
+    { field: "maxSessionMinutes", label: gt`Session minutes`, max: 115 },
+    { field: "idleMinutes", label: gt`Idle minutes`, max: 60 },
+  ] as const;
+  const outOfRange = limits.find(({ field, max }) => {
+    const value = draft[field];
+    return !Number.isInteger(value) || value < LIMIT_MIN || value > max;
+  });
+  // Why Save is off: Save cannot be pressed, so the browser never shows the inputs' ranges.
   const problem = valid
     ? null
     : !tokenValid
       ? gt`Enter a valid secret reference.`
-      : draft.maxSessionMinutes > 0 && draft.idleMinutes >= draft.maxSessionMinutes
-        ? gt`Idle minutes must be smaller than session minutes.`
-        : gt`Give the host a label and limits within the ranges shown.`;
+      : outOfRange
+        ? gt`${{ label: outOfRange.label }} must be from ${{ min: LIMIT_MIN }} to ${{ max: outOfRange.max }}.`
+        : draft.idleMinutes >= draft.maxSessionMinutes
+          ? gt`Idle minutes must be smaller than session minutes.`
+          : next.label === ""
+            ? gt`Give the host a label.`
+            : null;
   const apps = account.status === "signed-in" ? account.account.apps : [];
 
   // A check answers for the credential it was asked about: a later check or a
@@ -150,16 +164,12 @@ export function EasDeviceHostEditor(props: {
     void requestCheck();
   };
 
-  const limit = (
-    field: "maxSessionMinutes" | "idleMinutes" | "maxConcurrentSessions",
-    label: string,
-    max: number,
-  ) => (
-    <label className="block space-y-1.5">
+  const limit = ({ field, label, max }: (typeof limits)[number]) => (
+    <label key={field} className="block space-y-1.5">
       <span>{label}</span>
       <Input
         type="number"
-        min={1}
+        min={LIMIT_MIN}
         max={max}
         value={Number.isNaN(draft[field]) ? "" : draft[field]}
         disabled={props.busy}
@@ -342,11 +352,7 @@ export function EasDeviceHostEditor(props: {
                 </T>
               </p>
             </div>
-            <div className="grid grid-cols-3 gap-3 text-sm">
-              {limit("maxConcurrentSessions", gt`Sessions at once`, 20)}
-              {limit("maxSessionMinutes", gt`Session minutes`, 115)}
-              {limit("idleMinutes", gt`Idle minutes`, 60)}
-            </div>
+            <div className="grid grid-cols-3 gap-3 text-sm">{limits.map(limit)}</div>
             <p className="text-xs text-muted-foreground">
               <T>
                 Expo Simulators needs a paid Expo account. A session runs for up to 115 minutes and
