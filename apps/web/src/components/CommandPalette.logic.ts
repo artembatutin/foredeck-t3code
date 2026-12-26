@@ -994,3 +994,12 @@ export function parseForwardPortQuery(query: string): number | null {
 export function forwardPortSearchTerms(port: number, query: string): string[] {
   return [String(port), query.trim(), "forward"];
 }
+
+export function showLinkedItemsRowState(
+  linkedItemCount: number,
+  resolve: MessageResolver = m,
+): { readonly disabled: boolean; readonly description?: string } {
+  return linkedItemCount === 0
+    ? { disabled: true, description: resolve(msg("This thread has no linked items.")) }
+    : { disabled: false };
+}

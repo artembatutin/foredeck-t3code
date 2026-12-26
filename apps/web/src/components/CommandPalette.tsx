@@ -203,6 +203,7 @@ import {
 } from "../wslPaths";
 import {
   resolveCommandPaletteProject,
+  showLinkedItemsRowState,
   ADDON_ICON_CLASS,
   browseInputEndPaddingClass,
   buildBrowseGroups,
@@ -1651,7 +1652,7 @@ function OpenCommandPaletteDialog(props: {
       value: "action:open-thread-pull-requests",
       searchTerms: ["pull requests", "linked", "stack", "prs"],
       title: gt`Show linked items`,
-      disabled: visibleThreadPullRequests(activeThread.pullRequests).length === 0,
+      ...showLinkedItemsRowState(visibleThreadPullRequests(activeThread.pullRequests).length, m),
       icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
       run: async () => {
         useRightPanelStore.getState().open(threadRef, "pull-requests");
