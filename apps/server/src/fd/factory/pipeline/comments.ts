@@ -295,6 +295,21 @@ export const transitionComment = (
           body: firstPublishable(withLeftForOwner(opened, after), opened),
         };
       }
+      // A refresh round verifies the merge of the base and records it with no new review.
+      const reviewed = after.reviews.at(-1)?.summary.headSha;
+      if (
+        before.pullRequest !== null &&
+        commit !== undefined &&
+        reviewed !== undefined &&
+        reviewed !== commit
+      ) {
+        const refreshed = (url: string) =>
+          `Factory brought the base branch into this item's branch, verified commit ${commit.slice(0, 7)} and updated pull request #${pullRequest.number}${url}.`;
+        return {
+          status: "pr_open",
+          body: firstPublishable([refreshed(` ${pullRequest.url}`)], refreshed("")),
+        };
+      }
       // A follow-through round publishes to the pull request the delivery recorded before.
       const verb = before.pullRequest === null ? "opened" : "updated";
       const published = (url: string) =>

@@ -100,6 +100,7 @@ function feed(shown: WorkflowRun, questions: WorkflowRunNode["questions"] = []) 
   );
 }
 const shipping = run({ runId: "ship", title: "Release 1.2", status: "waiting" });
+const running = run({ runId: "sync", title: "Sync labels" });
 const paused = run({ runId: "sync", title: "Sync labels", status: "paused", detail: "503" });
 
 describe("WorkflowRunFeed", () => {
@@ -146,5 +147,26 @@ describe("WorkflowRunFeed", () => {
     await screen.rerender(feed(paused));
     await expect.element(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
     await expect.element(screen.getByText(/can read runs but not/)).not.toBeInTheDocument();
+  });
+
+  it("says a running run cannot be stopped from a session that may not operate", async () => {
+    setup({ permitted: false });
+    await using screen = await render(feed(running));
+    await expect.element(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
+    await expect
+      .element(screen.getByText("This connection can read runs but not cancel them."))
+      .toBeVisible();
+  });
+
+  it("says nothing of stopping where the session may cancel, or once the run ended", async () => {
+    setup();
+    await using screen = await render(feed(running));
+    await expect.element(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+    await expect.element(screen.getByText(/can read runs but not/)).not.toBeInTheDocument();
+
+    setup({ permitted: false });
+    await using ended = await render(feed({ ...running, status: "completed", endedAt: at(2) }));
+    await expect.element(ended.getByRole("heading", { name: "Sync labels" })).toBeVisible();
+    await expect.element(ended.getByText(/can read runs but not/)).not.toBeInTheDocument();
   });
 });

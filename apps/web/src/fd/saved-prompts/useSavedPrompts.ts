@@ -12,6 +12,8 @@ import { buildPhysicalToLogicalProjectKeyMap } from "~/sidebarProjectGrouping";
 import { readProjects } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 
+import { savedPromptsSettingsLink } from "./savedPrompts";
+
 /** The project's saved prompts and a way to open the settings that edit them. */
 export function useSavedPrompts(project: EnvironmentProject) {
   const navigate = useNavigate();
@@ -31,7 +33,8 @@ export function useSavedPrompts(project: EnvironmentProject) {
         primaryEnvironmentId,
       }).get(derivePhysicalProjectKey(project)) ??
       deriveLogicalProjectKeyFromSettings(project, grouping);
-    void navigate({ to: "/projects/$projectKey", params: { projectKey } });
+    const { to, search, hash } = savedPromptsSettingsLink(projectKey);
+    void navigate({ to, search: search as never, hash });
   };
 
   return { prompts, openSettings };

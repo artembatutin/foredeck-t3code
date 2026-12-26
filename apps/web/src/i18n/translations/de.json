@@ -14281,5 +14281,10 @@
   "a3ba97233cdeb61c": ["Alle anderen Clients auf ", ["count"], " Umgebungen abmelden?"],
   "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."],
   "1625b18b32a0ac6b": "Add your Bitbucket server URL and an HTTP access token in Settings → Source control.",
-  "d1a5537f1133cf65": ["Run ", ["product"], "'s CLI as `t3` from any terminal in WSL (", ["distro"], ")."]
+  "d1a5537f1133cf65": ["Run ", ["product"], "'s CLI as `t3` from any terminal in WSL (", ["distro"], ")."],
+  "26bced80200172cd": ["Updated ", ["view"]],
+  "0f24eb49b4f9cef9": ["Remove alias ", ["alias"], " from ", ["term"]],
+  "f322c50ed35dce57": "This connection can view transcription models but cannot change them.",
+  "c1c179f413048c8c": "This connection can read runs but not cancel them.",
+  "9b8cea7f3aa18c3d": "Sub-items"
 }

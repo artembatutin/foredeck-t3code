@@ -279,6 +279,35 @@ it("shows the add refusal through the message catalog", async () => {
   );
 });
 
+it("clears the add refusal once the name changes", async () => {
+  const section = await render();
+  await openForm(section);
+  await act(async () => button(section, "Save prompt").props.onClick());
+  const status = () => textOf(section.root.find((node) => node.props.role === "status"));
+  expect(status()).toBe("Give the prompt a name of at most 80 characters.");
+
+  await act(async () =>
+    field(section, "Saved prompt name").props.onChange({ target: { value: "Ship it" } }),
+  );
+  expect(status()).toBe("");
+});
+
+it("clears a row's refusal once its name changes", async () => {
+  const section = await render();
+  await act(async () => button(section, "Edit Review branch").props.onClick());
+  await act(async () =>
+    field(section, "Name of Review branch").props.onChange({ target: { value: "fix checks" } }),
+  );
+  await act(async () => button(section, "Save").props.onClick());
+  const statuses = () => section.root.findAll((node) => node.props.role === "status").map(textOf);
+  expect(statuses()).toEqual(["Another saved prompt already has this name."]);
+
+  await act(async () =>
+    field(section, "Name of Review branch").props.onChange({ target: { value: "fix checks 2" } }),
+  );
+  expect(statuses()).toEqual([""]);
+});
+
 it("cannot edit without the settings grant", async () => {
   mocks.writable = false;
   const section = await render();

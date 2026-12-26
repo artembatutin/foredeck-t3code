@@ -395,6 +395,82 @@ it("tests the selected model after download and preserves its transcript across 
   );
 });
 
+it.each([false, true])(
+  "says the models are view-only only when the connection cannot change settings (can change: %s)",
+  async (canChange) => {
+    const target = new PrimaryConnectionTarget({
+      environmentId: EnvironmentId.make("voice-view-only"),
+      label: "Test environment",
+      httpBaseUrl: window.location.origin,
+      wsBaseUrl: "ws://localhost",
+    });
+    const prepared = { ...target, target, socketUrl: target.wsBaseUrl, httpAuthorization: null };
+    const model = {
+      id: "tiny",
+      name: "Tiny",
+      description: "",
+      size: 100,
+      languages: ["en"],
+      accuracy: 1,
+      speed: 1,
+      recommended: false,
+      supportsStreaming: false,
+      supportsTranslation: false,
+      supportsLanguageDetection: false,
+      active: false,
+      state: "downloadable",
+    } satisfies EnvironmentSpeechModel;
+    const status = {
+      supported: true,
+      state: "missing-model",
+      modelId: model.id,
+      model: model.name,
+      size: model.size,
+      supportsStreaming: false,
+      supportsTranslation: false,
+      acceleration: "cpu",
+      benchmarkTier: "cpu",
+      modelUnloadTimeout: "never",
+      gpuDevices: [],
+    } satisfies EnvironmentSpeechStatus;
+    const fetch = globalThis.fetch;
+    using _network = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input, window.location.href);
+      if (url.pathname === "/api/voice/status") return Promise.resolve(Response.json(status));
+      if (url.pathname === "/api/voice/models")
+        return Promise.resolve(Response.json({ models: [model] }));
+      return fetch(input, init);
+    });
+    using _scope = vi.mocked(useEnvironmentScope).mockReturnValue(canChange);
+    using _destination = vi.mocked(useVoiceTranscriptionDestination).mockImplementation(() => ({
+      environmentId: target.environmentId,
+      label: target.label,
+      grantId: "test",
+      prepared,
+    }));
+    await using screen = await render(
+      <SettingsScopeProvider search={{}} onChange={() => {}}>
+        <VoiceSettingsPanel />
+      </SettingsScopeProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
+    const download = screen
+      .getByRole("region", { name: "Transcription models" })
+      .getByRole("button", { name: "Download", exact: true });
+    await expect.element(download).toBeVisible();
+    const notice = screen.getByText(
+      "This connection can view transcription models but cannot change them.",
+    );
+    if (canChange) {
+      await expect.element(download).toBeEnabled();
+      expect(notice.query()).toBeNull();
+    } else {
+      await expect.element(notice).toBeVisible();
+      await expect.element(download).toBeDisabled();
+    }
+  },
+);
+
 it("treats a silent model test as a quiet note, not an error to retry", async () => {
   const target = new PrimaryConnectionTarget({
     environmentId: EnvironmentId.make("voice-silence"),
@@ -630,6 +706,51 @@ it("keeps punctuation in a saved dictionary term and its alias", async () => {
   expect(getClientSettings().speechCustomWords).toEqual([
     { term: "O'Reilly", aliases: ['"Oh Really"'] },
   ]);
+});
+
+it("removes one alias of a saved dictionary term and keeps the term and its other alias", async () => {
+  const previous = getClientSettings();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({
+    ...previous,
+    speechCustomWords: [
+      { term: "Kubernetes", aliases: ["Cube Ernest", "Cuber Nettie"] },
+      { term: "Vite", aliases: ["Veet"] },
+    ],
+  });
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Remove alias Cube Ernest from Kubernetes" }),
+  );
+  expect(getClientSettings().speechCustomWords).toEqual([
+    { term: "Kubernetes", aliases: ["Cuber Nettie"] },
+    { term: "Vite", aliases: ["Veet"] },
+  ]);
+});
+
+it("removes a whole dictionary entry with its term's remove button", async () => {
+  const previous = getClientSettings();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({
+    ...previous,
+    speechCustomWords: [
+      { term: "Kubernetes", aliases: ["Cube Ernest", "Cuber Nettie"] },
+      { term: "Vite", aliases: ["Veet"] },
+    ],
+  });
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Remove Kubernetes" }));
+  expect(getClientSettings().speechCustomWords).toEqual([{ term: "Vite", aliases: ["Veet"] }]);
 });
 
 it("records from the first connected microphone in the saved order", async () => {

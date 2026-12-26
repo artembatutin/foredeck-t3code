@@ -94,3 +94,12 @@ export function restoreSavedPrompt(
   const at = Math.min(index, prompts.length);
   return [...prompts.slice(0, at), removed, ...prompts.slice(at)];
 }
+
+/** Where "Edit in project settings" goes: the project's settings, at the Saved prompts section. */
+export function savedPromptsSettingsLink(projectKey: string) {
+  return {
+    to: "/settings/projects",
+    search: { project: projectKey },
+    hash: "saved-prompts",
+  } as const;
+}

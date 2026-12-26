@@ -6,8 +6,12 @@ import "vite-plus/test/config";
 import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit.ts";
 
 const reactTests = [
+  "src/fd/review-findings/ReviewRow.test.tsx",
+  "src/fd/arrangement-heading/ArrangementSectionHeading.test.tsx",
   "src/features/settings/OutdatedServerUpdateSection.test.tsx",
   "src/features/settings/components/DatabaseStorageNotice.test.tsx",
+  "src/fd/multirepo/RepositorySettings.test.tsx",
+  "src/fd/workflow-run-retry/WorkflowRunUnloaded.test.tsx",
   "src/features/connection/PullRequestRoutingSettings.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/threads/PendingApprovalCard.test.tsx",
@@ -15,6 +19,7 @@ const reactTests = [
   "src/features/threads/HandoffRequestCard.test.tsx",
   "src/features/threads/ThreadQueueControl.test.tsx",
   "src/features/threads/McpSignInSheet.test.tsx",
+  "src/features/workflows/WorkflowRunRouteScreen.test.tsx",
   "src/features/workflows/WorkflowStepCard.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/threads/useSubmitAfterNativeImages.test.tsx",

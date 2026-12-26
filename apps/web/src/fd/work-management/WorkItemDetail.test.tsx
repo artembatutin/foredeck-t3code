@@ -623,6 +623,38 @@ it("keeps Relationships, with its add button, while the item has children", asyn
   await act(async () => view.unmount());
 });
 
+it("names the item's children Sub-items in Relationships, before the first child", async () => {
+  const view = await renderDetail(
+    detailItem({
+      children: [
+        {
+          itemId: WorkItemId.make("fd-bbbbbb"),
+          key: "fd-bbbbbb",
+          title: "Write docs",
+          status: "todo",
+        },
+        {
+          itemId: WorkItemId.make("fd-eeeeee"),
+          key: "fd-eeeeee",
+          title: "Ship it",
+          status: "done",
+        },
+      ],
+    }),
+  );
+  const text = textOf(section(view, "Relationships"));
+  expect(text.split("Sub-items")).toHaveLength(2);
+  expect(text.indexOf("Sub-items")).toBeLessThan(text.indexOf("fd-bbbbbb"));
+  expect(text.indexOf("fd-bbbbbb")).toBeLessThan(text.indexOf("fd-eeeeee"));
+  await act(async () => view.unmount());
+});
+
+it("shows no Sub-items label for an item without children", async () => {
+  const view = await renderDetail(detailItem({ blockedBy: [WorkItemId.make("fd-aaaaaa")] }));
+  expect(textOf(section(view, "Relationships"))).not.toContain("Sub-items");
+  await act(async () => view.unmount());
+});
+
 it("folds a long description, as comments fold", async () => {
   const view = await renderDetail(
     detailItem({ body: Array.from({ length: 40 }, (_, line) => `Line ${line}`).join("\n") }),

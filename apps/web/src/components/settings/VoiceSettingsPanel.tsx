@@ -59,7 +59,7 @@ import {
   UnplugIcon,
   XIcon,
 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part, type Msg } from "gt-react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -459,13 +459,30 @@ function DictionaryEditor(props: {
                 {term}
               </bdi>
               {aliases.length > 0 ? (
-                <span className="text-muted-foreground">
-                  ←{" "}
+                <span className="flex flex-wrap items-center gap-0.5 text-muted-foreground">
+                  ←
                   {aliases.map((alias, index) => (
-                    <Fragment key={alias}>
-                      {index > 0 ? ", " : null}
+                    <span key={alias} className="flex items-center">
                       <bdi dir={textDirection(alias)}>{alias}</bdi>
-                    </Fragment>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost-muted"
+                        disabled={disabled}
+                        aria-label={gt`Remove alias ${{ alias }} from ${{ term }}`}
+                        onClick={() =>
+                          onChange(
+                            words.map((entry) =>
+                              entry.term === term
+                                ? { term, aliases: aliases.filter((_, i) => i !== index) }
+                                : entry,
+                            ),
+                          )
+                        }
+                      >
+                        <XIcon />
+                      </Button>
+                    </span>
                   ))}
                 </span>
               ) : null}
@@ -819,6 +836,7 @@ function useVoiceModels(prepared: PreparedConnection | null) {
     retry,
     run,
     controlsDisabled: busy || downloading || !canManage,
+    canManage,
     canCancel: canManage && !busy,
     requestedDownload,
   };
@@ -1153,7 +1171,7 @@ function SpeechModelBrowser(props: {
   const locale = useLocale();
   const {
     prepared,
-    catalog: { status, models, run, controlsDisabled, canCancel, requestedDownload },
+    catalog: { status, models, run, controlsDisabled, canManage, canCancel, requestedDownload },
   } = props;
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SpeechModelSort>("recommended");
@@ -1210,6 +1228,11 @@ function SpeechModelBrowser(props: {
       description={gt`Grades and seconds per 30 s use Handy’s reference ${{ tier: status.benchmarkTier === "cpu" ? "CPU" : "GPU" }}, not your hardware. Select languages for balanced recommendations.`}
       className="@container/voice-models"
     >
+      {canManage ? null : (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {gt`This connection can view transcription models but cannot change them.`}
+        </p>
+      )}
       <ModelCatalogToolbar
         searchLabel={gt`Search transcription models`}
         search={search}

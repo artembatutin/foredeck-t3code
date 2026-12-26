@@ -13,6 +13,7 @@ import { PROJECT_SETTINGS_TABS, type ProjectSettingsTab, projectSettingsTabForHa
 
 export { ProjectGitPanel } from "./GitPanel";
 export { ProjectThreadsPanel } from "./ThreadsPanel";
+export { projectSettingsTabForHash };
 
 const TAB_LABELS: Readonly<Record<ProjectSettingsTab, string | Msg>> = {
   general: msg({ context: "project settings tab" })`General`,

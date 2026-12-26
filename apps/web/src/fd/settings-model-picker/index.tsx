@@ -8,6 +8,7 @@ import { T, useGT, useMessages } from "gt-react";
 
 import { ProviderModelPicker } from "../../components/chat/ProviderModelPicker";
 import { TraitsPicker } from "../../components/chat/TraitsPicker";
+import { Button } from "../../components/ui/button";
 import { resolveDefaultModelSettingsPresentation } from "../../components/settings/ProjectDefaultsSettings.logic";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../../components/settings/settingsLayout";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
@@ -94,9 +95,18 @@ export function SettingsModelPicker({
   const shown = value ?? inherited ?? projectDefault;
   if (shown === null) {
     return (
-      <span className="text-muted-foreground text-sm">
-        <T>No providers available</T>
-      </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="text-muted-foreground text-sm">
+          <T>No providers available</T>
+        </span>
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={() => void navigate({ to: "/settings/providers", search: { environmentId } })}
+        >
+          {gt`Open provider settings`}
+        </Button>
+      </div>
     );
   }
   const entry = entries.find((candidate) => candidate.instanceId === shown.instanceId);

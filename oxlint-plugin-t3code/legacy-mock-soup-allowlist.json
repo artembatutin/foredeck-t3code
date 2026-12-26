@@ -372,6 +372,7 @@
   "apps/web/src/fd/pull-request-review/useAgentReviewStart.test.tsx",
   "apps/web/src/fd/repository-file-access/importCycle.browser.test.ts",
   "apps/web/src/fd/saved-prompts/SavedPromptsSettings.test.tsx",
+  "apps/web/src/fd/settings-model-picker/index.test.tsx",
   "apps/web/src/fd/sidebar-rail/index.test.tsx",
   "apps/web/src/fd/sidebar-thread-layout/threadRowWorkMeta.test.tsx",
   "apps/web/src/fd/work-management/CreateWorkItemDialog.test.tsx",

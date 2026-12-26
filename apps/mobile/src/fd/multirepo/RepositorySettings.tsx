@@ -17,6 +17,7 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { ListSection } from "../../components/ui/ListSection";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { RepositoryPathField } from "./RepositoryPathField";
 
 function Action({
   label,
@@ -137,14 +138,12 @@ export function RepositorySettings({
               placeholder={gt`Repository name`}
               onChangeText={(name) => update(index, { name })}
             />
-            <AppTextInput
-              accessibilityLabel={gt`Repository ${{ number: index + 1 }} path on ${{ environment: environmentLabel }}`}
-              className="min-h-11 rounded-xl bg-card px-3 text-base text-foreground"
-              value={repository.rootPath}
-              editable={!disabled && index !== 0 && repository.id === undefined}
-              autoCapitalize="none"
-              autoCorrect={false}
+            <RepositoryPathField
+              repository={repository}
+              index={index}
+              label={gt`Repository ${{ number: index + 1 }} path on ${{ environment: environmentLabel }}`}
               placeholder={gt`Absolute path on this environment`}
+              disabled={disabled}
               onChangeText={(rootPath) => update(index, { rootPath })}
             />
           </View>

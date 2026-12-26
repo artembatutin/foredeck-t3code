@@ -28,6 +28,7 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { WorkflowRunUnloaded } from "../../fd/workflow-run-retry";
 import { cn } from "../../lib/cn";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useEnvironmentQuery } from "../../state/query";
@@ -52,10 +53,11 @@ export type WorkflowRunParams = {
   readonly runId: string;
 };
 
-// Opened by a choice the server refuses without a reason; it goes with the answer sent next.
-type QuestionReason = { readonly for: string; readonly text: string };
+// Goes with the answer sent next. `for` names a choice the server refuses without one;
+// null when opened by "Add a reason".
+type QuestionReason = { readonly for: string | null; readonly text: string };
 
-function QuestionCard(props: {
+export function QuestionCard(props: {
   readonly environmentId: EnvironmentId;
   readonly question: WorkflowQuestion;
   readonly canAnswer: boolean;
@@ -146,7 +148,7 @@ function QuestionCard(props: {
               placeholder={gt`Why, in a sentence. It goes with whichever answer you pick.`}
               onChangeText={(text) => setReason({ for: reason.for, text })}
             />
-            {reason.text.trim() !== "" ? null : (
+            {reason.for === null || reason.text.trim() !== "" ? null : (
               <Text className="text-xs text-foreground-muted">
                 <T>
                   <Var>{reason.for}</Var> needs a reason.
@@ -154,6 +156,14 @@ function QuestionCard(props: {
               </Text>
             )}
           </View>
+        )}
+        {reason !== null || !props.canAnswer ? null : (
+          <Button
+            tone="text"
+            label={gt`Add a reason`}
+            disabled={busy !== null}
+            onPress={() => setReason({ for: null, text: "" })}
+          />
         )}
         {thread === null || props.onOpenThread === null ? null : (
           <Button
@@ -453,11 +463,7 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
         }}
       />
       {snapshot === null ? (
-        <EmptyState
-          variant="plain"
-          title={live.error === null ? gt`Loading the run…` : gt`Could not load the run`}
-          detail={live.error ?? gt`One moment.`}
-        />
+        <WorkflowRunUnloaded error={live.error} isPending={live.isPending} onRetry={live.refresh} />
       ) : node === undefined ? (
         <EmptyState
           variant="plain"

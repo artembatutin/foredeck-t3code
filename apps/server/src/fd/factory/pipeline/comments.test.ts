@@ -238,6 +238,93 @@ describe("transitionComment", () => {
     });
   });
 
+  describe("after a refresh round brought the base in", () => {
+    const merged = "e".repeat(40);
+    const review = (reviewed: string, left = false) => ({
+      round: 0,
+      source: "mcp" as const,
+      summary: {
+        ...summary,
+        headSha: reviewed,
+        verdict: "pass" as const,
+        blocking: false,
+        findings: { high: 0, medium: 0, low: 0 },
+      },
+      evidencePath: "/t3/userdata/fd-factory/delivery-1/review-1.json",
+      ...(left
+        ? {
+            details: {
+              findings: [],
+              criteria: [
+                {
+                  criterion: 1,
+                  status: "untested" as const,
+                  detail: "Needs a real phone",
+                  leftFor: "owner" as const,
+                },
+              ],
+              missingEvidence: [],
+              omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+            },
+          }
+        : {}),
+    });
+    const refreshed = (
+      left = false,
+      url = pullRequest.url,
+    ): [FactoryDeliveryState, FactoryDeliveryState] => {
+      const receipts = [receipt, { ...receipt, headSha: merged }];
+      const reviews = [review(headSha, left)];
+      return [
+        { ...inStatus("approved"), pullRequest: { ...pullRequest, url }, receipts, reviews },
+        { ...inStatus("pr_open"), pullRequest: { ...pullRequest, url }, receipts, reviews },
+      ];
+    };
+
+    it("says the base was brought in and the merge commit verified, without claiming a review", () => {
+      const body = transitionComment(...refreshed())?.body;
+      expect(body).toBe(
+        "Factory brought the base branch into this item's branch, verified commit eeeeeee and updated pull request #7 https://github.com/acme/alpha/pull/7.",
+      );
+      expect(body).not.toContain("after verify and review");
+    });
+
+    it("does not repeat what review left for the owner", () => {
+      const [before, after] = refreshed(true);
+      // The first note of the delivery says what was left.
+      expect(
+        transitionComment(
+          { ...before, pullRequest: null, receipts: [receipt] },
+          {
+            ...after,
+            receipts: [receipt],
+          },
+        )?.body,
+      ).toContain("Left for you to check: criterion 1: Needs a real phone.");
+      expect(transitionComment(before, after)?.body).not.toContain("Left for you to check");
+    });
+
+    it("drops the url when it cannot be published", () => {
+      expect(
+        transitionComment(...refreshed(false, "https://github.com/acme/claude-tools/pull/7"))?.body,
+      ).toBe(
+        "Factory brought the base branch into this item's branch, verified commit eeeeeee and updated pull request #7.",
+      );
+    });
+
+    it("keeps the approval when the last review judged the last receipt's commit", () => {
+      const reviews = [review(headSha)];
+      expect(
+        transitionComment(
+          { ...inStatus("approved"), pullRequest, reviews },
+          { ...inStatus("pr_open"), reviews },
+        )?.body,
+      ).toBe(
+        "Factory approved commit aaaaaaa for this item after verify and review and updated pull request #7 https://github.com/acme/alpha/pull/7.",
+      );
+    });
+  });
+
   it("posts the blocked comment, and no approval, when the pull request cannot be opened", () => {
     const approved = inStatus("approved");
     expect(transitionComment(inStatus("running"), approved)).toBeUndefined();

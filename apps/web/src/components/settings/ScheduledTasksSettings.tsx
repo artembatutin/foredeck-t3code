@@ -1114,7 +1114,7 @@ function ScheduledTaskRow({
                 <Button
                   size="icon-sm"
                   variant="ghost"
-                  disabled={busy || !canOperate}
+                  disabled={busy}
                   aria-label={gt`Actions for ${{ title: task.title }}`}
                 />
               }
@@ -1132,13 +1132,13 @@ function ScheduledTaskRow({
                   <T>Deliveries</T>
                 </MenuItem>
               ) : (
-                <MenuItem onClick={() => void act("run")}>
+                <MenuItem disabled={!canOperate} onClick={() => void act("run")}>
                   <PlayIcon />
                   <T>Run now</T>
                 </MenuItem>
               )}
               <MenuSeparator />
-              <MenuItem onClick={() => void act("delete")}>
+              <MenuItem disabled={!canOperate} onClick={() => void act("delete")}>
                 <Trash2Icon />
                 <T context="verb, delete the scheduled task">Delete</T>
               </MenuItem>

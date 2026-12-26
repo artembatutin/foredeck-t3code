@@ -36,7 +36,8 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
   });
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const [declined, setDeclined] = useState<ReadonlySet<string>>(() => new Set());
-  const [saving, setSaving] = useState(false);
+  const [savingAnswer, setSavingAnswer] = useState<"allow" | "deny" | null>(null);
+  const saving = savingAnswer !== null;
   const [error, setError] = useState<string | null>(null);
   const agents = usageAccessAgents(prompts, providersByEnvironment);
   // One agent leaves nothing to pick, so a decline kept from a longer list no longer applies.
@@ -55,7 +56,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
       return next;
     });
   const answer = async (allowSelected: boolean) => {
-    setSaving(true);
+    setSavingAnswer(allowSelected ? "allow" : "deny");
     setError(null);
     const failure = await saveUsageAccess(
       prompts,
@@ -63,7 +64,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
       (environmentId) => appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId)),
       mutateProviderInstance,
     );
-    setSaving(false);
+    setSavingAnswer(null);
     if (failure === null) return;
     const { cause } = failure;
     setError(
@@ -118,6 +119,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
             <Button
               label={gt`Don't allow`}
               fullWidth
+              loading={savingAnswer === "deny"}
               disabled={saving}
               onPress={() => void answer(false)}
             />
@@ -127,8 +129,8 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
               label={gt`Allow`}
               tone="primary"
               fullWidth
-              loading={saving}
-              disabled={allowed.length === 0}
+              loading={savingAnswer === "allow"}
+              disabled={saving || allowed.length === 0}
               onPress={() => void answer(true)}
             />
           </View>

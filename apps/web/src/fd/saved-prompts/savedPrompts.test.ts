@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { projectSettingsTabForHash } from "../project-settings-tabs";
 import {
   addSavedPrompt,
   editSavedPrompt,
@@ -7,6 +8,7 @@ import {
   PROMPT_MAX_LENGTH,
   restoreSavedPrompt,
   SAVED_PROMPTS_MAX,
+  savedPromptsSettingsLink,
   sharedSavedPrompts,
 } from "./savedPrompts";
 
@@ -120,5 +122,15 @@ describe("restoreSavedPrompt", () => {
     ["it is full", filled],
   ])("writes nothing when %s", (_, prompts) => {
     expect(restoreSavedPrompt(prompts, removed, 0)).toBeNull();
+  });
+});
+
+describe("savedPromptsSettingsLink", () => {
+  it("opens the project's settings at the Saved prompts section on the Threads tab", () => {
+    const link = savedPromptsSettingsLink("github.com/acme/app");
+    expect(link.to).toBe("/settings/projects");
+    expect(link.search).toEqual({ project: "github.com/acme/app" });
+    expect(link.hash).toBe("saved-prompts");
+    expect(projectSettingsTabForHash(link.hash)).toBe("threads");
   });
 });

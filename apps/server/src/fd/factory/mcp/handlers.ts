@@ -11,6 +11,7 @@ import {
   type FactoryErrorReason,
   type FactoryFinishedDelivery,
   FactoryMcpFailure,
+  type FactoryQueueHolding,
   factoryMainCheckCommand,
 } from "@t3tools/contracts/fd/factory";
 import {
@@ -181,14 +182,42 @@ const mainChecking = (result: Hold<"main_checking">) => ({
   message: mainCheckingMessage(result.commit),
 });
 
-/** What a next call answers when it started nothing. */
-const nothingReady = (incomplete: boolean) => ({
-  nothingReady: true,
-  incomplete,
-  message: incomplete
-    ? "Nothing Ready was started: a Work source of the project could not be listed whole, and Factory never starts an item past one it could not see."
-    : "No Work item of the project is Ready, so nothing was started.",
-});
+const incompleteMessage =
+  "Nothing Ready was started: a Work source of the project could not be listed whole, and Factory never starts an item past one it could not see.";
+
+/** The sentence naming the source, and the file in it, that held the listing. */
+const holdingMessage = ({ source, item }: FactoryQueueHolding) => {
+  if (item === undefined) return `The Work source ${source} could not be read completely.`;
+  const [file] = item.files;
+  return file === undefined
+    ? `In the Work source ${source}, ${item.key} could not be read (${item.problem}).`
+    : `In the Work source ${source}, ${item.key} in ${file} could not be read (${item.problem}).`;
+};
+
+/** What a next call answers when it started nothing, with what held the listing when known. */
+const nothingReady = (incomplete: boolean, holding: FactoryQueueHolding | undefined) => {
+  if (!incomplete) {
+    return {
+      nothingReady: true,
+      incomplete,
+      message: "No Work item of the project is Ready, so nothing was started.",
+    };
+  }
+  if (holding === undefined) return { nothingReady: true, incomplete, message: incompleteMessage };
+  const { item } = holding;
+  return {
+    nothingReady: true,
+    incomplete,
+    holding: {
+      sourceId: holding.sourceId,
+      source: holding.source,
+      ...(item === undefined
+        ? {}
+        : { item: { key: item.key, files: item.files, problem: item.problem } }),
+    },
+    message: `${incompleteMessage} ${holdingMessage(holding)}`,
+  };
+};
 
 /** What a next call answers when the project already has its limit of deliveries in progress. */
 const atLimit = (active: number, limit: number) => ({
@@ -877,7 +906,7 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
             case "at_limit":
               return atLimit(result.active, result.limit);
             case "nothing_ready":
-              return nothingReady(result.incomplete);
+              return nothingReady(result.incomplete, result.holding);
           }
         }
         if (item === undefined) return yield* invalidRequest(exactlyOne);

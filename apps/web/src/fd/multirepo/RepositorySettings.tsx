@@ -4,6 +4,7 @@ import {
   createRepositoryCommands,
   repositoryDraft,
   repositoryMembershipHelp,
+  repositoryPathEditable,
   supportsRepositories,
   validRepositoryDraft,
 } from "@t3tools/client-runtime/fd/multirepo";
@@ -110,7 +111,7 @@ export function RepositorySettings({
               onChange={(event) => update(index, { name: event.target.value })}
             />
             <div className="order-last w-full min-w-0 sm:order-none sm:flex-1">
-              {repository.id !== undefined || index === 0 ? (
+              {!repositoryPathEditable(repository, index) ? (
                 <p className="break-all font-mono text-muted-foreground text-xs">
                   {repository.rootPath}
                 </p>
