@@ -193,14 +193,14 @@ function SavedPromptsSection({ label }: { label: string }) {
                       maxLength={NAME_MAX_LENGTH}
                       aria-label={gt`Name of ${{ name: entry.name }}`}
                       onKeyDown={cancelOnEscape}
-                      onChange={(event) => setEditing({ ...editing, name: event.target.value })}
+                      onChange={(event) => startEdit({ ...editing, name: event.target.value })}
                     />
                     <Textarea
                       value={editing.prompt}
                       rows={6}
                       aria-label={gt`Text of ${{ name: entry.name }}`}
                       onKeyDown={cancelOnEscape}
-                      onChange={(event) => setEditing({ ...editing, prompt: event.target.value })}
+                      onChange={(event) => startEdit({ ...editing, prompt: event.target.value })}
                     />
                     <div className="flex items-center justify-between gap-3">
                       <p role="status" className="text-destructive-foreground text-xs">
@@ -266,7 +266,10 @@ function SavedPromptsSection({ label }: { label: string }) {
                 disabled={!writable}
                 placeholder={gt`Name, such as Review this branch`}
                 aria-label={gt`Saved prompt name`}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setRefusal(null);
+                  setName(event.target.value);
+                }}
               />
               <Textarea
                 value={prompt}
@@ -274,7 +277,10 @@ function SavedPromptsSection({ label }: { label: string }) {
                 disabled={!writable}
                 placeholder={gt`Prompt text`}
                 aria-label={gt`Saved prompt text`}
-                onChange={(event) => setPrompt(event.target.value)}
+                onChange={(event) => {
+                  setRefusal(null);
+                  setPrompt(event.target.value);
+                }}
               />
               <div className="flex items-center justify-between gap-3">
                 <p role="status" className="text-destructive-foreground text-xs">
