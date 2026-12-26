@@ -203,6 +203,90 @@ describe("SavedViewsMenu", () => {
     expect(toastAdd.mock.calls[0]?.[0].actionProps).toBeUndefined();
   });
 
+  async function updateFirstView(screen: Screen, fixture: ReturnType<typeof setup>) {
+    await openMenu(screen);
+    await choose("Review queue");
+    await screen.rerender(fixture.menu({ ...reviewing, checks: "passing" }));
+    await openMenu(screen);
+    await choose("Update saved view");
+  }
+
+  function updateUndoToast() {
+    const toast = toastAdd.mock.calls.at(-1)?.[0];
+    expect(toast?.title).toBe("Updated Review queue");
+    expect(toast?.actionProps?.children).toBe("Undo");
+    return () => act(() => toast.actionProps.onClick());
+  }
+
+  it("offers Undo after updating a saved view", async () => {
+    using fixture = setup();
+    localStorage.setItem(PULL_REQUEST_SAVED_VIEWS_KEY, JSON.stringify(twoViews));
+    await using screen = await render(fixture.menu());
+    await updateFirstView(screen, fixture);
+    expect(storedViews()[0]?.preferences.checks).toBe("passing");
+    updateUndoToast();
+  });
+
+  it("puts a view's earlier filters back when its update is undone", async () => {
+    using fixture = setup();
+    localStorage.setItem(PULL_REQUEST_SAVED_VIEWS_KEY, JSON.stringify(twoViews));
+    await using screen = await render(fixture.menu());
+    await updateFirstView(screen, fixture);
+    const undo = updateUndoToast();
+    await undo();
+    expect(storedViews()).toEqual(twoViews);
+    expect(viewsButton(screen).getAttribute("aria-label")).toBe("Review queue (modified)");
+  });
+
+  it("does not bring a view back when its update is undone after a delete", async () => {
+    using fixture = setup();
+    localStorage.setItem(PULL_REQUEST_SAVED_VIEWS_KEY, JSON.stringify(twoViews));
+    await using screen = await render(fixture.menu());
+    await updateFirstView(screen, fixture);
+    const undo = updateUndoToast();
+    await openMenu(screen);
+    await choose("Delete view");
+    await undo();
+    expect(storedViews()).toEqual([twoViews[1]]);
+  });
+
+  it("does not undo an update once the view was updated again", async () => {
+    using fixture = setup();
+    localStorage.setItem(PULL_REQUEST_SAVED_VIEWS_KEY, JSON.stringify(twoViews));
+    await using screen = await render(fixture.menu());
+    await updateFirstView(screen, fixture);
+    const undo = updateUndoToast();
+    await screen.rerender(fixture.menu({ ...reviewing, checks: "failing" }));
+    await openMenu(screen);
+    await choose("Update saved view");
+    const afterSecondUpdate = storedViews();
+    expect(afterSecondUpdate[0]?.preferences.checks).toBe("failing");
+    await undo();
+    expect(storedViews()).toEqual(afterSecondUpdate);
+  });
+
+  it("offers no Undo when the update could not be written", async () => {
+    using fixture = setup();
+    localStorage.setItem(PULL_REQUEST_SAVED_VIEWS_KEY, JSON.stringify(twoViews));
+    await using screen = await render(fixture.menu());
+    await openMenu(screen);
+    await choose("Review queue");
+    await screen.rerender(fixture.menu({ ...reviewing, checks: "passing" }));
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    await openMenu(screen);
+    await choose("Update saved view");
+    expect(toastAdd).toHaveBeenCalledOnce();
+    expect(toastAdd.mock.calls[0]?.[0]).toMatchObject({
+      type: "error",
+      title: "Could not save PR views",
+    });
+    expect(toastAdd.mock.calls.some(([toast]) => toast.title === "Updated Review queue")).toBe(
+      false,
+    );
+  });
+
   it("keeps an inferred view as the update target when edits match another view", async () => {
     using fixture = setup();
     const { menu } = fixture;
