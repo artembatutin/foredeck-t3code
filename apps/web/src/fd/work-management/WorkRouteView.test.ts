@@ -3504,3 +3504,31 @@ describe("a row under Factory's group headers", () => {
     expect(occurrences(rowText(await show({ q: "Port" }), "fd-running"), "Author")).toBe(1);
   });
 });
+
+describe("Work's link names the project it shows", () => {
+  it("writes the project used last into the link when New item opens it without one", async () => {
+    stored.set(PREFERENCES_KEY, JSON.stringify({ project: `${envB}:${projectId}` }));
+    await open({ new: true });
+    expect(world.navigate).toHaveBeenCalledWith({
+      to: "/work",
+      search: { new: true, project: `${envB}:${projectId}` },
+      replace: true,
+    });
+  });
+
+  it("writes the only project into the link", async () => {
+    world.projects = [project(envA, "On this machine")];
+    await open({ q: "fix" });
+    expect(world.navigate).toHaveBeenCalledWith({
+      to: "/work",
+      search: { q: "fix", project: `${envA}:${projectId}` },
+      replace: true,
+    });
+  });
+
+  it("leaves the projects page and a link that names its project as they are", async () => {
+    await open({});
+    await open({ project: `${envA}:${projectId}` });
+    expect(world.navigate).not.toHaveBeenCalled();
+  });
+});

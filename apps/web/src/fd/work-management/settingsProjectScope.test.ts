@@ -1,11 +1,26 @@
 import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  redirect,
+} from "@tanstack/react-router";
 import { describe, expect, it } from "vite-plus/test";
+
+import {
+  retainSettingsScope,
+  validateSettingsRouteSearch,
+} from "~/components/settings/settingsScopeNavigation";
+import { validateFactorySearch } from "~/fd/factory";
 
 import type { ThreadRouteTarget } from "~/threadRoutes";
 import type { Project } from "~/types";
 
 import {
   resolveSettingsProjectScope,
+  settingsNavigationFor,
+  settingsProjectScopeForRoute,
   type SettingsProjectScopeSources,
 } from "./settingsProjectScope";
 
@@ -87,5 +102,108 @@ describe("resolveSettingsProjectScope", () => {
         sources(() => ({ environmentId, projectId: ProjectId.make("unknown") })),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("settingsProjectScopeForRoute", () => {
+  const none = sources(() => null);
+  const narrowed = `${environmentId}:${projectId}`;
+
+  it("resolves Factory narrowed to a project to that project's settings key", () => {
+    expect(
+      settingsProjectScopeForRoute(
+        { routeId: "/_chat/factory", params: {}, search: { project: narrowed } },
+        none,
+      ),
+    ).toBe("github.com/example/shared-repo");
+  });
+
+  it("resolves Work narrowed to a project to that project's settings key", () => {
+    expect(
+      settingsProjectScopeForRoute(
+        { routeId: "/_chat/work", params: {}, search: { project: narrowed } },
+        none,
+      ),
+    ).toBe("github.com/example/shared-repo");
+  });
+
+  it("resolves nothing for Factory showing all projects", () => {
+    expect(
+      settingsProjectScopeForRoute(
+        { routeId: "/_chat/factory", params: {}, search: { project: "all" } },
+        none,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("resolves nothing for a project the settings page does not know", () => {
+    expect(
+      settingsProjectScopeForRoute(
+        { routeId: "/_chat/factory", params: {}, search: { project: `${environmentId}:unknown` } },
+        none,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("ignores a project search on another route", () => {
+    expect(
+      settingsProjectScopeForRoute(
+        { routeId: "/_chat/settings/projects", params: {}, search: { project: narrowed } },
+        none,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("still resolves a thread route to its project", () => {
+    expect(
+      settingsProjectScopeForRoute(
+        { routeId: "/_chat/$environmentId/$threadId", params: { environmentId, threadId: "t" } },
+        sources(() => owned),
+      ),
+    ).toBe("github.com/example/shared-repo");
+  });
+});
+
+describe("settingsNavigationFor", () => {
+  function createRouterAt(initialEntry: string) {
+    const root = createRootRoute();
+    const chat = createRoute({ getParentRoute: () => root, id: "_chat" });
+    const factory = createRoute({
+      getParentRoute: () => chat,
+      path: "factory",
+      validateSearch: validateFactorySearch,
+    });
+    const settings = createRoute({
+      getParentRoute: () => chat,
+      path: "settings",
+      validateSearch: validateSettingsRouteSearch,
+      search: { middlewares: [retainSettingsScope] },
+      beforeLoad: ({ location }) => {
+        if (location.pathname === "/settings") {
+          throw redirect({ to: "/settings/general", replace: true });
+        }
+      },
+    });
+    const general = createRoute({ getParentRoute: () => settings, path: "general" });
+    return createRouter({
+      routeTree: root.addChildren([chat.addChildren([factory, settings.addChildren([general])])]),
+      history: createMemoryHistory({ initialEntries: [initialEntry] }),
+    });
+  }
+
+  it("opens Settings from Factory showing all projects on all projects", async () => {
+    const router = createRouterAt("/factory?project=all");
+    await router.load();
+    await router.navigate(settingsNavigationFor(router));
+    expect(router.state.location.search).toEqual({});
+    expect(router.state.location.pathname).toBe("/settings/general");
+  });
+
+  it("carries no Factory project into Settings when it is not a settings key", async () => {
+    const router = createRouterAt(`/factory?project=${environmentId}:unknown`);
+    await router.load();
+    await router.navigate(settingsNavigationFor(router));
+    expect(router.state.location.search).toEqual({});
+    expect(router.state.location.pathname).toBe("/settings/general");
   });
 });
