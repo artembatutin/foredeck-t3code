@@ -15749,6 +15749,7 @@
   "2fa4416f4c4c6ccf": "Energie-Intervall des inaktiven Hosts verringern",
   "5ef0be7c2a4fb9e0": "Energie-Intervall des inaktiven Hosts in Sekunden",
   "d8c0f52208a305b3": "Energie-Intervall des inaktiven Hosts erhöhen",
+  "3551bc7d5fcf8635": "The selected environments use different profiles. Choose one to set it on all of them.",
   "e593fe77f4223f91": [
     "Verwendet benutzerdefinierte Intervalle. Gemeinsame Richtlinie: ",
     ["profile"],
@@ -15767,7 +15768,7 @@
   "772c96160d2ae7ce": "Refresh remote branch status in the background. 0 turns it off.",
   "a28418c4fb8f07c2": "Sekunden",
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
-  "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
+  "89ba8466cc271e8a": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks. 0 turns it off.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
   "c0885aae4883a1ae": "Energiestatus des Hosts abfragen, während Clients aktiv sind.",
   "dd81334a29f184d5": "Monitor für inaktiven Host",

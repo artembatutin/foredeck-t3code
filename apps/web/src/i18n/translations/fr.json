@@ -15765,6 +15765,7 @@
   "2fa4416f4c4c6ccf": "Diminuer l’intervalle d’énergie de l’hôte inactif",
   "5ef0be7c2a4fb9e0": "Intervalle d’énergie de l’hôte inactif en secondes",
   "d8c0f52208a305b3": "Augmenter l’intervalle d’énergie de l’hôte inactif",
+  "3551bc7d5fcf8635": "The selected environments use different profiles. Choose one to set it on all of them.",
   "e593fe77f4223f91": [
     "Utilise des intervalles personnalisés. Politique partagée : ",
     ["profile"],
@@ -15783,7 +15784,7 @@
   "772c96160d2ae7ce": "Refresh remote branch status in the background. 0 turns it off.",
   "a28418c4fb8f07c2": "secondes",
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
-  "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
+  "89ba8466cc271e8a": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks. 0 turns it off.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
   "c0885aae4883a1ae": "Interroger l’état d’alimentation de l’hôte quand des clients sont actifs.",
   "dd81334a29f184d5": "Moniteur de l’hôte inactif",
