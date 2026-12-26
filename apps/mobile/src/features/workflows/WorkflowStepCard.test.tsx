@@ -89,6 +89,37 @@ it("shows who answered a question and when", () => {
   }
 });
 
+it("names what a running step waits on, as its timeline row does", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const status = (kind: WorkflowBeat["kind"]) => {
+    act(() =>
+      root.render(
+        <BeatCard
+          beat={{ ...asked(null), kind, status: "running" }}
+          sessionId={null}
+          onOpenThread={null}
+          onOpenRun={() => {}}
+        />,
+      ),
+    );
+    return container.textContent;
+  };
+  try {
+    expect(status("ask")).toContain("Needs you");
+    expect(status("ask")).not.toContain("Working");
+    expect(status("sleep")).toContain("Sleeping");
+    expect(status("sleep")).not.toContain("Working");
+    expect(status("wait")).toContain("Waiting");
+    expect(status("queue")).toContain("Queued");
+    expect(status("agent")).toContain("Working");
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it("alerts a failed request with the error's message alone, and nothing when interrupted", () => {
   alert.mockReset();
   reportFailure(
