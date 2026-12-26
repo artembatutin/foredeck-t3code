@@ -194,7 +194,7 @@ const NOTES = [
   {
     key: "finding:no-header",
     label: "High",
-    required: true,
+    severity: "blocking",
     blocking: true,
     location: "src/export.ts:12",
     detail: "The export writes no header row.",
@@ -202,7 +202,7 @@ const NOTES = [
   {
     key: "finding:slow-join",
     label: "Medium",
-    required: false,
+    severity: "should-fix",
     blocking: false,
     location: "src/join.ts",
     detail: "Rows are joined in a loop.",
@@ -210,7 +210,7 @@ const NOTES = [
   {
     key: "criterion:2",
     label: "Criterion 2 failed",
-    required: false,
+    severity: undefined,
     blocking: true,
     location: undefined,
     detail: "A comma in a name splits the row.",
@@ -218,7 +218,7 @@ const NOTES = [
   {
     key: "criterion:3",
     label: "Criterion 3 untested",
-    required: false,
+    severity: undefined,
     blocking: true,
     location: undefined,
     detail: "Nothing exports an empty table.",
@@ -226,7 +226,7 @@ const NOTES = [
   {
     key: "missing:0",
     label: "Missing evidence",
-    required: false,
+    severity: undefined,
     blocking: true,
     location: undefined,
     detail: "A test that exports an empty table.",
@@ -336,9 +336,9 @@ describe("Factory item section reviewer text", () => {
     });
     const root = renderer!.root;
 
-    // Each is one element whose only child is the raw string: a text node.
+    // Each is its row's button whose only child is the raw string: a text node.
     const rows = root.findAll((node) => node.children.length === 1 && node.children[0] === HOSTILE);
-    expect(rows.map((row) => row.type)).toEqual(["p", "p"]);
+    expect(rows.map((row) => row.type)).toEqual(["button", "button"]);
     expect(
       root.findAll((node) => ["a", "img", "script", "strong"].includes(String(node.type))),
     ).toEqual([]);

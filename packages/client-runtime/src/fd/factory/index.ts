@@ -1,5 +1,6 @@
 export { createFactoryEnvironmentAtoms, type EnvironmentTarget } from "./atoms.ts";
 export { factoryCreateFinish, type FactoryCreateFinish } from "./createFinish.ts";
+export { factoryFindingSeverity, factoryFindingsInOrder } from "./findingSeverity.ts";
 export {
   FACTORY_FINISHED_SHOWN,
   FACTORY_FLEET_INPUT,
@@ -149,7 +150,6 @@ export {
   factoryDeliveryView,
   factoryDetailsFold,
   factoryExecutionView,
-  factoryNoteFolds,
   factoryPullRequestThreadId,
   factoryQueuedItemLine,
   factoryAutomaticStartScope,

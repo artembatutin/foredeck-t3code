@@ -96,7 +96,7 @@ describe("the last review's notes on the mobile card of a delivery its review bl
     render(delivery(overrides));
     const text = notes();
     expect(text).toContain("The reviewer left 4 notes for you.");
-    expect(text).toContain("High · Required · Blocking src/file1.ts:1");
+    expect(text).toContain("Blockingsrc/file1.ts:1Reviewer note 1.");
     for (const index of [1, 2, 3]) expect(text).toContain(`Reviewer note ${index}.`);
     expect(text).not.toContain("Reviewer note 4.");
     expect(text).toContain("1 more under Details");

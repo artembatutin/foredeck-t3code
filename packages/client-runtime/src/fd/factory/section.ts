@@ -196,13 +196,6 @@ export interface FactoryStageSum {
   readonly tokens: FactoryTokenCounts | undefined;
 }
 
-/** A review note's words longer than this are cut to three lines with "more" on both surfaces. */
-const NOTE_FOLD_LENGTH = 200;
-
-/** Whether a review note's words are long enough to start cut to three lines. */
-export const factoryNoteFolds = (detail: string): boolean =>
-  detail.length > NOTE_FOLD_LENGTH || detail.split("\n").length > 3;
-
 /**
  * A delivery's place in a parent's family, which decides what cancelling it ends: `parent` once
  * its approved plan has child deliveries, `child` for one of those, and `single` otherwise,

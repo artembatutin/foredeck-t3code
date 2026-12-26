@@ -39,7 +39,8 @@ import {
   shortSha,
   tickedConcernIds,
 } from "./logic";
-import { SEVERITY_TEXT, useSeverityLabel, useVerdictLabel } from "./parts";
+import { NotVerifiedSection, ReviewBadge, ReviewRow, SeverityBadge } from "../review-findings";
+import { useVerdictLabel } from "./parts";
 import { agentReviewCommands, agentReviewEnvironment, useAgentReviewWritable } from "./state";
 import { useStartReview } from "./useReviewWithAgent";
 
@@ -256,7 +257,7 @@ function ReviewSheet({
   return (
     <ReviewSheetFrame
       title={gt`Agent review · ${{ count: proposal.concerns.length }}`}
-      subtitle={gt`${{ verdict: verdictLabel(proposal.verdict) }} · at ${{ head: shortSha(headSha) }}`}
+      subtitle={gt`at ${{ head: shortSha(headSha) }}`}
       busy={busy}
       footer={
         postable || fixable || closable ? (
@@ -322,6 +323,18 @@ function ReviewSheet({
         </View>
       ) : null}
       {error !== null ? <ErrorBanner message={error} /> : null}
+      <View className="flex-row px-1">
+        <ReviewBadge
+          tone={
+            proposal.verdict === "request-changes"
+              ? "blocking"
+              : proposal.verdict === "approve"
+                ? "success"
+                : "neutral"
+          }
+          label={verdictLabel(proposal.verdict)}
+        />
+      </View>
       <Text className="px-1 text-sm text-foreground">{proposal.summary}</Text>
       <ListSection title={gt`Concerns`}>
         {proposal.concerns.length === 0 ? (
@@ -359,15 +372,7 @@ function ReviewSheet({
           ))}
         </ListSection>
       ) : null}
-      {proposal.notVerified.length > 0 ? (
-        <ListSection title={gt`Not verified`}>
-          {proposal.notVerified.map((text, index) => (
-            <View key={text} className={index === 0 ? undefined : "border-t border-border-subtle"}>
-              <Text className="px-4 py-3 text-sm text-foreground">{text}</Text>
-            </View>
-          ))}
-        </ListSection>
-      ) : null}
+      <NotVerifiedSection items={proposal.notVerified} />
     </ReviewSheetFrame>
   );
 }
@@ -390,61 +395,60 @@ function ConcernRow({
   readonly onOpenThread: (threadId: ThreadId) => void;
 }) {
   const gt = useGT();
-  const severityLabel = useSeverityLabel();
+  const [expanded, setExpanded] = useState(false);
   const location = concernLocation(concern);
   const proposed = concern.state.type === "proposed";
   const discarded = concern.state.type === "discarded";
   return (
-    <View className={`gap-1.5 bg-grouped-card px-4 py-3 ${discarded ? "opacity-50" : ""}`}>
-      <View className="min-w-0 flex-row items-center gap-3">
-        {selectable && proposed ? (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityLabel={gt`Include ${{ location }}`}
-            accessibilityState={{ checked: ticked }}
-            hitSlop={8}
-            onPress={() => onTick(!ticked)}
-          >
-            <SymbolView
-              name={ticked ? "checkmark.circle.fill" : "circle"}
-              size={22}
-              tintColorClassName={ticked ? "accent-primary-text" : "accent-icon-muted"}
-            />
-          </Pressable>
-        ) : null}
-        <View className="min-w-0 flex-1 flex-row items-center gap-2">
-          <Text className={`text-xs font-t3-medium ${SEVERITY_TEXT[concern.severity]}`}>
-            {severityLabel(concern.severity)}
-          </Text>
-          <Text
-            className="min-w-0 shrink font-mono text-xs text-foreground-muted"
-            numberOfLines={1}
-          >
-            {location}
-          </Text>
-        </View>
-        <ConcernState concern={concern} onOpenThread={onOpenThread} />
-        {discardable && (proposed || discarded) ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              discarded ? gt`Restore ${{ location }}` : gt`Discard ${{ location }}`
-            }
-            hitSlop={8}
-            className="active:opacity-70"
-            onPress={() => onDiscard(!discarded)}
-          >
-            <SymbolView
-              name={discarded ? "arrow.uturn.backward" : "xmark"}
-              size={15}
-              tintColorClassName="accent-icon-muted"
-            />
-          </Pressable>
-        ) : null}
-      </View>
-      <Text className={`text-sm text-foreground ${discarded ? "line-through" : ""}`}>
-        {concern.body}
-      </Text>
+    <View className="bg-grouped-card px-4 py-3">
+      <ReviewRow
+        dimmed={discarded}
+        struck={discarded}
+        leading={
+          selectable && proposed ? (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityLabel={gt`Include ${{ location }}`}
+              accessibilityState={{ checked: ticked }}
+              hitSlop={8}
+              onPress={() => onTick(!ticked)}
+            >
+              <SymbolView
+                name={ticked ? "checkmark.circle.fill" : "circle"}
+                size={22}
+                tintColorClassName={ticked ? "accent-primary-text" : "accent-icon-muted"}
+              />
+            </Pressable>
+          ) : null
+        }
+        badge={<SeverityBadge severity={concern.severity} />}
+        location={location}
+        text={concern.body}
+        expanded={expanded}
+        onPress={() => setExpanded(!expanded)}
+        trailing={
+          <>
+            <ConcernState concern={concern} onOpenThread={onOpenThread} />
+            {discardable && (proposed || discarded) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  discarded ? gt`Restore ${{ location }}` : gt`Discard ${{ location }}`
+                }
+                hitSlop={8}
+                className="active:opacity-70"
+                onPress={() => onDiscard(!discarded)}
+              >
+                <SymbolView
+                  name={discarded ? "arrow.uturn.backward" : "xmark"}
+                  size={15}
+                  tintColorClassName="accent-icon-muted"
+                />
+              </Pressable>
+            ) : null}
+          </>
+        }
+      />
     </View>
   );
 }

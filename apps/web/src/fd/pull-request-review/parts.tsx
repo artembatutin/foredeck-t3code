@@ -21,7 +21,7 @@ import { m } from "../../i18n/messages";
 import { useProject } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { shortSha } from "./logic";
-export { SEVERITIES, SeverityBadge, useSeverityLabel } from "./severity";
+export { SEVERITIES, SeverityBadge, useSeverityLabel } from "../review-findings";
 import { rememberWrittenProposal } from "./drafts";
 
 /**
