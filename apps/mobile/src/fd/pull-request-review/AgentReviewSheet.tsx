@@ -67,7 +67,15 @@ export function AgentReviewSheet({ route }: StaticScreenProps<AgentReviewParams>
     return (
       <ReviewSheetFrame title={gt`Agent review`}>
         {query.error !== null ? (
-          <ErrorBanner message={gt`Couldn't load the review: ${{ error: query.error }}`} />
+          <View className="gap-2">
+            <ErrorBanner message={gt`Couldn't load the review: ${{ error: query.error }}`} />
+            <Button
+              label={gt`Try again`}
+              tone="secondary"
+              loading={query.isPending}
+              onPress={query.refresh}
+            />
+          </View>
         ) : query.data === null ? (
           <View className="items-center py-8">
             <AppActivityIndicator colorClassName="accent-icon" />
