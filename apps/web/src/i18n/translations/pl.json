@@ -21858,6 +21858,7 @@
   "d810ec7c6078968a": ["Usuń ", ["name"]],
   "07eef13e9bd59a25": "Dodaj słowa oddzielone przecinkami",
   "79bd76f73cb78738": ["Dodaj słowo lub frazę do ", ["label"]],
+  "0f24eb49b4f9cef9": ["Remove alias ", ["alias"], " from ", ["term"]],
   "77c7740b0f77268b": ["Alias dla ", ["term"]],
   "17cac761b50ad02a": "Literówka",
   "3ea184a9c11fcf12": ["Dodaj alias dla ", ["term"]],

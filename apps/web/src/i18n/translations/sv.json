@@ -20278,6 +20278,7 @@
   "d810ec7c6078968a": ["Ta bort ", ["name"]],
   "07eef13e9bd59a25": "Lägg till ord, avgränsade med kommatecken",
   "79bd76f73cb78738": ["Lägg till ett ord eller en fras i ", ["label"]],
+  "0f24eb49b4f9cef9": ["Remove alias ", ["alias"], " from ", ["term"]],
   "77c7740b0f77268b": ["Alias för ", ["term"]],
   "17cac761b50ad02a": "Felstavning",
   "3ea184a9c11fcf12": ["Lägg till ett alias för ", ["term"]],

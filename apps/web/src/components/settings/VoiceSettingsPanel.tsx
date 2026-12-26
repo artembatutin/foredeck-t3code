@@ -468,7 +468,32 @@ function DictionaryEditor(props: {
             >
               <span className="font-medium">{term}</span>
               {aliases.length > 0 ? (
-                <span className="text-muted-foreground">← {aliases.join(", ")}</span>
+                <span className="flex flex-wrap items-center gap-0.5 text-muted-foreground">
+                  ←
+                  {aliases.map((alias, index) => (
+                    <span key={alias} className="flex items-center">
+                      {alias}
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost-muted"
+                        disabled={disabled}
+                        aria-label={gt`Remove alias ${{ alias }} from ${{ term }}`}
+                        onClick={() =>
+                          onChange(
+                            words.map((entry) =>
+                              entry.term === term
+                                ? { term, aliases: aliases.filter((_, i) => i !== index) }
+                                : entry,
+                            ),
+                          )
+                        }
+                      >
+                        <XIcon />
+                      </Button>
+                    </span>
+                  ))}
+                </span>
               ) : null}
               {aliasDraft?.term === term ? (
                 <Input
