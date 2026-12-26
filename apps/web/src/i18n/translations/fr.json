@@ -20493,6 +20493,7 @@
     ["tier"],
     " de référence de Handy, pas sur votre matériel. Sélectionnez des langues pour obtenir des recommandations équilibrées."
   ],
+  "f322c50ed35dce57": "This connection can view transcription models but cannot change them.",
   "09239b357ef4f844": ["Filtrer par langue : ", ["languagesLabel"]],
   "8718916fbebbc891": "Rechercher une langue",
   "77dce8bc4cb85009": "Parcourir les modèles par langue",
