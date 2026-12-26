@@ -2074,6 +2074,6 @@
     "apps/server/src/scheduledTasks/ScheduledTaskService.test.ts": "Gives the launch fake the fork's `checkWorkspaceStrategy`, which refuses strategies a multi-repository project cannot use.",
     "apps/server/src/secrets/SecretCheck.test.ts": "Gives the provider fake capabilities, which the fork reads when it lists provider instances.",
     "apps/web/src/components/Sidebar.search.browser.test.tsx": "Measures the search field's hit area at the fork's sidebar row spacing.",
-    "apps/server/testkit/PullRequestServiceHarness.ts": "Provides the services the fork's pull request layer needs to the shared test harness."
+    "apps/server/testkit/PullRequestServiceHarness.ts": "Carries a project's repositories into the project the harness returns, for multi-repository pull requests."
   }
 }
