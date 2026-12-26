@@ -5,6 +5,7 @@ import "vite-plus/test/config";
 
 const reactTests = [
   "src/fd/review-findings/ReviewRow.test.tsx",
+  "src/fd/arrangement-heading/ArrangementSectionHeading.test.tsx",
   "src/features/settings/OutdatedServerUpdateSection.test.tsx",
   "src/fd/database-reclaim/DatabaseStorageNotice.test.tsx",
   "src/fd/multirepo/RepositorySettings.test.tsx",

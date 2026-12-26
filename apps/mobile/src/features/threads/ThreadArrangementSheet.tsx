@@ -43,6 +43,7 @@ import {
 import { useThreadListNow } from "./use-thread-list-now";
 import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { ArrangementSectionHeading } from "../../fd/arrangement-heading";
 
 const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(thread.environmentId, thread.id);
 type Section = "pinned" | "active" | "snoozed" | "settled";
@@ -563,24 +564,29 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                             </Text>
                           </Pressable>
                         ) : (
-                          <Pressable
-                            disabled={item.section === "pinned" || item.section === "active"}
-                            className="flex-1 justify-center self-stretch"
-                            onPress={() => {
-                              const section = item.section;
-                              if (section === "snoozed" || section === "settled")
-                                setExpanded((value) => ({ ...value, [section]: !value[section] }));
-                            }}
-                          >
-                            <Text className="text-sm font-t3-semibold text-foreground-muted">
-                              {gt`${{ section: m(SECTION_LABELS[item.section]) }} (${{
-                                count:
-                                  item.section === "settled"
-                                    ? settledCount
-                                    : sections[item.section].length,
-                              }})`}
-                            </Text>
-                          </Pressable>
+                          <ArrangementSectionHeading
+                            label={gt`${{ section: m(SECTION_LABELS[item.section]) }} (${{
+                              count:
+                                item.section === "settled"
+                                  ? settledCount
+                                  : sections[item.section].length,
+                            }})`}
+                            disclosure={
+                              item.section === "snoozed" || item.section === "settled"
+                                ? {
+                                    expanded: expanded[item.section],
+                                    onToggle: () => {
+                                      const section = item.section;
+                                      if (section === "snoozed" || section === "settled")
+                                        setExpanded((value) => ({
+                                          ...value,
+                                          [section]: !value[section],
+                                        }));
+                                    },
+                                  }
+                                : undefined
+                            }
+                          />
                         )}
                       </ArrangementRow>
                     );
