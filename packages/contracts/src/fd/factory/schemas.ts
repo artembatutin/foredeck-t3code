@@ -1592,8 +1592,8 @@ export const FactoryFinishedDeliveriesInput = Schema.Struct({
 export type FactoryFinishedDeliveriesInput = typeof FactoryFinishedDeliveriesInput.Type;
 
 /**
- * An ended delivery as a list shows it: never its receipts, reviews, attempts or logs. `key` and
- * `title` are absent when its Work source could not be read in time.
+ * An ended delivery as a list shows it: never its receipts, reviews or logs, nor attempts that
+ * passed. `key` and `title` are absent when its Work source could not be read in time.
  */
 export const FactoryFinishedDelivery = Schema.Struct({
   deliveryId: FactoryDeliveryId,
@@ -1615,6 +1615,21 @@ export const FactoryFinishedDelivery = Schema.Struct({
   itemDone: Schema.optionalKey(Schema.Literal(true)),
   /** Its Work item as a row draws and edits it; absent as `key` is, and from older servers. */
   item: ForwardCompatibleOptional(FactoryDeliveryItem),
+  /** The repair rounds its state holds; absent from older servers. */
+  rounds: Schema.optionalKey(Schema.Struct({ fix: NonNegativeInt, review: NonNegativeInt })),
+  /**
+   * Its newest attempts that ended other than passed, oldest first; absent when all passed and
+   * from older servers.
+   */
+  notPassed: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        stage: literalsOr([...FACTORY_STAGE_NAMES, "unknown"], "unknown"),
+        attempt: PositiveInt,
+        outcome: literalsOr([...FACTORY_STAGE_OUTCOMES, "unknown"], "unknown"),
+      }),
+    ),
+  ),
 });
 export type FactoryFinishedDelivery = typeof FactoryFinishedDelivery.Type;
 

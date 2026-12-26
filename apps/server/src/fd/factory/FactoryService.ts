@@ -1576,9 +1576,16 @@ const make = Effect.gen(function* () {
         );
       if (newest !== undefined) newestEnded.set(ref, newest.deliveryId);
     }
+    const runsOf = yield* stageRuns.listNewestByDeliveries({
+      deliveryIds: ended.map(({ deliveryId }) => deliveryId),
+      limit: FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
+    });
     const finished = ended.map(
       ({ deliveryId, projectId, itemRef, state, createdAt, updatedAt }) => {
         const summary = named.get(workItemRefString(itemRef));
+        const notPassed = (runsOf.get(deliveryId) ?? []).flatMap(({ stage, attempt, outcome }) =>
+          outcome === null || outcome === "passed" ? [] : [{ stage, attempt, outcome }],
+        );
         return {
           deliveryId,
           projectId,
@@ -1596,6 +1603,8 @@ const make = Effect.gen(function* () {
           ...(newestEnded.get(workItemRefString(itemRef)) === deliveryId && state.status !== "done"
             ? { itemDone: true }
             : {}),
+          rounds: { fix: state.rounds.fix, review: state.rounds.review },
+          ...(notPassed.length === 0 ? {} : { notPassed }),
         } satisfies FactoryFinishedDelivery;
       },
     );

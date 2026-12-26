@@ -1481,6 +1481,7 @@ describe("FactoryService.get", () => {
               endedAt: "1970-01-02T00:01:24.000Z",
               stage: "pr",
               item: factoryDeliveryItem(summaryOf(otherItem.itemId, { title: "Format durations" })),
+              rounds: { fix: 0, review: 0 },
             },
           ]);
           // Only the listed delivery's item was asked about.
