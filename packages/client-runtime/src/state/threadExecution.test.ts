@@ -34,6 +34,7 @@ import {
   presentRunStop,
   threadRuntimeHasInterruptibleRun,
   deriveThreadPendingBackgroundTasks,
+  presentPendingBackgroundWork,
 } from "./threadExecution.ts";
 
 const now = DateTime.makeUnsafe("2026-07-28T10:00:00.000Z");
@@ -710,5 +711,31 @@ describe("usageLimitNoticeResetAt", () => {
         nowMs: Date.parse(now),
       }),
     ).toBe(expected);
+  });
+});
+
+describe("a pull request watch's line", () => {
+  const title = (extra: Partial<Parameters<typeof presentPendingBackgroundWork>[0][number]>) =>
+    presentPendingBackgroundWork([
+      {
+        taskId: "pull-request-watch:github.com/acme/app#62",
+        description: "Watching pull request #62",
+        kind: "monitor",
+        ...extra,
+      },
+    ])?.title;
+
+  it("says what the watch saw, and only says Waiting while the thread waits on it", () => {
+    expect(title({})).toBe("Watching pull request #62");
+    expect(title({ pullRequestState: "conflicting" })).toBe(
+      "Watching pull request #62 · merge conflict",
+    );
+    expect(title({ pullRequestState: "checks-failed" })).toBe(
+      "Watching pull request #62 · checks failed",
+    );
+    expect(title({ pullRequestState: "checks-running", awaited: true })).toBe(
+      "Waiting · Watching pull request #62 · checks running",
+    );
+    expect(title({ taskId: "tail", description: "tail -f log" })).toBe("Running · tail -f log");
   });
 });

@@ -167,6 +167,7 @@ const turns = {
       readonly url: string;
     },
     watchStartedAt: string,
+    changes: AutomaticTurnGate.PullRequestWakeTurn["changes"] = ["checks-failed"],
   ): AutomaticTurnGate.PullRequestWakeTurn => ({
     kind: "pull_request_wake",
     threadId,
@@ -180,6 +181,7 @@ const turns = {
     },
     watchStartedAt,
     ending: null,
+    changes,
   }),
   restartContinuation: (
     threadId: ThreadId,

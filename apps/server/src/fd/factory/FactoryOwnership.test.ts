@@ -794,6 +794,7 @@ describe("the class of an automatic turn, from its exact source", () => {
           },
           watchStartedAt,
           ending: null,
+          changes: ["checks-failed"],
         }) satisfies AutomaticTurn;
       const cases: ReadonlyArray<readonly [string, AutomaticTurn, FactoryProvenance]> = [
         ["own pull request", wakeOf(7, "2026-10-29T09:00:00.000Z"), factoryOf(single)],

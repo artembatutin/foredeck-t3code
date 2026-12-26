@@ -989,6 +989,25 @@ export function deriveThreadPendingBackgroundTasks(
   });
 }
 
+/** A watch's label with what it last saw, or undefined when its description says it all. */
+function pullRequestWatchLabel(
+  task: OrchestrationV2PendingBackgroundTask,
+  resolve: M,
+): string | undefined {
+  const number = /#(\d+)$/u.exec(task.taskId)?.[1];
+  if (number === undefined || !isPullRequestWatchTask(task)) return undefined;
+  switch (task.pullRequestState) {
+    case "conflicting":
+      return resolve(msg`Watching pull request #${{ number }} · merge conflict`);
+    case "checks-failed":
+      return resolve(msg`Watching pull request #${{ number }} · checks failed`);
+    case "checks-running":
+      return resolve(msg`Watching pull request #${{ number }} · checks running`);
+    case undefined:
+      return undefined;
+  }
+}
+
 export function presentPendingBackgroundWork(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
   resolve: M = mSource,
@@ -999,13 +1018,14 @@ export function presentPendingBackgroundWork(
     .map((task): PendingBackgroundWorkItem => {
       const description = task.description?.trim();
       const label =
-        description === undefined
+        pullRequestWatchLabel(task, resolve) ??
+        (description === undefined
           ? undefined
           : task.kind === "subagent"
             ? formatSubagentDisplayTitle(description).trim()
             : task.kind === "command" || task.kind === "monitor"
               ? commandDisplayText(description)
-              : description;
+              : description);
       return {
         taskId: task.taskId,
         kind: task.kind,
@@ -1030,7 +1050,10 @@ export function presentPendingBackgroundWork(
     const title = named
       ? waiting
         ? resolve(msg`Waiting · ${{ label: only.label }}`)
-        : resolve(msg`Running · ${{ label: only.label }}`)
+        : isPullRequestWatchTask(only)
+          ? // Nothing runs and nothing waits on it: the watch only listens.
+            only.label
+          : resolve(msg`Running · ${{ label: only.label }}`)
       : backgroundWorkSingleTitle(only.kind, waiting, resolve);
     return { title, items, waiting };
   }

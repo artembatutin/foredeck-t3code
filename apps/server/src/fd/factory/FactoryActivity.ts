@@ -19,7 +19,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import type { AutomaticTurn } from "../../orchestration-v2/AutomaticTurnGate.ts";
+import type {
+  AutomaticTurn,
+  PullRequestWakeTurn,
+} from "../../orchestration-v2/AutomaticTurnGate.ts";
 import * as CommandReceiptStore from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as EffectOutbox from "../../orchestration-v2/EffectOutbox.ts";
 import * as EventStore from "../../orchestration-v2/EventStore.ts";
@@ -31,7 +34,7 @@ import {
 } from "../../orchestration-v2/RestartBackgroundNote.ts";
 import * as FactoryAdmission from "./FactoryAdmission.ts";
 import * as FactoryOwnership from "./FactoryOwnership.ts";
-import { launchThreadId } from "./FactoryThreadEffects.ts";
+import { isConflictMessage, launchThreadId } from "./FactoryThreadEffects.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import { type RunCreated, runCreated, WATCH_SYNC_COMMAND, wakeOf } from "./followThrough.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
@@ -148,6 +151,15 @@ export class FactoryActivity extends Context.Service<
       turn: AutomaticTurn,
       root: FactoryDeliveryId,
     ) => Effect.Effect<FactoryOwnership.FactoryProvenance, FactoryOwnershipReadError>;
+    /**
+     * Whether the wake reports nothing its thread's delivery does not already handle, so the thread
+     * needs no turn for it: that no check ever reported, which asks nothing, or a conflict while
+     * the delivery's own conflict round merges the base. The push that follows moves the head, so
+     * the watch reports a conflict that is still there.
+     */
+    readonly handlesWake: (
+      turn: PullRequestWakeTurn,
+    ) => Effect.Effect<boolean, FactoryOwnershipReadError>;
     /** Whose the runtime request on the thread is (see `FactoryRequestOwnership`), read-only. */
     readonly requestOwnership: (input: {
       readonly threadId: ThreadId;
@@ -714,6 +726,28 @@ const make = Effect.gen(function* () {
       FactoryOwnership.classifier(makeReads(), root)
         .turn(turn)
         .pipe(Effect.mapError(readFailed(turn.threadId))),
+    ),
+    handlesWake: Effect.fn("FactoryActivity.handlesWake")(
+      function* (turn) {
+        const needless = turn.changes.every(
+          (kind) => kind === "no-checks" || kind === "conflicting",
+        );
+        if (turn.ending !== null || turn.changes.length === 0 || !needless) return false;
+        const reads = makeReads();
+        const family = yield* FactoryOwnership.familyOf(reads, turn.threadId);
+        if (family === null) return false;
+        const { root } = family;
+        const provenance = yield* FactoryOwnership.classifier(reads, root).turn(turn);
+        if (provenance.class !== "factory") return false;
+        if (!turn.changes.includes("conflicting")) return true;
+        const awaiting = (yield* reads.delivery(root))?.state.awaiting;
+        if (awaiting?.type === "effect") return awaiting.effect.type === "send_conflict_turn";
+        if (awaiting?.type !== "run" || awaiting.threadId !== turn.threadId) return false;
+        const thread = yield* reads.thread(turn.threadId);
+        const round = thread?.runs.find((run) => run.id === awaiting.runId);
+        return round !== undefined && isConflictMessage(round.userMessageId);
+      },
+      (effect, turn) => effect.pipe(Effect.mapError(readFailed(turn.threadId))),
     ),
     requestOwnership,
     activity,

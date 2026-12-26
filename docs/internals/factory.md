@@ -1117,6 +1117,13 @@ resume is the owner watching it again. A notification of completed work reports 
 checks, which is no round. Everything else is feedback. The owner's own turns on the thread are
 no wake, so they start no round.
 
+Two reports never become a wake, managed or not: that no check ever reported, and a conflict while
+the delivery's own conflict round is merging the base. The gate answers them as `handled`
+([`FactoryActivity.handlesWake`](../../apps/server/src/fd/factory/FactoryActivity.ts)), and the
+reactor records them as told without a run. Declining them instead would present them again on every
+pass. A conflict outside such a round still wakes the author, since nothing else would resolve it,
+and a push moves the head, so a conflict the round left is reported then.
+
 Every wake of the pull request on that thread after the delivery's first watch command is the
 delivery's, whatever it reports, and is taken once, by its run: core runs it there whatever
 Factory does, so a cancel stops it as Factory's turn, the last comment-limit wake included. The

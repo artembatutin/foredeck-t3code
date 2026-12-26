@@ -16,6 +16,8 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 
+import type { PullRequestWatchChange } from "./pullRequestWatch.ts";
+
 const AUTOMATIC_TURN_KINDS = [
   "pull_request_wake",
   "restart_continuation",
@@ -41,6 +43,8 @@ export interface PullRequestWakeTurn extends Presentation {
   readonly watchStartedAt: string;
   /** Why the wake's sync would end the watch, or null when watching goes on. */
   readonly ending: "unreadable" | "closed" | "merged" | "comment-limit" | null;
+  /** What the wake reports, each kind of change once; empty when it reports only the end. */
+  readonly changes: ReadonlyArray<PullRequestWatchChange["kind"]>;
 }
 
 /** A restart's continuation of the run it cut. Keyed by that run. */
@@ -99,17 +103,20 @@ export type AutomaticTurn =
   | DelegatedCompletionTurn
   | BackgroundWakeTurn;
 
+type NotNowReason = "deferred" | "declined" | "handled";
+
 /**
  * What became of a consult. `Ran` dispatched it and holds the dispatch's result. `NotNow` ran
- * nothing: `deferred` may run later through the turn's producer, `declined` never will.
+ * nothing: `deferred` may run later through the turn's producer, `declined` never will. Only a
+ * pull request wake is `handled`: its news needs no turn, so its producer records it as told.
  */
 export type AutomaticTurnOutcome<A> =
   | { readonly _tag: "Ran"; readonly value: A }
-  | { readonly _tag: "NotNow"; readonly reason: "deferred" | "declined" };
+  | { readonly _tag: "NotNow"; readonly reason: NotNowReason };
 
 export const ran = <A>(value: A): AutomaticTurnOutcome<A> => ({ _tag: "Ran", value });
 
-export const notNow = (reason: "deferred" | "declined"): AutomaticTurnOutcome<never> => ({
+export const notNow = (reason: NotNowReason): AutomaticTurnOutcome<never> => ({
   _tag: "NotNow",
   reason,
 });

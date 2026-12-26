@@ -380,6 +380,10 @@ export const questionMessageId = (deliveryId: FactoryDeliveryId, number: string)
 
 export const isQuestionMessage = (messageId: string) => messageId.startsWith(QUESTION_MESSAGE);
 
+/** Whether the message asked its thread to resolve the pull request's conflicts with its base. */
+export const isConflictMessage = (messageId: string) =>
+  messageId.startsWith("factory-merge-conflict-message:");
+
 /**
  * The delivery that sent the message, when Factory sent it: each id names the delivery and the
  * effect it was sent for. None for any other message.

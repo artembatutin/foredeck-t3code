@@ -204,6 +204,7 @@ describe("AutomaticTurnGate", () => {
           },
           watchStartedAt: "2026-10-29T00:00:00.000Z",
           ending: "closed",
+          changes: [],
         },
         restart_continuation: continuation,
         usage_limit_resume: {
@@ -252,6 +253,7 @@ describe("AutomaticTurnGate", () => {
         Object.fromEntries(received.map((turn) => [turn.kind, Object.keys(turn).toSorted()])),
         {
           pull_request_wake: [
+            "changes",
             "ending",
             "key",
             "kind",
