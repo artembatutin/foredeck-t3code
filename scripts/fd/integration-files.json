@@ -3,6 +3,8 @@
     "apps/web/src/components/chat/turnDetailAnnouncement.ts": "Names each announced agent message from `APP_BASE_NAME`, the heading the timeline gives it.",
     "apps/web/src/components/chat/turnDetailAnnouncement.test.ts": "Expects each announced agent message to start with Foredeck.",
     "apps/web/src/components/chat/ThreadActivityAnnouncer.browser.test.tsx": "Expects the announced agent message to start with Foredeck.",
+    "apps/web/src/components/settings/EasDeviceHostEditor.tsx": "Names the first Expo host limit out of range with its label and range, from the same bounds the inputs use, before the idle-versus-session sentence, and asks for a label on its own.",
+    "apps/web/src/components/settings/EasDeviceHostEditor.browser.test.tsx": "Checks that each out-of-range Expo host limit is named with its range, the first in field order, before the idle-versus-session sentence, and that an empty label is asked for alone.",
     "apps/web/src/components/settings/CliCommandSettingsRow.tsx": "Names Foredeck from `APP_BASE_NAME` in the t3 command row's descriptions.",
     "apps/web/src/components/settings/ThemeImportDialog.tsx": "Treats a single desktop-picked theme file that comes back with size 0 and no text as a failed read, so the dialog says it could not read the file and keeps the pasted JSON. Names Foredeck in the empty theme file area from the shared product name.",
     "apps/web/src/components/settings/ThemeImportDialog.browser.test.tsx": "Checks that an unreadable desktop-picked theme file shows the read failure and keeps the typed JSON, and that a readable one still loads.",
