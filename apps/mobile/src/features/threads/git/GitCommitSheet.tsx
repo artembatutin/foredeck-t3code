@@ -4,7 +4,7 @@ import { FitSheet } from "../../../components/ui/FitSheet";
 import { SheetHeader } from "../../../components/ui/SheetHeader";
 import { Button } from "../../../components/ui/Button";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { T, useGT, Var } from "gt-react-native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
@@ -22,6 +22,7 @@ import { useSelectedThreadGitActions } from "../../../state/use-selected-thread-
 import { useSelectedThreadGitState } from "../../../state/use-selected-thread-git-state";
 import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-worktree";
 import { vcsEnvironment } from "../../../state/vcs";
+import { defaultBranchBlockedNotice } from "./gitSheetComponents";
 
 type GitCommitSheetProps = StaticScreenProps<
   {
@@ -46,6 +47,7 @@ const retainedCommitDraftAtom = Atom.make<
 export function GitCommitSheet(props: GitCommitSheetProps) {
   const repository = gitRepositoryTargetFromRoute(props.route.params);
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const { selectedThread } = useThreadSelection();
   const threadWorktree = useSelectedThreadWorktree();
@@ -53,7 +55,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
   const repositoryTarget = repository === undefined ? threadWorktree.repositoryTarget : undefined;
   const gitState = useSelectedThreadGitState(repository);
   const gitActions = useSelectedThreadGitActions(repository);
-  const { canWriteSourceControl, canCreateFeatureBranch } = gitActions;
+  const { canWriteSourceControl, canCreateFeatureBranch, featureBranchBlocker } = gitActions;
 
   const gitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
@@ -177,7 +179,9 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
     >
       {isDefaultRef ? (
         <Text className="text-sm text-warning-foreground">
-          <T>You’re on the default branch. You can create a new branch when committing.</T>
+          {defaultBranchBlockedNotice(featureBranchBlocker, m) ?? (
+            <T>You’re on the default branch. You can create a new branch when committing.</T>
+          )}
         </Text>
       ) : null}
       <View className="gap-2">

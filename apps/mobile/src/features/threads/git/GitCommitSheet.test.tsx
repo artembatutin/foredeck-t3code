@@ -8,6 +8,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 type PressProps = {
   label?: string;
+  disabled?: boolean;
   accessibilityLabel?: string;
   accessibilityState?: { checked?: boolean };
   onPress: () => void;
@@ -32,6 +33,9 @@ const state = vi.hoisted(() => ({
   waitBeforeProgress: null as Promise<void> | null,
   statusError: null as string | null,
   subtitle: undefined as string | undefined,
+  isDefaultRef: false,
+  canCreateFeatureBranch: true,
+  featureBranchBlocker: null as "cannot-operate-thread" | "turn-running" | null,
 }));
 
 vi.mock("react-native", () => ({
@@ -82,7 +86,7 @@ vi.mock("../../../state/query", () => ({
         ? null
         : {
             refName: state.refName,
-            isDefaultRef: false,
+            isDefaultRef: state.isDefaultRef,
             workingTree: {
               files: [...state.files],
             },
@@ -101,7 +105,8 @@ vi.mock("../../../state/use-selected-thread-git-state", () => ({
 vi.mock("../../../state/use-selected-thread-git-actions", () => ({
   useSelectedThreadGitActions: () => ({
     canWriteSourceControl: true,
-    canCreateFeatureBranch: true,
+    canCreateFeatureBranch: state.canCreateFeatureBranch,
+    featureBranchBlocker: state.featureBranchBlocker,
     onRunSelectedThreadGitAction: async ({
       onProgress,
       ...input
@@ -378,5 +383,49 @@ it("guard: a loaded status with no ref and no files still reads as detached HEAD
   } finally {
     state.files = initialFiles;
     state.refName = "main";
+  }
+});
+
+it.each([
+  {
+    blocker: "cannot-operate-thread" as const,
+    reason: "This connection cannot change the thread’s branch.",
+  },
+  {
+    blocker: "turn-running" as const,
+    reason: "The branch cannot change while a turn is running.",
+  },
+])("says why no new branch is offered on the default branch: $blocker", (scenario) => {
+  state.cwd = `/repo/default/${scenario.blocker}`;
+  state.isDefaultRef = true;
+  state.canCreateFeatureBranch = false;
+  state.featureBranchBlocker = scenario.blocker;
+  try {
+    const sheet = openSheet();
+    expect(sheet.text()).toContain("You’re on the default branch.");
+    expect(sheet.text()).toContain(scenario.reason);
+    expect(sheet.text()).not.toContain("You can create a new branch");
+    expect(state.buttons.findLast((b) => b.label === "Commit on a new branch")).toMatchObject({
+      disabled: true,
+    });
+    sheet.close();
+  } finally {
+    state.isDefaultRef = false;
+    state.canCreateFeatureBranch = true;
+    state.featureBranchBlocker = null;
+  }
+});
+
+it("offers a new branch on the default branch when one can be created", () => {
+  state.cwd = "/repo/default/can-create";
+  state.isDefaultRef = true;
+  try {
+    const sheet = openSheet();
+    expect(sheet.text()).toContain(
+      "You’re on the default branch. You can create a new branch when committing.",
+    );
+    sheet.close();
+  } finally {
+    state.isDefaultRef = false;
   }
 });

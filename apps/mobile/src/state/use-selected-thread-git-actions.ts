@@ -62,6 +62,9 @@ const selectedThreadStatusRevalidation = createVcsStatusRevalidationAtomFamily({
     ),
 });
 
+/** Why a connection that may commit still cannot start a new branch on the thread. */
+export type FeatureBranchBlocker = "cannot-operate-thread" | "turn-running";
+
 /**
  * Git actions for the selected thread's own folder, or for `repository` when given. A repository
  * keeps the thread as the owner of the work but never writes its branch back onto the thread.
@@ -96,15 +99,19 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
   const isMultiRepository = repositoryWorkspace.isMultiRepository;
   const repositoryTarget = repository === undefined ? threadWorktree.repositoryTarget : undefined;
   // Multi-repository conversations share checkouts, so branches stay fixed while a turn runs.
-  const canChangeThreadBranch =
-    canWriteSourceControl &&
-    canOperateThread &&
-    !(isMultiRepository && threadRuntimeIsActive(selectedThread?.runtime));
+  const threadBranchBlocker: FeatureBranchBlocker | null = !canOperateThread
+    ? "cannot-operate-thread"
+    : isMultiRepository && threadRuntimeIsActive(selectedThread?.runtime)
+      ? "turn-running"
+      : null;
+  const canChangeThreadBranch = canWriteSourceControl && threadBranchBlocker === null;
   // Only the thread's own folder has a branch the thread records, which takes operating the thread.
   const followsThreadBranch = repository === undefined;
   const canCreateFeatureBranch = followsThreadBranch
     ? canChangeThreadBranch
     : canWriteSourceControl;
+  const featureBranchBlocker =
+    followsThreadBranch && canWriteSourceControl ? threadBranchBlocker : null;
   const selectedThreadCwd = repository?.cwd ?? threadWorktree.selectedThreadCwd;
   const runStackedAction = useAtomCommand(
     vcsActionManager.runStackedAction({
@@ -478,6 +485,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
     canChangeThreadBranch,
     canCreateWorktree: canChangeThreadBranch && !isMultiRepository,
     canCreateFeatureBranch,
+    featureBranchBlocker,
     refreshSelectedThreadGitStatus,
     refreshSelectedThreadBranches,
     onCheckoutSelectedThreadBranch,

@@ -15118,6 +15118,8 @@
   "391e76391af3a049": "Dodaj śledzone repozytorium do tego wątku",
   "303cd42c8d9bc7e3": "Dodaj worktree śledzonego repozytorium",
   "562eeedc0de805fe": "Brak innych repozytoriów",
+  "f1f20a9118c9ad7b": "You’re on the default branch. This connection cannot change the thread’s branch.",
+  "d4698d16bc2e35fc": "You’re on the default branch. The branch cannot change while a turn is running.",
   "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "Ładowanie statusu gałęzi…",
   "bb85590a7cccb3ff": "To nie jest repozytorium git",

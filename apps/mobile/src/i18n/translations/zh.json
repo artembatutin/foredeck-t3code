@@ -12872,6 +12872,8 @@
   "391e76391af3a049": "将已跟踪的仓库添加到此会话",
   "303cd42c8d9bc7e3": "添加已跟踪仓库的工作树",
   "562eeedc0de805fe": "没有其他仓库",
+  "f1f20a9118c9ad7b": "You’re on the default branch. This connection cannot change the thread’s branch.",
+  "d4698d16bc2e35fc": "You’re on the default branch. The branch cannot change while a turn is running.",
   "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "正在加载分支状态…",
   "bb85590a7cccb3ff": "不是 Git 仓库",
