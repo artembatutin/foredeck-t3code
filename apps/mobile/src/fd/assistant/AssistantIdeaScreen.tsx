@@ -100,7 +100,11 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
   const workerThread = availableWorkerThread(assignment, environmentId, threads);
   const item = capture?.work ? (idea.capture?.item ?? null) : null;
   const title = portfolioRowTitle(idea, idea.ideaId);
-  const footer = ideaFooterState({ conversationOpen: manager !== null, connected });
+  const footer = ideaFooterState({
+    conversationOpen: manager !== null,
+    connected,
+    needsProvider: failure?.needsProvider ?? false,
+  });
 
   return (
     <AssistantPage
@@ -131,6 +135,16 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
             />
           )}
           {failure ? <ErrorBanner message={failure.message} /> : null}
+          {footer.providerSettings ? (
+            <ListSection>
+              <ListRow
+                icon="person.crop.circle"
+                label={gt`Open provider settings`}
+                description={gt`Sign in a provider on this environment.`}
+                onPress={() => navigation.navigate("SettingsProviderAccounts")}
+              />
+            </ListSection>
+          ) : null}
           {manager === null ? (
             <Text textRole="footnote" className="text-center text-foreground-muted">
               <T>Open the assistant's conversation on this environment to review this idea.</T>
