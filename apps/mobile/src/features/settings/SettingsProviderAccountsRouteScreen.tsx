@@ -38,6 +38,7 @@ import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
+import { viewOnlyProviderStatus } from "./provider-status";
 
 export function SettingsProviderAccountsRouteScreen() {
   const gt = useGT();
@@ -62,14 +63,19 @@ export function SettingsProviderAccountsRouteScreen() {
           selectedTargets.map((environment) => (
             <SettingsSection key={environment.environmentId} title={environment.label}>
               {!permittedEnvironments.has(environment.environmentId) ? (
-                <View className="gap-1 p-4">
-                  <Text className="text-base text-foreground">
-                    <T>Limited permissions</T>
-                  </Text>
-                  <Text className="text-sm text-foreground-muted">
-                    {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
-                  </Text>
-                </View>
+                <>
+                  <View className="gap-1 p-4">
+                    <Text className="text-base text-foreground">
+                      <T>Limited permissions</T>
+                    </Text>
+                    <Text className="text-sm text-foreground-muted">
+                      {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
+                    </Text>
+                  </View>
+                  {managedProviders(environment, providersByEnvironment).map((provider) => (
+                    <ViewOnlyProvider key={provider.instanceId} provider={provider} />
+                  ))}
+                </>
               ) : (
                 <EnvironmentProviders
                   environment={environment}
@@ -137,6 +143,23 @@ function canManageProvider(provider: ServerProvider) {
   return Boolean(
     provider.setup?.canAuthenticate ||
     ((provider.driver === "acpRegistry" || provider.driver === "devin") && provider.installed),
+  );
+}
+
+/** Reads only the provider snapshot: the sign-in state needs the manage scope. */
+function ViewOnlyProvider({ provider }: { readonly provider: ServerProvider }) {
+  const gt = useGT();
+  const name = provider.displayName ?? provider.driver;
+  const status = {
+    turnedOff: gt`Turned off`,
+    signedIn: gt`Signed in`,
+    notInstalled: gt`Not installed`,
+    notSignedIn: gt`Not signed in`,
+  }[viewOnlyProviderStatus(provider)];
+  return (
+    <View className="min-h-16 justify-center border-t border-border-subtle px-4 py-3">
+      <ProviderAccountSummary name={name} status={status} email={undefined} />
+    </View>
   );
 }
 
