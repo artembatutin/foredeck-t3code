@@ -10,7 +10,12 @@ export {
   type RepositoryFileScope,
 } from "./fileReference.ts";
 export { createRepositoryCommands } from "./commands.ts";
-export { repositoryDraft, repositoryMembershipHelp, validRepositoryDraft } from "./membership.ts";
+export {
+  repositoryDraft,
+  repositoryMembershipHelp,
+  repositoryPathEditable,
+  validRepositoryDraft,
+} from "./membership.ts";
 export {
   repositoryWorkspace,
   repositoryWorkspaceKey,

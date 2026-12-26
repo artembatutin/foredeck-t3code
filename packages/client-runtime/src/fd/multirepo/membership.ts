@@ -1,4 +1,8 @@
-import type { OrchestrationProjectShell, ProjectRepositoryInputs } from "@t3tools/contracts";
+import type {
+  OrchestrationProjectShell,
+  ProjectRepositoryInput,
+  ProjectRepositoryInputs,
+} from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 
 /** The primary entry retains the existing working directory, including a subdirectory. */
@@ -8,6 +12,14 @@ export function repositoryDraft(
   return project.repositories?.length
     ? project.repositories.map((repository) => ({ ...repository }))
     : [{ name: project.title, rootPath: project.workspaceRoot }];
+}
+
+/** A saved checkout and the primary one keep their path; only a new, unsaved row takes a path. */
+export function repositoryPathEditable(
+  repository: Pick<ProjectRepositoryInput, "id">,
+  index: number,
+) {
+  return index > 0 && repository.id === undefined;
 }
 
 export const repositoryMembershipHelp = msg(
