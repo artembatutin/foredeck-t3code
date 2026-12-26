@@ -322,9 +322,24 @@ export const WorkToolkit = Toolkit.make(
       sourceId: Schema.optionalKey(SourceId),
       projectId: Schema.optionalKey(TargetProject),
       mode: Schema.optionalKey(WorkThreadMode),
-      workspace: Schema.optionalKey(Schema.Literals(["root", "worktree"])),
-      branch: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, 200))),
-      prompt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(8_000))),
+      workspace: Schema.optionalKey(
+        Schema.Literals(["root", "worktree"]).annotate({
+          description:
+            "root starts the thread in the project checkout, worktree in a new worktree. Left out, it follows the project's default for new threads (a project with several repositories uses the project checkout). A breakdown thread always runs in the project checkout.",
+        }),
+      ),
+      branch: Schema.optionalKey(
+        Schema.String.check(Schema.isBetweenLength(1, 200)).annotate({
+          description:
+            'Name of the worktree\'s branch. Read only with workspace set to "worktree"; otherwise it is ignored. Left out, the branch is named from the item.',
+        }),
+      ),
+      prompt: Schema.optionalKey(
+        Schema.String.check(Schema.isMaxLength(8_000)).annotate({
+          description:
+            "Extra instructions added after the item's own prompt. The thread already gets the item's title, description and recent comments, so do not repeat them here.",
+        }),
+      ),
       force: Schema.optionalKey(Schema.Boolean),
     }),
   }),
