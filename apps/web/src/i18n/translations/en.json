@@ -17097,7 +17097,7 @@
     },
     ". While off, nothing new starts over a link; running tasks finish."
   ],
-  "ce6a3933a976ac7e": [
+  "706dc80c474529e7": [
     "Let the Device panel lease simulators and emulators from your own",
     " ",
     {
@@ -17113,7 +17113,12 @@
       "i": 2,
       "c": "Devices"
     },
-    ". An alpha that may change or break. T3 Code never installs Simlock."
+    ". An alpha that may change or break. ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " never installs Simlock."
   ],
   "3836976622328d61": "What agents here may do there",
   "b20c269e7ad96f42": "An agent never gets more access there than its own mode here. Below full access, it can change only threads this link started, not that machine's own threads, projects or settings.",
@@ -19074,7 +19079,12 @@
   "0cc7fef8947a1735": "Try reinstalling the capture helper, then check again.",
   "09b4a36d585552d2": "Update the capture helper",
   "b360e6afc4560223": "Allow snapshots",
-  "be40edef8eae1849": "T3 Code's capture helper lets you capture other apps and return to your draft. It's included with T3 Code.",
+  "5a2c361b7313b9a7": [
+    ["product"],
+    "'s capture helper lets you capture other apps and return to your draft. It's included with ",
+    ["product"],
+    "."
+  ],
   "1c17416799e52ded": "Choose a window each time",
   "83c414f0c86928ae": "Your desktop doesn't support automatic capture. You'll choose the window to capture instead.",
   "f23678ed61f02362": "Your desktop may ask for permission when you first capture.",
@@ -19106,7 +19116,14 @@
   "065d4e8c98bf7fd1": "Reinstall helper",
   "96f626130ea0ccc5": "Capture needs attention. Go back to check access.",
   "435b1ca4e061c17d": "Couldn't finish this step. Try again or check Advanced for help.",
-  "cb2d986e3d65b30a": "Included with T3 Code. No download needed.",
+  "90f80d9ae7023d5b": [
+    "Included with ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". No download needed."
+  ],
   "e67452f247cc5272": "Disable extension",
   "199401965e68b97b": "Remove capture helper",
   "1da20f6040c60f86": [

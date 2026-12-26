@@ -17246,23 +17246,28 @@
     },
     ". När det är av startar inget nytt via en länk; pågående uppgifter slutförs."
   ],
-  "ce6a3933a976ac7e": [
-    "Låt enhetspanelen hyra simulatorer och emulatorer från din egen",
+  "706dc80c474529e7": [
+    "Let the Device panel lease simulators and emulators from your own",
     " ",
     {
       "t": "a",
       "i": 1,
       "c": "Simlock"
     },
-    "-",
-    "pool, tillagd under",
+    " ",
+    "pool, added in",
     " ",
     {
       "t": "Link",
       "i": 2,
-      "c": "Enheter"
+      "c": "Devices"
     },
-    ". En alfaversion som kan ändras eller sluta fungera. T3 Code installerar aldrig Simlock."
+    ". An alpha that may change or break. ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " never installs Simlock."
   ],
   "3836976622328d61": "Vad agenter här får göra där",
   "b20c269e7ad96f42": "En agent får aldrig mer åtkomst där än sitt eget läge här. Utan full åtkomst kan den bara ändra trådar som den här länken startade, inte den datorns egna trådar, projekt eller inställningar.",
@@ -19226,7 +19231,12 @@
   "0cc7fef8947a1735": "Försök installera om fångsthjälpen och kontrollera sedan igen.",
   "09b4a36d585552d2": "Uppdatera fångsthjälpen",
   "b360e6afc4560223": "Tillåt ögonblicksbilder",
-  "be40edef8eae1849": "Med T3 Codes fångsthjälp kan du fånga andra appar och återgå till ditt utkast. Den ingår i T3 Code.",
+  "5a2c361b7313b9a7": [
+    ["product"],
+    "'s capture helper lets you capture other apps and return to your draft. It's included with ",
+    ["product"],
+    "."
+  ],
   "1c17416799e52ded": "Välj ett fönster varje gång",
   "83c414f0c86928ae": "Ditt skrivbord stöder inte automatisk fångst. Du väljer i stället vilket fönster som ska fångas.",
   "f23678ed61f02362": "Ditt skrivbord kan be om behörighet första gången du fångar.",
@@ -19258,7 +19268,14 @@
   "065d4e8c98bf7fd1": "Installera om hjälpen",
   "96f626130ea0ccc5": "Skärmfångsten behöver åtgärdas. Gå tillbaka för att kontrollera åtkomsten.",
   "435b1ca4e061c17d": "Kunde inte slutföra det här steget. Försök igen eller se Avancerat för hjälp.",
-  "cb2d986e3d65b30a": "Ingår i T3 Code. Ingen nedladdning behövs.",
+  "90f80d9ae7023d5b": [
+    "Included with ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". No download needed."
+  ],
   "e67452f247cc5272": "Inaktivera tillägget",
   "199401965e68b97b": "Ta bort fångsthjälpen",
   "1da20f6040c60f86": [
