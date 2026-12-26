@@ -256,6 +256,8 @@ const finishedEntry = (delivery: FactoryFinishedDelivery) => ({
   pullRequest: delivery.pullRequest ?? null,
   startedAt: delivery.startedAt,
   endedAt: delivery.endedAt,
+  ...(delivery.rounds === undefined ? {} : { rounds: delivery.rounds }),
+  ...(delivery.notPassed === undefined ? {} : { notPassed: delivery.notPassed }),
 });
 
 /** Why a labeled todo item will not start, with what holds it. */

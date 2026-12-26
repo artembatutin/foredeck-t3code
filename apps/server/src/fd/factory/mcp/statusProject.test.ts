@@ -20,6 +20,7 @@ import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
 import * as FactoryDeliveryStore from "../persistence/FactoryDeliveryStore.ts";
+import * as FactoryStageRunStore from "../persistence/FactoryStageRunStore.ts";
 import { stateOf, verifyCommands, type World, withProject } from "../testkit/deliveryHarness.ts";
 import { toolLayer } from "./handlers.ts";
 import { FactoryToolkit } from "./tools.ts";
@@ -224,6 +225,7 @@ describe("factory_status for a project", () => {
           "item",
           "key",
           "pullRequest",
+          "rounds",
           "stage",
           "startedAt",
           "status",
@@ -236,6 +238,72 @@ describe("factory_status for a project", () => {
         assert.notProperty(entry, "itemRef");
         assert.strictEqual(answer.finished.done, 1);
         assert.strictEqual(answer.finished.cancelled, 0);
+      }),
+    ),
+  );
+
+  it.live(
+    "lists a finished delivery's repair rounds, without notPassed when every run passed",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const state = yield* stateOf(yield* startNext(world));
+          const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+          const runs = yield* FactoryStageRunStore.FactoryStageRunStore;
+          const deliveryId = FactoryDeliveryId.make("delivery-clean");
+          yield* store.insert({
+            deliveryId,
+            projectId: world.projectId,
+            itemRef: { sourceId: world.itemRef.sourceId, itemId: WorkItemId.make("fd-d00001") },
+            state: { ...state, status: "done", block: null, rounds: { fix: 1, review: 2 } },
+          });
+          for (const stage of ["author", "verify", "review"] as const) {
+            const run = yield* runs.append({ deliveryId, stage });
+            yield* runs.finish({ deliveryId, stage, attempt: run.attempt, outcome: "passed" });
+          }
+          yield* endedAgo(deliveryId, 1);
+
+          const answer = yield* projectStatus(threadIn(world.projectId));
+
+          const [entry] = answer.finished.deliveries as ReadonlyArray<Record<string, unknown>>;
+          assert.strictEqual(entry?.deliveryId, deliveryId);
+          assert.deepStrictEqual(entry?.rounds, { fix: 1, review: 2 });
+          assert.notProperty(entry, "notPassed");
+        }),
+      ),
+  );
+
+  it.live("lists the stage runs of a finished delivery that did not pass, oldest first", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const state = yield* stateOf(yield* startNext(world));
+        const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+        const runs = yield* FactoryStageRunStore.FactoryStageRunStore;
+        const deliveryId = FactoryDeliveryId.make("delivery-resumed");
+        yield* store.insert({
+          deliveryId,
+          projectId: world.projectId,
+          itemRef: { sourceId: world.itemRef.sourceId, itemId: WorkItemId.make("fd-d00001") },
+          state: { ...state, status: "done", block: null, rounds: { fix: 0, review: 0 } },
+        });
+        for (const [stage, outcome] of [
+          ["author", "blocked"],
+          ["author", "passed"],
+          ["verify", "passed"],
+        ] as const) {
+          const run = yield* runs.append({ deliveryId, stage });
+          yield* runs.finish({ deliveryId, stage, attempt: run.attempt, outcome });
+        }
+        yield* endedAgo(deliveryId, 1);
+
+        const answer = yield* projectStatus(threadIn(world.projectId));
+
+        const [entry] = answer.finished.deliveries as ReadonlyArray<Record<string, unknown>>;
+        assert.strictEqual(entry?.deliveryId, deliveryId);
+        assert.deepStrictEqual(entry?.rounds, { fix: 0, review: 0 });
+        assert.deepStrictEqual(entry?.notPassed, [
+          { stage: "author", attempt: 1, outcome: "blocked" },
+        ]);
       }),
     ),
   );

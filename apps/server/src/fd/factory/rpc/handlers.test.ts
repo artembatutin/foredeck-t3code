@@ -751,7 +751,7 @@ describe("Factory RPC handlers over real stores", () => {
       });
       expect(finished.map(({ deliveryId }) => deliveryId)).toEqual(["delivery-today"]);
       expect(Object.keys(finished[0]!).sort()).toEqual(
-        ["deliveryId", "endedAt", "itemRef", "projectId", "startedAt", "status"].sort(),
+        ["deliveryId", "endedAt", "itemRef", "projectId", "rounds", "startedAt", "status"].sort(),
       );
     }).pipe(Effect.provide(layer)),
   );
