@@ -6770,6 +6770,16 @@
   "5ca5c561a62a5daf": "Recherche des fichiers ignorés…",
   "1332d1f048ab4a23": "Aucun fichier ignoré ne correspond.",
   "6f7e44be914c0df1": "Aucun fichier ignoré à copier.",
+  "ca122e62c79f67c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Up to ", ["count"], " file can be copied. Uncheck one to pick another."],
+        "other": ["Up to ", ["count"], " files can be copied. Uncheck one to pick another."]
+      }
+    ]
+  ],
   "f60a537cb7fe8969": [
     [
       "count",
@@ -7053,6 +7063,7 @@
   "775104da56d9c000": "Saisissez un chemin (ex. ~/projects/my-app)",
   "68c3690b2351b448": "Saisissez l’URL de clonage Git",
   "5b6e3b63f0dad1df": ["Saisissez le dépôt ", ["source"], " (", ["hint"], ")"],
+  "a6eca6c52b605d23": "Ce fil n’a aucun élément associé.",
   "f24a9891c7178b0b": "Changer de thème",
   "aecd9dc9516169d2": "Sélecteur de fichiers",
   "864582083b8105a8": "Rechercher dans le contenu du projet",
@@ -8059,7 +8070,6 @@
   "102c7f0fb471514a": "Les fichiers ne sont disponibles que lorsqu’un projet est ouvert.",
   "f50dec606ae09c8d": "Le diff n’est disponible que pour les fils de serveur dans des dépôts Git.",
   "8bd90cda18ebade3": "La branche de ce fil n’a pas encore de pull request.",
-  "a6eca6c52b605d23": "Ce fil n’a aucun élément associé.",
   "7c0ef22b4d86d3b2": "Les appareils ne sont disponibles que depuis un fil.",
   "55c60f20f43cc38d": "Disponible uniquement dans l’app desktop.",
   "867cd06c54968cc5": "Disponible lorsqu’un projet est ouvert.",
@@ -17201,6 +17211,7 @@
   "f9acaf4dcbd2ad74": "Supprimer la condition",
   "5e4f65d543e41b85": "Supprimer le groupe et ses conditions",
   "d53e5e16b5632f2a": "Utilisez des variables avec !, &&, || et des parenthèses.",
+  "5cc061b32f25fe0a": "Non attribué",
   "e0d104c2adfd66b8": "Personnalisé",
   "962a7e8880b61bed": "Projet",
   "f5293dc1049d47c1": "Zone de saisie",
@@ -17302,7 +17313,6 @@
   "f6000f71c73b475d": "Toujours",
   "43f352fb68f0096a": "Expression when",
   "9ccdc3db777ed5db": ["Modifier le raccourci de ", ["command"], " : ", ["shortcut"]],
-  "5cc061b32f25fe0a": "Non attribué",
   "8ef4d5c2e49aae58": ["Raccourci clavier de ", ["command"]],
   "4f66e4567e415898": ["Actions pour ", ["command"]],
   "d5c70a1cfaa5abc5": "Retirer l’attribution",

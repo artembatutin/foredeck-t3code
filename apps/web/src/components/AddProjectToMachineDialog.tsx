@@ -487,6 +487,17 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     ))}
                   </div>
                 )}
+                {atSelectionLimit ? (
+                  <p className="text-muted-foreground text-xs">
+                    {gt`${plural(
+                      { count: COPIED_FILES_MAX_COUNT },
+                      {
+                        one: part`Up to ${{ count: COPIED_FILES_MAX_COUNT }} file can be copied. Uncheck one to pick another.`,
+                        other: part`Up to ${{ count: COPIED_FILES_MAX_COUNT }} files can be copied. Uncheck one to pick another.`,
+                      },
+                    )}`}
+                  </p>
+                ) : null}
                 {ignoredFiles.data?.truncated ? (
                   <p className="text-muted-foreground text-xs">
                     {canSearchFiles

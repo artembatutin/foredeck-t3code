@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
+import { COPIED_FILES_MAX_COUNT } from "../lib/addProjectToMachine";
 
 const clone = vi.hoisted(() => vi.fn());
 const snapshots = vi.hoisted(() => vi.fn<() => ReadonlyArray<ProjectCloneSnapshot>>());
@@ -314,6 +315,39 @@ describe("AddProjectToMachineDialog", () => {
     await act(() => ready.resolve(projectId));
     await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
     expect(onReady).toHaveBeenCalledWith(scopeProjectRef(targetEnvironmentId, projectId));
+  });
+
+  it("says why the rest are greyed once All picks as many files as can be copied", async () => {
+    project.setup(SEARCHABLE_PROJECT);
+    const files = Array.from({ length: COPIED_FILES_MAX_COUNT + 1 }, (_, index) => ({
+      path: `logs/${String(index).padStart(3, "0")}.log`,
+      byteLength: 10,
+    }));
+    using _listing = answerIgnoredFiles({ files, truncated: false });
+    await using screen = await render(<AddProjectToMachineDialogHost />);
+
+    await act(() =>
+      openAddProjectToMachine({ projectRef: searchableProjectRef, targetEnvironmentId: null }),
+    );
+    const limit = screen.getByText(
+      `Up to ${COPIED_FILES_MAX_COUNT} files can be copied. Uncheck one to pick another.`,
+    );
+    const first = screen.getByRole("checkbox", { name: /logs\/000\.log/ });
+    const last = screen.getByRole("checkbox", { name: /logs\/200\.log/ });
+    await expect.element(first).not.toBeChecked();
+    await expect.element(limit).not.toBeInTheDocument();
+
+    await screen.getByRole("button", { name: "All" }).click();
+    await expect.element(screen.getByText(/^200 of 201/)).toBeVisible();
+    await expect.element(limit).toBeVisible();
+    await expect.element(first).toBeChecked();
+    await expect.element(last).not.toBeChecked();
+    await expect.element(last).toBeDisabled();
+
+    await first.click();
+    await expect.element(first).not.toBeChecked();
+    await expect.element(limit).not.toBeInTheDocument();
+    await expect.element(last).toBeEnabled();
   });
 
   it("clears the ignored file search on Escape before closing", async () => {

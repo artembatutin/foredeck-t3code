@@ -6685,6 +6685,16 @@
   "5ca5c561a62a5daf": "Hittar ignorerade filer…",
   "1332d1f048ab4a23": "Inga ignorerade filer matchar.",
   "6f7e44be914c0df1": "Inga ignorerade filer att kopiera.",
+  "ca122e62c79f67c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Up to ", ["count"], " file can be copied. Uncheck one to pick another."],
+        "other": ["Up to ", ["count"], " files can be copied. Uncheck one to pick another."]
+      }
+    ]
+  ],
   "f60a537cb7fe8969": [
     [
       "count",
@@ -6958,6 +6968,7 @@
   "775104da56d9c000": "Ange sökväg (t.ex. ~/projects/my-app)",
   "68c3690b2351b448": "Ange Git-klonings-URL",
   "5b6e3b63f0dad1df": ["Ange ", ["source"], "-repo (", ["hint"], ")"],
+  "a6eca6c52b605d23": "Den här tråden har inga länkade objekt.",
   "f24a9891c7178b0b": "Byt tema",
   "aecd9dc9516169d2": "Filväljare",
   "864582083b8105a8": "Sök i projektets innehåll",
@@ -7964,7 +7975,6 @@
   "102c7f0fb471514a": "Filer är bara tillgängliga när ett projekt är öppet.",
   "f50dec606ae09c8d": "Diff är bara tillgänglig för servertrådar i Git-repon.",
   "8bd90cda18ebade3": "Den här trådens gren har ingen pull request än.",
-  "a6eca6c52b605d23": "Den här tråden har inga länkade objekt.",
   "7c0ef22b4d86d3b2": "Enheter är bara tillgängliga från en tråd.",
   "55c60f20f43cc38d": "Finns bara i skrivbordsappen.",
   "867cd06c54968cc5": "Tillgängligt när ett projekt är öppet.",
@@ -17065,6 +17075,7 @@
   "f9acaf4dcbd2ad74": "Ta bort villkor",
   "5e4f65d543e41b85": "Ta bort gruppen och dess villkor",
   "d53e5e16b5632f2a": "Använd variabler med !, &&, || och parenteser.",
+  "5cc061b32f25fe0a": "Ej tilldelat",
   "e0d104c2adfd66b8": "Anpassat",
   "962a7e8880b61bed": "Projekt",
   "f5293dc1049d47c1": "Inmatningsfält",
@@ -17166,7 +17177,6 @@
   "f6000f71c73b475d": "Alltid",
   "43f352fb68f0096a": "När-uttryck",
   "9ccdc3db777ed5db": ["Redigera kortkommando för ", ["command"], ": ", ["shortcut"]],
-  "5cc061b32f25fe0a": "Ej tilldelat",
   "8ef4d5c2e49aae58": ["Kortkommando för ", ["command"]],
   "4f66e4567e415898": ["Åtgärder för ", ["command"]],
   "d5c70a1cfaa5abc5": "Ta bort tilldelning",
