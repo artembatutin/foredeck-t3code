@@ -1,3 +1,5 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import type { NavigationState } from "@react-navigation/native";
 
@@ -30,13 +32,32 @@ describe("withRecentThreadShortcut", () => {
   });
 });
 
+const SRC = NodePath.resolve(import.meta.dirname, "../..");
+
 describe("buildShortcutActions", () => {
+  it("titles the shortcut that starts a thread New thread", () => {
+    const actions = buildShortcutActions([]);
+    expect(actions).toHaveLength(1);
+    expect(actions[0]?.title).toBe("New thread");
+  });
+
   it("deep-links threads with encoded route params", () => {
     const actions = buildShortcutActions([
       { environmentId: "env 1", threadId: "thread/2", title: "Spaced out" },
     ]);
     expect(actions[1]?.params?.href).toBe("/threads/env%201/thread%2F2");
     expect(actions[1]?.title).toBe("Spaced out");
+  });
+});
+
+describe("compose buttons", () => {
+  it.each([
+    "native/V5StackHeader.ios.tsx",
+    "features/layout/workspace/WorkspaceListEmptyDetail.tsx",
+  ])("%s calls starting a thread New thread, not New task", (file) => {
+    const source = NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
+    expect(source).toContain("New thread");
+    expect(source).not.toContain("New task");
   });
 });
 
