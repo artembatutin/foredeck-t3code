@@ -246,8 +246,8 @@ export function AppBar(props: AppBarProps) {
           ) : null}
           {compose ? (
             <ScreenHeaderButton
-              accessibilityLabel={gt`New task`}
-              label={gt`New task`}
+              accessibilityLabel={gt`New thread`}
+              label={gt`New thread`}
               icon="square.and.pencil"
               onPress={compose}
               separateBackground

@@ -72,7 +72,7 @@ export function WorkspaceSectionToolbar({
       {showCompose && sidebarTabs !== "picker" && deviceType !== "duo-unfolded" && !compactTabs ? (
         <Toolbar placement="right">
           <Toolbar.Button
-            accessibilityLabel={gt`New chat`}
+            accessibilityLabel={gt`New thread`}
             icon="square.and.pencil"
             onPress={onNewTask}
           />
