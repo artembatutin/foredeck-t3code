@@ -3,7 +3,7 @@ import type {
   FactoryStageRunSummary,
   FactoryStageRunUsage,
 } from "@t3tools/contracts/fd/factory";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 /** Below ten of a unit a count keeps one decimal; from ten on it is whole. */
 const scaled = (value: number, unit: string) =>
@@ -39,7 +39,7 @@ export const factoryTokenCounts = (usage: FactoryStageRunUsage): FactoryTokenCou
 };
 
 /** What a stage's turns used, short: "6.0M in · 98% cached · 23k out". */
-export const factoryUsageLine = (usage: FactoryStageRunUsage, resolve: M = mFallback): string => {
+export const factoryUsageLine = (usage: FactoryStageRunUsage, resolve: M = mSource): string => {
   const input = factoryTokenCount(usage.inputTokens);
   const output = factoryTokenCount(usage.outputTokens);
   const percent = cachedPercent(usage);
@@ -85,7 +85,7 @@ export interface FactoryUsageView {
 /** The usage of a delivery's attempts as its Details shows it; null when none has usage. */
 export const factoryUsageView = (
   runs: ReadonlyArray<Pick<FactoryStageRunSummary, "usage">>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryUsageView | null => {
   const total = factoryUsageTotal(runs);
   if (total === undefined) return null;

@@ -1,8 +1,6 @@
-import {
-  EnvironmentId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  type DesktopSshEnvironmentTarget,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
+import { type DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -78,6 +76,7 @@ const makeDependencies = Effect.fn("TestConnectionResolver.makeDependencies")((o
       Effect.sync(() => void credentials.set(connectionId, credential)),
     remove: (connectionId) => Effect.sync(() => void credentials.delete(connectionId)),
   });
+  // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- an unexpected call must fail the test
   const remote = RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization.of({
     authorizeBearer:
       options?.authorizeBearer ??

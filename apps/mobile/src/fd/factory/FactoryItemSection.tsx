@@ -31,7 +31,8 @@ import {
   workSettingsLinkLabel,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -51,7 +52,6 @@ import { StatusPill } from "../../components/StatusPill";
 import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useNowMinuteMs } from "../../lib/clock";
-import { relativeTime } from "../../lib/time";
 import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -987,7 +987,7 @@ function DeliveryRecord({
               <FactLine key={line.key} label={line.label} value={line.text} />
             ))}
             {view.counters.attempts !== undefined ? (
-              <FactLine label={gt`Attempts run`} value={`${view.counters.attempts}`} />
+              <FactLine label={gt`Attempts run`} value={String(view.counters.attempts)} />
             ) : null}
           </View>
         </ListSection>
@@ -1083,7 +1083,7 @@ function HistoryLineText({
         ) : startedAt !== undefined ? (
           <Text className="font-sans text-foreground-tertiary">
             {" "}
-            {gt`· started ${{ time: relativeTime(startedAt, undefined, messages) }} ago`}
+            {gt`· started ${{ time: formatRelativeTimeLabel(startedAt, messages) }}`}
           </Text>
         ) : null}
         {usage === undefined ? null : (

@@ -1,11 +1,8 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import {
-  AuthAccessTokenType,
-  type ClientConnectionMethod,
-  EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+import { AuthAccessTokenType } from "@t3tools/contracts/auth";
+import { type ClientConnectionMethod, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import {
   exchangeRemoteDpopAccessToken,
@@ -309,7 +306,13 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
       let credential = yield* directDpopToken(connection);
       let socket = yield* openSocket(credential);
       // A token the host refuses before its expiry, such as after a clock jump, renews once.
-      if (Result.isFailure(socket) && socket.failure._tag === "EnvironmentAuthInvalidError") {
+      if (
+        Result.isFailure(socket) &&
+        socket.failure._tag === "EnvironmentAuthInvalidError" &&
+        socket.failure.reason === "invalid_credential" &&
+        socket.failure.credentialFailureReason !== "session_revoked" &&
+        socket.failure.dpopFailureReason === undefined
+      ) {
         credential = yield* directDpopToken(connection, credential.accessToken);
         socket = yield* openSocket(credential);
       }
@@ -375,9 +378,5 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
   });
 });
 
-export const make = makeWithOptions();
-
 export const layerWithOptions = (options: RemoteEnvironmentAuthorizationOptions = {}) =>
   Layer.effect(RemoteEnvironmentAuthorization, makeWithOptions(options));
-
-export const layer = layerWithOptions();

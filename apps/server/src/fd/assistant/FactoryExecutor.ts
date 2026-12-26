@@ -1,12 +1,6 @@
-import {
-  type AssistantOverview,
-  FACTORY_BLOCKED_NOTE_STEP,
-  type ProjectId,
-  type ProviderInteractionMode,
-  RuntimeRequestId,
-  type RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+import { type ProjectId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type AssistantOverview, FACTORY_BLOCKED_NOTE_STEP } from "@t3tools/contracts/fd/assistant";
+import { type ProviderInteractionMode, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
   boundedPendingActions,
   FACTORY_PENDING_REASON_MAX,

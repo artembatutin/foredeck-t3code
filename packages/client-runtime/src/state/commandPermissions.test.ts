@@ -19,17 +19,19 @@ import {
   AuthSourceControlWriteScope,
   AuthWorkWriteScope,
   EnvironmentAuthorizationError,
-  ThreadId,
-  EnvironmentId,
-  ORCHESTRATION_V2_WS_METHODS,
-  ProjectId,
-  ScheduledTaskId,
-  WS_METHODS,
   type AuthEnvironmentScope,
   type AuthSessionState,
-  type PeerLinkSummary,
-  type ServerConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import {
+  ThreadId,
+  EnvironmentId,
+  ProjectId,
+  ScheduledTaskId,
+} from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
+import { type PeerLinkSummary } from "@t3tools/contracts/peerLink";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { type ServerConfig } from "@t3tools/contracts/server";
 import { FactoryDeliveryId, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
@@ -40,7 +42,9 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { EnvironmentRegistry } from "../connection/registry.ts";
 import { createFactoryEnvironmentAtoms } from "../fd/factory/index.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
@@ -48,6 +52,7 @@ import { createEnvironmentRpcCommand, runAtomCommand } from "./runtime.ts";
 import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";
 import { createPeerLinkEnvironmentAtoms } from "./peerLinks.ts";
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the seam is a module import the atoms own
 vi.mock("./session.ts", () => ({
   createEnvironmentSessionAtoms: () => ({ sessionStateAtom: sessions }),
 }));

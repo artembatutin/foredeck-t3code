@@ -1,13 +1,11 @@
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
-  CommandId,
   type GitManagerServiceError,
   type GitRunStackedActionResult,
-  type OrchestrationV2StoredEvent,
-  type ThreadId,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import { type OrchestrationV2StoredEvent } from "@t3tools/contracts/orchestrationV2";
+import { type ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { type WorkItemRef, workItemRefString } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
@@ -19,7 +17,7 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type { PlatformError } from "effect/PlatformError";
+import type * as PlatformError from "effect/PlatformError";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -639,7 +637,7 @@ export type FactoryPullRequestWatchError =
   | Orchestrator.OrchestratorV2Error
   | CommandReceiptStore.CommandReceiptStoreV2Error
   | EventStore.EventStoreV2Error
-  | PlatformError
+  | PlatformError.PlatformError
   | ProjectService.ProjectOperationError;
 
 /**
@@ -1985,7 +1983,10 @@ const make = Effect.gen(function* () {
         ? undefined
         : Option.getOrUndefined(yield* projectService.getShell(thread.projectId));
     const cwd = checkout ?? thread?.worktreePath ?? project?.workspaceRoot;
-    const resolved = cwd === undefined ? null : yield* identities.resolve(cwd);
+    const resolved =
+      cwd === undefined
+        ? null
+        : yield* identities.resolve(cwd).pipe(Effect.orElseSucceed(() => null));
     // As core links it: the primary of several repositories cannot stand in for the checkout's.
     const fallback =
       (thread?.workspaceBinding?.repositories?.length ?? 0) > 1
@@ -2800,7 +2801,9 @@ const make = Effect.gen(function* () {
       const project = Option.getOrUndefined(yield* projectService.getShell(delivery.projectId));
       if (project === undefined) return;
       const { branches } = yield* settings.get(delivery.projectId);
-      const identity = yield* identities.resolve(project.workspaceRoot);
+      const identity = yield* identities
+        .resolve(project.workspaceRoot)
+        .pipe(Effect.orElseSucceed(() => null));
       const outcome = yield* openParentPullRequest({
         cwd: project.workspaceRoot,
         // Every repository of the workspace: another child may have changed one this one did not.

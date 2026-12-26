@@ -15,9 +15,9 @@ import {
   factoryPendingActionDestination,
   factoryPendingActionTarget,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, mSource as m } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -30,7 +30,6 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
-import { m } from "../../i18n/messages";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useProjects, useThreadShells } from "../../state/entities";

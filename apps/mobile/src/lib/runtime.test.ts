@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 /// <reference types="node" />
 
 import * as NodeCrypto from "node:crypto";
@@ -27,7 +28,10 @@ vi.mock("expo", async () => {
   const dpopKeys = createNodeDpopKeysModule();
   return { requireNativeModule: () => dpopKeys };
 });
-vi.mock("./protectedData", () => ({ whenProtectedDataAvailable: async () => {} }));
+vi.mock("./protectedData", () => ({
+  isProtectedDataAvailableSync: () => true,
+  whenProtectedDataAvailable: async () => {},
+}));
 vi.mock("../persistence/layer", async () => ({ layer: (await import("effect/Layer")).empty }));
 vi.mock("../native/nativeWebSocket", async () => ({
   layer: (await import("effect/Layer")).empty,

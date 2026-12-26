@@ -15,7 +15,7 @@ import {
   factoryStartRefusalText,
 } from "@t3tools/client-runtime/fd/factory";
 import { workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FACTORY_AUTOPILOT_LABEL, type FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import type { WorkItemDetail, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useGT, useMessages } from "gt-react-native";

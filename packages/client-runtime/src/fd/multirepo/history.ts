@@ -1,5 +1,6 @@
-import type { OrchestrationV2ThreadProjection, RunId } from "@t3tools/contracts";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 import { selectRepositoryCheckpoints } from "./checkpointSelection.ts";
 
@@ -7,7 +8,7 @@ import { selectRepositoryCheckpoints } from "./checkpointSelection.ts";
 export function repositoryHistoryGroups(
   projection: OrchestrationV2ThreadProjection,
   runId: RunId | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const toTurnCount =
     runId === null

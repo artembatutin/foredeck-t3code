@@ -1,12 +1,10 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a synchronous hash binds a prompt's text.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous hash binds a prompt's text.
 import * as NodeCrypto from "node:crypto";
 
-import {
-  type ModelSelection,
-  type ProviderOptionSelectionValue,
-  ProviderInstanceId,
-  RuntimeMode,
-} from "@t3tools/contracts";
+import { type ProviderOptionSelectionValue } from "@t3tools/contracts/model";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
   type FactoryCommand,
   FactoryDeliveryId,

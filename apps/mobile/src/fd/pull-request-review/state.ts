@@ -4,9 +4,10 @@ import {
   createEnvironmentRpcQueryAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
-import { type EnvironmentId, type ThreadId, WS_METHODS } from "@t3tools/contracts";
-import { Effect } from "effect";
-import { Atom } from "effect/reactivity";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import * as Effect from "effect/Effect";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useServerConfigs } from "../../state/entities";

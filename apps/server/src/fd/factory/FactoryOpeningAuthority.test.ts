@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { AuthWorkReadScope, AuthWorkWriteScope, MessageId } from "@t3tools/contracts";
-import type { RunId, ThreadId } from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryCommand,
   type FactoryDeliveryId,

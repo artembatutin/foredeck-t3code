@@ -1,5 +1,6 @@
 import type { FactoryGroupedThreadLabel as Label } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { act, create, type ReactTestRendererJSON } from "react-test-renderer";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -10,7 +11,7 @@ vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   // GT's testing entry renders the English source with no provider and no React.
   const sourceGT = await (await import("gt-react/testing")).getGT();
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource };
 });
 
 // The groups atom reads each environment's Factory deliveries; this test holds the labels still.

@@ -1,11 +1,12 @@
 import appCss from "~/index.css?inline";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
   BranchEntry,
   CleanupPreview,
   CleanupRemoveInput,
 } from "@t3tools/contracts/fd/branch-hygiene";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

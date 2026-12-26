@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { ProviderSessionId, RunId, ThreadId } from "@t3tools/contracts";
+import { ProviderSessionId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

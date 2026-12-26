@@ -1,4 +1,4 @@
-import { MessageId, RunId, ThreadId } from "@t3tools/contracts";
+import { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

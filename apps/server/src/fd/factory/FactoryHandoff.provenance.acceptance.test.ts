@@ -1,10 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
   CommandId,
-  type MessageId,
+  MessageId,
   type RuntimeRequestId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
@@ -680,7 +680,7 @@ const refusedUnchanged = (
     assert.strictEqual(world.provider.responded.length, responses, label);
   });
 
-/** The live answer continues the run once: one provider response, no message and no run. */
+/** The live answer continues the run once: one provider response and no run, with the answer noted in the asking run's history. */
 const continuedOnce = (
   world: World,
   answer: (requestId: RuntimeRequestId) => ReturnType<McpCaller["call"]>,
@@ -694,7 +694,16 @@ const continuedOnce = (
     yield* drainOrchestration;
     assert.strictEqual(respondedTo(world, requestId), 1);
     const after = yield* threadProjection(target);
-    assert.strictEqual(after.messages.length, before.messages.length);
+    const known = new Set(before.messages.map(({ id }) => id));
+    assert.deepStrictEqual(
+      after.messages.filter(({ id }) => !known.has(id)).map(({ id, runId }) => ({ id, runId })),
+      [
+        {
+          id: MessageId.make(`async-answer:${requestId}`),
+          runId: before.runs.at(-1)!.id,
+        },
+      ],
+    );
     assert.strictEqual(after.runs.length, before.runs.length);
     assert.strictEqual(
       after.runtimeRequests.find((request) => request.id === requestId)?.status,
@@ -748,7 +757,7 @@ describe("a governed parent's answers to its child", () => {
               yield* drainOrchestration;
               yield* drainFactory;
               yield* refuse(message, messageText, "completed child");
-              assert.deepStrictEqual(yield* governedMessages(root), []);
+              assert.deepStrictEqual(yield* governedMessages(root), [`async-answer:${live}`]);
               yield* world.rebuild(
                 withEndpoint(driver, (rebuilt) =>
                   Effect.gen(function* () {
@@ -762,7 +771,7 @@ describe("a governed parent's answers to its child", () => {
                       messageText,
                       "rebuilt",
                     );
-                    assert.deepStrictEqual(yield* governedMessages(root), []);
+                    assert.deepStrictEqual(yield* governedMessages(root), [`async-answer:${live}`]);
                   }),
                 ),
                 { orchestration: true },
@@ -829,10 +838,10 @@ describe("a governed parent's answers to its child", () => {
                   // The agent of the counted run, whose thread's credential is its own.
                   const agent = yield* endpoint.callerOn(thread);
                   const answer = answering(agent, thread);
-                  // A live question of the counted run: one provider response, no message or run.
+                  // A live question of the counted run: one provider response, no run.
                   const live = yield* askedOn(world, counted, "live");
                   yield* continuedOnce(world, answer, thread, live);
-                  assert.deepStrictEqual(yield* governedMessages(root), []);
+                  assert.deepStrictEqual(yield* governedMessages(root), [`async-answer:${live}`]);
 
                   // A question whose answer would start a turn is refused, as ever.
                   const message = yield* askedOn(world, counted, "message");
@@ -908,7 +917,7 @@ describe("a governed parent's answers to its child", () => {
                     text.retired,
                     "retired, message-capable",
                   );
-                  assert.deepStrictEqual(yield* governedMessages(root), []);
+                  assert.deepStrictEqual(yield* governedMessages(root), [`async-answer:${live}`]);
                   yield* world.endRun(ownerRun, "completed");
                 }),
               ),
@@ -1005,6 +1014,7 @@ describe("everyone else's answers and sends", () => {
             );
             assert.isUndefined(yield* slotOf(root));
             assert.sameMembers(yield* governedMessages(root), [
+              asyncAnswer(live),
               asyncAnswer(fromAgent),
               asyncAnswer(fromOwner),
               asyncAnswer(fromOutside),

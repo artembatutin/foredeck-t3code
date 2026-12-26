@@ -5,7 +5,7 @@ import {
   factoryStageSum,
   type FactoryThreadTarget,
 } from "@t3tools/client-runtime/fd/factory";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, T, useGT, Var } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";
 import type { ReactNode } from "react";

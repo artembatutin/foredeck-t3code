@@ -4,9 +4,7 @@ import {
   isAtomCommandOutcomeUnknown,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { msg } from "gt-react-native";
-
-import { m } from "../../i18n/messages";
+import { msg, mSource as m } from "gt-react-native";
 
 const ACTION_FAILURES: Record<AssignmentAction, string> = {
   stop: msg("Could not stop this assignment. Check the connection and try again."),

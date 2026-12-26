@@ -1,15 +1,14 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- secret names hash synchronously.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- secret names hash synchronously.
 import * as NodeCrypto from "node:crypto";
 
 import {
   AuthSettingsWriteScope,
   AuthWorkReadScope,
   AuthWorkWriteScope,
-  type OrchestrationV2ThreadShell,
-  type ProjectId,
-  type ThreadId,
-  type ThreadPullRequestKey,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { type ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
 import {
   type WorkComment,
   type WorkCommentDeleteInput,
@@ -2993,12 +2992,10 @@ const make = Effect.gen(function* () {
             if (inserted) pendingStarts.set(input.threadId, pending);
             return restore(launch).pipe(Effect.map((launched) => ({ launched, inserted })));
           }),
-          Effect.onExit((exit) =>
-            Exit.isSuccess(exit) ? Effect.void : releaseUnlaunched(ref, input.threadId),
-          ),
+          Effect.onError(() => releaseUnlaunched(ref, input.threadId)),
           Effect.scoped,
         ),
-      ).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : forget)));
+      ).pipe(Effect.onError(() => forget));
       if (inserted) {
         // Nothing here fails a launch whose thread exists. A cancel stored before `pending` was
         // registered is read by `cancelled`. Any later one's undo marks `pending` before it yields:

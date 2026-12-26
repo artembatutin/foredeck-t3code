@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - Fixtures are SQLite files written with the same driver the script reads them with.
 import * as NodeSqlite from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

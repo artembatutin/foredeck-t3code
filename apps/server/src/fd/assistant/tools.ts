@@ -1,16 +1,14 @@
-import {
-  OrchestratorMcpFailure,
-  ProjectId,
-  RuntimeRequestId,
-  ProviderUserInputAnswers,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+import { ProjectId, RuntimeRequestId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderUserInputAnswers } from "@t3tools/contracts/providerPolicy";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { isAssistantThread } from "@t3tools/shared/fd/assistant";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { readCaller } from "../../mcp/threadAccess.ts";
@@ -175,6 +173,7 @@ const optionalId = <A>(
   value === undefined
     ? Effect.undefined
     : Effect.fromOption(decode(value)).pipe(
+        // oxlint-disable-next-line t3code/require-error-cause -- an Option's absence carries no detail to keep.
         Effect.mapError(() => new OrchestratorMcpFailure({ code: "invalid_request", message })),
       );
 export const toolLayer = McpToolAccess.toLayer(AssistantToolkit, {

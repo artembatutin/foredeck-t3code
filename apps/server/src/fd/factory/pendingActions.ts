@@ -2,7 +2,7 @@ import {
   FACTORY_PENDING_REASON_MAX,
   type FactoryPendingAction,
 } from "@t3tools/contracts/fd/factory";
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { HOST_POLICY_ACTION, PLAN_GATE_ACTION } from "@t3tools/shared/fd/approvals";
 
 import type { FactoryFamilyRequest } from "./FactoryActivity.ts";

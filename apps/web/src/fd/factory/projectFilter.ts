@@ -1,6 +1,6 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { FactoryFinishedEnvironment } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 /** The Factory route's search. */
 export interface FactorySearch {

@@ -6,3 +6,5 @@ export { useRepositoryFileWorkspace } from "./useRepositoryFileWorkspace";
 export { RepositoryStatus } from "./RepositoryStatus";
 
 export { RepositoryHistory } from "./RepositoryHistory";
+
+export { findTurnChangingLinkedFile, selectThreadRepository } from "./turnDiff";

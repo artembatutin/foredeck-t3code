@@ -1,4 +1,5 @@
-import type { OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type { WorkThreadLink } from "@t3tools/contracts/fd/work-management";
 import { namesAiTool } from "@t3tools/shared/fd/publishedNames";
 

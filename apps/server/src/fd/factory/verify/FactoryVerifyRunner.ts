@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the log is hashed as it streams.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the log is hashed as it streams.
 import * as NodeCrypto from "node:crypto";
 
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryCommand,
   type FactoryDeliveryId,

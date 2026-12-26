@@ -1,10 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { msg } from "gt-react-native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Platform } from "react-native";
 import {
   NAVIGATION_TAB_LABELS,
-  navigationCustomizationAvailable,
   resolveHiddenNavigationTabs,
   enabledNavigationTabs,
   type NavigationTab,
@@ -41,10 +40,9 @@ export function useNavigationTabOrder() {
 
 export function useHiddenNavigationTabs() {
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const saved = AsyncResult.isSuccess(preferences)
-    ? preferences.value.hiddenNavigationTabs
-    : undefined;
-  return navigationCustomizationAvailable() ? resolveHiddenNavigationTabs(saved) : [];
+  return resolveHiddenNavigationTabs(
+    AsyncResult.isSuccess(preferences) ? preferences.value.hiddenNavigationTabs : undefined,
+  );
 }
 
 export function useEnabledNavigationTabs() {

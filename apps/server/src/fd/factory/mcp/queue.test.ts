@@ -1,12 +1,7 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import {
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
-  EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  type ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { EnvironmentId, type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
   type WorkItemRef,
   WorkItemId,

@@ -1,7 +1,7 @@
 import { isValidElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 
 const mocks = vi.hoisted(() => ({
@@ -23,7 +23,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };

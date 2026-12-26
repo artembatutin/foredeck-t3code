@@ -1,23 +1,24 @@
+import { AuthWorkReadScope } from "@t3tools/contracts/auth";
 import {
-  AuthWorkReadScope,
   CommandId,
   MessageId,
-  type ModelSelection,
+  ProjectId,
+  type RunId,
+  type RuntimeRequestId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import { type VcsListRefsResult } from "@t3tools/contracts/git";
+import { type ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
-  ProjectId,
-  ProviderInstanceId,
-  type ProviderOptionDescriptor,
-  type RunId,
-  type RuntimeRequestId,
-  RuntimeMode,
-  type ServerProvider,
-  ThreadId,
-  type VcsListRefsResult,
-  type WorktreeSetupSnapshot,
-  providerRuntimeModeRestriction,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { type ServerProvider, providerRuntimeModeRestriction } from "@t3tools/contracts/server";
+import { type WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
 import {
   type FactoryCommand,
   type FactoryDeliveryExecution,
@@ -274,6 +275,7 @@ export class FactoryWorkspacePreparationError extends Schema.TaggedError<Factory
 }
 
 const PREPARATION_STAGES: Record<WorktreeSetupSnapshot["stages"][number]["id"], string> = {
+  "check-project": "checking the project folder",
   fetch: "fetching the base",
   checkout: "creating the git worktree",
   submodules: "updating submodules",
@@ -1004,6 +1006,7 @@ const make = Effect.gen(function* () {
     | FileSystem.FileSystem
     | DocumentText.DocumentText
   >();
+  const sendToThread = yield* ThreadMessageIntake.makeAttachmentSender;
 
   /** Read only the canonical checkout, on every send; absence alone selects the built-in rules. */
   const readOverride = Effect.fn("FactoryThreadEffects.readOverride")(
@@ -1439,7 +1442,7 @@ const make = Effect.gen(function* () {
     )
       return yield* new FactoryMechanicalEffortUnavailableError({ threadId });
     return payload.thinkingLevel;
-  });
+  }, Effect.scoped);
 
   const fixCommitSelection = Effect.fn("FactoryThreadEffects.fixCommitSelection")(function* (
     delivery: StoredFactoryDelivery,
@@ -1686,7 +1689,7 @@ const make = Effect.gen(function* () {
     if (first !== undefined) return first;
     const next = yield* Stream.merge(
       threads.streamStoredEventsFrom({ threadId, afterSequence }),
-      Option.isSome(setupTracker) ? setupTracker.value.stream(threadId) : Stream.empty,
+      Option.isSome(setupTracker) ? setupTracker.value.stream({ threadId }) : Stream.empty,
     ).pipe(
       Stream.mapEffect(() => readRunlessPreparation(threadId)),
       Stream.map(decide),
@@ -2220,6 +2223,8 @@ const make = Effect.gen(function* () {
                   ({ path, baseRef }) => ({ path, baseRef }),
                 ),
               },
+      // A replay's worktree is restored below, on the delivery's own branch.
+      recoversWorkspace: true,
       createdBy: "system",
       creationSource: "server",
     } satisfies ThreadLaunch.ThreadLaunchInput;
@@ -2291,7 +2296,8 @@ const make = Effect.gen(function* () {
     );
     // Under the command core's own launch sends it with, so a launch replayed without setup
     // (its command since cleared) replays this turn instead of queuing a second.
-    const sendOpening = ThreadMessageIntake.sendToThread({
+    const sendOpening = sendToThread({
+      retryable: false,
       projectId,
       commandId: CommandId.make(`${commandId}:initial-message`),
       threadId,
@@ -2308,7 +2314,8 @@ const make = Effect.gen(function* () {
       (runless === undefined
         ? undefined
         : !launched.resumed
-          ? yield* Effect.gen(function* () {
+          ? // oxlint-disable-next-line effecttsgo/nested-effect-gen-yield -- one branch of the expression that picks the run.
+            yield* Effect.gen(function* () {
               const worktreePath = yield* awaitRunlessWorkspace(threadId);
               if (runless.setup !== undefined) yield* runless.setup(worktreePath);
               yield* authorizeOpening;
@@ -2318,6 +2325,7 @@ const make = Effect.gen(function* () {
             // setup there and launches into it as into any existing worktree, so core starts
             // the turn once it has prepared the workspace. A preparation already at readiness
             // has handed off the workspace, even while it observes async setup completion.
+            // oxlint-disable-next-line effecttsgo/nested-effect-gen-yield -- one branch of the expression that picks the run.
             yield* Effect.gen(function* () {
               const prepared = yield* awaitPreparation(threadId, ({ snapshot }) =>
                 snapshot?.phase === "running" && !releasable(snapshot)
@@ -2447,7 +2455,8 @@ const make = Effect.gen(function* () {
         interactionMode: "default",
       });
     }
-    return yield* ThreadMessageIntake.sendToThread({
+    return yield* sendToThread({
+      retryable: false,
       projectId: delivery.projectId,
       commandId: CommandId.make(`factory-${kind}:${delivery.deliveryId}:${effect.id}`),
       threadId: effect.threadId,

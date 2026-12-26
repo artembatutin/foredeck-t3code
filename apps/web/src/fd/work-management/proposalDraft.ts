@@ -6,7 +6,8 @@ import {
   type WorkProposalDraft,
   type WorkProposalRow,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   WorkProposal,
   WorkProposalId,

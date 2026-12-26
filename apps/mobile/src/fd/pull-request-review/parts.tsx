@@ -1,4 +1,4 @@
-import type { PullRequestReviewVerdict } from "@t3tools/contracts";
+import type { PullRequestReviewVerdict } from "@t3tools/contracts/pullRequest";
 import { useGT } from "gt-react-native";
 
 export function useVerdictLabel() {

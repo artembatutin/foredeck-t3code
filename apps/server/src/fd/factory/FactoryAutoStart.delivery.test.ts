@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { AuthWorkReadScope, AuthWorkWriteScope, type ThreadId } from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_AUTOPILOT_LABEL,
   FACTORY_NEEDS_OWNER_LABEL,

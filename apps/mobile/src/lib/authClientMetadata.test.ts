@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("expo-device", () => ({

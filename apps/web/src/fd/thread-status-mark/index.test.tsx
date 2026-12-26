@@ -1,8 +1,8 @@
+import { mSource } from "gt-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { SidebarThreadStatus } from "~/components/Sidebar.logic";
-import { m } from "~/i18n/messages";
+import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
 import {
   THREAD_STATUS_WORDS,
@@ -12,7 +12,7 @@ import {
 } from "./index";
 
 const base = {
-  status: "ready" as SidebarThreadStatus,
+  status: "ready" as ThreadListStatus,
   isWoke: false,
   isUnread: false,
   factoryStatus: null,
@@ -22,9 +22,9 @@ describe("an unseen finish", () => {
   it("is the unread dot, named for speech, beside the age rather than a word in its place", () => {
     const mark = threadStatusMark({ ...base, isUnread: true });
     expect(mark?.kind).toBe("unread");
-    expect(m(mark!.label)).toBe("Finished, not seen yet");
+    expect(mSource(mark!.label)).toBe("Finished, not seen yet");
     expect(threadStatusMarkReplacesAge("unread")).toBe(false);
-    expect(Object.values(THREAD_STATUS_WORDS).map((word) => m(word))).not.toContain("Done");
+    expect(Object.values(THREAD_STATUS_WORDS).map((word) => mSource(word))).not.toContain("Done");
   });
 
   it("draws a dot, not a check", () => {
@@ -42,7 +42,7 @@ describe("a status that asks something of the owner", () => {
   it("keeps its word and takes the age's place while it holds, even when the thread is unread", () => {
     const mark = threadStatusMark({ ...base, status: "approval", isUnread: true });
     expect(mark?.kind).toBe("approval");
-    expect(m(mark!.label)).toBe("Approval");
+    expect(mSource(mark!.label)).toBe("Approval");
     expect(threadStatusMarkReplacesAge("approval")).toBe(true);
     for (const kind of ["input", "failed", "woke", "delivery-yours"] as const) {
       expect(threadStatusMarkReplacesAge(kind)).toBe(true);

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - This synchronous Git hook checks an index snapshot before the formatter runs; it does not start an application runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- This synchronous Git hook checks an index snapshot before the formatter runs; it does not start an application runtime.
 import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
 import * as NodeProcess from "node:process";
@@ -33,6 +33,29 @@ const treeEntries = (cwd: string, tree: string, paths: string[]) => {
     const tab = entry.indexOf("\t");
     const path = entry.slice(tab + 1);
     if (wanted.has(path)) result.set(path, entry.slice(0, tab));
+  }
+  return result;
+};
+
+/** Reads every blob in one process: a Git process per file takes minutes over an upstream update. */
+const readBlobs = (cwd: string, objects: string[]) => {
+  const result = new Map<string, string>();
+  if (objects.length === 0) return result;
+  const output = NodeChildProcess.execFileSync("git", ["cat-file", "--batch"], {
+    cwd,
+    input: `${objects.join("\n")}\n`,
+    maxBuffer: 1024 * 1024 * 1024,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let offset = 0;
+  for (const object of objects) {
+    const lineEnd = output.indexOf("\n", offset);
+    const [, type, size] = output.toString("utf8", offset, lineEnd).split(" ");
+    if (type !== "blob") throw new Error(`Git cannot read ${object} as a file.`);
+    const start = lineEnd + 1;
+    const end = start + Number(size);
+    result.set(object, output.toString("utf8", start, end));
+    offset = end + 1;
   }
   return result;
 };
@@ -185,6 +208,7 @@ export function checkBoundaries(cwd: string, base?: string) {
     }
   }
   const errors: string[] = [];
+  const imports: Array<{ readonly path: string; readonly object: string }> = [];
   for (const path of paths) {
     const entry = tree.get(path);
     // A pure upstream update is not a new customization. Conflicted resolutions and
@@ -207,7 +231,15 @@ export function checkBoundaries(cwd: string, base?: string) {
       errors.push(`${path}: source symlinks cannot be checked; use a regular source file.`);
       continue;
     }
-    errors.push(...importViolations(path, git(cwd, ["show", `${snapshot}:${path}`]), integrations));
+    // "<mode> blob <object>"
+    imports.push({ path, object: entry.split(" ")[2] ?? "" });
+  }
+  const contents = readBlobs(
+    cwd,
+    imports.map(({ object }) => object),
+  );
+  for (const { path, object } of imports) {
+    errors.push(...importViolations(path, contents.get(object) ?? "", integrations));
   }
   return errors;
 }

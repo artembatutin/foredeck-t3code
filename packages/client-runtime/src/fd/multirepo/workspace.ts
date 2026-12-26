@@ -1,12 +1,7 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  ProjectRepository,
-  RepositoryTarget,
-  ThreadId,
-  ThreadWorkspaceBinding,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RepositoryTarget } from "@t3tools/contracts/fd/multirepo";
+import type { ProjectRepository, ThreadWorkspaceBinding } from "@t3tools/contracts/project";
+import * as Atom from "effect/reactivity/Atom";
 
 export interface RepositoryProject {
   readonly id: ProjectId;

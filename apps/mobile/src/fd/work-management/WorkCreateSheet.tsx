@@ -3,7 +3,7 @@ import {
   parseWorkLabelFilter,
   workNewItemBody,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { T, useGT } from "gt-react-native";

@@ -1,11 +1,13 @@
 import { workSupport } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ScopedThreadRef, ServerConfig } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import { mSource, msg } from "gt-react";
 import { LinkIcon, ListChecksIcon, PlusIcon } from "lucide-react";
 
 import type { CommandPaletteActionItem } from "../../components/CommandPalette.logic";
 import { ITEM_ICON_CLASS } from "../../components/CommandPalette.logic";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import { openLinkWorkItemDialog } from "./LinkWorkItemDialog";
 
 /**
@@ -30,7 +32,7 @@ export function workPaletteActions(input: {
     }),
   );
   if (support.size === 0) return [];
-  const resolve = input.resolve ?? m;
+  const resolve = input.resolve ?? mSource;
   const actions: Array<CommandPaletteActionItem> = [
     {
       kind: "action",

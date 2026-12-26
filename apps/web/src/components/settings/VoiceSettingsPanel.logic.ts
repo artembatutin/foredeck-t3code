@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechStatus } from "@t3tools/contracts";
+import type { EnvironmentSpeechStatus } from "@t3tools/contracts/speech";
 
 export type SpeechModelsRow = "none" | "loading" | "failed" | "unsupported" | "models";
 

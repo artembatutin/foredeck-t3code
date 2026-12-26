@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // An eval script, not server code: it writes its results with node:fs.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Direct Node file access outside any Effect program.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
@@ -8,8 +8,10 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { Tool } from "effect/ai";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as Tool from "effect/ai/Tool";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 // Loaded before the toolkits, as their tests do, so the MCP modules' import cycle resolves.
 import "../../../../orchestration-v2/ThreadLaunchService.ts";

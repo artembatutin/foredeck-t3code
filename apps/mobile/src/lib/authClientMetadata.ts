@@ -1,4 +1,4 @@
-import type { AuthClientPresentationMetadata } from "@t3tools/contracts";
+import type { AuthClientPresentationMetadata } from "@t3tools/contracts/auth";
 import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import * as Device from "expo-device";
 import { Platform } from "react-native";

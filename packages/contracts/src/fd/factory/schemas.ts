@@ -325,7 +325,7 @@ export const FACTORY_NEXT_OVERLAP_CANDIDATES = 20;
  * The order Factory starts queued items in: highest priority first, then created first, an item
  * without a creation time last, then by item id, so the order sources list items in never counts.
  */
-export const factoryNextPickOrder = (
+const factoryNextPickOrder = (
   left: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
   right: Pick<WorkItemSummary, "ref" | "priority" | "createdAt">,
 ): number => {
@@ -447,7 +447,7 @@ export const FactoryPipelineSettings = Schema.Struct({
 export type FactoryPipelineSettings = typeof FactoryPipelineSettings.Type;
 
 /** The parent branch pattern before a project changes it. */
-export const FACTORY_PARENT_BRANCH_PATTERN_DEFAULT = "release/{key}";
+const FACTORY_PARENT_BRANCH_PATTERN_DEFAULT = "release/{key}";
 
 export const FACTORY_PROPOSE_AFTER_DAYS_MAX = 3650;
 

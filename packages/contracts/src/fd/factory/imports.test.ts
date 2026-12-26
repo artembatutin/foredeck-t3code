@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 /**
  * Core contract modules import fd entries (`environment.ts` imports Work's, and `project.ts` and
- * `orchestrationV2.ts` follow it), so a Factory source importing any of them or the root barrel can
+ * `orchestrationV2.ts` follow it), so a Factory source importing any of them can
  * close an ESM cycle that fails at load. Every source is parsed, and modules load fresh in several
  * orders; a cycle surfaces as a temporal-dead-zone error.
  */
@@ -106,9 +106,7 @@ const moduleKey = (url: URL) => url.href.replace(/(?:\/index)?(?:\.[cm]?[jt]sx?)
 /** `<path> imports <specifier>` for each forbidden or computed import in the feature's sources. */
 const forbiddenImports = (srcRoot: URL): ReadonlyArray<string> => {
   const forbidden = new Set(
-    ["", "orchestrationV2", "project", "environment"].map((name) =>
-      moduleKey(new URL(name, srcRoot)),
-    ),
+    ["orchestrationV2", "project", "environment"].map((name) => moduleKey(new URL(name, srcRoot))),
   );
   return featureSources(srcRoot).flatMap((path) => {
     const file = new URL(`fd/factory/${path}`, srcRoot);
@@ -117,12 +115,11 @@ const forbiddenImports = (srcRoot: URL): ReadonlyArray<string> => {
     return specifierNodes(program).flatMap((node) => {
       const specifier = literalSpecifier(node);
       if (specifier === undefined) return [`${path} imports a computed specifier`];
-      const target =
-        specifier === "@t3tools/contracts"
-          ? srcRoot
-          : specifier.startsWith(".")
-            ? new URL(specifier, file)
-            : undefined;
+      const target = specifier.startsWith("@t3tools/contracts/")
+        ? new URL(specifier.slice("@t3tools/contracts/".length), srcRoot)
+        : specifier.startsWith(".")
+          ? new URL(specifier, file)
+          : undefined;
       return target && forbidden.has(moduleKey(target)) ? [`${path} imports ${specifier}`] : [];
     });
   });
@@ -214,16 +211,10 @@ describe("the forbidden-import scan", () => {
       source: 'import "../../project";',
     },
     {
-      form: "the root barrel by package name",
-      path: "barrel.ts",
-      specifier: "@t3tools/contracts",
-      source: 'import { ProjectId } from "@t3tools/contracts";',
-    },
-    {
-      form: "the root barrel by path",
-      path: "nested/barrel.ts",
-      specifier: "../../../index.ts",
-      source: 'import { ProjectId } from "../../../index.ts";',
+      form: "a core module by package name",
+      path: "package.ts",
+      specifier: "@t3tools/contracts/project",
+      source: 'import { ProjectScript } from "@t3tools/contracts/project";',
     },
   ])("flags $form", ({ path, specifier, source }) => {
     write(path, source);
@@ -289,21 +280,15 @@ describe("factory contracts load order", () => {
     expect(environment.ExecutionEnvironmentCapabilities).toBeDefined();
     expect(rpc.WS_METHODS.workItemsList).toBe("work.items.list");
   });
-
-  it("stays out of the root contracts barrel", async () => {
-    const root = await import("../../index.ts");
-    const factory = await import("./index.ts");
-    expect(Object.keys(factory).filter((name) => name in root)).toEqual([]);
-  });
 });
 
 /**
  * Vitest's module runner tolerates import cycles that native ESM rejects while initializing a
- * module, so each module is also loaded first, alone, in a fresh Node process: the root barrel,
+ * module, so each module is also loaded first, alone, in a fresh Node process: `rpc.ts`,
  * `environment.ts`, which imports the Factory entry for its capability, and the entry itself.
  */
 describe("factory contracts native load", () => {
-  it.each(["../../index.ts", "../../environment.ts", "./index.ts"])(
+  it.each(["../../rpc.ts", "../../environment.ts", "./index.ts"])(
     "loads %s first in a fresh Node process",
     (path) => {
       const child = NodeChildProcess.spawnSync(

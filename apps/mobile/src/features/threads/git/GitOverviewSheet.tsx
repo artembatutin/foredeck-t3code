@@ -8,8 +8,9 @@ import {
   requiresDefaultBranchConfirmation,
 } from "@t3tools/client-runtime/state/vcs";
 import type { ThreadRepositorySection } from "@t3tools/client-runtime/state/thread-repositories";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";
 import {
   CommonActions,
@@ -152,7 +153,8 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           ((taskFolder === null ? null : selectedThread?.branch) ??
           selectedThreadProject?.title ??
           gt`Repositories`)
-        : (gitStatus.data?.refName ?? selectedThread?.branch ?? gt`Detached HEAD`);
+        : (resolveCheckoutBranch(gitStatus.data, selectedThread?.branch ?? null) ??
+          gt`Detached HEAD`);
   const currentStatusSummary =
     repository !== undefined
       ? gitStatus.data?.isRepo
@@ -316,7 +318,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       return undefined;
     }
     if (item.dialogAction === "commit" && status.hasWorkingTreeChanges) {
-      const fileCount = status.workingTree?.files.length ?? 0;
+      const fileCount = status.workingTree?.fileCount ?? status.workingTree?.files.length ?? 0;
       return gt`${plural(
         { count: fileCount },
         {
@@ -419,6 +421,30 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           {gt`Shared checkouts · worktrees and whole-turn undo are unavailable.`}
         </Text>
       ) : null}
+      {repository === undefined && linkedPrLines.length > 0 ? (
+        <ListSection
+          title={gt`${select(
+            { term: changeRequestTermKind(linkedPrActions.terminology) },
+            {
+              mr: "Linked merge requests",
+              cr: "Linked change requests",
+              other: "Linked pull requests",
+            },
+          )}`}
+        >
+          {linkedPrLines.map((line, index) => (
+            <LinkedPullRequestRow
+              key={linkedPullRequestKey(line)}
+              line={line}
+              separator={index < linkedPrLines.length - 1}
+              surfaceClassName="text-grouped-card"
+              openPullRequest={openPullRequest}
+              actions={linkedPrActions}
+            />
+          ))}
+        </ListSection>
+      ) : null}
+
       {sheetMenuItems.length > 0 || behindCount > 0 ? (
         <ListSection>
           {sheetMenuItems.map(({ item, disabledReason }) => (
@@ -543,30 +569,6 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               }}
             />
           ) : null}
-        </ListSection>
-      ) : null}
-
-      {repository === undefined && linkedPrLines.length > 0 ? (
-        <ListSection
-          title={gt`${select(
-            { term: changeRequestTermKind(linkedPrActions.terminology) },
-            {
-              mr: "Linked merge requests",
-              cr: "Linked change requests",
-              other: "Linked pull requests",
-            },
-          )}`}
-        >
-          {linkedPrLines.map((line, index) => (
-            <LinkedPullRequestRow
-              key={linkedPullRequestKey(line)}
-              line={line}
-              separator={index < linkedPrLines.length - 1}
-              surfaceClassName="text-grouped-card"
-              openPullRequest={openPullRequest}
-              actions={linkedPrActions}
-            />
-          ))}
         </ListSection>
       ) : null}
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - pnpm records a patch as the SHA-256 of its bytes, hashed here synchronously to compare.
+// oxlint-disable effecttsgo/node-builtin-import -- pnpm records a patch as the SHA-256 of its bytes, hashed here synchronously to compare.
 import * as NodeCrypto from "node:crypto";
 
 import { fromYaml } from "@t3tools/shared/schemaYaml";
@@ -49,6 +49,7 @@ export class StageClosureError extends Schema.TaggedError<StageClosureError>()(
   {
     stage: Schema.Literals(["plan", "verify", "read"]),
     problems: Schema.Array(Schema.String),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
@@ -316,8 +317,12 @@ const readLockfile = (path: string) =>
     Effect.map(projectLockfileDocument),
     Effect.flatMap(decodeLockfileYaml),
     Effect.mapError(
-      () =>
-        new StageClosureError({ stage: "read", problems: [`${path} is not a readable lockfile`] }),
+      (cause) =>
+        new StageClosureError({
+          stage: "read",
+          problems: [`${path} is not a readable lockfile`],
+          cause,
+        }),
     ),
   );
 
@@ -351,7 +356,8 @@ export const writeFrozenStage = Effect.fn("writeFrozenStage")(function* (input: 
     path.join(input.stageAppDir, "pnpm-lock.yaml"),
     yield* encodeYaml(plan.lockfile).pipe(
       Effect.mapError(
-        () => new StageClosureError({ stage: "plan", problems: ["the stage lockfile"] }),
+        (cause) =>
+          new StageClosureError({ stage: "plan", problems: ["the stage lockfile"], cause }),
       ),
     ),
   );

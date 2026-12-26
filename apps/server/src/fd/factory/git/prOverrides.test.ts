@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import { GitRunStackedActionInput } from "@t3tools/contracts";
+import { GitRunStackedActionInput } from "@t3tools/contracts/git";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";

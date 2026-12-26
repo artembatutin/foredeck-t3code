@@ -10,6 +10,7 @@ import { WorkspaceBrandTitle } from "./WorkspaceBrandTitle";
 import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import type { PullRequestFilterMenu } from "../../pull-requests/PullRequestListFilters";
 import { openSettings } from "../../settings/settings-navigation";
+import { useOpenPullRequestReference } from "../../pull-requests/useOpenPullRequestReference";
 
 const section = "pullRequests";
 
@@ -26,6 +27,7 @@ export function ListSearchToolbar(props: {
   const { onRequestVisibility } = props;
   const tab = useWorkspaceTabsSelector((state) => state.tabs[section])!;
   const searching = tab.searchMode !== "resting";
+  const openPullRequestReference = useOpenPullRequestReference();
   const openSearch = () => {
     onRequestVisibility?.();
     dispatch({
@@ -69,6 +71,10 @@ export function ListSearchToolbar(props: {
       search={{
         value: tab.query,
         onChangeText: (query) => dispatch({ type: "query", tab: section, query }),
+        onSubmit: () => {
+          if (openPullRequestReference(tab.query))
+            dispatch({ type: "query", tab: section, query: "" });
+        },
         placeholder: gt`Search pull requests`,
         active: searching,
         onOpen: openSearch,

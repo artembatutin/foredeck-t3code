@@ -2,7 +2,7 @@ import type {
   WorkRowMetaPart,
   WorkShownPriority,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkPerson, WorkPriorityOption } from "@t3tools/contracts/fd/work-management";
 import { useGT, useMessages } from "gt-react";
 import { SignalIcon, UserPlusIcon } from "lucide-react";

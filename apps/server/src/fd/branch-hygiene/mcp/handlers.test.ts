@@ -1,12 +1,14 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { BranchListInput, CleanupTarget } from "@t3tools/contracts/fd/branch-hygiene";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import { Tool } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
 
 // Loaded before the MCP modules, as the core toolkit tests do, so their import cycle resolves.
 import "../../../orchestration-v2/ThreadLaunchService.ts";

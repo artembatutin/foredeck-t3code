@@ -8,7 +8,7 @@ import {
 } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type WorkSource,
   type WorkSourceSaveInput,
@@ -34,7 +34,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };

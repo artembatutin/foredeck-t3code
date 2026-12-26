@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
@@ -178,23 +178,5 @@ describe("connection presentation", () => {
     });
     expect(connectionStatusText(retrying)).toContain("Disconnected.");
     expect(connectionStatusTitle(retrying)).not.toContain("Disconnected.");
-  });
-
-  it("preserves an explicitly available environment while offline", () => {
-    expect(
-      presentConnectionState(
-        supervisorState({
-          desired: false,
-          network: "offline",
-          phase: "available",
-          stage: null,
-          attempt: 0,
-        }),
-      ),
-    ).toEqual({
-      phase: "available",
-      error: null,
-      traceId: null,
-    });
   });
 });

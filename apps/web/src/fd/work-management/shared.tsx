@@ -19,7 +19,7 @@ import type {
   WorkStatus,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
-import { msg, T, useMessages } from "gt-react";
+import { msg, mSource, T, useMessages } from "gt-react";
 import {
   BugIcon,
   ChevronDownIcon,
@@ -37,7 +37,6 @@ import { Badge } from "../../components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import type { ComponentType, CSSProperties, SVGProps } from "react";
-import { m } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import type { FdTone } from "../list-rows";
 
@@ -239,7 +238,7 @@ export function workCommandError(result: {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : m(msg("The Work request failed."));
+    : mSource(msg("The Work request failed."));
 }
 
 /** Shown where a session paired before Work cannot read it; passive surfaces show nothing. */

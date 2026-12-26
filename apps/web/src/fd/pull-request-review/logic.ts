@@ -22,7 +22,7 @@ export const proposalFixRunning = (read: { readonly proposal: AgentReviewProposa
 export const concernLocation = (concern: Pick<AgentReviewConcern, "file" | "line">) =>
   concern.line === null ? concern.file : `${concern.file}:${concern.line}`;
 
-export const concernFirstLine = (body: string) =>
+const concernFirstLine = (body: string) =>
   body
     .split("\n")
     .map((line) => line.trim())

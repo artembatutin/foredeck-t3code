@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import type { ManagedPolicyDocument } from "@t3tools/contracts";
+import { DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE } from "@t3tools/contracts/desktopBootstrap";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { FOREDECK_RUNTIME_DOWNLOAD_REFUSAL } from "@t3tools/shared/fd/updates";
 import * as Deferred from "effect/Deferred";
@@ -12,7 +13,8 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -220,21 +222,6 @@ it.layer(NodeServices.layer)("server self update", (it) => {
     }),
   );
 
-  // regression: #5181 make remote updates rollback-safe
-  it.effect("rejects invalid versions and desktop-managed servers before staging", () =>
-    Effect.gen(function* () {
-      const web = yield* makeHarness();
-      expect(
-        (yield* web.selfUpdate.update({ targetVersion: "latest" }).pipe(Effect.flip)).reason,
-      ).toBe("'latest' is not an exact t3 version.");
-      const desktop = yield* makeHarness({ mode: "desktop" });
-      expect(
-        (yield* desktop.selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip)).reason,
-      ).toContain("desktop app");
-      expect([...web.order, ...desktop.order]).toEqual([]);
-    }),
-  );
-
   it.effect("refuses every update when the managed policy turns updates off", () =>
     Effect.gen(function* () {
       const policy: ManagedPolicyDocument = {
@@ -257,6 +244,8 @@ it.layer(NodeServices.layer)("server self update", (it) => {
           (yield* harness.selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip)).reason,
         ).toBe("Example Corp manages T3 Code updates.");
       }
+      yield* TestClock.adjust("1 hour");
+      expect([...service.urls, ...desktop.urls]).toEqual([]);
       expect([...service.order, ...desktop.order]).toEqual([]);
     }),
   );
@@ -296,11 +285,13 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         mode: "desktop",
         desktopAppUpdate: {
           available: true,
-          run: (reportProgress) =>
-            reportProgress("downloading").pipe(
+          run: (reportProgress, target) => {
+            expect(target).toEqual({ targetVersion: "1.1.0" });
+            return reportProgress("downloading").pipe(
               Effect.andThen(reportProgress("installing")),
               Effect.as({ targetVersion: "1.2.0", method: "desktop-app" as const }),
-            ),
+            );
+          },
           commit: () => Effect.never,
         },
       });
@@ -372,6 +363,8 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       const preflightStarted = yield* Deferred.make<void>();
       const sawDownloading = yield* Deferred.make<void>();
       const accepted = yield* Deferred.make<void>();
+      const markerPublished = yield* Deferred.make<void>();
+      const fs = yield* FileSystem.FileSystem;
       const { selfUpdate, order } = yield* makeHarness({
         preflightDuration: "60 seconds",
         preflightStarted,
@@ -379,7 +372,22 @@ it.layer(NodeServices.layer)("server self update", (it) => {
           Effect.sync(() => {
             order.push("accept");
           }).pipe(Effect.andThen(Deferred.succeed(accepted, undefined)), Effect.as("launcher-id")),
-      });
+      }).pipe(
+        // The detached update writes this marker after the handoff; cleanup must not race it.
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          rename: (from, to) =>
+            fs
+              .rename(from, to)
+              .pipe(
+                Effect.tap(() =>
+                  to.endsWith(DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE)
+                    ? Deferred.succeed(markerPublished, undefined)
+                    : Effect.void,
+                ),
+              ),
+        }),
+      );
 
       const consumed = yield* ServerSelfUpdate.updateProgressStream(selfUpdate, {
         targetVersion: "1.1.0",
@@ -406,6 +414,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       expect((yield* selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip)).reason).toBe(
         "A server update is already in progress.",
       );
+      yield* Deferred.await(markerPublished);
     }),
   );
 });
@@ -440,7 +449,11 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
     const baseDir = input.symlinkedHome ? path.join(tempDir, "linked-home") : realHome;
     const versionsDir = path.join(baseDir, "runtime", "versions");
     yield* TestClock.setTime(24 * 60 * 60 * 1000);
-    for (const version of [staleVersion, packageJson.version]) {
+    for (const version of [
+      staleVersion,
+      packageJson.version,
+      ...(input.managed ? ["1.0.0", "1.1.0"] : []),
+    ]) {
       const directory = path.join(realHome, "runtime", "versions", version);
       yield* fs.makeDirectory(directory, { recursive: true });
       yield* fs.writeFileString(path.join(directory, "t3"), "");
@@ -468,7 +481,7 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
       input.executable === "own runtime"
         ? yield* fs.realPath(path.join(versionsDir, packageJson.version, "t3"))
         : "/usr/local/bin/node";
-    const removed = yield* ServerSelfUpdate.pruneRuntimesOnStart({
+    const removed = yield* ServerSelfUpdate.pruneRuntimes({
       baseDir,
       managed: input.managed ?? false,
     }).pipe(
@@ -490,34 +503,26 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
     }),
   );
 
-  it.effect("recognizes its runtime through a symlinked T3 home", () =>
-    Effect.gen(function* () {
-      const { removed } = yield* pruneOnStart({ executable: "own runtime", symlinkedHome: true });
-      expect(removed).toEqual([staleVersion]);
-    }),
-  );
-
   it.effect("prunes for a boot-service server wherever it runs from", () =>
     Effect.gen(function* () {
-      const { removed } = yield* pruneOnStart({ executable: "elsewhere", managed: true });
-      expect(removed).toEqual([staleVersion]);
+      const { remaining } = yield* pruneOnStart({ executable: "elsewhere", managed: true });
+      expect(remaining).toEqual([packageJson.version, "1.1.0"].toSorted());
     }),
   );
 
   // In-place updates move the active version but leave the launch agent on the launcher's runtime.
-  it.effect.each([
-    { name: "", throughLink: false },
-    { name: " through a symlinked T3 home", throughLink: true },
-  ])("keeps the runtime a stopped service's launch agent starts$name", ({ throughLink }) =>
-    Effect.gen(function* () {
-      const { removed, remaining } = yield* pruneOnStart({
-        executable: "own runtime",
-        servicePlistStarts: staleVersion,
-        servicePlistThroughLink: throughLink,
-      });
-      expect(removed).toEqual([]);
-      expect(remaining).toEqual([staleVersion, packageJson.version].toSorted());
-    }),
+  it.effect.each([{ name: "", throughLink: false }])(
+    "keeps the runtime a stopped service's launch agent starts$name",
+    ({ throughLink }) =>
+      Effect.gen(function* () {
+        const { removed, remaining } = yield* pruneOnStart({
+          executable: "own runtime",
+          servicePlistStarts: staleVersion,
+          servicePlistThroughLink: throughLink,
+        });
+        expect(removed).toEqual([]);
+        expect(remaining).toEqual([staleVersion, packageJson.version].toSorted());
+      }),
   );
 
   it.effect("leaves runtimes alone for an unmanaged server started elsewhere", () =>

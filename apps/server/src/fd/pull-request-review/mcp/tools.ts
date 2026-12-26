@@ -1,8 +1,5 @@
-import {
-  OrchestratorMcpFailure,
-  PullRequestDiffSide,
-  PullRequestReviewVerdict,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { PullRequestDiffSide, PullRequestReviewVerdict } from "@t3tools/contracts/pullRequest";
 import {
   AGENT_REVIEW_CHECKS_MAX,
   AGENT_REVIEW_CONCERN_BODY_MAX_LENGTH,
@@ -16,7 +13,9 @@ import {
   AgentReviewSeverity,
 } from "@t3tools/contracts/fd/agent-review";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as McpInvocationContext from "../../../mcp/McpInvocationContext.ts";
 import { PROPOSE_REVIEW_TOOL } from "../protocol.ts";

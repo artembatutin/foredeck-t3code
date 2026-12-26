@@ -1,4 +1,4 @@
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -10,7 +10,7 @@ import {
 
 describe("factoryFleetRowReason", () => {
   it("keeps a reason that names no error class as the server wrote it", () => {
-    expect(factoryFleetRowReason("Verify failed twice.", "Verify", mFallback)).toBe(
+    expect(factoryFleetRowReason("Verify failed twice.", "Verify", mSource)).toBe(
       "Verify failed twice.",
     );
   });
@@ -20,13 +20,13 @@ describe("factoryFleetRowReason", () => {
       factoryFleetRowReason(
         "Factory could not open the pull request (FactoryPullRequestNotOpenedError).",
         "Pull request",
-        mFallback,
+        mSource,
       ),
     ).toBe("Factory could not open the pull request.");
-    expect(
-      factoryFleetRowReason("FactoryPullRequestNotOpenedError", "Pull request", mFallback),
-    ).toBe("Pull request failed. Open the item for details.");
-    expect(factoryFleetRowReason("Failed: SomeError", undefined, mFallback)).toBe(
+    expect(factoryFleetRowReason("FactoryPullRequestNotOpenedError", "Pull request", mSource)).toBe(
+      "Pull request failed. Open the item for details.",
+    );
+    expect(factoryFleetRowReason("Failed: SomeError", undefined, mSource)).toBe(
       "A step failed. Open the item for details.",
     );
   });

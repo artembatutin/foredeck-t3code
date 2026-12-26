@@ -1,8 +1,6 @@
-import {
-  type ModelSelection,
-  type ProviderOptionDescriptor,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import { type ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { escalateEffort } from "./effort.ts";

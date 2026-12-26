@@ -1,4 +1,4 @@
-import { ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FactoryMainCheckResult, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";

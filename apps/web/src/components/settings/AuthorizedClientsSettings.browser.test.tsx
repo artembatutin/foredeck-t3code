@@ -1,45 +1,55 @@
+import { RegistryContext } from "@effect/atom-react";
 import { AUTH_SCOPE_OPTIONS } from "@t3tools/shared/authScopeOptions";
 import {
   AuthFilesystemWriteScope,
+  type AuthGrantScope,
   AuthOrchestrationOperateScope,
   AuthStandardClientScopes,
-  type AuthGrantScope,
-  EnvironmentId,
+} from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
   managedCapabilityDenial,
   type ManagedPolicySummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/managedPolicy";
+import type * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { render } from "../../../test/render";
-import type { ServerClientSessionRecord, ServerPairingLinkRecord } from "~/environments/primary";
-import { AuthorizedClientsHeaderAction, PairingClientsList } from "./AuthorizedClientsSettings";
+import { CreatePairingLink, PairingLinkListRow } from "./AuthorizedClientsSettings";
 
 const localId = EnvironmentId.make("local");
 const serviceId = EnvironmentId.make("service");
 
 const state = vi.hoisted(() => ({
   primaryEnvironmentId: null as string | null,
-  policies: new Map<string, unknown>(),
+  policiesAtom: null as unknown,
   createPairingCredential: vi.fn(),
 }));
-const dialogs = vi.hoisted(() => ({ confirm: vi.fn() }));
 
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
   usePrimaryEnvironmentId: (() => state.primaryEnvironmentId) as never,
 }));
-vi.mock(import("../../state/entities"), async (original) => ({
-  ...(await original()),
-  useServerConfigs: (() =>
-    new Map(
-      [...state.policies].map(([environmentId, managedPolicy]) => [
-        environmentId,
-        { managedPolicy },
-      ]),
-    )) as never,
-}));
+vi.mock(import("../../state/server"), async (original) => {
+  const [actual, { Atom }] = await Promise.all([original(), import("effect/reactivity")]);
+  const policiesAtom = Atom.make<ReadonlyMap<string, ManagedPolicySummary>>(new Map());
+  state.policiesAtom = policiesAtom;
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      configValueAtom: Atom.family((environmentId: EnvironmentId) =>
+        Atom.make((get) => {
+          const managedPolicy = get(policiesAtom).get(environmentId);
+          return managedPolicy === undefined ? undefined : { managedPolicy };
+        }),
+      ) as never,
+    },
+  };
+});
 vi.mock(import("../../state/use-atom-command"), async (original) => ({
   ...(await original()),
   useAtomCommand: (() => state.createPairingCredential) as never,
@@ -48,11 +58,6 @@ vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   readEnvironmentScope: (() => true) as never,
 }));
-vi.mock(import("../../localApi"), async (original) => ({
-  ...(await original()),
-  ensureLocalApi: () => ({ dialogs }) as never,
-}));
-
 const remoteClientsOff: ManagedPolicySummary = {
   organization: "Example Corp",
   lockedSettings: [],
@@ -61,31 +66,32 @@ const remoteClientsOff: ManagedPolicySummary = {
 
 function setup(policies: ReadonlyArray<readonly [EnvironmentId, ManagedPolicySummary]>) {
   state.primaryEnvironmentId = localId;
-  state.policies = new Map(policies);
+  appAtomRegistry.set(
+    state.policiesAtom as Atom.Writable<ReadonlyMap<string, ManagedPolicySummary>>,
+    new Map(policies),
+  );
 }
 
 const renderHeader = (environmentId: EnvironmentId) =>
   render(
-    <AuthorizedClientsHeaderAction
-      environmentId={environmentId}
-      onPairingLinkCreated={() => {}}
-      clientSessions={null}
-      isRevokingOtherClients={false}
-      onRevokeOtherClients={() => {}}
-      delegatableScopes={[]}
-    />,
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <CreatePairingLink
+        environmentId={environmentId}
+        onPairingLinkCreated={() => {}}
+        delegatableScopes={[]}
+      />
+    </RegistryContext.Provider>,
   );
 
 const renderStandardHeader = () =>
   render(
-    <AuthorizedClientsHeaderAction
-      environmentId={localId}
-      onPairingLinkCreated={() => {}}
-      clientSessions={null}
-      isRevokingOtherClients={false}
-      onRevokeOtherClients={() => {}}
-      delegatableScopes={[...AuthStandardClientScopes]}
-    />,
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <CreatePairingLink
+        environmentId={localId}
+        onPairingLinkCreated={() => {}}
+        delegatableScopes={[...AuthStandardClientScopes]}
+      />
+    </RegistryContext.Provider>,
   );
 
 // The scope checkboxes are spans inside their label, so they carry no accessible name;
@@ -100,7 +106,7 @@ const scopeCheckbox = (scope: AuthGrantScope) =>
       ).findIndex((option) => option.scope === scope),
     );
 
-describe("AuthorizedClientsHeaderAction", () => {
+describe("CreatePairingLink", () => {
   const denial = managedCapabilityDenial(remoteClientsOff, "remoteClients")!;
 
   it("offers a pairing link", async () => {
@@ -118,27 +124,18 @@ describe("AuthorizedClientsHeaderAction", () => {
     await expect.element(screen.getByRole("button", { name: "Create link" })).toBeDisabled();
   });
 
-  it("leaves pairing open on an unmanaged service when the primary is managed", async () => {
-    setup([[localId, remoteClientsOff]]);
-    await using screen = await renderHeader(serviceId);
-
-    await expect.element(screen.getByRole("button", { name: "Create link" })).toBeEnabled();
-    expect(screen.getByRole("group", { name: denial }).query()).toBeNull();
-  });
-
   it("creates the link when Enter is pressed in the client label field", async () => {
     setup([]);
     state.createPairingCredential.mockReset();
     state.createPairingCredential.mockReturnValue(new Promise(() => {}));
     await using screen = await render(
-      <AuthorizedClientsHeaderAction
-        environmentId={localId}
-        onPairingLinkCreated={() => {}}
-        clientSessions={null}
-        isRevokingOtherClients={false}
-        onRevokeOtherClients={() => {}}
-        delegatableScopes={[...AuthStandardClientScopes]}
-      />,
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <CreatePairingLink
+          environmentId={localId}
+          onPairingLinkCreated={() => {}}
+          delegatableScopes={[...AuthStandardClientScopes]}
+        />
+      </RegistryContext.Provider>,
     );
     await screen.getByRole("button", { name: "Create link" }).click();
     const label = screen.getByPlaceholder("e.g. Living room iPad");
@@ -181,167 +178,118 @@ describe("AuthorizedClientsHeaderAction", () => {
     await expect.element(scopeCheckbox(AuthOrchestrationOperateScope)).toBeChecked();
     await expect.element(scopeCheckbox(AuthFilesystemWriteScope)).toBeChecked();
   });
-
-  describe("Revoke others", () => {
-    const session = (current: boolean) =>
-      ({ sessionId: current ? "this" : "phone", current }) as unknown as ServerClientSessionRecord;
-
-    const renderWithOtherClient = (onRevokeOtherClients: () => void) =>
-      render(
-        <AuthorizedClientsHeaderAction
-          environmentId={localId}
-          onPairingLinkCreated={() => {}}
-          clientSessions={[session(true), session(false)]}
-          isRevokingOtherClients={false}
-          onRevokeOtherClients={onRevokeOtherClients}
-          delegatableScopes={[...AuthStandardClientScopes]}
-        />,
-      );
-
-    it("revokes nothing when the confirmation is declined", async () => {
-      setup([]);
-      dialogs.confirm.mockReset().mockResolvedValue(false);
-      const onRevokeOtherClients = vi.fn();
-      await using screen = await renderWithOtherClient(onRevokeOtherClients);
-
-      await screen.getByRole("button", { name: "Revoke others" }).click();
-
-      await vi.waitFor(() => expect(dialogs.confirm).toHaveBeenCalledTimes(1));
-      await dialogs.confirm.mock.results[0]!.value;
-      expect(onRevokeOtherClients).not.toHaveBeenCalled();
-    });
-
-    it("revokes once after confirming a question that names the one other client", async () => {
-      setup([]);
-      dialogs.confirm.mockReset().mockResolvedValue(true);
-      const onRevokeOtherClients = vi.fn();
-      await using screen = await renderWithOtherClient(onRevokeOtherClients);
-
-      await screen.getByRole("button", { name: "Revoke others" }).click();
-
-      await vi.waitFor(() => expect(onRevokeOtherClients).toHaveBeenCalledTimes(1));
-      expect(dialogs.confirm).toHaveBeenCalledTimes(1);
-      expect(dialogs.confirm).toHaveBeenCalledWith(
-        "Revoke 1 other client? It will need a new pairing link before reconnecting.",
-        { variant: "destructive" },
-      );
-    });
-  });
 });
 
-describe("PairingClientsList", () => {
-  const renderEmptyList = (isListRead: boolean) =>
-    render(
-      <PairingClientsList
-        servedByEnvironment
-        endpointUrl={null}
-        endpoints={[]}
-        defaultEndpointKey={null}
-        isLoading={false}
-        isListRead={isListRead}
-        pairingLinks={[]}
-        createdPairingCredentials={new Map()}
-        sharedPairingLinkId={null}
-        clientSessions={[]}
-        revokingPairingLinkId={null}
-        revokingClientSessionId={null}
-        onRevokePairingLink={() => {}}
-        onRevokeClientSession={() => {}}
-        canRevoke
-      />,
-    );
-
-  it("does not say there are none when the list was not read", async () => {
-    await using screen = await renderEmptyList(false);
-
-    expect(screen.getByText("No pairing links or client sessions.").query()).toBeNull();
-  });
-
-  it("says there are none when the list was read empty", async () => {
-    await using screen = await renderEmptyList(true);
-
-    await expect.element(screen.getByText("No pairing links or client sessions.")).toBeVisible();
-  });
-});
-
-describe("pairing value reveal after a failed copy", () => {
-  const credential = "PAIRCODE123";
+describe("PairingLinkListRow", () => {
   const pairingLink = {
     id: "link-1",
-    scopes: [],
-    subject: "pairing",
+    scopes: [...AuthStandardClientScopes],
+    subject: "subject",
     createdAt: "2026-01-01T00:00:00.000Z",
+    // Far enough out that the row never expires mid-test.
     expiresAt: "2999-01-01T00:00:00.000Z",
-  } as unknown as ServerPairingLinkRecord;
+  };
 
-  const renderUnexpiredLink = () =>
-    render(
-      <PairingClientsList
-        servedByEnvironment={false}
-        endpointUrl="http://192.168.1.20:3773"
-        endpoints={[]}
-        defaultEndpointKey={null}
-        isLoading={false}
-        isListRead
-        pairingLinks={[pairingLink]}
-        createdPairingCredentials={new Map([[pairingLink.id, credential]])}
-        sharedPairingLinkId={null}
-        clientSessions={[]}
-        revokingPairingLinkId={null}
-        revokingClientSessionId={null}
-        onRevokePairingLink={() => {}}
-        onRevokeClientSession={() => {}}
-        canRevoke
-      />,
-    );
+  const row = (options: { endpointUrl: string | null; shareOpen: boolean }) => (
+    <PairingLinkListRow
+      environmentId={localId}
+      servedByEnvironment={false}
+      endpointUrl={options.endpointUrl}
+      endpoints={[]}
+      defaultEndpointKey={null}
+      pairingLink={pairingLink}
+      credential="PAIRCODE"
+      defaultShareOpen={options.shareOpen}
+      revokingPairingLinkId={null}
+      onRevoke={() => {}}
+      canRevoke
+    />
+  );
+  const renderRow = (options: { endpointUrl: string | null; shareOpen: boolean }) =>
+    render(row(options));
 
-  const rejectClipboardWrites = () =>
-    vi
-      .spyOn(navigator.clipboard, "writeText")
-      .mockRejectedValue(new Error("Clipboard write denied"));
+  it("confirms a copied pairing code on the button", async () => {
+    using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    await using screen = await renderRow({ endpointUrl: null, shareOpen: false });
 
-  it("copies the link the dialog shows after a failed Copy link", async () => {
-    const writeText = rejectClipboardWrites();
-    try {
-      await using screen = await renderUnexpiredLink();
-      await screen.getByRole("button", { name: "Share" }).click();
-      await screen.getByRole("button", { name: "Copy link", exact: true }).click();
+    await screen.getByRole("button", { name: "Copy code" }).click();
 
-      const dialog = screen.getByRole("dialog");
-      await expect.element(dialog.getByRole("heading", { name: "Pairing link" })).toBeVisible();
-      const shownUrl = dialog.getByRole("textbox").element() as HTMLTextAreaElement;
-      expect(shownUrl.value).toContain(credential);
-      expect(shownUrl.value).not.toBe(credential);
-      expect(dialog.getByRole("button", { name: "Copy code" }).query()).toBeNull();
-
-      writeText.mockClear();
-      await dialog.getByRole("button", { name: "Copy link" }).click();
-
-      await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-      expect(writeText).toHaveBeenCalledWith(shownUrl.value);
-    } finally {
-      writeText.mockRestore();
-    }
+    await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(write).toHaveBeenCalledWith("PAIRCODE");
   });
 
-  it("still copies the code after a failed Copy code only", async () => {
-    const writeText = rejectClipboardWrites();
-    try {
-      await using screen = await renderUnexpiredLink();
-      await screen.getByRole("button", { name: "Share" }).click();
-      await screen.getByRole("button", { name: "Copy code only" }).click();
+  it("confirms only the button whose value was copied", async () => {
+    using _write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    await using screen = await renderRow({
+      endpointUrl: "http://192.168.1.5:3773",
+      shareOpen: true,
+    });
 
-      const dialog = screen.getByRole("dialog");
-      await expect.element(dialog.getByRole("heading", { name: "Pairing code" })).toBeVisible();
-      expect(dialog.getByRole("button", { name: "Copy link" }).query()).toBeNull();
+    await screen.getByRole("button", { name: "Copy link" }).click();
 
-      writeText.mockClear();
-      await dialog.getByRole("button", { name: "Copy code" }).click();
+    await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Copy code only" })).toBeVisible();
+  });
 
-      await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-      expect(writeText).toHaveBeenCalledWith(credential);
-    } finally {
-      writeText.mockRestore();
-    }
+  it("copies the link the dialog shows after a failed Copy link", async () => {
+    using write = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    using _execCommand = vi.spyOn(document, "execCommand").mockReturnValue(false);
+    await using screen = await renderRow({
+      endpointUrl: "http://192.168.1.5:3773",
+      shareOpen: true,
+    });
+    await screen.getByRole("button", { name: "Copy link", exact: true }).click();
+
+    const dialog = screen.getByRole("dialog");
+    await expect.element(dialog.getByRole("heading", { name: "Pairing link" })).toBeVisible();
+    const shownUrl = dialog.getByRole("textbox").element() as HTMLTextAreaElement;
+    expect(shownUrl.value).toContain("192.168.1.5");
+    expect(dialog.getByRole("button", { name: "Copy code" }).query()).toBeNull();
+
+    write.mockClear();
+    write.mockResolvedValue(undefined);
+    await dialog.getByRole("button", { name: "Copy link" }).click();
+
+    await expect.element(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(write).toHaveBeenCalledWith(shownUrl.value);
+  });
+
+  it("copies the code from the dialog after a failed Copy code only", async () => {
+    using write = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    using _execCommand = vi.spyOn(document, "execCommand").mockReturnValue(false);
+    await using screen = await renderRow({
+      endpointUrl: "http://192.168.1.5:3773",
+      shareOpen: true,
+    });
+    await screen.getByRole("button", { name: "Copy code only" }).click();
+
+    const dialog = screen.getByRole("dialog");
+    await expect.element(dialog.getByRole("heading", { name: "Pairing code" })).toBeVisible();
+    write.mockClear();
+    write.mockResolvedValue(undefined);
+    await dialog.getByRole("button", { name: "Copy code" }).click();
+
+    await expect.element(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(write).toHaveBeenCalledWith("PAIRCODE");
+  });
+
+  it("opens the share panel once a mounted row becomes the new link and copies without the Clipboard API", async () => {
+    using _write = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    using execCommand = vi.spyOn(document, "execCommand").mockReturnValue(true);
+    const options = { endpointUrl: "http://192.168.1.5:3773", shareOpen: false };
+    await using screen = await renderRow(options);
+    await expect.element(screen.getByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
+
+    await screen.rerender(row({ ...options, shareOpen: true }));
+    await screen.getByRole("button", { name: "Copy link" }).click();
+
+    await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(execCommand).toHaveBeenCalledWith("copy");
   });
 });

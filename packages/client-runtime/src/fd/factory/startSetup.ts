@@ -1,11 +1,12 @@
-import type { ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
   FactoryCommand,
   FactoryCommandDiscovery,
   FactoryCommandProposal,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { WORK_SETTINGS_LINK_TEXT } from "../work-management/index.ts";
@@ -162,7 +163,7 @@ export const factoryStartSetupSettings = (
  */
 export const factoryVerifyHelp = (
   discovery: FactoryCommandDiscovery | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   const found = factoryVerifyPreselection(discovery);
   if (found === undefined) return resolve(msg("Required before delivering."));

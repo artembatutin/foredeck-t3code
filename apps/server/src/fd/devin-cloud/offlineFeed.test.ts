@@ -1,14 +1,12 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { MessageId, ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  MessageId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ThreadId,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_DEVIN_CLOUD_SETTINGS } from "@t3tools/provider-acp-registry/fd/devin-cloud";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
@@ -20,11 +18,11 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as TurnItemPositionStore from "../../orchestration-v2/TurnItemPositionStore.ts";
-import { makeDevinCloudAdapterV2 } from "./adapter.ts";
+import { makeDevinCloudAdapter } from "./adapter.ts";
 
 const testLayer = Layer.mergeAll(
   TestProviderHost.layer({ runBackgroundWork: false }).pipe(Layer.provide(NodeServices.layer)),
-  IdAllocator.layer,
+  IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
   TurnItemPositionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory)),
 );
 
@@ -85,7 +83,7 @@ it.effect(
         creationSource: "web",
       };
       const normalizedPrompt = yield* positions.normalize(prompt, 1);
-      const provider = yield* makeDevinCloudAdapterV2({
+      const provider = yield* makeDevinCloudAdapter({
         instanceId,
         apiKey: "test-key",
         settings: { ...DEFAULT_DEVIN_CLOUD_SETTINGS, enabled: true, organizationId: "org-test" },

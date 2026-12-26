@@ -1,4 +1,4 @@
-import type { GitCommandError } from "@t3tools/contracts";
+import type { GitCommandError } from "@t3tools/contracts/git";
 import type { FactoryBranchSettings } from "@t3tools/contracts/fd/factory";
 import {
   type WorkItemRef,

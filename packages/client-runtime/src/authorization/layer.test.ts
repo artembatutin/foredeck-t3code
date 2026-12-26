@@ -1,9 +1,9 @@
+import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthStandardClientScopes,
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -142,10 +142,9 @@ const makeHarness = Effect.fn("TestRemoteAuthorization.makeHarness")(function* (
         Effect.as(`proof:${proofInput.url}`),
       ),
   });
-  const authLayer =
-    input.directWebSocketHeaders === true
-      ? RemoteEnvironmentAuthorization.layerWithOptions({ directWebSocketHeaders: true })
-      : RemoteEnvironmentAuthorization.layer;
+  const authLayer = RemoteEnvironmentAuthorization.layerWithOptions(
+    input.directWebSocketHeaders === true ? { directWebSocketHeaders: true } : {},
+  );
   const layer = authLayer.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
@@ -207,11 +206,13 @@ const prepareDirectBearer = Effect.fn("TestRemoteAuthorization.prepareDirectBear
     Layer.provide(
       Layer.mergeAll(
         harness.layer,
+        // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- an unexpected call must fail the test
         Layer.succeed(ConnectionProfileStore.ConnectionProfileStore, {
           get: unused,
           put: unused,
           remove: unused,
         }),
+        // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- an unexpected call must fail the test
         Layer.succeed(ConnectionCredentialStore.ConnectionCredentialStore, {
           get: () => Effect.succeedSome(new BearerConnectionCredential({ token: "bearer-token" })),
           put: unused,
@@ -220,6 +221,7 @@ const prepareDirectBearer = Effect.fn("TestRemoteAuthorization.prepareDirectBear
         Layer.succeed(ClientCapabilities.PrimaryEnvironmentAuth, {
           bearerToken: Effect.succeedNone,
         }),
+        // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- an unexpected call must fail the test
         Layer.succeed(ClientCapabilities.SshEnvironmentGateway, {
           provision: unused,
           prepare: unused,

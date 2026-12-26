@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 import * as Cause from "effect/Cause";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -35,6 +36,7 @@ let container: HTMLElement;
 let action: ReviewWithAgentAction | null = null;
 
 function Probe() {
+  // oxlint-disable-next-line react/globals -- the test reads the hook's latest result.
   action = useReviewWithAgent(target);
   return null;
 }

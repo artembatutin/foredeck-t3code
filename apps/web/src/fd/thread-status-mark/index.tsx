@@ -5,6 +5,7 @@ import {
   CircleDashedIcon,
   CircleDotDashedIcon,
   GaugeIcon,
+  HandIcon,
   MessageCircleQuestionIcon,
   PlugIcon,
   PlugZapIcon,
@@ -13,7 +14,7 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 
-import type { SidebarThreadStatus } from "~/components/Sidebar.logic";
+import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { WorkingSpinner } from "~/fd/working-indicator";
 import { cn } from "~/lib/utils";
@@ -43,6 +44,7 @@ export type ThreadStatusMarkKind =
   | "waiting"
   | "approval"
   | "input"
+  | "action"
   | "limited"
   | "failed"
   | "woke"
@@ -69,6 +71,8 @@ export const THREAD_STATUS_MARKS: Record<
   waiting: { icon: CircleDotDashedIcon, className: "text-muted-foreground" },
   approval: { icon: ShieldQuestionIcon, className: "text-warning-foreground" },
   input: { icon: MessageCircleQuestionIcon, className: "text-work-mark-violet" },
+  // The agent waits on something the owner does outside the thread, so there is no question to open.
+  action: { icon: HandIcon, className: "text-work-mark-violet" },
   limited: { icon: GaugeIcon, className: "text-warning-foreground" },
   failed: { icon: CircleAlertIcon, className: "text-error-foreground" },
   woke: { icon: AlarmClockIcon, className: "text-warning-foreground" },
@@ -89,6 +93,9 @@ export const THREAD_STATUS_WORDS: Record<OwnWordKind, string | Msg> = {
   waiting: msg({ context: "thread status" })`Waiting`,
   approval: msg({ context: "thread status: needs approval" })`Approval`,
   input: msg({ context: "thread status: needs user input" })`Input`,
+  action: msg({
+    context: "thread status: the agent waits until the user does something outside the thread",
+  })`Needs you`,
   limited: msg({ context: "thread status: usage limited" })`Limited`,
   failed: msg({ context: "thread status" })`Failed`,
   woke: msg({ context: "thread status: woke from snooze" })`Woke`,
@@ -109,7 +116,7 @@ export interface ThreadStatusMarkChoice {
  * asks of the owner, its failure, a snooze it woke from, its Factory delivery, then an unseen finish.
  */
 export function threadStatusMark(input: {
-  readonly status: SidebarThreadStatus;
+  readonly status: ThreadListStatus;
   readonly isWoke: boolean;
   readonly isUnread: boolean;
   readonly factoryStatus: { readonly word: string; readonly tone: string } | null;
@@ -124,12 +131,15 @@ export function threadStatusMark(input: {
     case "working":
     case "approval":
     case "input":
+    case "action":
     case "limited":
     case "failed":
       return own(status);
     case "waiting":
       if (factoryStatus === null) return own("waiting");
       break;
+    // Foredeck has no guest links, so a waiting guest is no status.
+    case "request":
     case "ready":
       break;
   }
@@ -171,12 +181,18 @@ export function UnseenFinishDot(props: { label: string; className?: string }) {
   );
 }
 
+export interface ResolvedThreadStatusMark {
+  readonly kind: ThreadStatusMarkKind;
+  readonly label: string;
+  readonly className: string;
+}
+
 /** A thread's mark with its word resolved and its tone, for a sidebar row; a goal's work reads Goal. */
-export function useThreadStatusMark(
+export function resolveThreadStatusMark(
   input: Parameters<typeof threadStatusMark>[0] & { readonly goalActive: boolean },
-): { kind: ThreadStatusMarkKind; label: string; className: string } | null {
-  const gt = useGT();
-  const messages = useMessages();
+  gt: ReturnType<typeof useGT>,
+  messages: ReturnType<typeof useMessages>,
+): ResolvedThreadStatusMark | null {
   const choice = threadStatusMark(input);
   if (choice === null) return null;
   const label =

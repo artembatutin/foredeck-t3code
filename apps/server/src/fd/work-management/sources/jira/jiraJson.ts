@@ -479,7 +479,7 @@ export const toSummary = (
     nativeId: issue.id,
     updatedAt: updated === null ? null : normalizeTimestamp(updated),
     ...(created === undefined ? {} : { createdAt: created }),
-    revision: updated ?? `${issue.id}`,
+    revision: updated ?? issue.id,
     invalid: null,
   };
 };

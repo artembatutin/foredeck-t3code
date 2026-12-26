@@ -1,14 +1,15 @@
+import {
+  formatCompactRelativeTime,
+  formatRelativeTimeLabel,
+} from "@t3tools/client-runtime/relative-time";
+import { useMessages } from "gt-react";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "../../lib/utils";
-import {
-  formatDateTimeTimestamp,
-  formatRelativeTime,
-  formatRelativeTimeLabel,
-} from "../../timestampFormat";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 
 /** A row that only opens something, such as a project: a button holding a glyph and two lines. */
 export function FdListRow({
@@ -74,6 +75,7 @@ export function FdRelativeTime({
   className?: string;
 }) {
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const messages = useMessages();
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
   return (
     <Tooltip>
@@ -85,7 +87,9 @@ export function FdRelativeTime({
           />
         }
       >
-        {short ? formatRelativeTime(at, nowMs)?.value : formatRelativeTimeLabel(at)}
+        {short
+          ? formatCompactRelativeTime(at, messages, nowMs)
+          : formatRelativeTimeLabel(at, messages)}
       </TooltipTrigger>
       <TooltipPopup>{formatDateTimeTimestamp(at, timestampFormat)}</TooltipPopup>
     </Tooltip>

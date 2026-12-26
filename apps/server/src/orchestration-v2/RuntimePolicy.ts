@@ -1,13 +1,9 @@
-import {
-  isRuntimeModeAbove,
-  managedRuntimeModeCeilingMessage,
-  ModelSelection,
-  OrchestrationV2AppThread,
-  ProjectId,
-  ProviderInstanceId,
-  RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { managedRuntimeModeCeilingMessage } from "@t3tools/contracts/managedPolicy";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { isRuntimeModeAbove, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -17,6 +13,7 @@ import * as Schema from "effect/Schema";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import { RepositorySet, resolveRuntimeWorkspace } from "../fd/multirepo/index.ts";
@@ -75,7 +72,8 @@ export interface RuntimePolicyV2Shape {
   readonly resolve: (input: {
     readonly thread: OrchestrationV2AppThread;
     readonly modelSelection: ModelSelection;
-  }) => Effect.Effect<ProviderAdapter.ProviderAdapterV2RuntimePolicy, RuntimePolicyV2Error>;
+    readonly includeWorkspace?: boolean;
+  }) => Effect.Effect<ProviderAdapter.ProviderAdapterRuntimePolicy, RuntimePolicyV2Error>;
 }
 
 export class RuntimePolicyV2 extends Context.Service<RuntimePolicyV2, RuntimePolicyV2Shape>()(
@@ -147,15 +145,18 @@ export const layerFromProjectStore: Layer.Layer<
   | RepositorySet.RepositorySet
   | ServerSettings.ServerSettingsService
   | WorkspaceFolders.WorkspaceFolders
+  | AgentSourceControlEnvironment.AgentSourceControlEnvironment
 > = Layer.effect(
   RuntimePolicyV2,
   Effect.gen(function* () {
     const projects = yield* ProjectStore.ProjectStoreV2;
+    const agentEnvironment = yield* AgentSourceControlEnvironment.AgentSourceControlEnvironment;
     const repositories = yield* RepositorySet.RepositorySet;
     const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     // The same ceiling the orchestrator enforces, fixed for the server's life.
-    const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const { managedPolicy } = serverSettings;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
     return RuntimePolicyV2.of({
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
@@ -166,19 +167,35 @@ export const layerFromProjectStore: Layer.Layer<
             ? undefined
             : (yield* instance.snapshot.getSnapshot).supportedRuntimeModes;
         // The turn can still run in its own cwd, as a single-folder thread does.
-        const trackedFolders = workspaceFolders
-          .forThread({
+        const trackedFolders = Effect.suspend(() =>
+          workspaceFolders.forThread({
             projectId: input.thread.projectId,
             worktreePath: input.thread.worktreePath,
-          })
-          .pipe(
-            Effect.catch((cause) =>
-              Effect.logWarning("Could not resolve the thread's tracked folders.", cause).pipe(
-                Effect.as(undefined),
+          }),
+        ).pipe(
+          Effect.catch((cause) =>
+            Effect.logWarning("Could not resolve the thread's tracked folders.", cause).pipe(
+              Effect.as(undefined),
+            ),
+          ),
+          Effect.map((workspace) =>
+            workspace === undefined || workspace.folders.length === 0 ? {} : { workspace },
+          ),
+        );
+        // A GitHub token set on the provider instance itself names who that agent is.
+        const checkoutEnvironment = (cwd: string) =>
+          serverSettings.getSettings.pipe(
+            Effect.map((settings) =>
+              (settings.providerInstances[input.modelSelection.instanceId]?.environment ?? []).some(
+                (variable) => variable.name === "GH_TOKEN" || variable.name === "GITHUB_TOKEN",
               ),
             ),
-            Effect.map((workspace) =>
-              workspace === undefined || workspace.folders.length === 0 ? {} : { workspace },
+            Effect.orElseSucceed(() => false),
+            Effect.flatMap((instanceSetsToken) =>
+              instanceSetsToken ? Effect.succeed({}) : agentEnvironment.forCheckout(cwd),
+            ),
+            Effect.map((environment) =>
+              Object.keys(environment).length === 0 ? {} : { environment },
             ),
           );
         if (input.thread.workspaceBinding !== undefined) {
@@ -218,14 +235,19 @@ export const layerFromProjectStore: Layer.Layer<
                 }),
             ),
           );
-          return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+          return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
             runtimeMode: RepositorySet.isMultiRepo(binding.repositories)
               ? input.thread.runtimeMode
               : providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
             interactionMode: input.thread.interactionMode,
             ...workspace,
             ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
-            ...(RepositorySet.isMultiRepo(binding.repositories) ? {} : yield* trackedFolders),
+            ...(input.includeWorkspace === false
+              ? {}
+              : {
+                  ...(RepositorySet.isMultiRepo(binding.repositories) ? {} : yield* trackedFolders),
+                  ...(yield* checkoutEnvironment(workspace.cwd)),
+                }),
           });
         }
         const cwd =
@@ -253,12 +275,22 @@ export const layerFromProjectStore: Layer.Layer<
               }),
             ),
           ));
-        return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        const policy = {
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
-          ...(yield* trackedFolders),
+        };
+        if (input.includeWorkspace === false)
+          return ProviderAdapter.ProviderAdapterRuntimePolicy.make(policy);
+        const [workspace, environment] = yield* Effect.all(
+          [trackedFolders, checkoutEnvironment(cwd)],
+          { concurrency: 2 },
+        );
+        return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+          ...policy,
+          ...workspace,
+          ...environment,
         });
       }),
     });
@@ -290,7 +322,7 @@ export function layerWithOverride(
                   }),
                 );
               return Effect.succeed(
-                ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+                ProviderAdapter.ProviderAdapterRuntimePolicy.make({
                   ...policy,
                   ...(override.cwd === undefined ? {} : { cwd: override.cwd }),
                   ...(override.approvalPolicy === undefined

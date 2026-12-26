@@ -12,7 +12,7 @@ import {
   workRowMeta,
   workTimeStartedAt,
 } from "@t3tools/client-runtime/fd/work-management";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import {
   type WorkItemDetail as WorkItemDetailValue,
@@ -33,7 +33,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };
@@ -111,7 +111,7 @@ vi.mock("../../composerDraftStore", () => ({ useComposerDraftStore: {} }));
 vi.mock("../../hooks/useHandleNewThread", () => ({ useNewThreadHandler: () => vi.fn() }));
 const threadShells = vi.hoisted(() => ({ current: [] as ReadonlyArray<unknown> }));
 vi.mock("../../state/entities", () => ({
-  useThreadShells: () => threadShells.current,
+  useQuietThreadShells: () => threadShells.current,
   useAllEnvironmentShellsBootstrapped: () => true,
 }));
 // The source's items, as the Add link picker's search reads them: matched by key or title.

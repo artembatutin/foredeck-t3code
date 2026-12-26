@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { ThreadId } from "@t3tools/contracts";
-import { CommandId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

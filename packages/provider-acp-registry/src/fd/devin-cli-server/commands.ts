@@ -1,5 +1,5 @@
 import { readCommandOutput } from "./commandOutput.ts";
-import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts";
+import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";

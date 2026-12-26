@@ -1,4 +1,4 @@
-import type { PullRequestCheck } from "@t3tools/contracts";
+import type { PullRequestCheck } from "@t3tools/contracts/pullRequest";
 
 import { boundedSonarMessage } from "./errors.ts";
 import type { SonarServer } from "./sonar/SonarApi.ts";

@@ -1,4 +1,4 @@
-import type { RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -191,7 +191,7 @@ const make = Effect.gen(function* () {
       ),
       // A native wake can be kept for long, so its dispatch is judged when it runs, not when it
       // was handed; `allowed` lets a kept one that may not run yet wait rather than be lost.
-      // @effect-diagnostics-next-line effectFnOpportunity:off - only the gate's generic signature infers this turn's requirements as never.
+      // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- only the gate's generic signature infers this turn's requirements as never.
       hand: (turn, dispatch, options) =>
         Effect.flatMap(route(turn), (to) =>
           to.type === "inline"

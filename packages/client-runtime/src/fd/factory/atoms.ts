@@ -1,10 +1,14 @@
-import { type EnvironmentId, type ServerConfig, WS_METHODS } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { type ServerConfig } from "@t3tools/contracts/server";
 import type { FactoryDeliveryRefInput, FactorySupport } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentRegistry } from "../../connection/registry.ts";
 import * as EnvironmentSupervisor from "../../connection/supervisor.ts";

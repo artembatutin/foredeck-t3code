@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -5,21 +6,20 @@ import {
   AuthSettingsWriteScope,
   AuthWorkReadScope,
   AuthWorkWriteScope,
-  CommandId,
+} from "@t3tools/contracts/auth";
+import { CommandId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
   type OrchestrationV2RunStatus,
   type OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { type WorkItemRef, workItemScopeChanged } from "@t3tools/contracts/fd/work-management";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -184,7 +184,12 @@ const workLayer = WorkManagement.WorkService.layer.pipe(
 
 /** Work's link sweep; its event tails are never started. */
 const reactorLayer = WorkManagement.WorkSyncReactor.layer.pipe(
-  Layer.provide(Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({})),
+  Layer.provide(
+    Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({
+      eventLogId: "event-log",
+      holdsCursor: () => true,
+    }),
+  ),
   Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({})),
   Layer.provide(
     Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({ requestSync: () => Effect.void }),
@@ -206,7 +211,7 @@ const makeLayer = (world: World) =>
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(
       Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-        resolveLink: () => undefined,
+        resolveLink: () => Effect.undefined,
       }),
     ),
     Layer.provideMerge(GitVcsDriver.layer),

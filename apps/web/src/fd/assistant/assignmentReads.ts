@@ -3,10 +3,11 @@ import {
   factoryDeliveryFamily,
   type FactoryDeliveryFamily,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useEnvironmentQuery } from "../../state/query";
 import { factoryEnvironment } from "../factory";

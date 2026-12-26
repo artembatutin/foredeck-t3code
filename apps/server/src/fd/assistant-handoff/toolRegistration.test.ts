@@ -1,14 +1,19 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { McpServer } from "effect/ai";
+import * as McpServer from "effect/ai/McpServer";
 
 import { AssetSigner } from "../../assets/AssetSigner.ts";
 import { ServerSecretStore } from "../../auth/ServerSecretStore.ts";
 import { ServerConfig } from "../../config.ts";
+import { HomeWidgetService } from "../../homeWidgets.ts";
+import { McpSignIn } from "../../mcpApps/McpSignIn.ts";
+import { PullRequestSyncReactor } from "../../orchestration-v2/PullRequestSyncReactor.ts";
+import { WorkspaceFolders } from "../../workspace/WorkspaceFolders.ts";
 import { DeviceService } from "../../device/DeviceService.ts";
 import { ServerEnvironment } from "../../environment/ServerEnvironment.ts";
 import { GitWorkflowService } from "../../git/GitWorkflowService.ts";
@@ -35,7 +40,7 @@ import { PullRequestReviewGuideService } from "../../pullRequest/PullRequestRevi
 import { PullRequestService } from "../../pullRequest/PullRequestService.ts";
 import { EnvironmentThemeService } from "../../environmentTheme.ts";
 import { FeedbackStore } from "../../feedback/FeedbackStore.ts";
-import * as HandoffTestkit from "../../peer/handoff/ThreadHandoff.testkit.ts";
+import * as HandoffTestkit from "../../../testkit/ThreadHandoffFixtures.ts";
 import { HostResources } from "../../resourceTelemetry/HostResources.ts";
 import { ThreadImportService } from "../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadViewers from "../../orchestration-v2/ThreadViewers.ts";
@@ -69,6 +74,10 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(FeedbackStore)({}),
   HandoffTestkit.layerUnused,
   Layer.mock(HostResources)({}),
+  Layer.mock(HomeWidgetService)({}),
+  Layer.mock(McpSignIn)({}),
+  Layer.mock(PullRequestSyncReactor)({}),
+  Layer.mock(WorkspaceFolders)({}),
   Layer.mock(GitManager)({}),
   Layer.mock(GitVcsDriver)({}),
   Layer.mock(GitWorkflowService)({}),
@@ -87,7 +96,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ProviderAdapterRegistryV2)({}),
   Layer.mock(ProviderRegistry)({}),
   Layer.mock(PullRequestReviewGuideService)({}),
-  Layer.mock(PullRequestService)({}),
+  Layer.mock(PullRequestService)({ pollsChecks: () => false }),
   Layer.mock(EnvironmentThemeService)({}),
   Layer.mock(RemoteDelegation)({}),
   Layer.mock(ScheduledTaskService)({}),

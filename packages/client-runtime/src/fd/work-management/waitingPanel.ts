@@ -1,4 +1,4 @@
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type WorkHeldResult,
   type WorkProposal,
@@ -8,7 +8,7 @@ import {
   type WorkThreadLink,
   type WorkWaitingKind,
 } from "@t3tools/contracts/fd/work-management";
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -171,7 +171,7 @@ export const workWaitingPanel = (input: {
  */
 export const workWaitingLine = (
   panel: Pick<WorkWaitingPanel, "kind" | "held" | "markDone" | "start" | "proposed" | "unproposed">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   const { kind, held } = panel;
   if (panel.proposed) return resolve(WORK_WAITING_PROPOSED);

@@ -16,8 +16,9 @@ describe("Foredeck desktop startup appearance", () => {
   });
 
   it("reports database upgrade progress in place of the WSL label", () => {
-    const url = buildConnectingSplashDataUrl(false, { current: 2, total: 5 });
+    const url = buildConnectingSplashDataUrl(false, { current: 2, total: 5, long: true });
     const html = decodeURIComponent(url.slice(url.indexOf(",") + 1));
-    expect(html).toContain('role="status">Upgrading database (2 of 5)');
+    expect(html).toContain('role="status">Finishing update · step 2 of 5');
+    expect(html).toContain("This step can take a while.");
   });
 });

@@ -9,11 +9,8 @@ import {
   factoryStartSetupSave,
   factoryStartSetupText,
 } from "@t3tools/client-runtime/fd/factory";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  resolveProjectProviderInstanceEnabled,
-} from "@t3tools/contracts";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
 import type { FactoryCommandDiscovery } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkSourceKind } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";

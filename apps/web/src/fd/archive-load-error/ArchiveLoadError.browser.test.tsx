@@ -1,5 +1,5 @@
 import appCss from "~/index.css?inline";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -49,7 +49,7 @@ vi.mock("../../components/ProjectFavicon", () => ({ ProjectFavicon: () => null }
 const loadedSnapshot = {
   environmentId: "env-a",
   snapshot: {
-    projects: [{ id: "project-a", title: "Alpha" }],
+    projects: [{ id: "project-a", title: "Alpha", workspaceRoot: "/work/alpha" }],
     threads: [
       {
         id: "thread-a",

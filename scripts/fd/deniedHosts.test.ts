@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Runs the check against fixture trees on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs the check against fixture trees on disk.
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";

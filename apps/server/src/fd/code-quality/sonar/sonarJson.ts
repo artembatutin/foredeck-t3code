@@ -144,6 +144,7 @@ const answer =
     Effect.fromOption(decode(body)).pipe(
       Effect.mapError(
         () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- an empty Option carries nothing to keep.
           new CodeQualityUnavailable({
             detail: `SonarQube answered ${operation} in a form this version cannot read.`,
           }),

@@ -6,7 +6,7 @@ import {
   WORK_READ_SCOPE,
   workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   WorkManagementFeature,
   WorkManagementSupport,
@@ -14,7 +14,7 @@ import type {
   WorkThreadLink,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useConnectedEnvironmentIds } from "../../state/environments";

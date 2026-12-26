@@ -1,12 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
 import {
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
   SourceControlProviderError,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import {
   type WorkItemDetail,
   WorkItemId,

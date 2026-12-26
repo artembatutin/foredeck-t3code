@@ -1,10 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { FactoryDeliveryId, type FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import { WorkItemId } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";

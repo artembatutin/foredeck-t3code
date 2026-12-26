@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type ProjectId, type ThreadId } from "@t3tools/contracts";
+import { type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   changedSinceLink,
   WorkItemId,

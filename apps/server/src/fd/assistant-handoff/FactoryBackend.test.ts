@@ -1,4 +1,5 @@
-import { ProjectId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

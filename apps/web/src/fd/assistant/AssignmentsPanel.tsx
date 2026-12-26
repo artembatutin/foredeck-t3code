@@ -4,7 +4,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import type { FactoryItemFact } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
-import type { AssistantOverview, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { AssistantOverview } from "@t3tools/contracts/fd/assistant";
 import { isProjectAssistantThread } from "@t3tools/shared/fd/assistant";
 import {
   BriefcaseBusinessIcon,
@@ -13,7 +15,7 @@ import {
   LightbulbIcon,
   WifiOffIcon,
 } from "lucide-react";
-import { useProjects, useThreadShell, useThreadShells } from "~/state/entities";
+import { useProjects, useThreadShell, useQuietThreadShells } from "~/state/entities";
 import { useEnvironment } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
@@ -66,14 +68,14 @@ type Assignment = AssistantOverview["assignments"][number];
 
 export { OVERVIEW_CHANGE_SETTLE_MS };
 
-export const ASSIGNMENT_STATUS_TONE = {
+const ASSIGNMENT_STATUS_TONE = {
   success: "success",
   error: "danger",
   warning: "attention",
   neutral: "neutral",
 } as const satisfies Record<ReturnType<typeof assignmentStatus>["tone"], FdTone>;
 
-export const IDEA_STAGE_TONE = {
+const IDEA_STAGE_TONE = {
   discussion: "neutral",
   capturing: "neutral",
   captured: "neutral",
@@ -134,7 +136,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
   const control = useAtomCommand(controlAssignment);
   const allowed = useAtomValue(controlAssignment.permissionAtom(threadRef.environmentId));
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useQuietThreadShells();
   const manager = useThreadShell(threadRef);
   const connected = useEnvironment(threadRef.environmentId)?.connection.phase === "connected";
   const completedRunId = manager?.latestRun?.completedAt == null ? null : manager.latestRun.runId;

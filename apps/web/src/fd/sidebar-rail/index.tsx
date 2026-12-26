@@ -1,6 +1,10 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { PenIcon, SettingsIcon } from "lucide-react";
@@ -8,11 +12,7 @@ import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { memo } from "react";
 
 import { ProjectFavicon, type ProjectFaviconProject } from "~/components/ProjectFavicon";
-import {
-  hasUnseenCompletion,
-  resolveSidebarRowStatus,
-  resolveThreadLastVisitedAt,
-} from "~/components/Sidebar.logic";
+import { resolveThreadLastVisitedAt } from "~/components/Sidebar.logic";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip";
 import { useFactoryThreadStatus } from "~/fd/factory";
 import { ThreadStatusMarkIcon, threadStatusMark } from "~/fd/thread-status-mark";
@@ -47,7 +47,7 @@ const RailThread = memo(function RailThread(props: {
     (state) => state.threadLastVisitedAtById[props.threadKey],
   );
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
-  const status = resolveSidebarRowStatus({ ...thread, lastVisitedAt });
+  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
   const factoryStatus = useFactoryThreadStatus(thread.environmentId, thread.id);
   const mark = threadStatusMark({
     status,

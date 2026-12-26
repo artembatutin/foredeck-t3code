@@ -4,9 +4,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, T } from "gt-react";
+import { msg, mSource, T } from "gt-react";
 import { BotIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -17,7 +18,7 @@ import { ITEM_ICON_CLASS } from "../../components/CommandPalette.logic";
 import { MenuItem } from "../../components/ui/menu";
 import { toastManager } from "../../components/ui/toast";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -68,8 +69,8 @@ export function useStartReview() {
     if (isAtomCommandInterrupted(result)) return;
     toastManager.add({
       type: "error",
-      title: m(msg("Could not start the review")),
-      description: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? undefined,
+      title: mSource(msg("Could not start the review")),
+      description: thrownErrorMessage(squashAtomCommandFailure(result), mSource) ?? undefined,
     });
   };
   return { starting, start };
@@ -142,7 +143,7 @@ export function useAgentReviewShortcut(
 
 /** The palette's "Review this pull request" while a pull request that offers it is open. */
 export function useAgentReviewPaletteActions(
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<CommandPaletteActionItem> {
   const target = useOpenReviewTarget((state) => state.target);
   const { start } = useStartReview();

@@ -1,7 +1,8 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 import { expect, it } from "@effect/vitest";
-import { PreviewSessionLookupError } from "@t3tools/contracts";
+import { PreviewSessionLookupError } from "@t3tools/contracts/preview";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { MenuAction } from "@react-native-menu/menu";
 import { vi } from "vite-plus/test";
 

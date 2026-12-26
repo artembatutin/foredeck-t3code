@@ -1,9 +1,7 @@
-import {
-  MULTIREPO_PROTOCOL_VERSION,
-  type RuntimeMode,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
+import { MULTIREPO_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export function repositoryExecutionBlockReason(
@@ -16,7 +14,7 @@ export function repositoryExecutionBlockReason(
       | undefined;
     readonly runtimeMode: RuntimeMode;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (!input.isMultiRepository) return null;
   if (input.serverProtocolVersion !== MULTIREPO_PROTOCOL_VERSION)

@@ -1,4 +1,5 @@
-import { type AssistantOverview, ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type AssistantOverview } from "@t3tools/contracts/fd/assistant";
 import { projectAssistantThreadId } from "@t3tools/shared/fd/assistant";
 import { describe, expect, it } from "vite-plus/test";
 

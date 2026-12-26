@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import { useEnvironmentQuery } from "../../state/query";
 import { type CodeQualityLineGroup, groupByLine, groupVersion } from "./annotations.logic";

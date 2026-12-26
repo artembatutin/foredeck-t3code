@@ -4,8 +4,8 @@ import type * as AcpSchema from "effect-acp/compat";
 import * as AcpErrors from "effect-acp/errors";
 import type { AcpToolCallState } from "@t3tools/provider-acp/server/runtimeModel";
 import type {
-  AcpAdapterV2ExtensionContext,
-  AcpAdapterV2SubagentUpdate,
+  AcpAdapterExtensionContext,
+  AcpAdapterSubagentUpdate,
 } from "@t3tools/provider-acp/server/adapter";
 
 import { copilotUsageEvents, makeCopilotUsageReporter } from "../fd/copilot-usage/index.ts";
@@ -110,7 +110,7 @@ export function makeCopilotSubagentRouting() {
     }
   };
 
-  const registerExtensions = (context: AcpAdapterV2ExtensionContext) => {
+  const registerExtensions = (context: AcpAdapterExtensionContext) => {
     const reportUsage = makeCopilotUsageReporter(context.reportUsage);
     return context.runtime.handleExtNotification(
       COPILOT_SESSION_EVENT,
@@ -251,7 +251,7 @@ export function makeCopilotSubagentRouting() {
 
 export function extractCopilotSubagentUpdate(
   tool: AcpToolCallState,
-): AcpAdapterV2SubagentUpdate | undefined {
+): AcpAdapterSubagentUpdate | undefined {
   const input = record(tool.data.rawInput);
   if (typeof input?.agent_type !== "string" || typeof input.prompt !== "string") return undefined;
   const output = record(tool.data.rawOutput)?.content;

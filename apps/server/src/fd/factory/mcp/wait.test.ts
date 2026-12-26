@@ -1,12 +1,7 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import {
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
-  EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  type ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { EnvironmentId, type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -15,7 +10,7 @@ import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { Tool } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
 
 // Loaded before the MCP modules, as the core toolkit tests do, so their import cycle resolves.
 import "../../../orchestration-v2/ThreadLaunchService.ts";

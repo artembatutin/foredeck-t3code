@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Runs real git and node processes in fixture repositories.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -10,7 +10,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import {
@@ -218,7 +219,7 @@ describe("refFromArgs", () => {
 const killedOutput = [
   "check:changed: 4 files since 8012b72da5ab (origin/main)",
   "",
-  "> vp lint  pass  2.1s",
+  "> vp check  pass  2.1s",
   "",
   "> vp test (3 files)  TIMEOUT  killed after 900s",
   "",

@@ -1,7 +1,7 @@
-import { Cause } from "effect";
-import { RpcClientError } from "effect/rpc";
+import * as Cause from "effect/Cause";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 
 import { assignmentActionError } from "./assignmentActionError";

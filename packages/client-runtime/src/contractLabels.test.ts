@@ -1,9 +1,12 @@
-// @effect-diagnostics nodeBuiltinImport:off - one case reads contractLabels.ts from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- one case reads contractLabels.ts from disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { RUN_STOPPED_BY_PROVIDER_REASON, RUN_STOPPED_BY_USER_REASON } from "@t3tools/contracts";
-import { mFallback } from "gt-i18n";
+import {
+  RUN_STOPPED_BY_PROVIDER_REASON,
+  RUN_STOPPED_BY_USER_REASON,
+} from "@t3tools/contracts/orchestrationV2";
+import { mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -14,7 +17,7 @@ import {
 } from "./contractLabels.ts";
 
 describe("runStopReasonLabel", () => {
-  const german = ((message, options) => `de: ${mFallback(message, options)}`) as M;
+  const german = ((message, options) => `de: ${mSource(message, options)}`) as M;
 
   it("translates the reasons the server writes when no one gave one", () => {
     expect(runStopReasonLabel(RUN_STOPPED_BY_USER_REASON, german)).toBe("de: Stopped by user");

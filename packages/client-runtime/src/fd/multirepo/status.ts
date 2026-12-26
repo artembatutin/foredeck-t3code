@@ -1,9 +1,6 @@
-import type {
-  ProjectRepository,
-  RepositoryTarget,
-  VcsStatusStreamEvent,
-  VcsStatusSubscriptionInput,
-} from "@t3tools/contracts";
+import type { RepositoryTarget } from "@t3tools/contracts/fd/multirepo";
+import type { VcsStatusStreamEvent, VcsStatusSubscriptionInput } from "@t3tools/contracts/git";
+import type { ProjectRepository } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";

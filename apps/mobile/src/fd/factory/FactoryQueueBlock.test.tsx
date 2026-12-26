@@ -1,11 +1,13 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_AUTOPILOT_LABEL,
   FACTORY_NEEDS_OWNER_LABEL,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
-import { Cause, Schema } from "effect";
+import * as Cause from "effect/Cause";
+import * as Schema from "effect/Schema";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

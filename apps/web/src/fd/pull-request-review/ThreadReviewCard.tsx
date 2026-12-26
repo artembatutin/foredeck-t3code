@@ -12,16 +12,17 @@ import {
   type EnvironmentProject,
   threadRuntimeIsActive,
 } from "@t3tools/client-runtime/state/shell";
-import type { PullRequestReviewVerdict, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PullRequestReviewVerdict } from "@t3tools/contracts/pullRequest";
 import type {
   AgentReviewConcern,
   AgentReviewProposal,
   AgentReviewWriteResult,
 } from "@t3tools/contracts/fd/agent-review";
-import { select, T, useGT, useMessages } from "gt-react";
+import { mSource, select, T, useGT, useMessages } from "gt-react";
 import { CircleAlertIcon, TriangleAlertIcon, Undo2Icon, XIcon } from "lucide-react";
 import { FdCard, FdDisclosureChevron } from "../list-rows";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
 
 import { changeRequestTermKind } from "../../components/pullRequest/changeRequestTerm";
@@ -39,7 +40,6 @@ import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Textarea } from "../../components/ui/textarea";
 import { Toggle } from "../../components/ui/toggle";
-import { m } from "../../i18n/messages";
 import { newMessageId } from "../../lib/utils";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useThreadShell } from "../../state/entities";
@@ -643,7 +643,7 @@ function ChangeRequestPanel({
     if (result._tag === "Success") return onClose();
     if (isAtomCommandInterrupted(result)) return;
     setError(
-      thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+      thrownErrorMessage(squashAtomCommandFailure(result), mSource) ??
         gt`Could not send the change request.`,
     );
   };

@@ -1,7 +1,8 @@
 // What a run touched, for a person reading the run: the pull request that started it or that a
 // step merged. Anything that touches something calls `noteReference`; a new kind of thing is a
 // new caller, and nothing else changes.
-import { type PullRequestRef, WorkflowReferenceKind } from "@t3tools/contracts";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import { WorkflowReferenceKind } from "@t3tools/contracts/workflow";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

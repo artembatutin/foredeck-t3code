@@ -1,4 +1,4 @@
-import type { RepositoryTarget } from "@t3tools/contracts";
+import type { RepositoryTarget } from "@t3tools/contracts/fd/multirepo";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
 import {
   resolveMediaSource,

@@ -1,5 +1,5 @@
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
-import type { AcpAdapterV2Flavor } from "@t3tools/provider-acp/server/adapter";
+import type { AcpAdapterFlavor } from "@t3tools/provider-acp/server/adapter";
 import * as Effect from "effect/Effect";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
@@ -47,7 +47,7 @@ interface TurnOutput {
 }
 
 /** Watches each root session's turn output so a turn of only refusal lines ends failed. */
-export function withDevinExecutionFailures(flavor: AcpAdapterV2Flavor): AcpAdapterV2Flavor {
+export function withDevinExecutionFailures(flavor: AcpAdapterFlavor): AcpAdapterFlavor {
   const turns = new Map<string, TurnOutput>();
   const observe = (notification: EffectAcpSchema.SessionNotification) => {
     const turn = turns.get(notification.sessionId);
@@ -63,7 +63,7 @@ export function withDevinExecutionFailures(flavor: AcpAdapterV2Flavor): AcpAdapt
       turn.other = true;
     }
   };
-  type WatchPromptOutcome = NonNullable<AcpAdapterV2Flavor["watchPromptOutcome"]>;
+  type WatchPromptOutcome = NonNullable<AcpAdapterFlavor["watchPromptOutcome"]>;
   const watchPromptOutcome: WatchPromptOutcome = Effect.fn(
     "DevinExecutionFailure.watchPromptOutcome",
   )(function* (sessionId: string, turnStart?: Parameters<WatchPromptOutcome>[1]) {

@@ -47,7 +47,9 @@ import {
   setFactoryRoleOption,
   updateFactoryReviewer,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ProjectId, ServerProvider } from "@t3tools/contracts";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   type FactoryCommandDiscovery,
   type FactoryCommandProposal,
@@ -78,7 +80,6 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SettingsScreen } from "../../features/settings/components/SettingsScreen";
 import { formatScheduledTaskInterval } from "../../features/settings/scheduledTaskPresentation";
 import { openSettings } from "../../features/settings/settings-navigation";
-import { relativeTime } from "../../lib/time";
 import { useProject, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -323,7 +324,7 @@ function MainCheckStatus({
       <ListSection
         footer={factoryMainCheckText(
           last,
-          (at) => gt`${{ time: relativeTime(at, undefined, messages) }} ago`,
+          (at) => formatRelativeTimeLabel(at, messages),
           running === null && factoryMainCheckOnHold(saved, last),
           messages,
           running,

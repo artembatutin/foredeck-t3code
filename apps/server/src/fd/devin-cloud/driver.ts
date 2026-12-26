@@ -1,4 +1,5 @@
-import { TextGenerationError, type ServerProvider } from "@t3tools/contracts";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import {
   DEFAULT_DEVIN_CLOUD_SETTINGS,
   DevinCloudSettings,
@@ -18,7 +19,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 
-import { DEVIN_CLOUD_DRIVER_KIND, makeDevinCloudAdapterV2 } from "./adapter.ts";
+import { DEVIN_CLOUD_DRIVER_KIND, makeDevinCloudAdapter } from "./adapter.ts";
 import { makeDevinCloudClient } from "./api.ts";
 
 export type DevinCloudDriverEnv =
@@ -176,7 +177,7 @@ export const DevinCloudDriver: ProviderDriver<DevinCloudSettings, DevinCloudDriv
           }),
       ),
     );
-    const orchestrationAdapter = yield* makeDevinCloudAdapterV2({ instanceId, settings, apiKey });
+    const orchestrationAdapter = yield* makeDevinCloudAdapter({ instanceId, settings, apiKey });
     return {
       instanceId,
       driverKind: DEVIN_CLOUD_DRIVER_KIND,

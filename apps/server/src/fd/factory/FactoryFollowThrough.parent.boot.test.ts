@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { CommandId, type RunId } from "@t3tools/contracts";
+import { CommandId, type RunId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -835,9 +835,9 @@ describe("Factory follow-through of a parent whose lost PR stage watched among o
 
 describe("Factory follow-through of a parent whose lost PR stage result cannot be read", () => {
   it.live.each([
-    { then: "resumes once the records read again", cancel: false },
-    { then: "is cancelled while they cannot, and the next boot ends the watch", cancel: true },
-  ])("refuses a resume while it cannot recover what the stage published, and $then", ({ cancel }) =>
+    { next: "resumes once the records read again", cancel: false },
+    { next: "is cancelled while they cannot, and the next boot ends the watch", cancel: true },
+  ])("refuses a resume while it cannot recover what the stage published, and $next", ({ cancel }) =>
     withProject(
       verifyCommands.passes,
       (world) =>

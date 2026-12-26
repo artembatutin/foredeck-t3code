@@ -3,7 +3,7 @@ import {
   type WorkStatusMark as WorkStatusMarkKind,
   workVersionFilterChoices,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkSourceId, WorkVersion } from "@t3tools/contracts/fd/work-management";
 import { part, plural, T, useGT } from "gt-react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ListFilterIcon } from "lucide-react";

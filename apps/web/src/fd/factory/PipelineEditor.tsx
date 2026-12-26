@@ -13,7 +13,7 @@ import {
   updateFactoryReviewer,
   withFactoryProjectRepositories,
 } from "@t3tools/client-runtime/fd/factory";
-import type { ModelSelection } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - A synchronous report over committed catalogs; it does not start an application runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- A synchronous report over committed catalogs; it does not start an application runtime.
 // Lists fork-only catalog keys whose value in another locale still equals the English seed, or
 // is not shaped like it: the runtime reads a string where English has a string.
 import * as NodeChildProcess from "node:child_process";

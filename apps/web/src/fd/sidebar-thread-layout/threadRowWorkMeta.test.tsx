@@ -1,5 +1,6 @@
 import type { FactoryThreadGroup } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance } from "react-test-renderer";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -22,7 +23,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: ({ children }: { children: ReactNode }) => children,
   };
 });
@@ -115,11 +116,12 @@ function cardRow(
           settlementSupported
           snoozeSupported={false}
           pinningSupported
+          multiplePullRequestsSupported
+          snoozedUntil={null}
           isPinned={false}
           dropVerb={null}
           dragOverPinned={false}
           sweepAction={null}
-          snoozeWakeLabelText={null}
           wokeAt={null}
           isActive={false}
           isRouteThread={false}

@@ -1,5 +1,5 @@
-import type { ThreadTokenUsageSnapshot } from "@t3tools/contracts";
-import type { AcpAdapterV2ExtensionContext } from "@t3tools/provider-acp/server/adapter";
+import type { ThreadTokenUsageSnapshot } from "@t3tools/contracts/providerRuntime";
+import type { AcpAdapterExtensionContext } from "@t3tools/provider-acp/server/adapter";
 import * as Effect from "effect/Effect";
 import type { AcpRegistrySettings } from "../../settings.ts";
 
@@ -89,7 +89,7 @@ export function copilotUsageUpdate(event: {
 }
 
 /** Keep metrics arriving before the first context measurement until the meter can accept them. */
-export function makeCopilotUsageReporter(reportUsage: AcpAdapterV2ExtensionContext["reportUsage"]) {
+export function makeCopilotUsageReporter(reportUsage: AcpAdapterExtensionContext["reportUsage"]) {
   const pending = new Map<string, Partial<ThreadTokenUsageSnapshot>>();
   return (event: Parameters<typeof copilotUsageUpdate>[0] & { readonly sessionId: string }) => {
     const update = copilotUsageUpdate(event);

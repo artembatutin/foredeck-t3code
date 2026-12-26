@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the codec hashes synchronously.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the codec hashes synchronously.
 import * as NodeCrypto from "node:crypto";
 
 import {

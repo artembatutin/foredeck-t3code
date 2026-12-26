@@ -1,6 +1,6 @@
 import { useAtom } from "@effect/atom-react";
 import { epochsMoved, OVERVIEW_CHANGE_SETTLE_MS } from "@t3tools/client-runtime/fd/assistant";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the test needs a fresh Node process per module load.
+// oxlint-disable effecttsgo/node-builtin-import -- the test needs a fresh Node process per module load.
 import * as NodeChildProcess from "node:child_process";
 import { assert, it } from "@effect/vitest";
 

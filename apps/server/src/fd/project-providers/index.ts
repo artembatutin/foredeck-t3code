@@ -1,9 +1,9 @@
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  type ModelSelection,
-  type ProjectId,
   type ServerSettings,
   resolveProjectProviderInstanceEnabled,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 
 type ProviderGatingSettings = Pick<
   ServerSettings,

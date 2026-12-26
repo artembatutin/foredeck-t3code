@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import type { AgentReviewError } from "@t3tools/contracts/fd/agent-review";
 import * as Effect from "effect/Effect";
 

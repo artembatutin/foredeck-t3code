@@ -1,9 +1,9 @@
 /**
- * Record one anonymous `mcp.delegated_task.finished` event per app-owned task reaching final status.
+ * Record one `mcp.delegated_task.finished` event per app-owned task reaching final status.
  *
  * @module DelegatedTaskAnalytics
  */
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -76,7 +76,7 @@ const make = Effect.gen(function* () {
   );
 
   yield* forkParked(
-    Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
+    Stream.runForEach(orchestrator.streamReactorEvents("lifecycle"), (event) =>
       event.type === "subagent.updated" ? onSubagent(event) : Effect.void,
     ),
   );

@@ -1,14 +1,7 @@
-import {
-  AuthOrchestrationOperateScope,
-  type ProjectId,
-  AuthWorkReadScope,
-  CommandId,
-  MessageId,
-  type ModelSelection,
-  type ProviderInteractionMode,
-  type RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthWorkReadScope } from "@t3tools/contracts/auth";
+import { type ProjectId, CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type ProviderInteractionMode, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
   type WorkItemRef,
   type WorkItemSummary,
@@ -22,7 +15,6 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
@@ -359,9 +351,7 @@ const make = Effect.gen(function* () {
       work.reserveLaunch(threadId).pipe(
         Effect.andThen(reserve),
         Effect.andThen(restore(launch)),
-        Effect.onExit((exit) =>
-          Exit.isSuccess(exit) ? Effect.void : releaseUnlaunched(input.ref, threadId),
-        ),
+        Effect.onError(() => releaseUnlaunched(input.ref, threadId)),
         Effect.scoped,
       ),
     );

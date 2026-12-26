@@ -8,7 +8,7 @@ import {
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { workListGroup, workListGroups } from "./model.ts";
 import {

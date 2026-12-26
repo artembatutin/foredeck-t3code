@@ -6,12 +6,8 @@ import {
   resolveAssistantModelSelection,
 } from "@t3tools/client-runtime/fd/assistant";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useState } from "react";
 
 import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";

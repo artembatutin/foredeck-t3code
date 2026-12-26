@@ -21,12 +21,12 @@ import {
   type AtomCommandResult,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { msg } from "gt-react-native";
+import { msg, mSource as m } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** What the Work item screen's Factory section reads of the item's environment. */
 export interface MobileFactoryDestination {

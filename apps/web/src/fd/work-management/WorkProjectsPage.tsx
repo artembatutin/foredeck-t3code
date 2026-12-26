@@ -15,13 +15,13 @@ import {
   workWaitingLink,
   type WorkBreakdownProposal,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type WorkOpenItem,
   type WorkSource,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { plural, part, T, useGT, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
@@ -34,7 +34,7 @@ import { FdPageHeader } from "../page-header";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
-import { useThreadShells } from "../../state/entities";
+import { useQuietThreadShells } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { FdFold, FdListRow } from "../list-rows";
@@ -201,7 +201,7 @@ function useWorkProjectItems(project: WorkProject) {
   const linksQuery = useEnvironmentQuery(
     counted ? workEnvironment.links({ environmentId, input: { projectId } }) : null,
   );
-  const shells = useThreadShells();
+  const shells = useQuietThreadShells();
   const byThread = new Map(
     shells
       .filter((shell) => shell.environmentId === environmentId)

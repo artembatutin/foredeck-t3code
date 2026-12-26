@@ -1,11 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { ProjectId } from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryCommand } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-
-import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts";
 
 import { type WorkActor, WorkService } from "../work-management/index.ts";
 import type { GitVcsDriver } from "../../vcs/GitVcsDriver.ts";

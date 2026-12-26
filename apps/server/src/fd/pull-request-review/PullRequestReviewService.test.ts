@@ -1,12 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  type PullRequestSubmitReviewInput,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type PullRequestSubmitReviewInput } from "@t3tools/contracts/pullRequest";
 import type { AgentReviewProposal, AgentReviewSettings } from "@t3tools/contracts/fd/agent-review";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

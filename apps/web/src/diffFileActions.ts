@@ -1,11 +1,13 @@
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { openRepositoryFile } from "./fd/multirepo";
 import type { RepositoryFileScope } from "@t3tools/client-runtime/fd/multirepo";
-import type { ScopedThreadRef } from "@t3tools/contracts";
 import { joinPath } from "@t3tools/shared/fileLinks";
 import {
   isAbsolutePath,
+  isPosixAbsolutePath,
   isWindowsAbsolutePath,
-  normalizeProjectPathForComparison,
+  normalizeFileMetadataPath,
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
 
@@ -15,14 +17,20 @@ interface OpenDiffFilePrimaryActionInput {
   readonly filePath: string;
   readonly activeCwd: string | undefined;
   readonly repositoryRoot?: string | undefined;
-  readonly openInEditor: (targetPath: string) => void;
+  /** Opens a path as written: a diff names files, so `report.txt:12` is not a line link. */
+  readonly openInEditor: (targetPath: string, options: { readonly exactPath: true }) => void;
 }
 
 function normalizedRelativePathSegments(
   filePath: string,
   windowsRoot: boolean,
+  allowDrivePrefix: boolean,
 ): ReadonlyArray<string> | null {
-  if (filePath.startsWith("/") || isWindowsAbsolutePath(filePath) || /^[a-zA-Z]:/.test(filePath)) {
+  if (
+    filePath.startsWith("/") ||
+    isWindowsAbsolutePath(filePath) ||
+    (!allowDrivePrefix && /^[a-zA-Z]:/.test(filePath))
+  ) {
     return null;
   }
 
@@ -43,8 +51,8 @@ function repositoryRelativeWorkspaceSegments(
 ): ReadonlyArray<string> | null {
   if (!workspaceRoot || !repositoryRoot) return null;
 
-  const normalizedWorkspaceRoot = normalizeProjectPathForComparison(workspaceRoot);
-  const normalizedRepositoryRoot = normalizeProjectPathForComparison(repositoryRoot);
+  const normalizedWorkspaceRoot = normalizeFileMetadataPath(workspaceRoot);
+  const normalizedRepositoryRoot = normalizeFileMetadataPath(repositoryRoot);
   if (normalizedWorkspaceRoot === normalizedRepositoryRoot) return [];
 
   const separator = isWindowsAbsolutePath(normalizedRepositoryRoot) ? "\\" : "/";
@@ -64,15 +72,23 @@ export function resolveDiffPathForWorkspace(input: {
   const windowsRoot = [input.workspaceRoot, input.repositoryRoot].some(
     (root) => root !== undefined && isWindowsAbsolutePath(root),
   );
+  const allowDrivePrefix =
+    !windowsRoot && input.workspaceRoot !== undefined && isPosixAbsolutePath(input.workspaceRoot);
   // Claude and ACP tool-call diffs name files by absolute path.
   if (isAbsolutePath(input.filePath)) {
     const relativePath = workspaceRelativeFilePath(input.filePath, input.workspaceRoot);
     const segments =
-      relativePath === null ? null : normalizedRelativePathSegments(relativePath, windowsRoot);
+      relativePath === null
+        ? null
+        : normalizedRelativePathSegments(relativePath, windowsRoot, allowDrivePrefix);
     return segments ? segments.join("/") : null;
   }
 
-  const fileSegments = normalizedRelativePathSegments(input.filePath, windowsRoot);
+  const fileSegments = normalizedRelativePathSegments(
+    input.filePath,
+    windowsRoot,
+    allowDrivePrefix,
+  );
   if (!fileSegments) return null;
 
   const workspaceSegments = repositoryRelativeWorkspaceSegments(
@@ -117,9 +133,11 @@ export function openDiffFilePrimaryAction({
   if (!workspaceFilePath) return;
 
   if (threadRef) {
-    openRepositoryFile(threadRef, workspaceFilePath, undefined, repositoryScope);
+    openRepositoryFile(threadRef, projectPanelPath(workspaceFilePath), undefined, repositoryScope);
     return;
   }
 
-  openInEditor(activeCwd ? joinDiffFilePath(activeCwd, workspaceFilePath) : workspaceFilePath);
+  openInEditor(activeCwd ? joinDiffFilePath(activeCwd, workspaceFilePath) : workspaceFilePath, {
+    exactPath: true,
+  });
 }

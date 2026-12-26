@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - The launcher hands the installed app to the OS with Node's detached spawn; it outlives this process.
+// oxlint-disable effecttsgo/node-builtin-import -- The launcher hands the installed app to the OS with Node's detached spawn; it outlives this process.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 
@@ -16,8 +16,11 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Argument, Command, Flag } from "effect/cli";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 // plist is CommonJS; Node cannot load its named exports from an ES module.
 import Plist from "plist";
 

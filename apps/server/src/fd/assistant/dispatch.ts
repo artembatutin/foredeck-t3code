@@ -1,13 +1,7 @@
 import { Prepared } from "./Looper.ts";
-import {
-  CommandId,
-  MessageId,
-  ModelSelection,
-  ProviderInteractionMode,
-  RuntimeMode,
-  ThreadId,
-  RunId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, ThreadId, RunId } from "@t3tools/contracts/baseSchemas";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Schema from "effect/Schema";
 import { ProjectBrief } from "./portfolio.ts";
 

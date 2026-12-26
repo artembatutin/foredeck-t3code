@@ -5,7 +5,7 @@ import {
   factoryWorkRowSignal,
 } from "@t3tools/client-runtime/fd/factory";
 import type { WorkListGroupHint } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useMessages } from "gt-react-native";

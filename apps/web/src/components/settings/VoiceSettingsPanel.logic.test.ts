@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechStatus } from "@t3tools/contracts";
+import type { EnvironmentSpeechStatus } from "@t3tools/contracts/speech";
 import { expect, it } from "vite-plus/test";
 
 import { speechModelsRow } from "./VoiceSettingsPanel.logic";

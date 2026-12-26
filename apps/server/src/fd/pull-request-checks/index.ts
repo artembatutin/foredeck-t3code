@@ -1,4 +1,5 @@
-import type { ProjectId, PullRequestCheck } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestCheck } from "@t3tools/contracts/pullRequest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 

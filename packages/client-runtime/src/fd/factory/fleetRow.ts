@@ -1,4 +1,4 @@
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { FactoryFleetRow } from "./fleet.ts";
@@ -20,7 +20,7 @@ const ERROR_TAG = /[A-Z][a-zA-Z]+Error/;
 export const factoryFleetRowReason = (
   reason: string,
   stage: string | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   if (!ERROR_TAG.test(reason)) return reason;
   const said = reason
@@ -43,7 +43,7 @@ export const factoryFleetRowReason = (
 export const factoryFleetRowLine = (
   row: Pick<FactoryFleetRow, "stage" | "stages" | "needsYou" | "capacityNote"> &
     Partial<Pick<FactoryFleetRow, "pullRequestLine" | "answer" | "blockedLine">>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   const lead = row.pullRequestLine ?? row.answer?.asks;
   const line = lead ?? row.needsYou ?? row.capacityNote;
@@ -62,11 +62,7 @@ export const factoryFleetRowSince = (
 ) => (row.deliveryStatus === "blocked" ? row.updatedAt : (row.stageStartedAt ?? row.startedAt));
 
 /** How long since a time, compactly: "just now", "40s", "5m", "3h" or "2d"; empty when unreadable. */
-export const factoryElapsedLabel = (
-  since: string,
-  nowMs: number,
-  resolve: M = mFallback,
-): string => {
+export const factoryElapsedLabel = (since: string, nowMs: number, resolve: M = mSource): string => {
   const sinceMs = Date.parse(since);
   if (!Number.isFinite(sinceMs)) return "";
   const seconds = Math.floor((nowMs - sinceMs) / 1000);
@@ -89,7 +85,7 @@ export const factoryElapsedLabel = (
 export const factoryFleetRowElapsed = (
   row: Pick<FactoryFleetRow, "deliveryStatus" | "updatedAt" | "stageStartedAt" | "startedAt">,
   nowMs: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { readonly text: string; readonly since: string } => {
   const since = factoryFleetRowSince(row);
   const elapsed = factoryElapsedLabel(since, nowMs, resolve);
@@ -143,7 +139,7 @@ export const factoryRowState = (
     | "blockedLine"
     | "action"
   >,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryRowState => {
   const { word, tone, yours } = row.presentation;
   const stage = factoryFleetRowStage(row);

@@ -6,7 +6,7 @@ import {
   factoryCountsAgainstLimit,
 } from "@t3tools/contracts/fd/factory";
 import { type WorkItemRef, workItemRefString } from "@t3tools/contracts/fd/work-management";
-import { mFallback, msg, part, plural } from "gt-i18n";
+import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { FACTORY_STAGE_LABELS, factoryLocalTime, factoryNextAction, shortCommit } from "./model.ts";
@@ -18,7 +18,7 @@ import { FACTORY_STAGE_LABELS, factoryLocalTime, factoryNextAction, shortCommit 
  */
 export const factoryNextStatusText = (
   status: FactoryNextStatus | null | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   ownersMove = false,
   formatTime: (iso: string) => string = factoryLocalTime,
 ): string | null => {
@@ -209,7 +209,7 @@ export const factoryQueuedItemStatusText = (
     readonly updatedAt?: string | null | undefined;
   },
   inProgress: number | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   ownersMove = false,
 ): string | null => {
   if (status === null || status === undefined) return null;
@@ -268,7 +268,7 @@ const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text
 export const factoryUpNextReason = (
   status: FactoryNextStatus | null | undefined,
   deliveries: Parameters<typeof attemptReason>[1],
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null => {
   const reason = attemptReason(status, deliveries, resolve);
   const notStarted = status?.notStarted ?? [];
@@ -290,7 +290,7 @@ const attemptReason = (
   deliveries: ReadonlyArray<
     OwnersMoveFields & Pick<FactoryDelivery, "itemRef" | "source" | "stage">
   > | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   formatTime: (iso: string) => string = factoryLocalTime,
 ): string | null => {
   if (status === null || status === undefined) return null;
@@ -361,7 +361,7 @@ export const factoryQueueHeldText = (
     /** The project's deliveries; null while they load. */
     readonly deliveries: ReadonlyArray<Pick<FactoryDelivery, "status" | "parentId">> | null;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
   formatTime: (iso: string) => string = factoryLocalTime,
 ): string | null => {
   const { title } = project;

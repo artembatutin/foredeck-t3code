@@ -1,18 +1,25 @@
 import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import type { ScopedProjectRef } from "@t3tools/contracts";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import { T } from "gt-react";
+import { T, useGT } from "gt-react";
+import { ListTreeIcon } from "lucide-react";
 import { useRef } from "react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { DraftProjectPicker } from "~/fd/draft-project-picker";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { moveDraftToProject } from "~/lib/moveDraftToProject";
+import { readNewThreadProject } from "~/lib/newThreadProject";
 import { useScratchProject } from "~/hooks/useScratchProject";
+import { useClientSettings } from "~/hooks/useSettings";
 import { isTriagePrompt } from "@t3tools/shared/triagePrompt";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import {
+  pickableProjectGroups,
+  resolveProjectDisplayTitle,
+  selectProjectGroupingSettings,
+} from "@t3tools/client-runtime/state/project-grouping";
 import { buildSidebarProjectPickerEntries } from "~/sidebarProjectGrouping";
 import { useProjects } from "~/state/entities";
 import { useEnvironments } from "~/state/environments";
@@ -94,7 +101,9 @@ function useDraftProjectTarget({
     }
     pendingScratchRef.current = null;
     if (!moveDraftToProject(draftId, project)) {
-      void openProjectDraft(scopeProjectRef(project.environmentId, project.id));
+      const projectRef = scopeProjectRef(project.environmentId, project.id);
+      const group = useComposerDraftStore.getState().getDraftSession(draftId)?.group;
+      return group ? openProjectDraft(projectRef, { group }) : openProjectDraft(projectRef);
     }
   };
   const startScratch = async (): Promise<boolean> => {
@@ -109,11 +118,12 @@ function useDraftProjectTarget({
       return false;
     }
     pendingScratchRef.current = null;
-    selectProject(project);
+    await selectProject(project);
     return true;
   };
 
   return {
+    projects,
     environments,
     menuEntries,
     activeProject,
@@ -144,7 +154,9 @@ export function DraftProjectControl(
             ? "unavailable"
             : "available"
       }
-      onSelectProject={(entry) => target.selectProject(entry.targetProject)}
+      onSelectProject={(entry) =>
+        void target.selectProject(readNewThreadProject(entry.targetProject))
+      }
       onSelectNoProject={() => void target.startScratch()}
       onAddProject={target.openAddProject}
     />
@@ -152,9 +164,27 @@ export function DraftProjectControl(
 }
 
 export function DraftHeroHeadline(props: DraftHeroHeadlineProps) {
-  const { environments, activeProject, canChooseProject, isScratchDraft, isTriageDraftPrompt } =
-    useDraftProjectTarget(props);
-  const { activeProjectTitle } = props;
+  const gt = useGT();
+  const {
+    projects,
+    environments,
+    activeProject,
+    canChooseProject,
+    isScratchDraft,
+    isTriageDraftPrompt,
+  } = useDraftProjectTarget(props);
+  const { draftId, activeProjectRef } = props;
+  const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const activeProjectTitle = activeProject
+    ? resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+    : props.activeProjectTitle;
+  const groupName = useComposerDraftStore((store) =>
+    draftId ? (store.getDraftSession(draftId)?.group?.name ?? null) : null,
+  );
+  // A machine with Thread groups off starts the thread ungrouped, so the draft names no group.
+  const sendsToGroup =
+    environments.find((entry) => entry.environmentId === activeProjectRef?.environmentId)
+      ?.serverConfig?.settings.threadGroupsEnabled === true;
 
   if (activeProject !== null && isScratchDraft && isTriageDraftPrompt) {
     const environment = environments.find(
@@ -186,6 +216,12 @@ export function DraftHeroHeadline(props: DraftHeroHeadlineProps) {
             <T>Add a project to start</T>
           )}
         </h1>
+      )}
+      {groupName === null || !sendsToGroup ? null : (
+        <p className="mt-2 flex max-w-full items-center justify-center gap-1.5 text-muted-foreground text-sm">
+          <ListTreeIcon aria-hidden className="size-4 shrink-0" />
+          <span className="min-w-0 truncate">{gt`In group ${{ name: groupName }}`}</span>
+        </p>
       )}
     </div>
   );

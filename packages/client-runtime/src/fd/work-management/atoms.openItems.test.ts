@@ -1,8 +1,9 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { WorkItemId, WorkSourceId, type WorkOpenItem } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { EnvironmentRegistry } from "../../connection/registry.ts";
@@ -13,6 +14,7 @@ const server = vi.hoisted(() => ({
 }));
 
 // Each source's open items as the server answers them now; a read counts once it is asked.
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the seam is a module import the atoms own
 vi.mock("../../state/runtime.ts", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../state/runtime.ts")>();
   const { Atom, AsyncResult } = await import("effect/reactivity");

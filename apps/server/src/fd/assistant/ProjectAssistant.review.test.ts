@@ -1,17 +1,15 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { assert, describe, it } from "@effect/vitest";
 import {
-  AssistantReviewSnapshot,
-  type AssistantReviewKind,
   AuthOrchestrationOperateScope,
-  AuthSessionId,
   AuthWorkWriteScope,
   type AuthEnvironmentScope,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  type RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { AuthSessionId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { AssistantReviewSnapshot, type AssistantReviewKind } from "@t3tools/contracts/fd/assistant";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { FactoryReviewedExecution, FactoryRole } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
@@ -28,7 +26,7 @@ import * as Launches from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
-import { v2PullRequestThread } from "../../orchestration-v2/testkit/pullRequestFixtures.ts";
+import { v2PullRequestThread } from "../../../testkit/PullRequestFixtures.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as Projects from "../../project/ProjectService.ts";
 import * as Git from "../../vcs/GitVcsDriver.ts";

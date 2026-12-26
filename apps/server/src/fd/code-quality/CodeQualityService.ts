@@ -1,13 +1,13 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- secret names hash synchronously.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- secret names hash synchronously.
 import * as NodeCrypto from "node:crypto";
 
 import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
-  type ProjectId,
-  type PullRequestCheck,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type PullRequestCheck } from "@t3tools/contracts/pullRequest";
 import type {
   CodeQualityAnnotations,
   CodeQualityAnnotationsInput,

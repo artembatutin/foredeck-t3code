@@ -1,5 +1,5 @@
-import type { ThreadId } from "@t3tools/contracts";
-import { mFallback, msg, part, plural, type M } from "gt-i18n";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 /** How a delivery ended, and when: delivered once its work merged, or cancelled. */
 export interface WorkDeliveryEnd {
@@ -98,7 +98,7 @@ export const workLinkedThreadGroups = <
  */
 export const workSettledThreadsLine = (
   settled: WorkSettledThreads<unknown>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   const roles = settled.roles.join(", ");
   if (settled.ended === null) {

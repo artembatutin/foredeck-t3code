@@ -1,14 +1,14 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a synchronous hash derives message ids.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous hash derives message ids.
 import * as NodeCrypto from "node:crypto";
 
 import {
   CommandId,
-  type OrchestrationV2Run,
   type ProjectId,
-  type ProviderInteractionMode,
   type RunId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import { type ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import { type FactoryDeliveryId, FactoryRole } from "@t3tools/contracts/fd/factory";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

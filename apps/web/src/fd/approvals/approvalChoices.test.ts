@@ -1,4 +1,5 @@
-import { CLIENT_GUARDED_RPC_SCOPES, ProviderApprovalDecision } from "@t3tools/contracts";
+import { CLIENT_GUARDED_RPC_SCOPES } from "@t3tools/contracts/clientRpcPermissions";
+import { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
 import { describe, expect, it } from "vite-plus/test";
 
 import { approvalChoiceNote, approvalChoices } from "./pendingActions";

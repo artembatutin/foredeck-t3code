@@ -1,4 +1,4 @@
-import type { PullRequestCheck } from "@t3tools/contracts";
+import type { PullRequestCheck } from "@t3tools/contracts/pullRequest";
 import { rollupCheckStatuses } from "@t3tools/source-control-core/server/pullRequestChecks";
 import { assert, describe, it } from "@effect/vitest";
 

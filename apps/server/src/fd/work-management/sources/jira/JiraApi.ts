@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as Clock from "effect/Clock";
@@ -9,7 +9,8 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import {
   boundedHostMessage,
@@ -235,9 +236,9 @@ export const make = Effect.fn("JiraApi.make")(function* (options: JiraApiOptions
       const response = yield* http.execute(prepared).pipe(
         Effect.timeout(REQUEST_TIMEOUT),
         Effect.mapError(
-          () =>
+          (cause) =>
             new RetryableFailure({
-              error: new WorkUnavailable({ detail: `Could not reach Jira at ${host}.` }),
+              error: new WorkUnavailable({ detail: `Could not reach Jira at ${host}.`, cause }),
             }),
         ),
       );
@@ -251,9 +252,9 @@ export const make = Effect.fn("JiraApi.make")(function* (options: JiraApiOptions
           () => Effect.succeed({ text: "", truncated: false }),
         ),
         Effect.mapError(
-          () =>
+          (cause) =>
             new RetryableFailure({
-              error: new WorkUnavailable({ detail: "The Jira answer could not be read." }),
+              error: new WorkUnavailable({ detail: "The Jira answer could not be read.", cause }),
             }),
         ),
       );

@@ -1,28 +1,28 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import {
   factoryRepositoriesInMergeOrder,
   type FactoryRepositoryRow,
 } from "@t3tools/client-runtime/fd/factory";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { canPerformPullRequestAction } from "@t3tools/client-runtime/pull-request-actions";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { AsyncResult } from "effect/reactivity";
-import { select, useGT } from "gt-react-native";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { select, useGT, mSource as resolveMessage } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Alert } from "react-native";
 
 import { Button } from "../../components/ui/Button";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import {
-  canPerformPullRequestAction,
   mergeMethodKind,
   resolveMergeMethod,
 } from "../../features/pull-requests/pullRequestActions";
 import { PullRequestGlyph } from "../../features/pull-requests/pullRequestGlyphs";
-import { m as resolveMessage } from "../../i18n/messages";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { composerPullRequests } from "../../state/pull-requests";

@@ -1,10 +1,6 @@
-import {
-  AuthWorkReadScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ServerConfig,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthWorkReadScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ServerConfig } from "@t3tools/contracts/server";
 import {
   parseWorkItemRefString,
   type WorkItemRef,
@@ -29,7 +25,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import * as Schema from "effect/Schema";
 import { slugWithoutAiNames } from "@t3tools/shared/fd/publishedNames";
-import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+import { mSource, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { scopedProjectKey, scopeProjectRef } from "../../environment/scoped.ts";
@@ -192,7 +188,7 @@ export const workWaitingLink = <Link extends WorkSignalLink>(
     : links.find((link) => workLinkWaiting(link, runStateOf(shellOf(link.threadId))) === waiting);
 
 /** Row labels, short enough for a badge. */
-export const WORK_ITEM_SIGNAL_LABELS: Record<WorkItemSignal, string | Msg> = {
+const WORK_ITEM_SIGNAL_LABELS: Record<WorkItemSignal, string | Msg> = {
   working: RUN_STATE_LABELS.working,
   "needs-input": RUN_STATE_LABELS["needs-input"],
   failed: msg({ context: "a thread's last run" })`Failed`,
@@ -256,7 +252,7 @@ export type WorkQueuePlace =
   | { readonly kind: "owner" };
 
 /** Why a queued item starts ahead of its own priority: `before fd-x`, the item waiting on it. */
-export const workQueueBeforeLabel = (key: string, resolve: M = mFallback): string =>
+export const workQueueBeforeLabel = (key: string, resolve: M = mSource): string =>
   resolve(
     msg({
       context: "a queued work item starts early because the item it names waits on it",
@@ -280,7 +276,7 @@ const workOrdinal = (place: number, resolve: M): string => {
 };
 
 /** A queued item's place as its row's state: "Queued 1st", or what it waits on. */
-export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallback): string => {
+export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mSource): string => {
   if (place.kind === "owner") {
     return resolve(
       msg({ context: "a queued work item waits for its owner to decide" })`Waits on you`,
@@ -328,7 +324,7 @@ export const workWaitingOn = (
 export const workWaitsOnLabel = (
   item: Pick<WorkItemSummary, "ref" | "blocked" | "blockedBy">,
   keyOf: (ref: WorkItemRef) => string | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   const waiting = item.blocked ? workWaitingOn(item, keyOf) : null;
   if (waiting === null) return undefined;
@@ -352,7 +348,7 @@ export const workWaitsOnLabel = (
 export const workWaitsOnTitle = (
   item: Pick<WorkItemSummary, "ref" | "blocked" | "blockedBy">,
   keyOf: (ref: WorkItemRef) => string | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   if (!item.blocked || item.blockedBy.length === 0) return undefined;
   const keys = item.blockedBy
@@ -400,7 +396,7 @@ export const workRowMeta = (
     readonly placeTitle?: string | undefined;
     readonly mention?: string | null | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<WorkRowMetaPart> => {
   const { item } = input;
   const parts: Array<WorkRowMetaPart> = [];
@@ -641,7 +637,7 @@ const RUN_STATUS_LABELS: Record<string, string | Msg> = {
 };
 
 /** A run status as a person reads it; one this build does not know is shown as sent, spaced. */
-export const workRunStatusLabel = (status: string, resolve: M = mFallback): string => {
+export const workRunStatusLabel = (status: string, resolve: M = mSource): string => {
   const label = Object.hasOwn(RUN_STATUS_LABELS, status) ? RUN_STATUS_LABELS[status] : undefined;
   return label === undefined ? status.replaceAll("_", " ") : resolve(label);
 };
@@ -851,7 +847,7 @@ export const workEmptyState = (
     /** A person, unassigned, type or status filter is applied; each shows as its own chip. */
     readonly narrowed?: boolean | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): WorkEmptyState => {
   const term = input.term?.trim() ?? "";
   if (input.narrowed === true) {
@@ -995,7 +991,7 @@ const compactCount = new Intl.NumberFormat("en", { notation: "compact", maximumF
 export const workSentryFactsText = (
   item: Pick<WorkItemSummary, "sentry">,
   options: { readonly firstSeen?: boolean } = {},
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null =>
   item.sentry === undefined
     ? null
@@ -1069,7 +1065,7 @@ export const workCloseOnMerge = (
       | { readonly capabilities: Pick<WorkSource["capabilities"], "closeOnMerge"> }
       | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { readonly offered: boolean; readonly text: string } | null => {
   const { kind, kinds, source } = input;
   if (kinds.size === 0) return null;

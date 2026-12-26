@@ -3,7 +3,7 @@ import {
   deviceToolUpdatePolicy,
   deviceToolVersionLabels,
 } from "@t3tools/client-runtime/state/device";
-import type { DeviceServiceState } from "@t3tools/contracts";
+import type { DeviceServiceState } from "@t3tools/contracts/device";
 import type * as Cause from "effect/Cause";
 import type { M } from "gt-react-native";
 

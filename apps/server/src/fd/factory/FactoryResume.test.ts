@@ -1,17 +1,17 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { CommandId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   type GitRunStackedActionInput,
   type GitRunStackedActionResult,
+} from "@t3tools/contracts/git";
+import {
   type OrchestrationV2ServerCommand,
   type OrchestrationV2ThreadShell,
-  type PullRequestDetail,
-  ProjectId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import {
   type FactoryDeliveryId,
   type FactoryDeliveryStatus,
@@ -253,6 +253,7 @@ const fakes = (world: World) =>
     Layer.mock(ProjectService.ProjectService)({ getShell: () => Effect.succeedNone }),
     // The host holds what the last pull request step sent.
     Layer.mock(PullRequestService.PullRequestService)({
+      pollsChecks: () => false,
       invalidate: () => Effect.void,
       detail: () =>
         Effect.suspend(() => {

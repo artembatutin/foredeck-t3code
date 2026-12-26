@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -28,6 +28,7 @@ describe("EasDeviceHostEditor", () => {
         environmentId={EnvironmentId.make("local")}
         host={newEasDeviceHost("eas")}
         isNew
+        removed={false}
         busy={false}
         onSave={() => {}}
         onClose={() => {}}
@@ -56,6 +57,7 @@ describe("EasDeviceHostEditor", () => {
         environmentId={EnvironmentId.make("local")}
         host={newEasDeviceHost("eas")}
         isNew
+        removed={false}
         busy={false}
         onSave={() => {}}
         onClose={() => {}}

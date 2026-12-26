@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkComment, WorkItemRef, WorkPerson } from "@t3tools/contracts/fd/work-management";
 import { create } from "zustand";
 

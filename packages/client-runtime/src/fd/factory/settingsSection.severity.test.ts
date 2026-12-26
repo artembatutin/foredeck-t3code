@@ -1,5 +1,5 @@
 import { factorySettingsDraft } from "./settingsDraft.ts";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";

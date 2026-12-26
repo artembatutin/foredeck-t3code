@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryDelivery,
   type FactoryDeliveryId,
@@ -7,8 +7,8 @@ import {
   type FactoryFinishedDelivery,
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { DateTime } from "effect";
-import { mFallback, msg, part, plural } from "gt-i18n";
+import * as DateTime from "effect/DateTime";
+import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -179,7 +179,7 @@ const readOnly = (delivery: Pick<FactoryDelivery, "status" | "stage">) =>
  */
 export const factoryFleetRowAction = (
   delivery: FactoryDelivery,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryFleetRowAction | null => {
   if (readOnly(delivery)) return null;
   const nextAction = factoryNextAction(deliveryState(delivery), resolve);
@@ -219,7 +219,7 @@ export interface FactoryFleetRowAnswer {
 const factoryFleetRowAnswer = (
   delivery: FactoryDelivery,
   action: FactoryFleetRowAction | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryFleetRowAnswer | undefined => {
   if (action !== "answer") return undefined;
   const asked = factoryBlockedLine(delivery, resolve);
@@ -338,7 +338,7 @@ const row =
  */
 export function factoryFleet(
   environments: ReadonlyArray<FactoryFleetEnvironment>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<FactoryFleetRow> {
   const listed: Array<Listed> = [];
   for (const { environmentId, supported, deliveries } of environments) {
@@ -408,7 +408,7 @@ export const factoryWorkRowSignal = (
     Pick<FactoryFleetRow, "environmentId" | "itemRef" | "presentation" | "blockedLine">
   >,
   item: { readonly environmentId: EnvironmentId; readonly ref: WorkItemRef },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null => {
   for (const row of rows) {
     if (
@@ -444,7 +444,7 @@ export const factoryWorkRowStatus = (
     /** The group header the row sits under; omitted in a flat list. */
     readonly group?: WorkListGroup | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): Pick<FactoryStatusPresentation, "word" | "tone"> | "header" | null => {
   const row = itemRow(rows, item);
   if (row !== undefined) {
@@ -578,7 +578,7 @@ export const factorySummaryParts = (
     }>;
     readonly merged: number;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<FactorySummaryPart> => {
   const needsYou = factoryNeedsYouCount(shown.rows);
   const running = shown.rows.length - needsYou;
@@ -693,7 +693,7 @@ export interface FactoryFinishedOptions {
 }
 
 /** A duration to the minute: "26m", "1h", "2h 5m"; never under a minute. */
-export const factoryMinutesLabel = (durationMs: number, resolve: M = mFallback) => {
+export const factoryMinutesLabel = (durationMs: number, resolve: M = mSource) => {
   const total = Math.max(1, Math.round(durationMs / 60_000));
   if (total < 60) return resolve(msg`${{ minutes: total }}m`);
   const hours = Math.floor(total / 60);
@@ -811,7 +811,7 @@ const finishedMeta = (
 export function factoryFinishedRows(
   environments: ReadonlyArray<FactoryFinishedEnvironment>,
   nowMs: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   options: FactoryFinishedOptions = {},
 ): ReadonlyArray<FactoryFinishedRow> {
   const rows: Array<FactoryFinishedRow> = [];
@@ -864,7 +864,7 @@ export function factoryCancelledDeliveryNote(
   environments: ReadonlyArray<FactoryFinishedEnvironment>,
   target: { readonly environmentId: EnvironmentId; readonly ref: WorkItemRef },
   nowMs: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   const row = factoryFinishedRows(
     environments.filter((environment) => environment.environmentId === target.environmentId),
@@ -901,7 +901,7 @@ export interface FactoryFinished {
 export function factoryFinished(
   environments: ReadonlyArray<FactoryFinishedEnvironment>,
   nowMs: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   options: FactoryFinishedOptions = {},
 ): FactoryFinished {
   const rows = factoryFinishedRows(environments, nowMs, resolve, options);

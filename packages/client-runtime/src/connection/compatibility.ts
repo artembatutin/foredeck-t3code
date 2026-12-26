@@ -10,7 +10,7 @@ import {
   MULTIREPO_PROTOCOL_QUERY_PARAM,
   MULTIREPO_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
 
 import { ConnectionBlockedError } from "./model.ts";
 

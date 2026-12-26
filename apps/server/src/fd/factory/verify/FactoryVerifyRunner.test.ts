@@ -1,5 +1,6 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- hashes the log to compare with the receipt.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- hashes the log to compare with the receipt.
 import * as NodeCrypto from "node:crypto";
 
 import * as NodePath from "@effect/platform-node/NodePath";
@@ -28,7 +29,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../../../config.ts";
 import * as ProcessRunner from "../../../processRunner.ts";

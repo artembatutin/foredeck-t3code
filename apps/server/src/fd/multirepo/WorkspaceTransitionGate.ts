@@ -1,10 +1,9 @@
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2AppThread,
-  ProjectId,
-  ProjectRepository,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProjectRepository } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { isMultiRepo, RepositorySetError } from "./RepositorySet.ts";

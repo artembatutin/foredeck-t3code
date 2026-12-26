@@ -1,9 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
 import { factoryFleet, type FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -13,7 +13,7 @@ vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   const sourceGT = await (await import("gt-react/testing")).getGT();
   const passthrough = ({ children }: { children?: unknown }) => children ?? null;
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback, T: passthrough };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource, T: passthrough };
 });
 vi.mock("./state", async () => {
   const { Atom } = await import("effect/reactivity");

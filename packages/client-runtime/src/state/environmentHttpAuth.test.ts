@@ -1,17 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
+import { type AuthSessionState } from "@t3tools/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_VERSION_TEXT,
-  ProjectId,
-  ThreadId,
-  type AuthSessionState,
+} from "@t3tools/contracts/environment";
+import {
   type OrchestrationV2ShellSnapshot,
   OrchestrationV2ThreadDetailSnapshot,
   OrchestrationV2ThreadBoundedSnapshot,
   OrchestrationV2ThreadTranscript,
   type OrchestrationV2ThreadHistoryPage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -21,8 +21,8 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import type { HttpClient } from "effect/http";
-import { AsyncResult } from "effect/reactivity";
+import type * as HttpClient from "effect/http/HttpClient";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import * as DpopSigner from "../authorization/dpopSigner.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
@@ -139,6 +139,7 @@ function makeHarness(reply: (requestNumber: number) => Response | Promise<Respon
     readonly rejected: string | undefined;
   }> = [];
   const proofs: Array<DpopSigner.DpopProofInput> = [];
+  // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- an unexpected call must fail the test
   const remoteAuthorization = RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization.of({
     authorizeBearer: () => Effect.die("Unexpected bearer connection preparation."),
     authorizeDirectDpop: () => Effect.die("HTTP requests must not prepare a WebSocket connection."),

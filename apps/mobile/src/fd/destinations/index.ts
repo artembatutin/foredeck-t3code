@@ -42,6 +42,5 @@ export function useForedeckHeaderMenu(): AppBarMenu | null {
       onPress: factory.onPress,
     });
   if (items.length === 0) return null;
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- Foredeck is a product name
   return { title: "Foredeck", icon: "square.grid.2x2", items };
 }

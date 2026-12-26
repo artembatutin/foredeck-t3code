@@ -5,9 +5,11 @@ import {
   CheckpointScopeId,
   NodeId,
   RunId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { v2Now, v2Projection } from "../../state/orchestrationV2TestFixtures.ts";
 import { selectRepositoryCheckpoints } from "./checkpointSelection.ts";
 import { repositoryHistoryGroups } from "./history.ts";

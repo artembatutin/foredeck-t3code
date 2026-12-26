@@ -1,25 +1,24 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the test hashes the brief as the assistant does.
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
+// oxlint-disable effecttsgo/node-builtin-import -- the test hashes the brief as the assistant does.
 import * as NodeCrypto from "node:crypto";
 
 import { assert } from "@effect/vitest";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
 import {
   AuthSessionId,
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
   CommandId,
   EnvironmentId,
   EventId,
   MessageId,
   NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   type ProviderThreadId,
   type RunId,
   RuntimeRequestId,
   ThreadId,
-  type ThreadPullRequestLink,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";

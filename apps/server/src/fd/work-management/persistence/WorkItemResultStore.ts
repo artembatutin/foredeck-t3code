@@ -1,4 +1,4 @@
-import { IsoDateTime, ThreadId } from "@t3tools/contracts";
+import { IsoDateTime, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   WORK_HELD_OUTCOMES,
   WorkItemId,

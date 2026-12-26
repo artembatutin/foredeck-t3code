@@ -1,4 +1,4 @@
-import type { ProjectId, ThreadId } from "@t3tools/contracts";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { isProjectAssistantThread, projectAssistantThreadId } from "@t3tools/shared/fd/assistant";
 
 type AssistantShell = { readonly id: ThreadId; readonly projectId: ProjectId };

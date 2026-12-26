@@ -1,9 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { factoryCreateFinish } from "@t3tools/client-runtime/fd/factory";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
-import { msg, useGT } from "gt-react";
+import { msg, mSource, useGT } from "gt-react";
 
-import { m } from "../../i18n/messages";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { type CreateWorkItemAction, useWorkToasts } from "../work-management";
@@ -61,7 +60,7 @@ export const FactoryCreateAction: CreateWorkItemAction = ({
       if (failure.needsSetup) return openStartDialog(target);
       toasts.add({
         type: "error",
-        title: m(msg`Could not deliver ${{ item: item.key }}`),
+        title: mSource(msg`Could not deliver ${{ item: item.key }}`),
         description: failure.message,
       });
     },

@@ -1,4 +1,4 @@
-import { IsoDateTime, PositiveInt, RunId, ThreadId } from "@t3tools/contracts";
+import { IsoDateTime, PositiveInt, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   FactoryDeliveryId,
   FactoryStageName,

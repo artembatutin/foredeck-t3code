@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Fixtures remove files behind the service's back.
+// oxlint-disable effecttsgo/node-builtin-import -- Fixtures remove files behind the service's back.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

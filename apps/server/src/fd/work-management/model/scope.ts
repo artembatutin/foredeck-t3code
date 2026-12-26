@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a synchronous hash keeps this a pure function.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous hash keeps this a pure function.
 import * as NodeCrypto from "node:crypto";
 
 import type { WorkItemDetail } from "@t3tools/contracts/fd/work-management";

@@ -5,7 +5,8 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import {
   boundedSonarMessage,
@@ -89,6 +90,7 @@ const errorMessage = (body: string): string | undefined =>
 
 class RetryableFailure extends Schema.TaggedError<RetryableFailure>()("RetryableFailure", {
   detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
 }) {}
 
 export interface SonarApiOptions {
@@ -154,7 +156,11 @@ export const make = Effect.fn("SonarApi.make")(function* (options: SonarApiOptio
         const response = yield* http.execute(prepared).pipe(
           Effect.timeout(REQUEST_TIMEOUT),
           Effect.mapError(
-            () => new RetryableFailure({ detail: `Could not reach SonarQube at ${server.host}.` }),
+            (cause) =>
+              new RetryableFailure({
+                detail: `Could not reach SonarQube at ${server.host}.`,
+                cause,
+              }),
           ),
         );
         const collected = yield* collectUint8StreamText({
@@ -166,7 +172,8 @@ export const make = Effect.fn("SonarApi.make")(function* (options: SonarApiOptio
             () => Effect.succeed({ text: "", truncated: false }),
           ),
           Effect.mapError(
-            () => new RetryableFailure({ detail: "The SonarQube answer could not be read." }),
+            (cause) =>
+              new RetryableFailure({ detail: "The SonarQube answer could not be read.", cause }),
           ),
         );
         if (collected.truncated) {

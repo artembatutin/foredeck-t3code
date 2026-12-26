@@ -1,10 +1,12 @@
-import type { ProviderRequestKind, RuntimeRequestId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import type { EnvironmentId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderRequestKind } from "@t3tools/contracts/providerPolicy";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
-import type { PendingApproval } from "../../lib/threadActivity";
+import type { PendingApproval } from "@t3tools/client-runtime/work-log/thread-feed";
 
 type Children = { children?: ReactNode };
 
@@ -22,6 +24,7 @@ vi.mock("../../components/ui/AppText", () => ({
 vi.mock("../../components/ui/Button", () => ({
   Button: (props: { label: string }) => <button type="button">{props.label}</button>,
 }));
+vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
 
 import { PendingApprovalCard } from "./PendingApprovalCard";
 
@@ -32,6 +35,7 @@ function render(approval: Partial<PendingApproval> & Pick<PendingApproval, "requ
   act(() =>
     root.render(
       <PendingApprovalCard
+        environmentId={"environment-1" as EnvironmentId}
         canOperateThread
         approval={{
           requestId: "request-1" as RuntimeRequestId,

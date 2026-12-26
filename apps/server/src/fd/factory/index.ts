@@ -6,6 +6,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import { forkParked } from "../../serverActivation.ts";
 import * as BranchHygiene from "../branch-hygiene/index.ts";
+import * as AgentSourceControlEnvironment from "../../sourceControl/AgentSourceControlEnvironment.ts";
 import { RepositorySet } from "../multirepo/index.ts";
 import { WorkOwnedLabels, WorkThreads } from "../work-management/index.ts";
 import * as FactoryAutoStart from "./FactoryAutoStart.ts";
@@ -125,7 +126,10 @@ export const layerLive = FactoryAutoStart.layer.pipe(
     Layer.mergeAll(
       FactoryThreadEffects.layer.pipe(
         Layer.provide(
-          RuntimePolicy.layerFromProjectStore.pipe(Layer.provide(RepositorySet.layerDefault)),
+          RuntimePolicy.layerFromProjectStore.pipe(
+            Layer.provide(RepositorySet.layerDefault),
+            Layer.provide(AgentSourceControlEnvironment.layer),
+          ),
         ),
       ),
       FactoryVerifyRunner.layer,

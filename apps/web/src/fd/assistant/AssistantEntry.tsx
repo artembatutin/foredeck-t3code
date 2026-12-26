@@ -1,12 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  type ThreadId,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedProjectRef,
-  AuthOrchestrationOperateScope,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type ThreadId, type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedProjectRef } from "@t3tools/contracts/environment";
 import {
   ASSISTANT_THREAD_TITLE,
   assistantThreadId,

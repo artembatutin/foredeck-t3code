@@ -1,5 +1,6 @@
 import { withRepositoryTerminalTarget } from "@t3tools/client-runtime/fd/multirepo";
-import { ThreadId, type EnvironmentId, type TerminalAttachInput } from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type TerminalAttachInput } from "@t3tools/contracts/terminal";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { readProject, readThreadShell } from "../../state/entities";
 import { terminalEnvironment } from "../../state/terminal";

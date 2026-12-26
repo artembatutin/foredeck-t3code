@@ -1,6 +1,6 @@
-import type { ServerEventLoopStall } from "@t3tools/contracts";
+import type { ServerEventLoopStall } from "@t3tools/contracts/server";
 import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export interface HostFreezeNotice {
@@ -15,7 +15,7 @@ export interface HostFreezeNotice {
 export function hostFreezeNotice(
   hostLabel: string,
   stall: ServerEventLoopStall | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): HostFreezeNotice | null {
   if (stall === undefined) return null;
   const { loadAverage, cpuCount } = stall;

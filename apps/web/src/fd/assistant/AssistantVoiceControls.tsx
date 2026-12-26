@@ -1,6 +1,6 @@
-import { msg, useGT } from "gt-react";
+import { msg, mSource, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   AudioLinesIcon,
   AudioWaveformIcon,
@@ -11,7 +11,6 @@ import {
 import { Button } from "~/components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import { useLocalVoices, useVoicePreferences } from "./voicePreferences";
 import styles from "./voiceControl.module.css";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -96,7 +95,7 @@ export function AssistantVoiceControls(props: {
     if (error)
       toastManager.add({
         type: "error",
-        title: m(msg("Voice unavailable")),
+        title: mSource(msg("Voice unavailable")),
         description: error,
       });
   }, [error]);

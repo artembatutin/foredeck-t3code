@@ -1,6 +1,6 @@
 import { WORK_READ_SCOPE, workSupport } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ServerConfig } from "@t3tools/contracts";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import type { WorkSource, WorkSourceKind } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, Var } from "gt-react";
 import { EllipsisIcon, PlusIcon } from "lucide-react";

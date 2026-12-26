@@ -16,7 +16,7 @@ vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   const sourceGT = await (await import("gt-react/testing")).getGT();
   const passthrough = ({ children }: { children?: unknown }) => children ?? null;
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback, T: passthrough };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource, T: passthrough };
 });
 vi.mock("~/components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,

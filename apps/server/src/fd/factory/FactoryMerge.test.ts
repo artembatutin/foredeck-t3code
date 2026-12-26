@@ -1,11 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
-  type ProjectId,
-  PullRequestOperationError,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { PullRequestOperationError } from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";

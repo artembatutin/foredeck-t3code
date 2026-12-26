@@ -10,7 +10,7 @@ import {
   type WorkProposalWriteResult,
   type WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /**
@@ -226,7 +226,7 @@ export const workProposalEstimateValid = (estimate: string | null | undefined): 
   estimate.trim().length === 0 ||
   isWorkEstimate(estimate);
 
-export const workProposalEstimateForm = (resolve: M = mFallback): string =>
+export const workProposalEstimateForm = (resolve: M = mSource): string =>
   resolve(msg`Use weeks, days, hours and minutes, largest first, such as 1d 4h.`);
 
 export const selectWorkProposalEntry = (
@@ -306,7 +306,7 @@ export const removeWorkProposalEntry = (
  */
 export const workProposalSave = (
   draft: WorkProposalDraft,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ):
   | { readonly _tag: "Save"; readonly input: WorkProposalSaveInput }
   | { readonly _tag: "Invalid"; readonly message: string } => {
@@ -444,17 +444,17 @@ export const workProposalShowsTypes = (
   proposal: WorkProposal,
 ): boolean => kind === "jira" || proposal.entries.some((entry) => entry.type !== undefined);
 
-export const workProposalHeading = (count: number, resolve: M = mFallback): string =>
+export const workProposalHeading = (count: number, resolve: M = mSource): string =>
   resolve(msg`Proposed items · ${{ count }}`);
 
 export const workProposalAfterLabel = (
   positions: ReadonlyArray<number>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null =>
   positions.length === 0 ? null : resolve(msg`after ${{ positions: positions.join(", ") }}`);
 
 /** Create names how many it would make; with none left it says so instead of "Create 0". */
-export const workProposalCreateLabel = (count: number, resolve: M = mFallback): string =>
+export const workProposalCreateLabel = (count: number, resolve: M = mSource): string =>
   count === 0 ? resolve(msg`Nothing selected`) : resolve(msg`Create ${{ count }}`);
 
 /** What a row's one line shows besides its checkbox: the key once the entry has an item. */
@@ -469,7 +469,7 @@ export interface WorkProposalRowLine {
 
 export const workProposalRowLine = (
   row: WorkProposalRow,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): WorkProposalRowLine => ({
   position: row.position,
   title: row.entry.title,
@@ -500,21 +500,21 @@ export const workProposalNeighbors = (
 };
 
 /** The title of the panel tab that shows one proposed item. */
-export const workProposalItemTitle = (position: number, resolve: M = mFallback): string =>
+export const workProposalItemTitle = (position: number, resolve: M = mSource): string =>
   resolve(msg`Proposed item ${{ position }}`);
 
 export const workProposalPositionLabel = (
   position: number,
   count: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => resolve(msg`${{ position }} of ${{ count }}`);
 
-export const workProposalCreatedLabel = (count: number, resolve: M = mFallback): string =>
+export const workProposalCreatedLabel = (count: number, resolve: M = mSource): string =>
   resolve(
     msg`${plural({ count }, { one: part`${{ count }} item created`, other: part`${{ count }} items created` })}`,
   );
 
-export const workProposalNotTriedLabel = (dependency: number, resolve: M = mFallback): string =>
+export const workProposalNotTriedLabel = (dependency: number, resolve: M = mSource): string =>
   resolve(msg`Not tried: item ${{ dependency }} was not created.`);
 
 /**

@@ -55,7 +55,7 @@ import {
   workSettingsLinkLabel,
   writeWorkListPreferences,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   parseWorkItemRefString,
   type WorkItemRef,
@@ -71,7 +71,7 @@ import {
   workSourceBoardColumns,
 } from "@t3tools/contracts/fd/work-management";
 import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   CircleAlertIcon,
@@ -114,7 +114,7 @@ import { useEscapeToGoBack } from "./useEscapeToGoBack";
 import { useWorkProjects } from "./workProjects";
 import { isEditableFocused } from "../../lib/editableFocus";
 import { cn } from "../../lib/utils";
-import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
+import { useAllEnvironmentShellsBootstrapped, useQuietThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListColumnsMenu, FdListTable, FdRowState, FdToneBadge } from "../list-rows";
@@ -771,7 +771,7 @@ function WorkProjectView({
           input: { projectId: selectedProject.id },
         }),
   );
-  const shells = useThreadShells();
+  const shells = useQuietThreadShells();
   const byThread = new Map(
     shells
       .filter((shell) => shell.environmentId === environmentId)

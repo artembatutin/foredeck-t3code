@@ -1,4 +1,5 @@
-import { ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { WorkError } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import { describe, expect, it } from "vite-plus/test";

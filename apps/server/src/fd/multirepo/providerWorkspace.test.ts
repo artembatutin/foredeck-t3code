@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, type RuntimeMode } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -7,8 +8,8 @@ import {
   buildCodexTurnStartParams,
   codexThreadRuntimeParams,
   verifyCodexRepositorySandbox,
-} from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
-import { makeClaudeQueryOptions } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../../orchestration-v2/Adapters/CodexAdapter.ts";
+import { makeClaudeQueryOptions } from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 
 const repositories = [
   { id: "client", name: "Client", rootPath: "/work/client" },
@@ -58,6 +59,9 @@ describe("multi-repository provider access", () => {
             threadId: null,
             mcpSession: undefined,
             runtimePolicy,
+            backgroundCompaction: false,
+            lateBackgroundCompaction: false,
+            mcpToolRefresh: false,
           });
           assert.equal(thread.cwd, runtimePolicy.cwd);
           assert.deepEqual(

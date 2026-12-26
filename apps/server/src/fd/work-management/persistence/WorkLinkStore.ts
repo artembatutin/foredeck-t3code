@@ -1,4 +1,9 @@
-import { ForwardCompatibleNullable, IsoDateTime, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  ForwardCompatibleNullable,
+  IsoDateTime,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import {
   WorkItemId,
   WorkSourceId,

@@ -1,10 +1,9 @@
+import { type ThreadId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   MULTIREPO_PROTOCOL_VERSION,
   type ExecutionEnvironmentCapabilities,
-  type OrchestrationV2ShellSnapshot,
-  type ThreadId,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
+import { type OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
 
 export const supportsRepositories = (capabilities: ExecutionEnvironmentCapabilities) =>
   capabilities.multiRepository === MULTIREPO_PROTOCOL_VERSION;

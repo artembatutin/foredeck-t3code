@@ -1,13 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
   AuthOrchestrationOperateScope,
-  AuthSessionId,
   AuthWorkReadScope,
   AuthWorkWriteScope,
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { AuthSessionId, EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   type WorkItemDetail,
   type WorkItemRef,
@@ -123,8 +121,9 @@ const markedItems = (world: World, captureId: string) =>
       sourceId: world.itemRef.sourceId,
       limit: 100,
     });
-    const details: Array<WorkItemDetail> = [];
-    for (const { ref } of items) details.push(yield* work.getItem(owner, { ref }));
+    const details: ReadonlyArray<WorkItemDetail> = yield* Effect.forEach(items, ({ ref }) =>
+      work.getItem(owner, { ref }),
+    );
     return details.filter(({ body }) => body.startsWith(marker(captureId)));
   }).pipe(Effect.orDie);
 

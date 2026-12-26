@@ -1,7 +1,8 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -19,14 +20,13 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { DEFAULT_DEVIN_SETTINGS, DevinSettings } from "../devin/index.ts";
 import * as AcpRegistrySupport from "../../server/AcpRegistrySupport.ts";
 import { AcpRegistryDriver } from "../../server/driver.ts";
-import { AcpRegistryAdapterV2Driver } from "../../server/adapter.ts";
 import { DevinDriver, prepareDevinEnvironment, readDevinVersion } from "./index.ts";
 import { readDevinModels } from "./models.ts";
 
 const layerTest = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
   Layer.provideMerge(NodeServices.layer),
   Layer.provideMerge(NodeCrypto.layer),
-  Layer.provideMerge(IdAllocator.layer),
+  Layer.provideMerge(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer))),
   Layer.provideMerge(McpProviderSessions.layer),
   Layer.provideMerge(
     Layer.succeed(
@@ -45,7 +45,7 @@ const layerTest = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
 
 describe("Devin CLI configuration", () => {
   it("leaves the generic registry's schema defaults unchanged", () => {
-    expect(AcpRegistryAdapterV2Driver.defaultConfig()).toEqual({
+    expect(AcpRegistryDriver.defaultConfig()).toEqual({
       source: "registry",
       commandArgs: [],
       enabled: true,
@@ -55,7 +55,6 @@ describe("Devin CLI configuration", () => {
       distribution: "auto",
       customModels: [],
     });
-    expect(AcpRegistryDriver.defaultConfig()).toEqual(AcpRegistryAdapterV2Driver.defaultConfig());
     expect(AcpRegistryDriver.driverKind).toBe("acpRegistry");
   });
   it("launches the documented ACP subcommand and rejects generic agent overrides", () => {
@@ -218,7 +217,8 @@ it.layer(layerTest)("DevinDriver", (it) => {
           environment: [],
           config: DEFAULT_DEVIN_SETTINGS,
         });
-        const snapshot = yield* instance.snapshot.getSnapshot;
+        // The first check runs in the background, so ask for one to finish.
+        const snapshot = yield* instance.snapshot.refresh;
         expect(DevinDriver.metadata.hasDefaultInstance).toBe(false);
         expect(instance.driverKind).toBe("devin");
         expect(instance.orchestrationAdapter?.driver).toBe("devin");

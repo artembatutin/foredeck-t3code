@@ -6,12 +6,11 @@ import {
   deletedBranches,
 } from "@t3tools/client-runtime/fd/branch-hygiene";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { CleanupOutcome } from "@t3tools/contracts/fd/branch-hygiene";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 import { useContext, useState } from "react";
 
-import { m } from "../../i18n/messages";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { cleanupOutcomeText, targetName } from "./outcome";
 import { branchHygieneEnvironment, deletedBranchesAtom } from "./state";
@@ -25,7 +24,7 @@ const failureText = (result: Parameters<typeof squashAtomCommandFailure>[0]) => 
   const error = squashAtomCommandFailure(result);
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : m(msg("The branch request failed."));
+    : mSource(msg("The branch request failed."));
 };
 
 const sameBranch = (left: DeletedBranch, right: DeletedBranch) =>

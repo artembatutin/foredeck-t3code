@@ -1,4 +1,5 @@
-import type { OrchestrationV2ServerCommand, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
 
 /** The shared dispatch gate covers direct RPC, MCP, schedules and delegated work. */
 export function commandWorkspaceRestriction(command: OrchestrationV2ServerCommand):

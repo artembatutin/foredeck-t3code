@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ThreadId,
-  ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import {
   FACTORY_AUTOPILOT_LABEL,
   type FactoryDelivery,
@@ -22,7 +19,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { PLAN_GATE_ACTION } from "@t3tools/shared/fd/approvals";
 import { formatDuration } from "@t3tools/shared/orchestrationTiming";
-import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+import { mSource, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { factoryBranchCleanupLine } from "./branchCleanup.ts";
@@ -735,7 +732,7 @@ const factoryDeliveryLine = (
  */
 export const factoryPullRequestLine = (
   delivery: FactoryDelivery,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   const next = factoryNextAction(
     {
@@ -852,7 +849,7 @@ export function factoryDeliveryView(
     /** Now, for how long ago it ended; without it the section leaves that out. */
     readonly nowMs?: number;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryDeliveryView | null {
   if (!input.supported || input.deliveries === null) return null;
   const current = currentDelivery(input.deliveries, input.itemRef);
@@ -1405,7 +1402,7 @@ const verifyFixes = (delivery: Pick<FactoryDelivery, "stage" | "stageRuns">) =>
  */
 export const factoryStageStrip = (
   delivery: FactoryStageStripDelivery,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<FactoryStageStep> => {
   const { ran } = stripRuns(delivery);
   const { pipeline, pullRequest } = delivery;
@@ -1499,7 +1496,7 @@ export const factoryStageStrip = (
  */
 export const factoryDeliveryTook = (
   delivery: Pick<FactoryDelivery, "createdAt" | "stageRuns" | "pullRequest">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   if (delivery.pullRequest === undefined) return undefined;
   const opened = delivery.stageRuns.findLast(
@@ -1577,7 +1574,7 @@ const selectionText = ({ instanceId, model, options }: ModelSelection, resolve: 
  */
 export const factoryExecutionView = (
   delivery: Pick<FactoryDelivery, "execution">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryExecutionView | null => {
   const { execution } = delivery;
   if (execution === undefined || execution.roles.length === 0) return null;
@@ -1698,7 +1695,7 @@ export const FACTORY_QUEUE_TEXT = {
  */
 export const factoryAutomaticStartScope = (
   input: { readonly project: string; readonly queued: number | null; readonly more: boolean },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   const { project, queued } = input;
   if (queued === null) {
@@ -1731,7 +1728,7 @@ export const factoryQueuedItemLine = (
     /** What else it waits for, its blockers or the next start's status; null when nothing. */
     readonly waiting: string | null;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string =>
   input.needsOwner === true
     ? resolve(FACTORY_QUEUE_TEXT.queuedNeedsOwner)

@@ -1,9 +1,7 @@
-import {
-  type ModelSelection,
-  type ProjectSettingsOverrides,
-  type ProviderOptionDescriptor,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { type ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { type ProjectSettingsOverrides } from "@t3tools/contracts/settings";
 import {
   type FactoryCommand,
   FactoryProjectSettings,

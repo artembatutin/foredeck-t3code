@@ -1,6 +1,6 @@
 import appCss from "~/index.css?inline";
 import { workBoardColumns } from "@t3tools/client-runtime/fd/work-management";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   WorkItemId,
   type WorkItemSummary,

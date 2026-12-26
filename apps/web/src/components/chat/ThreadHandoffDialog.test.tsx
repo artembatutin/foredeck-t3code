@@ -1,7 +1,7 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { createElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const host = vi.hoisted(() => ({
   targets: {} as { data?: unknown; error?: string | null; isPending?: boolean },
@@ -16,7 +16,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };
@@ -70,11 +70,17 @@ vi.mock("../ui/dialog", () => {
 const { ThreadHandoffDialog } = await import("./ThreadHandoffDialog");
 
 let view: ReactTestRenderer | undefined;
+// The dialog compares the window it is in with the page's own.
+beforeEach(() => {
+  vi.stubGlobal("window", {});
+});
+
 afterEach(() => {
   act(() => view?.unmount());
   view = undefined;
   host.targets = {};
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function renderDialog() {

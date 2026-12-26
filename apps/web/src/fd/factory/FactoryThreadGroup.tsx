@@ -7,7 +7,8 @@ import {
   type FactoryGroupedThreadLabel,
   type FactoryThreadGroup,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT, useMessages } from "gt-react";
 import { CircleDotIcon, HammerIcon, HistoryIcon, ScanSearchIcon } from "lucide-react";
 import { FdDisclosureChevron } from "../list-rows";

@@ -1,10 +1,11 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("react-native", () => ({ View: () => null }));
 vi.mock("../../../components/ui/Button", () => ({ Button: () => null }));
 vi.mock("../../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { defaultBranchBlockedNotice, statusSummary } from "./gitSheetComponents";
 
 const readStatus = {

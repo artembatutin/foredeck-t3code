@@ -1,4 +1,4 @@
-import { RpcScopeAuthorization } from "@t3tools/contracts";
+import { RpcScopeAuthorization } from "@t3tools/contracts/rpc";
 import { AGENT_REVIEW_WS_METHODS, AgentReviewRpcs } from "@t3tools/contracts/fd/agent-review";
 import * as Effect from "effect/Effect";
 import * as RpcGroup from "effect/rpc/RpcGroup";

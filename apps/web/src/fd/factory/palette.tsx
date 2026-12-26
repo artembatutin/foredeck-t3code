@@ -1,10 +1,10 @@
 import { factoryNeedsOwner } from "@t3tools/client-runtime/fd/factory";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 import { FactoryIcon, PauseIcon, PlayIcon, XIcon } from "lucide-react";
 
 import type { CommandPaletteActionItem } from "../../components/CommandPalette.logic";
 import { ITEM_ICON_CLASS } from "../../components/CommandPalette.logic";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import {
   type FactoryDeliverInput,
   type FactoryDeliverTarget,
@@ -33,7 +33,7 @@ export function factoryOpenPaletteAction(
     readonly supported: boolean;
     readonly open: () => Promise<void>;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<CommandPaletteActionItem> {
   if (!input.supported) return [];
   return [
@@ -52,7 +52,7 @@ export function factoryOpenPaletteAction(
 /** Resume, Stop and Cancel for the open item's delivery, each offered while the item reports it. */
 export function factoryDeliveryPaletteActions(
   openItem: FactoryOpenItem | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<CommandPaletteActionItem> {
   if (openItem === null) return [];
   const { key, resume, stop, cancel } = openItem;
@@ -108,7 +108,7 @@ export function factoryPaletteActions(
     readonly confirm: (question: string) => Promise<boolean>;
     readonly report: (message: string) => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<CommandPaletteActionItem> {
   const { openItem } = input;
   if (openItem === null) return [];

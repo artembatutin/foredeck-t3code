@@ -9,11 +9,11 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
+import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
 import {
-  EnvironmentHttpApi,
   ScheduledTaskWebhookDeliveryId,
   ScheduledTaskError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 import {
   ScheduledTaskService,
   type WebhookTriggerRequest,
@@ -27,6 +27,7 @@ import * as Workflows from "../workflows/Workflows.ts";
 class WebhookTestApi extends HttpApi.make("environment").add(EnvironmentHttpApi.groups.webhooks) {}
 
 const workflowDeliveries: Array<Parameters<Workflows.Workflows["Service"]["deliver"]>[0]> = [];
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork case; any method it did not expect still dies.
 const hooks = Layer.mock(Workflows.Workflows)({
   deliver: (delivery) =>
     Effect.sync(() => {
@@ -48,6 +49,7 @@ const handlerFor = (
   HttpRouter.toWebHandler(
     HttpApiBuilder.layer(WebhookTestApi).pipe(
       Layer.provide(WebhookRoute.layer),
+      // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- fork case; any method it did not expect still dies.
       Layer.provide(Layer.mock(ScheduledTaskService)({ triggerWebhook: trigger })),
       Layer.provide([hooks, ManagedPolicy.layerTest()]),
       Layer.provide(

@@ -1,9 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
-  PullRequestOperationError,
-} from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { PullRequestOperationError } from "@t3tools/contracts/pullRequest";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";

@@ -1,7 +1,7 @@
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { SidebarThreadStatus } from "~/components/Sidebar.logic";
-import { m } from "~/i18n/messages";
+import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
 import {
   THREAD_STATUS_MARKS,
@@ -16,7 +16,7 @@ const kinds = Object.keys(THREAD_STATUS_MARKS) as ThreadStatusMarkKind[];
 const word = (kind: ThreadStatusMarkKind) =>
   kind === "delivery-yours" || kind === "delivery-stage"
     ? `delivery:${kind}`
-    : m(THREAD_STATUS_WORDS[kind]);
+    : mSource(THREAD_STATUS_WORDS[kind]);
 
 describe("THREAD_STATUS_MARKS", () => {
   it("never gives two statuses with different words the same icon and tone", () => {
@@ -50,7 +50,7 @@ describe("THREAD_STATUS_MARKS", () => {
 
 describe("threadStatusMark", () => {
   const base = {
-    status: "ready" as SidebarThreadStatus,
+    status: "ready" as ThreadListStatus,
     isWoke: false,
     isUnread: false,
     factoryStatus: null,

@@ -1,16 +1,17 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderInstanceId,
   ProviderSessionId,
   RunAttemptId,
   RunId,
   ThreadId,
-  type OrchestrationV2ProviderThread,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ProviderThread } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_DEVIN_CLOUD_SETTINGS } from "@t3tools/provider-acp-registry/fd/devin-cloud";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -27,7 +28,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
-import { makeDevinCloudAdapterV2 } from "./adapter.ts";
+import { makeDevinCloudAdapter } from "./adapter.ts";
 import { makeDevinCloudClient } from "./api.ts";
 import { DevinCloudDriver } from "./driver.ts";
 
@@ -48,7 +49,7 @@ const openInput = {
 };
 const hostLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
   Layer.provideMerge(NodeServices.layer),
-  Layer.provideMerge(IdAllocator.layer),
+  Layer.provideMerge(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer))),
 );
 const remote = (detail = "finished", time = 10) => ({
   session_id: "remote-one",
@@ -72,14 +73,14 @@ const body = (request: HttpClientRequest.HttpClientRequest) =>
     ? (JSON.parse(new TextDecoder().decode(request.body.body)) as unknown)
     : undefined;
 const adapter = (client: HttpClient.HttpClient) =>
-  makeDevinCloudAdapterV2({ instanceId, settings, apiKey: "test-key", pollIntervalMs: 0 }).pipe(
+  makeDevinCloudAdapter({ instanceId, settings, apiKey: "test-key", pollIntervalMs: 0 }).pipe(
     Effect.provideService(HttpClient.HttpClient, client),
   );
 
 function turnInput(
   providerThread: OrchestrationV2ProviderThread,
   ordinal = 1,
-): ProviderAdapter.ProviderAdapterV2TurnInput {
+): ProviderAdapter.ProviderAdapterTurnInput {
   const time = DateTime.makeUnsafe(0);
   return {
     appThread: {
@@ -124,7 +125,7 @@ function turnInput(
   };
 }
 
-const terminal = (runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime) =>
+const terminal = (runtime: ProviderAdapter.ProviderAdapterSessionRuntime) =>
   runtime.events.pipe(
     Stream.filter((event) => event.type === "turn.terminal"),
     Stream.take(1),
@@ -164,7 +165,7 @@ it.layer(hostLayer)("Devin Cloud provider", (it) => {
         const thread = yield* runtime.ensureThread(openInput);
         expect(requests).toHaveLength(0);
         const result = yield* Deferred.make<void>();
-        const events: Array<ProviderAdapter.ProviderAdapterV2Event> = [];
+        const events: Array<ProviderAdapter.ProviderAdapterEvent> = [];
         const consumer = yield* runtime.events.pipe(
           Stream.runForEach((event) =>
             Effect.gen(function* () {
@@ -694,7 +695,7 @@ it.layer(hostLayer)("Devin Cloud provider", (it) => {
               ),
             );
           });
-          const provider = yield* makeDevinCloudAdapterV2({
+          const provider = yield* makeDevinCloudAdapter({
             instanceId,
             settings,
             apiKey: "test-key",

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The build's own metadata is read once, synchronously, before the desktop runtime exists.
+// oxlint-disable effecttsgo/node-builtin-import -- The build's own metadata is read once, synchronously, before the desktop runtime exists.
 import * as NodeFS from "node:fs";
 import {
   isAssistantPreviewVersion,

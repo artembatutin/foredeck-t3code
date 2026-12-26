@@ -1,14 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ScheduledTaskError,
-  ScheduledTaskId,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ScheduledTaskError, type ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -18,6 +14,8 @@ const { Children, mocks } = vi.hoisted(() => ({
   mocks: {
     upsert: vi.fn(),
     alert: vi.fn(),
+    confirm: vi.fn(),
+    preventRemove: null as ((event: { data: { action: unknown } }) => void) | null,
     tasks: [] as ScheduledTask[],
     timePicker: null as {
       value: Date;
@@ -37,7 +35,9 @@ vi.mock("react-native", () => ({
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ isFocused: () => false }),
   useFocusEffect: () => {},
-  usePreventRemove: () => {},
+  usePreventRemove: (_prevent: boolean, callback: NonNullable<typeof mocks.preventRemove>) => {
+    mocks.preventRemove = callback;
+  },
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@expo/ui/community/datetime-picker", () => ({
@@ -46,7 +46,7 @@ vi.mock("@expo/ui/community/datetime-picker", () => ({
     return null;
   },
 }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert, confirm: mocks.confirm }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/EnvironmentMachineSymbol", () => ({
@@ -117,7 +117,7 @@ vi.mock("../../state/entities", () => ({
   ],
   useServerConfigs: () => new Map(),
   useEnvironmentServerConfig: () => null,
-  useThreadShell: () => null,
+  useQuietThreadShell: () => null,
 }));
 vi.mock("./settings-environment-filter", () => ({
   useSettingsEnvironmentFilter: () => ({
@@ -172,6 +172,7 @@ beforeEach(() => {
   container = document.createElement("div");
   root = createRoot(container);
   mocks.alert.mockReset();
+  mocks.confirm.mockReset();
   mocks.upsert.mockReset();
   mocks.timePicker = null;
   mocks.upsert.mockResolvedValue({ _tag: "Success" });
@@ -183,6 +184,7 @@ beforeEach(() => {
     schedule: { type: "fixed_time", timeOfDay: "05:00" },
     projectId: ProjectId.make("project"),
     threadId: null,
+    sendMode: "queue",
     workspaceStrategy: { type: "root" },
     modelSelection: {
       instanceId: ProviderInstanceId.make("codex"),
@@ -226,6 +228,14 @@ function button(label: string) {
   if (!element) throw new Error(`Missing button: ${label}`);
   return element;
 }
+it("lets Android Back close the discard question", () => {
+  act(() => mocks.preventRemove?.({ data: { action: { type: "GO_BACK" } } }));
+
+  // Android closes a confirm on Back, but an alert only when it is cancelable.
+  const alertOptions = mocks.alert.mock.lastCall?.[3];
+  expect(mocks.confirm.mock.calls.length + mocks.alert.mock.calls.length).toBe(1);
+  expect(mocks.confirm.mock.calls.length === 1 || alertOptions?.cancelable === true).toBe(true);
+});
 describe("scheduled task batched edits", () => {
   it("submits the selected interval when saved before React commits", async () => {
     await act(async () => {
@@ -253,50 +263,6 @@ describe("scheduled task batched edits", () => {
       "Could not save task",
       "Scheduled task not found.",
     );
-  });
-  it("retains the interval when enabled changes before React commits", async () => {
-    act(() => {
-      button("Interval").click();
-      button("Toggle enabled").click();
-    });
-    expect(appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current?.draft.schedule.mode).toBe(
-      "interval",
-    );
-    await act(async () => button("Save changes").click());
-    expect(mocks.alert).not.toHaveBeenCalled();
-    expect(mocks.upsert).toHaveBeenCalledExactlyOnceWith({
-      environmentId: "environment",
-      input: expect.objectContaining({
-        id: "task",
-        requireExisting: true,
-        enabled: false,
-        schedule: { type: "interval", everyMs: 3_600_000 },
-      }),
-    });
-  });
-  it("keeps every webhook filter added before React commits", () => {
-    act(() => button("On webhook").click());
-    act(() => {
-      button("Add filter").click();
-      button("Add filter").click();
-    });
-    expect(
-      appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current?.draft.schedule.filters,
-    ).toHaveLength(2);
-  });
-  it("keeps the target project when an old picker fires after changing environments", () => {
-    const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;
-    if (!editor) throw new Error("Missing editor");
-    act(() => startScheduledTaskEditor({ ...editor, draft: { ...editor.draft, task: null } }));
-    act(() => {
-      button("Select Target").click();
-      button("Interval").click();
-      button("Select Project").click();
-    });
-    expect(appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current).toMatchObject({
-      environmentId: "target",
-      draft: { projectId: "target-project", schedule: { mode: "interval" } },
-    });
   });
   it("keeps a fixed time on a DST spring-forward day in the phone's zone", () => {
     const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;

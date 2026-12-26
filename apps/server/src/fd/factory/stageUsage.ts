@@ -1,4 +1,5 @@
-import type { OrchestrationV2ProviderTurn, RunId, ThreadId } from "@t3tools/contracts";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProviderTurn } from "@t3tools/contracts/orchestrationV2";
 import type { FactoryStageRunUsage } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 

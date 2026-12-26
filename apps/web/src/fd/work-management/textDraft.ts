@@ -3,7 +3,7 @@ import {
   type WorkDraftField,
   workDraftChanged,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { create } from "zustand";
 

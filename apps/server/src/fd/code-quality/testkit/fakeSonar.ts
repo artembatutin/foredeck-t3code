@@ -1,19 +1,18 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import {
-  HttpClient,
-  HttpClientError,
-  type HttpClientRequest,
-  HttpClientResponse,
-} from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import type * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
@@ -93,7 +92,7 @@ export const fakeSonar = (answer: (seen: Seen) => Answer | "unreachable") => {
       return Effect.succeed(
         HttpClientResponse.fromWeb(
           request,
-          // @effect-diagnostics-next-line globalJsonInEffect:off -- a test fixture's own literal.
+          // oxlint-disable-next-line effecttsgo/global-json-in-effect -- a test fixture's own literal.
           new Response(result.body === undefined ? null : JSON.stringify(result.body), {
             status: result.status ?? 200,
           }),

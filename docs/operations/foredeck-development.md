@@ -187,7 +187,7 @@ git -C "$foredeck_worktree" diff --cached "$foredeck_old_tip"
 The first command must list no unresolved conflicts. Review the remaining fork diff
 against upstream for lost customizations and duplicated patches, and the change from
 our old main for unintended behavior. Install using the linked-worktree setup above.
-Run focused tests, lint, and package typechecks for the affected areas. Use copied
+Run focused tests and `vp run check <paths>` for the affected areas. Use copied
 data for migrations/replay; never test a downgrade on the only database copy.
 
 When the [denied hosts check](../../scripts/fd/deniedHosts.ts) (run by `vp run check:changed`)
@@ -487,9 +487,9 @@ not depend on hosted runner billing. No hosted status is required to merge into
 `main`. This also prevents labeling and other inherited workflows from starting.
 
 Before integration, review the diff and run the smallest meaningful local proof:
-focused tests for changed behavior, lint for changed source files, and package
-typechecks when types or contracts change. For example, use `vp test run <files>`,
-`vp lint <files>`, and the affected package's existing typecheck script. For docs or
+focused tests for changed behavior, and `vp run check <paths>` for changed source
+files, which covers format, lint, type errors and the Effect rules in one pass. For
+example, use `vp test run <files>` and `vp run check <files>`. For docs or
 workflow-only changes, check formatting, links/shell examples, or workflow syntax as
 appropriate. Record the exact commands, results, and untested platforms in the task
 or PR. A local pass is not evidence of untested native, provider, migration, or

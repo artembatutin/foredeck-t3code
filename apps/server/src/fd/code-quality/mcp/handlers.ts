@@ -1,8 +1,6 @@
-import {
-  AuthOrchestrationReadScope,
-  OrchestratorMcpFailure,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { CodeQualityMcpFailure } from "@t3tools/contracts/fd/code-quality";
 import * as Effect from "effect/Effect";
 

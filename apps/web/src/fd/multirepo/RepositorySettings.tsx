@@ -8,7 +8,8 @@ import {
   validRepositoryDraft,
 } from "@t3tools/client-runtime/fd/multirepo";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ProjectRepositoryInputs, ServerConfig } from "@t3tools/contracts";
+import type { ProjectRepositoryInputs } from "@t3tools/contracts/project";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";

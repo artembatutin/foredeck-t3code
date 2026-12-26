@@ -1,13 +1,15 @@
 import {
   type MessageId,
-  type OrchestrationV2RunStatus,
-  type OrchestrationV2RuntimeRequest,
   type ProjectId,
   type RunId,
-  type RuntimeMode,
   type RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import {
+  type OrchestrationV2RunStatus,
+  type OrchestrationV2RuntimeRequest,
+} from "@t3tools/contracts/orchestrationV2";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import * as Context from "effect/Context";

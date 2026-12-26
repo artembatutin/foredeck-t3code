@@ -10,7 +10,7 @@ import {
   workSupport,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ServerConfig } from "@t3tools/contracts";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import {
   WORK_ITEM_TEMPLATE_MAX_CHARS,
   WORK_JIRA_MOVE_MOMENTS,

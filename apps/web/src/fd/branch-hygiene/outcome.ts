@@ -1,8 +1,8 @@
 import { branchKeepReasonText, branchLabel } from "@t3tools/client-runtime/fd/branch-hygiene";
 import type { CleanupOutcome, CleanupTarget } from "@t3tools/contracts/fd/branch-hygiene";
-import { msg, part, plural } from "gt-react";
+import { msg, mSource, part, plural } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 
 export const targetName = (target: CleanupTarget) =>
   target.kind === "worktree" ? target.path : branchLabel(target);
@@ -10,7 +10,7 @@ export const targetName = (target: CleanupTarget) =>
 /** Why a cleanup left its target, as the bulk dialog and a single Delete say it; null once removed. */
 export const cleanupOutcomeText = (
   { outcome, reason }: Pick<CleanupOutcome, "outcome" | "reason">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null => {
   if (outcome === "removed") return null;
   if (outcome === "failed") return resolve(msg("could not be deleted"));
@@ -23,7 +23,7 @@ export const cleanupOutcomeText = (
 /** The line under the branch filters when nothing filters them. */
 export const branchCountText = (
   { total, merged, base }: { total: number; merged: number; base: string },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string =>
   resolve(
     msg`${plural(
@@ -36,7 +36,7 @@ export const branchCountText = (
   );
 
 /** Why every control is greyed on a connection that may not change branches; null when it may. */
-export const readOnlyText = (allowed: boolean, resolve: MessageResolver = m): string | null =>
+export const readOnlyText = (allowed: boolean, resolve: MessageResolver = mSource): string | null =>
   allowed
     ? null
     : resolve(msg("This connection can view branches and worktrees but cannot change them."));

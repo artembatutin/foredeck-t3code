@@ -1,4 +1,4 @@
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 
 /** Read only persisted scopes and snapshot availability, never live project membership. */
 export function selectRepositoryCheckpoints(

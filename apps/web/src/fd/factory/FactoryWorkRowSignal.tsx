@@ -6,7 +6,7 @@ import {
   factoryWorkListGroupHint,
   factoryWorkRowStatus,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkListGroup, WorkListGroupHint } from "@t3tools/client-runtime/fd/work-management";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";

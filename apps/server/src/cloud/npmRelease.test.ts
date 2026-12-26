@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { ServerNpmReleaseError } from "@t3tools/contracts";
+import { ServerNpmReleaseError } from "@t3tools/contracts/server";
 import { FOREDECK_UPDATES_MESSAGE } from "@t3tools/shared/fd/updates";
 import * as Effect from "effect/Effect";
 import { afterEach, vi } from "vite-plus/test";

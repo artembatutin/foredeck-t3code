@@ -1,4 +1,5 @@
-import type { OrchestrationV2ProviderFailureClass, ServerProvider } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 /**
  * Whether a thread's failure is the visible provider outage seen from the thread, so one banner

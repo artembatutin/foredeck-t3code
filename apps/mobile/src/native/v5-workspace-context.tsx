@@ -49,6 +49,7 @@ export const NativePrimaryColumnContext = createContext<{
   readonly selectedPullRequestKey: string | null;
 } | null>(null);
 export const NativeWorkspaceInspectorContext = createContext<{
+  readonly routeKey: string | undefined;
   readonly content: InspectorContent | undefined;
   readonly visible: boolean;
-}>({ content: undefined, visible: false });
+}>({ routeKey: undefined, content: undefined, visible: false });

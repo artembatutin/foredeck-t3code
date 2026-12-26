@@ -6,8 +6,6 @@ export {
   factoryMainCheckPlaceholder,
   factoryMainCheckText,
   factoryProjectProviders,
-  factoryReviewerModelChoice,
-  factoryRoleChoice,
   factoryRoleDescriptors,
   factoryRoleDroppedOptionsText,
   factorySettingsMode,

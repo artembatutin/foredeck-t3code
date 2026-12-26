@@ -1,16 +1,18 @@
 import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { createEnvironmentThreadShellAtoms } from "@t3tools/client-runtime/state/threads";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 
-import { resolveSidebarThreadStatus, resolveThreadStatusPill } from "../components/Sidebar.logic";
+import { resolveThreadStatusPill } from "../components/Sidebar.logic";
 import { makeThreadProjectionFixture } from "../test-fixtures";
 import "./threads";
 
@@ -81,7 +83,7 @@ it("web shells raise no guest request, since web and desktop cannot answer one",
 
   // Every rule that reads the count, the inbox's included, sees none waiting.
   expect(shell.pendingGuestMessageCount).toBe(0);
-  expect(resolveSidebarThreadStatus(shell)).not.toBe("request");
+  expect(resolveThreadListStatus(shell)).not.toBe("request");
   expect(resolveThreadStatusPill({ thread: shell })?.dotClass).not.toBe("bg-guest");
   expect(canSnooze(shell, { now: "2026-01-01T00:00:00.000Z" })).toBe(true);
 });

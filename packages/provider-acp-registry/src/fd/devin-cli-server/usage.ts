@@ -1,5 +1,5 @@
-import type { ThreadTokenUsageSnapshot } from "@t3tools/contracts";
-import type { AcpAdapterV2ExtensionContext } from "@t3tools/provider-acp/server/adapter";
+import type { ThreadTokenUsageSnapshot } from "@t3tools/contracts/providerRuntime";
+import type { AcpAdapterExtensionContext } from "@t3tools/provider-acp/server/adapter";
 import * as Schema from "effect/Schema";
 import type * as Acp from "effect-acp/compat";
 
@@ -87,7 +87,7 @@ export function makeDevinUsage() {
       ...lastTurnBySession.get(notification.sessionId),
       ...normalizeDevinUsage(notification, usage),
     }),
-    registerExtensions: (context: AcpAdapterV2ExtensionContext) =>
+    registerExtensions: (context: AcpAdapterExtensionContext) =>
       context.runtime.handleExtNotification(
         "_cognition.ai/agent_stopped",
         Schema.Struct({ sessionId: Schema.String, stats: Schema.Unknown }),

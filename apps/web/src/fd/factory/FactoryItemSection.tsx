@@ -27,7 +27,8 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import { type WorkItemHold, workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemDetail, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
@@ -52,7 +53,7 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useRightPanelStore } from "../../rightPanelStore";
-import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
+import { useProjects, useQuietThreadShell, useQuietThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorkPanelSection } from "../work-management";
@@ -171,7 +172,7 @@ function ItemSection({
   const gt = useGT();
   const messages = useMessages();
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useQuietThreadShells();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const target = { environmentId, projectId, itemRef: item.ref };
   const { destination, deliveriesQuery } = useFactoryDeliverState(target);

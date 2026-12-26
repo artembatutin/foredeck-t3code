@@ -3,13 +3,12 @@ import type {
   WorkItemId,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
-import { useGT } from "gt-react-native";
+import { useGT, mSource as m } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Alert, Pressable } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ListRow } from "../../components/ui/ListRow";
-import { m } from "../../i18n/messages";
 import { STATUS_LABELS } from "./shared";
 import { WorkStatusMark } from "./WorkStatusMark";
 

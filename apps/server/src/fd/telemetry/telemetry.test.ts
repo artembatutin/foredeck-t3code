@@ -55,11 +55,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Foredeck telemet
           const analytics = yield* AnalyticsService.AnalyticsService;
           const queued = [
             yield* analytics.record("client.turn.requested", { provider: "codex", surface: "web" }),
-            yield* analytics.record(
-              "agent.feedback",
-              { kind: "bug", subject: "tool", userRequested: true, source: "mcp" },
-              { anonymous: true },
-            ),
+            yield* analytics.record("agent.feedback", {
+              kind: "bug",
+              subject: "tool",
+              userRequested: true,
+              source: "mcp",
+            }),
           ];
           yield* analytics.recordOwners([{ source: "device", ownerId: "a".repeat(64) }], "client");
           yield* analytics.flush;

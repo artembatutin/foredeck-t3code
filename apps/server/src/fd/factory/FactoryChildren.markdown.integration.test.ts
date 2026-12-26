@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { AuthWorkReadScope } from "@t3tools/contracts";
+import { AuthWorkReadScope } from "@t3tools/contracts/auth";
 import {
   FactoryDeliveryId,
   FactoryPlan,

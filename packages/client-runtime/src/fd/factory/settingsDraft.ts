@@ -1,9 +1,9 @@
 import type {
-  ModelSelection,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
   ProviderOptionSelectionValue,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   FACTORY_PROPOSE_AFTER_DAYS_MAX,
   FACTORY_REVIEWERS_MAX,
@@ -16,7 +16,7 @@ import {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /** The bounds `FactoryProjectSettings` decodes with; the draft refuses anything outside them. */
@@ -660,7 +660,7 @@ export const factorySettingsDraftChangeKeys = (
 /** The names of the settings the draft holds edits to, in form order. */
 export const factorySettingsDraftChanges = (
   draft: FactorySettingsDraft,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<string> =>
   factorySettingsDraftChangeKeys(draft).map((key) => resolve(factorySettingLabels[key]));
 
@@ -848,7 +848,7 @@ const notOffered = (value: ProviderOptionSelectionValue, resolve: M) =>
 export const factoryRoleOptionControls = (
   selection: ModelSelection | null,
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<FactoryRoleOptionControl> => {
   if (selection === null) return [];
   const saved = selection.options ?? [];

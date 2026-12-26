@@ -1,5 +1,5 @@
 import { workLinkCandidates } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
@@ -14,7 +14,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { useThreadShells } from "../../state/entities";
+import { useQuietThreadShells } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { workCommandError } from "./shared";
 import { workCommands } from "./state";
@@ -37,7 +37,7 @@ export function LinkThreadDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const gt = useGT();
-  const shells = useThreadShells(open);
+  const shells = useQuietThreadShells();
   const setLink = useAtomCommand(workCommands.setLink);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);

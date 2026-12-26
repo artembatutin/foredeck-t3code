@@ -1,4 +1,4 @@
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type WorkItemDetail, workItemScopeChanged } from "@t3tools/contracts/fd/work-management";
 
 import { type FactoryAuthorItem, itemSections } from "./author.ts";

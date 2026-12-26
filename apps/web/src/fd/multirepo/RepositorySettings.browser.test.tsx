@@ -1,6 +1,9 @@
-import { EnvironmentId, MULTIREPO_PROTOCOL_VERSION, ProjectId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; the settings read a live environment connection. */
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { MULTIREPO_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

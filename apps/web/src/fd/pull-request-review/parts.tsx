@@ -6,18 +6,18 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { PullRequestReviewVerdict, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PullRequestReviewVerdict } from "@t3tools/contracts/pullRequest";
 import type {
   AgentReviewConcern,
   AgentReviewProposal,
   AgentReviewWriteResult,
 } from "@t3tools/contracts/fd/agent-review";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { mSource, T, useGT } from "gt-react";
 
 import { useOpenLink } from "../../browser/useOpenLink";
 import { Button } from "../../components/ui/button";
-import { m } from "../../i18n/messages";
 import { useProject } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { shortSha } from "./logic";
@@ -121,7 +121,8 @@ export function useReviewWrite(threadRef: ScopedThreadRef) {
     }
     if (isAtomCommandInterrupted(result)) return null;
     return (
-      thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`The review request failed.`
+      thrownErrorMessage(squashAtomCommandFailure(result), mSource) ??
+      gt`The review request failed.`
     );
   };
 }

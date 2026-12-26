@@ -4,9 +4,9 @@ import {
   PositiveInt,
   ProjectId,
   RunId,
-  RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
   FactoryDeliveryId,
   FactoryDeliveryStatus,

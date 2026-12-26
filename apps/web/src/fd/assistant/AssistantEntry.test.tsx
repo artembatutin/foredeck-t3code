@@ -5,14 +5,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { applyShellStreamEvent } from "@t3tools/client-runtime/state/shell";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import {
-  CommandId,
-  EnvironmentId,
-  OrchestrationV2DispatchCommandError,
-  ProjectId,
-} from "@t3tools/contracts";
+import { CommandId, EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2DispatchCommandError } from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 type Ref = { environmentId: string; threadId: string };
 type Shell = { environmentId: string; id: string; createdAt: string; archivedAt: string | null };
@@ -55,7 +51,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };
@@ -99,9 +95,10 @@ vi.mock("~/state/entities", () => {
       world.projects.find(
         (project) => project.environmentId === ref.environmentId && project.id === ref.projectId,
       ) ?? null,
+    readProjects: () => world.projects,
     readThreadShells: () => world.shells,
     useProjects: () => useValue(() => world.projects),
-    useThreadShells: () => useValue(() => world.shells),
+    useQuietThreadShells: () => useValue(() => world.shells),
     useVisibleThreadShells: () => useValue(() => world.shells),
     useAllEnvironmentShellsBootstrapped: () => true,
     waitForThreadShell: (ref: Ref) =>
@@ -134,10 +131,16 @@ vi.mock("~/state/environments", () => {
   ];
   return {
     useEnvironments: () => ({ isReady: true, environments }),
+    usePrimaryEnvironment: () => environments[0]!,
+    useConnectedEnvironmentIds: () => ["test", "second"],
     readEnvironment: (environmentId: string) =>
       environments.find((entry) => entry.environmentId === environmentId) ?? null,
   };
 });
+vi.mock("~/state/shell", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/state/shell")>()),
+  useEnvironmentShellHasSnapshot: () => true,
+}));
 vi.mock("~/state/session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/state/session")>()),
   useEnvironmentScope: () => true,

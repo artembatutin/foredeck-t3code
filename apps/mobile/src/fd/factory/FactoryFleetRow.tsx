@@ -6,7 +6,7 @@ import {
   factoryOtherModelChoices,
   factoryProjectProviders,
 } from "@t3tools/client-runtime/fd/factory";
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { useGT, useMessages } from "gt-react-native";

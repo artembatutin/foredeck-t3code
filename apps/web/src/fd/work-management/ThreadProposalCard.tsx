@@ -33,14 +33,14 @@ import {
   type EnvironmentProject,
   threadRuntimeIsActive,
 } from "@t3tools/client-runtime/state/shell";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   WorkItemRef,
   WorkProposal,
   WorkProposalId,
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { mSource, T, useGT, useMessages } from "gt-react";
 import { CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
 import { FdCard, FdDisclosureChevron } from "../list-rows";
 import { useState } from "react";
@@ -61,7 +61,6 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { Textarea } from "../../components/ui/textarea";
 import { Toggle } from "../../components/ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
-import { m } from "../../i18n/messages";
 import { newMessageId } from "../../lib/utils";
 import { useProject, useThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
@@ -463,7 +462,7 @@ function ChangeRequestPanel({
     if (result._tag === "Success") return onClose();
     if (isAtomCommandInterrupted(result)) return;
     setError(
-      thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+      thrownErrorMessage(squashAtomCommandFailure(result), mSource) ??
         gt`Could not send the change request.`,
     );
   };

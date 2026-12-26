@@ -6,7 +6,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import type { ChildProcess } from "effect/process";
+import type * as ChildProcess from "effect/process/ChildProcess";
 import { explicitBare } from "../testkit/gitCommand.ts";
 
 import * as ServerConfig from "../../../config.ts";

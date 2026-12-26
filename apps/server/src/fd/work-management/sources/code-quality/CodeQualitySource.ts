@@ -1,4 +1,4 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { WorkItemSummary, WorkListQuery } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

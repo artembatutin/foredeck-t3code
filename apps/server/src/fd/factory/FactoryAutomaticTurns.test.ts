@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { assert, describe, it, vi } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -6,21 +7,20 @@ import {
   EventId,
   MessageId,
   NodeId,
-  type OrchestrationV2DomainEvent,
   ProjectId,
-  type PullRequestDetail,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   RunId,
-  type RuntimeMode,
   RuntimeRequestId,
-  SourceControlProviderKind,
   ThreadId,
-  type ThreadPullRequestLink,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { type PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { type ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -33,9 +33,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as TxRef from "effect/TxRef";
 
+import * as AgentPullRequestEnds from "../../orchestration-v2/AgentPullRequestEnds.ts";
 import * as AutomaticTurnGate from "../../orchestration-v2/AutomaticTurnGate.ts";
 import * as CommandReceiptStore from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as DelegatedTaskQuestionReactor from "../../orchestration-v2/DelegatedTaskQuestionReactor.ts";
@@ -938,7 +940,15 @@ describe("core's producers consulting Factory's gate on the real stack", () => {
             Effect.provide(
               Layer.mergeAll(
                 NodeServices.layer,
+                AgentPullRequestEnds.layer,
                 Layer.mock(PullRequestService.PullRequestService)({
+                  pollsChecks: () => false,
+                  withSharedProjectReads: (effect) => effect,
+                  watchFingerprint: () => Effect.succeed(null),
+                  invalidate: () => Effect.void,
+                  changes: () => Effect.succeed(Stream.never),
+                  threadComments: () =>
+                    Effect.succeed({ comments: [], nextCursor: null, hasMore: false }),
                   detail: () => Effect.succeed(failingPullRequest(link, at)),
                   activity: () =>
                     Effect.succeed({
@@ -1312,7 +1322,7 @@ const focusedStack = (faults: Faults, port: typeof FactoryAdmission.FactoryAdmis
         decisions,
         manager,
         threads,
-        IdAllocator.layer,
+        IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
         FactoryChanges.layer,
       ),
     ),
@@ -1688,7 +1698,15 @@ describe("Factory's gate when the host's policy refuses a thread's mode", () => 
               Effect.provide(
                 Layer.mergeAll(
                   NodeServices.layer,
+                  AgentPullRequestEnds.layer,
                   Layer.mock(PullRequestService.PullRequestService)({
+                    pollsChecks: () => false,
+                    withSharedProjectReads: (effect) => effect,
+                    watchFingerprint: () => Effect.succeed(null),
+                    invalidate: () => Effect.void,
+                    changes: () => Effect.succeed(Stream.never),
+                    threadComments: () =>
+                      Effect.succeed({ comments: [], nextCursor: null, hasMore: false }),
                     detail: () => Effect.succeed(failingPullRequest(link, at)),
                     activity: () =>
                       Effect.succeed({

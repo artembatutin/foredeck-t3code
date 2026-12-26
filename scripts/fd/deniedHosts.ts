@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - A synchronous repository scan run by check:changed before any runtime starts.
+// oxlint-disable effecttsgo/node-builtin-import -- A synchronous repository scan run by check:changed before any runtime starts.
 // `node scripts/fd/deniedHosts.ts [files...]`: fails when shipped source names an upstream telemetry,
 // account or cache host, or a shipped app depends on an upstream account or update package. With no
 // files it scans every shipped file. When it fails, remove the path; do not allow-list it.
@@ -28,9 +28,10 @@ const DEPENDENCY_FIELDS = [
   "peerDependencies",
 ];
 
-const SHIPPED_APP = /^apps\/(?:server|web|desktop|mobile)\//;
-const SHIPPED_SOURCE = /^(?:apps\/(?:server|web|desktop|mobile)\/src|packages\/[^/]+\/src)\//;
-const SHIPPED_MANIFEST = /^apps\/(?:server|web|desktop|mobile)\/package\.json$/;
+const SHIPPED_APP = /^apps\/(?:server|web|desktop|mobile|mobile-nitro)\//;
+const SHIPPED_SOURCE =
+  /^(?:apps\/(?:server|web|desktop|mobile|mobile-nitro)\/src|packages\/[^/]+\/src)\//;
+const SHIPPED_MANIFEST = /^apps\/(?:server|web|desktop|mobile|mobile-nitro)\/package\.json$/;
 const TEXT = /\.(?:[cm]?[jt]sx?|json|html|css|svg|plist|xml)$/;
 const TEST_FILE = /\.(?:test|spec)(?:\.[^/.]+)?\.[cm]?[jt]sx?$|\.test-d\.ts$/;
 const TEST_DIR = /\/(?:__tests__|__mocks__|__fixtures__|fixtures|testkit|test|tests)\//;

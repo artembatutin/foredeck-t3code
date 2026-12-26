@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,6 +25,12 @@ vi.mock("react-native-svg", () => ({
   Rect: stub,
   Stop: stub,
 }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+vi.mock("../threads/thread-inspector-navigation", () => ({ fileReturnToThread: () => ({}) }));
+vi.mock("./nativeSourceFileAdapter", () => ({ buildNativeSourceCommentData: () => null }));
+vi.mock("./source-file-document", () => ({ prepareSourceFileDocument: () => ({ lines: [] }) }));
 vi.mock("@react-navigation/native", () => ({
   StackActions: { replace: () => ({}), push: () => ({}) },
   useNavigation: () => ({ canGoBack: () => true, goBack: () => {}, dispatch: () => {} }),
@@ -51,7 +58,7 @@ vi.mock("../../state/query", () => ({
         },
 }));
 vi.mock("../../state/presentation", () => ({
-  useEnvironmentPresentation: () => ({ isReady: true, presentation: null }),
+  useEnvironmentConnection: () => ({ isReady: true, connection: null }),
 }));
 vi.mock("../../state/projects", () => ({
   projectEnvironment: { fileMetadata: () => "metadata", readFile: () => "read" },
@@ -83,7 +90,10 @@ vi.mock("../../fd/multirepo", () => ({
 vi.mock("../../state/use-selected-thread-worktree", () => ({
   useSelectedThreadWorktree: () => ({ selectedThreadCwd: "/repo" }),
 }));
-vi.mock("../../state/assets", () => ({ useFreshAssetUrl: () => ({ _tag: "Initial" }) }));
+vi.mock("../../state/assets", () => ({
+  useFreshAssetUrl: () => ({ _tag: "Initial" }),
+  useUnloadedAssetUrl: (url: string | null) => ({ url, setLoaded: () => {} }),
+}));
 vi.mock("../../state/mediaActions", () => ({ useMediaActions: () => ({ actions: [] }) }));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
   Inspector: stub,
@@ -101,6 +111,10 @@ vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
   }),
 }));
 vi.mock("../threads/ThreadRouteScreen", () => ({ ThreadRouteScreen: stub }));
+vi.mock("../review/ReviewSheet", () => ({ ReviewSelectionActionBar: stub }));
+vi.mock("../review/useReviewCommentSelectionController", () => ({
+  useReviewCommentSelectionController: () => ({ selectedRowIds: [], selectionAction: null }),
+}));
 vi.mock("./workspaceFileAssetUrl", () => ({
   useWorkspaceFileAssetUrlState: (input: { relativePath: string | null }) =>
     input.relativePath === null
@@ -123,7 +137,11 @@ vi.mock("../../components/ui/AppBar", () => ({
     return null;
   },
 }));
-vi.mock("../../components/ui/useBarInset", () => ({ useContentTopInset: () => 0 }));
+vi.mock("../../components/ui/useBarInset", () => ({
+  useContentTopInset: () => 0,
+  useUnadjustedBottomInset: () => 0,
+}));
+vi.mock("../../components/ui/Toast", () => ({ Toast: stub }));
 vi.mock("../../components/ui/EmptyState", () => ({
   EmptyState: (props: (typeof harness.emptyStates)[number]) => {
     harness.emptyStates.push(props);

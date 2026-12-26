@@ -8,13 +8,13 @@ import {
   workStatusMarkShapes,
   workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   WorkSourceId,
   WorkStatus,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import Svg, { Path } from "react-native-svg";
 import { withUniwind } from "uniwind";
 

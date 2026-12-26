@@ -2,14 +2,16 @@ import {
   CommandId,
   type EnvironmentId,
   MessageId,
-  type ModelSelection,
   type ProjectId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import {
   type PullRequestRef,
   type PullRequestReviewThread,
   type PullRequestSubmitReviewInput,
-  type RuntimeMode,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import { AgentReviewError, type AgentReviewSettings } from "@t3tools/contracts/fd/agent-review";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
@@ -279,7 +281,8 @@ const make = Effect.gen(function* () {
     ),
     settle: Effect.fn("ReviewPorts.settle")((threadId) =>
       threads
-        .settleThread({
+        .closeThread({
+          action: "settle",
           threadId,
           commandId: CommandId.make(`pull-request-review-settle:${threadId}`),
           byOwnAgent: false,

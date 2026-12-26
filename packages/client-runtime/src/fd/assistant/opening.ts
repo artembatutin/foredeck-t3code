@@ -1,10 +1,10 @@
 import {
   CommandId,
   type EnvironmentId,
-  OrchestrationV2DispatchCommandError,
   type ProjectId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2DispatchCommandError } from "@t3tools/contracts/orchestrationV2";
 import { projectAssistantThreadId } from "@t3tools/shared/fd/assistant";
 import * as Schema from "effect/Schema";
 

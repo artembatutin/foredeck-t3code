@@ -2,7 +2,7 @@ import {
   factoryTopLevelThreads,
   type FactoryThreadGroups,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 /**
  * The threads the mobile list arranges: without those under a delivery's author row, except while

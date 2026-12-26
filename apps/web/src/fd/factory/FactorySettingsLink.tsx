@@ -1,5 +1,5 @@
 import { workSettingsLinkLabel } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useMessages } from "gt-react";
 
 import { Button } from "../../components/ui/button";

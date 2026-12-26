@@ -1,17 +1,15 @@
+import { CommandId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   type OrchestrationV2Command,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import * as DateTime from "effect/DateTime";
 
 import type { FactoryUsageLimit } from "./pipeline/state.ts";
 
-// Core's recovery arms no reset older than this (`UsageLimitRecoveryWorker.MAX_OVERDUE_ARM_MS`),
+// Core's recovery arms no reset older than this (`usageLimitRecovery.MAX_OVERDUE_ARM_MS`),
 // which is not imported: that module sits on the import cycle `isTerminalRunStatus` describes.
 const MAX_OVERDUE_ARM_MS = 24 * 60 * 60 * 1000;
 

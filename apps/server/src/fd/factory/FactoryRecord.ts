@@ -1,4 +1,4 @@
-import { IsoDateTime, NonNegativeInt, PositiveInt } from "@t3tools/contracts";
+import { IsoDateTime, NonNegativeInt, PositiveInt } from "@t3tools/contracts/baseSchemas";
 import { FactoryDeliveryId, FactoryTaskId } from "@t3tools/contracts/fd/factory";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

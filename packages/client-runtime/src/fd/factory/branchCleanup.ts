@@ -1,5 +1,5 @@
 import type { FactoryBranchCleanup } from "@t3tools/contracts/fd/factory";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { branchKeepReasonText } from "../branch-hygiene/index.ts";
@@ -13,7 +13,7 @@ const WHERE = {
 /** What became of an ended delivery's branch, in one line; undefined when nothing is known. */
 export const factoryBranchCleanupLine = (
   cleanup: FactoryBranchCleanup | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   if (cleanup === undefined) return undefined;
   const where = (state: "deleted" | "kept") => {

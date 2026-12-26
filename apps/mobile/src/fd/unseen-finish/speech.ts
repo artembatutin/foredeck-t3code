@@ -1,6 +1,6 @@
-import { msg } from "gt-react-native";
+import { msg, mSource as m } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export const UNSEEN_FINISH_LABEL = msg({
   context: "thread status: finished, not opened since",

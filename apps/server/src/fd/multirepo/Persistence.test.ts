@@ -1,13 +1,16 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { type ApplicationProjectEvent, EventId, ProjectId } from "@t3tools/contracts";
+import {
+  type ApplicationProjectEvent,
+  ApplicationProjectEvent as ProjectEvent,
+} from "@t3tools/contracts/applicationEvent";
+import { EventId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import { ApplicationProjectEvent as ProjectEvent } from "@t3tools/contracts";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";

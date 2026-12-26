@@ -1,15 +1,10 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  EventId,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  MessageId,
-  type ApplicationProjectEvent,
-} from "@t3tools/contracts";
+import { type ApplicationProjectEvent } from "@t3tools/contracts/applicationEvent";
+import { EventId, ProjectId, RunId, ThreadId, MessageId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

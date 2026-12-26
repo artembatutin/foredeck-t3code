@@ -1,4 +1,4 @@
-import { AuthEnvironmentScope } from "@t3tools/contracts";
+import { AuthEnvironmentScope } from "@t3tools/contracts/auth";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

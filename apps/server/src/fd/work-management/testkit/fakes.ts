@@ -1,16 +1,18 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthSettingsWriteScope,
   AuthWorkReadScope,
   AuthWorkWriteScope,
+} from "@t3tools/contracts/auth";
+import { type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
-  type ThreadPullRequestKey,
-  type ProjectId,
-  ProviderInstanceId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
 import {
   WorkItemId,
   type WorkItemRef,
@@ -31,7 +33,7 @@ import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
 import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
 import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
-import { v2PullRequestThread } from "../../../orchestration-v2/testkit/pullRequestFixtures.ts";
+import { v2PullRequestThread } from "../../../../testkit/PullRequestFixtures.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import type { WorkActor } from "../authority.ts";
 import {
