@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const world = vi.hoisted(() => ({
   create: vi.fn(),
   sources: [] as ReadonlyArray<object>,
+  query: null as null | { data: null; error: string | null; isPending: boolean },
+  refresh: vi.fn(),
 }));
 
 vi.mock("react-native", () => ({
@@ -35,9 +37,17 @@ vi.mock("../../components/ui/AppText", () => ({
   ),
 }));
 vi.mock("../../components/ui/Button", () => ({
-  Button: ({ label, onPress }: { label: string; onPress: () => void }) => (
-    <button aria-label={label} onClick={onPress} />
-  ),
+  Button: ({
+    label,
+    onPress,
+    disabled,
+    loading,
+  }: {
+    label: string;
+    onPress: () => void;
+    disabled?: boolean;
+    loading?: boolean;
+  }) => <button aria-label={label} disabled={disabled || loading} onClick={onPress} />,
 }));
 vi.mock("../../components/ui/ErrorBanner", () => ({
   ErrorBanner: ({ message }: { message: string }) => <p role="alert">{message}</p>,
@@ -53,7 +63,10 @@ vi.mock("../../components/ui/ListSection", () => ({
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "request-1" }));
 vi.mock("../../state/entities", () => ({ useProject: () => ({ title: "Project" }) }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: () => ({ data: { sources: world.sources }, error: null }),
+  useEnvironmentQuery: () => ({
+    ...(world.query ?? { data: { sources: world.sources }, error: null, isPending: false }),
+    refresh: world.refresh,
+  }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => world.create }));
 vi.mock("./shared", () => ({
@@ -120,6 +133,7 @@ const press = (label: string) =>
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
+  world.query = null;
   world.sources = [
     sourceOf("source-a", "Board", "## Steps\n\n## Testing Notes"),
     sourceOf("source-b", "Ops", "## Requirement"),
@@ -158,5 +172,33 @@ describe("a new item's description", () => {
     type("Title", "Ship SSO");
     await press("Create item");
     expect(world.create.mock.calls[0]?.[0].input.body).toBe("## Steps\n\n## Testing Notes");
+  });
+});
+
+describe("sources that are not read", () => {
+  const tryAgain = () =>
+    container.querySelector<HTMLButtonElement>("button[aria-label='Try again']");
+
+  it("offers Try again under the error and reads the sources again", async () => {
+    world.query = { data: null, error: "offline", isPending: false };
+    render();
+    expect(container.querySelector("[role='alert']")?.textContent).toContain("offline");
+    await press("Try again");
+    expect(world.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the banner and starts no second read while one runs", async () => {
+    world.query = { data: null, error: "offline", isPending: true };
+    render();
+    expect(container.querySelector("[role='alert']")).not.toBeNull();
+    expect(tryAgain()?.disabled).toBe(true);
+    await press("Try again");
+    expect(world.refresh).not.toHaveBeenCalled();
+  });
+
+  it("shows no Try again while the sources load for the first time", () => {
+    world.query = { data: null, error: null, isPending: true };
+    render();
+    expect(tryAgain()).toBeNull();
   });
 });
