@@ -18,7 +18,7 @@ import { msg, useGT, useMessages } from "gt-react-native";
 
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
-import { m } from "../../i18n/messages";
+import { m, type MessageResolver } from "../../i18n/messages";
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
 import { formatEnvironmentQueryError } from "../../state/query";
@@ -56,6 +56,50 @@ const VIEWPORTS = [
     return [{ id: `preset:${preset.id}`, title, setting }];
   }),
 ];
+
+const CURRENT_VIEWPORT_ACTION_ID = "viewport:current";
+
+export function browserTabViewportSettingFor(id: string): PreviewViewportSetting | undefined {
+  return VIEWPORTS.find((candidate) => `viewport:${candidate.id}` === id)?.setting;
+}
+
+// A size the listed rows do not cover gets its own checked row, which sends nothing.
+export function browserTabViewportActions(
+  viewport: PreviewViewportSetting | undefined,
+  resolveMessage: MessageResolver = m,
+): MenuAction[] {
+  const viewportId =
+    viewport === undefined || viewport._tag === "fill"
+      ? "fill"
+      : viewport._tag === "preset"
+        ? `preset:${viewport.presetId}`
+        : "custom";
+  const listed = VIEWPORTS.some((option) => option.id === viewportId);
+  const rows: MenuAction[] = VIEWPORTS.map((option) => ({
+    id: `viewport:${option.id}`,
+    title: resolveMessage(option.title),
+    state: option.id === viewportId ? "on" : "off",
+  }));
+  if (listed || viewport === undefined || viewport._tag === "fill") return rows;
+  const width = String(viewport.width);
+  const height = String(viewport.height);
+  const preset =
+    viewport._tag === "preset"
+      ? PREVIEW_VIEWPORT_PRESETS.find((candidate) => candidate.id === viewport.presetId)
+      : undefined;
+  const title = preset
+    ? resolveMessage(
+        msg({
+          context: "browser viewport row, a device name and its width and height in pixels",
+        })`${{ device: preset.label }} (${{ width }} × ${{ height }})`,
+      )
+    : resolveMessage(
+        msg({
+          context: "browser viewport row, a custom width and height in pixels",
+        })`Custom (${{ width }} × ${{ height }})`,
+      );
+  return [{ id: CURRENT_VIEWPORT_ACTION_ID, title, state: "on" }, ...rows];
+}
 
 export function reportBrowserTabFailure(
   title: string,
@@ -108,12 +152,6 @@ export function BrowserTabMenu({
   const colorScheme = tab.colorScheme ?? "system";
   const zoomFactor = tab.zoomFactor ?? DEFAULT_PREVIEW_ZOOM_FACTOR;
   const zoom = browserTabZoomSteps(zoomFactor);
-  const viewportId =
-    tab.viewport === undefined || tab.viewport._tag === "fill"
-      ? "fill"
-      : tab.viewport._tag === "preset"
-        ? `preset:${tab.viewport.presetId}`
-        : "custom";
 
   const closeAction: MenuAction = {
     id: "close",
@@ -174,11 +212,7 @@ export function BrowserTabMenu({
       id: "viewport",
       title: gt`Viewport`,
       image: "rectangle.and.arrow.up.right.and.arrow.down.left",
-      subactions: VIEWPORTS.map((option) => ({
-        id: `viewport:${option.id}`,
-        title: resolveMessage(option.title),
-        state: option.id === viewportId ? "on" : "off",
-      })),
+      subactions: browserTabViewportActions(tab.viewport, resolveMessage),
     },
     {
       id: "site-data",
@@ -224,10 +258,10 @@ export function BrowserTabMenu({
       return;
     }
     if (id.startsWith("viewport:")) {
-      const option = VIEWPORTS.find((candidate) => `viewport:${candidate.id}` === id);
-      if (!option) return;
-      void resize({ environmentId, input: { ...target, viewport: option.setting } }).then(
-        (result) => reportBrowserTabFailure(m(msg("Could not change the viewport")), result),
+      const viewport = browserTabViewportSettingFor(id);
+      if (!viewport) return;
+      void resize({ environmentId, input: { ...target, viewport } }).then((result) =>
+        reportBrowserTabFailure(m(msg("Could not change the viewport")), result),
       );
     }
   };
