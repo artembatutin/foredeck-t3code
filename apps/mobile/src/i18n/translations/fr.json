@@ -7922,6 +7922,20 @@
   "270f17cdcab2a354": "Modifications requises",
   "19fdefffbf191155": "Findings",
   "9b9821869a1432e6": "Acceptation",
+  "c1063e828b48acfd": "Impossible de forcer l’arrêt de l’agent",
+  "ad38faa02e661207": "Tour arrêté ; l’agent est encore en train de s’arrêter",
+  "2340ea100bf80a50": "Tour arrêté ; le processus de l’agent continue de tourner",
+  "411fb2e2b165a38c": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Il est partagé avec d’autres fils en cours. Arrêtez-les pour le libérer.",
+        "one": ["Il est partagé avec ", ["count"], " fil en cours. Arrêtez-le pour le libérer."],
+        "other": ["Il est partagé avec ", ["count"], " fils en cours. Arrêtez-les pour le libérer."]
+      }
+    ]
+  ],
   "7c277a8e814ddfc6": "Instantanés de la conversation · sélectionnez un dépôt pour lire son diff",
   "86f77ff50bf1662e": [
     "Instantanés du tour ",
@@ -8997,7 +9011,6 @@
   "0f504cbe523e5f00": "Jusqu’à résolution",
   "51bc0e376d49308f": "1 heure",
   "8331636ba4228be0": [["agent"], " (partagé)"],
-  "c1063e828b48acfd": "Impossible de forcer l’arrêt de l’agent",
   "da26d922c7e1895b": ["Forcer l’arrêt de ", ["name"]],
   "64fc680292b5ee66": "Forcer l’arrêt de l’agent ?",
   "55ea72d3bd6f2b84": ["Forcer l’arrêt tue les processus de ", ["name"], " et met fin à son tour."],
@@ -10969,13 +10982,13 @@
   "4f45df35356752d3": "Votre message parvient immédiatement à l’agent et modifie ce sur quoi il travaille.",
   "c6b68b5251170cac": "Pendant que l’agent travaille",
   "009cca2f3dd7fb4d": "Discussion",
-  "c44d11fba59128ae": [
-    "Appuyez longuement sur le bouton d’envoi pour utiliser l’autre option pour un seul message. Avec un clavier physique, maintenez ",
+  "89fd9cac89d0ef2d": [
+    "Long-press the send button to use the other option for a single message. With a hardware keyboard, press ",
     {
       "i": 1,
       "v": "v"
     },
-    " pendant l’envoi."
+    "."
   ],
   "6ed1f6ebea9e3f63": "Envoyer le message",
   "8470a9e904d9ecd6": [
@@ -12430,19 +12443,6 @@
   "9c285087ff3b7120": "Modifier la tâche",
   "2269639b96d04225": "Impossible de démarrer la tâche",
   "63163a401eaea6cc": "Votre prompt a été conservé dans le brouillon du projet.",
-  "ad38faa02e661207": "Tour arrêté ; l’agent est encore en train de s’arrêter",
-  "2340ea100bf80a50": "Tour arrêté ; le processus de l’agent continue de tourner",
-  "411fb2e2b165a38c": [
-    [
-      "count",
-      "plural",
-      {
-        "=0": "Il est partagé avec d’autres fils en cours. Arrêtez-les pour le libérer.",
-        "one": ["Il est partagé avec ", ["count"], " fil en cours. Arrêtez-le pour le libérer."],
-        "other": ["Il est partagé avec ", ["count"], " fils en cours. Arrêtez-les pour le libérer."]
-      }
-    ]
-  ],
   "52dc93a40982a2a0": "Impossible de mettre à jour le fil",
   "4ae5ac137a95b084": "Impossible de mettre à jour l’objectif",
   "2ac326714c36ea39": "Arrêter",

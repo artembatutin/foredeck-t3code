@@ -7727,6 +7727,20 @@
   "270f17cdcab2a354": "Changes required",
   "19fdefffbf191155": "Findings",
   "9b9821869a1432e6": "Acceptance",
+  "c1063e828b48acfd": "Could not force stop the agent",
+  "ad38faa02e661207": "Turn stopped; the agent is still shutting down",
+  "2340ea100bf80a50": "Turn stopped; the agent process kept running",
+  "411fb2e2b165a38c": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "It is shared with other working threads. Stop those to free it.",
+        "one": ["It is shared with ", ["count"], " working thread. Stop that thread to free it."],
+        "other": ["It is shared with ", ["count"], " working threads. Stop those to free it."]
+      }
+    ]
+  ],
   "7c277a8e814ddfc6": "Conversation snapshots · select a repository to read its diff",
   "86f77ff50bf1662e": ["Turn ", ["turn"], " snapshots · select a repository to read its diff"],
   "9d1ed461ed54d833": ["Repositories · ", ["environment"]],
@@ -8783,7 +8797,6 @@
   "0f504cbe523e5f00": "Until it clears",
   "51bc0e376d49308f": "1 hour",
   "8331636ba4228be0": [["agent"], " (shared)"],
-  "c1063e828b48acfd": "Could not force stop the agent",
   "da26d922c7e1895b": ["Force stop ", ["name"]],
   "64fc680292b5ee66": "Force stop the agent?",
   "55ea72d3bd6f2b84": ["Force stop kills ", ["name"], "'s processes and ends its turn."],
@@ -10748,13 +10761,13 @@
   "4f45df35356752d3": "Your message reaches the agent right away, changing what it is working on.",
   "c6b68b5251170cac": "While the agent is running",
   "009cca2f3dd7fb4d": "Chat",
-  "c44d11fba59128ae": [
-    "Long-press the send button to use the other option for a single message. With a hardware keyboard, hold ",
+  "89fd9cac89d0ef2d": [
+    "Long-press the send button to use the other option for a single message. With a hardware keyboard, press ",
     {
       "i": 1,
       "v": "v"
     },
-    " while sending."
+    "."
   ],
   "6ed1f6ebea9e3f63": "Send message",
   "8470a9e904d9ecd6": [
@@ -12182,19 +12195,6 @@
   "9c285087ff3b7120": "Edit task",
   "2269639b96d04225": "Could not start task",
   "63163a401eaea6cc": "Your prompt was kept in the project draft.",
-  "ad38faa02e661207": "Turn stopped; the agent is still shutting down",
-  "2340ea100bf80a50": "Turn stopped; the agent process kept running",
-  "411fb2e2b165a38c": [
-    [
-      "count",
-      "plural",
-      {
-        "=0": "It is shared with other working threads. Stop those to free it.",
-        "one": ["It is shared with ", ["count"], " working thread. Stop that thread to free it."],
-        "other": ["It is shared with ", ["count"], " working threads. Stop those to free it."]
-      }
-    ]
-  ],
   "52dc93a40982a2a0": "Could not update thread",
   "4ae5ac137a95b084": "Could not update goal",
   "2ac326714c36ea39": "Stop",
