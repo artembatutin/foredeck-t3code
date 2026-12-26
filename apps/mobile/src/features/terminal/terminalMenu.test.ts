@@ -13,7 +13,9 @@ import {
   newTerminalMenuSubtitle,
   nextOpenTerminalId,
   previousLiveTerminalId,
+  projectScriptMenuSubtitle,
   resolveProjectScriptTerminalId,
+  threadNewTerminalMenuSubtitle,
   type TerminalMenuSession,
 } from "./terminalMenu";
 
@@ -162,5 +164,33 @@ describe("closeTerminalFailureMessage", () => {
 
   it("answers null for a close that succeeds", () => {
     expect(closeTerminalFailureMessage(AsyncResult.success(undefined))).toBeNull();
+  });
+});
+
+describe("threadNewTerminalMenuSubtitle", () => {
+  it("says the connection can view but not start terminals when it cannot operate them", () => {
+    expect(threadNewTerminalMenuSubtitle({ canOperateTerminal: false })).toBe(
+      "This connection can view terminals but cannot start them.",
+    );
+  });
+
+  it("invites another shell for the thread when the connection can operate terminals", () => {
+    expect(threadNewTerminalMenuSubtitle({ canOperateTerminal: true })).toBe(
+      "Start another shell for this thread",
+    );
+  });
+});
+
+describe("projectScriptMenuSubtitle", () => {
+  it("says the connection cannot run scripts when it cannot operate terminals", () => {
+    expect(projectScriptMenuSubtitle({ canOperateTerminal: false, command: "bun test" })).toBe(
+      "This connection can view terminals but cannot run scripts.",
+    );
+  });
+
+  it("shows the script's command when the connection can operate terminals", () => {
+    expect(projectScriptMenuSubtitle({ canOperateTerminal: true, command: "bun test" })).toBe(
+      "bun test",
+    );
   });
 });

@@ -70,12 +70,36 @@ export function getTerminalStatusLabel(
   return resolve(msg({ context: "terminal status" })`Not started`);
 }
 
+function viewOnlyNewTerminalSubtitle(resolve: MessageResolver): string {
+  return resolve(msg`This connection can view terminals but cannot start them.`);
+}
+
+/** The thread bar's Open new terminal row subtitle. */
+export function threadNewTerminalMenuSubtitle(
+  input: { readonly canOperateTerminal: boolean },
+  resolve: MessageResolver = m,
+): string {
+  return input.canOperateTerminal
+    ? resolve(msg("Start another shell for this thread"))
+    : viewOnlyNewTerminalSubtitle(resolve);
+}
+
+/** A project script row's subtitle: its command, or why a view-only connection cannot run it. */
+export function projectScriptMenuSubtitle(
+  input: { readonly canOperateTerminal: boolean; readonly command: string },
+  resolve: MessageResolver = m,
+): string {
+  return input.canOperateTerminal
+    ? input.command
+    : resolve(msg`This connection can view terminals but cannot run scripts.`);
+}
+
 export function newTerminalMenuSubtitle(
   input: { readonly canOperateTerminal: boolean; readonly workspaceRoot: string | null },
   resolve: MessageResolver = m,
 ): string {
   if (!input.canOperateTerminal) {
-    return resolve(msg`This connection can view terminals but cannot start them.`);
+    return viewOnlyNewTerminalSubtitle(resolve);
   }
   const folder = basename(input.workspaceRoot);
   return folder
