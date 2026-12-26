@@ -120,7 +120,7 @@ describe("RepositorySettings paths", () => {
         [2, "/src/very/long/path/to/the/shared/lib"],
       ] as const) {
         expect(section.input(pathLabel(number))).toBeNull();
-        const text = section.text(pathLabel(number));
+        const text = section.text(`${pathLabel(number)}, ${path}`);
         expect(text?.textContent).toBe(path);
         expect(text?.dataset.selectable).toBe("true");
       }
@@ -134,7 +134,7 @@ describe("RepositorySettings paths", () => {
     const section = await renderSection();
     try {
       await section.press("Add repository");
-      expect(section.text(pathLabel(3))).toBeNull();
+      expect(section.container.querySelector('span[aria-label^="Repository 3 path"]')).toBeNull();
       const input = section.input(pathLabel(3))!;
       expect(input.disabled).toBe(false);
 
