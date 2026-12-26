@@ -21,7 +21,8 @@ export function RepositoryPathField({
     return (
       <Text
         selectable
-        accessibilityLabel={label}
+        // A label on a Text replaces its content for screen readers, so it carries the path too.
+        accessibilityLabel={`${label}, ${repository.rootPath}`}
         className="px-3 font-mono text-sm text-foreground-muted"
       >
         {repository.rootPath}
