@@ -153,6 +153,10 @@ export function parseWhenExpressionDraft(
   return { ok: true, value: ast };
 }
 
+const UNASSIGNED_SHORTCUT_LABEL = msg({
+  context: "keyboard shortcut with no key assigned",
+})`Unassigned`;
+
 export const KEYBINDING_SOURCE_LABELS = {
   Custom: msg({ context: "keybinding source badge" })`Custom`,
   Project: msg({ context: "keybinding source badge" })`Project`,
@@ -401,10 +405,15 @@ export function filterKeybindingRows(
     return (
       row.command.toLowerCase().includes(normalizedQuery) ||
       commandLabel(row.command, resolve).toLowerCase().includes(normalizedQuery) ||
-      row.key.toLowerCase().includes(normalizedQuery) ||
-      // The row shows the platform label ("Ctrl+K"), not the stored "mod+k".
-      formatShortcutLabel(row.binding.shortcut, platform).toLowerCase().includes(normalizedQuery) ||
-      row.when.toLowerCase().includes(normalizedQuery) ||
+      // An unassigned row shows the word Unassigned, not its hidden default key or `false`.
+      (row.isUnassigned
+        ? resolve(UNASSIGNED_SHORTCUT_LABEL).toLowerCase().includes(normalizedQuery)
+        : row.key.toLowerCase().includes(normalizedQuery) ||
+          // The row shows the platform label ("Ctrl+K"), not the stored "mod+k".
+          formatShortcutLabel(row.binding.shortcut, platform)
+            .toLowerCase()
+            .includes(normalizedQuery) ||
+          row.when.toLowerCase().includes(normalizedQuery)) ||
       // Default rows show no badge, so the word "default" must not match them.
       (row.source !== "Default" &&
         (row.source.toLowerCase().includes(normalizedQuery) ||

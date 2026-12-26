@@ -85,6 +85,42 @@ describe("KeybindingsSettings.logic", () => {
     expect(filterKeybindingRows(rows, "ault", undefined, "Linux x86_64")).toEqual([]);
   });
 
+  it("finds an unassigned shortcut by the word Unassigned and not by its hidden key", () => {
+    const rows = buildKeybindingRows(
+      mergeWithDefaultKeybindings(
+        compileResolvedKeybindingsConfig([
+          { command: "chat.new", key: "mod+shift+o", when: "false" },
+          { command: "terminal.toggle", key: "mod+shift+o" },
+        ]),
+      ),
+      "Linux x86_64",
+    );
+    const unassigned = rows.find((row) => row.command === "chat.new" && row.when === "false");
+    assert(unassigned?.isUnassigned);
+    const search = (query: string, resolve?: MessageResolver) =>
+      filterKeybindingRows(rows, query, resolve, "Linux x86_64").filter(
+        (row) => row.key === "mod+shift+o",
+      );
+    expect(search("unassigned")).toEqual([unassigned]);
+    expect(search("UNASS")).toEqual([unassigned]);
+    expect(search("mod+shift+o").map((row) => row.command)).toEqual(["terminal.toggle"]);
+    expect(search("Ctrl+Shift+O").map((row) => row.command)).toEqual(["terminal.toggle"]);
+    expect(filterKeybindingRows(rows, "false", undefined, "Linux x86_64")).toEqual([]);
+    expect(filterKeybindingRows(rows, "chat.new", undefined, "Linux x86_64")).toContain(unassigned);
+    expect(
+      filterKeybindingRows(rows, "unassigned", undefined, "Linux x86_64").every(
+        (row) => row.isUnassigned,
+      ),
+    ).toBe(true);
+
+    const german = ((message: string | Msg) => {
+      const source = mFallback(message);
+      return source === "Unassigned" ? "Nicht zugewiesen" : source;
+    }) as MessageResolver;
+    expect(search("zugewiesen", german)).toEqual([unassigned]);
+    expect(search("unassigned", german)).toEqual([]);
+  });
+
   it("lists back and forward under Navigation", () => {
     const groups = groupKeybindingRows(
       buildKeybindingRows(
