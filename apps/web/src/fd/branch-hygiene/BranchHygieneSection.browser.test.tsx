@@ -35,6 +35,7 @@ const world = vi.hoisted(() => ({
   outcome: "removed" as "removed" | "kept" | "failed",
   reason: null as string | null,
   emptyPreview: false,
+  previewLoad: "loaded" as "loaded" | "loading" | "failed",
 }));
 const entries = [
   entry("feature/done"),
@@ -121,12 +122,12 @@ vi.mock("../../state/query", () => ({
             nextOffset: null,
             pullRequests: "known",
           }
-        : query === "preview"
+        : query === "preview" && world.previewLoad === "loaded"
           ? world.emptyPreview
             ? { ...preview, remove: [], propose: [] }
             : preview
           : null,
-    error: null,
+    error: query === "preview" && world.previewLoad === "failed" ? "git is not reachable" : null,
     refresh: () => undefined,
   }),
 }));
@@ -175,6 +176,7 @@ const freshWorld = () => {
   world.outcome = "removed";
   world.reason = null;
   world.emptyPreview = false;
+  world.previewLoad = "loaded";
 };
 
 const deleteDone = async () => {
@@ -224,6 +226,43 @@ it("offers only Close when the dry run has nothing to delete or check", async ()
   await close.click();
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   expect(world.removed).toEqual([]);
+});
+
+it("offers only Close while the dry run is still loading", async () => {
+  freshWorld();
+  world.previewLoad = "loading";
+  using _styles = appStyles();
+  await using _screen = await render(<BranchHygieneSection />);
+  await page.getByRole("button", { name: "Clean up merged…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect
+    .element(dialog.getByLabelText("Finding merged branches and worktrees"))
+    .toBeVisible();
+  await expect
+    .element(dialog.getByRole("button", { name: "Keep everything" }))
+    .not.toBeInTheDocument();
+  await expect.element(dialog.getByRole("button", { name: "Delete 0" })).not.toBeInTheDocument();
+  const close = dialog.getByRole("button").filter({ hasText: /^Close$/ });
+  await expect.element(close).toBeVisible();
+  await close.click();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  expect(world.removed).toEqual([]);
+});
+
+it("offers only Close beside Retry when the dry run failed to load", async () => {
+  freshWorld();
+  world.previewLoad = "failed";
+  using _styles = appStyles();
+  await using _screen = await render(<BranchHygieneSection />);
+  await page.getByRole("button", { name: "Clean up merged…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByText("git is not reachable")).toBeVisible();
+  await expect.element(dialog.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect
+    .element(dialog.getByRole("button", { name: "Keep everything" }))
+    .not.toBeInTheDocument();
+  await expect.element(dialog.getByRole("button", { name: "Delete 0" })).not.toBeInTheDocument();
+  await expect.element(dialog.getByRole("button").filter({ hasText: /^Close$/ })).toBeVisible();
 });
 
 it("states what deleting an unmerged branch may lose, and offers it back", async () => {
