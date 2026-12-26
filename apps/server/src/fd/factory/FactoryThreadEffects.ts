@@ -339,6 +339,15 @@ export const launchDeliveryId = (threadId: ThreadId) => {
   return deliveryId === undefined ? undefined : FactoryDeliveryId.make(deliveryId);
 };
 
+/**
+ * What `t3_background_wait` adds when a delivery's thread marks work as awaited: Factory reads
+ * the branch as soon as the turn ends, so a mark that leaves the turn waiting costs a fix turn.
+ */
+export const backgroundWaitNote = (threadId: ThreadId) =>
+  launchDeliveryId(threadId) === undefined
+    ? undefined
+    : "Factory acts on this thread the moment your turn ends, and this mark does not hold the turn open. Get the task's result in the foreground before you end the turn.";
+
 /** An approval waiting on an answer: the split the client's pending-approval pill makes. */
 export const isPendingApproval = (
   request: Pick<OrchestrationV2RuntimeRequest, "status" | "kind">,
