@@ -1,3 +1,4 @@
+import appCss from "~/index.css?inline";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -30,6 +31,36 @@ describe("FdProjectMenu", () => {
     ]);
     await act(() => items()[0]!.click());
     expect(onChoose).toHaveBeenLastCalledWith(null);
+  });
+
+  it("shows the whole reason a project cannot be chosen, wrapped under its title", async () => {
+    const reason =
+      "The host signed out of the forge, so this project's pull requests could not be listed; sign in again on that host and reload the page.";
+    expect(reason.length).toBeGreaterThan(120);
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _style = { [Symbol.dispose]: () => style.remove() };
+    await using screen = await render(
+      <FdProjectMenu
+        projects={[projects[0]!, { key: "b", title: "Beta", unavailable: reason }]}
+        chosen={null}
+        onChoose={() => {}}
+      />,
+    );
+    await act(() => screen.container.querySelector("button")!.click());
+    const row = items()[2]!;
+    expect(row.hasAttribute("data-disabled")).toBe(true);
+    const holder = [...row.querySelectorAll<HTMLElement>("span")].find(
+      (span) => span.textContent === reason,
+    );
+    expect(holder).toBeDefined();
+    expect(holder!.scrollWidth).toBeLessThanOrEqual(holder!.clientWidth);
+    expect(holder!.getBoundingClientRect().top).toBeGreaterThan(
+      [...row.querySelectorAll<HTMLElement>("span")]
+        .find((span) => span.textContent === "Beta")!
+        .getBoundingClientRect().top,
+    );
   });
 
   it("draws nothing for a single project", async () => {
