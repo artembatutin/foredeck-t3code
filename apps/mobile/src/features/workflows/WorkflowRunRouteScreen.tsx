@@ -25,6 +25,7 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { WorkflowRunUnloaded } from "../../fd/workflow-run-retry";
 import { cn } from "../../lib/cn";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useEnvironmentQuery } from "../../state/query";
@@ -442,11 +443,7 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
         }}
       />
       {snapshot === null ? (
-        <EmptyState
-          variant="plain"
-          title={live.error === null ? gt`Loading the run…` : gt`Could not load the run`}
-          detail={live.error ?? gt`One moment.`}
-        />
+        <WorkflowRunUnloaded error={live.error} isPending={live.isPending} onRetry={live.refresh} />
       ) : node === undefined ? (
         <EmptyState
           variant="plain"
