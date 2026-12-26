@@ -27,6 +27,8 @@ import {
   basename,
   getTerminalStatusLabel,
   projectScriptMenuIcon,
+  projectScriptMenuSubtitle,
+  threadNewTerminalMenuSubtitle,
   type TerminalMenuSession,
 } from "../terminal/terminalMenu";
 import { projectScriptMenuLabel } from "@t3tools/shared/projectScriptsCopy";
@@ -320,7 +322,10 @@ export function threadTerminalMenu(
             id: `script-${script.id}`,
             title: projectScriptMenuLabel(script, resolve),
             icon: projectScriptMenuIcon(script.icon),
-            subtitle: script.command,
+            subtitle: projectScriptMenuSubtitle(
+              { canOperateTerminal: props.canOperateTerminal, command: script.command },
+              resolve,
+            ),
             disabled: !props.canOperateTerminal,
             onPress: () => void props.onRunProjectScript(script),
           }))
@@ -356,7 +361,10 @@ export function threadTerminalMenu(
         id: "terminal-new",
         title: resolve(msg("Open new terminal")),
         icon: "plus",
-        subtitle: resolve(msg("Start another shell for this thread")),
+        subtitle: threadNewTerminalMenuSubtitle(
+          { canOperateTerminal: props.canOperateTerminal },
+          resolve,
+        ),
         disabled: !props.canOperateTerminal,
         onPress: props.onOpenNewTerminal,
       },
