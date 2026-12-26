@@ -153,12 +153,31 @@ describe("when: on default ref without open PR", () => {
 
   it("offers a feature branch only to actions that commit the changes", () => {
     const reason = (action: DefaultBranchConfirmableAction, hasWorkingTreeChanges: boolean) =>
-      resolveFeatureBranchUnavailableReason({ action, branchName: "main", hasWorkingTreeChanges });
+      resolveFeatureBranchUnavailableReason({
+        action,
+        branchName: "main",
+        hasWorkingTreeChanges,
+        threadBranchCanFollow: true,
+      });
     assert.isNull(reason("commit_push", true));
     assert.isNull(reason("commit_push_pr", true));
     assert.isNotNull(reason("commit_push", false));
     assert.isNotNull(reason("push", true));
     assert.isNotNull(reason("create_pr", true));
+  });
+
+  it("says the connection cannot change the thread's branch before the other reasons", () => {
+    const reason = (hasWorkingTreeChanges: boolean, threadBranchCanFollow: boolean) =>
+      resolveFeatureBranchUnavailableReason({
+        action: "commit_push",
+        branchName: "main",
+        hasWorkingTreeChanges,
+        threadBranchCanFollow,
+      });
+    const cannotFollow = "This connection cannot change the thread's branch.";
+    assert.equal(reason(true, false), cannotFollow);
+    assert.isNull(reason(true, true));
+    assert.equal(reason(false, false), cannotFollow);
   });
 });
 

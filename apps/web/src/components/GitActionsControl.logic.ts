@@ -614,9 +614,13 @@ export function resolveFeatureBranchUnavailableReason(
     action: DefaultBranchConfirmableAction;
     branchName: string;
     hasWorkingTreeChanges: boolean;
+    threadBranchCanFollow: boolean;
   },
   resolve: MessageResolver = m,
 ): string | null {
+  if (!input.threadBranchCanFollow) {
+    return resolve(msg`This connection cannot change the thread's branch.`);
+  }
   if (!input.hasWorkingTreeChanges) {
     return resolve(
       msg`There are no changes to commit, so a feature branch can't be named. Create a branch yourself or continue on ${{ branch: input.branchName }}.`,

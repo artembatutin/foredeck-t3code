@@ -1018,7 +1018,12 @@ function CheckoutGitActionsControl({
     serverConfig?.availableEditors ?? [],
   );
   const threadToastData = activeThreadRef ? { threadRef: activeThreadRef } : undefined;
-  const canCreateFeatureBranch = canWriteSourceControl && (branchFollower?.canFollow() ?? true);
+  const threadBranchCanFollow = branchFollower?.canFollow() ?? true;
+  const canCreateFeatureBranch = canWriteSourceControl && threadBranchCanFollow;
+  const threadBranchCannotFollowReason =
+    canWriteSourceControl && !threadBranchCanFollow
+      ? gt`This connection cannot change the thread's branch.`
+      : null;
   const [isCommitDialogOpen, setIsCommitDialogOpen] = useState(false);
   const [dialogCommitMessage, setDialogCommitMessage] = useState("");
   const [excludedFiles, setExcludedFiles] = useState<ReadonlySet<string>>(new Set());
@@ -1172,6 +1177,7 @@ function CheckoutGitActionsControl({
           action: pendingDefaultBranchAction.action,
           branchName: pendingDefaultBranchAction.branchName,
           hasWorkingTreeChanges: gitStatus?.hasWorkingTreeChanges ?? true,
+          threadBranchCanFollow: threadBranchCanFollow || !canWriteSourceControl,
         },
         messages,
       )
@@ -1947,6 +1953,9 @@ function CheckoutGitActionsControl({
                       </span>
                     </div>
                   </div>
+                )}
+                {threadBranchCannotFollowReason && (
+                  <p className="text-xs text-muted-foreground">{threadBranchCannotFollowReason}</p>
                 )}
               </div>
             </div>
