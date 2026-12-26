@@ -61,8 +61,9 @@ export function ReviewRow({
           ) : null}
           {location !== undefined ? (
             <Text
+              selectable={expanded}
+              numberOfLines={expanded ? undefined : 1}
               className="max-w-[45%] shrink font-mono text-xs text-foreground-muted"
-              numberOfLines={1}
             >
               {location}
             </Text>
