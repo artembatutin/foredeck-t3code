@@ -7889,6 +7889,28 @@
   "270f17cdcab2a354": "Alterações necessárias",
   "19fdefffbf191155": "Findings",
   "9b9821869a1432e6": "Aceitação",
+  "c1063e828b48acfd": "Não foi possível forçar a parada do agente",
+  "ad38faa02e661207": "Turno parado; o agente ainda está encerrando",
+  "2340ea100bf80a50": "Turno parado; o processo do agente continuou em execução",
+  "411fb2e2b165a38c": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Ele é compartilhado com outras threads em andamento. Pare-as para liberá-lo.",
+        "one": [
+          "Ele é compartilhado com ",
+          ["count"],
+          " thread em andamento. Pare-a para liberá-lo."
+        ],
+        "other": [
+          "Ele é compartilhado com ",
+          ["count"],
+          " threads em andamento. Pare-as para liberá-lo."
+        ]
+      }
+    ]
+  ],
   "7c277a8e814ddfc6": "Snapshots da conversa · selecione um repositório para ler o diff",
   "86f77ff50bf1662e": [
     "Snapshots do turno ",
@@ -8965,7 +8987,6 @@
   "0f504cbe523e5f00": "Até resolver",
   "51bc0e376d49308f": "1 hora",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
-  "c1063e828b48acfd": "Não foi possível forçar a parada do agente",
   "da26d922c7e1895b": ["Forçar parada de ", ["name"]],
   "64fc680292b5ee66": "Forçar a parada do agente?",
   "55ea72d3bd6f2b84": ["Forçar a parada encerra os processos de ", ["name"], " e o turno dele."],
@@ -10945,13 +10966,13 @@
   "4f45df35356752d3": "Sua mensagem chega ao agente imediatamente, mudando o que ele está fazendo.",
   "c6b68b5251170cac": "Enquanto o agente está em execução",
   "009cca2f3dd7fb4d": "Chat",
-  "c44d11fba59128ae": [
-    "Mantenha pressionado o botão de enviar para usar a outra opção em uma única mensagem. Com um teclado físico, segure ",
+  "89fd9cac89d0ef2d": [
+    "Long-press the send button to use the other option for a single message. With a hardware keyboard, press ",
     {
       "i": 1,
       "v": "v"
     },
-    " ao enviar."
+    "."
   ],
   "6ed1f6ebea9e3f63": "Enviar mensagem",
   "8470a9e904d9ecd6": [
@@ -12402,27 +12423,6 @@
   "9c285087ff3b7120": "Editar tarefa",
   "2269639b96d04225": "Não foi possível iniciar a tarefa",
   "63163a401eaea6cc": "Seu prompt foi mantido no rascunho do projeto.",
-  "ad38faa02e661207": "Turno parado; o agente ainda está encerrando",
-  "2340ea100bf80a50": "Turno parado; o processo do agente continuou em execução",
-  "411fb2e2b165a38c": [
-    [
-      "count",
-      "plural",
-      {
-        "=0": "Ele é compartilhado com outras threads em andamento. Pare-as para liberá-lo.",
-        "one": [
-          "Ele é compartilhado com ",
-          ["count"],
-          " thread em andamento. Pare-a para liberá-lo."
-        ],
-        "other": [
-          "Ele é compartilhado com ",
-          ["count"],
-          " threads em andamento. Pare-as para liberá-lo."
-        ]
-      }
-    ]
-  ],
   "52dc93a40982a2a0": "Não foi possível atualizar a thread",
   "4ae5ac137a95b084": "Não foi possível atualizar a meta",
   "2ac326714c36ea39": "Parar",

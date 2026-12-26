@@ -7933,6 +7933,28 @@
   "270f17cdcab2a354": "Änderungen erforderlich",
   "19fdefffbf191155": "Findings",
   "9b9821869a1432e6": "Akzeptanz",
+  "c1063e828b48acfd": "Der Agent konnte nicht zwangsweise gestoppt werden",
+  "ad38faa02e661207": "Runde gestoppt; der Agent wird noch beendet",
+  "2340ea100bf80a50": "Runde gestoppt; der Agentenprozess läuft weiter",
+  "411fb2e2b165a38c": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Er wird mit anderen arbeitenden Threads geteilt. Stoppe diese, um ihn freizugeben.",
+        "one": [
+          "Er wird mit ",
+          ["count"],
+          " arbeitenden Thread geteilt. Stoppe diesen, um ihn freizugeben."
+        ],
+        "other": [
+          "Er wird mit ",
+          ["count"],
+          " arbeitenden Threads geteilt. Stoppe diese, um ihn freizugeben."
+        ]
+      }
+    ]
+  ],
   "7c277a8e814ddfc6": "Gesprächs-Snapshots · wähle ein Repository, um seinen Diff zu lesen",
   "86f77ff50bf1662e": [
     "Snapshots von Runde ",
@@ -9012,7 +9034,6 @@
   "0f504cbe523e5f00": "Bis es behoben ist",
   "51bc0e376d49308f": "1 Stunde",
   "8331636ba4228be0": [["agent"], " (geteilt)"],
-  "c1063e828b48acfd": "Der Agent konnte nicht zwangsweise gestoppt werden",
   "da26d922c7e1895b": ["Stopp für ", ["name"], " erzwingen"],
   "64fc680292b5ee66": "Agent erzwungen stoppen?",
   "55ea72d3bd6f2b84": ["Stopp erzwingen beendet die Prozesse von ", ["name"], " und dessen Turn."],
@@ -10932,13 +10953,13 @@
   "4f45df35356752d3": "Deine Nachricht erreicht den Agenten sofort und ändert, woran er arbeitet.",
   "c6b68b5251170cac": "Während der Agent läuft",
   "009cca2f3dd7fb4d": "Chat",
-  "c44d11fba59128ae": [
-    "Drücke lange auf die Senden-Schaltfläche, um für eine einzelne Nachricht die andere Option zu verwenden. Mit einer Hardware-Tastatur halte beim Senden ",
+  "89fd9cac89d0ef2d": [
+    "Long-press the send button to use the other option for a single message. With a hardware keyboard, press ",
     {
       "i": 1,
       "v": "v"
     },
-    " gedrückt."
+    "."
   ],
   "6ed1f6ebea9e3f63": "Nachricht senden",
   "8470a9e904d9ecd6": [
@@ -12412,27 +12433,6 @@
   "9c285087ff3b7120": "Aufgabe bearbeiten",
   "2269639b96d04225": "Aufgabe konnte nicht gestartet werden",
   "63163a401eaea6cc": "Dein Prompt wurde im Projektentwurf behalten.",
-  "ad38faa02e661207": "Runde gestoppt; der Agent wird noch beendet",
-  "2340ea100bf80a50": "Runde gestoppt; der Agentenprozess läuft weiter",
-  "411fb2e2b165a38c": [
-    [
-      "count",
-      "plural",
-      {
-        "=0": "Er wird mit anderen arbeitenden Threads geteilt. Stoppe diese, um ihn freizugeben.",
-        "one": [
-          "Er wird mit ",
-          ["count"],
-          " arbeitenden Thread geteilt. Stoppe diesen, um ihn freizugeben."
-        ],
-        "other": [
-          "Er wird mit ",
-          ["count"],
-          " arbeitenden Threads geteilt. Stoppe diese, um ihn freizugeben."
-        ]
-      }
-    ]
-  ],
   "52dc93a40982a2a0": "Thread konnte nicht aktualisiert werden",
   "4ae5ac137a95b084": "Ziel konnte nicht aktualisiert werden",
   "2ac326714c36ea39": "Stoppen",

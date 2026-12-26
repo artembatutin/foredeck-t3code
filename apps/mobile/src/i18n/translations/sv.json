@@ -7826,6 +7826,20 @@
   "270f17cdcab2a354": "Ändringar krävs",
   "19fdefffbf191155": "Findings",
   "9b9821869a1432e6": "Acceptans",
+  "c1063e828b48acfd": "Kunde inte tvångsstoppa agenten",
+  "ad38faa02e661207": "Omgången stoppades; agenten håller fortfarande på att stängas av",
+  "2340ea100bf80a50": "Omgången stoppades; agentprocessen fortsatte att köras",
+  "411fb2e2b165a38c": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Den delas med andra arbetande trådar. Stoppa dem för att frigöra den.",
+        "one": ["Den delas med ", ["count"], " arbetande tråd. Stoppa den för att frigöra den."],
+        "other": ["Den delas med ", ["count"], " arbetande trådar. Stoppa dem för att frigöra den."]
+      }
+    ]
+  ],
   "7c277a8e814ddfc6": "Ögonblicksbilder av konversationen · välj ett repo för att läsa dess diff",
   "86f77ff50bf1662e": [
     "Ögonblicksbilder för omgång ",
@@ -8898,7 +8912,6 @@
   "0f504cbe523e5f00": "Tills det släpper",
   "51bc0e376d49308f": "1 timme",
   "8331636ba4228be0": [["agent"], " (delad)"],
-  "c1063e828b48acfd": "Kunde inte tvångsstoppa agenten",
   "da26d922c7e1895b": ["Tvångsstoppa ", ["name"]],
   "64fc680292b5ee66": "Tvångsstoppa agenten?",
   "55ea72d3bd6f2b84": ["Tvångsstopp avslutar processerna för ", ["name"], " och dess tur."],
@@ -10838,13 +10851,13 @@
   "4f45df35356752d3": "Ditt meddelande når agenten direkt och ändrar det den arbetar med.",
   "c6b68b5251170cac": "Medan agenten körs",
   "009cca2f3dd7fb4d": "Chatt",
-  "c44d11fba59128ae": [
-    "Tryck länge på skicka-knappen för att använda det andra alternativet för ett enskilt meddelande. Med ett fysiskt tangentbord håller du ned ",
+  "89fd9cac89d0ef2d": [
+    "Long-press the send button to use the other option for a single message. With a hardware keyboard, press ",
     {
       "i": 1,
       "v": "v"
     },
-    " när du skickar."
+    "."
   ],
   "6ed1f6ebea9e3f63": "Skicka meddelande",
   "8470a9e904d9ecd6": [
@@ -12291,19 +12304,6 @@
   "9c285087ff3b7120": "Redigera uppgift",
   "2269639b96d04225": "Kunde inte starta uppgiften",
   "63163a401eaea6cc": "Din prompt behölls i projektutkastet.",
-  "ad38faa02e661207": "Omgången stoppades; agenten håller fortfarande på att stängas av",
-  "2340ea100bf80a50": "Omgången stoppades; agentprocessen fortsatte att köras",
-  "411fb2e2b165a38c": [
-    [
-      "count",
-      "plural",
-      {
-        "=0": "Den delas med andra arbetande trådar. Stoppa dem för att frigöra den.",
-        "one": ["Den delas med ", ["count"], " arbetande tråd. Stoppa den för att frigöra den."],
-        "other": ["Den delas med ", ["count"], " arbetande trådar. Stoppa dem för att frigöra den."]
-      }
-    ]
-  ],
   "52dc93a40982a2a0": "Kunde inte uppdatera tråden",
   "4ae5ac137a95b084": "Det gick inte att uppdatera målet",
   "2ac326714c36ea39": "Stoppa",
