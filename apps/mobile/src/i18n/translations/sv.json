@@ -8372,6 +8372,8 @@
   "fd7eb789f771b34b": ["Telefon (", ["device"], ")"],
   "f6c5e2ca220012a7": ["Surfplatta (", ["device"], ")"],
   "1ca703499cf01b7f": ["Dator (", ["device"], ")"],
+  "c2e2b8865045b316": [["device"], " (", ["width"], " × ", ["height"], ")"],
+  "19921b3615610bb6": ["Custom (", ["width"], " × ", ["height"], ")"],
   "04a8f57c0ec439e9": "Kunde inte ändra webbläsarfliken",
   "fd54c0a96a65b06e": "Kunde inte stänga webbläsarfliken",
   "bb53479ab88146fa": "Kunde inte ändra visningsytan",
