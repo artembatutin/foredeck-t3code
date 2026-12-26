@@ -63,7 +63,12 @@ export function ReviewRow({
         {badge}
         {label !== undefined ? <span className="shrink-0 font-medium">{label}</span> : null}
         {location !== undefined ? (
-          <span className="max-w-48 shrink-0 truncate font-mono text-muted-foreground">
+          <span
+            className={cn(
+              "font-mono text-muted-foreground",
+              open ? "min-w-0 max-w-[60%] shrink break-all" : "max-w-48 shrink-0 truncate",
+            )}
+          >
             {location}
           </span>
         ) : null}
