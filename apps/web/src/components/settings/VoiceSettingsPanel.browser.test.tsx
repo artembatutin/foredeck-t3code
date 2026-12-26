@@ -819,6 +819,51 @@ it("keeps punctuation in a saved dictionary term and its alias", async () => {
   ]);
 });
 
+it("removes one alias of a saved dictionary term and keeps the term and its other alias", async () => {
+  const previous = getClientSettings();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({
+    ...previous,
+    speechCustomWords: [
+      { term: "Kubernetes", aliases: ["Cube Ernest", "Cuber Nettie"] },
+      { term: "Vite", aliases: ["Veet"] },
+    ],
+  });
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Remove alias Cube Ernest from Kubernetes" }),
+  );
+  expect(getClientSettings().speechCustomWords).toEqual([
+    { term: "Kubernetes", aliases: ["Cuber Nettie"] },
+    { term: "Vite", aliases: ["Veet"] },
+  ]);
+});
+
+it("removes a whole dictionary entry with its term's remove button", async () => {
+  const previous = getClientSettings();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({
+    ...previous,
+    speechCustomWords: [
+      { term: "Kubernetes", aliases: ["Cube Ernest", "Cuber Nettie"] },
+      { term: "Vite", aliases: ["Veet"] },
+    ],
+  });
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Remove Kubernetes" }));
+  expect(getClientSettings().speechCustomWords).toEqual([{ term: "Vite", aliases: ["Veet"] }]);
+});
+
 it("keeps a dictionary term and alias draft on the Enter that confirms an IME candidate", async () => {
   const previous = getClientSettings();
   using cleanup = new DisposableStack();

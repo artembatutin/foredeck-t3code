@@ -20366,6 +20366,7 @@
   "d810ec7c6078968a": ["Eliminar ", ["name"]],
   "07eef13e9bd59a25": "Añade palabras separadas por comas",
   "79bd76f73cb78738": ["Añadir una palabra o frase a ", ["label"]],
+  "0f24eb49b4f9cef9": ["Remove alias ", ["alias"], " from ", ["term"]],
   "77c7740b0f77268b": ["Alias de ", ["term"]],
   "17cac761b50ad02a": "Error ortográfico",
   "3ea184a9c11fcf12": ["Añadir un alias para ", ["term"]],
