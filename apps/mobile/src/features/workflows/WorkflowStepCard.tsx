@@ -138,7 +138,15 @@ export function BeatCard(props: {
           )}
         >
           {running
-            ? gt({ context: "workflow step status" })`Working`
+            ? beat.kind === "ask"
+              ? gt({ context: "workflow step status" })`Needs you`
+              : beat.kind === "sleep"
+                ? gt({ context: "workflow step status" })`Sleeping`
+                : beat.kind === "wait"
+                  ? gt({ context: "workflow step status" })`Waiting`
+                  : beat.kind === "queue"
+                    ? gt({ context: "workflow step status" })`Queued`
+                    : gt({ context: "workflow step status" })`Working`
             : beat.status === "failed"
               ? gt({ context: "workflow step status" })`Failed`
               : gt({ context: "workflow step status" })`Done`}
