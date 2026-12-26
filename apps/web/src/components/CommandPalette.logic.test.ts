@@ -15,6 +15,7 @@ import {
   parseForwardPortQuery,
   reduceCommandPaletteUiState,
   resolveAddProjectEntry,
+  showLinkedItemsRowState,
   createCommandPaletteSearchState,
   reduceCommandPaletteSearchState,
   type CommandPaletteUiState,
@@ -1062,4 +1063,17 @@ describe("forward port query", () => {
       expect(groups.flatMap((group) => group.items.map((item) => item.value))).toEqual([row.value]);
     },
   );
+});
+
+describe("showLinkedItemsRowState", () => {
+  it("greys the row and says why when the thread shows no linked item", () => {
+    expect(showLinkedItemsRowState(0)).toEqual({
+      disabled: true,
+      description: "This thread has no linked items.",
+    });
+  });
+
+  it("leaves the row choosable with no second line when the thread shows a linked item", () => {
+    expect(showLinkedItemsRowState(1)).toEqual({ disabled: false });
+  });
 });
