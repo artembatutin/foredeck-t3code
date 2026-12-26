@@ -45,6 +45,7 @@ import {
   updateEasDeviceHosts,
 } from "./easDeviceHostsSettings.logic";
 import { useSettingsScope } from "./SettingsScopeContext";
+import { sourceProblemLine } from "./DeviceSourcesSettings.logic";
 import { SettingsSection } from "./settingsLayout";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { SimlockDeviceHostEditor } from "./SimlockDeviceHostEditor";
@@ -825,40 +826,41 @@ function DeviceSourceRow(props: { row: SourceRow }) {
           ) : null}
         </div>
         <p className="truncate text-xs text-muted-foreground">{row.description}</p>
-        {problems.map((environment) => (
-          <p
-            key={environment.environmentId}
-            role="status"
-            className={cn(
-              "mt-1 flex flex-wrap items-center gap-1.5 text-xs",
-              environment.status.tone === "error" ? "text-destructive" : "text-warning",
-            )}
-          >
-            <span className="min-w-0 break-words">
-              {several ? `${environment.label}: ` : ""}
-              {environment.status.tone === "error" && !several && environment.status.detail
-                ? environment.status.detail
-                : environment.status.label}
-            </span>
-            {environment.status.tone === "warning" && environment.status.detail ? (
-              <Popover>
-                <PopoverTrigger render={<InlineButton />}>
-                  <T>Details</T>
-                </PopoverTrigger>
-                <PopoverPopup side="bottom" align="start" width="lg" padding="compact">
-                  <p className="whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
-                    {environment.status.detail}
-                  </p>
-                </PopoverPopup>
-              </Popover>
-            ) : null}
-            {environment.status.action ? (
-              <InlineButton onClick={environment.status.action.run}>
-                {environment.status.action.label}
-              </InlineButton>
-            ) : null}
-          </p>
-        ))}
+        {problems.map((environment) => {
+          const line = sourceProblemLine(environment.status, several);
+          return (
+            <p
+              key={environment.environmentId}
+              role="status"
+              className={cn(
+                "mt-1 flex flex-wrap items-center gap-1.5 text-xs",
+                environment.status.tone === "error" ? "text-destructive" : "text-warning",
+              )}
+            >
+              <span className="min-w-0 break-words">
+                {several ? `${environment.label}: ` : ""}
+                {line.text}
+              </span>
+              {line.details ? (
+                <Popover>
+                  <PopoverTrigger render={<InlineButton />}>
+                    <T>Details</T>
+                  </PopoverTrigger>
+                  <PopoverPopup side="bottom" align="start" width="lg" padding="compact">
+                    <p className="whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
+                      {line.details}
+                    </p>
+                  </PopoverPopup>
+                </Popover>
+              ) : null}
+              {environment.status.action ? (
+                <InlineButton onClick={environment.status.action.run}>
+                  {environment.status.action.label}
+                </InlineButton>
+              ) : null}
+            </p>
+          );
+        })}
       </div>
       {pending ? (
         <span
