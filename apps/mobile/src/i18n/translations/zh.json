@@ -16,8 +16,13 @@
   "ece7c59acc26a52f": "正在解析增量",
   "72ff7998c0bc5796": "正在检出文件",
   "f999afca00c8768e": "已停滞",
-  "1c0b60942485e277": [["organization"], " 管理 T3 Code 更新。"],
-  "3790963245580be2": [["organization"], " 管理 T3 Code 更新。只能安装稳定版。"],
+  "4b14566eb5ed0f81": [["organization"], " manages ", ["product"], " updates."],
+  "5158052b5d55ff38": [
+    ["organization"],
+    " manages ",
+    ["product"],
+    " updates. Only stable releases can be installed."
+  ],
   "78f24f0bffc911e5": [["organization"], " 将会话权限限制为需审批。"],
   "3d01047596ba4f86": [["organization"], " 将会话权限限制为自动接受编辑。"],
   "82c17aed007413e9": [["organization"], " 将会话权限限制为自动。"],
@@ -38,7 +43,11 @@
   "173fdc5b4643db9d": "此机器尚未安装。",
   "844111bf06abda7b": "需要钥匙串访问权限才能读取 Cookie。",
   "5200d1e06ba2b6af": "钥匙串中没有加密密钥。请先在该浏览器中登录一次，再重试。",
-  "5ca851d41763ed6e": "请在“系统设置”→“隐私与安全性”中授予 T3 Code 完全磁盘访问权限，然后重试。",
+  "8290cda57878ad2f": [
+    "Give ",
+    ["product"],
+    " Full Disk Access in System Settings → Privacy & Security, then retry."
+  ],
   "0014fd338f658c7e": "请先退出浏览器，才能读取其 Cookie 数据库。",
   "a9c9b92f663fa340": "此平台不支持从这个浏览器导入。",
   "d8429a8868b599d8": "无法访问系统密钥环。请确认桌面密钥环正在运行且已解锁，然后重试。",
@@ -2726,7 +2735,11 @@
   "86fd5e56fce46f08": "已配置的钩子",
   "983f531acc51c3c2": "为什么要问我这个？",
   "2f74dfe54d8347e3": "完全访问会跳过审批，但智能体自身设置里有一条“询问”规则匹配了这个操作，所以它仍会询问。删除或缩小这条规则即可不再提示。",
-  "ec72bcb7a2beb08b": "完全访问会跳过审批，但智能体仍会因少数自带的安全检查而暂停，任何设置都无法跳过，例如无法确认路径的删除操作。T3 Code 无法关闭这些检查，请核对请求，符合预期再批准。",
+  "9b29ccf74b29cd0d": [
+    "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ",
+    ["product"],
+    " can't turn these off, so check the request and approve it if it's what you expect."
+  ],
   "1c7d050a23500052": [
     [
       "count",
@@ -4856,12 +4869,15 @@
   "69042e98bc2e1e8e": "正在等待 main 检查完成。",
   "450203f1b6d100bf": ["正在等待 ", ["commit"], " 上的 main 检查完成。"],
   "9eac2ea5f5db29b1": ["等待模型用量限制：在 ", ["time"], " 重置前，不会在该模型上启动任何任务。"],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "未启动：没有可用的分支名称。Factory 会稍后重试，或在该条目变更时重试。",
   "b464b103418818a1": "未启动：无法创建它的任务文件夹。Factory 会稍后重试，或在该条目变更时重试。",
   "7cafecc9aef7e988": "未启动：工作无法读取它。Factory 会稍后重试，或在该条目变更时重试。",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " 未启动：没有可用的分支名称"],
   "5f6be902f885d961": [["key"], " 未启动：无法创建它的任务文件夹"],
   "5e718958df11e31d": [["key"], " 未启动：工作无法读取它"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [["n"], " 个条目未启动；Factory 会稍后重试"],
   "4ae3a23433444681": [["n"], " 个交付中有一个完成后开始"],
   "65ccf9df80a686e4": ["你合并 ", ["key"], " 后开始"],
@@ -4872,6 +4888,7 @@
   "e7f4608bd3e458f2": "main 检查通过后开始",
   "433293bded5a2f8f": [["commit"], " 上的 main 检查通过后开始"],
   "e966f480d583252d": ["在模型用量限制于 ", ["time"], " 重置后开始"],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [["title"], "：“启动队列中的项目”会等你启动每个项目。"],
   "303170c3f76c97b7": [
     [
@@ -5499,11 +5516,21 @@
   "b6696b946a92478c": [["name"], "（设置，收尾时）"],
   "28876a1af0f91aaf": [["name"], "（设置）"],
   "88cabe9d3d76aa3c": [["name"], "（收尾时）"],
-  "1d532ae8b2574e59": ["此提示词超过 ", ["maxLength"], " 个字符，因此 T3 Code 未打开它。"],
-  "6c259b0d84925fb1": "此提示词只包含隐藏字符，可能是恶意内容。T3 Code 未打开它。",
-  "5ce2e1997e265e92": "此链接指向 T3 Code 无法读取的 pull request。",
+  "2cca4c2202adf999": [
+    "This prompt is longer than ",
+    ["maxLength"],
+    " characters, so ",
+    ["product"],
+    " did not open it."
+  ],
+  "f212be7da9428bf3": [
+    "This prompt had only hidden characters, so it may be malicious. ",
+    ["product"],
+    " did not open it."
+  ],
+  "cffe1e0041fcf613": ["This link names a pull request ", ["product"], " cannot read."],
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
-  "a1c2c8fb58478ef7": "此链接指向 T3 Code 无法读取的仓库。",
+  "d8d294da1d701d92": ["This link names a repository ", ["product"], " cannot read."],
   "f6dd82054d2c8b75": [
     "停止录音后，",
     ["environment"],
@@ -7188,6 +7215,9 @@
   "4f6531eb4f7b1249": "更改阻塞项",
   "6fac99b1c92867c1": ["无法加载此项：", ["error"]],
   "953d1eee5a67f79b": [["key"], " 在加载后已更改。已重新加载；请重试。"],
+  "bd28534f6928d496": "Discard your edit?",
+  "501c62fb1608ee03": ["Your changes to ", ["key"], " are not saved."],
+  "b71bcddd9aa77510": "Discard edit",
   "6aa77014b87c242c": ["你编辑期间 ", ["key"], " 已被更改。"],
   "6ad12eb2170e430e": ["当前版本：", ["current"]],
   "d016468aeddc1f00": "（空）",

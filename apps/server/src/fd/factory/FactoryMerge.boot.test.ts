@@ -1,5 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
-import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts";
+import {
+  AuthWorkReadScope,
+  AuthWorkWriteScope,
+  PullRequestOperationError,
+} from "@t3tools/contracts";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
@@ -244,6 +248,101 @@ describe("Factory's boot sweep of open pull requests", () => {
       { manualReactor: true, work: writes.work },
     );
   });
+
+  /**
+   * One repository's merge a restart cut short: stored awaiting it with nothing recorded, as a
+   * process leaves it that stopped while the merge waited for the project's lock or ran.
+   */
+  const mergingSingle = (world: Parameters<typeof openSingle>[0]) =>
+    Effect.gen(function* () {
+      const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+      // The merge is verified on its base, which it reads from origin.
+      yield* git(world.root, ["push", "origin", "HEAD:main"]);
+      const opened = yield* world.boot(openSingle(world));
+      const approvedSha = yield* git(opened.worktreePath, ["rev-parse", "HEAD"]);
+      const merging = advance(opened.state, { type: "merge.requested" });
+      assert.deepStrictEqual(merging.effects, [
+        { id: opened.state.effectsIssued + 1, type: "merge_pr" },
+      ]);
+      yield* deliveries.update(opened.deliveryId, merging.delivery).pipe(Effect.orDie);
+      return { ...opened, approvedSha, merging: merging.delivery };
+    });
+
+  it.live("merges one repository's pull request once after a restart while it waited", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, approvedSha, state } = yield* mergingSingle(world);
+
+          // Server 2 issues the same merge again, and the host merges it at the approved head.
+          yield* world.boot(Effect.void);
+          assert.deepStrictEqual(world.hostedMerges, [
+            { number: fakePullRequest.number, expectedHeadSha: approvedSha },
+          ]);
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.strictEqual(done.pullRequest?.outcome, "merged");
+          assert.strictEqual(done.effectsIssued, state.effectsIssued + 2);
+        }),
+      { manualReactor: true },
+    ),
+  );
+
+  it.live("takes a merge the host made before a restart as merged, asking for none", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, state } = yield* mergingSingle(world);
+          // The stopped process's merge request, the only one, landed before it stored anything.
+          world.setHostedPullRequestState(fakePullRequest.number, "merged");
+
+          yield* world.boot(Effect.void);
+          assert.deepStrictEqual(world.hostedMerges, []);
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.strictEqual(done.pullRequest?.outcome, "merged");
+          // Issued again as the same effect: it counts once, then the close-out.
+          assert.strictEqual(done.effectsIssued, state.effectsIssued + 2);
+        }),
+      { manualReactor: true },
+    ),
+  );
+
+  it.live("blocks a merge after a restart when the host refuses a head that changed", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, approvedSha, merging } = yield* mergingSingle(world);
+          // Pushed while no server ran: the host refuses a merge pinned to the approved head.
+          const detail = `The head is now 0123456, not ${approvedSha}. Review the new commits first.`;
+          world.hostMergeAnswers.push(
+            Effect.fail(new PullRequestOperationError({ operation: "runAction", detail })),
+          );
+
+          yield* world.boot(Effect.void);
+          assert.deepStrictEqual(world.hostedMerges, [
+            { number: fakePullRequest.number, expectedHeadSha: approvedSha },
+          ]);
+          const blocked = yield* stateOf(deliveryId);
+          assert.strictEqual(blocked.status, "blocked");
+          assert.strictEqual(blocked.pullRequest?.outcome, undefined);
+          const block = blocked.block;
+          assert.strictEqual(block?.reason, "effect_failed");
+          if (block?.reason !== "effect_failed") return;
+          assert.deepStrictEqual(
+            block.effect,
+            merging.awaiting?.type === "effect" ? merging.awaiting.effect : undefined,
+          );
+          assert.include(block.detail, `Pull request #${fakePullRequest.number} was not merged`);
+          assert.include(block.detail, "The head is now 0123456");
+          assert.notInclude(block.detail, "a server restart interrupted it");
+        }),
+      { manualReactor: true },
+    ),
+  );
 
   it.live("goes on after a restart between two of a workspace's merges, with only the rest", () =>
     withProject(

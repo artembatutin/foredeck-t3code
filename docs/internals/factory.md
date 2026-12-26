@@ -362,8 +362,15 @@ keeps in memory: the worker marks it before the step that stores a root delivery
 check ends it before the signal it gives, so the debounced Work signal cannot start an item on the
 result from before the merge. A failed check's one exception is the fix item it records with
 its result: that item alone may start under the failure, and a passing check closes it, if nothing
-started it, before its signal, or the lifted hold would start it like any other. There is no timer: every hold `startNext` reports clears only
-through one of those events, so polling would only repeat the same answer.
+started it, before its signal, or the lifted hold would start it like any other. Every hold
+`startNext` reports clears only through one of those events, so no timer polls for them. Two timers
+exist for what no event clears, one wake-up per project for whichever comes first: an item whose
+own start failed (its branch, task folder, Work's read of it, or its parent's branch unless the
+remote could not be read) is passed over and waits its retry delay while the items behind it start; and an attempt that
+fails on anything else, such as a fetch shared by every item, retries the project after a delay
+that doubles up to a cap. A success, or any signal not from that retry, starts the delay over;
+a project whose start is no longer automatic drops it. Until the retry, clients read the attempt
+as failed with its retry time, never its error, which stays in the server's log.
 
 ## Work never imports Factory
 
@@ -1366,10 +1373,11 @@ clear as `unavailable`. That is safe: by exhaustion, every later wake on that pr
 A deferred effect is recorded twice: as a demand in the assistant's tables and as `admissionWait` in
 Factory's state, with no shared transaction. The demand commits first, so a crash between them leaves
 an awaited effect with a demand and no mark. Factory's boot sweep treats an awaited effect with no job
-as lost, so it first asks `deferredDemand` and re-marks one that was deferred. A lost effect that
-only reads (`isRepeatableEffect` in [`state.ts`](../../apps/server/src/fd/factory/pipeline/state.ts):
-the settle check, the verify command, the fallback reads) is issued again as the same effect, so it
-counts once and a later restart repeats it again; any other blocks, and a deferral read that fails
+as lost, so it first asks `deferredDemand` and re-marks one that was deferred. A lost effect safe to
+repeat (`isRepeatableEffect` in [`state.ts`](../../apps/server/src/fd/factory/pipeline/state.ts):
+the settle check, the verify command, the fallback reads, and the merge, which reads each pull
+request first and asks only at the approved head) is issued again as the same effect, so it counts
+once and a later restart repeats it again; any other blocks, and a deferral read that fails
 reads as not deferred, so it blocks rather than running twice. Each tick also repairs the
 other way, through `ensureDeferred` and `ensureEffectDemand`: a lost mark is written again, a marked
 effect with no demand gets one, and a demand for an effect no longer awaited is dropped with a notice

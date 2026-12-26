@@ -16,10 +16,12 @@
   "ece7c59acc26a52f": "Resolvendo deltas",
   "72ff7998c0bc5796": "Fazendo checkout dos arquivos",
   "f999afca00c8768e": "Travado",
-  "1c0b60942485e277": [["organization"], " gerencia as atualizações do T3 Code."],
-  "3790963245580be2": [
+  "4b14566eb5ed0f81": [["organization"], " manages ", ["product"], " updates."],
+  "5158052b5d55ff38": [
     ["organization"],
-    " gerencia as atualizações do T3 Code. Só é possível instalar versões estáveis."
+    " manages ",
+    ["product"],
+    " updates. Only stable releases can be installed."
   ],
   "78f24f0bffc911e5": [["organization"], " limita as threads a Supervisionado."],
   "3d01047596ba4f86": [["organization"], " limita as threads a Aceitar edições automaticamente."],
@@ -57,7 +59,11 @@
   "173fdc5b4643db9d": "Não instalado nesta máquina.",
   "844111bf06abda7b": "Precisa de acesso ao Keychain para ler os cookies.",
   "5200d1e06ba2b6af": "Não há chave de criptografia no seu Keychain. Entre nesse navegador uma vez e tente novamente.",
-  "5ca851d41763ed6e": "Dê ao T3 Code Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
+  "8290cda57878ad2f": [
+    "Give ",
+    ["product"],
+    " Full Disk Access in System Settings → Privacy & Security, then retry."
+  ],
   "0014fd338f658c7e": "Feche o navegador primeiro para que o banco de dados de cookies possa ser lido.",
   "a9c9b92f663fa340": "Não é possível importar deste navegador nesta plataforma.",
   "d8429a8868b599d8": "Não foi possível acessar o keyring do sistema. Verifique se o keyring da área de trabalho está em execução e desbloqueado e tente novamente.",
@@ -3180,7 +3186,11 @@
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
-  "ec72bcb7a2beb08b": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O T3 Code não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
+  "9b29ccf74b29cd0d": [
+    "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ",
+    ["product"],
+    " can't turn these off, so check the request and approve it if it's what you expect."
+  ],
   "1c7d050a23500052": [
     [
       "count",
@@ -5384,12 +5394,15 @@
     ["time"],
     "."
   ],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "Não iniciado: nenhum nome de branch está livre para ele. O Factory tentará de novo mais tarde ou quando o item mudar.",
   "b464b103418818a1": "Não iniciado: não foi possível criar a pasta de tarefa dele. O Factory tentará de novo mais tarde ou quando o item mudar.",
   "7cafecc9aef7e988": "Não iniciado: Trabalho não conseguiu lê-lo. O Factory tentará de novo mais tarde ou quando o item mudar.",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " não iniciado: nenhum nome de branch está livre para ele"],
   "5f6be902f885d961": [["key"], " não iniciado: não foi possível criar a pasta de tarefa dele"],
   "5e718958df11e31d": [["key"], " não iniciado: Trabalho não conseguiu lê-lo"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [["n"], " itens não iniciados; o Factory tentará de novo mais tarde"],
   "4ae3a23433444681": ["começa quando uma de ", ["n"], " entregas terminar"],
   "65ccf9df80a686e4": ["começa depois que você mesclar ", ["key"]],
@@ -5405,6 +5418,7 @@
   "e7f4608bd3e458f2": "começa quando a verificação da main passar",
   "433293bded5a2f8f": ["começa quando a verificação da main em ", ["commit"], " passar"],
   "e966f480d583252d": ["começa quando o limite de uso do modelo for redefinido às ", ["time"]],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [["title"], ": “Iniciar itens da fila” espera você iniciar cada item."],
   "303170c3f76c97b7": [
     [
@@ -6122,15 +6136,21 @@
   "b6696b946a92478c": [["name"], " (setup, ao concluir)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (ao concluir)"],
-  "1d532ae8b2574e59": [
-    "Este prompt tem mais de ",
+  "2cca4c2202adf999": [
+    "This prompt is longer than ",
     ["maxLength"],
-    " caracteres, então o T3 Code não o abriu."
+    " characters, so ",
+    ["product"],
+    " did not open it."
   ],
-  "6c259b0d84925fb1": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O T3 Code não o abriu.",
-  "5ce2e1997e265e92": "Este link aponta para um pull request que o T3 Code não consegue ler.",
+  "f212be7da9428bf3": [
+    "This prompt had only hidden characters, so it may be malicious. ",
+    ["product"],
+    " did not open it."
+  ],
+  "cffe1e0041fcf613": ["This link names a pull request ", ["product"], " cannot read."],
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
-  "a1c2c8fb58478ef7": "Este link aponta para um repositório que o T3 Code não consegue ler.",
+  "d8d294da1d701d92": ["This link names a repository ", ["product"], " cannot read."],
   "f6dd82054d2c8b75": [
     "Depois que você parar, ",
     ["environment"],

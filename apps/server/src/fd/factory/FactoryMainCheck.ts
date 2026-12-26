@@ -86,6 +86,25 @@ export const alreadyPassed = (stored: Option.Option<StoredMainCheck>, tip: strin
   Option.isSome(stored) && stored.value.passed && stored.value.commit === tip;
 
 /**
+ * The variable a main check's commands get: the last commit whose main check passed, or empty
+ * when none did. A command that tests only a branch's changes can compare with it instead.
+ */
+export const LAST_PASSED_ENV = "FACTORY_MAIN_CHECK_LAST_PASSED";
+
+/** The last commit a recorded check passed on, through any failure after it. */
+const lastPassedOf = (stored: StoredMainCheck | undefined) =>
+  stored === undefined ? undefined : stored.passed ? stored.commit : stored.lastPassedCommit;
+
+/**
+ * The variable for a check of `commit`: empty when no check passed or the last pass was on
+ * `commit` itself, so a check run again there compares with its first parent, not with itself.
+ */
+const lastPassedEnv = (stored: StoredMainCheck | undefined, commit: string) => {
+  const passed = lastPassedOf(stored);
+  return { [LAST_PASSED_ENV]: passed === undefined || passed === commit ? "" : passed };
+};
+
+/**
  * The identity of a workspace's main check: one value for its repositories at their commits, so
  * an unchanged set is the same check and any moved repository a new one.
  */
@@ -543,6 +562,11 @@ const make = Effect.gen(function* () {
         return stored;
       }
     }
+    // A workspace's commit is an identity, not a commit its commands could compare with.
+    const env =
+      repositories === undefined
+        ? lastPassedEnv(Option.getOrUndefined(yield* settings.mainCheck(projectId)), commit)
+        : undefined;
     const checkout =
       workspace === null
         ? worktreeOf(projectId, root, commit)
@@ -560,6 +584,7 @@ const make = Effect.gen(function* () {
               worktreePath,
               commands: setup === null ? [mainCheckCommand] : [setup, mainCheckCommand],
               timeoutMinutes: limits.verifyTimeoutMinutes,
+              ...(env === undefined ? {} : { env }),
             }),
           ),
         ),
@@ -580,16 +605,19 @@ const make = Effect.gen(function* () {
         });
       }
     }
+    const passed = !ended.timedOut && ended.code === 0;
+    const previous = Option.getOrUndefined(yield* settings.mainCheck(projectId));
+    const lastPassedCommit = passed ? commit : lastPassedOf(previous);
     const checked: StoredMainCheck = {
       commit,
-      passed: !ended.timedOut && ended.code === 0,
+      passed,
       code: ended.code,
       timedOut: ended.timedOut,
       finishedAt: DateTime.formatIso(yield* DateTime.now),
       logPath: ended.logPath,
       ...(repositories === undefined ? {} : { repositories }),
+      ...(repositories === undefined && lastPassedCommit !== undefined ? { lastPassedCommit } : {}),
     };
-    const previous = Option.getOrUndefined(yield* settings.mainCheck(projectId));
     const fixItem = checked.passed
       ? undefined
       : yield* fixItemOf({

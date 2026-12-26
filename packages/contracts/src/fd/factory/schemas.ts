@@ -1355,18 +1355,24 @@ export const FactoryNextAttempt = Schema.Union([
   Schema.Struct({ type: Schema.Literal("main_checking"), commit: Schema.NullOr(Schema.String) }),
   /** A delivery of the project waits for the usage limit of the model a new one would start on. */
   Schema.Struct({ type: Schema.Literal("usage_limited"), resetAt: IsoDateTime }),
+  /**
+   * The attempt failed on something other than one item, such as a fetch; Factory tries the
+   * project again by itself at `retryAt`. Its cause stays in the server's log.
+   */
+  Schema.Struct({ type: Schema.Literal("failed"), retryAt: IsoDateTime }),
 ]);
 export type FactoryNextAttempt = typeof FactoryNextAttempt.Type;
 
 /**
  * Why starting an item failed for a reason of its own: `branch` no branch name could be taken for
  * it, `task_folder` its worktree's task folder could not be made, `item_unreadable` Work could not
- * read it.
+ * read it, `parent_branch` its parent's branch could not be worked out, made or pushed.
  */
 export const FactoryStartFailureReason = Schema.Literals([
   "branch",
   "task_folder",
   "item_unreadable",
+  "parent_branch",
 ]);
 export type FactoryStartFailureReason = typeof FactoryStartFailureReason.Type;
 

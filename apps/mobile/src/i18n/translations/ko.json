@@ -16,10 +16,12 @@
   "ece7c59acc26a52f": "델타 처리 중",
   "72ff7998c0bc5796": "파일 체크아웃 중",
   "f999afca00c8768e": "멈춤",
-  "1c0b60942485e277": [["organization"], "에서 T3 Code 업데이트를 관리합니다."],
-  "3790963245580be2": [
+  "4b14566eb5ed0f81": [["organization"], " manages ", ["product"], " updates."],
+  "5158052b5d55ff38": [
     ["organization"],
-    "에서 T3 Code 업데이트를 관리합니다. 안정 버전만 설치할 수 있습니다."
+    " manages ",
+    ["product"],
+    " updates. Only stable releases can be installed."
   ],
   "78f24f0bffc911e5": [["organization"], "에서 스레드를 감독 모드로 제한합니다."],
   "3d01047596ba4f86": [["organization"], "에서 스레드를 편집 자동 수락 모드로 제한합니다."],
@@ -47,7 +49,11 @@
   "173fdc5b4643db9d": "이 머신에 설치되어 있지 않습니다.",
   "844111bf06abda7b": "쿠키를 읽으려면 키체인 액세스 권한이 필요합니다.",
   "5200d1e06ba2b6af": "키체인에 암호화 키가 없습니다. 해당 브라우저에 한 번 로그인한 후 다시 시도하세요.",
-  "5ca851d41763ed6e": "시스템 설정 → 개인정보 보호 및 보안에서 T3 Code에 전체 디스크 접근 권한을 준 후 다시 시도하세요.",
+  "8290cda57878ad2f": [
+    "Give ",
+    ["product"],
+    " Full Disk Access in System Settings → Privacy & Security, then retry."
+  ],
   "0014fd338f658c7e": "쿠키 데이터베이스를 읽을 수 있도록 먼저 브라우저를 종료하세요.",
   "a9c9b92f663fa340": "이 플랫폼에서는 이 브라우저에서 가져올 수 없습니다.",
   "d8429a8868b599d8": "시스템 키링에 액세스할 수 없습니다. 데스크톱 키링이 실행 중이고 잠금 해제되어 있는지 확인한 후 다시 시도하세요.",
@@ -2843,7 +2849,11 @@
   "86fd5e56fce46f08": "설정된 훅",
   "983f531acc51c3c2": "왜 이 질문을 받나요?",
   "2f74dfe54d8347e3": "전체 액세스는 승인을 건너뛰지만, 에이전트 자체 설정의 ask 규칙이 이 작업과 일치하므로 계속 확인을 요청합니다. 이 메시지를 멈추려면 해당 규칙을 제거하거나 범위를 좁히세요.",
-  "ec72bcb7a2beb08b": "전체 액세스는 승인을 건너뛰지만, 에이전트는 경로를 확인할 수 없는 삭제처럼 어떤 설정으로도 건너뛸 수 없는 자체 안전 검사에서는 여전히 멈춥니다. T3 Code는 이를 끌 수 없으므로 요청을 확인하고 예상한 내용이면 승인하세요.",
+  "9b29ccf74b29cd0d": [
+    "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ",
+    ["product"],
+    " can't turn these off, so check the request and approve it if it's what you expect."
+  ],
   "1c7d050a23500052": [
     [
       "count",
@@ -5005,12 +5015,15 @@
     ["time"],
     "에 재설정될 때까지 이 모델에서는 아무것도 시작하지 않습니다."
   ],
+  "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
   "f6497aa5fabc0b0b": "시작되지 않음: 사용할 수 있는 브랜치 이름이 없습니다. Factory가 나중에 또는 항목이 바뀌면 다시 시도합니다.",
   "b464b103418818a1": "시작되지 않음: 작업 폴더를 만들 수 없었습니다. Factory가 나중에 또는 항목이 바뀌면 다시 시도합니다.",
   "7cafecc9aef7e988": "시작되지 않음: 작업에서 읽을 수 없었습니다. Factory가 나중에 또는 항목이 바뀌면 다시 시도합니다.",
+  "c75db13b1e54fc3b": "Did not start: its parent's branch could not be worked out. Factory tries again later, or when the item changes.",
   "20791ebbdb7b59e9": [["key"], " 시작되지 않음: 사용할 수 있는 브랜치 이름이 없습니다"],
   "5f6be902f885d961": [["key"], " 시작되지 않음: 작업 폴더를 만들 수 없었습니다"],
   "5e718958df11e31d": [["key"], " 시작되지 않음: 작업에서 읽을 수 없었습니다"],
+  "881d1e0ddc6856e0": [["key"], " did not start: its parent's branch could not be worked out"],
   "7fd2cef5e929abb4": [["n"], "개 항목이 시작되지 않음. Factory가 나중에 다시 시도합니다"],
   "4ae3a23433444681": ["딜리버리 ", ["n"], "개 중 하나가 끝나면 시작"],
   "65ccf9df80a686e4": [["key"], "을(를) 병합하면 시작"],
@@ -5021,6 +5034,7 @@
   "e7f4608bd3e458f2": "main 검사가 통과하면 시작",
   "433293bded5a2f8f": [["commit"], "의 main 검사가 통과하면 시작"],
   "e966f480d583252d": ["모델 사용 한도가 ", ["time"], "에 재설정되면 시작"],
+  "fee1270324211e6a": ["the last start failed; Factory tries again at ", ["time"]],
   "268eff7ae7e09878": [
     ["title"],
     ": '대기열 항목 시작'이 각 항목을 직접 시작할 때까지 기다립니다."
@@ -5713,11 +5727,21 @@
   "b6696b946a92478c": [["name"], "(설정, 정리 시)"],
   "28876a1af0f91aaf": [["name"], "(설정)"],
   "88cabe9d3d76aa3c": [["name"], "(정리 시)"],
-  "1d532ae8b2574e59": ["이 프롬프트는 ", ["maxLength"], "자를 넘어 T3 Code에서 열지 않았습니다."],
-  "6c259b0d84925fb1": "이 프롬프트에는 숨겨진 문자만 있어 악성일 수 있습니다. T3 Code에서 열지 않았습니다.",
-  "5ce2e1997e265e92": "이 링크는 T3 Code가 읽을 수 없는 풀 리퀘스트를 가리킵니다.",
+  "2cca4c2202adf999": [
+    "This prompt is longer than ",
+    ["maxLength"],
+    " characters, so ",
+    ["product"],
+    " did not open it."
+  ],
+  "f212be7da9428bf3": [
+    "This prompt had only hidden characters, so it may be malicious. ",
+    ["product"],
+    " did not open it."
+  ],
+  "cffe1e0041fcf613": ["This link names a pull request ", ["product"], " cannot read."],
   "7e2a2a42f64ae9aa": "이 링크에는 프롬프트가 없습니다.",
-  "a1c2c8fb58478ef7": "이 링크는 T3 Code가 읽을 수 없는 저장소를 가리킵니다.",
+  "d8d294da1d701d92": ["This link names a repository ", ["product"], " cannot read."],
   "f6dd82054d2c8b75": [
     "녹음을 멈추면 ",
     ["environment"],
@@ -7459,6 +7483,9 @@
     ["key"],
     "이(가) 변경되었습니다. 다시 불러왔으니 다시 시도하세요."
   ],
+  "bd28534f6928d496": "Discard your edit?",
+  "501c62fb1608ee03": ["Your changes to ", ["key"], " are not saved."],
+  "b71bcddd9aa77510": "Discard edit",
   "6aa77014b87c242c": ["편집하는 동안 ", ["key"], "이(가) 변경되었습니다."],
   "6ad12eb2170e430e": ["현재 버전: ", ["current"]],
   "d016468aeddc1f00": "(비어 있음)",

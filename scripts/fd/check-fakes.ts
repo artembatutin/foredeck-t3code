@@ -168,6 +168,41 @@ export const refFromArgs = (args: ReadonlyArray<string>): Option.Option<string> 
   return Option.none();
 };
 
+// Factory's main check sets it to the last commit whose main check passed, empty when none did;
+// see LAST_PASSED_ENV in apps/server/src/fd/factory/FactoryMainCheck.ts.
+export const LAST_PASSED_ENV = "FACTORY_MAIN_CHECK_LAST_PASSED";
+
+// On main, the remote's main is HEAD itself, so a main check compares with the last commit a
+// main check passed on, or the first parent when none did. A ref given by hand wins.
+export const mainCheckArgs = (
+  args: ReadonlyArray<string>,
+  lastPassed: Option.Option<string>,
+): ReadonlyArray<string> =>
+  Option.isNone(lastPassed) || Option.isSome(refFromArgs(args))
+    ? args
+    : [...args, lastPassed.value === "" ? "HEAD^1" : lastPassed.value];
+
+export const mainCheckSummary = (input: {
+  readonly ref: string;
+  readonly base: string;
+  readonly changedFiles: ReadonlyArray<string>;
+  readonly tests: ReadonlyArray<string>;
+}) => {
+  const since = `since ${input.base.slice(0, 12)} (${input.ref})`;
+  const lines = [
+    `fd:check: main check: ${input.changedFiles.length} files changed ${since}, ` +
+      `${input.tests.length} test files beside them`,
+    ...input.tests.map((test) => `  ${test}`),
+  ];
+  if (input.changedFiles.length > 0 && input.tests.length === 0) {
+    lines.push(
+      "fd:check: the main check selected no test for these changes; it runs no test, " +
+        "only the other checks check:changed picks.",
+    );
+  }
+  return lines;
+};
+
 // check:changed prints this header when it kills its test step; the step's output is lost.
 const KILLED_TEST_STEP = /^> vp test \((\d+) files?\)\s+TIMEOUT\s+killed after (\d+)s\s*$/m;
 const ANSI = /\u001b\[[0-9;]*m/g;
@@ -365,6 +400,22 @@ const testStepFiles = Effect.fn("fdCheck.testStepFiles")(function* (
   return splitTests(tests).vitestTests;
 });
 
+// What a main check compares, refused when it is HEAD against itself: that would test nothing.
+export const mainCheckScope = Effect.fn("fdCheck.mainCheckScope")(function* (
+  root: string,
+  args: ReadonlyArray<string>,
+) {
+  const scope = yield* changedSince(root, args);
+  const head = (yield* git(root, ["rev-parse", "HEAD"])).toString().trim();
+  if (scope.base === head) {
+    return yield* Effect.fail(
+      `fd:check: the main check compared ${head.slice(0, 12)} with itself (${scope.ref}), ` +
+        "so it would test nothing; it fails instead of passing.",
+    );
+  }
+  return scope;
+});
+
 const select = Effect.fn("fdCheck.select")(function* (root: string, args: ReadonlyArray<string>) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -401,9 +452,25 @@ const HANG_SEARCH_CONCURRENCY = 4;
 const HANG_SEARCH_BUDGET_SECONDS = 600;
 const FD_CHECK_DEADLINE_SECONDS = 26 * 60;
 
-const fdCheck = Effect.fn("fdCheck")(function* (args: ReadonlyArray<string>) {
+const fdCheck = Effect.fn("fdCheck")(function* (
+  givenArgs: ReadonlyArray<string>,
+  lastPassed: Option.Option<string>,
+) {
   const path = yield* Path.Path;
   const root = yield* path.fromFileUrl(new URL("../..", import.meta.url));
+  const args = mainCheckArgs(givenArgs, lastPassed);
+  if (Option.isSome(lastPassed)) {
+    const scope = yield* mainCheckScope(root, args).pipe(
+      Effect.flatMap((scope) =>
+        Effect.map(testStepFiles(root, args), (tests) => ({ ...scope, tests })),
+      ),
+      Effect.catch((error) =>
+        Console.error(typeof error === "string" ? error : error.message).pipe(Effect.as(undefined)),
+      ),
+    );
+    if (!scope) return false;
+    for (const line of mainCheckSummary(scope)) yield* Console.log(line);
+  }
 
   const started = yield* Clock.currentTimeMillis;
   const checkChangedRun = yield* runTee(
@@ -462,7 +529,7 @@ const fdCheck = Effect.fn("fdCheck")(function* (args: ReadonlyArray<string>) {
 });
 
 if (import.meta.main) {
-  fdCheck(process.argv.slice(2)).pipe(
+  fdCheck(process.argv.slice(2), Option.fromNullishOr(process.env[LAST_PASSED_ENV])).pipe(
     // exitCode, not a failed exit, so piped output is not cut off (as check:changed does).
     Effect.flatMap((ok) =>
       Effect.sync(() => {

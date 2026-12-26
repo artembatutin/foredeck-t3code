@@ -27,11 +27,16 @@ import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 /** How long Work stays quiet before its changes make one attempt for every project. */
 export const WORK_CHANGE_DEBOUNCE = Duration.seconds(3);
 
+/** A failed attempt's first wait before the project is tried again; each one in a row doubles it. */
+const FAILED_RETRY_FIRST = Duration.seconds(30);
+/** The longest wait between attempts of a project whose attempts keep failing. */
+const FAILED_RETRY_MAX = Duration.minutes(15);
+
 /**
  * Starts the Ready items labeled `FACTORY_AUTOPILOT_LABEL` of each project whose pipeline starts
  * automatically, through `startNext` and every hold it applies, whenever a start may have become
- * possible: on each `FactoryStartSignals` signal, after Work's changes, at boot, and when a failed
- * item's wait ends. Nothing else polls or retries.
+ * possible: on each `FactoryStartSignals` signal, after Work's changes, at boot, when a failed
+ * item's wait ends, and after a failed attempt, with a growing wait. Nothing else polls or retries.
  */
 export class FactoryAutoStart extends Context.Service<
   FactoryAutoStart,
@@ -47,10 +52,7 @@ export class FactoryAutoStart extends Context.Service<
      * its first attempt since the server started.
      */
     readonly status: (projectId: ProjectId) => Effect.Effect<Option.Option<FactoryNextStatus>>;
-    /**
-     * A counter that moves whenever an attempt's answer differs from its project's last one, or a
-     * failed attempt forgets it.
-     */
+    /** A counter that moves whenever an attempt's answer differs from its project's last one. */
     readonly statusChanges: Stream.Stream<number>;
   }
 >()("t3/fd/factory/FactoryAutoStart") {}
@@ -75,6 +77,12 @@ const nextAttempt = (result: FactoryService.FactoryStartNextResult): FactoryNext
   }
 };
 
+const failedRetryWait = (failures: number) =>
+  Duration.min(
+    Duration.times(FAILED_RETRY_FIRST, 2 ** Math.min(failures - 1, 16)),
+    FAILED_RETRY_MAX,
+  );
+
 const make = Effect.gen(function* () {
   const factory = yield* FactoryService.FactoryService;
   const settings = yield* FactorySettings.FactorySettings;
@@ -83,12 +91,18 @@ const make = Effect.gen(function* () {
   const work = yield* WorkService.WorkService;
   const statuses = yield* Ref.make(new Map<ProjectId, FactoryNextStatus>());
   const statusEpoch = yield* SubscriptionRef.make(0);
-  // One wake-up per project, for the first skipped item whose wait ends.
+  // One wake-up per project: for the first skipped item whose wait ends, or for the project's
+  // retry after a failed attempt, whichever comes first.
   const retries = yield* FiberMap.make<ProjectId>();
+  // Failed attempts in a row, by project; a success or a signal not from its retry ends the run.
+  const failures = new Map<ProjectId, number>();
+  // Projects whose retry has just signalled, so their next attempt keeps the growing wait.
+  const retrying = new Set<ProjectId>();
 
   const record = Effect.fn("FactoryAutoStart.record")(function* (
     projectId: ProjectId,
     attempt: FactoryNextAttempt,
+    retryAtMillis?: number,
   ) {
     const now = yield* DateTime.now;
     const finishedAt = DateTime.formatIso(now);
@@ -110,19 +124,38 @@ const make = Effect.gen(function* () {
       ] as const;
     });
     if (changed) yield* SubscriptionRef.update(statusEpoch, (epoch) => epoch + 1);
-    const firstRetry = Math.min(...notStarted.map(({ retryAt }) => Date.parse(retryAt)));
-    if (Number.isFinite(firstRetry)) {
-      const wait = Duration.millis(Math.max(0, firstRetry - DateTime.toEpochMillis(now)));
-      yield* FiberMap.run(
-        retries,
-        projectId,
-        Effect.sleep(wait).pipe(Effect.andThen(signals.signal(projectId))),
-      );
-    }
+    const firstRetry = Math.min(
+      ...notStarted.map(({ retryAt }) => Date.parse(retryAt)),
+      retryAtMillis ?? Infinity,
+    );
+    if (!Number.isFinite(firstRetry)) return yield* FiberMap.remove(retries, projectId);
+    const wait = Duration.millis(Math.max(0, firstRetry - DateTime.toEpochMillis(now)));
+    yield* FiberMap.run(
+      retries,
+      projectId,
+      Effect.sleep(wait).pipe(
+        Effect.andThen(Effect.sync(() => retrying.add(projectId))),
+        Effect.andThen(signals.signal(projectId)),
+      ),
+    );
   });
 
-  /** After a failed attempt the last answer may no longer be true, so clients show none. */
+  /** Counts a failed attempt, tells clients when the next one is, and sets its retry. */
+  const failed = Effect.fn("FactoryAutoStart.failed")(function* (projectId: ProjectId) {
+    const count = (failures.get(projectId) ?? 0) + 1;
+    failures.set(projectId, count);
+    const retryAt = DateTime.addDuration(yield* DateTime.now, failedRetryWait(count));
+    yield* record(
+      projectId,
+      { type: "failed", retryAt: DateTime.formatIso(retryAt) },
+      DateTime.toEpochMillis(retryAt),
+    );
+  });
+
+  /** A project its owner starts has no answer to show and nothing to retry. */
   const forget = Effect.fn("FactoryAutoStart.forget")(function* (projectId: ProjectId) {
+    failures.delete(projectId);
+    yield* FiberMap.remove(retries, projectId);
     const removed = yield* Ref.modify(statuses, (current) => {
       if (!current.has(projectId)) return [false, current] as const;
       const next = new Map(current);
@@ -135,13 +168,16 @@ const make = Effect.gen(function* () {
   /** Starts the project's next items until one does not start. Never fails. */
   const attempt = Effect.fn("FactoryAutoStart.attempt")(
     function* (projectId: ProjectId) {
+      // A signal from anything but the project's retry may mean the fault has cleared.
+      if (!retrying.delete(projectId)) failures.delete(projectId);
       const { pipeline } = yield* settings.get(projectId);
-      if (pipeline.start !== "automatic") return;
+      if (pipeline.start !== "automatic") return yield* forget(projectId);
       while (true) {
         // No ceiling, as when the owner starts an item from Work: the setting is their standing
         // start, and the project's roles and modes apply.
         const result = yield* factory.startNext({ projectId, label: FACTORY_AUTOPILOT_LABEL });
         if (result.type !== "started") {
+          failures.delete(projectId);
           yield* record(projectId, nextAttempt(result));
           yield* Effect.logInfo("factory started no next item by itself", {
             projectId,
@@ -161,12 +197,16 @@ const make = Effect.gen(function* () {
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.interrupt
-            : forget(projectId).pipe(
-                Effect.andThen(
-                  Effect.logWarning("factory could not start the next item by itself", {
-                    projectId,
-                    cause,
-                  }),
+            : Effect.logWarning("factory could not start the next item by itself", {
+                projectId,
+                cause,
+              }).pipe(
+                Effect.andThen(failed(projectId)),
+                // The retry is only lost when its own bookkeeping fails; the log says why.
+                Effect.catchCause((recordCause) =>
+                  Cause.hasInterruptsOnly(recordCause)
+                    ? Effect.interrupt
+                    : Effect.logWarning("factory could not set its retry", recordCause),
                 ),
               ),
         ),
