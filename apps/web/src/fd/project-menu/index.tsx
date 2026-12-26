@@ -77,12 +77,17 @@ export function FdProjectMenu({
               disabled={project.unavailable !== undefined}
             >
               <span className="flex min-w-0 items-center gap-2">
-                <span className="max-w-64 min-w-0 flex-1 truncate">{project.title}</span>
                 {project.unavailable === undefined ? (
-                  project.needsYou
+                  <>
+                    <span className="max-w-64 min-w-0 flex-1 truncate">{project.title}</span>
+                    {project.needsYou}
+                  </>
                 ) : (
-                  <span className="max-w-48 truncate text-muted-foreground text-xs">
-                    {project.unavailable}
+                  <span className="flex max-w-64 min-w-0 flex-1 flex-col">
+                    <span className="truncate">{project.title}</span>
+                    <span className="whitespace-normal break-words text-muted-foreground text-xs">
+                      {project.unavailable}
+                    </span>
                   </span>
                 )}
                 <MenuRadioItemIndicator />
