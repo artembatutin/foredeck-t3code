@@ -11,17 +11,30 @@ const world = vi.hoisted(() => ({
   items: [] as Array<{ ref: { itemId: string }; key: string; title: string; status: string }>,
   item: null as unknown,
   commands: {} as Record<string, ReturnType<typeof vi.fn>>,
+  // Set when the item is not read: what its read answers instead.
+  unread: null as { error: string | null; isPending: boolean } | null,
+  refresh: vi.fn(),
 }));
 const { Button } = vi.hoisted(() => ({
   Button: ({
     accessibilityLabel,
     label,
+    disabled,
+    loading,
     onPress,
   }: {
     accessibilityLabel?: string;
     label?: string;
+    disabled?: boolean;
+    loading?: boolean;
     onPress?: () => void;
-  }) => <button aria-label={accessibilityLabel ?? label} onClick={onPress} />,
+  }) => (
+    <button
+      aria-label={accessibilityLabel ?? label}
+      disabled={Boolean(disabled || loading)}
+      onClick={onPress}
+    />
+  ),
 }));
 vi.mock("react-native", () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -106,7 +119,13 @@ vi.mock("./shared", () => ({
   ),
 }));
 vi.mock("./state", () => ({
-  useWorkItem: () => ({ item: world.item ?? item, query: { error: null, refresh: vi.fn() } }),
+  useWorkItem: () =>
+    world.unread === null
+      ? {
+          item: world.item ?? item,
+          query: { error: null, isPending: false, refresh: world.refresh },
+        }
+      : { item: null, query: { ...world.unread, refresh: world.refresh } },
   useWorkWritable: () => world.canCreate,
   workCommands: { updateItem: "updateItem", createVersion: "createVersion" },
   workEnvironment: {
@@ -167,6 +186,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   world.canCreate = true;
   world.item = null;
+  world.unread = null;
   nav.guard = null;
   world.items = [];
   world.versions = {
@@ -362,5 +382,48 @@ describe("the title and description sheets", () => {
     });
     expect(nav.alert).not.toHaveBeenCalled();
     expect(nav.removed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a sheet whose item is not read", () => {
+  it("offers Try again under the error when the read failed, and reads again", async () => {
+    world.unread = { error: "Connection lost", isPending: false };
+    render("title");
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "Couldn't load this item: Connection lost",
+    );
+    expect(byLabel("Try again")).not.toBeNull();
+    await press("Try again");
+    expect(world.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts no second read while one runs, and keeps the error", async () => {
+    world.unread = { error: "Connection lost", isPending: true };
+    render("title");
+
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(byLabel("Try again")?.hasAttribute("disabled")).toBe(true);
+    await press("Try again");
+    expect(world.refresh).not.toHaveBeenCalled();
+  });
+
+  it("shows no Try again while the item loads for the first time", () => {
+    world.unread = { error: null, isPending: true };
+    render("title");
+
+    expect(byLabel("Try again")).toBeNull();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("shows the field it was opened for once the read succeeds", () => {
+    world.unread = { error: "Connection lost", isPending: false };
+    render("title");
+    world.unread = null;
+    world.item = { ...item, title: "Ship", body: "" };
+    render("title");
+
+    expect(byLabel("Try again")).toBeNull();
+    expect((byLabel("Title") as HTMLInputElement).value).toBe("Ship");
   });
 });

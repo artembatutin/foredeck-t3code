@@ -86,7 +86,10 @@ export function WorkEditSheet({ route }: StaticScreenProps<WorkEditParams>) {
             <AppActivityIndicator colorClassName="accent-icon" />
           </View>
         ) : (
-          <ErrorBanner message={gt`Couldn't load this item: ${{ error: query.error }}`} />
+          <View className="gap-3">
+            <ErrorBanner message={gt`Couldn't load this item: ${{ error: query.error }}`} />
+            <Button label={gt`Try again`} loading={query.isPending} onPress={query.refresh} />
+          </View>
         )}
       </WorkSheet>
     );
