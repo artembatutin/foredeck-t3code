@@ -5400,8 +5400,8 @@
     ]
   ],
   "da4801d44c484970": "Die Anfragen in ihren Threads konnten nicht alle gelesen werden, daher gibt es möglicherweise weitere.",
-  "b18807aa603d1ed0": "Eine Quelle in „Arbeit“ konnte nicht vollständig gelesen werden, daher startet nichts. Prüfe die Quelle in „Arbeit“.",
   "f0fa0a0c046dcd49": "Kein bereites Element trägt das Label autopilot.",
+  "b18807aa603d1ed0": "Eine Quelle in „Arbeit“ konnte nicht vollständig gelesen werden, daher startet nichts. Prüfe die Quelle in „Arbeit“.",
   "3cd964f7b6a58bc2": "Wartet auf eine Lieferung, die dich braucht.",
   "2047d240c2eede35": [
     "Wartet, bis Lieferungen fertig sind (",
@@ -5431,6 +5431,43 @@
     "zurückgesetzt wird."
   ],
   "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
+  "b12acd52dbd6338d": "unresolved merge conflict markers",
+  "9522a3264852b5b0": "frontmatter Work cannot read",
+  "1d4c4669ea72f7e0": "a missing or unusable field",
+  "7374e7bd036beac6": "a status Work does not know",
+  "0d9f154c384c9b03": "larger than 1 MiB",
+  "04f8499efb3ed733": "a symbolic link",
+  "169e09d0fb651365": "another file has the same id",
+  "2a8cb27c8109024f": [
+    "Nothing starts: the Work source ",
+    ["source"],
+    " could not be read completely. Check it in Work."
+  ],
+  "53d4e9163975dd41": [
+    "Nothing starts: ",
+    ["file"],
+    " and ",
+    ["other"],
+    " in ",
+    ["source"],
+    " have the same id. Give one of them a new id."
+  ],
+  "c68c8b737cc244ad": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    ". Fix it in Work."
+  ],
+  "93287366dc23b181": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    " (",
+    ["problem"],
+    "). Fix it in Work."
+  ],
   "f6497aa5fabc0b0b": "Nicht gestartet: Kein Branch-Name ist dafür frei. Factory versucht es später erneut oder wenn sich das Element ändert.",
   "b464b103418818a1": "Nicht gestartet: Sein Aufgabenordner konnte nicht angelegt werden. Factory versucht es später erneut oder wenn sich das Element ändert.",
   "7cafecc9aef7e988": "Nicht gestartet: „Arbeit“ konnte es nicht lesen. Factory versucht es später erneut oder wenn sich das Element ändert.",
@@ -7830,6 +7867,7 @@
   "446830837cfbf399": [["waiting"], " warten auf andere Elemente"],
   "7562dc5a1cce0cce": ["Als Nächstes · ", ["title"]],
   "0893f8c294c11464": ["Als Nächstes · ", ["reason"]],
+  "e14cba18897f41a0": [["key"], " öffnen"],
   "1d2ccbb7332740ed": "Weitere Elemente stehen in der Warteschlange.",
   "9f43c0e723e2d45f": "Waits on you",
   "4922bb99b6524009": [["key"], " aus der Warteschlange entfernt"],
@@ -8260,7 +8298,6 @@
   "6da1913aa0884469": "Gespeicherte Prompts",
   "3ad77d35853906b1": ["Element ", ["position"], " erstellen"],
   "c49541086c642e21": ["Element ", ["position"], " öffnen: ", ["title"]],
-  "e14cba18897f41a0": [["key"], " öffnen"],
   "862baa0fb0309910": "Titel",
   "91f2f91faffca881": "Beschreibung",
   "d07134a12b49ea20": ["Element ", ["position"]],

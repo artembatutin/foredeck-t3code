@@ -5076,8 +5076,8 @@
     ]
   ],
   "da4801d44c484970": "スレッド上のリクエストをすべて読み取れなかったため、他にもある可能性があります。",
-  "b18807aa603d1ed0": "作業のソースを完全には読み込めなかったため、何も開始されません。作業でソースを確認してください。",
   "f0fa0a0c046dcd49": "autopilot ラベルの付いた準備完了の項目はありません。",
+  "b18807aa603d1ed0": "作業のソースを完全には読み込めなかったため、何も開始されません。作業でソースを確認してください。",
   "3cd964f7b6a58bc2": "あなたの対応が必要なデリバリーを待っています。",
   "2047d240c2eede35": [
     "デリバリーの完了を待っています（",
@@ -5107,6 +5107,43 @@
     "にリセットされるまで、このモデルでは何も開始しません。"
   ],
   "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
+  "b12acd52dbd6338d": "unresolved merge conflict markers",
+  "9522a3264852b5b0": "frontmatter Work cannot read",
+  "1d4c4669ea72f7e0": "a missing or unusable field",
+  "7374e7bd036beac6": "a status Work does not know",
+  "0d9f154c384c9b03": "larger than 1 MiB",
+  "04f8499efb3ed733": "a symbolic link",
+  "169e09d0fb651365": "another file has the same id",
+  "2a8cb27c8109024f": [
+    "Nothing starts: the Work source ",
+    ["source"],
+    " could not be read completely. Check it in Work."
+  ],
+  "53d4e9163975dd41": [
+    "Nothing starts: ",
+    ["file"],
+    " and ",
+    ["other"],
+    " in ",
+    ["source"],
+    " have the same id. Give one of them a new id."
+  ],
+  "c68c8b737cc244ad": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    ". Fix it in Work."
+  ],
+  "93287366dc23b181": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    " (",
+    ["problem"],
+    "). Fix it in Work."
+  ],
   "f6497aa5fabc0b0b": "開始されませんでした: 使えるブランチ名がありません。Factory は後で、または項目が変更されたときに再試行します。",
   "b464b103418818a1": "開始されませんでした: タスクフォルダーを作成できませんでした。Factory は後で、または項目が変更されたときに再試行します。",
   "7cafecc9aef7e988": "開始されませんでした: 作業で読み込めませんでした。Factory は後で、または項目が変更されたときに再試行します。",

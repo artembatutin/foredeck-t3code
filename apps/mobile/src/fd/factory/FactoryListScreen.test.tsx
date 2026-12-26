@@ -17,6 +17,7 @@ const host = vi.hoisted(() => {
   return {
     fleet: null as unknown,
     upNext: [] as unknown,
+    nextStatus: null as unknown,
     projects: [] as unknown,
     idle: null as unknown,
     idleProjects: [] as unknown,
@@ -220,7 +221,11 @@ vi.mock("../../state/entities", () => ({
 vi.mock("../../state/server", () => ({
   serverEnvironment: { providersValueAtom: () => "providers" },
 }));
-vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
+vi.mock("../../state/query", () => ({
+  useEnvironmentQuery: (query: unknown) => ({
+    data: query === "nextStatus" ? host.nextStatus : null,
+  }),
+}));
 vi.mock("../../state/workspace", () => ({
   useWorkspaceEnvironments: () => [
     { environmentId: "env-a", environmentLabel: "Laptop", connectionState: "connected" },
@@ -536,6 +541,46 @@ describe("FactoryListScreen Up next", () => {
   afterEach(() => {
     host.projects = [];
     host.upNext = [];
+    host.nextStatus = null;
+  });
+
+  it("says what holds the queue with no row to show, and opens the file it names", async () => {
+    host.projects = [{ environmentId, id: projectId, title: "Alpha" }];
+    host.upNext = [
+      { environmentId, projectId, start: "automatic", rows: [], more: false, unread: true },
+    ];
+    const ref = { sourceId, itemId: WorkItemId.make("fd-d00001") };
+    host.nextStatus = {
+      attempt: {
+        type: "nothing_ready",
+        incomplete: true,
+        holding: {
+          sourceId,
+          source: "Tasks",
+          item: {
+            ref,
+            key: "fd-d00001",
+            files: ["fd-d00001-a.md", "fd-d00001-b.md"],
+            problem: "duplicate_id",
+          },
+        },
+      },
+      finishedAt: "2026-12-12T09:00:00.000Z",
+    };
+    await render(fleetOf([]));
+
+    expect(container.textContent).toContain(
+      "Up next · nothing starts: fd-d00001-a.md and fd-d00001-b.md in Tasks have the same id. Give one of them a new id.",
+    );
+    await act(async () =>
+      container.querySelector<HTMLElement>("[aria-label='Open fd-d00001']")?.click(),
+    );
+    expect(host.navigate).toHaveBeenCalledWith("WorkItem", {
+      environmentId,
+      projectId,
+      sourceId,
+      itemId: WorkItemId.make("fd-d00001"),
+    });
   });
 
   it("says a queue whose Start is set to You is held, and lists its three items", async () => {

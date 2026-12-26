@@ -971,6 +971,7 @@ describe("FactoryService.startNext order", () => {
           assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
             type: "nothing_ready",
             incomplete: true,
+            holding: { sourceId: world.itemRef.sourceId, source: "Tasks" },
           });
 
           // Two a page, it is read whole.
@@ -999,6 +1000,7 @@ describe("FactoryService.startNext over a listing it cannot read whole", () => {
             assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
               type: "nothing_ready",
               incomplete: true,
+              holding: { sourceId: tasks, source: "Tasks" },
             });
             assert.deepStrictEqual(yield* deliveredItems(world), []);
 
@@ -1010,6 +1012,7 @@ describe("FactoryService.startNext over a listing it cannot read whole", () => {
             assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
               type: "nothing_ready",
               incomplete: true,
+              holding: { sourceId: tasks, source: "Tasks" },
             });
             assert.deepStrictEqual(yield* deliveredItems(world), []);
 
@@ -1037,6 +1040,7 @@ describe("FactoryService.startNext over a listing it cannot read whole", () => {
           assert.deepStrictEqual(yield* startNext({ projectId: world.projectId, label: "later" }), {
             type: "nothing_ready",
             incomplete: true,
+            holding: { sourceId: backlog, source: "Backlog" },
           });
           assert.deepStrictEqual(yield* deliveredItems(world), []);
         }),
@@ -1073,10 +1077,21 @@ describe("FactoryService.startNext over a listing it cannot read whole", () => {
           .pipe(Effect.orDie);
         assert.lengthOf(todo.items, 1);
 
-        // Nothing comes after it, and it may be the one Ready item.
+        // Nothing comes after it, and it may be the one Ready item. Only its name is sent.
+        const holding = {
+          sourceId: tasks,
+          source: "Tasks",
+          item: {
+            ref: refOf(tasks, "fd-g00001"),
+            key: "fd-g00001",
+            files: ["fd-g00001.md"],
+            problem: "symlink",
+          },
+        };
         assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
           type: "nothing_ready",
           incomplete: true,
+          holding,
         });
         // A Ready item of a later source comes after it, with its label or without one.
         const backlog = yield* work
@@ -1095,7 +1110,7 @@ describe("FactoryService.startNext over a listing it cannot read whole", () => {
               projectId: world.projectId,
               ...(label === undefined ? {} : { label }),
             }),
-            { type: "nothing_ready", incomplete: true },
+            { type: "nothing_ready", incomplete: true, holding },
           );
         }
         assert.deepStrictEqual(yield* deliveredItems(world), [key(world.itemRef)]);
@@ -1134,9 +1149,20 @@ describe("FactoryService.startNext over a listing it cannot read whole", () => {
           ],
         );
 
+        // Both files are named, the one listed first ahead.
         assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
           type: "nothing_ready",
           incomplete: true,
+          holding: {
+            sourceId: world.itemRef.sourceId,
+            source: "Tasks",
+            item: {
+              ref: refOf(world.itemRef.sourceId, "fd-d00001"),
+              key: "fd-d00001",
+              files: ["fd-d00001-a.md", "fd-d00001-b.md"],
+              problem: "duplicate_id",
+            },
+          },
         });
         assert.deepStrictEqual(yield* deliveredItems(world), []);
       }),
@@ -1154,11 +1180,25 @@ describe("FactoryService.startNext past finished task files", () => {
       yield* world.launched(next.deliveryId);
     });
 
-  const holds = (world: World) =>
+  const holds = (
+    world: World,
+    item: { id: string; files: ReadonlyArray<string>; problem: string },
+  ) =>
     Effect.gen(function* () {
+      const tasks = world.itemRef.sourceId;
       assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
         type: "nothing_ready",
         incomplete: true,
+        holding: {
+          sourceId: tasks,
+          source: "Tasks",
+          item: {
+            ref: refOf(tasks, item.id),
+            key: item.id,
+            files: item.files,
+            problem: item.problem,
+          },
+        },
       });
       assert.deepStrictEqual(yield* deliveredItems(world), []);
     });
@@ -1223,7 +1263,11 @@ describe("FactoryService.startNext past finished task files", () => {
         yield* writeTasks(world, "tasks", [
           { id: "fd-e00003", title: "Open, merged badly", status: "todo", day: 9, body: CONFLICT },
         ]);
-        yield* holds(world);
+        yield* holds(world, {
+          id: "fd-e00003",
+          files: ["fd-e00003.md"],
+          problem: "conflict_markers",
+        });
       }),
     ),
   );
@@ -1235,7 +1279,11 @@ describe("FactoryService.startNext past finished task files", () => {
           { id: "fd-e00004", title: "Twice", status: "done", day: 9, file: "fd-e00004-a" },
           { id: "fd-e00004", title: "Twice", status: "todo", day: 8, file: "fd-e00004-b" },
         ]);
-        yield* holds(world);
+        yield* holds(world, {
+          id: "fd-e00004",
+          files: ["fd-e00004-b.md", "fd-e00004-a.md"],
+          problem: "duplicate_id",
+        });
       }),
     ),
   );

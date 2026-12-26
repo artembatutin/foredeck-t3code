@@ -5989,8 +5989,8 @@
     ]
   ],
   "da4801d44c484970": "Не все запросы в её тредах удалось прочитать, поэтому могут быть и другие.",
-  "b18807aa603d1ed0": "Не удалось полностью прочитать источник в «Работе», поэтому ничего не запускается. Проверьте источник в «Работе».",
   "f0fa0a0c046dcd49": "Нет готовых к работе элементов с меткой autopilot.",
+  "b18807aa603d1ed0": "Не удалось полностью прочитать источник в «Работе», поэтому ничего не запускается. Проверьте источник в «Работе».",
   "3cd964f7b6a58bc2": "Ожидание поставки, которой нужно ваше участие.",
   "2047d240c2eede35": [
     "Ожидание завершения поставок (",
@@ -6029,6 +6029,43 @@
     "."
   ],
   "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
+  "b12acd52dbd6338d": "unresolved merge conflict markers",
+  "9522a3264852b5b0": "frontmatter Work cannot read",
+  "1d4c4669ea72f7e0": "a missing or unusable field",
+  "7374e7bd036beac6": "a status Work does not know",
+  "0d9f154c384c9b03": "larger than 1 MiB",
+  "04f8499efb3ed733": "a symbolic link",
+  "169e09d0fb651365": "another file has the same id",
+  "2a8cb27c8109024f": [
+    "Nothing starts: the Work source ",
+    ["source"],
+    " could not be read completely. Check it in Work."
+  ],
+  "53d4e9163975dd41": [
+    "Nothing starts: ",
+    ["file"],
+    " and ",
+    ["other"],
+    " in ",
+    ["source"],
+    " have the same id. Give one of them a new id."
+  ],
+  "c68c8b737cc244ad": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    ". Fix it in Work."
+  ],
+  "93287366dc23b181": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    " (",
+    ["problem"],
+    "). Fix it in Work."
+  ],
   "f6497aa5fabc0b0b": "Не запущено: для него нет свободного имени ветки. Factory попробует снова позже или когда элемент изменится.",
   "b464b103418818a1": "Не запущено: не удалось создать его папку задачи. Factory попробует снова позже или когда элемент изменится.",
   "7cafecc9aef7e988": "Не запущено: «Работа» не смогла его прочитать. Factory попробует снова позже или когда элемент изменится.",
@@ -8528,6 +8565,7 @@
   "446830837cfbf399": [["waiting"], " ждут другие элементы"],
   "7562dc5a1cce0cce": ["Далее · ", ["title"]],
   "0893f8c294c11464": ["Далее · ", ["reason"]],
+  "e14cba18897f41a0": ["Открыть ", ["key"]],
   "1d2ccbb7332740ed": "В очереди есть ещё элементы.",
   "9f43c0e723e2d45f": "Waits on you",
   "4922bb99b6524009": [["key"], " убран из очереди"],
@@ -8953,7 +8991,6 @@
   "6da1913aa0884469": "Сохранённые промпты",
   "3ad77d35853906b1": ["Создать элемент ", ["position"]],
   "c49541086c642e21": ["Открыть элемент ", ["position"], ": ", ["title"]],
-  "e14cba18897f41a0": ["Открыть ", ["key"]],
   "862baa0fb0309910": "Заголовок",
   "91f2f91faffca881": "Описание",
   "d07134a12b49ea20": ["Элемент ", ["position"]],

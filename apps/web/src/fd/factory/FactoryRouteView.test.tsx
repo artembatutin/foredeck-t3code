@@ -5,7 +5,11 @@ import type {
   FactoryUpNextList,
 } from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import {
+  type FactoryDelivery,
+  FactoryDeliveryId,
+  type FactoryNextStatus,
+} from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 import {
@@ -123,6 +127,10 @@ const page = vi.hoisted(() => ({
   /** What the open items of the projects the idle line reads wait on. */
   idle: null as FactoryIdleCounts | null,
   idleProjects: [] as ReadonlyArray<unknown>,
+  /** Replaces the Up next lists for one test. */
+  upNext: null as ReadonlyArray<FactoryUpNextList> | null,
+  /** What every project's last automatic start found. */
+  nextStatus: undefined as FactoryNextStatus | undefined,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -139,7 +147,8 @@ vi.mock("./hooks", () => ({
   }),
   useFactoryFinished: () => (page.showsFinished ? finished : []),
   useFactoryUpNext: () =>
-    page.showsUpNext ? [{ ...upNext(projectA, 2), start: page.start }, upNext(projectB, 3)] : [],
+    page.upNext ??
+    (page.showsUpNext ? [{ ...upNext(projectA, 2), start: page.start }, upNext(projectB, 3)] : []),
   useRefreshFactoryFleet: () => page.refresh,
   useFactoryIdleCounts: (projects: ReadonlyArray<unknown>) => {
     page.idleProjects = projects;
@@ -160,7 +169,10 @@ vi.mock("../../state/entities", () => ({
 }));
 vi.mock("../../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: () => ({ data: undefined, error: null }),
+  useEnvironmentQuery: (query: unknown) => ({
+    data: query === "nextStatus" ? page.nextStatus : undefined,
+    error: null,
+  }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("./state", () => ({
@@ -168,7 +180,7 @@ vi.mock("./state", () => ({
     settings: () => null,
     mainCheck: () => null,
     mainCheckRunning: () => null,
-    nextStatus: () => null,
+    nextStatus: () => "nextStatus",
   },
 }));
 vi.mock("../work-management", () => ({
@@ -199,12 +211,15 @@ vi.mock("./FactoryUpNextRows", () => ({
   FactoryUpNextRows: ({
     rows,
     reason,
+    settings,
   }: {
     rows: ReadonlyArray<{ item: { key: string } }>;
     reason?: string | null;
+    settings?: ReactNode;
   }) => (
-    <div data-row="" data-reason={reason ?? undefined}>
-      {rows.map((row) => row.item.key).join(" ")}
+    <div data-reason={reason ?? undefined}>
+      <div data-row="">{rows.map((row) => row.item.key).join(" ")}</div>
+      {settings}
     </div>
   ),
 }));
@@ -260,6 +275,8 @@ afterEach(() => {
   page.navigate.mockReset();
   page.idle = null;
   page.idleProjects = [];
+  page.upNext = null;
+  page.nextStatus = undefined;
 });
 
 const render = () => {
@@ -458,5 +475,38 @@ describe("FactoryRouteView", () => {
       new Set(["you start each item"]),
     );
     expect(textOf(root)).not.toContain("waits for you to start");
+  });
+
+  it("says what holds the queue when no row can be shown, and opens the file it names", () => {
+    page.showsFinished = false;
+    const ref = { sourceId, itemId: WorkItemId.make("fd-e00003") };
+    page.upNext = [{ ...upNext(projectA, 0), unread: true }];
+    page.nextStatus = {
+      attempt: {
+        type: "nothing_ready",
+        incomplete: true,
+        holding: {
+          sourceId,
+          source: "Tasks",
+          item: { ref, key: "fd-e00003", files: ["fd-e00003.md"], problem: "conflict_markers" },
+        },
+      },
+      finishedAt: "2026-12-05T14:00:00.000Z",
+    };
+    const root = render();
+
+    const reasons = root.findAll((node) => node.props["data-reason"] !== undefined);
+    expect(reasons.map((node) => node.props["data-reason"])).toEqual([
+      "nothing starts: Work cannot read fd-e00003.md in Tasks (unresolved merge conflict markers). Fix it in Work.",
+    ]);
+    const open = reasons[0]!.findByType("button");
+    expect(textOf(open)).toBe("Open fd-e00003");
+    act(() => open.props.onClick());
+    expect(page.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "/factory",
+        search: expect.objectContaining({ item: `${sourceId}:fd-e00003` }),
+      }),
+    );
   });
 });

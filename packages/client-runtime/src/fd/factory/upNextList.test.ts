@@ -25,6 +25,9 @@ const source = {
   config: { kind: "markdown" },
 } as unknown as WorkSource;
 
+const brokenSourceId = WorkSourceId.make("0a1b2c3d-4e5f-4a6b-9c8d-7e6f5a4b3c2d");
+const brokenSource = { ...source, sourceId: brokenSourceId } as WorkSource;
+
 const item = (key: string, overrides: Partial<WorkItemSummary> = {}): WorkItemSummary => ({
   ref: { sourceId, itemId: WorkItemId.make(`id-${key}`) },
   kind: "markdown",
@@ -56,11 +59,18 @@ const harness = (
   items: ReadonlyArray<WorkItemSummary>,
   nextStatus: FactoryNextStatus | null = null,
   shownSource: WorkSource = source,
+  /** Items of a second source whose page failed, still holding what it last read. */
+  failing?: ReadonlyArray<WorkItemSummary>,
 ) => {
   const listed: Array<WorkPagedListInput> = [];
   const upNext = createFactoryUpNextAtoms({
     settings: () => Atom.make(AsyncResult.success({ pipeline: { start } })),
-    sources: () => Atom.make(AsyncResult.success({ sources: [shownSource] })),
+    sources: () =>
+      Atom.make(
+        AsyncResult.success({
+          sources: failing === undefined ? [shownSource] : [shownSource, brokenSource],
+        }),
+      ),
     deliveries: () =>
       Atom.make(AsyncResult.success({ deliveries: [] as ReadonlyArray<FactoryDelivery> })),
     nextStatus: () => Atom.make(AsyncResult.success(nextStatus)),
@@ -79,6 +89,22 @@ const harness = (
             total: null,
           },
         },
+        ...(failing === undefined
+          ? []
+          : [
+              {
+                sourceId: brokenSourceId,
+                pages: {
+                  items: failing,
+                  nextCursor: "next",
+                  waiting: false,
+                  failed: true,
+                  stale: false,
+                  updatedAt: 0,
+                  total: null,
+                },
+              },
+            ]),
       ]);
     },
   });
@@ -149,5 +175,35 @@ describe("createFactoryUpNextAtoms", () => {
     const { read } = harness("automatic", []);
 
     expect(read()).toEqual([]);
+  });
+
+  it("keeps the rows of a readable source when another source's page fails", () => {
+    const stale = item("fd-old", {
+      ref: { sourceId: brokenSourceId, itemId: WorkItemId.make("x") },
+    });
+    const { read } = harness("automatic", [item("fd-1")], null, source, [stale]);
+
+    const [list] = read();
+    expect(list?.rows.map((row) => row.item.key)).toEqual(["fd-1"]);
+    expect(list?.unread).toBe(true);
+    expect(list?.more).toBe(false);
+  });
+
+  it("keeps a list with no rows while a failed source may hold queued items and Factory says why", () => {
+    const incomplete: FactoryNextStatus = {
+      attempt: { type: "nothing_ready", incomplete: true },
+      finishedAt: "2026-12-12T09:00:00.000Z",
+    };
+    const [list] = harness("automatic", [], incomplete).read();
+    expect(list?.rows).toEqual([]);
+    expect(list?.unread).toBe(true);
+
+    // Factory read everything and found nothing Ready: nothing is said, so nothing is kept.
+    const complete: FactoryNextStatus = {
+      attempt: { type: "nothing_ready", incomplete: false },
+      finishedAt: "2026-12-12T09:00:00.000Z",
+    };
+    expect(harness("automatic", [], complete, source, []).read()).toEqual([]);
+    expect(harness("automatic", [], null, source, []).read()).toEqual([]);
   });
 });

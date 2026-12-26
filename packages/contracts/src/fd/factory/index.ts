@@ -27,6 +27,7 @@ export {
   FactoryMainCheckRunning,
   FactoryNextAttempt,
   FactoryNextStatus,
+  FactoryQueueHolding,
   FactoryNotStarted,
   FactoryStartFailureReason,
   FACTORY_AUTOPILOT_LABEL,

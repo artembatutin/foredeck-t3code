@@ -29,6 +29,7 @@ import {
   FactoryDeliveryStatus,
   type FactoryFinishedDelivery,
   type FactoryNotStarted,
+  type FactoryQueueHolding,
   type FactoryPendingAction,
   type FactoryPendingActions,
   FactoryPlanField,
@@ -643,7 +644,12 @@ export interface FactorySavedVerify {
  */
 export type FactoryStartNextResult =
   | { readonly type: "started"; readonly delivery: FactoryDeliveryWithRuns }
-  | { readonly type: "nothing_ready"; readonly incomplete: boolean }
+  | {
+      readonly type: "nothing_ready";
+      readonly incomplete: boolean;
+      /** The source, and the file in it, that made it incomplete. */
+      readonly holding?: FactoryQueueHolding;
+    }
   | { readonly type: "at_limit"; readonly active: number; readonly limit: number }
   | {
       readonly type: "paused";
@@ -2037,10 +2043,11 @@ const make = Effect.gen(function* () {
     const skipped: Array<FactoryQueueSkip> = [];
     // Those skipped too, since an item another queued item waits on starts at its priority.
     const queued: Array<WorkItemSummary> = [];
-    const listed = (incomplete: boolean) => ({
+    const listed = (incomplete: boolean, holding?: FactoryQueueHolding) => ({
       candidates: candidates.toSorted(factoryLiftedPickOrder(queued)),
       skipped,
       incomplete,
+      ...(holding === undefined ? {} : { holding }),
     });
     for (const source of sources) {
       // Markdown lists unreadable task files as unlabeled items of unknown status, which a label
@@ -2050,8 +2057,9 @@ const make = Effect.gen(function* () {
       const filtered = source.kind !== "markdown";
       let cursor: string | null = null;
       let pages = 0;
+      const unread = { sourceId: source.sourceId, source: source.label };
       do {
-        if (pages === NEXT_PAGES_PER_SOURCE) return listed(true);
+        if (pages === NEXT_PAGES_PER_SOURCE) return listed(true, unread);
         pages += 1;
         // A page Work cannot serve is a part of the listing nobody saw, never an empty one.
         const page: Option.Option<WorkListResult> = yield* Effect.option(
@@ -2064,11 +2072,21 @@ const make = Effect.gen(function* () {
             ...(cursor === null ? {} : { cursor }),
           }),
         );
-        if (Option.isNone(page) || page.value.stale) return listed(true);
+        if (Option.isNone(page) || page.value.stale) return listed(true, unread);
         for (const item of page.value.items) {
           // Work could not read it whole, so what it lists of the item may be wrong, and the
-          // item may be the best Ready one.
-          if (item.invalid !== null) return listed(true);
+          // item may be the best Ready one. Only filenames leave: never a path or its message.
+          if (item.invalid !== null) {
+            return listed(true, {
+              ...unread,
+              item: {
+                ref: item.ref,
+                key: item.key,
+                files: item.invalid.files ?? [],
+                problem: item.invalid.code,
+              },
+            });
+          }
           if (!filtered && label !== undefined && !item.labels.includes(label)) continue;
           // Only a Markdown source moves an item on start, and only it is listed whole here.
           if (
@@ -2358,7 +2376,16 @@ const make = Effect.gen(function* () {
         projectId,
         listed.overlapping.map(({ ref }) => ref),
       );
-      if (listed.incomplete) return held ?? ({ type: "nothing_ready", incomplete: true } as const);
+      if (listed.incomplete) {
+        return (
+          held ??
+          ({
+            type: "nothing_ready",
+            incomplete: true,
+            ...(listed.holding === undefined ? {} : { holding: listed.holding }),
+          } as const)
+        );
+      }
       // An item that left the queue starts over when it is queued again.
       const queued = new Set(listed.candidates.map(({ ref }) => workItemRefString(ref)));
       for (const [ref, failed] of startFailures) {

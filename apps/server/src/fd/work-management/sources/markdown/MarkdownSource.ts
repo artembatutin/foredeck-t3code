@@ -167,8 +167,15 @@ interface ListedItem {
   readonly id: WorkItemId;
   /** The id, or the filename when the id is only a hash of it. */
   readonly key: string;
-  readonly invalid: { readonly code: string; readonly message: string } | null;
+  readonly invalid: {
+    readonly code: string;
+    readonly message: string;
+    readonly files: ReadonlyArray<string>;
+  } | null;
 }
+
+/** How many filenames an invalid item names: its own, then others sharing its id. */
+const INVALID_FILES_MAX = 8;
 
 interface SourceView {
   /** Every item, in filename order; two files sharing an id both appear. */
@@ -346,7 +353,18 @@ const buildView = (index: SourceIndex): SourceView => {
         file,
         id,
         key,
-        invalid: named.length > 1 ? DUPLICATE_ID : (file.diagnostic ?? null),
+        invalid:
+          named.length > 1
+            ? {
+                ...DUPLICATE_ID,
+                files: [
+                  file.filename,
+                  ...named.flatMap((other) => (other.file === file ? [] : [other.file.filename])),
+                ].slice(0, INVALID_FILES_MAX),
+              }
+            : file.diagnostic === undefined
+              ? null
+              : { ...file.diagnostic, files: [file.filename] },
       };
       items.push(item);
       if (!byId.has(id)) byId.set(id, item);

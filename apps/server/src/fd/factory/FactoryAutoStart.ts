@@ -63,7 +63,11 @@ const nextAttempt = (result: FactoryService.FactoryStartNextResult): FactoryNext
     case "started":
       return { type: "started" };
     case "nothing_ready":
-      return { type: "nothing_ready", incomplete: result.incomplete };
+      return {
+        type: "nothing_ready",
+        incomplete: result.incomplete,
+        ...(result.holding === undefined ? {} : { holding: result.holding }),
+      };
     case "at_limit":
       return { type: "at_limit", active: result.active, limit: result.limit };
     case "paused":

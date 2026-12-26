@@ -4843,8 +4843,8 @@
     ]
   ],
   "da4801d44c484970": "无法读取其会话上的全部请求，因此可能还有其他请求。",
-  "b18807aa603d1ed0": "无法完整读取某个工作来源，因此不会启动任何内容。请在工作中检查该来源。",
   "f0fa0a0c046dcd49": "没有带 autopilot 标签的就绪项。",
+  "b18807aa603d1ed0": "无法完整读取某个工作来源，因此不会启动任何内容。请在工作中检查该来源。",
   "3cd964f7b6a58bc2": "正在等待一个需要你处理的交付。",
   "2047d240c2eede35": [
     "正在等待交付完成（",
@@ -4870,6 +4870,43 @@
   "450203f1b6d100bf": ["正在等待 ", ["commit"], " 上的 main 检查完成。"],
   "9eac2ea5f5db29b1": ["等待模型用量限制：在 ", ["time"], " 重置前，不会在该模型上启动任何任务。"],
   "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
+  "b12acd52dbd6338d": "unresolved merge conflict markers",
+  "9522a3264852b5b0": "frontmatter Work cannot read",
+  "1d4c4669ea72f7e0": "a missing or unusable field",
+  "7374e7bd036beac6": "a status Work does not know",
+  "0d9f154c384c9b03": "larger than 1 MiB",
+  "04f8499efb3ed733": "a symbolic link",
+  "169e09d0fb651365": "another file has the same id",
+  "2a8cb27c8109024f": [
+    "Nothing starts: the Work source ",
+    ["source"],
+    " could not be read completely. Check it in Work."
+  ],
+  "53d4e9163975dd41": [
+    "Nothing starts: ",
+    ["file"],
+    " and ",
+    ["other"],
+    " in ",
+    ["source"],
+    " have the same id. Give one of them a new id."
+  ],
+  "c68c8b737cc244ad": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    ". Fix it in Work."
+  ],
+  "93287366dc23b181": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    " (",
+    ["problem"],
+    "). Fix it in Work."
+  ],
   "f6497aa5fabc0b0b": "未启动：没有可用的分支名称。Factory 会稍后重试，或在该条目变更时重试。",
   "b464b103418818a1": "未启动：无法创建它的任务文件夹。Factory 会稍后重试，或在该条目变更时重试。",
   "7cafecc9aef7e988": "未启动：工作无法读取它。Factory 会稍后重试，或在该条目变更时重试。",
@@ -6988,6 +7025,7 @@
   "446830837cfbf399": [["waiting"], " 项在等待其他事项"],
   "7562dc5a1cce0cce": ["接下来 · ", ["title"]],
   "0893f8c294c11464": ["接下来 · ", ["reason"]],
+  "e14cba18897f41a0": ["打开 ", ["key"]],
   "1d2ccbb7332740ed": "还有更多项在排队。",
   "9f43c0e723e2d45f": "Waits on you",
   "4922bb99b6524009": ["已将 ", ["key"], " 移出队列"],
@@ -7408,7 +7446,6 @@
   "6da1913aa0884469": "已保存的提示词",
   "3ad77d35853906b1": ["创建第 ", ["position"], " 项"],
   "c49541086c642e21": ["打开第 ", ["position"], " 项：", ["title"]],
-  "e14cba18897f41a0": ["打开 ", ["key"]],
   "862baa0fb0309910": "标题",
   "91f2f91faffca881": "描述",
   "d07134a12b49ea20": ["第 ", ["position"], " 项"],

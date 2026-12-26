@@ -313,8 +313,12 @@ function QueuedOffBlock({
           {factoryAutomaticStartScope(
             {
               project: project.title,
-              queued: list === undefined ? null : list.rows.length,
-              more: list?.more ?? false,
+              // An unread source makes the count a floor, and with no rows an unknown.
+              queued:
+                list === undefined || (list.unread && list.rows.length === 0)
+                  ? null
+                  : list.rows.length,
+              more: list?.more === true || list?.unread === true,
             },
             messages,
           )}

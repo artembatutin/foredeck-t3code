@@ -5330,8 +5330,8 @@
     ]
   ],
   "da4801d44c484970": "Alla förfrågningar i dess trådar kunde inte läsas, så det kan finnas fler.",
-  "b18807aa603d1ed0": "En källa i Arbete kunde inte läsas helt, så inget startar. Kontrollera källan i Arbete.",
   "f0fa0a0c046dcd49": "Inget redo objekt har etiketten autopilot.",
+  "b18807aa603d1ed0": "En källa i Arbete kunde inte läsas helt, så inget startar. Kontrollera källan i Arbete.",
   "3cd964f7b6a58bc2": "Väntar på en leverans som behöver dig.",
   "2047d240c2eede35": [
     "Väntar på att leveranser blir klara (",
@@ -5361,6 +5361,43 @@
     "."
   ],
   "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
+  "b12acd52dbd6338d": "unresolved merge conflict markers",
+  "9522a3264852b5b0": "frontmatter Work cannot read",
+  "1d4c4669ea72f7e0": "a missing or unusable field",
+  "7374e7bd036beac6": "a status Work does not know",
+  "0d9f154c384c9b03": "larger than 1 MiB",
+  "04f8499efb3ed733": "a symbolic link",
+  "169e09d0fb651365": "another file has the same id",
+  "2a8cb27c8109024f": [
+    "Nothing starts: the Work source ",
+    ["source"],
+    " could not be read completely. Check it in Work."
+  ],
+  "53d4e9163975dd41": [
+    "Nothing starts: ",
+    ["file"],
+    " and ",
+    ["other"],
+    " in ",
+    ["source"],
+    " have the same id. Give one of them a new id."
+  ],
+  "c68c8b737cc244ad": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    ". Fix it in Work."
+  ],
+  "93287366dc23b181": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    " (",
+    ["problem"],
+    "). Fix it in Work."
+  ],
   "f6497aa5fabc0b0b": "Startade inte: inget grennamn är ledigt för den. Factory försöker igen senare, eller när objektet ändras.",
   "b464b103418818a1": "Startade inte: dess uppgiftsmapp kunde inte skapas. Factory försöker igen senare, eller när objektet ändras.",
   "7cafecc9aef7e988": "Startade inte: Arbete kunde inte läsa den. Factory försöker igen senare, eller när objektet ändras.",
@@ -7723,6 +7760,7 @@
   "446830837cfbf399": [["waiting"], " väntar på andra objekt"],
   "7562dc5a1cce0cce": ["Härnäst · ", ["title"]],
   "0893f8c294c11464": ["Härnäst · ", ["reason"]],
+  "e14cba18897f41a0": ["Öppna ", ["key"]],
   "1d2ccbb7332740ed": "Fler objekt står i kö.",
   "9f43c0e723e2d45f": "Waits on you",
   "4922bb99b6524009": [["key"], " togs bort från kön"],
@@ -8149,7 +8187,6 @@
   "6da1913aa0884469": "Sparade promptar",
   "3ad77d35853906b1": ["Skapa objekt ", ["position"]],
   "c49541086c642e21": ["Öppna objekt ", ["position"], ": ", ["title"]],
-  "e14cba18897f41a0": ["Öppna ", ["key"]],
   "862baa0fb0309910": "Rubrik",
   "91f2f91faffca881": "Beskrivning",
   "d07134a12b49ea20": ["Objekt ", ["position"]],

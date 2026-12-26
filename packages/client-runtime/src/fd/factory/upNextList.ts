@@ -32,6 +32,11 @@ export interface FactoryUpNextList {
   }>;
   /** A source has a further page, so more items are queued than listed. */
   readonly more: boolean;
+  /**
+   * A source could not be read here or by Factory's last start, so items may be queued that are
+   * not listed. A list with no rows is kept only then, while Factory says what holds its queue.
+   */
+  readonly unread: boolean;
 }
 
 export interface FactoryUpNextProject {
@@ -44,6 +49,12 @@ type ProjectInput = {
   readonly environmentId: EnvironmentId;
   readonly input: { readonly projectId: ProjectId };
 };
+
+/** Factory's last start found something that keeps the queue from starting. */
+const factoryHoldsQueue = (status: FactoryNextStatus | null): boolean =>
+  status !== null &&
+  status.attempt.type !== "started" &&
+  !(status.attempt.type === "nothing_ready" && !status.attempt.incomplete);
 
 /** What the Up next lists read; each client passes its Factory and Work atoms. */
 interface FactoryUpNextSources {
@@ -96,13 +107,14 @@ export const createFactoryUpNextAtoms = (read: FactoryUpNextSources) => {
           }),
         );
         // Pages keep their items while they refetch, so the list stays put on every Work change.
-        if (lists.some(({ pages }) => pages.failed)) return [];
+        // A source that failed leaves its own items out, never the others'.
+        const readable = lists.filter(({ pages }) => !pages.failed);
         const bySource = new Map(sources.map((source) => [source.sourceId, source]));
         const nextStatus = AsyncResult.value(
           get(read.nextStatus({ environmentId, input: { projectId } })),
         );
         // As Factory's queue does, only the items waiting in their source's pickup status.
-        const items = lists.flatMap(({ pages }) =>
+        const items = readable.flatMap(({ pages }) =>
           pages.items.filter((item) => {
             const source = bySource.get(item.ref.sourceId);
             return source === undefined || workItemAtPickup(source.config, item);
@@ -120,14 +132,19 @@ export const createFactoryUpNextAtoms = (read: FactoryUpNextSources) => {
             ? []
             : [{ item, source, ...(before === undefined ? {} : { before }) }];
         });
-        if (rows.length === 0) return [];
+        const status = Option.isSome(nextStatus) ? nextStatus.value : null;
+        const unread =
+          readable.length < lists.length ||
+          (status?.attempt.type === "nothing_ready" && status.attempt.incomplete);
+        if (rows.length === 0 && !(unread && factoryHoldsQueue(status))) return [];
         return [
           {
             environmentId,
             projectId,
             start: settings.value.pipeline.start,
             rows,
-            more: lists.some(({ pages }) => pages.nextCursor !== null),
+            more: readable.some(({ pages }) => pages.nextCursor !== null),
+            unread,
           },
         ];
       }),

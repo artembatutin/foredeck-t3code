@@ -711,8 +711,17 @@ export const WorkItemSummary = Schema.Struct({
   createdAt: Schema.optionalKey(IsoDateTime),
   /** Opaque optimistic-concurrency token; writes carrying a stale one are refused. */
   revision: Schema.String,
-  /** Present when the item is read-only because its source record cannot be read. */
-  invalid: Schema.NullOr(Schema.Struct({ code: Schema.String, message: Schema.String })),
+  /**
+   * Present when the item is read-only because its source record cannot be read. `files` names
+   * a Markdown item's task file, then the other files sharing its id; absent from older servers.
+   */
+  invalid: Schema.NullOr(
+    Schema.Struct({
+      code: Schema.String,
+      message: Schema.String,
+      files: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(8))),
+    }),
+  ),
   /** Only on a Sentry issue. A shape this build cannot read decodes as absent. */
   sentry: ForwardCompatibleOptional(WorkSentryFacts),
   /** Absent from older servers, and when nothing waits. */
