@@ -15,7 +15,9 @@ const state = vi.hoisted(() => ({
     environmentId: "environment",
     branch: "main",
     worktreePath: null as string | null,
+    runtime: null as { status: string } | null,
   },
+  isMultiRepository: false,
   commits: 0,
   pushes: 0,
   actionCwds: [] as (string | null)[],
@@ -47,7 +49,7 @@ vi.mock("./use-thread-selection", () => ({
 }));
 vi.mock("./use-selected-thread-worktree", () => ({
   useSelectedThreadWorktree: () => ({
-    repositoryWorkspace: { isMultiRepository: false },
+    repositoryWorkspace: { isMultiRepository: state.isMultiRepository },
     selectedThreadCwd: "/repo",
     selectedThreadWorktreePath: null,
   }),
@@ -141,6 +143,8 @@ describe("thread Git mutation permissions", () => {
     state.worktrees = [];
     state.thread.branch = "main";
     state.thread.worktreePath = null;
+    state.thread.runtime = null;
+    state.isMultiRepository = false;
     state.commits = 0;
     state.pushes = 0;
     state.actionCwds = [];
@@ -209,6 +213,44 @@ describe("thread Git mutation permissions", () => {
     },
   );
 
+  it.each([
+    { name: "can create", operate: true, multi: false, running: false, blocker: null },
+    {
+      name: "cannot operate the thread",
+      operate: false,
+      multi: false,
+      running: false,
+      blocker: "cannot-operate-thread",
+    },
+    {
+      name: "one repository, turn running",
+      operate: true,
+      multi: false,
+      running: true,
+      blocker: null,
+    },
+    {
+      name: "several repositories, turn running",
+      operate: true,
+      multi: true,
+      running: true,
+      blocker: "turn-running",
+    },
+  ])("says why a committing connection cannot start a new branch: $name", (scenario) => {
+    if (scenario.operate) state.scopes.add(AuthOrchestrationOperateScope);
+    state.isMultiRepository = scenario.multi;
+    state.thread.runtime = scenario.running ? { status: "running" } : null;
+    const actions = useSelectedThreadGitActions();
+    expect(actions.canWriteSourceControl).toBe(true);
+    expect(actions.featureBranchBlocker).toBe(scenario.blocker);
+    expect(actions.canCreateFeatureBranch).toBe(scenario.blocker === null);
+  });
+
+  it("gives no reason when the connection cannot commit at all", () => {
+    state.scopes = new Set();
+    expect(useSelectedThreadGitActions().featureBranchBlocker).toBeNull();
+  });
+
   it("runs a tracked repository's actions in its folder without touching the thread", async () => {
     const actions = useSelectedThreadGitActions({
       key: "/repo/api",
@@ -217,6 +259,7 @@ describe("thread Git mutation permissions", () => {
     });
     expect(actions.canChangeThreadBranch).toBe(false);
     expect(actions.canCreateFeatureBranch).toBe(true);
+    expect(actions.featureBranchBlocker).toBeNull();
     expect(
       await actions.onRunSelectedThreadGitAction({ action: "commit", featureBranch: true }),
     ).not.toBeNull();

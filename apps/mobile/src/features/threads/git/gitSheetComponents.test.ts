@@ -5,7 +5,7 @@ vi.mock("../../../components/ui/Button", () => ({ Button: () => null }));
 vi.mock("../../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 
 import { m } from "../../../i18n/messages";
-import { statusSummary } from "./gitSheetComponents";
+import { defaultBranchBlockedNotice, statusSummary } from "./gitSheetComponents";
 
 const readStatus = {
   isRepo: true,
@@ -32,5 +32,27 @@ describe("statusSummary", () => {
     expect(statusSummary(readStatus, m, "Repository is locked")).not.toContain(
       "Repository is locked",
     );
+  });
+});
+
+describe("defaultBranchBlockedNotice", () => {
+  it("keeps today's offer of a new branch when one can be created", () => {
+    expect(defaultBranchBlockedNotice(null, m)).toBeNull();
+  });
+
+  it("says the connection cannot change the thread's branch", () => {
+    const notice = defaultBranchBlockedNotice("cannot-operate-thread", m);
+    expect(notice).toBe(
+      "You’re on the default branch. This connection cannot change the thread’s branch.",
+    );
+    expect(notice).not.toContain("You can create a new branch");
+  });
+
+  it("says the branch cannot change while a turn runs on several repositories", () => {
+    const notice = defaultBranchBlockedNotice("turn-running", m);
+    expect(notice).toBe(
+      "You’re on the default branch. The branch cannot change while a turn is running.",
+    );
+    expect(notice).not.toContain("You can create a new branch");
   });
 });

@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 import { View } from "react-native";
 import { Button } from "../../../components/ui/Button";
 import type { MessageResolver } from "../../../i18n/messages";
+import type { FeatureBranchBlocker } from "../../../state/use-selected-thread-git-actions";
 
 export function SheetActionButton(props: {
   readonly icon: ComponentProps<typeof SymbolView>["name"];
@@ -27,6 +28,24 @@ export function menuItemIconName(
   if (icon === "commit") return "checkmark.circle";
   if (icon === "push") return "arrow.up.circle";
   return "arrow.up.right.circle";
+}
+
+/** The default-branch line when a new branch cannot be created; null keeps the offer of one. */
+export function defaultBranchBlockedNotice(
+  featureBranchBlocker: FeatureBranchBlocker | null,
+  resolve: MessageResolver,
+): string | null {
+  if (featureBranchBlocker === "cannot-operate-thread") {
+    return resolve(
+      msg("You’re on the default branch. This connection cannot change the thread’s branch."),
+    );
+  }
+  if (featureBranchBlocker === "turn-running") {
+    return resolve(
+      msg("You’re on the default branch. The branch cannot change while a turn is running."),
+    );
+  }
+  return null;
 }
 
 export function statusSummary(

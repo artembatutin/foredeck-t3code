@@ -13235,6 +13235,8 @@
   "391e76391af3a049": "추적 중인 저장소를 이 스레드에 추가",
   "303cd42c8d9bc7e3": "추적 중인 저장소의 워크트리 추가",
   "562eeedc0de805fe": "다른 저장소 없음",
+  "f1f20a9118c9ad7b": "You’re on the default branch. This connection cannot change the thread’s branch.",
+  "d4698d16bc2e35fc": "You’re on the default branch. The branch cannot change while a turn is running.",
   "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "브랜치 상태 불러오는 중…",
   "bb85590a7cccb3ff": "Git 저장소가 아님",

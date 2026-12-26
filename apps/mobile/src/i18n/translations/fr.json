@@ -14060,6 +14060,8 @@
   "391e76391af3a049": "Ajouter un dépôt suivi à ce fil",
   "303cd42c8d9bc7e3": "Ajouter un worktree d’un dépôt suivi",
   "562eeedc0de805fe": "Aucun autre dépôt",
+  "f1f20a9118c9ad7b": "You’re on the default branch. This connection cannot change the thread’s branch.",
+  "d4698d16bc2e35fc": "You’re on the default branch. The branch cannot change while a turn is running.",
   "2d262f80c0c8dfd7": ["Could not read branch status: ", ["error"]],
   "1d1e6fb25d47cdb5": "Chargement du statut de la branche…",
   "bb85590a7cccb3ff": "Pas un dépôt git",
