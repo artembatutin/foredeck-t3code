@@ -54,10 +54,14 @@ describe("compose buttons", () => {
   it.each([
     "native/V5StackHeader.ios.tsx",
     "features/layout/workspace/WorkspaceListEmptyDetail.tsx",
-  ])("%s calls starting a thread New thread, not New task", (file) => {
+    "components/ui/AppBar.tsx",
+    "features/layout/workspace/useWorkspaceCompose.ts",
+    "features/layout/workspace/WorkspaceSectionToolbar.tsx",
+  ])("%s calls starting a thread New thread, not New task or New chat", (file) => {
     const source = NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
     expect(source).toContain("New thread");
     expect(source).not.toContain("New task");
+    expect(source).not.toContain("New chat");
   });
 });
 
