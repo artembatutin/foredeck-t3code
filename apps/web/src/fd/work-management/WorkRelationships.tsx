@@ -250,6 +250,11 @@ export function WorkRelationships({
         <WorkRelationRow label={kindLabel(gt, "blocking")}>{chips("blocking")}</WorkRelationRow>
       )}
       {failureOf("blocking")}
+      {item.children.length === 0 ? null : (
+        <p className="text-muted-foreground text-xs">
+          {gt({ context: "work items whose parent is this one" })`Sub-items`}
+        </p>
+      )}
       {item.children.map((child) => (
         <p key={child.itemId}>
           {onOpenItem ? (
