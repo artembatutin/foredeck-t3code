@@ -455,6 +455,40 @@ describe("WorkflowRunsView", () => {
       .toBeVisible();
   });
 
+  it("says a running run cannot be stopped from a session that may not operate", async () => {
+    setup({ runs: [run({ runId: "sync", title: "Sync labels" })], questions: [] });
+    state.permitted = false;
+    await using _desktop = await desktop();
+    await using screen = await render(page("sync"));
+
+    await expect.element(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
+    await expect
+      .element(screen.getByText("This connection can read runs but not cancel them."))
+      .toBeVisible();
+  });
+
+  it("says nothing of stopping where the session may cancel a running run", async () => {
+    setup({ runs: [run({ runId: "sync", title: "Sync labels" })], questions: [] });
+    await using _desktop = await desktop();
+    await using screen = await render(page("sync"));
+
+    await expect.element(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+    await expect.element(screen.getByText(/can read runs but not/)).not.toBeInTheDocument();
+  });
+
+  it("says nothing of stopping on an ended run from a session that may not operate", async () => {
+    setup({
+      runs: [run({ runId: "sync", title: "Sync labels", status: "completed", endedAt: at(2) })],
+      questions: [],
+    });
+    state.permitted = false;
+    await using _desktop = await desktop();
+    await using screen = await render(page("sync"));
+
+    await expect.element(screen.getByRole("heading", { name: "Sync labels" })).toBeVisible();
+    await expect.element(screen.getByText(/can read runs but not/)).not.toBeInTheDocument();
+  });
+
   it("says nothing of reading only where the session may answer and resume", async () => {
     setup({
       runs: [
