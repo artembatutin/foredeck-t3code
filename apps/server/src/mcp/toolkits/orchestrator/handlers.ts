@@ -2,6 +2,7 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
 
+import { FactoryThreadEffects } from "../../../fd/factory/index.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as PeerLinkRequests from "../../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../../peer/PeerLinks.ts";
@@ -67,13 +68,14 @@ const handlers = {
     Effect.gen(function* () {
       const { scope, threads } = yield* readCaller();
       const caller = yield* McpInvocationContext.requireThreadScope(scope, "t3_background_wait");
+      const awaited = input.waiting ?? true;
+      const note = awaited
+        ? FactoryThreadEffects.backgroundWaitNote(caller.thread.threadId)
+        : undefined;
       return yield* threads
-        .awaitBackgroundTasks({
-          threadId: caller.thread.threadId,
-          taskIds: input.taskIds,
-          awaited: input.waiting ?? true,
-        })
+        .awaitBackgroundTasks({ threadId: caller.thread.threadId, taskIds: input.taskIds, awaited })
         .pipe(
+          Effect.map((result) => (note === undefined ? result : { ...result, note })),
           Effect.mapError(
             (cause) =>
               new OrchestratorMcpFailure({
